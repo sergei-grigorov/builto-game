@@ -157,6 +157,8 @@ func _same(a: Dictionary, b: Dictionary, what: String) -> void:
 		for o: Freight.Order in F.orders:
 			print("      заказ ", o.trip.get("st", "свой"), " ", o.lots.map(func(l: Dictionary) -> String: return "%s %d %s" % [l.id, int(l.n), l.at]))
 		for v: Dictionary in G.folk.villages.values():
+			if v.has("shops"):
+				print("      лавки ", v.name, " ", (v.shops as Array).map(func(k: Dictionary) -> Array: return [k.k, k.get("shelf", {}), k.get("raw", {}), k.get("last", 0.0)]), " склад ", v.get("stock", {}))
 			if v.has("beach"):
 				print("      берег ", v.name, " ", (v.beach.spots as Array).filter(func(k: Dictionary) -> bool: return k.k == "box").map(func(k: Dictionary) -> Array: return k.got))
 
@@ -234,6 +236,9 @@ func _watch(o: Freight.Order, w: Dictionary, limit: int, stop := Callable()) -> 
 					seen.held = int(seen.get("held", 0)) + 1
 				if l.has("sling"):
 					seen.sling = int(seen.get("sling", 0)) + 1
+		for j: Dictionary in F._jobs.values():
+			if is_instance_valid(j.q) and (j.q as Person).global_position.y < Dockside.pave((j.q as Person).global_position) - 1.0:
+				seen["под мостовой"] = "%s %s" % [(j.q as Person).pname, (j.q as Person).global_position.snappedf(0.1)]
 		for f: Variant in o.ferries:
 			if is_instance_valid(f):
 				seen["лодка " + (f as Ferry)._step] = int(seen.get("лодка " + (f as Ferry)._step, 0)) + 1
@@ -256,6 +261,7 @@ func _fill(w: Dictionary, s: Vehicle) -> void:
 	w.stock = {"rope": 30, "salt": 24, "honey": 10, "plank": 40, "bread": 12}
 	w.coins = 400
 	w.food = 6.0
+	w.sailed = 1e9  # своё судно деревня с этим же товаром пока не шлёт: он ушёл бы мимо счёта
 	if w.has("beach"):
 		w.beach.spots = []  # береговой склад деревни сам берёт с прилавка: здесь он мешал бы счёту
 	Hold.stow(s, "cloth", 18)
@@ -300,11 +306,15 @@ func _cancel(w: Dictionary, s: Vehicle) -> void:
 	var o := F.of_ship(s)
 	if o == null:
 		return
-	await _watch(o, w, 40, func() -> bool: return F.tally(o).done >= 1 and o.count("shore") >= 1)
+	var dry := {"id": "суша", "name": "Сухая", "shore": null, "stock": {}, "seen": false, "p": w.p}
+	var trips: int = G.folk.harbor.trips.size()
+	T.ok(not G.folk.harbor.set_out(dry, w, s) and G.folk.harbor.trips.size() == trips, "деревня без берега судно не снаряжает")
+	var under: Dictionary = await _watch(o, w, 40, func() -> bool: return F.tally(o).done >= 1 and o.count("shore") >= 1)
 	F.cancel(o)
 	_same(was, _count(w, s), "сразу после отмены")
-	await _watch(o, w, 200)
+	under.merge(await _watch(o, w, 200))
 	T.ok(o.over, "остаток отменён, заказ закрыт")
+	T.ok(not under.has("под мостовой"), "с ношей под набережной не ходят: %s" % under.get("под мостовой", ""))
 	await T.sec(1.0)
 	_same(was, _count(w, s), "после отмены")
 

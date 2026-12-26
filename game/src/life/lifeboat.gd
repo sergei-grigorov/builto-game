@@ -116,7 +116,7 @@ func take_me() -> void:
 		p.leave_vehicle()
 	me = true
 	_mine = {"from": p.global_position, "t": 0.0}
-	p.set_physics_process(false)
+	p.carried()
 	G.snd.at("step_wood", p.global_position, -8.0)
 
 

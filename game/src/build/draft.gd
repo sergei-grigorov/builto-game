@@ -2802,12 +2802,9 @@ func _span(p: Build.Piece) -> int:
 	return Yard._segment(s, (float(p.data.at[0]) + float(p.data.at[1])) * 0.5) * 2 + (1 if int(p.data.side) > 0 else 0) if int(p.data.side) != 0 else 9999
 
 
-## Красят то, что стоит, и то, что ещё встанет. Одно ведро краски - Paint.DROP частей.
-func _paint() -> void:
-	if not on(o, "paint"):
-		return
+## Верхний пояс борта в каждом пролёте и ряд, по которому идёт цветной пояс: [верх, ряд].
+func belts() -> Array:
 	var crown := {}
-	var line := 0
 	var low := {}
 	for p in s.skins:
 		if p.data.form == "skin" and int(p.data.row) < 1000:
@@ -2815,7 +2812,16 @@ func _paint() -> void:
 			crown[k] = maxi(int(crown.get(k, 0)), int(p.data.row))
 			if int(p.data.side) != 0 and absf(p.xf.origin.x) < s.len() * 0.12:
 				low[k] = maxi(int(low.get(k, 0)), int(p.data.row))
-	line = int(low.values().min()) if not low.is_empty() else s.rows()
+	return [crown, int(low.values().min()) if not low.is_empty() else s.rows()]
+
+
+## Красят то, что стоит, и то, что ещё встанет. Одно ведро краски - Paint.DROP частей.
+func _paint() -> void:
+	if not on(o, "paint"):
+		return
+	var b := belts()
+	var crown: Dictionary = b[0]
+	var line: int = b[1]
 	for p: Build.Piece in s.skins + s.decks + s.other + s.masts + [s.keel]:
 		var want := coat(p, crown, line)
 		if want.is_empty():

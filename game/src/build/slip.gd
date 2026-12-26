@@ -43,6 +43,80 @@ static func line(p: Build.Piece) -> Dictionary:
 	return {"top": top, "low": low, "dir": dir, "len": l, "dry": minf(dry, l), "ids": all.map(func(q: Build.Piece) -> int: return q.id)}
 
 
+# --- годится ли место
+
+
+static var anywhere := false  # проверкам корпусов вода не нужна: см. tests/auto.gd
+static var _spot := {}  # последний ответ для призрака: он спрашивает каждый кадр
+
+
+## Как отсюда по направлению d до воды, где поплывёт судно длиной l: {bad, rank, edge - до берега}. lim - дальше берег не ищут.
+static func way(at: Vector3, d: Vector3, l: float, lim: float) -> Dictionary:
+	var need := Fittings.deep_for(l)
+	var edge := -1.0
+	var r := 0.0
+	while r < lim:
+		if _deep(at + d * r) > 0.3:
+			edge = r
+			break
+		r += 1.5
+	if edge < 0.0:
+		return {"bad": Lang.t("Далеко от воды: киль закладывают у берега"), "rank": 0}
+	while _deep(at + d * r) < need:
+		if r > edge + 60.0 or r > edge + 3.0 and _deep(at + d * r) <= 0.0:
+			return {"bad": Lang.t("Здесь мелко для такого судна"), "rank": 1}
+		r += 1.5
+	# Дальше ему надо отойти от берега и развернуться.
+	var c := at + d * (r + l * 0.6)
+	var tight := 0 if _deep(c) >= need else 2
+	for i in 8:
+		var e := Vector3(cos(i * TAU / 8.0), 0, sin(i * TAU / 8.0))
+		tight += 1 if _deep(c + e * l * 0.55) < need * 0.8 else 0
+	if tight > 2:
+		return {"bad": Lang.t("Здесь тесно: такому судну не развернуться"), "rank": 2}
+	r = minf(4.0, edge)
+	while r < edge:
+		var p := at + d * r
+		p.y = G.world.top(p.x, p.z)
+		for id in G.build.structure.near(p + Vector3(0, 0.8, 0), 1.4):
+			var q: Build.Piece = G.build.parts.get(id)
+			if q and not q.data.get("form", "") in ["slipway", "keel"] and not q.data.has("keel") and not q.data.has("scaf"):
+				return {"bad": Lang.t("Путь к воде загораживает постройка"), "rank": 3}
+		r += 2.0
+	return {"bad": "", "rank": 4, "edge": edge}
+
+
+## Сколько здесь воды. Меньше нуля - суша.
+static func _deep(p: Vector3) -> float:
+	var w := G.world.water_level(p.x, p.z)
+	return w - G.world.top(p.x, p.z) if w > -900.0 else -1.0
+
+
+## Годится ли место c под киль длиной l: от его края до воды не дальше полутора длин. {bad, dir, edge}.
+static func site(c: Vector3, l: float) -> Dictionary:
+	if anywhere:
+		return {"bad": "", "dir": Vector3.ZERO, "edge": 0.0}
+	var key := [Vector2i(roundi(c.x * 0.5), roundi(c.z * 0.5)), roundi(l * 2.0)]
+	var now := Time.get_ticks_msec()
+	if not _spot.is_empty() and (_spot.key == key and now < int(_spot.t) + 4000 or _spot.key[1] == key[1] and now < int(_spot.t) + 200):
+		return _spot.out
+	var out := look(c, l, l * 0.5 + maxf(l * 1.5, 12.0))
+	_spot = {"key": key, "t": now, "out": out}
+	return out
+
+
+## Ближайший годный берег вокруг c не дальше lim.
+static func look(c: Vector3, l: float, lim: float) -> Dictionary:
+	var best := {"bad": Lang.t("Далеко от воды: киль закладывают у берега"), "rank": -1, "edge": 1e9, "dir": Vector3.ZERO}
+	for i in 32:
+		var d := Vector3(cos(i * TAU / 32.0), 0, sin(i * TAU / 32.0))
+		var ok: bool = best.bad == ""
+		var q := way(c, d, l, minf(lim, float(best.edge)) if ok else lim)
+		if int(q.rank) > int(best.rank) or q.bad == "" and float(q.edge) < float(best.edge):
+			best = {"bad": q.bad, "rank": q.rank, "edge": q.get("edge", 1e9), "dir": d}
+	return best
+
+
 ## Ближайший стапель игрока.
 static func close(p: Vector3, r: float) -> Dictionary:
 	var best: Build.Piece = null

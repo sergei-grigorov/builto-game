@@ -2953,3 +2953,3093 @@ An Bord klettern
 An Bord ist kein Platz zum Stehen
 Bau eine Werkbank: 1 Baumstamm, 4 Stöcke, 2 Seile
 Bei Regen ist das Holz nass, das Feuer schwächer und schneller heruntergebrannt, und ein Gewitter löscht es: Bau ein Schutzdach.
+Das Wasserfass ist umgekippt: Alles Wasser läuft übers Deck
+Losgerissen: %s, das Geländer ist zertrümmert
+%s: über Bord
+Kiste mit Kugeln
+Pulverfass
+Wasserfass
+Fässchen
+Ballen
+Kiste
+Truhe
+Losgerissene Fracht hat die Schotttür eingeschlagen
+aus der Hängematte gefallen
+Losgerissene Fracht hat eine Hängematte zerrissen
+Ein Fass ist zerbrochen: Pulver liegt übers Deck verstreut
+Ein Fass ist zerbrochen: Wasser läuft übers Deck
+Zerbrochen: %s, der Inhalt ist verstreut
+über das ganze Heck
+Tür zum Balkon
+gleichmäßig
+in der Mitte
+an den Seiten
+Ein Balkon übers ganze Heck braucht ein gerades Heck: Setze den hintersten Spant
+Der Balkon wird an Balken befestigt: erst ein Deck oder Querbalken
+Hier ist schon ein Balkon übers ganze Heck
+Balkon übers ganze Heck vor der Galerie, Türen: %d
+Balkon übers ganze Heck, Türen: %d
+Hier ist kein Platz für einen Balkon
+Die Tür läge direkt am Rand des Balkons: Verlängere ihn um einen Abschnitt
+Hier ist die Bordwand zu krumm oder zu eng für eine Tür
+Türen: %d
+Türen: %s
+, übers ganze Heck\nTüren aus der Galerie: %d
+Balkon vor der Galerie
+%s: Ein Sturm zieht auf und die Pforten sind offen. Sollen wir sie schließen? „Gruppe“ - „Stückpforten“
+Ablegen: %s
+Fremdes mitnehmen
+Rollen
+Schleifen
+Alles stehlen
+Rucksack voll, der Rest blieb liegen
+Helling
+Baugerüst
+Balken
+Boden im Laderaum
+Decks
+Luken und Treppen
+Back
+Poop und Quarterdeck
+Schotten
+Kajüten
+Galerien und Balkone
+Runder Turm
+Schandeck und Geländer
+Stückpforten
+Kanonen
+Masten
+Bugspriet
+Rahen
+Stage
+Fallen und Brassen
+Steuerrad und Ruder
+Anker
+Galionsfigur
+Schnitzwerk und Flaggen
+Laternen
+Pumpe
+Boot mit Davits
+Kombüse
+Anstrich
+Stapellauf
+Unterwasserschiff
+Bordwand
+Poop und Spiegel
+Innen
+Boden
+Gang unterm Schandeck
+Oberkante
+Aufbauten
+Kiel, Ruder, Schandeck
+Geländer und Galerie
+Pfortendeckel
+Bordwand innen
+Warm
+Prunkvoll
+Maritim
+Dunkel
+erst der Kiel
+erst die Spanten: Steine und Boden liegen darauf
+erst die Heckspanten
+erst die Spanten
+erst die Beplankung
+erst das Deck
+erst eine gedeckte Poop oder Back: Die Kajüte kommt unter deren Deck
+erst die Stückpforten
+erst die Masten
+erst Bugspriet oder zweiter Mast
+erst die Rahen
+der Mast ist kurz: Über dem neuen Deck bleiben %s m
+Kanone an einer Pforte, die mit der Bordwand wegfällt
+Kanone auf einem Deck, das abgebaut wird
+Kanone am Platz der Vorderwand
+Kanone käme unter ein Dach
+das Deck liegt dicht am Wasser: Beladen läuft es durch die Pforten voll
+die Spanten stehen zu dicht
+die Bordwand ist über dem Deck zu niedrig
+das Deck ist schmal: Hinter der eingeholten Kanone kommt man nicht vorbei
+der Platz ist von Wanten, Galerie oder Turm belegt
+auf ein Boot kommen keine Kanonen
+Kanone an einer überzähligen Pforte
+das Geschoss ist zu niedrig für Fenster
+am Heck dieses Geschosses ist eine geschlossene Galerie: Sie hat eigene Fenster
+die Heckplanken sind schon für anderes ausgeschnitten
+dem Mast
+dem Fockmast
+dem Großmast
+dem Besanmast
+dem ersten Mast
+dem zweiten Mast
+dem dritten Mast
+dem vierten Mast
+am Bug
+am Heck
+vor der Poop
+hinter der Back
+Ganzes Deck
+Zwischen %s und %s
+Vor %s, %s
+Hinter %s, %s
+die Ladeluke ist auf dem Oberdeck, nach unten geht sie von selbst
+zu eng für eine Ladeluke: mindestens %s m nötig
+Eine Luke schneidet man ins Deck: erst das Deck legen
+Das ist der Boden des Laderaums: Darunter ist nur Ballast
+Die Ladeluke kommt ins Hauptdeck, nicht auf einen Aufbau
+Die Ladeluke schneidet man von oben, vom Hauptdeck: Nach unten geht sie von selbst
+Darüber liegt ein Deck: Eine Ladeluke braucht freien Himmel
+Hier ist es zu eng für eine Ladeluke: mindestens %s m nötig
+Zu nah an der Bordwand
+Hier ist ein Mast
+Hier ist schon eine Luke
+Ladeluke, %s mal %s m, durch alle Decks bis in den Laderaum. Oben deckt sie ein Gitter
+Niedergang mit Deckel. Setz später eine Leiter hinein: Sie reicht von selbst bis zum unteren Deck
+In dieser Luke steht schon eine Leiter
+Leiter in die Luke: %s m hinunter
+Aufstellen
+Schwer, %d kg: mit einem Seil kannst du es ziehen
+Keine Kraft mehr: Ruh dich aus
+Das Fass ist dir weggerollt
+%d kg von %d
+%s passt hier nicht rein
+Hier kommt nur hinein: %s
+Mehr passt nicht: %d verschiedene Sachen
+Vorrat: %s
+Gemeinsam, nicht deins: hineinlegen ja, nehmen ist Diebstahl
+Ganzer Gruppenvorrat
+Aus dem Gruppenvorrat
+%s kommt nicht in den Gruppenvorrat
+%s lagert man woanders: %s
+Passt nicht durch: Die Luke ist eng, nötig sind mindestens %s mal %s m
+Keine Ladeluke zu diesem Deck: Lass in den oberen Decks eine Öffnung und deck sie mit einem Gitter ab
+Nichts zum Heben da: Nötig ist ein Mast mit Rah und Rolle oder ein Hafenkran am Steg
+Nichts zum Heben da: Nötig ist ein Mast mit einer Rah, die über die Bordwand ragt, oder ein Hafenkran am Steg
+An der Rah fehlt eine Rolle mit Haken. Bring sie an Bord oder häng sie selbst auf: %s
+Das Schiff hat noch kein Deck
+Das trägt man von Hand
+Das Boot mit der Fracht ist weg
+Die Fracht liegt längsseits: Keiner da zum Heben, du brauchst mindestens drei deiner Leute
+Die Fracht liegt längsseits: An Bord ist kein Platz dafür
+Die Kanone ist im Laderaum, festgezurrt: Sie kommt an die erste freie Pforte
+Fracht an Deck, festgezurrt: %s
+Kanonen werden schon verladen: Warte oder sag „Abbrechen“
+Wir nehmen Kanonen ab, insgesamt %d
+Wir stellen Kanonen auf, insgesamt %d
+Das Schiff liegt nicht still: Die Fracht musste wieder runter
+Weg da, Last über dem Kopf!
+Eine Kanone geht nicht aufs Boot: Sie bringt es zum Kentern
+Nichts abzunehmen: Dort sind keine Kanonen
+Dort sind keine freien Stückpforten
+Nichts aufzustellen: Kanonen müssen am Ufer nebenan, im Laderaum oder im Vorrat liegen
+Zu wenig Hände: Für Tau und Stropps braucht es mindestens drei, besser sechs
+Kein Platz zum Absetzen: Fahr an einen Steg, ans Steilufer oder hol ein Floß längsseits
+Kanonen abgenommen: %d
+Kanonen aufgestellt und gesichert: %d
+Das Heben klappt nicht
+Kanone an Land: %d von %d
+Kanone am Platz: %d von %d
+Turmdach
+Turmkonsole
+Rippe
+Kugel
+Gesims
+Deckenbrett
+Treppe
+Das Bündel ist zu klein: Für eine Kanone braucht es %d Stämme, hier sind %d
+Mehr Kanonen trägt das Floß nicht: Binde zwei Flöße zusammen
+Zwei Kanonen pro Floß sind die Grenze: Die dritte versenkt es
+Keine Kanone aufs Boot: Der Rückstoß zerschlägt die Bordwand und bringt es zum Kentern. Nimm ein Floß oder ein größeres Schiff
+Das Gerüst kommt um ein Schiff an Land
+Ein Bau neben dem Schiff stört das Gerüst
+Gerüst %d %s, Teile: %d
+Etage
+Etagen
+Etagen
+Die Bordwand ist niedrig: Man reicht vom Boden hinauf
+Kein Schiff auf der Helling in der Nähe: erst den Kiel legen
+Hier steht ein altes Gerüst: Lass es erst abbauen
+Das Gerüst reicht schon bis oben
+Kein Gerüst in der Nähe
+Gerüst abgebaut, Stangen und Bretter sind im Vorrat
+das Gerüst steht. Über die Leitern kommst du bis ganz oben
+kein Schiff auf der Helling, wofür also ein Gerüst
+%s: Runter vom Gerüst, wir bauen diese Etage ab
+Ums Schiff steht ein Gerüst: erst abbauen. Befiehl „Gerüst abbauen“ oder tippe nochmal, um so zu Wasser zu lassen
+
+
+
+
+. Gerüst ringsum: erst abbauen
+leer: Gieß einen Eimer Süßwasser hinein
+Salzwasser, nicht trinkbar: Schütte es aus
+Süßwasser, Eimer: %d von %d
+Ins Fass gießen
+Das ist Meerwasser: Aus dem Fass kann man nun nicht mehr trinken, nur ausschütten
+Ausschütten
+%s: Wellen schlagen durch die offenen Pforten, lass sie schließen
+Wellen schlagen durch die offenen Stückpforten. Schließ sie
+Kuppel
+Kegel
+Plattform
+offener Durchgang
+Tür
+Doppeltür
+Ein Turm braucht eine fertige Bordwand: Spanten und ein Deck sind nötig
+Ein Turm kommt auf Deckhöhe: erst das Deck legen
+Zu niedrig: Wellen überfluten den Turm
+Zwischen den Spanten ist kein Platz für den Eingang: Verschiebe den Turm oder nimm ihn größer
+Turm, Etagen: %d, oben: %s. Eingang: %s
+Hier steht schon ein Turm
+Wanten im Weg: Verschiebe den Turm
+Davit im Weg: Verschiebe den Turm
+Glas nötig: %d
+Radius %s m
+Etagen: %d
+Oben: %s
+Eingang: %s
+Turm, oben: %s
+\nMit Balkon, Türen: %d
+Balkontüren: %d
+Balkon entfernen
+Balkon um den Turm
+An der Pinne. Das Segel ziehst du mit dem Fall hoch, den Rest macht der Wind
+Luke mit Deckel
+Ladeluke
+Turm
+Die Helling ist zu kurz für %s m Kiel: An Land liegen %s m. Abschnitte oben ergänzen: %d
+Der Kiel von %s m liegt längs der Helling
+Schlinge
+Große Schlinge
+Kugelrack
+Pulverfass
+Offenes Fass
+Der Wächter wartet, an Schlaf ist nicht zu denken
+Der Wächter klopft an die Tür: Aufstehen, Essen!
+Ein Stoß an die Schulter: Aufstehen, Essen!
+Hier schmiedet man so etwas nicht, und bringen kann es keiner: Zur Stadt gibt es weder Weg noch Schiff
+Der Meister sitzt noch an deinem letzten Auftrag
+So etwas macht man hier nicht
+Für die Anzahlung fehlen: %d
+keiner hat es abgeholt
+du wurdest festgenommen
+das Schiff gibt es nicht mehr
+das Schiff ist fort
+das Lager wurde abgebrochen
+%s: Der Auftrag ist noch nicht fertig, %s. Gehst du, ist er samt der Anzahlung von %d verloren. Willst du trotzdem los, befiehl es noch mal
+%s: Der Auftrag ging unterwegs verloren, sie bringen einen neuen
+%s: Der Auftrag ist fertig, er steht an der Werkstatt: %s. Noch zu zahlen: %d
+Der Auftrag in der Werkstatt, %s, ist samt der Anzahlung von %d verloren: %s
+Der Auftrag ist noch nicht fertig
+Es fehlen Münzen: %d
+weniger als ein Tag übrig
+Tage übrig: %d
+%s: Wird hier geschmiedet, %s
+%s: Kommt aus der Siedlung %s, %s
+%s: Wird in der Siedlung %s vorbereitet, %s
+%s: Wird vor die Werkstatt gerollt
+%s: Fertig, steht an der Werkstatt. Noch zu zahlen: %d. Sie warten noch %d Tage
+%d zahlen und abholen
+Hol es ab: Es steht an der Werkstatt
+Liefern...
+Boot abfieren
+Das Schiff macht Fahrt: Das Boot kann volllaufen. Fier vorsichtig
+Boot: Bug %d%%, Heck %d%%
+Bug fieren
+Heck fieren
+Boot im Wasser
+An den Taljen hinab
+Eingeholt. Was tun?
+Zu ihnen hochsteigen
+Sich wehren
+Das Boot ist im Wasser, der Riemen liegt drin. Klettere an den Taljen hinab
+Im Boot sind Brot und ein Wasserschlauch, für etwa zwei Tage. Mach's gut
+%s: Wer ist da am Boot? Halt!
+Der Wachmann
+%s: He, ihr im Boot! Zurück, oder wir schießen!
+Vom Schiff
+Eingeholt: %s. Komm hoch, und keine Dummheiten
+Sie schießen! Der erste geht daneben, zur Warnung
+mit dem Riemen geschlagen
+%s: Ich sag's zum letzten Mal, komm hoch!
+Das Boot wurde eingeschlagen, dich haben sie aus dem Wasser gefischt
+Sie sind zurückgeblieben. Das Boot gehört jetzt dir, aber das spricht sich herum
+fiert das Boot ab
+trägt Vorräte ins Boot
+schlägt den Boden durch
+geht zum Boot
+springt über Bord
+holt den Kapitän
+zerlegt das Schiff
+legt den Mast
+wartet am Boot
+Verzeiht, Kapitän. Wir konnten Euch nicht dort lassen
+Bestraft uns ruhig, aber im Stich gelassen hätten wir Euch nie
+Wir haben Euch gern, das ist alles
+Dafür lebt Ihr
+und %d weitere Sachen
+Boote: %d, Plätze: %d, Leute: %d
+. Zu wenig Plätze: %d bleiben im Wasser und halten sich am Boot fest
+Essen
+Wertvolles
+Übriges
+. Vorräte passen hinein: %d kg
+. Das Ufer ist nah: Wir fahren mehrmals
+. Versinkt: %s
+. Alles im Laderaum versinkt: %s
+. Das Schiff ist fremd: Das Dorf %s wird es so übel nehmen wie Brandstiftung
+Das wird die Mannschaft schwer treffen
+Der Laderaum ist zu %d%% geflutet
+, noch etwa %d s bis zum Ende
+Sie sind schon dabei
+Das Schiff wird zerlegt: Lass das erst einstellen
+Die Mannschaft hört nicht auf dich
+Versenken kann man nur, was schwimmt
+Keine Boote: Wir schlagen den Boden durch, springen über Bord und halten uns an Trümmern fest
+Boote zu Wasser! Erst die Vorräte retten, dann den Boden durchschlagen
+Boote zu Wasser! Schlagt den Boden durch
+%s: Äxte in die Hand, wir schlagen den Boden durch
+Alle in die Boote!
+Alle über Bord!
+Lasst die Fracht, in die Boote!
+Kapitän im Wasser! Legt euch in die Riemen!
+Mann über Bord! Legt euch in die Riemen!
+Das Schiff ist untergegangen
+das Schiff ist verloren
+unser Zuhause wurde versenkt
+Das Schiff ist verloren, die Leute sind niedergeschlagen
+Das Schiff wurde versenkt, die Leute sind niedergeschlagen
+Wir rudern zum Ufer, noch %d m
+Die Boote sind noch längsseits
+Riemen hoch! Wir bleiben zusammen
+In der Richtung ist kein Ufer zu sehen
+Jawohl! Wir rudern dorthin
+Alle sind an Land, die Vorräte liegen daneben
+Gerettet. Die Vorräte liegen daneben
+Nicht mehr zu retten! Boote zu Wasser!
+Nicht mehr zu retten! Über Bord, haltet euch an den Trümmern fest!
+Zu spät, Kapitän: Das Wasser steigt schneller, als wir schöpfen
+Wir halten durch! Alle an die Pumpen und Eimer
+Hierher, Kapitän, ins Boot!
+Kapitän, wir gehen. Zwingt uns nicht, Euch zu fesseln
+Kapitän, das Schiff sinkt, ins Boot!
+Was stehst du da? Ins Boot!
+Das Boot liegt längsseits: Geh hin, dann steigst du über
+Keine Zeit zu warten, wir legen ab!
+Den Kapitän lassen wir nicht zurück. Wir holen ihn
+Man bindet dir die Hände und führt dich zum Boot
+Im Boot band man dich gleich los. Keiner schaut dir in die Augen
+Jawohl, Kapitän. Es war uns eine Ehre
+der Kapitän blieb auf dem Schiff
+Sie traten zurück, salutierten und gehen zu den Booten. Das Schiff gehört dir bis zum Ende
+Ihr lebt! Eure Hand, Kapitän. So einen findet man kein zweites Mal
+Der Kapitän hat das Schiff nicht verlassen. Davon wird man in jedem Hafen erzählen
+Nehmt das, Kapitän: %s
+der Kapitän hat verziehen, dass man ihn mit Gewalt wegbrachte
+Danke, Kapitän. Mir fällt ein Stein vom Herzen
+hat seine Retter bestraft
+Ich verzeihe euch
+Legt ohne mich ab. Ich bleibe auf meinem Schiff
+Zu uneben: %s m Gefälle, höchstens %s geht
+Zu nah an einem anderen Haus: Lass einen Weg frei
+Hier ist ein Lagerfeuer: Geh weg vom Feuer
+Hier ist das Lager der Gruppe
+Ein Dorfhaus ist im Weg
+Ein Bau ist im Weg: %s
+Ein Schiff ist im Weg
+%s: Fürs Haus fehlt, was es hier nicht gibt: %s. Bring es, dann geht es weiter
+%s: Hier nicht zu finden: %s. Wir nehmen stattdessen: %s
+%s: Geh zur Seite, du stehst auf der Baustelle
+%s: %s ist fertig. Lass es einrichten, dann kann man wohnen
+Abstecken
+Fundament
+Zwischendecke
+Treppe
+Wände
+Dach
+Türen und Fenster
+Vortreppe
+Hütte
+Ein Raum, Ofen und Tür zur Straße
+Baracke
+Langhaus: Räume in einer Reihe, jeder mit eigener Tür
+Steinhaus
+Dicke Wände, Treppe innen, ein Raum pro Stock
+Wohnhaus
+Auf jedem Stock eine Wohnung, Zugang über Treppe und Laubengang
+Stämme
+Bretter
+Verputzter Stein
+Stein und Balken
+Flach
+Klein
+Mittel
+Groß
+Dein Haus
+, Stockwerke: %d
+%s: Na, verspielt, Hauptmann? Und ich gleich mit
+%s: Ich hab ihnen gesagt, sie sollen Geduld haben. Und du hast immer nachgelegt
+%s: So viele Jahre fahre ich zur See, und nun sitz ich zum ersten Mal im eigenen Laderaum
+%s: Sei lieber still. Deine Worte haben uns hierhergebracht
+%s: Meine Schuld. Ich hab nicht auf die Leute aufgepasst
+%s: Verzeih, Hauptmann. Ich war gierig, und nun sitzen wir beide
+%s: Kommen wir raus, mach ich's wieder gut
+%s: Ich hätte hören sollen, was im Mannschaftslogis geredet wird. Hab ich aber nicht
+%s: Ruder, schau nicht zurück
+%s: Bis an Land zusammen, dann sehen wir weiter
+%s: Leise. Über dem Wasser hört man Stimmen weit
+%s: Du hast die Leute so weit gebracht, und ich saß mit. Mich heuerst du nicht mehr an, und daheim erzähl ich alles
+%s: Na dann, leb wohl, Hauptmann. Die Schuld ist meine, und ich vergess sie nicht. Sehen wir uns wieder, mach ich's gut
+Kapitän, mit dir eingesperrt
+geht mit dir bis an Land
+%s: Aufstehen, an die Arbeit. Essen gibt's am Abend
+Wir fieren das Boot ab: %s, mit Bewachung
+%s: Wird über die Planke an Land geführt
+%s: Tja, verdient hab ich's. Lebt wohl
+%s: Für nichts jagst du mich fort. Das merk ich mir
+%s: Die Wache hat übernommen: %s. Tage im Kerker: %d
+%s: Hauptmann, richte du. %s: %s, %s
+%s: Das hat man bei ihm gefunden: %s
+%s: Das hat gesehen: %s
+%s: Selbst gesehen hab ich's nicht, aber wer sollte es sonst sein
+ich war das nicht! Frag, wen du willst
+ich hatte Hunger, da hab ich's genommen. Meine Schuld
+dachte, es merkt keiner. Ich geb zurück, was übrig ist
+alle nehmen was, und mich hat's erwischt
+er hat angefangen
+bin aufgebraust. Ich rühr ihn nicht mehr an
+er hat's verdient
+ich bin müde, Hauptmann. Meine Schuld
+das passiert jedem mal
+kommt nicht wieder vor
+gerade eben
+heute
+gestern
+Tage her: %d
+%s: Haltet ihn! Er ist entwischt!
+%s ist spurlos verschwunden und kommt nicht in die Gruppe zurück
+Diebstahl aus dem Vorrat
+Sauferei am Fass
+Schlägerei mit einem Kameraden
+Schlafen auf Wache
+Müßiggang statt Arbeit
+Meuterei
+unbezahlte Schulden
+alte Sünden
+Aufwiegelei
+schlechte Führung
+ein geöffnetes Grab
+Schäden an Haus oder Schiff
+das versenkte Schiff der Nachbarn
+du schlägst die eigenen Leute
+%s: Die eigenen Leute schlagen? Noch einmal, und du kommst selbst hinter Schloss und Riegel
+%s: Hauptmann, das geht zu weit
+%s: nicht mehr Anführer
+%s führt Trupp %d. Fesselt die Schuldigen und bringt sie zu dir
+%s führt die Gruppe. Fesselt die Schuldigen und bringt sie zu dir
+Lager: 
+Hunger
+gekränkt
+zu lange am Fleck
+munter
+ruhig
+sie murren
+sie sind wütend
+kurz vor der Meuterei
+Die Mannschaft schweigt: Das wäre auch milder gegangen
+Die Leute schweigen: Das wäre auch milder gegangen
+zu Recht bestraft
+%s: Richtig so, die eigenen Leute bestiehlt man nicht
+%s: Wurde auch Zeit. Jetzt wird es ruhiger
+%s: Zu Recht. Danke, Hauptmann
+%s: Zu Recht
+%s: Selbst schuld
+%s: Das ist gerecht
+ohne Schuld bestraft
+%s: Wofür denn? Er hat nichts getan
+%s: So komm ich auch noch dran. Das ist nicht recht
+%s: Schuld hat er keine, und doch wurde er festgenommen
+%s erzählt: %s
+ein neuer Anführer wurde gewählt
+Die Leute haben einen neuen Anführer gewählt: %s. Der alte, %s, ist jetzt wie alle anderen
+%s will nicht weichen. Er wird gefesselt und fortgejagt
+alle
+du wurdest zum Anführer gewählt
+Die Leute haben dich zum Anführer gewählt. Es sind %d, Lager und Vorrat gehören jetzt dir
+lange Finger
+hungrig
+gekränkt
+hockt zu lange herum
+war lange nicht an Land
+du plünderst den Gruppenvorrat
+%s: Hauptmann, und was bleibt für uns?
+%s: Das gehört allen, und du greifst mit vollen Händen zu
+%s: So ist der Kessel bald leer
+du selbst
+%s: %s. Du hast es selbst gesehen
+%s hat gesehen: %s, %s
+Aus dem Vorrat fehlt: %s. Dort trieben sich herum: %s
+%s: Im Beutel gefunden: %s
+Durchsuchung
+%s: Schau nach, wenn du's nicht glaubst. Hier ist nichts Fremdes
+%s ist schon unter Arrest
+%s packt schon die Sachen
+Ein Seil ist nötig: Im Vorrat ist weder Seil noch Faser dafür
+Du
+%s: Lässt in den Laderaum sperren. %s, %s
+%s: Kein Laderaum da, lässt an den Mast binden. %s, %s
+%s: Lässt fesseln. %s, %s
+keine Schuld gefunden
+Keiner da zum Abführen: Mach es selbst
+Zu wenig Leute: Einer führt ihn ab, eine Wache gibt es nicht
+%s: Zwei führen ihn in den Laderaum
+%s: Zwei führen ihn zum Mast
+%s: Zwei gehen ihn fesseln
+%s ist nicht unter Arrest
+Wir kennen hier keinen Kerker: Keiner da, dem man ihn übergibt
+Nichts zu ersetzen: Es fand sich keine Schuld
+%s hat entschieden: %s, Arrest, Tage: %d
+%s hat entschieden: %s verlässt die Mannschaft, sobald Land da ist
+%s: Arrest, Tage: %d
+%s: Wird abgesetzt, sobald Land in Sicht ist
+%s: Man bindet dich los, dann geh, wohin du willst
+%s: Kommt in den Kerker, Dorf %s
+%s hat entschieden: %s ersetzt %d Münzen aus dem eigenen Anteil
+%s ersetzt %d Münzen aus dem eigenen Anteil
+%s hat die zerstörte Hütte repariert
+der Schuldige hat alles ersetzt
+%s hat die Schuld beglichen bei: %s
+%s hat die Schuld beim Gruppenvorrat beglichen
+der Fall wurde geklärt, man ließ ihn frei
+ließ einen Dieb laufen
+ließ es durchgehen
+%s: Danke, Hauptmann. Kommt nicht wieder vor
+%s: Man kann also klauen, und nichts passiert?
+%s: Er hat unseres gegessen und wird noch gestreichelt
+%s: Nächstes Mal nehm ich mir auch was
+%s: Schon wieder laufen gelassen! Die Geduld der Leute hält nicht ewig
+%s: So geht das nicht weiter, Hauptmann
+%s ist aus dem Arrest: Hat verstanden, macht das nicht wieder
+%s ist aus dem Arrest und redet mit keinem
+%s: Für nichts habt ihr mich festgehalten. Ich gehe
+%s hat das Seil durchgescheuert und rennt!
+%s ist aus dem Arrest entkommen und rennt!
+%s: Gefasst, wieder unter Arrest. Ration gekürzt%s
+, ein Tag mehr Arrest
+%s: Zweite Flucht. Wir setzen ihn ab, sobald Land da ist
+%s: Zweite Flucht. Entscheide, Hauptmann: fortjagen oder in den Kerker
+%s ist zweimal geflohen. Arrest reicht nicht: absetzen oder in den Kerker
+%s: Weit gekommen ist er nicht
+%s: %s wurde nicht zum ersten Mal erwischt. Absetzen, Kerker oder Arrest: Entscheide du
+weniger als ein Tag
+%d Tag
+%d Tage
+%d Tage
+wird festgenommen
+wird unter Bewachung abgeführt
+wird dir zum Urteil vorgeführt
+wartet auf dein Wort
+wird hinausgeführt
+wird an Land gebracht
+wird in den Kerker gebracht
+wird an Land freigelassen
+geflohen, wird gejagt
+im Laderaum eingesperrt
+an den Mast gebunden
+gefesselt
+arbeitet unter Aufsicht
+auf gekürzter Ration
+noch %s
+wird am Ufer abgesetzt
+wird bald fortgejagt
+wartet auf den Kerker
+wartet auf die Entscheidung
+In den Laderaum sperren
+An den Mast binden
+Fesseln
+Mit den Meuterern reden
+Auf die Forderung antworten
+Über ihn entscheiden
+Klären: %s
+%s knurrt: Geh weg!
+Kapitän
+%s: He, das gehört dir nicht! Dieb!
+%s: Für alle gebracht? So gehört sich das bei uns
+die ganze Mannschaft
+die ganze Gruppe
+%s: Die eigenen Leute schlagen? Das klären wir gleich
+%s: He! Was nimmst du da aus dem Gruppenvorrat?
+%s: Was machst du da? Das sag ich dem Anführer
+Aus dem Gruppenvorrat fehlt: %s. Wer es nahm, weiß keiner. Alle schauen sich schief an
+%s kommt zu dir: Es gibt was zu bereden
+%s: Haltet ihn! Er hat die Bordwand durchgeschlagen, er versenkt das Schiff!
+Kapitän %s
+%s: Bleib stehen, wenn man mit dir redet!
+%s: %s hat gesehen, wie du dir aus dem Gruppenvorrat nahmst: %s. Was sagst du dazu?
+%s: Aus dem Gruppenvorrat fehlt: %s. Du warst dort in der Nähe. Dein Werk?
+%s: Bei uns schlägt man die eigenen Leute nicht. Was sagst du dazu?
+%s: Du zerstörst das Schiff, auf dem du fährst. Was sagst du dazu?
+%s: Die Bordwand ist von innen durchgeschlagen, die Späne sind frisch, und die Axt hast du. Dein Werk?
+%s: Das Schiff der Nachbarn hast du leckgeschlagen? Jetzt schaut man uns alle schief an. Was sagst du dazu?
+%s: Die Frist ist um, und bezahlt hast du noch immer nicht. Was sagst du dazu?
+%s: Uns kam zu Ohren, wie du von den Vorigen weg bist. Und du hast geschwiegen. Was sagst du dazu?
+%s: Hinter meinem Rücken hetzt du die Leute auf? Was sagst du dazu?
+%s: Du hast die Toten gestört. So leben wir nicht. Was sagst du dazu?
+%s: Du hast Wache, aber du schläfst oder treibst dich herum. Was sagst du dazu?
+%s: Alle arbeiten, nur du nicht. Was sagst du dazu?
+%s: Na gut, ich glaub dir. Aber ich behalte dich im Auge
+%s: Und dann noch lügen! Und was ist das hier im Beutel?
+%s: Und dann noch lügen! Man hat dich gesehen
+%s: Dieses eine Mal verzeih ich dir. Was du zerbrochen hast, reparierst du, dazu Strafe in Münzen: %d
+%s: Dieses eine Mal verzeih ich dir. Strafe in Münzen: %d
+%s: Auf einem Boot gibt es keinen Arrest. Weiter geht es ohne dich
+Spieler
+in den Laderaum
+an den Mast
+ans Feuer, unter Aufsicht
+%s: Du kommst %s, Tage: %d
+%s: Solche brauchen wir nicht. Du bleibst eingesperrt, und sobald Land da ist, setzen wir dich ab
+%s: Solche brauchen wir nicht. Morgen früh bringen wir dich fort, und lass dich nie wieder blicken
+%s: Es reicht. Ich übergebe dich der Wache, ab in den Kerker
+Keiner ist mehr da, dich zu bewachen
+%s: Geh in den Laderaum. Von selbst, und keine Dummheiten
+%s: Geh zum Mast
+%s: Hände her. Jetzt geh, wohin man dich führt
+Der Riegel ist zu. Haft: %s
+Du bist angebunden. Haft: %s
+Der Riegel ist zu. Man lässt dich raus, sobald Land in Sicht ist
+Du bist gefesselt. Du sitzt, bis sie entscheiden
+%s: Komm raus. Rauf an Deck
+%s: Steh auf, wir binden dich los
+%s: Steig ins Boot. Mit uns fährst du nicht weiter
+%s: Geh zur Wache, dort ist das Tor
+Alarm! Man sucht dich: Mach dich davon und lass dich nicht sehen
+%s: Hast du nicht gehört? Los!
+%s: Komm raus, halt uns nicht auf
+%s: Vorwärts!
+%s: Ich sag's zum letzten Mal. Geh, oder es wird schlimmer
+von der Wache geschlagen
+%s: Beweg dich!
+%s: Kapiert, oder nicht?
+%s: Schluss, es reicht. Ins Boot mit ihm, soll er fahren, wohin er will
+%s: Steh auf und verschwinde. Seh ich dich noch mal, wirst du es bereuen
+%s: Bis zum Kerker sind wir nicht gekommen. Wir setzen dich am ersten Land ab
+Bis zum Kerker seid ihr nicht gekommen. Man setzt dich am ersten Land ab
+Der Kerker ist weit. Du sitzt hier ab, Tage: %d
+%s: Steh auf. Du fährst mit uns an Land
+%s: Wir brechen auf. Geh zum Boot
+%s: Schon wieder? Noch ein Tag für dich, bei halber Schüssel
+%s: Finger weg vom Riegel! Hinsetzen
+%s: Rühr dich nicht, ich seh dich!
+Der Riegel gibt nach. Leise: Weck den Schlafenden nicht, lass dich nicht sehen
+Der Knoten ist auf. Schleich dich fort, ehe sie es merken
+Stunden vergehen
+%s: Mann über Bord! Haltet ihn!
+%s: Wohin so eilig? Zurück. Halbe Schüssel am Tag, und du sitzt länger
+%s: Das dritte Mal. Soll sich die Wache mit dir befassen
+%s: Zweite Flucht. Arrest reicht dir nicht: Wir setzen dich ab, und damit gut
+%s: Abgesessen ist abgesessen. An die Arbeit, und dass so was nicht mehr vorkommt
+Du bist entkommen. Zurück zu ihnen brauchst du nicht, und das Gerede eilt dir voraus
+%s: Geh. Und komm uns nicht mehr unter die Augen
+%s: Keiner da, der dich übernimmt. Verschwinde
+%s: Moment mal. Von dir war doch die Rede!
+%s: Ablösung. Du hast ehrlich Wache gestanden, hier ist ein Zuschlag
+%s: Heute hast du Wache, von zehn bis Mitternacht. Schlaf nicht und geh nicht weit weg
+%s wartet auf Antwort
+Gestehen und zurückgeben
+Gestehen
+Reue zeigen
+Leugnen
+Eine Wache kommt zu dir
+Geh in den Laderaum
+Geh zum Mast
+Geh, wohin man dich führt
+Geh an Deck
+Du wirst losgebunden
+Geh zur Wache, zum Kerkertor
+Geh zum Boot
+Lauf: Man sucht dich
+Leise: Noch hat es keiner gemerkt
+An den Mast gebunden
+Gefesselt
+du wartest auf Land
+Zeit totschlagen
+Riegel öffnen
+Knoten lösen
+Zurück zur Fracht: %s
+Heimlich nehmen: %s
+Dir abgenommene Münzen: %d
+Du schuldest: %s. Zu zahlen an: %s, Frist %s Tage
+%s, Dorf %s
+Dorf %s
+Münzen: %d
+Maß Material: %d
+nichts
+%s: Ich seh, du gibst dir Mühe. Einen Teil erlass ich dir
+Angenommen. Bleibt: %s
+Schuld bezahlt: %s
+Für die Schuld einbehaltene Münzen: %d. Bleibt: %s
+Du schuldest noch: %s. %s Tage zum Zahlen, sonst sitzt du wieder
+Schuld zahlen: %d %s
+Münze
+Du schuldest: %s, %s
+nach der Haft
+Frist abgelaufen
+noch %s Tage
+Schuld: %s. An: %s, %s
+Man erinnert an die Schuld: %s. An: %s, %s
+Die Frist ist um, die Schuld nicht bezahlt: %s. Das spricht sich herum, dafür kommt man in den Kerker
+Schuld: %d
+%s: Jemand aus dem Dorf ist umgekommen, %s. Angriff durch ein Tier: %s
+%s: Ein wildes Tier in der Nähe! %s!
+%s: %s! Alle hierher!
+Trage Fracht
+Hole Fracht
+Vom Schiff handeln
+Dorfältester
+Bürgermeister
+Stellvertreter des Ältesten
+, du bist %s
+, du wohnst hier
+Du gehörst doch schon zu uns
+Nach dem, was du angerichtet hast? Nein
+Mit Freunden unserer Feinde leben wir nicht unter einem Dach
+Wir kennen dich kaum. Hilf dem Dorf mit Taten, dann reden wir
+Du lebst schon im Dorf %s. Nimm erst dort Abschied
+Uns laufen selbst die Leute weg. Das ist kein Ort für ein neues Leben
+Leb bei uns! Ein leeres Haus gibt es gerade nicht, wir bauen dir ein neues. Schlaf solange am Feuer
+Leb bei uns! Dein Haus hat auf dich gewartet
+Leb bei uns! Ein Haus für dich steht leer. Es liegt im %s, Meter: %d
+Dein Haus ist fertig
+gebaut, was geplant war
+Heute hast du deinen Teil schon bekommen. Komm morgen wieder
+Wir haben selbst nichts zu essen. Halt mit uns durch
+Hier, das ist dein Anteil: %s, 2 Stück
+Das ist nicht im Vorrat
+Genug für heute: Der Vorrat gehört allen
+Das ist teuer, umsonst geben wir es nicht her
+du raffst Gemeingut an dich
+%s: Gute Reise. Komm vorbei, du gehörst zu uns
+Leb erst eine Weile bei uns
+Du führst doch schon
+Du bist kaum angekommen. Leb hier noch %d %s
+Nicht alle vertrauen dir. Tu mehr für die Leute
+Du hast bisher zu wenig getan: Bring Essen, Holz, hilf beim Bauen
+Die Versammlung hat erst kürzlich entschieden. Lass den Leuten Zeit zum Umdenken
+Die Versammlung kommt schon zusammen
+Die Versammlung tagt bei Tag und gutem Wetter
+wählen dich wohl
+wählen dich vielleicht
+wählen dich kaum
+%s: Die Führung bleibt gleich, %s
+%s: Jetzt bist du %s. Alles Weitere regelst du im Gespräch mit jedem deiner Leute
+%s: Du hast dein Amt niedergelegt. Jemand anders wurde gewählt: %s
+%s: Die Versammlung hat dich abgesetzt. Jetzt führt %s. Leb wie alle
+%s: Die Versammlung hat dich abgesetzt und aus dem Dorf gewiesen
+%s: Das Dorf gibt es nicht mehr, und du bist nicht mehr sein Oberhaupt
+%s: Das Dorf, in dem du gelebt hast, gibt es nicht mehr
+%s: Man hat von der Meuterei auf deinem Schiff erfahren. Jemand anders wurde gewählt: %s
+stehen fest zu dir
+vertrauen dir
+wollen jemand anderen
+die Leute hungern
+das Essen ist fast alle
+reichlich Essen
+der Gemeinschaftsvorrat ist leer
+wir zahlen Tribut
+der Bau übersteigt die Kräfte
+Die Leute haben sich beruhigt: Sie sehen, dass du dir Mühe gibst
+gaben dir noch eine Chance
+%s: Die Versammlung gab dir noch eine Chance
+Die Leute sind unzufrieden: %s. Du hast zwei Tage, das zu ändern, dann entscheidet die Versammlung
+hast fast den ganzen Gemeinschaftsvorrat weggetragen
+Das Lager ist leer, und alle haben gesehen, wer es war. Gib es sofort zurück, sonst rufen wir die Versammlung
+Genommenes zurückgegeben
+Zurückgegeben, gut. Aber die Leute merken sich das
+Gestohlenes nicht zurückgegeben
+%s: Die Versammlung hat dich wegen Diebstahls am Gemeingut abgesetzt. Jetzt führt %s und wird auch richten
+%s: Neuigkeiten während deiner Abwesenheit: %d. Die letzte: %s
+%s: Man ist mit der Führung unzufrieden und bittet dich, sie zu übernehmen
+%s: Die alte Führung wurde abgesetzt, jetzt führt %s
+Die Nachbarn murren: Du lebst bei uns, aber von deiner Arbeit sieht man nichts. Bring Essen oder Holz, hilf beim Bauen
+Die Nachbarn sind böse: noch drei Tage ohne Arbeit, und du musst ausziehen
+%s: Schmarotzer brauchen wir nicht. Das Haus bekamen die, die arbeiten
+Verstanden
+Dorfangelegenheiten
+bei dir
+im Lager
+warten am Ufer
+am Boden
+, %d m
+Deine Gruppe, Leute: %d. Sie warten am Lager, das Kommando hat %s
+Deine Gruppe, Leute: %d. Sie warten am Ufer, das Kommando hat %s
+Schiff „%s“, Leute: %d. Liegt still und wartet, Kapitän %s
+Schiff des Dorfs %s, unterwegs zum Dorf %s
+Als Matrose: Der Kapitän befiehlt, du arbeitest und gehst Wache. Essen gibt es, im Hafen Lohn, Münzen: %d
+Gehen kannst du an jedem Tag
+Du stehst unter Arrest: %s
+Du bist in einer fremden Gruppe: %s, Anführer %s, Leute: %d
+Du bist Matrose auf einem Schiff des Dorfs %s
+Du bist Passagier auf einem Schiff des Dorfs %s
+, ihr fahrt zum Dorf %s
+Mannschaft verlassen
+Gebt mir ein Boot
+Kapitän: Reisende soll man nicht aufhalten. Wir fieren ab
+Setzt mich an Land ab
+Kapitän: Kommt Land in Sicht, drehen wir bei und fieren ein Boot ab
+Kommt Land in Sicht, setzt man dich ab
+Das Schiff ist klein und hat kein Beiboot: Steig aus, wenn es anlegt, oder spring über Bord
+Zwischenhalt: Du kannst jetzt an Land
+Kapitän: Wie du willst. Wir nehmen dich als Passagier mit, an Land steigst du aus
+Kapitän: Wie du willst. Mach's gut
+Du bist an Land gegangen. Ab jetzt bist du auf dich gestellt
+Das Schiff ist weg. Ab jetzt bist du auf dich gestellt
+%s: Du bist zurück! Wir haben gewartet. Wir kommen mit
+%s: Genau wie bestellt. Hier dein Lohn, Münzen: %d
+Zum Handeln sind schon Leute unterwegs: %s
+Nichts zu verkaufen und nichts zum Kaufen ausgewählt
+%s: Dort handelt man nicht mit uns
+Zu spät zum Aufbruch: Wir gehen morgen früh
+Keiner da zum Gehen: Nötig sind mindestens zwei Freie an Land
+Dort kommt man nicht hin: ringsum Wasser
+%s: Zum Handeln aufgebrochen, Leute: %d.
+ Alles tragen sie nicht, der Rest kommt ein andermal
+Zurück aus dem Dorf %s: Ware verkauft für %d
+, gekauft: %s
+. In der Kasse sind %d Münzen
+Die Händler kamen mit leeren Händen zurück
+Wer zum Handeln ging, kam nicht zurück: Ware und Münzen sind verloren
+machen sich zum Handeln fertig: %s
+gehen handeln: %s
+handeln: %s
+kommen vom Handeln zurück: %s
+Mannschaft: Eine Kanone und eine leere Pforte sind da, wir stellen sie auf
+Sie suchen einen neuen Ort
+Sie fahren zum Dorf %s
+zieht übers Wasser fort, um einen neuen Ort zu suchen
+fährt zum Dorf %s
+%s: Das ist verfault, das fressen nicht mal Schweine
+%s: Essen! Danke, unsere Kinder hungern schon
+%s: %s kommt auf den Gemeinschaftstisch. Danke für die Gabe!
+Gemeinschaftstisch: %s
+Vorräte für %s Tage
+Verfaultes isst hier keiner
+Tier dem Dorf geben
+Spendieren: %s
+Dem Dorf geben: %s
+%s: Das ist ja ein Festmahl! Danke
+%s: %s, %d in den Gruppenvorrat
+keine Familien mehr da
+Wir bringen Fracht vom Schiff an Land
+Wir bringen Fracht aufs Schiff
+Wir bringen das Boot zurück
+Wir machen uns auf, die Fracht zu holen
+Das Boot mit deiner Bestellung fuhr zum Ufer: Keiner nimmt sie an
+Ich gehe heim
+Jegor
+Foma
+Gordej
+Sachar
+Prochor
+Jelissej
+Nasar
+Matwej
+Gleb
+Demjan
+Ignat
+Makar
+Semjon
+Fjodor
+Arsen
+Danila
+Warwara
+Darja
+Anfissa
+Wassilissa
+Praskowja
+Xenia
+Sofja
+Wera
+Ljubawa
+Nastasja
+Pelageja
+Aljona
+Rada
+Mila
+Faina
+Olga
+Essensstand
+Handwerkerstand
+ein Lebensmittelladen
+ein Handwerkerladen
+ein Kramladen
+ein großer Laden
+eine große Werkstatt
+Feind
+friedlich
+fremd
+eigenes
+Die Leute sind schon im Einsatz
+Geht zuerst an Land
+%s: Dort leckt man noch die Wunden, zu holen gibt es nichts
+%s: Am Ufer sind keine Schiffe zu sehen
+Über Land kommt man nicht zu ihnen
+du schickst uns gegen friedliche Leute
+Keiner da zum Gehen: mindestens zwei nötig
+%s: So etwas machen wir nicht
+Wir gehen Schiffe zerstören: %s. Wir warten auf die Dunkelheit
+Wir ziehen auf Raubzug: %s
+Abgelehnt haben: %s
+In Haft: %s, frei %s
+Im Einsatz: auf dem Weg zum Dorf %s
+Im Einsatz: warten beim Dorf %s auf die Dunkelheit
+Im Einsatz: %s
+Kommen vom Einsatz zurück
+Man hat uns bemerkt! Weg hier
+deine Gruppe
+%s: Überfall! Deine Leute greifen an
+%s: Kampf bei den Schiffen
+%s ist beim Überfall umgekommen
+%s: Deine Leute haben gesiegt und bringen die Beute
+%s: Der Überfall wurde abgewehrt, deine Leute ziehen mit leeren Händen ab
+Beute im Vorrat: %s
+%s: Wer die Schiffe leckschlug, weiß dort keiner
+%s: %s wurde gefasst und kommt in den Kerker
+%s: %s wurde gefasst und muss es abarbeiten
+%s ist wieder frei und kehrt zur Gruppe zurück
+%s: %s, dich kenn ich! Du hast uns ausgeraubt. Raus hier
+arbeitet die Strafe ab
+Ihr seid schon genug
+Das ist nichts für mich
+Ich hab Angst. Hol jemand Mutigeren
+du rufst dazu auf, die Nachbarn zu schlagen
+Das sind unsere Freunde! Der Älteste wird davon erfahren
+Nein, ohne mich
+Gehen wir. Sag, wann, ich bin dabei
+%s geht heim ins Dorf %s
+dein Schiff
+ein Schiff aus dem Dorf %s
+mit einem Boot
+mit zwei Booten
+mit drei Booten
+mit vier Booten
+mit fünf Booten
+mit sechs Booten
+zwei Flöße
+drei Flöße
+vier Flöße
+fünf Flöße
+sechs Flöße
+Im Dorf gibt es keine Boote: Wir binden %s und fahren damit
+Fracht für %d %s, aber Boote: %d. Wir nutzen sie und binden noch %s
+Fahrt
+Fahrten
+Fahrten
+Fahrt
+wir fangen morgens an
+bis Mittag sind wir fertig
+bis abends sind wir fertig
+morgen sind wir fertig
+in %d Tagen sind wir fertig
+Keine Siedlung in der Nähe: niemand zum Handeln
+%s: Hier wohnt niemand, keiner zum Handeln
+%s: Du hast unsere Leute über Bord geworfen. Mit dir handelt keiner
+%s: Hier redet man schlecht über dich. Ohne Wiedergutmachung kein Handel
+Das Ufer ist weit: Komm etwa %d m näher
+%s: Nacht, alle schlafen. Morgen früh handeln wir
+Die letzte Bestellung wird noch verladen: Warte oder storniere den Rest
+So viel ist nicht auf dem Schiff: %s
+So viel brauchen sie nicht: %s, sie nehmen %d
+So viel gibt es hier nicht: %s
+Wähle, was du verkaufst oder kaufst
+So viel passt nicht in den Laderaum: %d kg frei
+Es fehlen Münzen: %d. Leg Ware dazu
+So viele Münzen haben sie nicht, nur %d. Nimm den Rest als Ware
+Boote kommen nicht ans Schiff: ringsum Untiefen. Leg woanders an
+%s: Abgemacht. Die Fracht geht über die Planke
+%s: Abgemacht. %s
+%s: Auf dem Schiff fehlte versprochene Ware, wir rechnen nach dem Gelieferten ab
+%s: Frühere Ware bezahlt, Münzen: %d
+das Schiff legt ab
+%s: Der Rest ist storniert. Was unterwegs ist, kommt noch
+%s: %s. Wir rechnen ab, was geschafft wurde
+Die Fracht ist an Bord, Kapitän, alles abgezählt. Der Handel mit %s ist erledigt
+%s: Alles gebracht. Handel erledigt
+%s: Geliefertes ist bezahlt
+%s: Das Floß ist fertig, wir nutzen es auch
+, das nächste binden wir
+im Lager
+längsseits
+in den Booten
+an Deck
+noch im Laderaum
+Fracht: %s
+%d von %d gebracht
+Nur Schlafmatten
+Stroh und Stoff am Boden, dafür schnell
+Schlicht
+Betten, Tisch mit Bank, Truhe, Kerze und Öfchen mit Rohr
+Gemütlich
+Betten, Herd, Tisch mit Stühlen, Regal, Truhe, Fass, Licht und Läufer
+Kein Haus in der Nähe: Geh heran oder hinein
+Das Haus ist noch nicht fertig: erst Wände und Dach, dann Möbel
+Einrichtung: noch %d
+%s: Das Haus ist eingerichtet. Schlafplätze: %d
+%d passen nicht mehr hinein: Ein zweites Haus oder Lager ist nötig. Vorerst legen sie Matten auf den Boden
+Um Aufnahme bitten...
+Leute: %d
+Du lebst und isst mit ihnen, der Anführer gibt dir Arbeit und zahlt dafür. Gehen kannst du jederzeit
+deine eigenen Leute zur Meuterei getrieben hast
+aus der Haft geflohen bist
+Häuser zerstörst
+fremde Schiffe versenkst
+deine Schulden nicht bezahlst
+Leute weggeführt hast und ein Dorf leer steht
+die Toten störst
+jemand von euch hat bei uns Unheil angerichtet
+Du hast alles abgegolten: Man sucht dich nirgends mehr. Aber deinen guten Namen musst du durch Taten zurückgewinnen
+Dafür sucht man dich nicht mehr. Übrige Fälle: %d, %s
+%s: Hier erzählt man, wie ein Kapitän sein Schiff nicht im Stich ließ. Ansehen %d
+Der Name ist verwittert
+Jahr
+Jahre
+Jahre
+Tag %d: %s
+an Altersschwäche gestorben
+an Altersschwäche gestorben
+beim Überfall umgekommen
+beim Überfall umgekommen
+von der Reise nicht zurückgekehrt
+von der Reise nicht zurückgekehrt
+von einem Baum erschlagen
+durch deine Hand gestorben
+durch deine Hand gestorben
+von einem Bären zerrissen
+von Wölfen zerrissen
+von einem Tiger zerrissen
+von einem Wildschwein getötet
+von einem Tier getötet: %s
+von einem Tier getötet
+umgekommen
+umgekommen
+Skelett
+Knochen nehmen
+%s: Auf dem Friedhof wurde ein Grab geöffnet. Man sucht, wer die Toten gestört hat
+%s: Und woher hast du die Knochen? Von unserem Friedhof!
+In der Erde liegt ein Skelett
+%s: Gäste aus dem Dorf %s erzählten, du hältst zum Dorf %s. Und die sind verfeindet
+%s: Hier hat man gehört, du hältst zum Dorf %s. Und die sind verfeindet
+Mal hier, mal dort... Nee, ich komme nicht mit
+Heute für uns, morgen für die. Nein, ich bleib lieber daheim
+Entscheide erst, zu wem du gehörst, dann ruf Leute
+Du teilst dein Brot mit dem Dorf %s. Such deine Leute dort
+Du teilst dein Brot mit dem Dorf %s, und das sind unsere Feinde. Wir handeln nicht mit dir.
+Wir haben gehört, du hältst zum Dorf %s. Sprich schnell und geh.
+Mal hier, mal dort... Zu wem du gehörst, weiß keiner. Also, was willst du?
+Wir haben gehört, wie du unsere Feinde verdroschen hast. Du bist einer von uns, rein!
+mal hier, mal dort... Zu wem gehörst du eigentlich?
+schaut, wer da kommt. Ein Freund vom Dorf %s
+Deine Sachen sind längst weg: teils gegessen, teils verkauft. Nichts für ungut.
+Wir haben bei denen alles durchwühlt. Hier ist deins, nimm.
+Was noch da ist, gehört dir. Es waren harte Zeiten, nichts für ungut.
+Wir lassen keinen im Stich! Wir sammeln Leute, das Dorf %s wird dafür büßen.
+Du hast wegen uns gelitten. Zum Kämpfen fehlt uns die Kraft, aber hier, nimm: %s.
+Brot und %d Münzen
+Brot
+%s: Unsere sind gegen das Dorf %s gezogen und stellen sie deinetwegen zur Rede
+%s: Wir hörten, wie du die Leute aus dem Dorf %s verdroschen hast. Gut gemacht, danke!
+Du teilst dein Brot mit dem Dorf %s. Geh, solange es hell ist
+Ah, ein Freund vom Dorf %s! Komm mal her
+Freund vom Dorf %s? Gib alles her, oder wir töten dich
+Ich sagte, geh. Ein drittes Mal sag ich's nicht
+Du hast es so gewollt!
+Halt! Packt ihn!
+im Kampf getötet
+%s lässt den Kampf und rennt davon
+klappt wahrscheinlich
+könnte klappen
+klappt wohl kaum
+Ich will nichts hören. Geh weg
+Red mich nicht voll! Jetzt wird's teurer
+Gut, heute nicht. Aber wir sehen uns wieder
+Na, selbst schuld. Auf ihn!
+Dann geh. Ich begleite dich
+Du schweigst? Dann nehmen wir es selbst!
+Verschwinde. Wir tun dir nichts mehr
+Das reicht. Geh, solange wir dich lassen
+Na gut, reden kannst du. Geh
+Gut, bleib bis zum Abend. Aber wir schauen hin
+Na also, geh
+Und lass dich hier nie wieder blicken!
+Weg... Macht nichts, wir sehen uns noch
+Abgewehrt! Das Dorf %s mag dich nun nicht, aber sie haben angefangen
+Räuber nahmen das Wertvollste aus deinem Beutel
+Schon gut, ich gehe
+Erklären
+Antworten
+Zuschlagen
+%s: Es wird dunkel, wir machen Halt für die Nacht
+Es wird hell, die Gruppe steht auf
+Weitergehen
+Wir stehen auf und gehen weiter
+He, du im Wasser! Komm rauf, wir bringen dich ans Ufer
+An Bord, als Passagier bis zum Ufer
+Hier ist Brot, und wärm dich auf. Du bist unser Passagier bis zum Dorf %s, aussteigen kannst du jederzeit
+Ich komme mit, ich habe das Kommando
+In der Mannschaft anheuern...
+Die Bordwand ist von innen durchgeschlagen, die Späne sind frisch. Wer es war, weiß keiner
+jemand beschädigt das Schiff
+hat die Bordwand unter uns durchgeschlagen
+%s: Du versenkst das Schiff unter uns? Schluss, Hände her
+%s: Hauptmann, warum hast du die Bordwand durchgeschlagen? Es läuft rein! Wir dichten es jetzt ab. Ein zweites Mal dulden wir das nicht
+%s: Die Bordwand ist durchgeschlagen, die Späne sind frisch, und die Axt hast du. Warum? Wir dichten es ab, aber ein zweites Mal dulden wir das nicht
+%s: Bei einem Schiff ist die Bordwand durchgeschlagen, die Späne sind frisch. Wer es war, weiß keiner
+Das feindliche Schiff liegt auf Grund oder ist bald so weit. Daheim, im Dorf %s, gibt es dafür eine Belohnung
+%s: Danke für das feindliche Schiff. Deine Belohnung: %s
+%s: Danke für das feindliche Schiff. Belohnen können wir dich gerade nicht
+Du hast gesehen: %s
+Erzählen: %s
+Gegen den Anführer aufhetzen
+Wahl vorschlagen
+Neuling
+%s: So was hab ich auch schon bemerkt. Na, dieser Anführer...
+%s: Dir glaub ich. Das müssen die Leute wissen
+%s: Kaum bist du bei uns, schon schwärzt du den Anführer an
+%s: Na, danke dir. Du gehörst zu uns, anders als manche
+%s: Danke
+%s: Darüber haben wir schon geredet. Lass mich nachdenken
+%s: Mir liegt er auch quer. Ich sag's meinen Leuten
+%s: Lass das bleiben. Das sag ich dem Anführer
+%s: Das geht mich nichts an
+%s: Heute wurde schon entschieden
+%s: Uns ist der hier recht. Mach keinen Ärger
+Du bist gewählt! Das ist jetzt deine Gruppe
+Die Mannschaft hat jemand anderen zum Kapitän gewählt: %s
+Dem Anführer unterschieben: %s
+%s: Was schiebst du dem Anführer da unter? Halt, stehen bleiben!
+Untergeschoben. Findet man es, muss er dafür geradestehen
+Unter dem Lager des Anführers fand sich das Verschwundene: %s
+Ihm kannst du die Führung nicht übergeben
+Schiff und Leute gehören dem Dorf: Bring sie dem Dorf zurück, statt sie zu übergeben
+Jetzt nicht: Die Leute warten auf Antwort
+%s führt jetzt. Du bist in der Gruppe wie alle anderen, deine Arbeit bekommst du von dort
+%s führt jetzt. Du gehst allein, sie bleiben und leben ihr eigenes Leben
+Hol erst alle an Bord
+Sie können nirgendwohin: Kein Dorf am Ufer in der Nähe. Fahr näher an einen Hafen
+%s ist jetzt Kapitän. Du bist einfacher Matrose auf dem Schiff
+%s ist jetzt Kapitän. Das Schiff fährt mit ihnen fort, du steigst aus
+Wächter: Gehen wir. Deine Sachen bleiben erst mal bei mir. Der Kerker ist dort bei der Markierung, %d Schritte. Geh von selbst, ich will dich nicht treiben müssen
+Der Wächter hat die Axt genommen
+Wächter: Komm raus, hörst du nicht! Die Arbeit wartet
+Wächter: Was stehst du da? Ab zum Kerker!
+Wächter: Ich sag's zum letzten Mal: Geh, oder es wird schlimmer
+Der Wächter mag keine Sturköpfe
+Wächter: Beweg dich!
+Wächter: Kapiert, oder nicht?
+Wächter: Selbst schuld
+Wächter: Stur? Dann sitzt du eben länger
+Du sitzt im Kerker. Deine Sachen hat der Wächter. Morgens geht es an die Arbeit, Essen gibt es morgens und abends. Schaffst du alles oder sitzt du die Zeit ab, lässt man dich frei, du kannst aber auch fliehen
+Wieder eingesperrt. Das Urteil gilt weiter
+Wieder eingesperrt. Jetzt sitzt du länger
+Die Tür ist zu. Soll nicht erfüllt: halbes Abendessen, längere Haft
+Die Tür ist zu. Soll erfüllt, Abendessen um acht
+Wächter: An die Arbeit! Komm raus
+Wächter: Hier ist die Axt. Soll für heute: %d Maß, insgesamt noch %d. Stämme, Bretter, Stein. Geh nicht weit weg, Essen gibt's am Abend
+%s: Das Alte ist vergessen, man sucht dich nicht mehr
+%s: Hier gibt es jetzt einen Kerker, und deine Taten sind nicht vergessen. Mach es mit Gutem wett oder bleib fern
+Wächter: Iss. Soll nicht erfüllt, also eine halbe Schüssel und eine halbe Kelle
+Der Wächter schob eine Schüssel Brei und eine Kelle Wasser herein
+Wächter: Es ist dunkel, ab in die Zelle. Die Axt gibst du an der Tür ab
+Wächter: Was stehst du da? Arbeite!
+Der Wächter mag keine Faulenzer
+Wächter: Hab ich dich! Zurück, und zwar flott
+Wächter: Du hast deine Zeit abgesessen, komm raus. Hol deine Sachen am Posten ab
+Wächter: Hier sind deine Sachen. Aber dein Ruf ist schlecht: Geh, herein kommst du nur noch mit Geschenken
+Wächter: Hier sind deine Sachen. Geh, aber wir vergessen nicht
+Du bist aus der Haft geflohen! In diesem Dorf bist du nicht willkommen
+Essen und Wasser gibt es morgens und abends, tagsüber Arbeit
+Der Wächter schaute in die Zelle und ging
+%s: Einsperren können wir dich nirgends. Verschwinde aus dem Dorf und lass dich nie wieder blicken
+Below
+Lessin
+Jerschow
+Gordejew
+Sawin
+Tumanow
+Wetrow
+Sorin
+Snegow
+Roschtschin
+Sokolow
+Schurawljow
+Orlow
+Lebedew
+Woronow
+Kalinin
+Berjosin
+Dubow
+Klenow
+Rutschjow
+Oserow
+Gromow
+Morosow
+Krylow
+Simin
+Weschnjakow
+Serow
+Rjabow
+Tichonow
+Frolow
+Nasarow
+Larin
+Panin
+Judin
+Sewerow
+Gorin
+Kotow
+Wolkow
+Stepanow
+Malinin
+Rjabinin
+Trawin
+Tschaikin
+Ossokin
+Medwedew
+Jassenew
+Ustinow
+Drosdow
+Belowa
+Lessina
+Jerschowa
+Gordejewa
+Sawina
+Tumanowa
+Wetrowa
+Sorina
+Snegowa
+Roschtschina
+Sokolowa
+Schurawljowa
+Orlowa
+Lebedewa
+Woronowa
+Kalinina
+Berjosina
+Dubowa
+Klenowa
+Rutschjowa
+Oserowa
+Gromowa
+Morosowa
+Krylowa
+Simina
+Weschnjakowa
+Serowa
+Rjabowa
+Tichonowa
+Frolowa
+Nasarowa
+Larina
+Panina
+Judina
+Sewerowa
+Gorina
+Kotowa
+Wolkowa
+Stepanowa
+Malinina
+Rjabinina
+Trawina
+Tschaikina
+Ossokina
+Medwedewa
+Jassenewa
+Ustinowa
+Drosdowa
+verringert
+geboren
+angekommen
+fortgegangen
+gestorben
+herangewachsen
+%s: %s ist erwachsen und packt mit an
+%s: %s ist erwachsen und packt mit an
+%s: %s starb an Altersschwäche, das ganze Dorf gab ihr das letzte Geleit
+%s: %s starb an Altersschwäche, das ganze Dorf gab ihm das letzte Geleit
+%s: Ein Mädchen ist geboren, %s
+%s: Ein Junge ist geboren, %s
+%s: Es gibt wieder jemanden, der Kinder großzieht
+%s: Nur Männer sind geblieben. Es wird keine Kinder geben, das Dorf stirbt aus
+%s: Nur Frauen sind geblieben. Es wird keine Kinder geben, das Dorf stirbt aus
+Ich ziehe ins Dorf %s: Man hat mich eingeladen
+Wir ziehen ins Dorf %s: Dort stehen Häuser leer
+Sie verlieren ihren einzigen Jäger
+Sie verlieren ihren einzigen Handwerker
+Wer soll jetzt noch jagen?
+Wer soll jetzt noch werkeln?
+Wir sind ohnehin nur noch wenige
+Wer soll jetzt noch pflügen?
+Holst du sie fort, erholt sich das Dorf nicht mehr
+Nur Männer bleiben übrig
+Nur Frauen bleiben übrig
+Nur Männer sind geblieben. Das ist kein Leben mehr, nur noch ein Warten aufs Ende
+Nur Frauen sind geblieben. Das ist kein Leben mehr, nur noch ein Warten aufs Ende
+%s: Danke fürs Herbringen. Jetzt geht es uns gut!
+%s: Fertig, %s vom Spieß! Wer Hunger hat, ans Feuer
+%s hinter der Tür: %s
+Die Tür ist verriegelt, sie wird aufgebrochen
+Die Tür ist eingeschlagen
+Verzeihen
+Strafe in den Gemeinschaftsvorrat
+Arbeit fürs Dorf
+In den Kerker
+Verbannen
+Brot verschwunden
+In der Vorratskammer fehlt Brot. Es klagt an: {a}, es verantwortet sich: {b}.
+Ich hab alles mit eigenen Augen gesehen: das Hemd vollgestopft, und schnell um die Ecke.
+Ja, das Brot ist bei mir. Die Kinder hatten nichts zu essen, und zu bitten hab ich mich geschämt.
+Das ist mein Anteil für die Woche, der wurde gestern vor aller Augen beiseitegelegt!
+So war es: Das Brot wurde heimlich weggetragen, und dann gab es Tränen.
+Der Anteil wurde wirklich vor allen beiseitegelegt. Das ist ein Irrtum.
+Die fremde Axt
+{a} findet die eigene Axt nicht und beschuldigt die Nachbarn. Vor Gericht steht {b}.
+Abends war Besuch da, und morgens fehlte die Axt. Wer soll es sonst gewesen sein?
+Die Axt hab ich. Meine ist kaputt, ich wollte sie später zurückgeben.
+Ich hab sie nicht! Wir waren zusammen am Fluss, dort muss man suchen.
+Wir haben die Axt gesehen, sie steht hinter einem fremden Ofen.
+Die Axt liegt am Ufer, beim Steg. Dort wurde sie vergessen.
+Schlägerei
+{a} zeigt eine aufgeplatzte Lippe. Daneben steht {b}, den Blick am Boden.
+Kein böses Wort ist gefallen, und gleich die Fäuste!
+Ja, ich war's. Ich halte diese Witze nicht mehr aus.
+Der erste Schlag kam nicht von mir, frag, wen du willst.
+So war es: für nichts zugeschlagen.
+Wer sich jetzt beklagt, fängt sonst die Schlägereien an.
+Alte Schuld
+{a} verlangt sechs Münzen zurück, geliehen schon im Frühjahr. Schulden hat {b}.
+Bis zum Herbst war es versprochen, und jetzt lacht man mir ins Gesicht.
+Die Schuld gibt es, das bestreite ich nicht. Ich zahle, sobald ich etwas habe.
+Alles ist mit Brennholz bezahlt, zwei Wochen hab ich gekarrt!
+Nichts ist bezahlt, das weiß jeder.
+Brennholz wurde gebracht, ein ganzer Stapel. Die Schuld ist beglichen.
+Flurschaden
+Ziegen haben fremden Kohl gefressen. Der Garten gehört {a}, die Ziegen {b}.
+Das Gatter stand sperrangelweit offen, da kamen sie eben.
+Das Gatter blieb offen, meine Schuld.
+Das Gatter war zu! Die Jungen haben die Stange herausgezogen.
+Das Gatter steht ständig offen.
+Kinder haben dort gespielt und die Stange mitgenommen, wir haben es gesehen.
+Fast abgebrannt
+Nachts fing das Stroh an der Scheune Feuer. Alarm schlägt {a}, und Feuerwache hatte {b}.
+Am Feuer eingeschlafen! Um ein Haar wären wir ohne Vorräte geblieben.
+Der Schlaf hat mich übermannt, ich geb's zu. Den ganzen Tag hab ich Holz gefällt.
+Keiner hat geschlafen! Der Wind trug einen Funken herüber, und löschen musste ich es auch noch.
+Das Schnarchen am Feuer hörte man im ganzen Dorf.
+Wer Wache hielt, hat auch gelöscht. Seht die verbrannten Hände.
+Nachts am Lager
+{a} bringt jemanden vor Gericht, der nachts am Lager gefasst wurde. Es ist {b}, im Beutel Seile und Nägel.
+Schon das zweite Mal, und wieder nachts.
+Ich wollte es bei Durchreisenden tauschen. Der Teufel hat mich geritten.
+Man hat mich nach einem Seil geschickt, um das Boot festzumachen! Es war doch Wind.
+Nicht zum ersten Mal wühlt dort nachts jemand herum, und immer ist es dasselbe Gesicht.
+Stimmt, das war ein Auftrag. Seitdem ist das Boot auch festgemacht.
+Übles Gerücht
+{a} schlägt Alarm: {b} schüttet etwas in den Brunnen.
+Aus einem Beutelchen, direkt ins Wasser! Und dann tut der Bauch weh.
+Mir ist Salz hineingefallen, und ich hab mich nicht getraut, es zu sagen. Das Wasser ist salzig, ja.
+Das ist Asche vom Eimer. Das Wasser ist sauber, ich trinke es jeden Tag.
+Drei Tage konnte man das Wasser nicht trinken, und keiner hat es zugegeben.
+Wasser wie immer. Und das Bauchweh kommt von den Pilzen gestern.
+wollte nicht richten, sie klärten es selbst
+im Dorf gibt es keinen Kerker
+wir sind ohnehin wenige
+nach bestem Gewissen gerichtet
+jemanden unschuldig verurteilt
+Schuld durchgehen lassen
+zu streng
+milde gerichtet
+Die Leute sagen: %s
+jemanden im Kerker begnadigt
+Richte über uns
+Wartet auf das Urteil
+Anhören und richten
+richte über uns! %s
+%s, auf dem Heimweg
+Floß
+Binden: %d von %d Stämmen
+Vorräte
+Zelt zum Übernachten
+Feuer auf Lehm
+leer, festgemacht
+gegen Morgen
+gegen Mittag
+gegen Abend
+zur Nacht
+heute %s
+morgen %s
+in %d Tagen %s
+Holz holen: %s, zurück %s
+Holzfäller des Dorfs %s
+Wir fahren mit Flößen in den Wald, Stämme holen
+macht Munition an Deck bereit
+trägt Munition zu den Kanonen
+trägt Süßwasser
+zurrt Fracht mit Seil fest
+räumt Überflüssiges in den Laderaum
+trinkt Wasser
+löscht das Feuer
+Oberdeck
+Back und Poop
+Batteriedeck %d
+Laderaum
+Unterdeck
+Kugeln zur Hand: %d, Pulver für %d Schuss, Wasser: %d Eimer
+nicht festgezurrt: %d
+die Fracht ist nicht festgezurrt, und es fehlt Seil
+kein Material dafür: %s. Nötige Bretter: %d, Seile: %d
+die Wasserfässer sind leer, und Süßwasser ist nicht in der Nähe: Fahr an ein Ufer mit Fluss oder Brunnen
+Das Boot hat Süßwasser gebracht, Eimer: %d
+Anführer
+schläft bei sich zu Hause
+trägt Stämme aus dem fernen Wald
+geht in den fernen Wald
+fällt den fernen Wald
+im Einsatz
+Schiffbau
+Etwas bauen...
+%s starb im Kampf mit einem Tier
+%s wurde von einem Tier getötet
+%s und %s gehen aufeinander los!
+%s: Ich wollte nur gucken!
+%s: Nur ein Schlückchen...
+%s: Ich schlaf nicht! Hab nur die Augen zu
+%s: Zum Teufel mit allem!
+%s: Ich hab mich nur kurz hingesetzt
+%s: Alle sind zur Versammlung am Feuer gerufen
+%s: Die Versammlung ging auseinander, ohne auf dich zu warten
+Dafür %d, dagegen %d
+Nachbarn! Unter uns ist jemand, der das Dorf führen will. Wer dafür ist, hebe die Hand
+Nachbarn! Unser Oberhaupt hat den Gemeinschaftsvorrat weggetragen und nicht zurückgegeben. Wer für das Bleiben ist, hebe die Hand
+Nachbarn! Es steht schlecht um uns. Wer dafür ist, dass unser Oberhaupt bleibt, hebe die Hand
+Für dich
+Gegen dich
+Dafür
+Dagegen
+setz den Kapitän ab, %s taugt nichts
+gib dem Gruppenvorrat zurück, was du genommen hast
+bestraf den Dieb, den du laufen ließt: %s
+gib den Leuten satt zu essen, zwei Portionen für jeden
+leg am Ufer an und lass die Leute an Land
+teil deinen Besitz, 3 Münzen für jeden
+Man gehorcht dir nicht mehr: Meuterei an Bord
+Man gehorcht dir nicht mehr
+Die Leute verweigern schwere Arbeit: %s
+Die Leute murren: %s
+Die Leute sind wütend und verweigern schwere Arbeit: %s
+alles ist verkehrt
+Die Leute sind wieder guter Dinge und murren nicht mehr
+Die Leute haben jemanden als Sprecher gewählt. %s sagt: %s. Frist bis morgen Abend
+hat getan, worum man bat
+Die Leute warten auf Antwort. Kommt bis zum Abend keine, bist du selbst schuld: %s
+wollte ihren Sprecher nicht einmal anhören
+%s: Na, pass nur auf. Wir haben im Guten gefragt
+Die Leute sind zufrieden: %s
+%s und noch %d fesseln den Dieb selbst: %s. Bestrafst du ihn nicht, gibt es Meuterei
+Meuterei! %s gehen fort, bekamen aber keine Vorräte: Die Treuen haben sich zu dir gestellt
+Meuterei! Jetzt führt %s. Du wirst festgenommen
+Meuterei! %s nahmen ihren Anteil und gingen: %s
+ein Teil des ganzen Vorrats
+die Unzufriedenen sind fort
+Deine früheren Leute haben das Lager abgebrochen und gehen nun ihren eigenen Weg
+Meuterei an Bord! %s und noch %d kommen auf dich zu. Verhandle, kämpfe oder spring über Bord
+Meuterei an Bord! %s und noch %d haben den Kapitän eingesperrt und nehmen das Schiff mit. Hol es ein und steig an Bord
+%s: Schon wieder? Einmal haben wir verziehen. Schluss, Hände her
+%s: Halt. Das war für alle. Leg es zurück, aber flott
+%s: Halt. Du hast uns das Dach genommen. Leg Holz für ein neues in den Vorrat: sechs Stämme oder zwei Dutzend Bretter
+gab Holz für eine neue Unterkunft
+Das Holz ist angenommen. Aber mach das nicht wieder
+hat die eigenen Leute bestohlen, es aber zurückgegeben
+Du hast es zurückgelegt, damit ist es gut. Aber man merkt es sich
+%s: Ich sag's zum letzten Mal: Gib es dem Vorrat zurück
+%s: Ich sag's zum letzten Mal: Leg das Holz in den Vorrat
+Du hast die Mannschaft zu weit getrieben und führst nicht mehr. Kapitän ist jetzt %s
+Du hast die Gruppe zu weit getrieben und führst nicht mehr. Das tut jetzt %s und wird auch richten
+jetzt führt jemand anders
+Deine Getreuen wurden an Land gesetzt und warten dort: %s
+Das Schiff „%s“ gehört jetzt ihnen, Kapitän ist %s, und du bist einfacher Matrose
+Das Schiff „%s“ ist in der Hand der Meuterer, Kapitän ist %s. Zurück bekommst du es nur mit Gewalt
+Die Meuterer haben dich umzingelt: %s führt sie an
+%s ist jetzt Kapitän: In den Laderaum mit ihm!
+die Meuterei ist vorbei
+Die Meuterei ist vorbei. Der Rädelsführer ist festgenommen, die anderen gehorchen dir wieder
+Nötig sind %d Münzen: %d für jeden
+Zu wenig Essen: %d Portionen nötig
+Der Dieb ist nicht mehr hier
+%s: Schlagt ihn!
+%s: Schon gut, schon gut, ich ergeb mich
+von Meuterern verprügelt
+%s: Er hat genug
+%s: Ich spreche für alle. %s
+Aufs Schiff: %s
+Ins Lager
+Zu deinem Haus
+Warte auf die Lieferung: Fährst du weg oder brichst das Lager ab, ist die Bestellung verloren
+Deine Truhe
+Sachen: %d
+Das Dorf hat keinen Zugang zum Wasser
+Das Schiff liegt zu weit weg: Boote kommen nicht hin
+Zu weit: So viel tragen sie nicht
+%s lässt sich nicht verpacken: Nimm es so mit
+Nichts zu liefern oder kein Ziel
+Aus der Kasse bezahlt, also gehört es allen: Es kommt ins Lager oder aufs Schiff, nicht zu dir
+Kein Platz an Deck: Räum einen Durchgang frei
+%s: Wir schnüren es und schicken es los. %s
+das Schiff, auf dem du angeheuert hast
+Der Ballen ist noch nicht da, noch etwa %d Min. Gehst du weiter weg, ist er verloren
+Die Bestellung aus dem Laden, %s, ist verloren: %s
+Die Einkäufe aus dem Laden, %s, wurden in deine Behälter umgeräumt
+%s längsseits: Den Rest macht die Mannschaft
+%s längsseits, auf dem Steg. Auf dem Schiff ist keine Mannschaft: Lade es selbst, bevor du ablegst
+Am Seil hochziehen: %s
+Gemeinsame Kanone
+Gemeinsamer Ballen
+Gemeinsames Fass
+Gemeinsame Truhe
+Deine Kanone
+Dein Ballen
+Dein Fass
+Nicht alles passte in deine Behälter, der Rest ist im Ballen
+Gewitter
+Nacht
+der Träger wurde verschreckt
+Aus der Kasse gekauft, jetzt im Gruppenvorrat: %s
+am Haus
+Der Ballen ist noch nicht da, noch etwa %d Min. Gehst du, ist er verloren. Willst du trotzdem los, befiehl es noch mal
+Das wurde aus der Kasse bezahlt, es gehört allen
+Du hast es selbst genommen, getragen wird es nicht mehr
+Bestellung verloren: %s. Sie geht zurück in den Laden
+Wird reisefertig gemacht: %d%%
+Wird verschnürt: %d%%
+Wartet aufs Verschnüren
+Hier abgestellt: %s. Später geht es weiter
+Unterwegs zum Schiff: %s, Minuten: %d
+Unterwegs ins Lager, Minuten: %d
+Unterwegs zum Haus, Minuten: %d
+Selbst nehmen
+%s, Träger
+Holt deinen Ballen
+%s: Aufstehen, Essen. Halbe Schüssel und halber Becher, mehr hast du nicht verdient
+%s: Aufstehen, Essen. Brei und Wasser
+. Die Hände sind los, iss, solange ich dabei bin
+%s: Fertig gegessen? Dann wieder her mit den Händen
+%s: Willst du nicht, dann eben nicht. Ich nehm die Schüssel mit, bis zum nächsten Mal
+%s: Iss schon, ich warte nicht
+%s: An die Arbeit! %s. Essen gibt es am Abend
+Wasser im Laderaum: Schöpf es aus
+Die Bordwand leckt: Stopf sie mit Säcken
+Die Bordwand hat ein Loch: Nagle ein Brett auf
+Du schrubbst das Deck
+Bring Stämme, Stangen oder Bretter
+Bring Stein oder Lehm
+Leck gestopft
+Loch vernagelt
+%s: Genug für heute. Zurück
+%s: Es wird dunkel. Zurück, und nur halbes Abendessen: Hättest du mal gearbeitet
+%s: Es wird dunkel. Zurück
+%s: Wohin willst du? Noch ein Schritt, und es ist Flucht
+%s: Was stehst du da? Arbeite!
+%s: Für heute ist alles getan. Ruh dich aus
+%s: Jawohl. %s
+%s: Gut. Dafür gibt es mehr Anteil
+Brei essen
+Wasser trinken
+Schöpfen und ausgießen
+Leck stopfen
+Brett annageln
+Deck schrubben
+%s: Lass das Kind in Ruhe!
+Keine Gruppe
+Keine Kanone: Bestell eine („Etwas bauen“) oder bring eine in den Vorrat
+Ein Floß bindet man am Wasser: Geh ans Ufer
+Stämme: %d von %d
+das Floß ist gebunden, aber die Kanone fehlt schon im Vorrat
+das Floß mit der Kanone ist fertig, es liegt am Ufer
+das Floß ist abgetrieben, die Kanone ist im Vorrat
+das Floß ist fertig, es liegt am Ufer
+Ration nehmen
+Um Essen bitten
+%s: Das Dicke ist für die, die es verdient haben. Du kriegst den Rest
+%s: Hier ist deine Ration, dein Anteil
+%s: Der Kessel ist fast leer. Mehr haben wir nicht
+%s: Komm nicht zu spät zur Essensausgabe. Hier, was noch da ist
+%s: Essen gibt es morgens und abends. Verschlafen? Dann halt durch
+Deine Kiste
+%s, deins
+Gemeinsam, alle dürfen
+Privat, Finger weg
+Das gehört dir, die Mannschaft rührt es nicht an
+Ab jetzt nimmt sich hier die ganze Mannschaft
+In den Gruppenvorrat
+In den Gruppenvorrat gelegt: %s
+Abbrechen: Angefangenes tragen wir noch hin, dann ist Schluss. Der Rest wartet auf Befehle
+Erst tragen wir hin, was wir in den Händen haben. Dann befiehl es noch mal
+Erst machen wir die Kanonen fertig
+Erst holen wir die Sachen zurück: %d liegen noch an Land. Willst du trotzdem los, befiehl es noch mal, dann bleiben sie dort ohne Wache
+An Land unter Bewachung: %d
+Wir beenden das Angefangene
+Wir tragen an Land: %d von %d
+Wir stellen an den Platz: %d von %d
+Wir räumen bis auf den Rumpf aus, abzunehmen: %d. Wir stapeln in Reihen an Land, mit Wache dabei
+Wir rüsten das Schiff aus: %d zu tragen, jedes Ding an seinen Platz
+Keine Hände frei: Die Mannschaft ist weit weg oder beschäftigt
+Das Ufer ist weit: Fahr an einen Steg oder näher als fünfzig Meter
+Hol erst die Leute an Bord: Auf dem Schiff ist keiner, der die Sachen annimmt
+Die abgenommenen Sachen liegen weit weg: Bring das Schiff dorthin, wo ausgeladen wurde
+Nichts abzunehmen: Vom Schiff steht nur der Rumpf
+Das Schiff ist ausgerüstet, nur die Masten sind noch zu takeln. Material nehmen wir aus dem Laderaum
+Das Schiff ist schon ausgerüstet
+Nichts zu tragen. Es fehlt: %s
+zu wenig Hände
+das Heben klappt nicht
+Arbeit eingestellt. An Land unter Bewachung: %d
+Arbeit eingestellt
+. Nicht geschafft: %s (%s)
+Das Schiff ist bis auf den Rumpf ausgeräumt, alles liegt bewacht an Land
+Das Schiff ist ausgerüstet
+. Es fehlt: %s
+Zerstörte Geländerabschnitte: %d
+Abgerissene Türen: %d
+. Nötige Bretter: %d, da: %d
+Keine Lecks
+Lecks: %d
+, unter Wasser: %d, mit Säcken gestopft: %d
+Reparatur einstellen
+Nichts zu reparieren: keine Lecks
+Nicht jetzt: Unter Feuer steigen wir nicht außenbords. Unter Wasser stopfen wir mit Säcken, den Rest nach dem Gefecht
+Wir hängen Stellings aus und reparieren in Fahrt
+Wir hängen Stellings aus und reparieren von dort
+Unter Wasser reparieren wir watend: ein Brett außen, ein Brett innen
+Der Tiefgang ist %s m, watend kommen wir bis %s m: Unter Wasser geht es nur auf der Helling. Die Säcke halten
+Unter Wasser repariert man im Flachen: Bring das Schiff ans Ufer und wirf Anker
+Hier ist es tief, watend kommt man nicht ans Leck: Nötig ist eine Tiefe bis %s m oder eine Helling. Die Säcke halten
+%s: Die Lecks sind dicht, die Bordwand ist heil
+Reparatur abbrechen, alle an Bord!
+trägt einen Sack zum Leck
+trägt Wasser in Eimern
+wischt Wasser mit dem Lappen auf
+pumpt Wasser ab
+repariert die Bordwand von der Stelling aus
+reicht Bretter außenbords
+repariert die Bordwand watend
+stützt das Brett von innen
+repariert Geländer und Türen
+nichts zum Stopfen da: Nötig sind Sandsäcke, aber es gibt weder Säcke noch Stoff noch Fasern
+nichts zum Schöpfen da: Nötig ist ein Eimer oder drei Bretter und ein Seil für einen neuen
+nichts zum Aufwischen des Restwassers da: Nötig sind Lappen, Stoff oder Fasern
+nichts zum Reparieren von Geländer und Türen da: Bretter sind nötig
+zu wenig Bretter: nötig %d, da %d
+das Leck ist mit Säcken gestopft, wir pumpen das Wasser ab
+der Laderaum ist trocken, Eimer über Bord: %d
+Kein Schiff auf einer Helling in der Nähe
+%s: Die Löcher sind hoch oben, erst stellen wir ein Gerüst auf
+%s: Die Bordwand hat neue Planken, die Säcke sind weg. Es kann zu Wasser
+Erlaubt Ihr, Kapitän?
+An Schlaf ist nicht zu denken: Es klopft, es ist dringend
+Keine Zeit für Schlaf: Man wartet auf deine Antwort
+Kapitän, ein Leck! Das Wasser im Laderaum steigt
+Kapitän, ein Leck! Löcher unter Wasser: %d, das Wasser steigt
+Reparieren
+Alle an die Pumpen
+Jawohl, Pforten schließen!
+Pforten schließen
+Segel bergen
+Ein Sturm zieht auf, Kapitän! Wir zurren die Fracht fest.
+ Pforten schließen?
+%s: Es gibt wieder genug Essen, Ration wie früher
+Ration kürzen
+die Ration wurde gekürzt
+%s: Jawohl, Ration kürzen. So halten wir länger durch
+Zum nächsten Hafen: %s
+Das Essen ist alle, Kapitän. Die Leute haben Hunger
+Das Essen reicht noch %s Tage, Kapitän. Was befehlt Ihr?
+Das Trinkwasser ist alle, Kapitän
+Das Trinkwasser reicht noch %s Tage, Kapitän
+Gefasst, Kapitän: %s ist unter Arrest. Was soll mit ihm geschehen?
+Jetzt entscheiden
+Ein Segel %s, Kapitän. Sieht nach einem Händler aus
+Ins Gefecht
+Fort, alle Segel
+Ein fremdes Segel %s, schwarze Flagge! Piraten, Kapitän!
+achteraus
+Backbord voraus
+Steuerbord voraus
+an Backbord
+an Steuerbord
+%s: Land! Land %s!
+Kurs aufs Ufer
+zum Ufer
+Ausweichen: Untiefe voraus
+Jawohl, ausweichen! Wir halten %s
+Kapitän, Land! %s, Meter: %d. %s
+Häuser stehen da, aber kein Rauch: wohl verlassen
+eine Stadt
+ein Dorf
+Rauch über den Dächern, das ist %s
+Rauch über den Dächern: Dort liegt %s, den Namen kennen wir nicht
+Eine Insel, kein Rauch zu sehen
+Leeres Ufer, unbekannte Gegend
+Leeres Ufer, kein Rauch zu sehen
+du zerstörst unsere Unterkunft
+%s: He, da schlafen wir doch!
+%s: Hauptmann, was soll das? Lass die Wand stehen
+hat uns die Koje genommen
+hat unser Schiff zerstört
+hat unser Lager zerstört
+Die Hütte ist zusammengefallen: Du hast sie zerstört. Ein zweites Mal duldet man das nicht
+Im Haus kann keiner mehr wohnen: Du hast es zerstört. Ein zweites Mal duldet man das nicht
+Das Deck ist aufgerissen: Du hast es zerstört. Ein zweites Mal duldet man das nicht
+Die Leute können nirgends schlafen: Du hast die Plätze weggeräumt. Ein zweites Mal duldet man das nicht
+%s: Und wo sollen wir jetzt schlafen?
+%s: Mit eigenen Händen alles kaputt gemacht
+Planken außen
+Planken innen
+Decksplanken
+Schandeck
+Geländer und Balkone
+Schotten
+Stückpforten
+Wanten
+Türen
+Türme
+Anker und Davits
+Flagge
+Takelage der Masten
+Ballast
+Lukengitter
+%s: abgebaut, %s
+. Als Nächstes laut Auftrag: %s
+. Wir können anfangen: %s. Warten auf Befehl
+. Warten auf Befehl
+im Weg: %s
+%s: %s wartet, das beschaffen wir nicht selbst: %s. Bring es
+%s: Der Kiel lässt sich nicht legen. %s
+erst die Beplankung, sonst läuft Wasser ein
+erst die Helling bis zum Wasser
+erst das Gerüst abbauen
+%s: Vorrat fürs Schiff ist bereit. Gerüst: %d von %d Stämmen, Bretter %d
+%s: %s wartet, %s
+Lebensmittelladen
+Werkstatt
+Kramladen
+Werkstatt: Waffen
+Großer Lebensmittelladen
+Große Werkstatt
+Großer Laden
+Hier redet man schlecht über dich. Ohne Wiedergutmachung kein Handel
+Mittagspause: Der Laden macht um eins wieder auf
+Geschlossen. Der Laden ist von acht bis sieben Uhr abends offen
+Der Ladenbesitzer ist kurz weg und kommt gleich wieder
+Aus der Kasse bezahlt, also gehört es allen. Behalten kannst du es nicht: Lass es ins Lager oder aufs Schiff liefern
+So viel liegt nicht auf der Theke: %s
+So viel nehmen wir nicht: %s
+So viele Münzen sind nicht in der Kasse, nur %d. Nimm den Rest als Ware
+%s: Steht an der Werkstatt, hol es ab
+%s: Schau nur, schau. Macht %d Münzen, wenn du es nimmst
+Du bist gegangen, ohne zu zahlen: %d Münzen
+%s ×%d, %d Münzen pro Stück
+Kaufen: %d Münzen
+Alle Waren
+In die Hand nehmen
+Ladenbesitzerin
+Ladenbesitzer
+Zahlen: %d Münzen
+Auf die Theke zurücklegen
+stellt Schlingen auf
+sammelt Schlingen ein
+bindet ein Floß
+trägt gehandelte Fracht
+handelt für die Gruppe
+werkelt
+baut das Schiff
+richtet Holz fürs Schiff
+richtet das Haus ein
+baut das Gerüst auf
+baut das Gerüst ab
+dichtet Lecks ab
+Ich führe hier, ich kann meine Leute nicht verlassen
+Für Reisen bin ich zu alt. Hol die Jungen
+%s: Der Wald ringsum ist aufgebraucht, es gibt keine Stämme mehr. Bring welche oder pflanz neuen
+%s: Ringsum gibt es kein Gras mehr für Fasern. Bring welches
+%s: Die Helling ist zu kurz für %s m Kiel, erst verlängern wir sie. Abschnitte: %d
+
+Die Helling braucht %s m ebenes Ufer, so viel gibt es hier nicht
+Ein Bau stört die Helling: %s m freies Ufer nötig
+Keine Zeit dafür: Wir verlassen das Schiff
+Warte, es sind Leute mit Eimern an Land. Sie rennen schon zurück
+In den Vorrat
+Stehlen
+Ganzer Vorrat
+Geräumiges Haus
+Baracke für zwei Familien
+Haus mit zwei Stockwerken
+Pferch
+Scheune
+Keller
+Lager
+Schmiede
+Markt
+Schenke
+Rathaus
+Kerker
+Wachturm
+Palisade
+Anleger
+Steg am Anleger
+Boot
+Segelboot
+Schaluppe
+Kutter
+Ketsch
+Brigg
+Galeone
+Platz für eine Familie
+Platz für eine Familie, mit Ofen
+Platz für zwei Familien
+mehr Essen im Sommer und Herbst
+das ganze Jahr Fleisch und Milch
+Wasser am Haus
+Essensvorrat für zwei Tage mehr
+mehr Platz für Vorräte
+Seile, Stoff, Hausrat
+Werkzeug und Nägel
+jeden Tag mehr Ware und Essen
+fröhlichere Abende für die Leute
+ein Haus für Versammlungen und Stadtgeschäfte
+damit man Diebe einsperren kann
+Feinde sieht man von Weitem
+eine Palisade um die Häuser
+Fisch und Platz für Boote
+Platz für Schiffe
+zum Fischen und für Fracht
+für Fracht
+zum Segeln
+zum Handel mit Nachbarn
+zum Handeln, trägt viel
+ein großes Handelsschiff
+das größte Schiff
+Gleichmäßig
+Holz
+so baut man hier nicht
+nicht mehr nötig
+die Leute ziehen fort, keiner baut
+drei reichen
+9 Bewohner nötig
+14 Bewohner nötig
+kein Wasser in der Nähe
+erst ein Anleger
+kein Platz dafür
+so eines kennt man noch nicht
+kein Platz für eine Helling
+zu flach, es läuft auf Grund
+Hier befiehlt der Dorfälteste
+Schon %d in der Warteschlange. Lass uns erst fertig bauen
+%s: Im Dorf fand sich kein Platz
+kein Platz
+%s: Bau nicht möglich, %s
+Auf der Helling wird es bis zum letzten Brett zerlegt, fast alles kommt zurück
+Im Wasser wird alles über der Wasserlinie abgebaut, der Rest versenkt. Das dauert länger, ruht bei Sturm und bringt weniger Material
+Wird schon zerlegt
+Das Schiff gehört nicht dir, sondern dem Dorf: Wir zerlegen es nicht
+Das Schiff liegt auf der Helling: Es wird an Ort und Stelle zerlegt
+Das Ufer ist weit: Im Wasser zerlegt man am Ufer oder am Steg
+Nichts da, um das Material zu fahren: Nötig ist ein Boot oder ein Steg
+Wir zerlegen im Wasser: Erst laden wir alles aus
+Wir zerlegen im Wasser, von oben nach unten
+Wir stellen ein Gerüst auf, dann zerlegen wir
+Wir zerlegen, von oben nach unten
+Zerlegen eingestellt. Das Schiff bleibt, wie es ist: abgebaute Teile: %d
+%s: Das Schiff kam nicht auf die Helling, das Zerlegen ist verschoben
+%s: Das Schiff ist zerlegt. In den Stapeln: %s
+An den Rumpf unter Wasser kommen wir nicht heran, wir versenken ihn
+%s: Es stürmt, wir warten mit dem Zerlegen
+wir bringen es auf die Helling
+wir stellen ein Gerüst auf
+wir laden alles aus
+abgebaut %d, übrig %d
+gierig
+grob
+ängstlich
+ungeschickt
+trinkt gern
+gerecht
+der Anführer rafft Gemeingut an sich
+der Anführer hat einen Anteil einbehalten
+der Anführer hat einen Unschuldigen bestraft
+der Anführer hat einem Freund den Diebstahl durchgehen lassen
+der Anführer hat die eigenen Leute bestohlen
+der Anführer hat gekniffen
+der Anführer hat die Vorräte verdorben
+der Anführer hat das Schiff auf Grund gesetzt
+der Anführer hat es bis zum leeren Kessel kommen lassen
+der Anführer hat betrunken seine Wache verschlafen
+der Anführer teilt gerecht
+%s: %s erzählt, %s
+Die Matrosen flüstern: %s
+Die Mannschaft hat den Kapitän abgesetzt und jemand anderen gewählt: %s
+sie zahlen uns Tribut
+wir zahlen ihnen Tribut
+im Krieg
+befreundet
+wir vertragen uns
+wir beäugen uns misstrauisch
+spinnefeind
+Mit ihnen sind wir im Krieg
+Dorthin sind schon Leute unterwegs. Warte, bis sie zurück sind
+Dorthin kommt man nicht: weder Schiff noch Weg
+Wähle, was mitsoll
+Uns fehlen selbst die Hände
+So viel geht nicht mit: höchstens %d kg
+So viel ist nicht im Lager: %s
+Das Schiff ist im Einsatz
+Wir kennen keine Häfen: kein Ziel
+macht sich reisefertig
+lädt, fährt dann nach %s
+fährt nach %s, Ankunft in etwa %d Std.
+, danach weitere Häfen: %d
+liegt im Hafen %s
+hat für Wasser und Essen angelegt
+fährt heim, Ankunft in etwa %d Std.
+wird an Land repariert
+am Anleger
+Das Schiff ist nicht ausgelaufen: Kein Hafen ist erreichbar, zu flach
+Ins Dorf %s kommt man nicht, sie sind auf halbem Weg umgekehrt
+%s: Nachbarn aus dem Dorf %s sind zu Hilfe gekommen
+Das Schiff ist von der Fahrt zurück. Münzen für die Kasse: %s%s
+, mitgebracht: %s
+der Handel läuft
+Zurück aus dem Dorf %s. Münzen für die Kasse: %s%s
+Zurück aus dem Dorf %s: Dort dankt man dir
+gab den Nachbarn, als wir selbst wenig hatten
+wir haben den Nachbarn geholfen
+wir sind viel stärker
+wir sind stärker
+die Kräfte sind gleich
+sie sind stärker
+Der Krieg ist schon im Gang
+Keiner da zum Kämpfen
+so hat entschieden: %s
+hat uns in den Krieg gezogen
+Erklär erst den Krieg
+Der Kriegstrupp ist schon unterwegs
+%s: Die Männer greifen zu den Waffen und ziehen gegen das Dorf %s
+Es ist gar kein Krieg
+Der Bote ist gerade erst zurück. Versuch es morgen
+So viel ist nicht in der Kasse
+%s: Von Frieden wollen sie nichts hören. Geschenke würden helfen
+Mit dem Dorf %s ist jetzt Frieden
+im Dorf herrscht Frieden
+wir haben gesiegt
+der Feldzug ist gescheitert
+Sieg! %s zahlt uns jetzt Tribut
+%s hat sich gewehrt, unsere Leute kamen mit leeren Händen zurück
+wir haben den Krieg verloren
+wir haben einen Überfall abgewehrt
+Wir sind geschlagen: Wir zahlen dem Dorf %s Tribut
+Wir haben einen Überfall aus dem Dorf %s abgewehrt
+%s hat sich ohne Kampf freigekauft, Münzen: %d. Jetzt zahlt es uns Tribut
+Wir sind zu wenige zum Kämpfen. Wir zahlen dem Dorf %s Tribut, Münzen: %d
+%s hat Beute aus der Schlinge gebracht: %s
+%s, zieht in den Krieg gegen das Dorf %s
+%s, geht dem Dorf %s zu Hilfe
+%s, bringt Hilfe ins Dorf %s
+%s, bringt Ware ins Dorf %s
+%s, bringt eine Bestellung ins Dorf %s
+Mama! Hier ist jemand Fremdes!
+Papa, wer ist das bei uns im Haus?
+Was machst du hier? Geh, komm morgen früh wieder
+Es ist mitten in der Nacht! Geh, wir reden morgen früh
+Wer ist da?.. Raus hier, lass die Leute schlafen
+Schon wieder du! Ich hab doch gesagt: morgen früh
+Kann ich helfen?
+Suchst du jemanden?
+Na, wenn du schon da bist, komm rein. Was gibt's?
+Du schon wieder? Was willst du bei uns im Haus?
+Ich mach keine Witze. Geh, die Kinder schlafen
+Hörst du mich? Da ist die Tür
+So, jetzt reicht's!
+Das ist übrigens mein Haus
+Ich wohne hier, falls du's nicht weißt. Dauert das noch lange?
+Lauf bei dir daheim so herum, das hier ist meins
+Ich bitte dich zum letzten Mal: Geh im Guten
+So, jetzt bist du selbst schuld!
+Wärst du fremd, hätte ich dich rausgeworfen. Hab Anstand und geh
+Du stehst noch da? Das tun Freunde nicht
+Ach. Und ich dachte, wir verstehen uns
+vom Hausherrn hinausgeworfen
+%s: Raus aus meinem Haus! Ansehen %d
+Na also. Komm morgen früh
+Geht doch
+He, leg das zurück! Gib es wieder oder zahl, dann ist es gut
+He, mach das nicht kaputt! Zahl dafür, dann ist es gut
+Was schlägst du hier um dich? Entschuldige dich, sonst gehen wir zum Ältesten
+Zurückgeben: %s
+Sich entschuldigen
+Zahlen: %d
+%s: Gut, vergessen wir's. Aber beim nächsten Mal geht's zum Ältesten
+du zerstörst fremdes Eigentum
+hast ein Schiff leckgeschlagen
+hast ein Haus zerstört
+hast die Toten gestört
+du trittst das Recht mit Füßen
+%s: Du führst uns und tust den eigenen Leuten weh! Die Leute verlangen eine Versammlung
+%s: Es reicht. Du führst nicht mehr, und gerichtet wirst du wie alle
+%s: Halt! Wir müssen reden
+Der Bewacher ist nicht mehr da
+%s: Wir gehen zum Ältesten. Lauf von selbst, dort ist die Markierung
+%s: Geh. Ohne Geschenke brauchst du nicht wiederzukommen
+%s: Was stehst du da? Gehen wir!
+%s: Ich sag's zum letzten Mal: Geh, oder es wird schlimmer
+Aus dem Dorf %s kam die Kunde: %s
+er hat unser Vieh angegriffen, vor meinen Augen
+jemand hat unserem Vieh etwas getan, und er war dort
+fremdes Gut
+ich hab alles mit eigenen Augen gesehen: Er nahm %s
+verschwunden: %s. Von Weitem sah es nach ihm aus
+er hat unseren Bau zerstört, direkt vor mir
+ich höre es krachen, gehe raus, und er läuft davon
+er hat ein Haus zerstört! Die Leute können nirgends schlafen
+er hat unser Schiff leckgeschlagen, ich sah das Wasser hereinschießen
+die Bordwand ist durchgeschlagen, die Späne sind frisch, und er war mit einer Axt dort
+er hat ein fremdes Schiff versenkt
+er ist mit Fäusten auf mich los und hat mich verprügelt
+er hat mich geschlagen, für nichts
+er hat einen Menschen getötet
+er hat ein Haus angezündet
+er zahlt seine Schuld nicht, und die Frist ist um
+er ist vor dem Gericht geflohen
+er hat die eigenen Leute zur Meuterei getrieben
+er hat die Toten gestört: ein Grab geöffnet, vor meinen Augen
+ein Grab wurde geöffnet, die Toten gestört. Wir verdächtigen ihn
+man beklagt sich über ihn
+Jetzt zahlen: %d
+Es geht an den, dem du es schuldest, und die Sache ist erledigt
+Ich gebe es zu
+Die Schuld bleibt, aber erst sitzt du ab
+Ich gebe es zurück
+Wer gesteht, wird milder gerichtet
+Ich zahle: %d
+Sofort und für alles, an den Geschädigten
+Ich war das nicht
+Man glaubt dir, wenn sie schlecht gesehen haben
+Man hat dich gut erkannt
+Mit allem einverstanden
+Ohne Gerede, gleich zur Sache
+Schlecht gesehen, die Schuld ist nicht zu beweisen. Geh, aber wir passen auf
+Dieses eine Mal verzeih ich dir. Seh ich es noch mal, reden wir anders
+Ich sehe Schuld. Fremdes gibst du zurück, dazu Strafe in Münzen: %d
+Ich sehe Schuld. Du zahlst, Münzen: %d
+Du arbeitest für das Dorf. Bring Maß Material: %d, und %d Münzen für den Geschädigten
+Was du zerstört hast, baust du auf. Bring fürs Haus: %s. Und %d Münzen für die Leute ohne Dach
+Das Geld geben wir weiter. Mach keine Schulden mehr
+Die Toten stört mir keiner. In den Kerker mit ihm
+In den Kerker mit ihm
+Solche brauchen wir nicht. Bringt ihn vors Dorf, und lasst ihn ohne Geschenke nicht herein
+Gestohlenes abgenommen: %s
+Die Knochen wurden abgenommen und wieder begraben
+das leckgeschlagene Schiff
+das zerstörte Haus
+Strafe
+Arbeitsstrafe
+%s: Einsperren können wir dich nirgends. Hau ab
+%s: Hier hast du kein Zuhause mehr
+Du bist vor dem Gericht geflohen. Nun zieht man dich überall zur Rechenschaft, wo man davon hört
+%s: Was du angerichtet hast, ist bis hierher gedrungen. Du führst nicht mehr
+Du bist von der Arbeit weggelaufen. Nun zieht man dich überall zur Rechenschaft, wo man davon hört
+Geh nicht weit weg: Solange du nicht abgearbeitet hast, ist es Flucht
+Führt dich zum Ältesten
+Passt auf, dass du nicht fliehst
+Du bist auf den Bewacher losgegangen
+Richtet
+Zeuge
+Hört zu
+Du hast vor Gericht eine Schlägerei angefangen
+Beaufsichtigt deine Arbeit
+Spur mit einem Punkt ohne Ort: %s
+%s: Na gut, Schwamm drüber. Du gehörst zu uns
+%s: Schaut, der Hauptmann trägt selbst den Eimer
+%s: Befiehl ihm doch was. Ach ja, geht ja nicht mehr
+%s: Euer Gnaden, die Schüssel wird kalt
+%s: Tun die Hände nicht weh, so ungewohnt?
+%s: Früher hast du mit dem Finger gezeigt, jetzt schrubb damit
+%s: Sieh an, arbeiten kann er auch, wenn er muss
+%s: Befehlen war leichter, was?
+%s: Platz für den hohen Herrn! Da drüben, bei den Abfällen
+%s: Nicht so eilig, sonst wirst du noch mal Anführer
+%s: Erklär uns doch noch, wie man's macht
+%s: Kapitän, he, Kapitän? Wo ist dein Schrubber?
+%s: He, alter Chef? Leg mal Holz nach
+%s: Macht nichts, du gewöhnst dich dran. Wir haben's auch
+%s: Umsonst fahren wir dich nicht. Geh an Land oder trag deinen Teil bei
+%s: Tag für Tag isst du mit uns und bist zu nichts nütze. Arbeite oder geh
+%s: Dann geh. Nichts für ungut
+%s: Dann mach's gut. Vergiss deine Sachen nicht
+%s: Danke für die Ehrlichkeit, aber so jemanden brauchen wir nicht
+%s: Gut, dass du es selbst gesagt hast. Aber ich lass dich nicht aus den Augen
+Gibt's Arbeit?
+Ich gehe, gebt mir ein Boot
+%s: Reisende soll man nicht aufhalten. Wir fieren ab
+%s: Kommt Land in Sicht, drehen wir bei und fieren ein Boot ab
+%s: Da ist dein Land. Das Boot liegt längsseits
+Gebt mir Arbeit
+Ich steige hier aus
+Ich gehe
+Nachricht von der „%s“: Wir liegen %s, von dir keine Spur. Die Mannschaft munkelt, dass du nicht zurückkommst
+beim Dorf %s
+%d m entfernt, %s
+Das Schiff wartet %s, Leute: %d, %s
+Essen für %d %s
+Essen für weniger als einen Tag
+. Sie gehen in %s Tagen, wenn du nicht zurückkommst
+Die Mannschaft der „%s“ glaubt nicht mehr an deine Rückkehr und ist mit dem Schiff heimgefahren
+Die Mannschaft der „%s“ glaubt nicht mehr an deine Rückkehr und ist an Land gegangen. Das Schiff liegt vor Anker
+Das Schiff des Dorfs gehorcht dem Dorfältesten
+Du führst schon ein Schiff des Dorfs
+Dieses Schiff ist nicht fahrtüchtig
+Das Schiff wird noch beladen, warte
+Im Dorf sind wenig Leute, keiner kann mit
+%s, Kapitän: Ich hole die Leute, gleich sind alle an Bord. Die Kajüte gehört dir, führe. Schweigst du, steuere ich
+%s, Kapitän: Willkommen an Bord. Die Kajüte gehört dir, führe. Schweigst du, steuere ich
+Du hast kein Schiff des Dorfs
+Die Leute gehen schon an Land
+Es gibt keinen mehr, dem du es zurückgibst: Schiff und Leute gehören jetzt dir
+Das Schiff gibt es nicht mehr
+Bring erst das Schiff heim
+%s: Das Schiff ist daheim. Die Fracht kommt ins Lager, die Leute gehen an Land
+nicht alle kamen vom Meer zurück
+das Schiff kam mit Gütern zurück
+das Schiff kam heil zurück
+%s, Kapitän
+%s, Ausguck
+Voraus der Hafen %s, Meter: %d. Laufen wir ein?
+ Nur sind wir dort nicht willkommen: Wir sind im Krieg
+%s: Jawohl, wir halten den Kurs
+Hafen anlaufen: %s
+Wir fahren vorbei
+%s: Also vorbei
+%s: Wer schweigt, stimmt zu. Wir laufen ein, ohne Essen kommen wir nicht weit
+zum Hafen %s
+%s: Dort kommen wir nicht hin, zu flach
+%s: Ich nehme Kurs %s
+%s: Wir sind da%s. Anker geworfen
+%s: Das ist doch das Oberhaupt der Feinde! Packt ihn!
+%s: Geh, solange du heil bist. Mit deinem Dorf sind wir im Krieg
+%s, %s: Willkommen, Gast aus dem Dorf %s!
+ Ein Haus für dich liegt im %s, Meter: %d.
+ Deine Leute bekommen zu essen
+%s und %s haben Frieden geschlossen: Es gibt keinen Gegner
+%s zahlt dem Dorf %s Tribut, der Überfall fällt aus
+Selbst tragen: %s ×%d
+Stand des Verladens
+Stehlen: %s ×%d
+Niemand zum Beauftragen
+%s: Kein Material. Selbst bekommen wir nicht: %s. Bring es, dann bauen wir
+An Bord geht das nicht: Wir gehen an Land
+%s: Ich schau, ob wir genug sind
+%s: Mach ich, aber ich nehme noch %d mit
+%s: Machen wir. %s
+%s: Mach ich. %s
+baut: %s
+%s: %s schaffen wir nicht weg. Nötig sind %d %s, wir sind %d. Heuere mehr an
+Person
+Personen
+%s: Nicht an Bord: %s. An Land besorgen wir es
+%s: Allein zu schwer, ich nehme mit: %s
+%s: %s schaffen wir nicht weg, die anderen haben zu tun. Nötig: %d %s
+%s: Für „%s“ nicht in der Nähe: %s. Bring es oder führ uns hin
+%s: %s, fertig. Steht am Lager
+%s: %s, fertig. Liegt im Vorrat
+%s: %s, fertig. Ich bringe es
+%s: Hier, bitte: %s
+Der Gruppe auftragen
+Festzurren
+, festgezurrt
+Gitter über dem Ballast: Darunter steht das Wasser im Laderaum
+Luke mit Leiter nach unten
+Deckel schließen
+Deckel öffnen
+Ruder mit Pinne
+An die Pinne
+: Kanone ausgerannt
+: Kanone eingeholt
+Pforte schließen
+Pforte öffnen
+Kajütfenster
+Tür einhängen: Bretter %d von 2
+2 Bretter nötig
+Die Tür ist von innen verriegelt
+Verriegeln
+Kanone einholen
+Kanone ausrennen
+: eingeholt, Pforte offen
+: eingeholt, Pforte zu
+\nGerüst ringsum: erst abbauen
+Gruppe: Gerüst abbauen
+Heranziehen
+Erst den Anker lichten
+Hände voll
+Kein Halt unter den Füßen
+Rührt sich nicht: zu schwer
+Keine Kraft mehr, ruh dich aus
+Das Seil ist dir entglitten
+Abstoßen
+Der Grund ist zu tief
+Mit einer Stange kannst du dich vom Grund abstoßen
+Modus: *
+Anders: *
+Aufhängung: *
+Wand: *
+Türöffnung: *
+Überstand *
+Form: *
+Türen: *
+Balkontüren: *
+Türen: *
+Geländer: *
+Oben: *
+Eingang: *
+Radius *
+Etagen: *
+Nicht bauen
+Hier geht's nicht
+Anderes Haus
+Ablegen: *
+Den Kapitän lassen wir nicht zurück. Wir kommen dich holen
+Der Boden ist durchschlagen, Kapitän, ins Boot!
+Rufen: Finger weg!
+Sie treten zurück, salutieren und gehen ohne dich. Das Schiff gehört dir bis zum Ende
+Ich gehe selbst
+Man wird dich nicht fesseln
+Ins Boot steigen
+Geh an die Bordwand, das Boot wartet
+Ich bleibe
+Die Leute kommen dich überreden, und dann auch fesseln
+Sie legen ohne dich ab
+Durchhalten! Alle an die Pumpen
+Noch gibt es Hoffnung
+Obere Reihe ist der Gürtel
+Stapel
+Hälfte
+Einzeln
+Ablegen: %s
+Das gehört allen, nicht dir. Nimmst du es, ist es Diebstahl. Tippe noch mal, wenn du dich entschieden hast
+Verstaut: %d
+Nicht im Rucksack
+Meuterer: %d, für dich: %d
+Er spricht für alle: %s
+Stimmung der Leute: %s. %s
+Frist: %s. Erfüllst du es nicht, gibt es Meuterei
+hat den Besitz geteilt
+Bestrafen: %s
+Man nimmt ihn fest, und die Leute beruhigen sich. Dann entscheidest du: Arrest, Absetzen oder Kerker
+Leute satt machen
+Nötige Portionen: %d, im Vorrat und Laderaum: %d. Reicht es nicht, nimmt man aus deinem Rucksack
+Sollen sie jemand anderen wählen
+Der alte wird einfacher Matrose, wenn er sich nicht sträubt
+Genommenes zurückgeben
+Der Gruppenvorrat öffnet sich: Leg Essen und Sachen hinein
+Fahr ans Ufer und befiehl „Alle an Land“
+Münzen verteilen: je %d
+Nötig: %d, zusammen habt ihr: %d
+Kämpfen
+Die Treuen stehen dir bei. Wer genug hat, ergibt sich
+Man sperrt dich in den Laderaum, der neue Kapitän richtet: Arrest, dann wirst du abgesetzt. Du kannst fliehen
+Ich überlege es mir
+Die Frist läuft. Antworten kannst du im Gruppenmenü
+Die Frist wird kürzer, und die Leute werden wütender
+Gegen ihn liegt nichts vor. Nimmst du ihn ohne Schuld fest, sind die anderen gekränkt, als hättest du ihn grundlos fortgejagt.
+Gesehen von: %s
+Aus dem Vorrat fehlt: %s, %s
+Er trieb sich dort herum, aber keiner hat gesehen, wer es nahm
+Grund: %s
+Zwei führen ihn nach unten und schließen das Gitter, am Eingang steht ein Posten
+Das Schiff hat keinen Laderaum. Zwei führen ihn hin, ein Posten steht daneben
+Zwei fesseln ihm die Hände. Er sitzt unter Aufsicht am Feuer, unterwegs geht er am Seil
+Beutel zeigen lassen
+Findet sich Fremdes, ist die Schuld bewiesen. Wenn nicht, ist er etwas gekränkt
+. Bei ihm gefunden: %s
+Man fand keine Schuld. Die anderen sind gekränkt, und je länger er sitzt, desto schlimmer
+Er ist schon unterwegs: Zu spät, die Entscheidung zu ändern
+Arrest: Er sitzt ab und kehrt zur Arbeit zurück. Je länger, desto sicherer bessert er sich
+Ersetzen: %d %s
+Er kommt sofort frei und zahlt nach und nach aus seinem Anteil. Was er zerbrochen hat, repariert er selbst
+. Für so eine Kleinigkeit dankt dir keiner
+Absetzen, sobald Land da ist
+Eine Wache bringt ihn im Boot ans erste Ufer, und er verlässt die Gruppe
+Man bindet ihn los und lässt ihn gehen. In die Gruppe kommt er nicht zurück
+In den Kerker geben
+In den Kerker geben: %s
+In den bekannten Dörfern gibt es keinen Kerker: Nötig ist eine Stadt oder ein größeres Dorf
+Der Kerker ist nah: Zwei bringen ihn zur Wache
+Bis zum Kerker sind es %d m. Er sitzt unter Bewachung, bis wir da sind
+Zu Unrecht festgenommen: Lass ihn besser gleich frei
+Die anderen werden unzufrieden sein: Er nahm, was allen gehört
+Die anderen werden etwas murren
+. In den letzten Tagen schon %d Mal
+Aus der Kasse: %d
+Ich zahle selbst
+Dein Schiff
+Stapelweise
+Halbweise
+Auf dem Schiff: verkaufen
+In der Siedlung: kaufen
+Abgemacht
+Nichts zum Verkaufen im Laderaum
+da: %d
+da: %d, kein Bedarf
+da: %d, sie nehmen %d
+Wähle, was du verkaufst oder kaufst. Münzen in der Kasse der Mannschaft: %d, bei ihnen: %d
+Wähle, was du verkaufst oder kaufst. Deine Münzen: %d, ihre: %d
+Verkauf für %d, Kauf für %d: 
+du zahlst %d von %d
+du bekommst %d von %d
+glatter Tausch
+%d kg aufs Schiff, %d passen
+Schiff am Steg: Fracht geht über die Planke
+Fracht: %s - %s
+Rest stornieren
+An Land: %s
+%d von %d
+Bäume und Steine am Platz: %d, die Gruppe räumt sie weg
+Guter Platz
+Hier anlegen
+%s: Wir fangen an. %s
+Bauen
+Einrichten
+Haus bauen
+Wände
+Dach
+%s, Plätze: %d
+Größe
+Stockwerke
+Häuser in Reihe
+Vortreppe mit Dach
+Keller an der Seite
+Zusätze
+Schlafplätze: %d. Leute: %d, dauert etwa %d Min.
+Im Bau: %s. Das neue Haus folgt danach
+Platz wählen
+Niemand zum Bauen: Wirb Leute in Dörfern an
+Nötig und vorhanden
+Was fehlt, besorgt die Gruppe selbst: erst aus dem Vorrat und vom Boden ringsum
+Haus einrichten
+Kein Haus in der Nähe. Geh zur Tür oder hinein: Die Gruppe richtet ihr Haus ein und auch deines. Nötig sind Boden, Dach und Tür.
+Welches Haus
+%s, %d m entfernt
+%s wird noch gebaut. Einrichten erst, wenn es fertig ist
+Was hinstellen
+Räume: %d. Leute mit dir: %d, künftige Schlafplätze: %d. Türen und Wege bleiben frei
+obere Kojen
+Sie bauen: 
+Niemand zum Einrichten: Wirb Leute in Dörfern an
+%s: Wir bauen Möbel und tragen sie rein
+Haus wird gezeichnet...
+Ja, ich gehe zu ihnen
+Dort hast du nicht das Sagen. Gehen kannst du im Gruppenmenü
+Dort hast du nicht das Sagen. Gehen kannst du jederzeit
+Ja, und zugeben, dass ich von den Vorigen weg bin
+Vielleicht nehmen sie dich nicht, dafür wirft man dir später nichts vor
+Nein, nur als Passagier
+Bis zum Ufer, ohne Dienst und ohne Lohn
+Du bleibst dein eigener Herr
+du bist Matrose
+du bist Passagier
+deine Gruppe: %d
+dein Arbeitstrupp
+Fürs Schiff
+Beauftragen: %s
+Ausgewählte: %d
+Wähle etwas. Was fehlt, besorgen und bauen die Leute selbst. Schweres machen sie gemeinsam: Einer ruft die anderen und sagt, wenn Hände fehlen.
+Aus Stämmen: %d
+Stück: %d
+Leute nötig: %d, da: %d
+%d / %d, holen sie
+%d / %d, bring du
+Nicht selbst zu holen: %s
+Abbrechen
+%s und %d weitere
+Dorf %s, alle bewaffnet
+Alles geben
+Rucksack und Gürtel. Sie gehen und lassen dich einige Tage in Ruhe
+Freikaufen
+Überreden
+Ablehnen
+Es gibt Kampf, deine Leute helfen
+Es gibt Kampf. Sie sind %d, du allein
+Fliehen
+Sie jagen dich, aber nicht weit
+Schiffbau: %s m
+Warteschlange leer, die Leute warten auf Befehle
+In Arbeit: %s
+, danach %s
+Leute am Schiff: %d
+Gerüst: %d von %d Stämmen
+Maße, Vorlage und Holz
+gelegt
+Arbeitsliste
+ausgelassen
+fehlt: %s
+läuft, noch %d
+Platz %d
+fertig
+fertig %d, noch %d
+%s: nötig %d, da %d
+Welches Schiff
+Der Kiel liegt: %s m lang. Breite und Höhe gibt der erste Spant vor: Bordwand %s m, Breite %s m. Aufbauten, Decks, Masten und Farbe ändert man später.
+Nach Vorlage
+Boot, 6 m
+Barkasse, 9 m
+Ostindienfahrer, 34 m
+Kiellänge
+Rumpfbreite
+Bordhöhe
+Schmal und hoch: kippelig bei Seegang von der Seite
+Breit und niedrig: stabil, aber Wellen schlagen über
+Rumpfform
+Schiffsholz
+Stämme nötig: %d, da: %d (mit Brettern und Rohlingen). Man stapelt sie dort, wo der Kiel liegen wird.
+Noch kein Platz gewählt: Stell dich ans Ufer, wo die Helling sein soll, und schau dorthin.
+%s: Wir richten fürs Schiff her: %s
+Holz
+Holz stapeln
+Holz und Bretter
+Spanten behauen
+Masten auf Vorrat
+Fertige Rohlinge: Spanten %d, Masten %d
+Alles auf einmal
+Sie bauen nach diesem Auftrag von Anfang bis Ende, ohne neue Fragen. Jede Stufe lässt sich unterwegs ändern, abbrechen oder auslassen.
+Ganz bauen
+Anderes Schiff bestellen
+%s: Wir bauen das ganze Schiff, %d m. Stufen: %d
+Leer. Wähle links eine Stufe und gib den Befehl: Sie machen sie und warten auf den nächsten. Mehrere Befehle werden der Reihe nach erledigt.
+Es geht von oben nach unten. Fehlt der nächsten noch etwas, kommt dran, was machbar ist.
+Alles abbrechen
+Gleitbahnen vom trockenen Ufer bis ins Tiefe, wo das Schiff schwimmt. Ohne sie gehen nur Schiffe bis neun Meter zu Wasser.
+Das Rückgrat des Schiffs. Direkt am Platz aus ganzen Stämmen behauen.
+Jeder wird auf Böcken an der Helling behauen, zu zweit zum Kiel getragen und gesetzt.
+Laufplanken mit Leitern um den Rumpf: Von dort reicht man bis oben an die Bordwand.
+Querbalken von Bord zu Bord: Darauf liegt das Deck, und Wellen drücken die Bordwände nicht ein.
+Planken außen, Gang für Gang vom Kiel aufwärts.
+Zweite Plankenlage innen: hält dicht, wenn die äußere durchschlagen wird.
+Steine unter dem Boden des Laderaums, direkt am Kiel entlang: Je tiefer das Gewicht, desto fester liegt das Schiff in den Wellen. Wie viele nötig sind, bestimmt die Größe.
+Ein ebener Boden über dem Ballast, von Bordwand zu Bordwand: Darauf geht man und staut Fracht. Am Mast hat er eine kleine Luke mit Gitter, dort schöpft man Wasser.
+Das Hauptdeck und die darunter. Von Deck zu Deck mindestens zwei Meter fünfunddreißig: Man geht aufrecht.
+Die Ladeluke liegt mittig zwischen den Masten und geht durch alle Decks bis in den Laderaum, unter einem Gitter. Niedergänge haben Deckel, Handlauf an drei Seiten und eine Leiter nach unten. Dazu eine Strickleiter über die Bordwand.
+Erhöhter Bug. Eine hohe Back ist gedeckt, mit Deck oben und Tür nach innen.
+Erhöhtes Heck: Quarterdeck, darüber Poop und Oberpoop. Eine gedeckte Etage fasst Kajüten.
+Wände quer durch den Laderaum. Ein Leck flutet eine Abteilung, nicht das ganze Schiff.
+Räume unter der Poop mit Einrichtung: Bett, Tisch, Stuhl, Truhe.
+Jedes Geschoss hat seins: nichts, einen offenen Balkon oder eine geschlossene Galerie mit Fenstern. Den Durchgang schneiden sie selbst.
+Ein runder Turm mit Fenstern an der Bordwand: am Heck, an der Back oder in der Mitte. Die Bordwand darunter wird abgebaut, der Eingang von innen geschnitten.
+Ein Holm auf der Bordkante und Geländer auf Back und Poop.
+Öffnungen mit Deckeln in der Bordwand. Jedes Deck hat seine eigene Zahl, alle über Wasser, auch bei beladenem Schiff. Die Kanonen dafür sind eine eigene Stufe.
+Eine Kanone je Pforte. Bronze dafür besorgen sie nicht selbst.
+Sie stehen auf dem Kiel und gehen durch die Decks.
+Schräger Stamm über dem Bug: Von ihm laufen die Stage für die Klüver.
+Rahen in Etagen und der Besanbaum.
+Netze von den Bordwänden zur Mastspitze: Sie halten den Mast, und man klettert daran.
+Seile nach vorn, zum Bugspriet oder zum Nachbarmast.
+Rahsegel an die Rahen, Schratsegel an Baum und Stage.
+Fallen heißen die Segel, Brassen drehen die Rahen.
+Plattform am Mast für den Ausguck.
+Steuerrad, Ruder und die Leitung dorthin.
+An einem Balken an der Bordwand, nahe am Bug.
+Auf Böcken aus ganzem Stamm geschnitzt und an den Vorsteven gesetzt.
+Berghölzer an der Bordwand, Schnitzkranz überm Heck, Wimpel und Flagge.
+Am Heck und an den Masten. Nachts zündet die Mannschaft sie an.
+Holzpumpe am Mast: Damit geht das Wasser doppelt so schnell raus.
+Zwei Davits an der Bordwand und ein Boot dazu. Es wartet am Ufer.
+Herd für den Koch: Warmes für die ganze Mannschaft.
+Farbe kochen sie selbst: aus Gras, Lehm, Kohle und Kalk. Ein Topf reicht für vierzig Bretter.
+Die Stützen werden weggeschlagen, und das Schiff geht so ins Wasser, wie es gebaut wurde.
+Fertig: %d, übrig: %d
+. Erst kommt weg, was stört: %s. Das Material geht in den Vorrat
+Mindestens %d Leute nötig, da: %d. Arbeit für etwa %d Min.
+Im Weg: %s. Ohne dein Wort wird nichts abgebaut
+Das auch abbauen
+Niemand zum Befehlen: keine Leute an Land
+Neu machen
+%s: Wir bauen ab und machen neu, %s
+%s: Wir bauen ab, %s
+Zuerst machen
+%s: Lasst es, %s
+Machen
+Einreihen
+Jetzt machen
+Zurückholen
+Auslassen
+. Muss warten: %s
+Wie viele Schotten
+In welchem Geschoss die Kapitänskajüte liegt
+Räume hintereinander
+Geländer auf Back und Poop
+Nicht nötig
+Länge
+Welche Segel
+Rahsegel
+Besansegel
+Klüver, Stagsegel
+Welcher
+Stein
+Holz
+Eisen
+Wie viele
+Berghölzer
+Kranz überm Heck
+Schlicht, Holz und Knochen
+Kupfer, mit Glas
+Aus Stein
+Aus Ton
+Wie oft
+selten
+normal
+oft
+Plätze vom Heck zum Bug. Dunkle stehen schon, markierte kommen dran, der Rest wartet
+Alle Plätze
+Welche Seite
+Beide
+Links
+Rechts
+Herumführen
+Um den Bug
+Um das Heck
+Wie viele Etagen
+Bis oben
+Bis zu welchem Gang, von %d
+ganze Bordwand
+Leisten über den Fugen
+oberster Gang
+alle zwei Gänge
+Wo
+Ganze Bordwand
+Nur Laderaum
+Nur über Deck
+Helle Planke
+An %d Stellen liegt anderes Holz. Neu beplanken: Alte kommen ab, neue drauf, Bretter nötig: %d. Die alten gehen in den Vorrat.
+Neu beplanken
+%s: Wir beplanken neu, %s
+Hauptdeck überm Kiel
+Schanzkleid darüber %s m, darunter bis zum Kiel %s m
+. Kopfhöhe unter den Balken: %s m
+Dem Deck fehlen %s m Kopfhöhe, und die Spanten stehen schon
+Die Bordwand ist auf %s m erhöht, damit man unter jedem Deck aufrecht gehen kann
+Decks darunter
+Darunter liegt der Boden des Laderaums auf %s m Höhe, unter ihm der Ballast: Das sind eigene Stufen
+Quarterdeck
+Poop
+obere Poop
+Back
+obere Back
+dritte Etage der Back
+Geschosse von unten nach oben
++1 Geschoss
+−1 Geschoss
+Über der Bordwand, in Gängen
+Gedeckt: oben eigenes Deck, innen %s m
+. Eine Tür braucht zwei Meter: noch einen Gang höher
+Nur eine hohe Bordwand. Damit eine Kajüte darunter passt, nötige Gänge: %d
+Länge längsschiffs
+Bug vor der Back
+Back bis zum Steven
+Plattform zum Bugspriet
+Stückpforten je Seite
+Oben auf dem Aufbau: Steuerrad
+Oben
+Unten, vor der Kajüte
+Nicht anrühren
+Geländer an den Rändern
+Als eigene Stufe
+Hecklaternen
+Treppen nach oben, seitlich der Tür
+Zwei
+Eine
+Ohne Treppen
+Ohne Eingang
+Einer
+Doppeltür
+Zwei, an den Seiten
+Drei
+Eingänge vom Deck
+Eingänge vom Deck, bleiben vorerst, wie sie sind
+Wo der Eingang ist
+Links
+In der Mitte
+Rechts
+Die Wand ist schmal: Platz nur für eine Tür in der Mitte
+Heckfenster in diesem Geschoss
+Fenster je Seite
+Die Decks waren schon da, als die Gruppe das Schiff übernahm: Ihre Öffnungen bleiben, wie sie sind.
+Nach Auftrag schneiden
+Hauptdeck
+Unter Hauptdeck
+Unteres
+Wird berechnet...
+Erst Spanten und Masten im Auftrag: Luken kommen zwischen die Masten
+Abschnitt, vom Bug zum Heck
+Ladeluke, %s mal %s m, durch alle Decks
+Hier ist die Öffnung der Ladeluke vom Oberdeck.
+Niedergänge davor
+Niedergänge dahinter
+passt nicht, zu eng
+einer, mittschiffs
+zwei nebeneinander
+Niedergänge
+An welchem Mast
+Am vorderen
+Am hinteren
+Womit hinab
+Leiter
+Treppe mit Geländer
+geht nicht, %s
+%s, bis zu %d
+Hauptdeck
+Deck darunter
+Luken der Back bestellt man auf der Seite der Back
+Pforten auf beiden Seiten insgesamt: %d. Bretter dafür: %d, je eine Kanone: %d, die müssen nicht sein
+Deck unter dem Hauptdeck
+Geschoss der Poop
+Geschoss der oberen Poop
+Nichts zum Befestigen: erst ein Deck am Heck
+Geschoss
+Offener Balkon
+Geschlossene Galerie
+Wie es ist
+Was hierhin kommt
+An beiden Seiten der Back entlang, mit je einer Tür.
+Seitlich weiterführen
+nur Heck
+ein Abschnitt
+zwei
+vier
+Vor der Galerie
+Balkon übers ganze Heck
+Balkontüren
+Wo die Türen sind
+Turm %d
+, abreißen
+Türme
+Noch keiner. Füge einen Turm hinzu und wähle seinen Platz.
+Am Heck
+An der Back
+Backbord
+Steuerbord
+Ab welchem Geschoss
+Durchmesser
+Etagen
+Eingang von innen
+Balkon ringsum, Türen dorthin
+kein Balkon
+Behalten
+Abreißen
+Aus dem Auftrag nehmen
+Masten vom Bug zum Heck
+Mast %d
+Diesen weg
+Position
+%s m zum Bug
+%s m zum Heck
+Mitte
+Höhe überm Kiel
+%s m über Deck, Rahen daran: %d
+Farbschema
+Oder einzeln: erst Teil wählen, dann Farbe
+Holz
+Bestellen...
+Verkaufen: hier nimmt man es
+Die Theke ist leer: Die Ware wird noch gebracht
+Im Gruppenvorrat ist nichts, was man hier nimmt: %s
+Im Rucksack ist nichts, was man hier nimmt: %s
+Fleisch, Fisch, Korn, Gemüse, Salz, Brennholz
+Stöcke, Stein, Stämme, Bretter, Erz, Barren, Leder
+Stoff, Wolle, Lampen, Geschirr, Behälter, Samen
+, du nimmst %d
+, du gibst %d
+, sie nehmen %d
+Die Gruppenkasse zahlt: %d Münzen, das Dorf hat %d. Gekauftes gehört allen: Es kommt ins Lager oder aufs Schiff
+Tippe eine Ware an. Deine Münzen: %d, in der Kasse: %d
+Du nimmst für %d, gibst für %d: 
+du bekommst %d Münzen
+Jetzt mitnehmen
+Tauschen
+Auf Bestellung: %s
+%d zahlen und selbst abholen
+Liefern, %s: %d mit Transport
+Bezahlt: %d von %d. Fährst du weg, brichst das Lager ab oder kommst vor der Frist in Haft, ist die Bestellung samt Anzahlung verloren.
+So etwas liegt nicht auf der Theke. Die Hälfte zahlst du an, den Rest, wenn es fertig ist. Fährst du weg, brichst das Lager ab oder kommst vor der Frist in Haft, ist die Bestellung samt Anzahlung verloren. In großen Städten steht das fertig da und kostet weniger.
+hier geschmiedet
+kommt aus der Siedlung %s
+%s: %d, Anzahlung %d, Tage: %d, %s
+Deine Münzen: %d
+Zur Theke
+Lieferung: wohin und worin verpackt
+Kein Ziel für die Lieferung: Weder dein Schiff noch das Lager der Gruppe ist in der Nähe.
+Wohin
+Worin verpackt: Die Behälter gehören dann dir
+%s: Lieferung %d Münzen
+Mit Lieferung: zu zahlen %d, da: %d
+Mit Lieferung: du bekommst %d, da: %d
+Liefern
+Wir packen es ein und bringen es. Bezahlt: %d
+Du hast keine eigenen Leute.
+. Schiff: %s
+holt Holz
+wartet auf dich
+Stimmung: %s
+Meuterei: Die Leute befehligt %s. Geh an Bord und verhandle oder erobere das Schiff zurück
+Sie fordern: %s. Bleibt noch: %s
+die Zeit ist um
+%s: unter Verdacht
+Ordnung
+Vertretung ohne mich
+Absetzen, sollen sie neu wählen
+Neuer Kapitän: %s
+Keiner da zum Wählen
+Kapitän einsperren
+Keiner da für seinen Platz
+Zum Kapitän ernennen
+Die Vertretung passt auf die Leute auf, wenn du nicht da bist: Sie fesselt Schuldige und bringt sie zum Urteil zu dir. Das Sagen hast du
+Über Schuldige richtet der Kapitän
+Schuldige nimmt der Anführer fest
+Selbst
+Fragt mich erst
+Schiff, Laderaum und alles an Bord bleibt bei ihnen. Tippe noch mal, wenn du sicher bist
+Lager und Gruppenvorrat bleiben bei ihnen. Tippe noch mal, wenn du sicher bist
+ein schlechter Kapitän wurde abgesetzt
+der Kapitän wurde grundlos abgesetzt
+Kapitän ist jetzt %s
+, und %s ist einfacher Matrose
+Sicher? Es gibt kein Zurück
+Und einfaches Mitglied bleiben
+Und allein gehen
+Mannschaft für immer übergeben: Das Sagen hat dann %s
+Gruppe für immer übergeben: Das Sagen hat dann %s
+Schiff, Laderaum und alles an Bord bleibt bei ihnen
+Lager und Gruppenvorrat bleiben bei ihnen
+Schiff dem Dorf %s zurückgeben
+Reparatur. %s. Sie machen es selbst, sobald es ruhig wird
+Reparatur. %s
+Lecks reparieren
+Feuer einstellen
+Munition an Deck: %s
+Munition und Wasser für Kanonen...
+Kanonen aufstellen oder abnehmen...
+Ende des Schiffs
+Versenken...
+Schiff zerlegen...
+Schiff versenken
+Hab und Gut retten?
+Ja, so viel wie passt
+Nein, gleich durchschlagen
+Sicher? Das Schiff kommt nicht zurück
+Versenken
+Schiff zerlegen
+Zerlegen einstellen
+Auf der Helling
+Im Wasser
+Sicher? Das Schiff ist dann weg
+Die Mannschaft verlässt das Schiff
+An die Boote
+Zum nächsten Ufer
+Wohin ich schaue
+Zusammenbleiben, warten
+Ausrüstung. %s
+Abbrechen
+Schiff ausrüsten
+Bis auf den Rumpf ausräumen
+Ausräumen: Alles außer Rumpf, Masten und Türen kommt an Land. Ausrüsten: Alles kommt an seinen Platz zurück und wird aus dem Lagervorrat ergänzt
+Decksluken: offen %d von %d
+Deckel öffnen
+Deckel schließen
+Stückpforten: offen %d von %d
+Pforten öffnen
+Mitteldeck
+%d. Deck von unten
+%s: öffnen
+%s: schließen
+Die Decksluken sind schon zu
+Die Decksluken sind schon offen
+Decksluken schließen: %d
+Decksluken öffnen: %d
+Die Pforten sind schon offen, die Kanonen ausgerannt
+Die Pforten sind schon zu
+Pforten auf! Kanonen ausrennen: %d
+Pforten zu! Kanonen einholen: %d
+Feuer einstellen! Sturm: Wir holen die Kanonen ein und schließen die Pforten
+Feuer einstellen! Die Pforten lassen wir offen
+Feuer einstellen!
+Die Mannschaft baut Kisten und Fässer, zurrt sie an Deck fest und füllt sie: Kugeln und Pulver aus dem Laderaum, Wasser in Eimern vom Ufer. Aus einer nahen Kiste lädt man schneller. Jetzt: %s.
+Kugeln: %s, Kisten
+Pulver, Fässer
+Weg vom Feuer
+Wo das Pulver lagert
+Wasser auf dem Oberdeck, offene Fässer
+Regen füllt ein offenes Fass auf, Sturm verschüttet es. Kein Meerwasser hinein: Dann ist es nicht mehr trinkbar
+Eine Kanone wird angeschlagen, mit Rah und Rolle oder mit dem Kran gehoben, in die Ladeluke gesenkt und an Seilen über das Deck gezogen. Kanonen auf dem Schiff: %d, freie Pforten: %d, Kanonen zur Hand: %d.
+Alle Decks
+Oberes
+Mittleres
+Mittleres %d
+Deck: aufgestellte Kanonen
+Beide
+Arbeit läuft: %d von %d
+Abbrechen: Diese noch fertig, dann Schluss
+Diese machen wir noch fertig, dann ist Schluss
+Kanonen aufstellen
+Kanonen abnehmen
+Handel. Münzen in der Kasse der Mannschaft: %d
+Handeln: %s
+Fracht: %s, Stand
+Das Geschwader öffnet die Pforten. Breitseite: %d, weitere %d feuern, sobald sie ausgerannt sind
+Pforten in Arbeit: %d
+Stückpforten
+Gruppenkasse: %d Münzen
+Händler zurückholen
+Kommt zurück! Was nicht verkauft ist, bringt wieder mit
+Mit einem Dorf handeln...
+Zurückrufen
+Wir rufen sie zurück
+Du kennst noch kein fremdes Dorf
+Dorf
+Dein Dorf ist mit ihm im Krieg: Daheim macht dir keiner Vorwürfe
+Mit ihm ist kein Krieg: Die Leute gehen ungern mit, und du musst dafür geradestehen
+Schiffe zerstören
+Überfall
+Kein bekanntes Dorf in Reichweite
+Mit wem handeln
+%s, %d m
+Essen für uns behalten, Tage: %d
+Verkaufen: Tippen ändert die Zahl
+Vom Erlös und aus der Kasse kaufen
+Verkauf für etwa %d, Kauf für %d. In der Kasse sind %d, beim Dorf %d. Sie tragen %d kg, eine Person bis zu %d
+Zum Handeln schicken
+nichts
+, Münzen: %d
+Jagd
+Überfälle
+Fremdes Dorf...
+Werkeln
+Etwas bauen...
+Haus...
+Haus einrichten...
+Hütte hier
+Schiff...
+Gerüst aufbauen...
+Gerüst abbauen
+Schiff auf der Helling. %s
+Lecks abdichten
+Floß binden
+Floß mit Kanone
+Beim Tragen helfen
+Öffnen...
+Schlingen aufstellen
+Schlingen einsammeln
+Die Schlingen werden eingesammelt und in den Vorrat gelegt
+Helling, Kiel und alles für ein Schiff der passenden Größe findest du auf der Seite „Schiff“, auch Holzvorrat und fertige Rohlinge.
+%s %d, da %d
+%s. Nötig: %s. Was fehlt, holen sie selbst, nach dem Abbau geht alles in den Vorrat.
+Gerüst aufbauen
+Du bist auf einem fremden Schiff. Die Leute warten an Land
+Breitseite: %d. Weitere %d feuern, sobald sie ausgerannt sind
+Pforten auf, Kanonen ausrennen! Geladen: %d, sie feuern, sobald sie ausgerannt sind
+. Weitere Schulden: %d
+. Wir haben Hunger, Nachbar. Da muss was geschehen.
+! Was befiehlst du?
+, Nachbar!
+, Nachbar! Wie hast du im neuen Zuhause geschlafen?
+! Komm abends ans Feuer, dann sitzen wir zusammen.
+%s. Wir haben gehört, wie deine eigenen Leute gegen dich gemeutert haben. Glaub nicht, dass jemand mitkommt.
+Beschweren: Ich wurde beraubt
+Zurückholen
+Vom Schiff „%s“ handeln
+Dein guter Name wird hier leiden. Trotzdem rufen?
+Stadtangelegenheiten
+Ration nehmen
+Gemeinschaftsvorrat und meine Sachen
+Komm mit auf Raubzug: %s
+Sich zur Wahl stellen
+Hier wohnen wollen
+Wer führt euch hier?
+Bei uns führt %s
+. Such im %s, etwa %d m von hier
+. Abends am Feuer zu finden
+Leb anständig und gebrauch deinen Kopf.
+Alles steht dir sofort offen. Fehlen Hände, heuere Leute an oder mach es selbst.
+Hilfst du einem Dorf, merkt man es sich. Bestiehlst du es, auch, und die Nachbarn erfahren es.
+Ein guter Name braucht Wochen und ist an einem Abend verspielt.
+Das Gerede folgt dir: zu Fuß von Dorf zu Dorf, mit Schiffen schneller.
+Hast du bezahlt, sucht dich keiner mehr. Deinen guten Namen holst du dir mit Taten zurück.
+Eine hungrige Mannschaft meutert. Eine satte verzeiht.
+Lässt du einen Dieb laufen, denken die anderen, alle dürfen es.
+Wer führt, nimmt zuletzt. Sonst führt bald jemand anders.
+Schlepp Schweres nicht auf dem Rücken: Fässer rollt man, Ballen schleift man, Kanonen hebt der Kran.
+Schließ die Pforten vor dem Sturm, nicht mittendrin.
+Sieh vor dem Ablegen nach, wie viel Wasser in den Fässern ist.
+Ein Haus ohne Stützen stürzt ein. Auch das über deinem Kopf.
+Die Decke im Bergwerk halten Pfosten, nicht die Hoffnung.
+Ein Feuer im Regen frisst mehr Holz.
+Schlaf dich aus. Wer müde ist, hackt langsamer und verletzt sich öfter.
+Hast du dich verlaufen, folge dem Fluss: Am Wasser leben Menschen.
+Das Dorf, dem du hilfst, baut eines Tages einen Kerker. Überleg dir, wer als Erster darin sitzt.
+Das Meer verzeiht keine Lecks unter Wasser. Halt Sandsäcke bereit.
+Willst du befehlen, arbeite erst mit allen mit.
+Ein fremdes Haus ist kein Durchgang. Schon gar nicht nachts.
+Ein verwundetes Tier hinterlässt Tropfen am Boden. Folge ihnen.
+Bitte ein vorbeifahrendes Schiff, dich mitzunehmen: Die Welt ist größer, als sie vom Ufer aussieht.
+Fällst du einen Baum, pflanz einen neuen. Später dankst du es dir.
+Ein fremdes Boot nehmen, ohne zu fragen: Dafür gibt es ein anderes Wort.
+Man urteilt nach Taten, nicht nach Worten. Über dich wie über deinen Kapitän.
+Gerechte Führung ist mehr wert als eine volle Scheune.
+Du weißt nicht, wie es geht? Überleg, wie du es daheim machen würdest. Meistens klappt es.
+Im Laden kann man tauschen: rohes Fleisch abgeben, gebratenes nehmen. Hast du etwas in der Hand, zahl oder leg es auf die Theke zurück: Gehst du damit weg, giltst du als Dieb.
+Im Dorf wird eine Kanone auf Bestellung geschmiedet: die Hälfte als Anzahlung, zwei bis drei Tage Frist. Fährst du früher weg, sind Kanone und Anzahlung verloren. In der Stadt steht sie fertig da und kostet weniger.
+Die Dörfer führen Krieg, und dem einen zu helfen kränkt das andere. Gerüchte brauchen Zeit: erst schiefe Blicke und kein Handel, dann sollst du gehen, sie schlagen oder kommen gar bewaffnet. Gib her, kauf dich frei, rede, flieh oder kämpfe: du entscheidest.
+Mit der Gruppe im Rücken raubt dich keiner aus. Passiert es doch, klag es deinen Freunden: Sie sammeln Leute oder teilen. Endet ein Krieg, bekommst du manches zurück. Beiden Seiten zu helfen hat seinen Preis: Beide trauen dir weniger.
+Für Mord und Brandstiftung kommt man in den Kerker. Du gehst selbst hin, zur Markierung, der Wächter neben dir: Bleibst du stehen oder biegst ab, ruft er erst, dann schlägt er. Sitz die Zeit ab, arbeite tagsüber, lockere einen Stamm mit den Händen oder grab dich unter der Wand durch. Der Wächter hört Klopfen in der Nähe und schaut herein.
+Kugeln direkt an der Kanone: So lädt man schneller. Zurr sie mit Seil fest.
+Halt es vom Feuer fern. Zurr es mit Seil fest.
+Süßwasser an Deck. Füll es mit dem Eimer, trink, lösch Brände.
+Stell sie an Büschen auf, fern von Leuten und Feuer, und leg Köder hinein. Fängt Hasen, Füchse, Hühner und Affen.
+Für Rehe und Hirsche. Wildschweine und Wölfe zerreißen die Schlinge.
+richtet, Dorf %s
+Neuigkeiten
+Schiffe
+Handel
+Hilfe
+Krieg
+Recht
+Du bist weit weg, die Vertretung hat %s. Alte Befehle werden ausgeführt, neue hört man, wenn du zurück bist
+Was in den letzten Tagen im Dorf geschehen ist
+Sag, was als Nächstes gebaut wird. Rechts steht, wie viel Material da und wie viel nötig ist, das Fehlende wird beschafft
+Tippe ein freies Schiff an, um es loszuschicken. Neu gebaut wird nur, was man hier schon gesehen hat
+Wähle die Nachbarn, dann tippe Waren an: wie viel wir bringen und was wir dafür nehmen
+Nachbarn vergessen Gutes nicht: Schick ihnen Essen, Material oder Leute zur Hilfe
+Krieg kostet Leute und Vertrauen. Verlierst du, zahlen wir Tribut
+Hör alle an und entscheide nach der Schuld. Verurteilst du Unschuldige oder lässt Diebe laufen, merken sich das die Leute
+Worauf man sich verlegt und wie viel Essen man vorhält. Tippe eine Sache an, um sie zu nehmen oder zu geben
+Gemeinschaftsvorrat: Jeden Tag darfst du etwas nehmen. Eigenes gibst du auch hier ab, das wird angerechnet
+Erwachsene %d, Kinder %d
+Männer %d, Frauen %d
+Platz für Familien: %d
+Essen für %s %s
+Tage
+Leute: %s
+Die Versammlung tagt %s
+morgen
+in zwei Tagen
+Stellvertretung: %s
+Amt niederlegen
+Sicher? Tippe noch mal
+Man wählt jemand anderen, und du bleibst im Dorf wohnen. Dein guter Name leidet nicht
+Dein Teil der Arbeit: %d von %d
+Nachgesehen wird in %s %s. Essen, Material und Hilfe fürs Dorf zählen mit
+Haus: Meter von hier: %d
+Dein Haus wird noch gebaut, schlaf am Feuer
+Aus dem Dorf wegziehen
+Das Haus bekommen andere, aber dein guter Name bleibt dir
+Bisher ist alles ruhig
+vor %d Tagen
+Jetzt und danach
+Zurzeit wird nichts gebaut
+Früher
+Häuser
+Wirtschaft
+%s: zu %d%% fertig
+%s: Befehl angenommen
+Worauf wir setzen
+Essen vorhalten für %d %s
+Gemeinschaftsvorrat: nehmen
+Genommen: %s
+Eigenes: geben
+Gegeben: %s
+Leer
+Unsere Schiffe
+Boot, %s m
+Schiff, %d m
+losschicken
+Ohne Befehl laufen sie nicht aus
+Sie laufen auch von selbst aus
+Wir kennen noch keine Nachbarn
+Ein Schiff fährt, es trägt %d kg
+Sie tragen es auf den Schultern, höchstens %d kg
+. Ausgewählt: %d kg
+Nichts
+Losschicken: Einnahmen %d, Ausgaben %d
+In unserer Kasse %s, in ihrer %s
+Was wir verkaufen
+sie geben %d
+Von ihnen kaufen
+sie wollen %d
+Befehl angenommen: Sie machen sich fertig fürs Dorf %s
+dort herrscht Hunger, man wartet auf Essen
+sie bauen, Material und Hände sind willkommen
+es fehlt ihnen an nichts, über ein Geschenk freuen sie sich
+Ausgewähltes schicken
+Drei zur Hilfe schicken, ohne Fracht
+Was wir schicken
+%s: Bewohner: %d. Wenn es zum Kampf kommt: %s
+Krieg erklären
+Wirklich erklären? Tippe noch mal
+Der Handel mit ihnen ruht dann, ihre Freunde wenden sich ab, unsere Leute murren
+Der Krieg ist erklärt
+Leute in den Krieg führen
+Bis zu %d Leute ziehen mit. Siegen wir, zahlen sie Tribut
+Die Leute greifen zu den Waffen und ziehen los
+Geschenke: %s
+Frieden anbieten
+Mit Geschenken stimmen sie eher zu
+Frieden geschlossen
+Zurzeit gibt es nichts zu richten. Kommt jemand mit einem Streit, ruft man dich
+Befragen: %s
+Nachbarn befragen
+Nachbarn
+Deine Entscheidung: %s
+In Frieden gehen lassen
+Sechs Münzen in die Kasse
+Holz fällen und für alle bauen
+Anderthalb Tage eingesperrt
+Geht fort und kommt nicht wieder
+Im Kerker sitzen
+kommt in %s %s frei. Zum Freilassen antippen
+Losschicken
+Zu den nächsten Häfen schicken
+Befehl angenommen: Sie laden und fahren dann los. Du kannst mitfahren, geh vor dem Ablegen an Bord
+Häfen der Reihe nach
+Wir kennen noch keine Häfen
+Was mitsoll, %d kg
+%s: Vorsicht, Baum fällt!
+von einem Stamm umgerissen
+ der Gruppe
+ der Mannschaft
+fremd
+, gespannt
+Köder: 
+Köder hineinlegen
+. Leute oder Feuer in der Nähe: Kein Tier kommt heran
+. Kahle Stelle: Köder nötig
+. In der Schlinge: 
+, schon verdorben
+, zappelt
+Töten
+, leer zugeschnappt
+, leer
+Spannen
+, Schlinge gerissen
+Reparieren
+Mehr als %d Schlingen kannst du nicht abgehen: Nimm eine alte weg
+Hier ist es nass
+Zu steil
+Eine Schlinge kommt unter freien Himmel, auf den Boden
+In der Nähe steht schon eine Schlinge
+Die Schlinge hat gefangen: %s!
+gestolpert
+Über eine Schlinge gestolpert
+Guter Platz: Hier kommen Tiere vorbei
+Leute oder Feuer in der Nähe: Kein Tier kommt heran

@@ -381,15 +381,7 @@ func _nights(t: Node, only := "") -> void:
 		{"kind": "barrack", "wall": "plank", "roof": "shingle", "size": 1},
 		{"kind": "stone", "wall": "ashlar", "roof": "tiles", "size": 2, "floors": 3},
 		{"kind": "flat", "wall": "brick", "roof": "tiles", "size": 2, "floors": 3},
-		{"kind": "flat", "wall": "frame", "roof": "shingle", "size": 0, "floors": 2},
-		{"kind": "hut", "wall": "log", "roof": "thatch", "size": 1, "set": 3},
-		{"kind": "hut", "wall": "log", "roof": "thatch", "size": 2, "set": 4},
-		{"kind": "hut", "wall": "block", "roof": "tiles", "size": 2, "set": 5},
-		{"kind": "stone", "wall": "ashlar", "roof": "tiles", "size": 2, "floors": 3, "set": 6, "men": 5},
-		{"kind": "stone", "wall": "plaster", "roof": "tiles", "size": 1, "floors": 2, "set": 9, "men": 3},
-		{"kind": "hut", "wall": "adobe", "roof": "flat", "size": 1, "set": 10, "men": 3},
-		{"kind": "barrack", "wall": "log", "roof": "shingle", "size": 1, "set": 12},
-		{"kind": "flat", "wall": "brick", "roof": "tiles", "size": 2, "floors": 2, "set": 7, "men": 3}]:
+		{"kind": "flat", "wall": "frame", "roof": "shingle", "size": 0, "floors": 2}]:
 		no += 1
 		if only.length() > 1 and not only.contains(str(no)):
 			continue

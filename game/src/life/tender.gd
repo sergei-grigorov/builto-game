@@ -308,7 +308,7 @@ func board() -> void:
 	if p.vehicle or p.mount or p.dead:
 		return
 	me = true
-	p.set_physics_process(false)
+	p.carried()
 
 
 func _free_me(at: Vector3) -> void:
