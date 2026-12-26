@@ -1083,17 +1083,6 @@ func _doorways() -> Array:
 	return out_
 
 
-## Окна в ряд от кормы к носу с ровным шагом: n или сколько выйдет. list - годные пролёты по порядку.
-static func even(list: Array, n: int) -> Array:
-	for k in range(mini(n, list.size()), 0, -1):
-		for step in range(1, 5 if k > 1 else 2):
-			for a: int in list:
-				var row := range(k).map(func(i: int) -> int: return a + i * step)
-				if row.all(func(i: int) -> bool: return list.has(i)):
-					return row
-	return []
-
-
 ## Поровну из списка мест. shun - места ряда ниже: встают вразбежку с ними, пока хватает остальных.
 static func spread(list: Array, n: int, shun: Array = []) -> Array:
 	n = clampi(n, 0, list.size())
@@ -1434,16 +1423,14 @@ func _panes() -> void:
 			var n := int(set_.get("side", 0))
 			var stay := here.map(func(p: Build.Piece) -> int: return Yard._segment(s, p.xf.origin.x)).filter(func(i: int) -> bool: return not _hit(hard, e, float(s.stations[i].x), float(s.stations[i + 1].x)))
 			stay.sort()
+			var free := got.filter(func(i: int) -> bool: return not stay.has(i))
 			stay = stay.filter(func(i: int) -> bool: return not s.skins.any(func(p: Build.Piece) -> bool: return p.data.form == "port" and not p.data.has("pane") and float(p.data.side) == e and int(p.data.row) < row + 3 and int(p.data.row) + 2 > row and Yard._segment(s, p.xf.origin.x) == i))
-			var fit_ := got.duplicate()
-			fit_.append_array(stay.filter(func(i: int) -> bool: return not got.has(i)))
-			fit_.sort()
-			var cap := even(fit_, fit_.size()).size()
-			lim.side = maxi(int(lim.side), cap)
-			# Стоят, сколько велено или сколько влезает, - не трогаем, даже если шаг у них свой: судно строили раньше.
-			if n < 0 or stay.size() == here.size() and (stay.size() == n or n > cap and stay.size() >= cap):
+			lim.side = maxi(int(lim.side), stay.size() + free.size())
+			if n < 0:
 				continue
-			var pick := even(fit_, n)
+			# От кормы к носу, подряд: шаг ровный. Стоящие остаются, лишние зашивают с носа.
+			var pick := stay.slice(0, n)
+			pick.append_array(free.slice(0, maxi(0, n - pick.size())))
 			for p: Build.Piece in here.duplicate():
 				var i := Yard._segment(s, p.xf.origin.x)
 				if pick.has(i):
@@ -2274,9 +2261,7 @@ func _hung(y: float, ask: Dictionary, st: String) -> Dictionary:
 	for d: Dictionary in better.data.doors:
 		var at := Balcony.at(c, float(d.u))
 		for p: Build.Piece in panes.duplicate():
-			# И окно напротив бортовой двери: борта зеркальны.
-			var side_ := at.x > float(s.stations[0].x) + 0.1 and int(p.data.side) != 0
-			if Vector2(p.xf.origin.x - at.x, absf(p.xf.origin.z) - absf(at.z) if side_ else p.xf.origin.z - at.z).length() > 1.05:
+			if Vector2(p.xf.origin.x - at.x, p.xf.origin.z - at.z).length() > 1.05:
 				continue
 			panes.erase(p)
 			if int(p.data.side) != 0:

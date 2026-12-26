@@ -88,8 +88,10 @@ static func soup(s: Shaped.Soup, data: Dictionary) -> void:
 
 
 static func of(v: Vehicle) -> Build.Piece:
-	var all := v.sort("form:galley")
-	return all[0] if not all.is_empty() else null
+	for p in v.parts:
+		if p.data.get("form", "") == "galley":
+			return p
+	return null
 
 
 static func touch(p: Build.Piece) -> void:

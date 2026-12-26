@@ -1,7 +1,6 @@
 extends RefCounted
 ## Нагруженные места: сколько процессора ест кадр, какой худший и какие функции дороже всех.
 ## Буквы: g - галеон с командой в море, b - бриг с командой у якоря, v - деревня на 32 человека, s - лагерь отряда из 12, c - город: набережная и рынок.
-## m - много людей на палубе галеона: 0, 10, 20, 35, 60.
 ## h - обмер корпуса: пробоины те же, что при полном переборе всей обшивки, а мебель обмера не просит.
 ## Сравнивать две версии на одной машине подряд, с --fixed-fps 60. С ключом -d (отладчик) печатает ещё и функции с числом вызовов.
 
@@ -91,26 +90,6 @@ func _h() -> void:
 			u = Time.get_ticks_usec()
 			v._measure()
 			print("    обмер без новой обшивки %.1f мс" % ((Time.get_ticks_usec() - u) / 1000.0))
-		# Гамак, стол и лавка прибавляются к обмеренному: итог тот же, что у полного обмера.
-		v._measure()
-		var rev := v.deck_rev
-		var took := 0
-		var u := 0
-		for e: Array in [["hammock", Vector3(0.9, 3.4, 1.0)], ["table", Vector3(-1.1, 3.0, -2.0)], ["bench", Vector3(-1.6, 3.0, -2.0)]]:
-			u = Time.get_ticks_usec()
-			v.attach(e[0], v.global_transform * Transform3D(Basis.IDENTITY, e[1]), Items.get_def(e[0]).part.size, {"berth": "b0"})
-			took = maxi(took, Time.get_ticks_usec() - u)
-		var quick: bool = not v._hull_dirty and v.deck_rev == rev
-		v._weigh()
-		var a := [v.mass, v.center_of_mass, v.inertia, v._len, v._wide, v._room, v._solid_sum]
-		var wood := v._solid.duplicate()
-		v._measure()
-		var b := [v.mass, v.center_of_mass, v.inertia, v._len, v._wide, v._room, v._solid_sum]
-		var near := func(x: Variant, y: Variant) -> bool: return (x as Vector3).distance_to(y) < maxf((y as Vector3).length() * 1e-4, 0.001) if x is Vector3 else absf(float(x) - float(y)) < maxf(absf(float(y)) * 1e-4, 0.001)
-		var same := wood.size() == v._solid.size()
-		for i in wood.size() if same else 0:
-			same = same and (wood[i] as Vector4).distance_to(v._solid[i]) < 0.01
-		T.ok(quick and same and range(a.size()).all(func(i: int) -> bool: return near.call(a[i], b[i])), "%s: с мебелью вес, осадка и плавучесть те же, что после полного обмера: %s, клеток %d; на вещь %.1f мс" % [kind, str(a).left(90), wood.size(), took / 1000.0])
 		if EngineDebugger.is_active():
 			print("@@ обмер ", kind)
 			EngineDebugger.profiler_enable("scripts", true)
@@ -163,38 +142,6 @@ func _sail(kind: String, n: int, name: String, go: bool) -> void:
 	s.go = false
 	ship.queue_free()
 	await T.sec(1.0)
-
-
-## m - много людей на одной палубе: сколько стоит каждый следующий.
-func _m() -> void:
-	var Y: RefCounted = load("res://tests/run_yard.gd").new()
-	var v: Dictionary = G.folk.around(G.player.global_position, 3)[0]
-	var s := G.folk.squad
-	var sea: Vector3 = Y._sea()
-	G.player.set_physics_process(false)
-	G.player.global_position = sea + Vector3(0, 8, 20)
-	await T.sec(10.0)
-	var ship := Shipwright.spawn("galleon", Transform3D(Basis(Vector3.UP, 0.4), sea + Vector3(0, -1.6, 0)))
-	await T.sec(4.0)
-	G.player.global_position = ship.global_position + Vector3(0, 9, 14)
-	await T.sec(4.0)
-	print("   форм у корпуса %d, деталей %d" % [ship.get_shape_owners().size(), ship.parts.size()])
-	await _see("галеон, людей 0")
-	var roles := ["sail", "sail", "gun", "gun", "carp", "guard", "gun", "sail", "cook", "look"]
-	s.sea = true
-	for n: int in [10, 20, 35, 60]:
-		for m: Dictionary in s.mates:
-			var q := s.person(m)
-			if q:
-				G.folk.people.erase(q)
-				q.queue_free()
-		_crowd(v, n)
-		for i in n:
-			s.set_role(s.mates[i], "helm" if i == 0 else roles[i % roles.size()], ship)
-		s.go = true
-		s.course = ship.global_rotation.y
-		await T.sec(20.0)
-		await _see("галеон, людей %d" % n)
 
 
 func _crowd(v: Dictionary, n: int) -> void:

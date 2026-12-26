@@ -188,8 +188,6 @@ func press(i := 0) -> void:
 	if a.has("pull"):
 		_draw = 0.0
 		G.snd.ui("bow", -14.0, 0.0, 0.6)
-		if is_instance_valid(target) and target is Person and (target as Person).kid:
-			(target as Person).startle(G.player.global_position, G.player, false)  # целится в ребёнка
 		return
 	if not G.player.hands.busy:
 		_run(a)
@@ -216,8 +214,6 @@ func _run(a: Dictionary) -> void:
 		return
 	var slow := (1.0 if G.player.energy > 8.0 else 1.6) * G.player.slack()
 	_wait = 0.05
-	if a.has("foe"):
-		Person.scatter(G.player.global_position)
 	G.player.hands.swing(a.kind, float(a.t) * slow, func() -> void:
 		(a.fn as Callable).call()
 		dirty = true)
@@ -3129,9 +3125,8 @@ func _o_person(q: Person) -> void:
 	G.folk.trial.options(self, q)
 	Fare.offer(self, q)
 	list.append(act(Lang.t("Поговорить"), "@talk", "", 0.0, func() -> void: G.hud.open("talk", q)))
-	if not q.kid and hand_tool().get("dmg", 0.0) > 8.0 and hand_kind() in ["axe", "spear", "knife"]:
+	if hand_tool().get("dmg", 0.0) > 8.0 and hand_kind() in ["axe", "spear", "knife"]:
 		var a := act(Lang.t("Ударить"), hand_id(), "chop", 0.7, func() -> void: q.hurt(float(hand_tool().dmg), G.player.global_position, G.player))
-		a.foe = true
 		if q._angry > 0.0:
 			list.push_front(a)
 		else:

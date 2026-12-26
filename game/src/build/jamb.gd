@@ -317,7 +317,6 @@ static func make_way(s: Yard.Ship, doors: Array, y: float) -> void:
 				stand[q] = _shift(stand[q], go)
 		v._dirty = true
 		v.rev += 1
-		v.deck_rev += 1
 
 
 static func _free(s: Yard.Ship, p: Build.Piece, group: Array, to: PackedVector2Array, keep: Array[PackedVector2Array], stand: Dictionary, walls: Array[float], by: Vector2, low: float) -> bool:

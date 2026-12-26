@@ -94,7 +94,7 @@ func _prowl(c: Creature) -> void:
 		return
 	var best: Person = null
 	for q in G.folk.people:
-		if not is_instance_valid(q) or q.global_position.distance_squared_to(c.global_position) > far * far or q.kid or not able(q):
+		if not is_instance_valid(q) or q.global_position.distance_squared_to(c.global_position) > far * far or not able(q):
 			continue
 		far = q.global_position.distance_to(c.global_position)
 		best = q
