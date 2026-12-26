@@ -411,8 +411,7 @@ class Boatman extends Brain:
 		off = true
 		in_boat = false
 		if is_instance_valid(boat):
-			q.global_position = Dockside.bank(boat.v, boat.global_position) + Vector3(i * 0.8, 0.4, 0)
-			q.reset_physics_interpolation()
+			Boarding.send(q, Dockside.bank(boat.v, boat.global_position) + Vector3(i * 0.8, 0.1, 0))
 		q.collision_layer = G.LAYER_BODY
 		q._get_up()
 		q.state = "idle"
@@ -445,6 +444,7 @@ class Boatman extends Brain:
 			_late = 0.0
 			if _pts.is_empty():
 				in_boat = true
+				Boarding.send(q, boat.seat(i)[0], boat)
 				G.snd.any("creak", 3, boat.global_position, -12.0)
 			return [Vector3.ZERO, 0.0]
 		if _late > 40.0:

@@ -46,7 +46,6 @@ var trespass := Trespass.new()
 var culprit := Culprit.new()
 var enlist := Enlist.new()
 var jail := Jail.new()
-var outcry := Outcry.new()  # всё, что игрок делает не со своим: кто видел и кто что делает
 var trial := Trial.new()  # суд у старосты
 var debts := Debt.new()  # штрафы и отработка, см. Debt
 var dockside := Dockside.new()
@@ -324,7 +323,6 @@ func _exit_tree() -> void:
 func _enter_tree() -> void:
 	Dress.reset()
 	Rim.reset()
-	Chase.reset()
 	if seas.get_parent() == null:
 		add_child(seas)
 
@@ -349,7 +347,6 @@ func _process(dt: float) -> void:
 	exodus.tick(dt)
 	deeds.tick(dt)
 	trespass.tick(dt)
-	outcry.tick(dt)
 	jail.tick(dt)
 	trial.tick(dt)
 	debts.tick(dt)
@@ -462,7 +459,6 @@ func _enter(v: Dictionary) -> void:
 	if v.has("empty"):
 		fate.enter(v)
 		return
-	outcry.heal(v, gone)
 	Ages.scorch(v)
 	deeds.claim(v)
 	_shelter(v)
@@ -1770,11 +1766,8 @@ func launch(v: Dictionary, seen: bool) -> void:
 			p.folk = 0
 			p.data.erase("folk")
 			p.data.erase("hull")
-	for id in props:
-		if seen:
-			G.build.knock(id)
-		else:
-			G.build.remove(id)
+	for id in props if not seen else []:
+		G.build.remove(id)
 	var ship := Vehicle.from_pieces(hull, null)
 	if ship == null:
 		return
@@ -1806,9 +1799,7 @@ func launch(v: Dictionary, seen: bool) -> void:
 		if v.done.has("pier") and here != signf((spot - pier).dot(across)):
 			for side: float in [here, -here]:
 				ship.berth_by.append(pier + out * (PIER + 2.0 + big * 0.5) + across * side * (1.8 + big * 0.22))
-		ship.go_water(true)
-		G.snd.any("creak", 3, ship.global_position, 4.0)
-		G.snd.at("crack", ship.global_position, 1.0)
+		ship.go_water(true, props)  # подпорки выбивают люди
 		if G.player.global_position.distance_to(c) < 70.0:
 			G.say(Lang.t("%s: %s на воду!") % [v.name, {"boat": Lang.t("спускают лодку"), "sailboat": Lang.t("спускают парусник"), "dinghy": Lang.t("спускают шлюпку"), "sloop": Lang.t("спускают шлюп"), "cutter": Lang.t("спускают тендер"), "ketch": Lang.t("спускают кеч"), "brig": Lang.t("спускают бриг"), "galleon": Lang.t("спускают галеон")}.get(v.done[-1], Lang.t("спускают судно"))], "ok")
 	else:
@@ -2034,9 +2025,6 @@ func feed(v: Dictionary, id: String, n: int, paid := false, fresh := 1.0) -> voi
 	if one <= 0.0:
 		return
 	var k := one * n
-	if not paid and outcry.honest(v, id, n) < 0.5:
-		Larder.add(v, k)
-		return  # краденое вернул: в погреб, а не в заслугу
 	var dear := Larder.dear(v)
 	var over := Larder.food(v) + k - Larder.keep(v) * Larder.eaters(v)
 	Larder.add(v, k)

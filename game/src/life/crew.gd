@@ -190,9 +190,6 @@ func next(q: Person) -> Array:
 		return []
 	if stage == "clear":
 		return _clearing()
-	var torn := G.folk.outcry.mend(self, q)
-	if not torn.is_empty():
-		return torn
 	var away := over.next(q)
 	if not away.is_empty():
 		return away
@@ -553,10 +550,7 @@ func done() -> void:
 	if Folk.FLEET.has(v.done[-1]):
 		# Последний гвоздь забит: отходят, выбивают подпорки - и на воду.
 		v.stage = "launch"
-		_crash = 4.0
-		for q in G.folk.people:
-			if q.village == v and q.global_position.distance_to(v.site) < 6.0:
-				q.flee(v.site)
+		_crash = 1.0
 		return
 	v.stage = ""
 	G.folk.built(v)

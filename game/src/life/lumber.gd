@@ -393,7 +393,6 @@ class Yarding extends RefCounted:
 	func gift(st: Dictionary) -> void:
 		var n := Gifts.pieces(st)
 		cut.logs = float(cut.logs) + n
-		n = G.folk.outcry.honest(v, st.id, n)
 		G.folk.thanks(v, n * float(Gifts.WORTH.get(st.id, 0.0)) * Gifts.FAME * clampf(1.0 - int(v.rep) / 140.0, 0.3, 1.3), "stuff")
 
 

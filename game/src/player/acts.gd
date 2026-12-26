@@ -330,7 +330,7 @@ func _scan() -> void:
 	G.folk.parcel.hail(self)
 	for q in list:
 		Rank.low(q)  # вопрос с борта или от старшего приходит сам: под палец, занятый делом, он не встаёт
-	if G.folk.culprit.options(self) or G.folk.jail.options(self):
+	if G.folk.culprit.options(self):
 		return
 	if p.vehicle:
 		p.vehicle.options(self)
@@ -1630,10 +1630,6 @@ func _dig(at: Vector3, n: Vector3, hard: float, pw: float) -> void:
 	var r: float = {"shovel": 0.52, "pick": 0.46}.get(k, 0.36) * (1.0 + (pw - 1.0) * 0.10)
 	var c := at - n * r * 0.42
 	# Ровный пол удобнее рваного: вниз копаем чуть плоско.
-	var home := G.folk.at(at, 60.0)
-	if not home.is_empty() and Jail.by(home, at, 1.4):
-		Ward.dug(home, at)
-		G.folk.outcry.deed("dig", at)
 	G.folk.graves.mine = true
 	var d := G.terrain.dig(c, r, hard, 1.0 if n.y < 0.6 else 1.15)
 	# Точки земли стоят через полметра: малая горсть между ними не снимала ничего, и яма дальше не углублялась.
@@ -1737,7 +1733,6 @@ func _new_fire(at: Vector3, kind: String) -> void:
 	at.y = G.world.surface(at.x, at.z, at.y + 0.6) if hit.collider.collision_layer == G.LAYER_TERRAIN else at.y
 	var f := G.fires.make(at, kind, p.yaw)
 	f.made = p.bag.hand().get("of", "")
-	f.set_meta("hand", true)  # чей огонь у чужих стен, видно всем: см. Outcry
 	if hit.collider is Vehicle:
 		f.ride(hit.collider)
 	if kind == "pile":
@@ -2090,8 +2085,7 @@ func _o_piece(q: Build.Piece) -> void:
 		return
 	if q.data.has("jail") and not G.folk.jail.on.is_empty():
 		G.folk.jail.wall_acts(self, q, at)
-		if not k in ["axe", "saw", "pick", "hammer"]:
-			return  # с топором в руке стену и рубят, как любую другую
+		return
 	if q.fix == "lashed":
 		if q.data.st.id == "waterbutt":
 			Stock.acts(self, q.data.st, q.xf.origin, func() -> void: Stock.redraw(q.v, q.v._real(q) if q.v else q))
@@ -2464,10 +2458,6 @@ func _wrong(q: Build.Piece, what := "break", k := 5) -> void:
 	if q.v and q.v.folk != "":
 		G.folk.culprit.broke(q.v, Hole.hull(q))
 	Ruin.hit(q)
-	if q.v == null and what == "break":
-		G.folk.outcry.deed("hew", hit.get("position", q.xf.origin), q)
-	elif q.v == null and what == "fire":
-		G.folk.outcry.deed("fire", q.xf.origin, q)
 	if q.folk > 0 and not q.data.has("trek") and not q.data.has("jail"):
 		G.folk.gossip.spoil(q.xf.origin, what, k)
 
@@ -2539,10 +2529,6 @@ func _dismantle(q: Build.Piece) -> void:
 		Lamps.take(q)
 		return
 	G.folk.hole.touch(q, hit.get("position", q.xf.origin))
-	if q.v == null and q.folk > 0 and hand_id() == "":
-		G.folk.outcry.deed("hew", q.xf.origin, q)  # снял руками: чужое всё равно чужое
-		if not q.data.has("trek") and not q.data.has("jail"):
-			G.folk.gossip.spoil(q.xf.origin, "break", 5)
 	Ruin.hit(q)
 	var b := G.player.bag
 	q = G.build.strip(q, hit.get("position", q.xf.origin))

@@ -30,6 +30,7 @@ var _hop := 0.0
 var _legs := 0  # на каком отрезке пути, как близко подошли к его концу и сколько уже топчутся
 var _near := 0.0
 var _vain := 0.0
+var _late := 0.0
 
 
 func start() -> void:
@@ -59,7 +60,14 @@ func man_up(v: Dictionary, i: int) -> void:
 		var o := Oarsman.new()
 		o.boat = self
 		o.i = i
-		men.append(Brain.spawn(v, 100 + (int(t.get("id", 0)) + slot * 3 + i) % 50, "fisher", global_position, o)))
+		var out := Boarding.hold_out(ship) if is_instance_valid(ship) and not Boarding.hidden(global_position) else []
+		var q := Brain.spawn(v, 100 + (int(t.get("id", 0)) + slot * 3 + i) % 50, "fisher", global_position, o)
+		men.append(q)
+		if not out.is_empty():
+			# Гребцы были внизу: поднялись через люк, перешли палубу и сели в шлюпку у борта.
+			q.global_position = out[0]
+			q.reset_physics_interpolation()
+			Boarding.walk(q, out.slice(1) + Boarding.road(out[-1], seat(i)[0], ship), self))
 
 
 func chart(from: Vector3, to: Vector3) -> void:
@@ -186,7 +194,9 @@ func _physics_process(dt: float) -> void:
 	work(dt)
 	if me:
 		var p := G.player
-		p.global_position = global_transform * Vector3(0, 0.30, -0.4)
+		var to := Vector3(0, 0.30, -0.4)
+		_me_at = _me_at.move_toward(to, dt * maxf(2.0, _me_at.distance_to(to)))
+		p.global_position = global_transform * _me_at
 		p.velocity = Vector3.ZERO
 		p.reset_physics_interpolation()
 
@@ -194,6 +204,9 @@ func _physics_process(dt: float) -> void:
 func work(dt: float) -> void:
 	match _step:
 		"lower":
+			if _late < 25.0 and (_ask.has("way") and men.size() < 3 or men.any(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).boarding != null)):
+				_late += dt
+				_t = 0.0  # ждут, пока все сядут
 			if hang(dt, false):
 				_step = "take"
 				_t = 0.0
@@ -352,15 +365,16 @@ func board() -> void:
 	if p.vehicle or p.mount or p.dead:
 		return
 	me = true
+	_me_at = global_transform.affine_inverse() * p.global_position
 	p.carried()
 
 
-func _free_me(at: Vector3) -> void:
+var _me_at := Vector3.ZERO  # где в шлюпке игрок: садится, а не прыгает на место
+
+
+func _free_me(at: Vector3, on: Vehicle = null) -> void:
 	me = false
-	G.player.global_position = at
-	G.player.velocity = Vector3.ZERO
-	G.player.reset_physics_interpolation()
-	G.player.set_physics_process(true)
+	Boarding.me(at, on, on)
 
 
 func _land() -> void:
@@ -370,7 +384,7 @@ func _land() -> void:
 
 func _climb() -> void:
 	if me:
-		_free_me(ship.global_transform * (Mate.on_deck(ship, Vector3(0.6, 0, ship._len * 0.1)) + Vector3(0, 0.25, 0)))
+		_free_me(ship.global_transform * (Mate.on_deck(ship, Vector3(0.6, 0, ship._len * 0.1)) + Vector3(0, 0.25, 0)), ship)
 
 
 func drop() -> void:
@@ -378,8 +392,7 @@ func drop() -> void:
 		_free_me(global_position + Vector3(0, 0.8, 0))
 	for q in men:
 		if is_instance_valid(q):
-			G.folk.people.erase(q)
-			q.queue_free()
+			Boarding.retire(q, ship)
 	queue_free()
 
 

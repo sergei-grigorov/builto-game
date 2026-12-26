@@ -161,6 +161,8 @@ static func _tied(s: Squad) -> void:
 static func _done(s: Squad, what: String) -> void:
 	G.say("%s: %s" % [s.word(), what], "ok")
 	s.plot = {}
+	if not s.wants_boats:
+		s._advance("boats", s._after())
 	s._advance("raft", s._after())
 
 

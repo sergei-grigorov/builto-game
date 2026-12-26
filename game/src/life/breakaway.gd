@@ -250,8 +250,40 @@ func _physics_process(dt: float) -> void:
 			elif _t > 14.0:
 				_refuse()
 		"home":
+			if is_instance_valid(boat):
+				_towed(dt)
 			if not is_instance_valid(chaser):
+				if is_instance_valid(boat):
+					boat.held = false
+					boat.freeze = false
+					boat.moored = true
+					boat = null
 				finish()
+
+
+var _line: MeshInstance3D = null
+
+
+## Пустая шлюпка тянется за догнавшей, носом к ней.
+func _towed(dt: float) -> void:
+	if not is_instance_valid(chaser) or not is_instance_valid(boat):
+		return
+	var to := (chaser.global_position - boat.global_position) * Vector3(1, 0, 1)
+	if to.length() > 7.0:
+		var p := chaser.global_position - to.normalized() * 7.0
+		var o := boat.global_position.move_toward(Vector3(p.x, boat.global_position.y, p.z), dt * 6.0)
+		var l := G.water.level(o)
+		boat.global_transform = Transform3D(Basis(Vector3.UP, lerp_angle(boat.global_rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-dt * 2.0))), Vector3(o.x, l + 0.05 if l > -900.0 else o.y, o.z))
+	if _line == null:
+		_line = MeshInstance3D.new()
+		_line.material_override = G.mat("solid")
+		_line.top_level = true
+		add_child(_line)
+	var u := Shaped.Soup.new()
+	var a := chaser.global_position + chaser.global_basis.z * 2.4 + Vector3(0, 0.45, 0)
+	Props.bar(u, Vector3.ZERO, boat.global_position - boat.global_basis.z * boat._len * 0.45 + Vector3(0, 0.35, 0) - a, 0.02, 0.02, Shaped.ROPE)
+	_line.mesh = Shaped.to_mesh(u)
+	_line.global_transform = Transform3D(Basis.IDENTITY, a)
 
 
 ## Ещё не хватились: смотрят с палубы. В темноте и тумане видно недалеко.
@@ -384,8 +416,10 @@ func _yield() -> void:
 		G.player.leave_vehicle()
 	G.player.deck = null
 	if is_instance_valid(boat):
-		boat.lost = true
-		boat.queue_free()  # берут на буксир
+		# Берут на буксир: пустая идёт следом на верёвке и останется стоять у судна.
+		boat.folk = str(ship.folk)
+		boat.freeze = true
+		boat.held = true
 	chaser.take_him()
 
 

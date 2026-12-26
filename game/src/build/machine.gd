@@ -920,9 +920,14 @@ func _reel() -> void:
 	if to.length() < 2.2:
 		return
 	var r := _load as RigidBody3D
+	if r is Vehicle and (r as Vehicle).hauling:
+		if is_instance_valid((r as Vehicle).hands_on):
+			(r as Vehicle).hands_on.pulse(4.0, 1.2)  # ворот тянет за четверых
+			G.player.acts._tire(1.0)
+			G.snd.any("rope", 2, global_position, -8.0)
+		return
 	if r is Vehicle and (r as Vehicle).near_slip() and (r as Vehicle)._afloat:
 		(r as Vehicle).haul_out()
-		_load = null
 		return
 	if r is LooseItem:
 		(r as LooseItem).wake()
