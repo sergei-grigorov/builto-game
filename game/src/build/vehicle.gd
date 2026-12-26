@@ -1103,18 +1103,7 @@ func keeps_dry(p: Vector3) -> bool:
 	return false
 
 
-## Большое судно уходит совсем: детали и формы держим ещё немного, см. G.scrap.
-func _exit_tree() -> void:
-	if parts.size() > 300 and is_queued_for_deletion() and G.game:
-		G.scrap(parts)
-		G.scrap(solids())
-
-
 func _process(dt: float) -> void:
-	var drawn := false
-	if rig.dirty and parts.size() > 600 and has_meta("raw") and _mm.is_empty():
-		rig.refresh()  # большое судно ещё не показано: снасти разбираем кадром раньше корпуса
-		return
 	if _dirty:
 		# Обмер и перерисовка большого судна в одном кадре складывались в рывок: рисуем кадром позже.
 		if _sized == Engine.get_process_frames() and not _late and parts.size() > 600 and not _mm.is_empty():
@@ -1123,12 +1112,10 @@ func _process(dt: float) -> void:
 			_late = false
 			_dirty = false
 			_redraw()
-			drawn = true
 	bilge.show(self, dt)
-	if not drawn or not battery._moves.is_empty():
-		battery.tick(dt)
+	battery.tick(dt)
 	_look -= dt
-	if _look < 0.0 and not _forms.is_empty() and not drawn:  # перерисовка и обход палуб в одном кадре - рывок
+	if _look < 0.0 and not _forms.is_empty():
 		_look = 0.25
 		var cam := get_viewport().get_camera_3d()
 		if cam:

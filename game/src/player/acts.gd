@@ -1582,7 +1582,7 @@ func _dig_option(at: Vector3, n: Vector3, m: int) -> void:
 			label = Lang.t("%s в породе%s") % [Ores.KIND[q.m][3], Lang.t(", крупный кусок") if float(q.s) > 0.35 else ""]
 			if k == "pick" and hand_tool().hard >= hard:
 				list.append(act(Lang.t("Выбить"), hand_id(), "chop", clampf(0.55 + hard * 0.9 / float(hand_tool().power), 0.5, 1.1), func() -> void: _pry(q, at, n), true))
-	var can: float = {"shovel": 0.30, "pick": 0.0, "hammer": 0.2}.get(k, 0.2)  # глину и утоптанную землю руки тоже берут, только долго
+	var can: float = {"shovel": 0.30, "pick": 0.0, "hammer": 0.2}.get(k, 0.12)
 	if k == "pick":
 		can = hand_tool().hard
 	if hard > can:
@@ -1596,7 +1596,7 @@ func _dig_option(at: Vector3, n: Vector3, m: int) -> void:
 	var pw: float = hand_tool().get("power", 0.6)
 	var t := 0.72
 	if k == "":
-		t = 0.62 if hard < 0.12 else 1.15
+		t = 0.62
 	elif k == "pick":
 		t = clampf(0.55 + hard * 0.9 / pw, 0.5, 1.1)
 	elif k == "shovel":
@@ -1632,10 +1632,6 @@ func _dig(at: Vector3, n: Vector3, hard: float, pw: float) -> void:
 	# Ровный пол удобнее рваного: вниз копаем чуть плоско.
 	G.folk.graves.mine = true
 	var d := G.terrain.dig(c, r, hard, 1.0 if n.y < 0.6 else 1.15)
-	# Точки земли стоят через полметра: малая горсть между ними не снимала ничего, и яма дальше не углублялась.
-	while Array(d.removed).max() <= 0.02 and int(d.get("blocked", 0)) == 0 and r < 0.6:
-		r += 0.09
-		d = G.terrain.dig(at - n * r * 0.42, r, hard, 1.0 if n.y < 0.6 else 1.15)
 	G.folk.graves.mine = false
 	_tire({"shovel": 1.1, "pick": 1.8}.get(k, 1.5))
 	p.bag.wear_hand()
@@ -2050,21 +2046,6 @@ func _chip(q: Build.Piece, at: Vector3, force: float) -> void:
 	G.build.breach(q, at, 0.15, G.player.look() * -1.4)
 
 
-var _meant: Dictionary = {}  # чужая стена, которую рубят нарочно: где, до какого времени и когда на неё смотрели, мс
-
-
-## Игрок уже бил в это место и не отворачивался.
-func _meaning(at: Vector3) -> bool:
-	if _meant.is_empty():
-		return false
-	var t := Time.get_ticks_msec()
-	if t > int(_meant.till) or t > int(_meant.seen) + 1200 or at.distance_to(_meant.at) > 3.0:
-		_meant = {}
-		return false
-	_meant.seen = t
-	return true
-
-
 func _o_piece(q: Build.Piece) -> void:
 	var p := G.player
 	var b := p.bag
@@ -2099,8 +2080,8 @@ func _o_piece(q: Build.Piece) -> void:
 		Squad.box_options(self, q)
 		return
 	if q.data.has("jail") and not G.folk.jail.on.is_empty():
-		if G.folk.jail.wall_acts(self, q, at):
-			return
+		G.folk.jail.wall_acts(self, q, at)
+		return
 	if q.fix == "lashed":
 		if q.data.st.id == "waterbutt":
 			Stock.acts(self, q.data.st, q.xf.origin, func() -> void: Stock.redraw(q.v, q.v._real(q) if q.v else q))
@@ -2165,16 +2146,8 @@ func _o_piece(q: Build.Piece) -> void:
 	var plain := q.fix == "" or q.data.has("poly")
 	var wood := q.stuff in ["wood", "thatch", "cloth"]
 	# Ломать главной кнопкой можно только своё, своим инструментом и не то, на чём стоишь: иначе касание экрана рубит палубу под ногами.
-	# Чужое сперва рубят малой кнопкой. Ударил нарочно - дальше это уже дело, и кнопка главная, пока смотришь на ту же стену.
-	var alien := q.folk > 0 and q.v == null
-	var meant := alien and _meaning(at)
 	var rough := func(a: Dictionary) -> Dictionary:
-		if alien:
-			var fn: Callable = a.fn
-			a.fn = func() -> void:
-				_meant = {"at": at, "till": Time.get_ticks_msec() + 10000, "seen": Time.get_ticks_msec()}
-				fn.call()
-		if alien and not meant or q.v != null and (q.v == p.deck or q.v.folk != ""):
+		if q.folk > 0 or q.v != null and (q.v == p.deck or q.v.folk != ""):
 			return Rank.small(a)
 		return a if k == "hammer" or k in (["axe", "saw"] if wood else ["pick"]) else Rank.low(a)
 	if k in ["axe", "saw", "knife"] and q.data.has("tips"):
@@ -2962,13 +2935,13 @@ func _o_lay(h: Dictionary, def: Dictionary, raw_use: bool) -> void:
 	var q := Lay.plan(one, hit, G.player.yaw, turn)
 	var on := hit.get("collider") as Vehicle
 	var a := _lay_act(h, def, h.id)
-	_show_ghost(str(def.part.mesh) + ("0" if def.part.has("vary") else ""), q.xf, q.size, not q.has("bad"))
+	_show_ghost(str(def.part.mesh) + ("0" if def.part.has("vary") else ""), q.xf, q.size, true)
 	if raw_use:
 		list.append(a)
 	else:
 		list.push_front(a)
 	list.append(act(Lang.t("Повернуть"), "@turn", "", 0.0, func() -> void: turn = fposmod(turn + 45.0, 360.0)))
-	label = Items.title(h.id) + "\n" + (str(q.bad) if q.has("bad") else Lang.t("В кучу деревни: пойдёт на новый дом") if q.has("heap") else Lang.t("Жители унесут это на стройку") if on == null and Gifts.wants(h.id, (q.xf as Transform3D).origin) else Lang.t("Ляжет свободно, без клиньев"))
+	label = Items.title(h.id) + "\n" + (Lang.t("В кучу деревни: пойдёт на новый дом") if q.has("heap") else Lang.t("Жители унесут это на стройку") if on == null and Gifts.wants(h.id, (q.xf as Transform3D).origin) else Lang.t("Ляжет свободно, без клиньев"))
 
 
 ## Бочонок, тюк, ящик с плеча: стоймя туда, куда смотришь, на землю или на палубу.
@@ -2989,11 +2962,7 @@ func _o_set(h: Dictionary) -> void:
 		var on := hit.get("collider") as Vehicle
 		var one := st.duplicate(true)
 		one.n = 1
-		var way := Lay.plan(one, hit, G.player.yaw, turn)
-		if way.has("bad"):
-			G.say(way.bad, "bad")
-			return
-		Lay.put(one, way, on)
+		Lay.put(one, Lay.plan(one, hit, G.player.yaw, turn), on)
 		bag.use_hand()
 		G.snd.at("place_wood2", G.player.global_position + G.player.look(), -3.0), true))
 	list.append(act(Lang.t("Повернуть"), "@turn", "", 0.0, func() -> void: turn = fposmod(turn + 45.0, 360.0)))
@@ -3009,9 +2978,6 @@ func _lay_act(h: Dictionary, def: Dictionary, pic: String) -> Dictionary:
 		var one := bag.hand().duplicate()
 		one.n = 1
 		var q := Lay.plan(one, hit, G.player.yaw, turn)
-		if q.has("bad"):
-			G.say(q.bad, "bad")
-			return
 		Lay.put(one, q, hit.get("collider") as Vehicle)
 		bag.use_hand()
 		_tire(0.2)

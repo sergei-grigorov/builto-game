@@ -35,27 +35,13 @@ static func gather(at: Vector3, kind: String, reach := 0.0) -> Dictionary:
 			if p and kind_of(p.item) == kind and laid(p):
 				all.append([p, p.xf.origin, p.size.x / 4.0 if kind == "wood" else 1.0])
 		for i in range(all.size() - 1, -1, -1):
-			if (all[i][1] as Vector3).distance_to(c) < far and not _walled(c, all[i][1]):
+			if (all[i][1] as Vector3).distance_to(c) < far:
 				out.append(all[i][0])
 				n += float(all[i][2])
 				if reach == 0.0:
 					front.append(all[i][1])
 				all.remove_at(i)
 	return {"n": n, "items": out}
-
-
-## Между двумя вещами стена: через неё их в одну кучу не собрать.
-static func _walled(a: Vector3, b: Vector3) -> bool:
-	if a.distance_to(b) < 0.4:
-		return false
-	for up: float in [0.5, 1.1]:
-		var h := G.ray(a + Vector3(0, up, 0), b + Vector3(0, up, 0), G.LAYER_BUILD)
-		if h.is_empty():
-			return false
-		var p: Build.Piece = G.build.piece_at(h.collider, int(h.shape))
-		if p and laid(p):
-			return false
-	return true
 
 
 static var _laid := {"t": 0, "d": {}}
@@ -194,14 +180,6 @@ static func build(o: Dictionary) -> void:
 	if o.no != "":
 		G.say(o.no, "bad")
 		return
-	# Длинному и широкому нужно место: сквозь стены и деревья готовое не проходит. Смотрим, пока куча цела.
-	var stand := Transform3D()
-	if not o.has("done"):
-		var size := G.loose.size_of(o.st)
-		stand = _room(o, size)
-		if stand == Transform3D():
-			G.say(Lang.t("Здесь не развернуться: нужно место на %s м. Вынеси брёвна на простор") % G.fmt(size.x), "bad")
-			return
 	var c := Vector3.ZERO
 	var use: Array[LooseItem] = []
 	var left: int = o.get("count", 100000)
@@ -255,50 +233,16 @@ static func build(o: Dictionary) -> void:
 	if o.has("done"):
 		(o.done as Callable).call()
 	else:
-		var e := G.loose.spawn(o.st, stand, Vector3(0, 0.5, 0))
+		var size := G.loose.size_of(o.st)
+		var yaw := G.player.yaw + PI * 0.5
+		var flat := Basis(Vector3.UP, yaw)
+		if o.st.id in ["rib", "trestle"]:
+			flat = flat * Basis(Vector3.RIGHT, PI * 0.5) if o.st.id == "trestle" else flat * Basis(Vector3.BACK, PI * 0.5)
+		var e := G.loose.spawn(o.st, Transform3D(flat, c + Vector3(0, 0.35 + minf(size.y, 0.5), 0)), Vector3(0, 0.5, 0))
 		e.wake()
 	G.snd.at("place_wood2", c, 2.0)
 	G.hud.tips.did("heap")
 	G.game.taught("heap", o.st.id, c)
-
-
-## Куда готовое ляжет, никого и ничего не пронзив; пустое место - негде.
-static func _room(o: Dictionary, size: Vector3) -> Transform3D:
-	var c := Vector3.ZERO
-	var own := {}
-	var n := 0
-	for q: Variant in o.items:
-		if q is Build.Piece:
-			own[(q as Build.Piece).id] = true
-			c += (q as Build.Piece).xf.origin
-			n += 1
-		elif is_instance_valid(q):
-			c += (q as LooseItem).global_position
-			n += 1
-	if n == 0:
-		return Transform3D()
-	c /= n
-	var s := PhysicsShapeQueryParameters3D.new()
-	var box := BoxShape3D.new()
-	s.shape = box
-	s.collision_mask = G.LAYER_BUILD | G.LAYER_TREE | G.LAYER_VEHICLE
-	for i in 12:
-		var yaw := G.player.yaw + PI * 0.5 + ceilf(i * 0.5) * (1.0 if i % 2 else -1.0) * PI / 12.0
-		var flat := Basis(Vector3.UP, yaw)
-		if o.st.id in ["rib", "trestle"]:
-			flat = flat * Basis(Vector3.RIGHT, PI * 0.5) if o.st.id == "trestle" else flat * Basis(Vector3.BACK, PI * 0.5)
-		var xf := Transform3D(flat, c + Vector3(0, 0.35 + minf(size.y, 0.5), 0))
-		box.size = (size * 0.94).max(Vector3.ONE * 0.05)
-		s.transform = xf
-		var free := true
-		for h in G.player.get_world_3d().direct_space_state.intersect_shape(s, 24):
-			var p: Build.Piece = G.build.piece_at(h.collider, int(h.shape)) if (h.collider as CollisionObject3D).collision_layer & G.LAYER_BUILD else null
-			if p == null or not own.has(p.id):
-				free = false
-				break
-		if free:
-			return xf
-	return Transform3D()
 
 
 ## Большое облако из клубов пыли со стуком внутри.

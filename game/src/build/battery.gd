@@ -229,12 +229,8 @@ func _in_way(p: Build.Piece, m: Dictionary) -> bool:
 
 ## Формы для столкновений меняем разом, когда всё встало: на каждую физика пересобирает судно целиком.
 func _settle() -> void:
-	var own := {}  # искать каждую пушку по всему списку у стопушечного корабля - рывок
-	for p in v.parts:
-		own[p] = true
-	for i in mini(_stale.size(), 6):  # каждая заставляет физику пересобрать всё судно
-		var p: Build.Piece = _stale.pop_back()
-		if p.owner_id < 0 or not own.has(p):
+	for p in _stale:
+		if p.owner_id < 0 or not p in v.parts:
 			continue
 		if p.item == "cannon":
 			v.shape_owner_set_transform(p.owner_id, p.xf)
@@ -242,6 +238,7 @@ func _settle() -> void:
 			v.shape_owner_clear_shapes(p.owner_id)
 			for s in G.build.solids(p):
 				v.shape_owner_add_shape(p.owner_id, s)
+	_stale.clear()
 
 
 # --- вид

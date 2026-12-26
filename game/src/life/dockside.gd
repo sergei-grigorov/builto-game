@@ -750,38 +750,12 @@ func _lay(plan: String, at: Transform3D, fn: Callable, veil := false, drop := Ca
 			q.later = later).call_deferred(), true)
 
 
-var _outfit: Array[Dictionary] = []  # суда уже в мире, а припас им раскладывают следующими кадрами: {v, part, todo}
-
-
-## Одно дело за кадр: найти места, поставить вещь, обмерить трюм и люк. Вместе это рывок.
-func _fit_out() -> void:
-	var o := _outfit[0]
-	if not is_instance_valid(o.v):
-		_outfit.pop_front()
-		return
-	if not (o.todo as Array).is_empty():
-		var q: Array = (o.todo as Array).pop_front()
-		Magazine.put(o.v, q[0], q[1], 1)
-		return
-	o.part = int(o.part) + 1
-	match int(o.part):
-		0:
-			if Magazine.bare(o.v):
-				o.todo = Magazine.outfit(o.v, 0)
-			else:
-				o.part = 1
-		1:
-			o.todo = Magazine.outfit(o.v, 1)
-		2:
-			Hold.racks(o.v)
-		_:
-			Freight.hatch_of(o.v)
-			_outfit.pop_front()
+var _outfit: Array[Vehicle] = []  # судно уже в мире, припас ему раскладывают следующим кадром
 
 
 func _build() -> void:
 	if not _outfit.is_empty():
-		_fit_out()
+		Magazine.dress(_outfit.pop_front())
 		return
 	if _laying.is_empty():
 		return
@@ -792,14 +766,14 @@ func _build() -> void:
 			_laying = {}
 		elif int(q.fit) < 2:
 			if int(q.fit) == 0:
-				Berth.know(q.v, q.floors)
+				Berth.levels(q.v)
 			else:
 				Lading.boards(q.v)
 			q.fit = int(q.fit) + 1
 		else:
 			_laying = {}
 			(q.fn as Callable).call(q.v)
-			_outfit.append({"v": q.v, "part": -1, "todo": []})
+			_outfit.append(q.v)
 		return
 	if q.later == null:
 		return
@@ -813,14 +787,9 @@ func _build() -> void:
 	if not q.has("ripe"):
 		q.ripe = false
 		var hull := v.solids()
-		var rev := v.deck_rev
-		var own := v.parts.duplicate()  # до выхода в мир детали никто не трогает
 		G.job(func() -> void:
 			G.ripen(hull)
-			var got := [rev, Berth._levels(own)]
-			(func() -> void:
-				q.floors = got
-				q.ripe = true).call_deferred())  # q читает каждый кадр главный поток: пишет в него только он
+			q.ripe = true)
 	if not q.ripe:
 		return
 	if q.veil and not hidden(v.position):
@@ -2665,8 +2634,6 @@ class Craft:
 
 
 func save() -> Dictionary:
-	while not _outfit.is_empty():
-		_fit_out()  # судно без половины припаса в запись не ложится
 	# Суда по чертежам пишем строкой, а не деталями: после загрузки собираем заново на тех же местах.
 	return {"news": news, "far": far.map(func(t: Dictionary) -> Dictionary:
 		var q := t.duplicate(true)
