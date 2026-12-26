@@ -20,6 +20,13 @@ var crane: Hoist = Hoist.new(self)
 var _by: Dictionary = {}  # номер -> деталь
 var _views: Dictionary = {}  # деталь -> узлы
 var _flap := 0.0
+var tackle := Tackle.new(self)
+var _ribs: Dictionary = {}  # киль -> его шпангоуты от кормы к носу
+var _masts: Array[Build.Piece] = []
+var _nets: Dictionary = {}  # мачта -> её нижние ванты
+var _reach: Dictionary = {}  # гик -> докуда ему ходить, чтобы не лечь на ванты
+var _wood: MeshInstance3D  # стеньги, эзельгофты, салинги, утлегарь
+var _wood_sig := 0
 
 
 func _enter_tree() -> void:
@@ -59,7 +66,19 @@ func refresh() -> void:
 	crane.pulleys.clear()
 	_floors.clear()
 	_deep.clear()
+	_ribs.clear()
+	_masts.clear()
+	_nets.clear()
+	_reach.clear()
 	for p: Build.Piece in _pieces():
+		if p.item == "mast":
+			_masts.append(p)
+		match str(p.data.get("form", "")):
+			"rib":
+				(_ribs.get_or_add(int(p.data.get("keel", 0)), []) as Array).append(p)
+			"net":
+				if int(p.data.get("lvl", 0)) == 0 and p.data.has("mast"):
+					(_nets.get_or_add(int(p.data.mast), []) as Array).append(p)
 		if p.data.get("form", "") == "deck":
 			var k := [int(p.data.keel), snappedf(float(p.data.at[0]), 0.1), snappedf(float(p.data.at[1]), 0.1), float(p.data.y)]
 			_floors[k] = k
@@ -71,6 +90,8 @@ func refresh() -> void:
 			crane.pulleys.append(p)
 		elif soft(p):
 			spars.append(p)
+	for k: int in _ribs:
+		(_ribs[k] as Array).sort_custom(func(a: Build.Piece, b: Build.Piece) -> bool: return float(a.data.x) < float(b.data.x))
 	# Пропала мачта - падает и рея, пропала опора - падает канат.
 	for p in spars.duplicate():
 		if not _by.has(int(p.data.get("mast", -1))):
@@ -92,10 +113,13 @@ func refresh() -> void:
 				n.queue_free()
 			_views.erase(p)
 	for p in spars:
+		if p.fix == "boom":
+			_reach[p] = _room(p)
 		_view_spar(p)
 	for p in lines:
 		_view_line(p)
-	_sig = -1e6
+	_timber()
+	_laid = false
 	if not _ropes.is_empty() or G.player == null or not is_inside_tree():
 		_strings()  # у только что появившегося судна канаты ложатся в следующем кадре: вместе с парусами это рывок
 
@@ -122,6 +146,48 @@ func _remove(p: Build.Piece) -> void:
 # --- где что находится (в осях судна или мира)
 
 
+## Верхние части мачт и утлегарь - одной сеткой на судно.
+func _timber() -> void:
+	var sig := 0
+	for m in _masts:
+		if not Spars.parts(m).is_empty():
+			sig = hash([sig, m.xf, m.size, m.data.parts, m.data.get("paint", ""), m.data.get("rig", "")])
+	if sig == _wood_sig:
+		return
+	_wood_sig = sig
+	if sig == 0:
+		if _wood:
+			_wood.queue_free()
+			_wood = null
+		return
+	if _wood == null:
+		_wood = MeshInstance3D.new()
+		_wood.material_override = G.mat("solid")
+		Shade.cast(_wood, true)
+		add_child(_wood)
+	var s := Shaped.Soup.new()
+	for m in _masts:
+		var k: Build.Piece = _by.get(int(m.data.get("keel", -1)))
+		Spars.carve(s, m, k.xf.basis.x.normalized() if k else m.xf.basis.y.normalized() * -1.0)
+	_wood.mesh = Shaped.stepped(s)
+
+
+## Докуда ходит гик: до задней ванты своей мачты, но не на неё.
+func _room(p: Build.Piece) -> float:
+	var lim := FREE
+	if p.data.get("sail", {}).get("cut", "") in ["lateen", "lug"]:
+		return lim
+	var o := pivot(p)
+	var aft := (p.xf.basis.x * Vector3(1, 0, 1)).normalized()
+	for n: Build.Piece in _nets.get(int(p.data.get("mast", -1)), []):
+		var a := n.xf * G.vec(n.data.q[0])
+		var b := n.xf * G.vec(n.data.q[2])
+		var v := (a.lerp(b, clampf((o.y - a.y) / maxf(b.y - a.y, 0.1), 0.0, 1.0)) - o) * Vector3(1, 0, 1)
+		if v.length() < p.size.x and v.length() > 0.3:
+			lim = minf(lim, maxf(0.35, aft.angle_to(v.normalized()) - 0.07))
+	return lim
+
+
 ## Ось мачты у этой реи: вокруг неё она ходит.
 static func pivot(p: Build.Piece) -> Vector3:
 	return p.xf * Vector3(-p.size.x * 0.5 if p.fix == "boom" else 0.0, 0, 0)
@@ -145,7 +211,7 @@ func end(p: Build.Piece, which: String) -> Vector3:
 
 
 static func upright(p: Build.Piece) -> bool:
-	return p.fix == "" and absf(p.xf.basis.x.y) > 0.9 and maxf(p.size.y, p.size.z) < 0.75 and p.size.x > 0.8
+	return p.fix == "" and absf(p.xf.basis.x.y) > 0.9 and maxf(p.size.y, p.size.z) < (1.4 if p.item == "mast" else 0.75) and p.size.x > 0.8
 
 
 func _role(p: Build.Piece) -> String:
@@ -215,12 +281,23 @@ func mast_of(spar: Build.Piece) -> Build.Piece:
 static func area(p: Build.Piece) -> float:
 	if not p.data.has("sail"):
 		return 0.0
-	return p.size.x * float(p.data.sail.h) * (0.92 if p.fix == "yard" else 0.8 if p.data.sail.has("gaff") else 0.5)
+	return p.size.x * float(p.data.sail.h) * (0.92 * (0.5 + float(Tackle.FLARE[cloth(p)])) if p.fix == "yard" else 0.62 if p.data.sail.get("cut", "") == "lateen" else 0.8 if p.data.sail.has("gaff") else 0.5)
+
+
+## Каким полотном нарисован прямой парус: нижний почти прямоугольный, верхние расходятся до ноков нижней реи.
+static func cloth(p: Build.Piece) -> String:
+	return "course" if p.data.has("blind") or p.data.has("room") and int(p.data.get("tier", 0)) == 0 else "topsail" if p.data.has("room") else "square"
 
 
 ## Верх мачты, на которой висит рея: брёвна могут стоять одно на другом.
 func _top(p: Build.Piece) -> float:
 	var c := pivot(p)
+	var own := mast_of(p)
+	if own and own.data.get("step", "") == "bow":
+		return c.y
+	if own and not Spars.parts(own).is_empty():
+		var tier := int(p.data.get("tier", 0)) if p.fix == "yard" else 0
+		return (own.xf * Vector3(Spars.head(own, tier) - (0.0 if p.fix == "yard" else float(own.data.parts[2]) - float(own.data.parts[1]) + 0.2) - own.size.x * 0.5, 0, 0)).y
 	var top := c.y
 	var list := _pieces()
 	if _tall_of != list.size():
@@ -239,9 +316,11 @@ func measure(p: Build.Piece) -> Dictionary:
 	var m := mast_of(p)
 	if m and m.data.get("step", "") == "bow":
 		# Парус под бушпритом: невысокий, до воды.
-		h = minf(2.2, p.size.x * 0.45)
+		h = minf(2.4, p.size.x * 0.40)
 		return {"h": h, "n": ceili(p.size.x * h * 0.46)}
-	if p.fix == "yard":
+	if float(p.data.get("room", 0.0)) > 0.0:
+		h = float(p.data.room)
+	elif p.fix == "yard":
 		var deck := -1000.0
 		for q: Build.Piece in _pieces():
 			if soft(q) or upright(q) or q.fix in ["helm", "lamp"]:
@@ -264,11 +343,11 @@ func _view_spar(p: Build.Piece) -> void:
 		s.mesh = _mesh_of("spar")
 		var c := G.model("", self)
 		var r := G.model("", self)
-		r.mesh = _mesh_of("tube")
+		r.mesh = _mesh_of("furl")
 		for n: MeshInstance3D in [s, c, r]:
 			Shade.cast(n, true)
 		_views[p] = [s, c, r]
-	(_views[p][1] as MeshInstance3D).mesh = _mesh_of("square" if p.fix == "yard" else "gaff" if p.data.get("sail", {}).has("gaff") else "slant")
+	(_views[p][1] as MeshInstance3D).mesh = _mesh_of(cloth(p) if p.fix == "yard" else {"loose": "gaff", "sprit": "gaff"}.get(p.data.sail.get("cut", "gaff"), p.data.sail.get("cut", "gaff")) if p.data.get("sail", {}).has("gaff") else "slant")
 	if p.data.get("sail", {}).has("gaff") and _views[p].size() == 3:
 		var g := G.model("", self)
 		g.mesh = _mesh_of("spar")
@@ -300,7 +379,6 @@ const LINEN := "fbf4e4"  # парусина без краски
 
 var _ropes: Array[MultiMeshInstance3D] = []  # канаты, блоки, бухты
 var _holds: Array[MultiMeshInstance3D] = []  # крепления: поручни, кофель-планки, утки
-var _sig := 0.0
 var _lag := 0.0  # сколько не двигали снасти
 var _fat := 1.0  # во сколько раз канаты толще настоящих, см. _strings
 var _away := 0.0
@@ -323,6 +401,14 @@ func path(p: Build.Piece) -> Array:
 		"halyard":
 			var o := pivot(s)
 			var top := Vector3(o.x, _top(s) - 0.06, o.z)
+			var f := tackle.frame(mast_of(s))
+			if not f.is_empty() and not (f.parts as Array).is_empty() and not f.bow:
+				# У составной мачты фал с топа идёт сквозь марс вплотную к мачте и крепится на кофель-планке.
+				var e := 1.0 if s.fix == "boom" or int(s.data.get("tier", 0)) % 2 == 0 else -1.0
+				lo = tackle.pin(f, e)
+				var y := now(s) * Vector3(0, 0.05, 0) if s.fix == "yard" else throat(s)
+				var hole := Tackle.on(f, float(f.parts[1]) - 0.35, 0.0, (float(f.th) * 0.5 + 0.15) * e)
+				return [[[[lo, hole, top, y] if top.y > hole.y + 0.4 else [lo, top, y], 0.032]], [top, y], [lo]]
 			if form == "deck" or m.is_empty() and G.flat(lo - o).length() < 2.4:
 				# Фал ведут на кофель-планку у мачты: там он обёрнут вокруг нагеля и лежит бухтой.
 				var mast := mast_of(s)
@@ -335,6 +421,10 @@ func path(p: Build.Piece) -> Array:
 			return [[[[lo, top, y], 0.032]], [top, y], [lo]]
 		"brace", "sheet":
 			var o := pivot(s)
+			hi = sheet_end(s, p)
+			var led := _led(s, hi)
+			if not led.is_empty():
+				return led
 			var inn := ((o - lo) * Vector3(1, 0, 1)).normalized()
 			if not m.is_empty():
 				return [[[[hi, m.block, m.over, m.pin], 0.030]], [hi, m.block], [m.pin]]
@@ -346,7 +436,13 @@ func path(p: Build.Piece) -> Array:
 			var pin := lo + inn * 0.30 - Vector3(0, 0.55, 0)
 			return [[[[hi, lo, pin], 0.030]], [hi, lo], [pin]]
 		"shroud":
-			if not m.is_empty():
+			var mast: Build.Piece = _by.get(int(p.data.a[0]))
+			if not Spars.parts(mast).is_empty() and form == "rib":
+				# Фордун садится за бортом, на свой юферс позади вант.
+				var e := 1.0 if (q.xf.affine_inverse() * lo).z >= 0.0 else -1.0
+				var y := float(q.data.top[1 if e > 0.0 else 0]) - Yard.SHELF.y
+				lo = q.xf * Vector3(0, y - q.size.y * 0.5, (Shaped.breadth(q.data, y) + 0.12) * e)
+			elif not m.is_empty():
 				lo = m.block - Vector3(0, 0.06, 0)
 			var x := (hi - lo).normalized()
 			return [[[[lo + x * 0.55, hi], 0.040], [[lo, lo + x * 0.55], 0.018]], [lo + x * 0.12, lo + x * 0.55], []]
@@ -360,6 +456,14 @@ func path(p: Build.Piece) -> Array:
 			var z := v.cross(Vector3.UP)
 			var out := []
 			var bl := []
+			if a.y - b.y > 0.95:
+				# Штурвал на крыше каюты: канаты уходят в палубу у его ног, идут в коробе и выходят у головы руля. В каюте чисто.
+				for e: float in [-1.0, 1.0]:
+					var q0 := a + z * 0.42 * e + Vector3(0, -0.16, 0)
+					out.append([[a, q0, q0 + Vector3(0, -0.20, 0)], 0.028])
+					out.append([[b, b + z * 0.30 * e - v * 0.16], 0.028])
+					bl.append(q0)
+				return [out, bl, []]
 			for e: float in [-1.0, 1.0]:
 				var q0 := a + z * 0.55 * e
 				var q1 := Vector3(b.x, lerpf(a.y, b.y, 0.6), b.z) + z * 0.50 * e - v * 0.45
@@ -368,6 +472,66 @@ func path(p: Build.Piece) -> Array:
 				bl.append(q1)
 			return [out, bl, []]
 	return [[[[a, b], 0.040]], [], []]
+
+
+## Откуда начинается шкот или брас: нок реи, гика, а у паруса без гика - шкотовый угол.
+func sheet_end(s: Build.Piece, l: Build.Piece) -> Vector3:
+	var cut := str(s.data.get("sail", {}).get("cut", ""))
+	if s.fix == "boom" and cut != "":
+		var d := now(s).basis.x
+		if cut == "loose" or cut == "sprit":
+			return pivot(s) + d * (0.10 + s.size.x * 0.94) + Vector3(0, s.size.y * 0.5, 0)
+		return oblique(s, 0.0).sail * Vector3(1.0 if cut == "lateen" else 0.98, 0.0, 0.0)
+	return end(l, "a" if _by.get(int(l.data.a[0])) == s else "b")
+
+
+## Пятка гафеля: место, за которое его поднимают.
+func throat(p: Build.Piece) -> Vector3:
+	if p.data.get("sail", {}).get("cut", "") in ["lateen", "lug"]:
+		var q := oblique(p, 0.0)
+		return (q.a as Vector3).lerp(q.b, 0.36)
+	if p.data.get("sail", {}).get("cut", "") == "sprit":
+		return pivot(p) + now(p).basis.x * 0.10 + Vector3(0, float(p.data.sail.h) * 0.70 * float(p.data.get("up", 0.0)), 0)
+	return gaff(p)[0] if p.data.has("sail") and p.data.sail.has("gaff") and p.data.sail.get("cut", "loose") == "loose" else pivot(p) + Vector3(0, float(p.data.get("sail", {}).get("h", 0.0)) * float(p.data.get("up", 0.0)), 0)
+
+
+## Концы гафеля: у мачты и нок.
+static func gaff(p: Build.Piece) -> Array:
+	var d := now(p).basis.x
+	var h := float(p.data.sail.h) * float(p.data.get("up", 0.0))
+	var o := pivot(p) + d * 0.10 + Vector3(0, p.size.y * 0.5, 0)
+	return [o + Vector3(0, h * 0.70 + 0.06, 0), o + d * p.size.x * 0.70 + Vector3(0, h + 0.10, 0)]
+
+
+## Брасы верхних рей ведут не к борту, а к соседней мачте и по ней вниз: так они не режут ванты и паруса.
+func _led(s: Build.Piece, hi: Vector3) -> Array:
+	var tier := int(s.data.get("tier", 0))
+	if s.fix != "yard" or tier < 1 or not s.data.has("room"):
+		return []
+	var own := tackle.frame(mast_of(s))
+	if own.is_empty():
+		return []
+	var to: Build.Piece = null
+	for m in _masts:
+		# Сперва мачта позади, а у последней - та, что впереди.
+		if m == own.m or m.data.get("step", "") == "bow" or m.data.get("keel", -1) != own.m.data.get("keel", -2):
+			continue
+		var d := float(m.data.x) - float(own.x)
+		var b := INF if to == null else float(to.data.x) - float(own.x)
+		if to == null or (d < 0.0) != (b < 0.0) and d < 0.0 or (d < 0.0) == (b < 0.0) and absf(d) < absf(b):
+			to = m
+	var f := tackle.frame(to)
+	if f.is_empty():
+		return []
+	var e := 1.0 if (hi - (f.foot as Vector3)).dot(f.side) >= 0.0 else -1.0
+	var q: Array = f.parts
+	var y := to.size.x - 0.6 if q.is_empty() else float(q[1]) - 0.6 if tier == 1 else float(q[3]) - 0.5 if float(q[3]) > 0.0 else to.size.x - 0.8
+	var way := signf(float(own.x) - float(f.x))
+	var at := Tackle.on(f, y, (float(f.th) * 0.5 + 0.06) * way, 0.14 * e)
+	var low := tackle.pin(f, e)
+	if not q.is_empty() and y > float(q[1]) + 0.2:
+		return [[[[hi, at, Tackle.on(f, float(q[1]) - 0.35, 0.0, (float(f.th) * 0.5 + 0.15) * e), low], 0.028]], [hi, at], [low]]
+	return [[[[hi, at, low], 0.028]], [hi, at], [low]]
 
 
 var _floors: Dictionary = {}  # пролёты палуб: [киль, от, до, высота]
@@ -424,67 +588,99 @@ func _fife(s: Build.Piece, o: Vector3, lo: Vector3) -> Vector3:
 const THIN := 170.0  # дальше канат тоньше точки на экране, а рисовать его стоило бы как парус
 const MOUNTS: Array[String] = ["pinrail", "fife", "cleat"]
 
+var _laid := false
+var _main := 0  # сколько ниток стоячих видно издали: они лежат первыми
+var _slice: Dictionary = {}  # рея, гик или штаг -> [с какой нитки главные, с какой мелкие, с какого блока, метка]
+var _live := []  # [главных ходовых ниток, всего, стоячих блоков]
 
+
+func _nodes() -> void:
+	for id in MOUNTS:
+		var n := MultiMeshInstance3D.new()
+		n.multimesh = MultiMesh.new()
+		n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		n.multimesh.mesh = _mount(id)
+		n.material_override = G.mat("solid")
+		Shade.cast(n, false)
+		Shaped.ranged(n, 0.0, THIN)
+		add_child(n)
+		_holds.append(n)
+	# Стоячие нитки, блоки, бухты, ходовые нитки.
+	for i in 4:
+		var n := MultiMeshInstance3D.new()
+		n.multimesh = MultiMesh.new()
+		n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		n.multimesh.use_colors = true
+		n.multimesh.mesh = [_mesh_of("tube"), Props.mesh("block"), Shaped.lean(G.mesh("rope"), 1), _mesh_of("tube")][i]
+		n.material_override = G.mat("multi:built")
+		Shade.cast(n, i == 0)
+		Shaped.ranged(n, 0.0, THIN)
+		add_child(n)
+		_ropes.append(n)
+
+
+static func _thread(a: Vector3, b: Vector3, w: float) -> Transform3D:
+	var x := b - a
+	var len := maxf(x.length(), 0.01)
+	x /= len
+	var z := x.cross(Vector3.UP if absf(x.y) < 0.95 else Vector3.RIGHT).normalized()
+	return Transform3D(Basis(x * len, z.cross(x) * w, z * w), (a + b) * 0.5)
+
+
+static func _room_for(m: MultiMesh, n: int) -> void:
+	if m.instance_count != n:
+		m.visible_instance_count = -1
+		m.instance_count = n
+
+
+const KNOB := Basis(Vector3(0.62, 0, 0), Vector3(0, 0.62, 0), Vector3(0, 0, 0.62))
+
+
+## Разложить все снасти: стоячие один раз, ходовым отвести место.
 func _string_all() -> void:
 	if _ropes.is_empty():
-		for id in MOUNTS:
-			var n := MultiMeshInstance3D.new()
-			n.multimesh = MultiMesh.new()
-			n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-			n.multimesh.mesh = _mount(id)
-			n.material_override = G.mat("solid")
-			Shade.cast(n, false)
-			Shaped.ranged(n, 0.0, THIN)
-			add_child(n)
-			_holds.append(n)
-		for i in 3:
-			var n := MultiMeshInstance3D.new()
-			n.multimesh = MultiMesh.new()
-			n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-			n.multimesh.use_colors = true
-			n.multimesh.mesh = [_mesh_of("tube"), Props.mesh("block"), Shaped.lean(G.mesh("rope"), 1)][i]
-			n.material_override = G.mat("multi:built")
-			Shade.cast(n, i == 0)
-			Shaped.ranged(n, 0.0, THIN)
-			add_child(n)
-			_ropes.append(n)
+		_nodes()
 	_mounts.clear()
 	_slots.clear()
-	var tubes: Array[Transform3D] = []
-	var tint := PackedColorArray()
-	var blocks: Array[Transform3D] = []
-	var coils: Array[Transform3D] = []
-	for p in lines:
-		var w := path(p)
-		for q: Array in w[0]:
-			var pts: Array = q[0]
-			var wide := float(q[1]) * _fat
-			for i in pts.size() - 1:
-				var a: Vector3 = pts[i]
-				var b: Vector3 = pts[i + 1]
-				var x := b - a
-				var len := maxf(x.length(), 0.01)
-				x /= len
-				var z := x.cross(Vector3.UP if absf(x.y) < 0.95 else Vector3.RIGHT).normalized()
-				tubes.append(Transform3D(Basis(x * len, z.cross(x) * wide, z * wide), (a + b) * 0.5))
-				tint.append(Color(0.42, 0.44, 0.48) if p.data.get("iron", false) else HEMP)
-		for at: Vector3 in w[1]:
-			blocks.append(Transform3D(Basis.from_scale(Vector3.ONE * 0.62), at + Vector3(0, 0.05, 0)))
-		for at: Vector3 in w[2]:
-			coils.append(Transform3D(Basis.from_scale(Vector3.ONE * 0.8), at))
-	for i in 3:
-		var list: Array[Transform3D] = [tubes, blocks, coils][i]
-		var m := _ropes[i].multimesh
-		if m.instance_count != list.size():
-			m.instance_count = list.size()
-		for k in list.size():
-			m.set_instance_transform(k, list[k])
-			m.set_instance_color(k, tint[k] if i == 0 else Color.WHITE)
+	tackle.lay()
+	tackle.still.sort_custom(func(a: Array, b: Array) -> bool: return a[4] < b[4])
+	_main = tackle.still.filter(func(q: Array) -> bool: return q[4] == 0).size()
+	_room_for(_ropes[0].multimesh, tackle.still.size())
+	for k in tackle.still.size():
+		_ropes[0].multimesh.set_instance_color(k, tackle.still[k][3])
+	_slice.clear()
+	var a := 0
+	var c := 0
+	var got := {}
+	for p: Build.Piece in tackle.hooks:
+		var q := tackle.moves(p)
+		got[p] = q
+		_slice[p] = [a, 0, c, -1e6]
+		a += (q[0] as Array).size()
+		c += (q[2] as Array).size()
+	var all := a
+	for p: Build.Piece in got:
+		_slice[p][1] = all
+		all += (got[p][1] as Array).size()
+	_live = [a, all, tackle.blocks.size()]
+	_room_for(_ropes[3].multimesh, all)
+	for k in all:
+		_ropes[3].multimesh.set_instance_color(k, HEMP)
+	var m := _ropes[1].multimesh
+	_room_for(m, tackle.blocks.size() + c)
+	for k in m.instance_count:
+		m.set_instance_color(k, Color.WHITE)
+	for k in tackle.blocks.size():
+		m.set_instance_transform(k, Transform3D(KNOB, tackle.blocks[k] + Vector3(0, 0.05, 0)))
+	m = _ropes[2].multimesh
+	_room_for(m, tackle.coils.size())
+	for k in tackle.coils.size():
+		m.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * 0.8), tackle.coils[k]))
+		m.set_instance_color(k, Color.WHITE)
 	for i in MOUNTS.size():
 		var list := _mounts.filter(func(q: Array) -> bool: return q[0] == MOUNTS[i])
-		var m := _holds[i].multimesh
-		if m.instance_count != list.size():
-			m.instance_count = list.size()
+		m = _holds[i].multimesh
+		_room_for(m, list.size())
 		for k in list.size():
 			m.set_instance_transform(k, list[k][1])
 
@@ -531,22 +727,56 @@ static func _mount(id: String) -> ArrayMesh:
 	return _mount_of[id]
 
 
-## Перерисовать канаты, только когда рея повернулась или поднялась, или судно стало заметно дальше: издали канат толще, иначе он
-## тоньше точки на экране и рассыпается пунктиром. Блоков и бухт оттуда не видно вовсе.
+## Ходовые снасти переложить, только когда их рея повернулась или поднялась; стоячие - когда судно стало заметно дальше: издали канат
+## толще, иначе он тоньше точки на экране и рассыпается пунктиром. Блоков, бухт и мелких снастей оттуда не видно вовсе.
 func _strings(away := _away) -> void:
 	_away = away
-	var g := float(lines.size()) * 7.0
-	for p in spars:
-		g += float(p.data.get("turn", 0.0)) * 3.1 + float(p.data.get("up", 0.0)) * 5.3 + (float(p.data.sail.h) if p.data.has("sail") else 0.0)
 	# Порог с запасом: на самой границе канаты не мигают.
 	var slack := 0.92 if _fat > 1.0 else 1.0
 	var fat := 1.0 if away < 20.0 * slack else 1.5 if away < 34.0 * slack else 2.3 if away < 60.0 * slack else 3.4
-	if absf(g - _sig) > 0.004 or fat != _fat:
-		_sig = g
-		_fat = fat
+	if _laid and fat == _fat:
+		_shift()
+		return
+	if not _laid:
+		_laid = true
 		_string_all()
-		for n: MultiMeshInstance3D in [_ropes[1], _ropes[2]] + _holds:
-			n.visible = fat < 2.0
+	_fat = fat
+	var m := _ropes[0].multimesh
+	for k in tackle.still.size():
+		var q: Array = tackle.still[k]
+		m.set_instance_transform(k, _thread(q[0], q[1], float(q[2]) * fat))
+	# Мелочь с полусотни метров тоньше точки.
+	m.visible_instance_count = _main if fat > 2.0 else -1
+	_ropes[3].multimesh.visible_instance_count = int(_live[0]) if fat > 2.0 else -1
+	for n: MultiMeshInstance3D in [_ropes[1], _ropes[2]] + _holds:
+		n.visible = fat < 2.0
+	for p: Build.Piece in _slice:
+		_slice[p][3] = -1e6
+	_shift()
+
+
+func _shift() -> void:
+	for p: Build.Piece in _slice:
+		var e: Array = _slice[p]
+		var g := float(p.data.get("turn", 0.0)) * 3.1 + float(p.data.get("up", 0.0)) * 5.3
+		var low: Variant = tackle.hooks[p].get("low")
+		if low != null:
+			g += float(low.data.get("turn", 0.0)) * 2.7
+		if absf(g - float(e[3])) < 0.004:
+			continue
+		e[3] = g
+		var q := tackle.moves(p)
+		var m := _ropes[3].multimesh
+		for i in 2 if _fat < 2.0 else 1:
+			var at: int = e[i]
+			for r: Array in q[i]:
+				m.set_instance_transform(at, _thread(r[0], r[1], float(r[2]) * _fat))
+				at += 1
+		if _fat < 2.0:
+			var at: int = int(_live[2]) + int(e[2])
+			for v: Vector3 in q[2]:
+				_ropes[1].multimesh.set_instance_transform(at, Transform3D(KNOB, v))
+				at += 1
 
 
 ## Косой парус на штаге: галсовый угол у бушприта, верх под мачтой, шкотовый ходит под ветер.
@@ -560,7 +790,7 @@ func jib(p: Build.Piece) -> Dictionary:
 	var tack := a.lerp(b, 0.06)
 	var luff := (b - a) * 0.84
 	var aft := (luff * Vector3(1, 0, 1))
-	var foot := aft * 0.92
+	var foot := aft * float(p.data.get("fw", 0.92))
 	foot = foot.rotated(Vector3.UP, float(p.data.get("turn", 0.0))) + Vector3(0, luff.y * 0.10, 0)
 	return {"tack": tack, "luff": luff, "foot": foot, "area": luff.cross(foot).length() * 0.5}
 
@@ -621,14 +851,51 @@ func _pose_spar(p: Build.Piece, blow: float) -> void:
 			if gap * blow > 0.0:
 				blow = signf(blow) * minf(absf(blow), maxf(0.02, absf(gap) - maxf(mast.size.y, mast.size.z) * 0.56 - 0.02))
 		(v[1] as MeshInstance3D).transform = Transform3D(Basis(d * L * 0.92, Vector3.UP * h * up, out * blow), t.origin - Vector3(0, p.size.y * 0.5, 0))
-		_stretch(v[2], t * Vector3(-L * 0.44, -0.10, 0), t * Vector3(L * 0.44, -0.10, 0), r)
+		_stretch(v[2], t * Vector3(-L * 0.44, -0.07, 0), t * Vector3(L * 0.44, -0.07, 0), r)
+	elif p.data.sail.get("cut", "loose") != "loose":
+		# Латинский и люгерный: гика нет, полотно висит на косом рее, который пересекает мачту сбоку.
+		var q := oblique(p, blow)
+		(v[1] as MeshInstance3D).transform = q.sail
+		_stretch(v[0], q.a, q.b, q.w)
+		_stretch(v[2], q.a, q.b, r + 0.06)
+		if v.size() > 3:
+			v[3].visible = false
 	else:
 		(v[1] as MeshInstance3D).transform = Transform3D(Basis(d * L * 0.94, Vector3.UP * h * up, out * blow), pivot(p) + d * 0.10 + Vector3(0, p.size.y * 0.5, 0))
 		_stretch(v[2], t * Vector3(-L * 0.42, 0.12, 0), t * Vector3(L * 0.44, 0.12, 0), r)
 		if v.size() > 3:
 			# Гафель держит верх паруса и поднимается вместе с ним.
 			var o := pivot(p) + d * 0.10 + Vector3(0, p.size.y * 0.5, 0)
-			_stretch(v[3], o + Vector3.UP * h * up * 0.70 + Vector3(0, 0.06, 0), o + d * L * 0.70 + Vector3.UP * h * up + Vector3(0, 0.10, 0), 0.10)
+			_stretch(v[3], o + Vector3.UP * h * up * 0.70 + Vector3(0, 0.06, 0), o + d * L * 0.70 + Vector3.UP * h * up + Vector3(0, 0.10, 0), 0.09 + L * 0.007)
+		if p.data.sail.has("cut"):
+			# Трисель без гика: полотно подбирают к гафелю.
+			v[0].visible = false
+			var g := gaff(p)
+			_stretch(v[2], g[0], g[1], r)
+
+
+const SLOPE: Dictionary = {"lateen": [0.0, 0.86], "lug": [0.62, 0.92], "sprit": [0.10, 0.74]}  # косой рей: насколько поднят его передний конец и где задний
+
+## Место косого паруса и его рея: {sail, a, b - концы рея, w - толщина}. Передняя часть полотна - впереди мачты.
+static func oblique(p: Build.Piece, blow: float) -> Dictionary:
+	return oblique_at(p, pivot(p), now(p).basis.x, float(p.data.get("up", 0.0)), blow)
+
+
+static func oblique_at(p: Build.Piece, from: Vector3, d: Vector3, up: float, blow: float) -> Dictionary:
+	var out := d.cross(Vector3.UP).normalized()
+	var ahead := 0.34 if p.data.sail.cut == "lateen" else 0.27
+	var L := p.size.x / (0.99 - ahead)  # гик меряют от мачты, а парус начинается ещё впереди неё
+	var h := float(p.data.sail.h)
+	var o := from - d * L * ahead + out * (float(p.data.get("off", 0.16)) + 0.10) + Vector3(0, p.size.y * 0.5, 0)
+	var k: Array = SLOPE[p.data.sail.cut]
+	if p.data.sail.cut == "sprit":
+		# Шпринтов упирается в мачту внизу и распирает парус в дальний верхний угол; сам парус пришнурован к мачте.
+		L = p.size.x
+		o = from + d * 0.10 + Vector3(0, p.size.y * 0.5, 0)
+	# Рей опускают вместе с парусом: убранный лежит над палубой вдоль судна.
+	var a := o + Vector3.UP * h * float(k[0]) * up + d * L * (0.06 if p.data.sail.cut == "lug" else -0.02)
+	var b := o + Vector3.UP * h * maxf(up, 0.06) * 1.02 + d * L * float(k[1])
+	return {"sail": Transform3D(Basis(d * L, Vector3.UP * h * up, out * blow), o), "a": a, "b": b + (b - a).normalized() * 0.25, "w": 0.11 + L * 0.009}
 
 
 ## Полотнища: ткань с изгибом, который растягивается по z - насколько надул ветер.
@@ -701,6 +968,20 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 			if kind == "gaff":
 				# Четырёхугольник: у мачты ниже, к концу гафеля выше, задняя шкаторина чуть внутрь.
 				return Vector3(s * lerpf(1.0, 0.74, t), t * (0.70 + 0.30 * s), belly * 0.8)
+			if kind == "lateen":
+				# Треугольник под длинным косым реем: от галса у носа вверх к ноку за мачтой.
+				return Vector3(s * (1.0 - 0.14 * t), t * s, sin(PI * s) * sin(PI * minf(0.15 + t * 0.85, 1.0)) * 0.8)
+			if kind == "lug":
+				return Vector3(lerpf(s, 0.06 + s * 0.86, t), t * (0.62 + 0.38 * s), belly * 0.8)
+			if kind == "course":
+				q.x *= (0.98 + 0.08 * t) * (1.0 - 0.05 * sin(PI * t))
+				q.y += 0.10 * sin(PI * s) * smoothstep(0.55, 1.0, t)
+				return q
+			if kind == "topsail":
+				# Марсель: шкоты тянут низ до ноков нижней реи, а нижняя кромка дугой обходит марс.
+				q.x *= (1.0 + 0.36 * t) * (1.0 - 0.06 * sin(PI * t))
+				q.y += 0.20 * sin(PI * s) * smoothstep(0.45, 1.0, t)
+				return q
 			if kind == "square":
 				# Низ шире верха, боковые шкаторины чуть внутрь, пузо ближе к низу.
 				q.x *= (0.90 + 0.20 * t) * (1.0 - 0.07 * sin(PI * t))
@@ -739,7 +1020,7 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 				for i in M:
 					var a := base + j * (M + 1) + i
 					var quad := [a, a + 1, a + M + 2, a, a + M + 2, a + M + 1]
-					if (side < 0.0) != (kind in ["slant", "gaff"]):
+					if (side < 0.0) != (kind in ["slant", "gaff", "lateen", "lug"]):
 						quad.reverse()
 					idx.append_array(quad)
 		# Ликтрос: по кромкам толстый канат.
@@ -747,9 +1028,9 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 		for j in N + 1:
 			hem.append(at.call(0.0, float(j) / N))
 		for i in range(1, 11):
-			if kind == "square" or kind == "":
+			if kind in ["square", "course", "topsail", ""]:
 				hem.append(at.call(i / 10.0, 1.0))
-		if kind in ["slant", "gaff"]:
+		if kind in ["slant", "gaff", "lateen", "lug"]:
 			hem.reverse()
 			for i in range(1, 11):
 				hem.append(at.call(i / 10.0, 0.0))
@@ -769,6 +1050,27 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 				n.append((r * real).normalized())
 				c.append(Color(0.80, 0.745, 0.63, 0.5))
 				uv.append(Vector2(15.2, clampf((hem[i] as Vector3).z, 0.0, 1.0) * 0.8))
+		# Риф-банты с риф-сезнями: по ним видно, на сколько можно убавить парус.
+		for t0: float in {"course": [0.15, 0.29], "topsail": [0.13, 0.25, 0.37], "square": [0.17], "gaff": [0.13, 0.25], "lug": [0.15, 0.28]}.get(kind, []):
+			var skew: float = 0.0 if kind in ["course", "topsail", "square"] else 1.0
+			for side: float in [1.0, -1.0]:
+				var strip := func(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, col: Color) -> void:
+					var n0 := v.size()
+					for q: Vector3 in [p0, p1, p2, p3]:
+						v.append(q + Vector3(0, 0, 0.034 * side))
+						n.append((Vector3(0, 0.12, 1.0 * side) * real).normalized())
+						c.append(col)
+						uv.append(Vector2(15.2, clampf(q.z, 0.0, 1.0) * 0.8))
+					# Обе стороны видны: полоска тонкая, отсечение ей не нужно.
+					idx.append_array([n0, n0 + 1, n0 + 2, n0, n0 + 2, n0 + 3] if (side > 0.0) == (skew == 0.0) else [n0, n0 + 2, n0 + 1, n0, n0 + 3, n0 + 2])
+				for i in 7:
+					var s0 := i / 7.0
+					var s1 := (i + 1) / 7.0
+					strip.call(at.call(s0, t0), at.call(s1, t0), at.call(s1, t0 + 0.018), at.call(s0, t0 + 0.018), Color(0.83, 0.79, 0.70, 0.6))
+				for i in 9:
+					var o: Vector3 = at.call((i + 0.75) / 9.5, t0 + (0.018 if skew == 0.0 else 0.0))
+					var down := Vector3(0.012, -0.075 if skew == 0.0 else -0.06, 0.012)
+					strip.call(o + Vector3(-0.0032, 0, 0), o + Vector3(0.0032, 0, 0), o + down + Vector3(0.0024, 0, 0), o + down - Vector3(0.0024, 0, 0), Color(0.70, 0.62, 0.48, 0.55))
 		for i in hem.size() - 1:
 			for g in 5:
 				var a := from + i * 6 + g
@@ -782,7 +1084,7 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 	arr[Mesh.ARRAY_INDEX] = idx
 	var im := ImporterMesh.new()
 	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr)
-	if kind in ["square", "slant", "gaff"]:
+	if kind in ["square", "course", "topsail", "slant", "gaff", "lateen", "lug"]:
 		im.generate_lods(60.0, -1.0, [])
 	var m := im.get_mesh()
 	_meshes[kind] = m
@@ -854,13 +1156,19 @@ func _swing_boom(p: Build.Piece, w: Vector3, dt: float) -> void:
 	if lee.length() < 0.5:
 		return
 	var a := rest.signed_angle_to(lee, Vector3.UP)
-	var lim := float(p.data.get("sheet", FREE)) if has_role(p, "sheet") else FREE
+	var lim := minf(float(p.data.get("sheet", FREE)) if has_role(p, "sheet") else FREE, float(_reach.get(p, FREE)))
 	var was := float(p.data.get("turn", 0.0))
 	# Против ветра гик стоит на той же стороне, пока его не перекинет.
 	var goal := clampf(a, -lim, lim) if absf(a) < 2.9 else lim * signf(was + 0.001)
 	p.data.turn = move_toward(was, goal, dt * 1.7)
 	if signf(was) != signf(float(p.data.turn)) and absf(goal) > 0.5:
 		G.snd.any("creak", 3, (get_parent() as Node3D).global_transform * pivot(p), -2.0)
+
+
+## Как полотно берёт ветер, что идёт к нему под углом с таким синусом. Прямому нужен угол пошире: на острых он полощет и ложится на
+## мачту, зато по ветру тянет сильнее. Косой стоит туго и берёт ветер почти вдоль себя.
+static func bite(square: bool, s: float) -> float:
+	return 5.6 * smoothstep(0.20, 0.52, s) if square else 4.5 * smoothstep(0.06, 0.24, s)
 
 
 ## Сила ветра на парусах: полотно работает как доска, толкает поперёк себя. Отсюда сами выходят и ход
@@ -870,18 +1178,19 @@ func force() -> Array:
 	var w := _wind()
 	var f := Vector3.ZERO
 	var heel := 0.0
+	var v := maxf(w.length(), 0.01)
 	for p in spars:
 		var a := area(p) * float(p.data.get("up", 0.0))
 		if a < 0.05:
 			continue
 		var n := now(p).basis.x.cross(Vector3.UP).normalized()
 		var c := w.dot(n)
-		var q := n * c * w.length() * a * 5.0
+		var q := n * c * v * a * bite(p.fix == "yard", absf(c) / v)
 		if p.fix == "boom" and not has_role(p, "sheet"):
 			q *= 0.2  # без шкота полощется
 		f += q
 		heel += q.x
-		p.data.load = absf(c) * w.length() * a * 5.0
+		p.data.load = absf(c) * v * a * 5.0
 	for p in lines:
 		if p.data.role != "stay" or not p.data.has("sail"):
 			continue
@@ -890,10 +1199,37 @@ func force() -> Array:
 		if a < 0.05:
 			continue
 		var n := (j.foot as Vector3).cross(Vector3.UP).normalized()
-		var q := n * w.dot(n) * w.length() * a * 4.4
+		var c := w.dot(n)
+		var q := n * c * v * a * bite(false, absf(c) / v)
 		f += q
 		heel += q.x
 	return [h.global_basis * f, heel]
+
+
+## Лучшая тяга вперёд, когда ветер дует под таким углом к носу (180 - в корму), а паруса поставлены как надо.
+func drive(deg: float, wind := 8.0) -> float:
+	var a := deg_to_rad(deg)
+	var fw := Vector3(0, 0, -1)
+	var w := Vector3(sin(a), 0, cos(a)) * wind  # дует с левого борта, навстречу или вслед
+	var sum := 0.0
+	var pull_ := func(square: bool, rest: Vector3, lim: float, big: float) -> float:
+		var best := 0.0
+		for k in 25:
+			var d := rest.rotated(Vector3.UP, lerpf(-lim, lim, k / 24.0))
+			if not square and d.x < -0.02:
+				continue  # гик ходит под ветром
+			var n := d.cross(Vector3.UP).normalized()
+			var c := w.dot(n)
+			best = maxf(best, n.dot(fw) * c * wind * big * bite(square, absf(c) / wind))
+		return best
+	for p in spars:
+		if p.data.has("sail"):
+			sum += pull_.call(p.fix == "yard", (p.xf.basis.x * Vector3(1, 0, 1)).normalized(), SWING if p.fix == "yard" else float(_reach.get(p, FREE)), area(p))
+	for p in lines:
+		if p.data.role == "stay" and p.data.has("sail"):
+			var j := jib(p)
+			sum += pull_.call(false, -fw, 0.9, float(j.area))
+	return sum
 
 
 # --- руками

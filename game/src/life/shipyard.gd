@@ -67,6 +67,22 @@ func order(l: float, model := "") -> void:
 	replan()
 
 
+## Заказ из каталога, см. Kinds. l - своя длина. Краски прежнего заказа берут, только если их велено оставить.
+func choose(kind: String, l := 0.0, paint := {}) -> void:
+	o = Kinds.order(kind, l)
+	if not paint.is_empty():
+		o.paint = paint.duplicate()
+	if ship():
+		Draft.fit(o, ship())
+	line.clear()
+	todo.clear()
+	have.clear()
+	rough.clear()
+	lack.clear()
+	replan()
+	ver += 1
+
+
 func keel() -> Build.Piece:
 	if o.is_empty() or int(o.get("rid", 0)) == 0:
 		return null
@@ -106,6 +122,10 @@ func take(p: Build.Piece) -> void:
 	Yard.touch()
 	if o.is_empty() or absf(float(o.l) - p.size.x) > 0.6:
 		o = Draft.like(p.size.x)
+		if Kinds.LIST.has(p.data.get("kind", "")):
+			# Киль закладывали под судно из каталога: его и достраивают, в тех же красках.
+			o = Kinds.order(p.data.kind, p.size.x)
+			o.paint.merge(p.data.get("look", {}), true)
 	o.rid = Rig.rid_of(p)
 	at = p.xf.origin
 	nose = p.xf.basis.x.normalized()
@@ -594,7 +614,7 @@ func _rig_ops(fresh := false) -> void:
 		if p.item != "mast" or p.data.get("step", "") == "bow":
 			continue
 		for e: Dictionary in Rigging.all(p):
-			var st: String = {"net": "shrouds", "stay": "stays", "yard": "yards", "boom": "yards", "sail": "sails", "gaff": "sails", "jib": "sails", "run": "ropes", "nest": "nest", "flag": "carve"}[e.k]
+			var st: String = {"net": "shrouds", "back": "shrouds", "stay": "stays", "yard": "yards", "boom": "yards", "sail": "sails", "gaff": "sails", "jib": "sails", "run": "ropes", "nest": "nest", "flag": "carve"}[e.k]
 			if e.k in ["yard", "sail"] and not o.square or e.k in ["boom", "gaff"] and not o.boom or e.k == "jib" and not o.jibs:
 				continue
 			if e.done:
@@ -1417,6 +1437,12 @@ func keel_plan() -> Dictionary:
 		yaw = atan2((sl.dir as Vector3).z, -(sl.dir as Vector3).x) - PI * 0.5
 	var r := Yard._plan_keel({"id": "keel", "n": 1, "l": float(o.l)}, {"position": c, "normal": Vector3.UP}, null, yaw)
 	r.data.hull = int(o.hull)
+	if o.has("draw"):
+		r.data.draw = o.draw
+	if o.has("souls"):
+		r.data.souls = o.souls
+	if o.has("kind"):
+		r.data.kind = o.kind
 	return r
 
 
@@ -1862,11 +1888,8 @@ func tick(dt: float) -> void:
 	_check -= dt
 	if _check <= 0.0:
 		_check = 3.0
-		var was := _keel
 		var k := keel()
-		if k == null and was != null and was.data.has("burnt") and int(o.get("rid", 0)) != 0 and not line.is_empty():
-			_relay()
-		elif k == null and int(o.get("rid", 0)) != 0:
+		if k == null and int(o.get("rid", 0)) != 0:
 			# Судно спустили, разобрали или его унесло: заказ окончен.
 			o.rid = 0
 			line.clear()
@@ -1881,31 +1904,6 @@ func tick(dt: float) -> void:
 				replan()
 		_stall()
 	_clock()
-
-
-## Киль сгорел посреди стройки: об этом говорят и закладывают заново, в стороне от огня.
-func _relay() -> void:
-	G.say(Lang.t("%s: киль сгорел! Закладываем новый, подальше от огня") % s.word(), "bad")
-	o.rid = 0
-	_keel = null
-	clear_up()
-	have.clear()
-	s.site.erase("keel")
-	if Slip.close(at, 12.0).is_empty():
-		var yaw := atan2(-nose.z, nose.x) - PI * 0.5
-		var g := s._even(at, float(o.l), yaw)
-		if not g.is_empty():
-			at = g.at
-			nose = Basis(Vector3.UP, float(g.yaw) + PI * 0.5).x
-	for st in Draft.STAGES:
-		# Что стояло на киле, с ним и пропало: этапы идут сначала.
-		if (o.on as Dictionary).has(st) and not st in line and st != "slip" and st != "scaf":
-			line.append(st)
-	line.erase("keel")
-	line.sort_custom(func(a: String, b: String) -> bool: return Draft.STAGES.find(a) < Draft.STAGES.find(b))
-	line.insert(1 if line[0] == "slip" else 0, "keel")
-	replan()
-	ver += 1
 
 
 var halt := false  # всё, что осталось, ждёт материала или приказа
@@ -2121,7 +2119,17 @@ func restore(d: Dictionary) -> void:
 		o.none = (o.get("none", []) as Array) + ["hold", "ballast"]
 	if not o.has("hatches"):
 		o.hatches = "keep"
+	if not o.has("oars"):
+		# В заказе прежней сборки вёсел не было: его и достраивают таким.
+		o.oars = []
+		o.bench = []
+		o.kit = false
+		o.none = (o.get("none", []) as Array) + ["oars"]
+	var wheel: bool = not o.has("rig")  # заказ прежней сборки: штурвал и руль к нему могут уже стоять
 	o.merge(Draft.model(str(o.model), float(o.l)) if Shipwright.PLANS.has(o.get("model", "")) else Draft.like(float(o.l)))
+	if wheel:
+		o.erase("tiller")
+		o.erase("boats")  # там одна шлюпка у берега, как и заказывали
 	line = d.get("line", [])
 	at = G.vec(d.at) if not (d.get("at", []) as Array).is_empty() else Vector3.INF
 	nose = G.vec(d.get("nose", [1, 0, 0]))
