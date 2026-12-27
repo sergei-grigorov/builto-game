@@ -402,29 +402,7 @@ func _landed() -> bool:
 	return true
 
 
-var _deck_of: Vehicle = null  # на чьей палубе стоит
-var _deck_at := 0
-
-
-## Место на палубе ему задано. Тело матроса судну не упор: иначе команда у борта держит собственное судно на месте.
-func ride(v: Vehicle) -> void:
-	_deck_at = Engine.get_physics_frames()
-	if is_instance_valid(_deck_of) and _deck_of == v:
-		return
-	_ashore()
-	_deck_of = v
-	add_collision_exception_with(v)
-
-
-func _ashore() -> void:
-	if is_instance_valid(_deck_of):
-		remove_collision_exception_with(_deck_of)
-	_deck_of = null
-
-
 func _physics_process(dt: float) -> void:
-	if _deck_of != null and Engine.get_physics_frames() - _deck_at > 90:
-		_ashore()  # сошёл на берег: борт для него снова стена
 	if boarding:
 		var b := boarding
 		var on := not dead and b.step(self, dt)
@@ -1269,6 +1247,9 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 				break
 			if not home_v.is_empty():
 				all.append_array(Detour.folk(home_v, all, global_position, to))
+				if Detour.short:
+					_path_t = 0.7
+					_path_long = _path_t
 		_high = _high.filter(func(h: Array) -> bool: return float(h[1]) > Route._now())
 		for h: Array in _high:
 			all.append(h[0])
