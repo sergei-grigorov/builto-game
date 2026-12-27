@@ -906,9 +906,8 @@ static func oblique_at(p: Build.Piece, from: Vector3, d: Vector3, up: float, blo
 
 ## Полотнища: ткань с изгибом, который растягивается по z - насколько надул ветер.
 static func _mesh_of(kind: String) -> ArrayMesh:
-	var had: Variant = G.peek(_meshes, kind)
-	if had != null:
-		return had
+	if _meshes.has(kind):
+		return _meshes[kind]
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
@@ -1094,7 +1093,8 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 	if kind in ["square", "course", "topsail", "slant", "gaff", "lateen", "lug"]:
 		im.generate_lods(60.0, -1.0, [])
 	var m := im.get_mesh()
-	return G.keep(_meshes, kind, m)
+	_meshes[kind] = m
+	return m
 
 
 # --- ход

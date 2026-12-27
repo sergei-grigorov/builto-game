@@ -15,16 +15,13 @@ static var _lock := Mutex.new()
 static var _hands: Array[Thread] = []
 static var _left := 0  # сколько дел в котле и в работе
 static var _over := false
-static var _at := 0  # сколько потоков сейчас с делом в руках
-static var _halt := false  # новых дел не брать
 static var tally: Variant = null  # словарь - считать, что сколько занимает: место в коде -> [раз, мкс, самое долгое, ждали]; только для проверок
 
 
 ## Поток на каждое ядро, кроме двух, занятых кадром.
 static func _hire() -> void:
 	_over = false
-	# Без экрана рисует заглушка движка: сетки в ней заводят без замка, и чем больше потоков, тем чаще прогон падает на ровном месте.
-	var n := 2 if DisplayServer.get_name() == "headless" else clampi(OS.get_processor_count() - 2, 3, 6)
+	var n := 4 if DisplayServer.get_name() == "headless" else clampi(OS.get_processor_count() - 2, 3, 6)
 	_half = n / 2
 	for i in n:
 		var t := Thread.new()
@@ -71,8 +68,6 @@ static func look(eye: Vector3) -> void:
 
 ## Самое нужное из котла, пусто - взять нечего. Под замком. Пока есть неделимые дела на секунды, они занимают не больше половины потоков.
 static func _take() -> Array:
-	if _halt:
-		return []
 	for q in _pot:
 		if q.is_empty():
 			continue
@@ -93,7 +88,6 @@ static func _work() -> void:
 		var box := _take()
 		var long: bool = not box.is_empty() and box[1]
 		_slow += int(long)
-		_at += int(not box.is_empty())
 		var over := _over
 		_lock.unlock()
 		if not box.is_empty():
@@ -101,7 +95,6 @@ static func _work() -> void:
 			box.clear()  # всё, что дело держало, уходит здесь, без замка: сетка при этом зовёт видеосервер
 			_lock.lock()
 			_slow -= int(long)
-			_at -= 1
 			_left -= 1
 			_lock.unlock()
 		elif over:
@@ -130,31 +123,6 @@ static func busy() -> bool:
 	var n := _left
 	_lock.unlock()
 	return n > 0
-
-
-## Сделать что-то, пока все потоки стоят: взятое доводят, нового не берут. Только из главного потока.
-static func pause(fn: Callable) -> void:
-	if _hands.is_empty() or OS.get_thread_caller_id() != OS.get_main_thread_id():
-		fn.call()
-		return
-	_lock.lock()
-	_halt = true
-	_lock.unlock()
-	while _taken() > 0:
-		RenderingServer.force_sync()  # потоку может быть нужен ответ видеосервера
-		OS.delay_msec(1)
-	fn.call()
-	_lock.lock()
-	_halt = false
-	_lock.unlock()
-	_bell.post(_hands.size())
-
-
-static func _taken() -> int:
-	_lock.lock()
-	var n := _at
-	_lock.unlock()
-	return n
 
 
 ## Перед выходом. Чего не начали - бросаем, начатое ждём; пока ждём, отвечаем за видеосервер, иначе поток простоял бы в ожидании ответа.

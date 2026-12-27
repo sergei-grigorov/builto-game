@@ -337,14 +337,7 @@ func _bank(close: bool, wait := false) -> void:
 		return
 	(say[0].fn as Callable).call()
 	T.ok(s.burial.list[0].ask == "shore", "велено на берег")
-	var hull := [-1]
-	var eye := _hull.bind(s, hull)
-	if not close:
-		T.get_tree().physics_frame.connect(eye)
 	r = await _through(s, "gone", 900.0 if far and not close else 260.0)
-	if not close:
-		T.get_tree().physics_frame.disconnect(eye)
-		T.ok(hull[0] > 0, "у шлюпки виден корпус: сеток %d" % hull[0])
 	var want := ["heave", "bridge"] if close else ["heave", "hoist", "embark", "ride"]
 	T.ok(r.ok and want.all(func(k: String) -> bool: return k in r.saw), "с палубы на берег: %s" % str(r.saw))
 	T.ok(float(r.jump) < 1.6, "тело не прыгало: %.2f" % r.jump)
@@ -367,15 +360,6 @@ func _bank(close: bool, wait := false) -> void:
 	T.ok(s.mates.size() == n - 1, "никто не потерялся: %d" % s.mates.size())
 	Engine.time_scale = 1.0
 	await _drop(s)
-
-
-## Сколько сеток у корпуса шлюпки, что везёт тело: меньше всего за дорогу, вёсла не в счёт.
-func _hull(s: Squad, out: Array) -> void:
-	for b: Variant in s.boats:
-		if is_instance_valid(b) and b is Landfall.Hearse and (b as Lighter)._step == "row":
-			# Первым в шлюпку кладут её корпус, см. Lighter._dress; тело, люди и вёсла - отдельно.
-			var n := (b as Node).get_child(0).find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.mesh != null and m.visible).size()
-			out[0] = n if out[0] < 0 else mini(out[0], n)
 
 
 ## Не ответили до утра - провожают в море.

@@ -398,9 +398,6 @@ func _drive(q: Person, dt: float) -> Array:
 			return G.folk.defend.patrol(self, q, s.camp.at)
 		return _night(q, dt)
 	_toss = 0.0
-	_nap = 0.0
-	_tries = 0
-	_near_bed = INF
 	if _rest > 0.0:
 		_rest -= dt
 		q.state = "sit"
@@ -620,26 +617,12 @@ func _peckish(dt: float) -> bool:
 
 
 var _toss := 0.0  # сколько уже ночью не может дойти до своего места, оно рядом
-var _near_bed := INF  # ближе этого к кровати ещё не подходил
-var _nap := 0.0  # с: лежит не на своём месте
-var _tries := 0
 
 
 ## Ночь: спят у костра рядом с игроком или у места работы. Место занято или загорожено - ложится, где пришлось, а не топчется до утра.
 func _night(q: Person, dt: float) -> Array:
 	s._free(q)
 	_toss += dt if q.state == "walk" else 0.0
-	if q.lodging == null and q.state == "sleep" and _toss >= 45.0 and _tries < 3:
-		_nap += dt
-		if _nap > 25.0:
-			# Прилёг, где пришлось, а кровать в доме свободна: у дверей уже не тесно, пробует снова.
-			_nap = 0.0
-			_toss = 0.0
-			_tries += 1
-			_near_bed = INF
-			road.clear()
-			q._get_up()
-			q.state = "walk"
 	var how := "sit" if G.sky.hour() < 22.6 and G.sky.hour() > 12.0 else "sleep"
 	var own := Lodger.drive(self, q, dt, how)
 	if not own.is_empty():
@@ -693,10 +676,6 @@ func _to_floor(q: Person, x: Transform3D, how: String) -> Array:
 
 func _to_bed(q: Person, b: Build.Piece, how: String) -> Array:
 	var v := Brain.to(q, b.xf.origin)
-	var far := q.global_position.distance_to(b.xf.origin)
-	if far < _near_bed - 0.5:
-		_near_bed = far
-		_toss = 0.0  # идёт, а не топчется: время считают только без толку
 	if v.length() > (2.6 if came.distance_to(b.xf.origin) < 0.1 else 1.55) or absf(q.global_position.y - b.xf.origin.y) > 1.6:
 		q.state = "walk"
 		_bed_at = b.xf.origin

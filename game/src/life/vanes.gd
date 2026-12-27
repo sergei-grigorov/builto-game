@@ -14,7 +14,7 @@ static func tend(t: Quarter.Town, me: Vector3) -> void:
 		var l: Array = lots[i]
 		if not Publics.is_key(l[4]):
 			continue
-		var on := Ruins.stage(l[4]) < 0 and (int(l[6]) == 1 and Quarter.cooked(l[4]) or int(l[6]) == 2 and _whole(l))
+		var on := Ruins.stage(l[4]) < 0 and (int(l[6]) == 1 and Quarter._mesh.has(l[4]) or int(l[6]) == 2 and _whole(l))
 		if on and not t.vanes.has(i):
 			var list := []
 			for q: Dictionary in Publics.vanes(l[4]):

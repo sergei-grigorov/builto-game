@@ -37,8 +37,9 @@ static func alive(v: Dictionary) -> int:
 
 
 static func pieces(key: String) -> Array:
-	var had: Variant = G.peek(_kept, key)
-	return had if had != null else G.keep(_kept, key, make(key))
+	if not _kept.has(key):
+		_kept[key] = make(key)
+	return _kept[key]
 
 
 static func make(key: String) -> Array:

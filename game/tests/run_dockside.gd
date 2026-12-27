@@ -650,10 +650,6 @@ func _saved(w: Dictionary) -> void:
 	await T.sec(2.0)
 	for q: Array in list:
 		var got: Array = G.folk.harbor.trips.filter(func(t: Dictionary) -> bool: return t.get("tramp", false) and t.plan == q[0])
-		if got.size() != 1 or not is_instance_valid(got[0].ship):
-			T.ok(false, "%s после загрузки: судов с этим чертежом %d, корпус на месте %s" % [q[0], got.size(), not got.is_empty() and is_instance_valid(got[0].ship)])
-			continue
-		print("      %s: длина %.2f было %.2f, деталей %d было %d, сдвиг %.2f м, соль %s" % [q[0], (got[0].ship as Vehicle)._len, float(q[1]), (got[0].ship as Vehicle).parts.size(), int(q[2]), (got[0].ship as Vehicle).global_position.distance_to(q[3]), got[0].load.get("salt", 0)])
 		T.ok(got.size() == 1 and absf((got[0].ship as Vehicle)._len - float(q[1])) < 0.1 and (got[0].ship as Vehicle).parts.size() == int(q[2]) and (got[0].ship as Vehicle).global_position.distance_to(q[3]) < 1.5 and int(got[0].load.get("salt", 0)) == 7, "%s после загрузки тот же: длина %.1f, деталей %d" % [q[0], q[1], q[2]])
 	T.ok(D.far.any(func(t: Dictionary) -> bool: return t.plan == "galleon"), "галеон прежней записи за горизонтом остался галеоном")
 

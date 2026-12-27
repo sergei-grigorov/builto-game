@@ -98,7 +98,7 @@ static func folk(v: Dictionary, known: Array, at: Vector3, to: Vector3) -> Array
 						continue
 					keys[k] = true
 					var m: Array = _own.get(k, [])
-					if m.is_empty() or m[0] != r.walls and now > int(m[2]):
+					if m.is_empty() or m[0] != r.rev and now > int(m[2]):
 						_want[Vector4i(k.x, k.y, k.z, 0)] = v
 						# До участка ближе шести метров: в эти стены упрётся прямо сейчас.
 						var lo := Vector2(k.x, k.z) * Build.REGION
@@ -140,7 +140,7 @@ static func _part(key: Vector4i, k: Vector3i, t0: int) -> bool:
 	var r: Dictionary = G.build._regions[k]
 	var own := key.w == 1
 	if not _jobs.has(key):
-		_jobs[key] = {"rev": r.rev if own else r.walls, "ids": (r.free if own else r.ids as Array).duplicate(), "i": 0, "foot": [], "homes": _homes(_want[key], k), "roof": _roof(k)}
+		_jobs[key] = {"rev": r.rev, "ids": (r.free if own else r.ids as Array).duplicate(), "i": 0, "foot": [], "homes": _homes(_want[key], k), "roof": _roof(k)}
 	var j: Dictionary = _jobs[key]
 	var ids: Array = j.ids
 	var foot: Array = j.foot

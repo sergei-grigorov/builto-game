@@ -52,7 +52,7 @@ func _runner(s: Squad, fast: bool) -> Dictionary:
 		if q == null or not q.brain is Mate:
 			continue
 		var b := q.brain as Mate
-		if b.mourn != null or not b.chore.is_empty() or b.haul != null or b.stow != null or b.trip != null or is_instance_valid(b.ferry) or q.state == "sleep" and not fast:
+		if not b.chore.is_empty() or b.haul != null or b.stow != null or b.trip != null or is_instance_valid(b.ferry) or q.state == "sleep" and not fast:
 			continue
 		if not q._steps.is_empty() and (b.shore or q._steps[0].has("ride")) or s.boats.any(func(l: Lighter) -> bool: return not l.seat(m).is_empty()):
 			continue  # на трапе или в шлюпке

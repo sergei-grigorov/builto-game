@@ -369,17 +369,6 @@ func lag(k: float) -> float:
 	return 1.0 - pow(1.0 - k, maxf(lived / Creature.STEP, 1.0))
 
 
-## Какой высоты ступень впереди. Ноль - ступать там не на что: жердь, стена или сосед.
-func _ledge(fwd: Vector3) -> float:
-	var h := 0.0
-	for r: float in [0.38, 0.55, 0.72]:
-		var p := global_position + fwd * r
-		var g := G.ray(p + Vector3(0, 0.95, 0), p + Vector3(0, 0.05, 0), G.SOLID, [get_rid()])
-		if not g.is_empty() and (g.normal as Vector3).y > 0.6:
-			h = maxf(h, (g.position as Vector3).y - global_position.y)
-	return h if h > 0.05 and h < 0.62 else 0.0
-
-
 ## Место ему задают другие, и оно едет: палуба, лодка, ноша вдвоём. Кто сидит на лавке, тот не едет.
 func _carried(from: Vector3) -> bool:
 	return global_position.distance_squared_to(from) > 0.0000001
@@ -777,9 +766,8 @@ func _physics_process(dt: float) -> void:
 		elif _hop_t <= 0.0:
 			_hop_t = 2.0  # не вышло с одного раза - не скачет на месте
 			# Наверху должно быть место всему телу: луч проходит и между жердями забора.
-			var h := _ledge(fwd)
-			if h > 0.0 and Person.fits(global_position + fwd * 0.55 + Vector3(0, h, 0)) and Detour.ship_at(global_position + fwd * 0.5, 0.05).is_empty():
-				velocity.y = sqrt(26.0 * (h + 0.07))  # ровно на эту ступень
+			if Person.fits(global_position + fwd * 0.55 + Vector3(0, 0.55, 0)) and Detour.ship_at(global_position + fwd * 0.5, 0.05).is_empty():
+				velocity.y = 3.9
 	_trod += Vector2(was.x - global_position.x, was.z - global_position.z).length() + ran
 	if _trod > 1.4:
 		_trod = 0.0
@@ -1312,14 +1300,10 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 		if all.is_empty():
 			_told = _asked
 			_path = PackedVector3Array([to]) + tail
+		elif _path.is_empty() and Route.tight(global_position, to, all):
+			_told = _asked
+			_path = Route.around(global_position, to, all) + tail
 		else:
-			# Преграда у самых ног: простую дорогу ищет сразу, а не нашлась - ждёт ответа потока, тот ищет дольше.
-			if _path.is_empty() and Route.tight(global_position, to, all):
-				_path = Route.around(global_position, to, all, false)
-				if Route.fair(global_position, _path, all):
-					_told = _asked
-				_path += tail
-		if _told != _asked:
 			# Дорогу ищет рабочий поток, а человек пока идёт прежней. Следы домов в списке больше никто не меняет.
 			if _path.is_empty():
 				_path = PackedVector3Array([to]) + tail
@@ -2231,24 +2215,15 @@ func _refuge() -> Dictionary:
 	return {}
 
 
-var _slot := -1  # которое место в доме моё
-var _slot_at := Vector3.INF  # и в каком доме
-
-
-## Которое по счёту место в доме занимает: кровать, лежанка, стул. Занял - держит, пока живёт здесь: придёт ночевать сосед - хозяева
-## и те, кто уже лёг, не сдвигаются.
+## Кто ложится в этом же доме раньше меня.
 func _before(at: Vector3) -> int:
-	if _slot_at == at and _slot >= 0 and _slot < _beds():
-		return _slot
-	var taken := {}
+	var n := 0
 	for q in G.folk.people:
-		if q != self and is_instance_valid(q) and q.village == village and q.home == at and q._slot_at == at:
-			taken[q._slot] = true
-	_slot = 0
-	while taken.has(_slot):
-		_slot += 1
-	_slot_at = at
-	return _slot
+		if q == self:
+			break
+		if is_instance_valid(q) and q.village == village and q.home == at:
+			n += 1
+	return n
 
 
 ## Куда идти спать: к себе, а если дом ещё строят или его нет - к соседям, пока у них есть место на полу. Иначе - к общему огню.
@@ -2630,7 +2605,7 @@ func _pail(on: bool) -> void:
 func _animate(dt: float, sp: float, dist: float) -> void:
 	# Кого ведут по палубе, тот живёт каждый шаг физики, а рисуют его раз в кадр: руки и ноги чаще не нужны.
 	_gait = sp
-	if Engine.get_process_frames() - _posed < (2 if dist > 30.0 else 1):  # издали руки и ноги - через кадр
+	if _posed == Engine.get_process_frames():
 		return
 	_posed = Engine.get_process_frames()
 	var tick := get_physics_process_delta_time()

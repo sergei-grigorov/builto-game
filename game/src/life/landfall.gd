@@ -82,7 +82,7 @@ func _found() -> bool:
 		if not d.crew.mates.any(func(m: Dictionary) -> bool: return m.role == "helm"):
 			job.way = {}  # вести судно некому
 		else:
-			G.ask(job, "way", func() -> Dictionary: return Landfall.haven(c, need))
+			G.job(func() -> void: job.way = Landfall.haven(c, need), true)
 	return seek.has("way")
 
 
@@ -176,8 +176,6 @@ func _key() -> String:
 
 
 func _ask() -> void:
-	if d.hands.has("watch") and d._free().is_empty():
-		d._free_hands()  # спросить больше некому: караульный идёт сам
 	if G.folk.report.tell(d.crew, _key(), _text(), false, _acts()):
 		d.rec.ask = "wait"
 		return
@@ -289,10 +287,7 @@ func _sail() -> String:
 		return ""
 	var y := G.folk.elder.voyage
 	if not y.pilot.is_empty() or not y._path.is_empty():
-		var left := 0.0
-		if not y.pilot.is_empty():
-			left = G.flat((y.pilot.way as Array)[-1]).distance_to(G.flat(v.global_position))
-		why = "идём к берегу, осталось %.0f м, ход %.0f, на якоре %s, глубина под килем %.0f" % [snappedf(left, 25.0), v.linear_velocity.length(), v.moored, Seaway.depth(v.global_position) - v.draft()]
+		why = "идём к берегу"
 		return ""
 	var by := near()
 	if by == Vector3.INF:
@@ -548,7 +543,6 @@ class Hearse extends Lighter:
 		b.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		if b._own:
 			b._own.visible = false
-			b._own.remove_meta("raw")  # спрятана нарочно: сама не откроется
 		b._put(b._side(1.0), q.vessel.global_rotation.y)
 		return b
 

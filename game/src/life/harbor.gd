@@ -114,14 +114,14 @@ static func plan(kind: String, l: float) -> String:
 	if absf(k - 1.0) < 0.03 or c.has("zones"):
 		return kind
 	var name := "%s~%.1f" % [kind, l]
-	if G.peek(Shipwright.drafts, name) == null:
+	if not Shipwright.drafts.has(name):
 		var d: Dictionary = c.duplicate(true)
 		d.l = snappedf(l, 0.1)
 		d.k = snappedf(float(c.k) * k, 0.1)
 		d.masts = (c.masts as Array).map(func(m: Array) -> Array: return [m[0], snappedf(float(m[1]) * k, 0.1), m[2]])
 		if c.has("sprit"):
 			d.sprit = snappedf(float(c.sprit) * k, 0.1)
-		G.keep(Shipwright.drafts, name, d)
+		Shipwright.drafts[name] = d
 	return name
 
 
@@ -204,7 +204,7 @@ func _ask(a: Dictionary, b: Dictionary, s: Vehicle) -> void:
 	var to := dock(b, s._len)
 	var q := {"a": a, "b": b, "s": s, "way": null}
 	_seek = q
-	G.ask(q, "way", func() -> Array: return fairway(from, to, need * (0.45 if bold else 1.0)))
+	G.job(func() -> void: q.way = fairway(from, to, need * (0.45 if bold else 1.0)), true)
 
 
 func _answer() -> void:
@@ -893,7 +893,7 @@ func _work(j: Dictionary, dt: float) -> void:
 			var o := a.origin.lerp(b.origin, k)
 			o.y = lerpf(a.origin.y, b.origin.y, smoothstep(0.45, 1.0, k))
 			s.global_transform = Transform3D(a.basis.slerp(b.basis, smoothstep(0.0, 0.5, k)), o)
-			if (k >= 1.0 if j.stage == "up" else k <= 0.0) and is_instance_valid(s.hands_on):
+			if (k >= 1.0 or k <= 0.0) and is_instance_valid(s.hands_on):
 				s.hands_on.finish()
 			if j.stage == "up" and k >= 1.0:
 				j.stage = "work"
