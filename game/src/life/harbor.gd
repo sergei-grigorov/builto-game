@@ -485,6 +485,7 @@ func _sail(t: Dictionary, dt: float) -> void:
 			_crew_on(t, s, a)
 		else:
 			_crew_off(t, true)
+	Settlers.ride(t, s, near or s.global_position.distance_to(G.player.global_position) < Fate.ROWED and Settlers.aboard.has(t.id) and t.leg == "stay")
 	t.at = G.arr(s.global_position)
 	var dolls: bool = not near and t.leg != "ashore"
 	if not t.get("tramp", false) and t.get("dolls", false) != dolls:
@@ -599,8 +600,8 @@ var _anew: Dictionary = {}  # рейс -> дорога, которую меря�
 
 ## Судно свернуло с фарватера или уткнулось: дорогу до того же места меряют от того места, где стоит, и у самого борта тоже.
 func _afresh(t: Dictionary, s: Vehicle) -> void:
-	if t.get("tramp", false) or _anew.has(t.id) or (t.way as Array).is_empty():
-		return
+	if t.get("tramp", false) or _anew.has(t.id) or (t.way as Array).is_empty() or t.has("visit"):
+		return  # visit - завернули к человеку в воде: дорога сейчас до него, а мерить надо до порта, и мерят её, когда пойдут дальше
 	var from := s.global_position
 	# К причалу подходят с чистой стороны, см. approach: этот последний отрезок оставляют как есть.
 	var ends: Array = (t.way as Array).slice(-2).map(func(p: Array) -> Vector3: return G.vec(p))
@@ -754,9 +755,9 @@ func _pry(t: Dictionary, s: Vehicle, off: float, dt: float) -> bool:
 	t.ring = float(t.get("ring", 0.0)) - dt
 	if float(t.ring) <= 0.0:
 		t.ring = 1.0
-		# У самого места прихода берег рядом всегда: там не отходят, а швартуются.
-		var port: bool = G.flat(G.vec(t.way[-1]) - s.global_position).length() < QUAY
-		var tight: bool = not port and (s.stuck or off > 0.5 and _ring(s, s.global_position) < float(t.need) - 0.15)
+		# У самого места прихода берег рядом всегда: ради разворота там не отходят, а швартуются. Севших сталкивают и там.
+		var left := G.flat(G.vec(t.way[-1]) - s.global_position).length()
+		var tight: bool = s.stuck and left > maxf(3.5, s._len * 0.4) + 1.0 or left > QUAY and off > 0.5 and _ring(s, s.global_position) < float(t.need) - 0.15
 		if not tight or not t.has("pry") or float(t.pry) > float(t.get("pry_ask", 0.0)):
 			var d := _deeper(s, float(t.need)) if tight else Vector3.ZERO
 			t.pry_ask = float(t.get("pry", 0.0)) + 5.0
@@ -1431,7 +1432,9 @@ func _meet(t: Dictionary, s: Vehicle, v: Dictionary, dt: float) -> bool:
 	if d > gap and not t.told and (float(t.hail) > 60.0 or d > 32.0) and Seaway.depth(s.global_position + to.normalized() * (s._len * 0.5 + 2.0)) > float(t.need) * 0.8:
 		var way: Array = t.way
 		t.way = [G.arr(p)]
+		t.visit = true
 		_go(t, s, dt)
+		t.erase("visit")
 		t.way = way
 	else:
 		_rest(s)

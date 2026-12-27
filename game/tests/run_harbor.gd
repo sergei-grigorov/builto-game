@@ -472,7 +472,7 @@ func _climb_up(t: Node, v: Dictionary, w: Dictionary) -> void:
 					hits["%s слой %d" % [o.get_class() if o else "?", (o as CollisionObject3D).collision_layer if o is CollisionObject3D else -1]] = ship.to_local(body.get_contact_collider_position(i)).snappedf(0.1)
 			var ahead := ship.global_position - ship.global_basis.z * (ship._len * 0.5)
 			print("        село %s, осадка %.2f, нужно %.2f, под носом %.1f, у шестов %d, отходят кормой %.0f, сталкивают %.0f с, мельче всего вокруг %.1f, ведут %s на %.1f, рядом %s, касается %s" % [ship.stuck, ship.draft(), float(tr.need), Seaway.depth(ahead), ship.deck_line.count() if ship.deck_line else 0, float(tr.get("astern", 0.0)), float(tr.get("pry", -1.0)), Harbor._ring(ship, ship.global_position), ship._to.snappedf(0.1), ship._to_k, near, hits])
-			print("      отход: корпус над водой %.2f, вниз %.2f, прошли %.1f, ход %.2f, нога %s, точек %d, до первой %.0f м, нос %.1f к ней, глубина %.1f, на мели %.3f, садилось %d, упёрлось %d, промер %s, якорь %s, шлюпка %s, касаний %d, трапов %d «%s» спокойно %.1f" % [ship.global_position.y - G.water.level(ship.global_position), -ship.linear_velocity.y, G.flat(ship.global_position).distance_to(G.flat(from)), G.flat(ship.linear_velocity).length(), tr.leg, (tr.way as Array).size(), G.flat(c1 - ship.global_position).length(), (-ship.global_basis.z * Vector3(1, 0, 1)).signed_angle_to((c1 - ship.global_position) * Vector3(1, 0, 1), Vector3.UP), Seaway.depth(ship.global_position), float(tr.stuck), int(tr.get("hits", 0)), int(tr.get("balk", 0)), H._anew.has(tr.id), ship.moored, tr.get("stop", false), PhysicsServer3D.body_get_direct_state(ship.get_rid()).get_contact_count(), ship.side_ladder.pieces.size(), ship.side_ladder._job, ship.side_ladder._calm])
+			print("      отход: корпус над водой %.2f, вниз %.2f, прошли %.1f, ход %.2f, нога %s, точек %d, до конца %.0f м, до первой %.0f м, нос %.1f к ней, глубина %.1f, на мели %.3f, садилось %d, упёрлось %d, промер %s, якорь %s, шлюпка %s, касаний %d, трапов %d «%s» спокойно %.1f" % [ship.global_position.y - G.water.level(ship.global_position), -ship.linear_velocity.y, G.flat(ship.global_position).distance_to(G.flat(from)), G.flat(ship.linear_velocity).length(), tr.leg, (tr.way as Array).size(), G.flat(G.vec(tr.way[-1]) - ship.global_position).length() if not (tr.way as Array).is_empty() else 0.0, G.flat(c1 - ship.global_position).length(), (-ship.global_basis.z * Vector3(1, 0, 1)).signed_angle_to((c1 - ship.global_position) * Vector3(1, 0, 1), Vector3.UP), Seaway.depth(ship.global_position), float(tr.stuck), int(tr.get("hits", 0)), int(tr.get("balk", 0)), H._anew.has(tr.id), ship.moored, tr.get("stop", false), PhysicsServer3D.body_get_direct_state(ship.get_rid()).get_contact_count(), ship.side_ladder.pieces.size(), ship.side_ladder._job, ship.side_ladder._calm])
 		return ship.side_ladder.pieces.is_empty() and G.flat(ship.global_position).distance_to(G.flat(from)) > 4.0, 80.0)  # к шестам ещё надо дойти, а разворачивают руками не быстро
 	plumb.stop()
 	t.ok(ship.side_ladder.pieces.is_empty() and G.flat(ship.global_position).distance_to(G.flat(from)) > 4.0, "пошли дальше и подняли трап: прошли %.0f м, ход %.1f м/с" % [G.flat(ship.global_position).distance_to(G.flat(from)), G.flat(ship.linear_velocity).length()])
@@ -686,5 +686,63 @@ func _settle(t: Node, v: Dictionary, w: Dictionary) -> void:
 	Engine.time_scale = 1.0
 	t.ok(boats == 1 and sat == Settlers.ABOARD, "свозит шлюпка: лодок %d, за раз до %d" % [boats, sat])
 	t.ok(not tr.has("settlers") and Kin.size(v) == was + 5 and not gone, "сошли все: было %d, стало %d, судно дождалось %s" % [was, Kin.size(v), not gone])
+	H.trips.clear()
+	# Судно без трюма: сидят на палубе ещё до высадки, и в шлюпку идут те же люди. А уплыл игрок и вернулся - застал оставшихся.
+	ship.lost = true
+	ship.queue_free()
+	await t.sec(1.0)
+	ship = Shipwright.spawn("sloop", Transform3D(Basis(Vector3.UP, float(v.shore[2])), spot), 3)
+	ship.folk = str(w.id)
+	ship.moored = true
+	await t.sec(4.0)
+	print("    трюм у шлюпа: ", not Boarding.hold_out(ship).is_empty())
+	men = []
+	for i in 7:
+		men.append({"village": w.id, "index": 60 + i, "name": "Палубный%d" % i})
+	H.trips.append({"id": 78, "from": w.id, "to": v.id, "ship": ship, "at": G.arr(spot), "home": G.arr(spot), "yaw": ship.global_rotation.y, "way": [G.arr(spot + out * 40.0)], "back": [G.arr(spot)], "leg": "out", "t": 0.0, "last": G.sky.time, "need": ship.draft() + 0.15, "load": {}, "stuck": 0.0, "fresh": 0.9, "settlers": men.duplicate()})
+	tr = H.trips[-1]
+	await t.sec(2.0)
+	var deck: Array = (Settlers.aboard.get(78, []) as Array).map(func(r: Array) -> Person: return r[0])
+	var ids := deck.map(func(q: Person) -> int: return q.get_instance_id())
+	var off := 0.0
+	for q: Person in deck:
+		var o := ship.to_local(q.global_position)
+		off = maxf(off, maxf(absf(o.x) / (ship._wide * 0.5), absf(o.z) / (ship._len * 0.5)))
+	t.ok(deck.size() == 7 and off < 1.0 and deck.all(func(q: Person) -> bool: return q.state == "sit"), "в пути сидят на палубе: %d из 7, дальше всех от середины на %.2f" % [deck.size(), off])
+	tr.leg = "stay"
+	was = Kin.size(v)
+	var same := 0
+	Engine.time_scale = 3.0
+	for i in 200:
+		await t.sec(1.0)
+		G.sky.time = floorf(G.sky.time) + 0.45
+		tr.last = G.sky.time
+		var list: Array = G.folk.dockside.tenders.filter(func(n: Variant) -> bool: return is_instance_valid(n) and n is Settlers and not (n as Tender).done)
+		if not list.is_empty() and (list[0] as Settlers).riders.size() == Settlers.ABOARD:
+			same = (list[0] as Settlers).riders.filter(func(r: Array) -> bool: return is_instance_valid(r[0]) and (r[0] as Person).get_instance_id() in ids).size()
+			if (list[0] as Tender)._step == "row":
+				break
+	Engine.time_scale = 1.0
+	t.ok(same == Settlers.ABOARD, "в шлюпку сели те же люди: %d" % same)
+	var here := P.global_position
+	P.global_position = here + out * 500.0
+	await t.sec(5.0)
+	var far := ship.get_node_or_null("riders") as MeshInstance3D
+	t.ok(far != null and far.visible and int(far.get_meta("n")) == 3, "издали на палубе фигурки оставшихся: %s" % (far.get_meta("n") if far else "нет"))
+	var left: int = (tr.get("settlers", []) as Array).size()
+	t.ok(left == 3 and Kin.size(v) == was + 4, "игрок уплыл: кто был в шлюпке, на берегу, на судне осталось %d, жителей %d -> %d" % [left, was, Kin.size(v)])
+	P.global_position = here
+	await t.sec(6.0)
+	far = ship.get_node_or_null("riders") as MeshInstance3D
+	t.ok(far == null or not far.visible, "вблизи фигурок нет, на их местах люди")
+	var on: int = (Settlers.aboard.get(78, []) as Array).size() + G.folk.dockside.tenders.filter(func(n: Variant) -> bool: return is_instance_valid(n) and n is Settlers and not (n as Tender).done).map(func(n: Settlers) -> int: return n.riders.size()).reduce(func(a: int, b: int) -> int: return a + b, 0)
+	t.ok((tr.get("settlers", []) as Array).size() == 3 and on == 3, "вернулся: на судне и в шлюпке видно %d из 3" % on)
+	G.sky.time = floorf(G.sky.time) + 0.40
+	P.global_position = here + out * 500.0
+	await t.sec(5.0)
+	G.sky.time += 0.25
+	await t.sec(5.0)
+	t.ok(not tr.has("settlers") and Kin.size(v) == was + 7, "без него довезли по часам: жителей %d -> %d" % [was, Kin.size(v)])
+	P.global_position = here
 	H.trips.clear()
 	P.set_physics_process(true)
