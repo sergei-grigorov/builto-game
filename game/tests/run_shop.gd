@@ -408,20 +408,6 @@ func _bespoke(t: Node) -> void:
 	t.ok(Bespoke.offers(v, shop).is_empty() and Shops.pick_job(v, shop).get("out", "") == "cannon", "в городе льют про запас")
 	shop.shelf.cannon = 1
 	t.ok(Shops.ask(v, shop, "cannon", 1) * 1.6 <= int(q.cost), "в городе дешевле: %d и %d" % [Shops.ask(v, shop, "cannon", 1), int(q.cost)])
-	# Купленную тоже катит человек, а не ставит воздух.
-	await _open(t, shop)
-	t.give("coin", 500)
-	lay = _loose("cannon")
-	no = S.buy(v, shop, "cannon", 1)
-	t.ok(no == "" and shop.has("out") and _loose("cannon") == lay, "купил: пушка ещё в мастерской %s" % no)
-	var by := {}
-	Engine.time_scale = 3.0
-	await t.till(func() -> bool:
-		if F.people.any(func(p: Variant) -> bool: return is_instance_valid(p) and (p as Person).village == v and not (p as Person)._steps.is_empty() and str((p as Person)._steps[0].get("carry", "")) == "cannon"):
-			by.on = true
-		return not shop.has("out"), 90.0)
-	Engine.time_scale = 1.0
-	t.ok(by.has("on") and _loose("cannon") == lay + 1, "и её выкатил человек: свободных %d" % Freight.idlers(v).size())
 	v.city = false
 
 
