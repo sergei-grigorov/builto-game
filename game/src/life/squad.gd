@@ -244,6 +244,7 @@ func hire(q: Person, out := {}) -> void:
 	var b := Mate.new()
 	b.m = m
 	b.s = self
+	b.afoot = true
 	q.brain = b
 	if depot == Vector3.INF:
 		depot = q.global_position
@@ -1502,6 +1503,8 @@ func _camp_next() -> Dictionary:
 	if camp.is_empty():
 		return {}
 	var at: Vector3 = camp.at
+	if not _hut.is_empty() and is_same(_hut.ids, camp.ids) and not (_hut.rest as Array).is_empty():
+		return {"what": "rise", "at": _hut.at}  # этот ещё ставят: его лежанок пока нет, и лагерь не готов
 	if not camp.get("fire", false):
 		return {"what": "fire", "at": at}
 	var need := mates.size() + 1

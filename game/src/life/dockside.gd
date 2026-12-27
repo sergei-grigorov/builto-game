@@ -180,6 +180,19 @@ static func _head(p: Dictionary, i: int) -> float:
 	return 0.0 if float(q.wide) < 2.5 else 6.0 if i == 0 else 5.0
 
 
+## В какую сторону от пирса смотрит стрела его крана. Нет крана - ноль.
+static func _jib(p: Dictionary, i: int) -> Vector3:
+	var root := G.vec(_piers(p)[i].root)
+	if i == 0:
+		return ((G.vec(p.crane) - G.vec(p.tip)) * Vector3(1, 0, 1)).normalized() if p.has("crane") else Vector3.ZERO
+	for w: Array in p.get("wings", []):
+		var f := G.arr_xf(w[0])
+		var at := f.affine_inverse() * root
+		if absf(at.z) < 1.0 and absf(at.x) < float(w[1]) * 0.5:
+			return f.basis.x.normalized() * -signf(at.x)
+	return Vector3.ZERO
+
+
 ## Что уже занято у этого порта: чужие суда, места тех, кто сюда идёт, пирсы и склады на сваях.
 func _full(b: Dictionary, near: Vector3, but := {}) -> Array:
 	var out := []
@@ -302,7 +315,11 @@ func _at_pier(p: Dictionary, l: float, wide: float, need: float, used: Dictionar
 			var slot := "bh%d%s" % [i, "a" if e > 0.0 else "b"]
 			if used.has(slot):
 				continue
+			var under := _jib(p, i).dot(side) * e > 0.3
 			for k in 5:
+				# Стрела крана нависает над палубой: ей место между мачтами, иначе судно ими за неё и зацепится.
+				if under and (k > 1 or l > 26.0):
+					break
 				var o := tip + d * (0.5 + l * 0.07 * k) + side * e * (half + wide * 0.5 + 0.7)
 				o.y = float(p.y) + 0.1
 				if _floats(o, yaw, l, need) and fits.call(o, yaw) and clean.call(o, yaw):

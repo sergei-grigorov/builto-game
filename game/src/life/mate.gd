@@ -293,6 +293,9 @@ func _drive(q: Person, dt: float) -> Array:
 				return [Vector3.ZERO, 0.0]
 			if l._step == "board" and m in l.men:
 				q.collision_layer = G.LAYER_BODY
+				if Lighter._wets(q):
+					var with := q._follow(dt)
+					return [with, 2.0 if with != Vector3.ZERO else 0.0]
 				var v := Brain.to(q, l.global_position)
 				q.state = "walk" if v.length() > 2.6 else "idle"
 				return [v.normalized(), 3.4 if v.length() > 2.6 else 0.0]
@@ -319,6 +322,7 @@ func _drive(q: Person, dt: float) -> Array:
 	if s.sea and not shore and is_instance_valid(ship) and not ship.lost and not ship.sunk:
 		return _aboard(q, dt)
 	ship = null
+	afoot = true
 	var duel := G.folk.grudge.stand_by(self, q, dt)
 	if not duel.is_empty():
 		return duel
@@ -760,11 +764,52 @@ func floored(q: Person, secs: float, dmg: float) -> bool:
 	return true
 
 
+var afoot := false  # стоит на земле или на чужой палубе: на своё судно ещё надо попасть
+var _ways := {}  # сходни, по которым можно подняться
+var _ways_t := -10000
+
+
+func _over_deck(a: Vector3) -> bool:
+	return absf(a.x) < ship._wide * 0.5 + 0.4 and absf(a.z) < ship._len * 0.5 + 0.6 and a.y > -0.6
+
+
+## Назначен на судно, а сам на берегу: идёт к сходням и по ним на палубу. Сходней нет - вброд или вплавь к борту и по борту наверх.
+func _embark(q: Person, a: Vector3) -> Array:
+	q.collision_layer = G.LAYER_BODY
+	if not q._steps.is_empty():
+		s._free(q)
+	q._get_up()
+	var now := Time.get_ticks_msec()
+	if now - _ways_t > 3000:
+		_ways_t = now
+		_ways = Boarding.gate(G.folk.at(ship.global_position, 160.0), ship)
+	if not _ways.is_empty():
+		gang = {"ship": ship, "on": true, "p": _ways.foot}
+		return [Vector3.ZERO, 0.0]
+	var e := 1.0 if a.x >= 0.0 else -1.0
+	var z := clampf(a.z, -ship._len * 0.3, ship._len * 0.3)
+	var d := Brain.to(q, ship.global_transform * Vector3(e * (ship._wide * 0.5 + 0.6), 0, z))
+	if d.length() < 1.6:
+		Boarding.send(q, ship.global_transform * Mate.on_deck(ship, Vector3(e * ship._wide * 0.25, 0, z)), ship, ship)
+		return [Vector3.ZERO, 0.0]
+	q.state = "walk"
+	return [d.normalized(), 2.2]
+
+
 func _aboard(q: Person, dt: float) -> Array:
 	if post.is_empty():
+		var walks := afoot and not Boarding.hidden(q.global_position)
+		var a := ship.global_transform.affine_inverse() * q.global_position
+		if walks and not _over_deck(a):
+			return _embark(q, a)
+		afoot = false
 		post = _station()
 		_goal = {}
 		_post = {}
+		if walks:
+			# Уже на палубе, но не на своём месте: дойдёт до него.
+			post = {"at": a, "yaw": angle_difference(ship.global_rotation.y, q._yaw)}
+			_served = true
 		q.reset_physics_interpolation()
 	q.global_position = ship.global_transform * (post.at as Vector3)
 	q._yaw = ship.global_rotation.y + float(post.yaw)
@@ -1376,6 +1421,8 @@ func _steer(q: Person, dt: float) -> void:
 	_pay_off(off, dt)
 	if ship.linear_velocity.dot(fw) < -0.3:
 		off = -off  # судно пятится под обстененными парусами: руль работает наоборот
+	else:
+		off -= ship.angular_velocity.y * 1.2  # одерживает поворот заранее, чтобы нос не укатился за курс
 	ship._steer = move_toward(ship._steer, clampf(-off * 1.6, -1.0, 1.0), dt * 2.0 * s.pace(ship))
 	ship.throttle = move_toward(ship.throttle, 0.8, dt * 0.5)
 
@@ -1448,7 +1495,9 @@ func _deep(dir: Vector3, far: float) -> float:
 ## Судно стоит носом у ветра и руля не слушается: матросы выносят кливер на ветер, и нос уваливает.
 func _pay_off(off: float, dt: float) -> void:
 	# Паруса убраны из-за мели под носом: довернуть надо до конца, хода у судна нет и руль не поможет.
-	if absf(off) < (0.04 if s.lee else 0.35) or -ship.linear_velocity.dot(ship.global_basis.z) > 1.2 or ship.rig.spars.is_empty() or ship.stuck:
+	# Смотрит круче к ветру, чем может идти: паруса полощут, хода нет. Кливер выносят на ветер, и он отжимает нос.
+	var pinch := not _sails_to(ship.global_rotation.y)
+	if absf(off) < (0.04 if s.lee else 0.10 if pinch else 0.35) or -ship.linear_velocity.dot(ship.global_basis.z) > 1.2 or ship.rig.spars.is_empty() or ship.stuck:
 		return
 	var want := signf(off) * clampf(0.09 - ship._len * 0.0008, 0.03, 0.08) * clampf(s.pace(ship), 0.3, 1.0)
 	ship.apply_torque(Vector3.UP * ship.mass * ship._len * ship._len / 12.0 * clampf(want - ship.angular_velocity.y, -0.05, 0.05) * 6.0)
