@@ -1558,8 +1558,6 @@ static func _raise(sq: Squad, q: Person) -> Array:
 		if some.is_empty() or e.item == some[0].item and int(e.ord) - int(some[0].ord) < 3 and (e.xf as Transform3D).origin.distance_to((some[0].xf as Transform3D).origin) < 7.5:
 			some.append(e)
 	if some.is_empty():
-		some = _above(s, j, lv)
-	if some.is_empty():
 		return []  # ярус доделывают другие
 	var need := {}
 	for e: Dictionary in some:
@@ -1609,32 +1607,6 @@ static func _raise(sq: Squad, q: Person) -> Array:
 			high = {}
 		steps.append(one)
 	return steps
-
-
-const APART := 3.2  # дальше этого друг другу не мешают: ни деталь на детали не лежит, ни люди не толкутся
-
-
-## Ярус разобрали по рукам, но с одного конца он уже готов: там начинают следующий, а не ждут, пока закончат на другом. Лестницы
-## яруса должны стоять, и на его настил есть откуда встать.
-static func _above(s: Yard.Ship, j: Dictionary, lv: int) -> Array:
-	var low: Array = (j.parts as Array).filter(func(e: Dictionary) -> bool: return int(e.lv) == lv)
-	if low.any(func(e: Dictionary) -> bool: return e.data.k in ["stair", "land"]):
-		return []
-	var some: Array = []
-	var wait: Array = low
-	for e: Dictionary in j.parts:
-		if int(e.lv) == lv:
-			continue
-		if int(e.lv) > lv + 1 or some.size() >= BATCH:
-			break
-		var at: Vector3 = (e.xf as Transform3D).origin
-		if j.busy.has(e.key) or wait.any(func(o: Dictionary) -> bool: return int(o.lv) == lv and G.flat((o.xf as Transform3D).origin - at).length() < APART or int(o.lv) > lv and int(o.ord) < int(e.ord) and G.flat((o.xf as Transform3D).origin - at).length() < APART) \
-				or not some.is_empty() and (e.item != some[0].item or int(e.ord) != int(some[0].ord) or at.distance_to((some[0].xf as Transform3D).origin) > 7.5) \
-				or at.y - G.world.top(at.x, at.z) >= LOW and spot(s.rid, s.xf.origin, s.len(), at).is_empty():
-			wait.append(e)
-			continue
-		some.append(e)
-	return some
 
 
 ## Деревья, что стоят на месте лесов.
@@ -1725,19 +1697,6 @@ static func back(p: Build.Piece) -> Dictionary:
 	return out
 
 
-## Можно ли снять деталь, пока на том же ярусе ещё возятся с тем, что идёт прежде неё: рядом с ней такого не осталось. Пока целы
-## перила, под ногами у людей ничего не трогают; за перила яруса ниже берутся, когда наверху одни жерди.
-static func _loose(p: Build.Piece, r: int, top: int, all: Array, rank: Callable) -> bool:
-	if top % 100 >= int(PEEL.rail) or r / 100 != top / 100 and not (r / 100 == top / 100 - 1 and r % 100 == int(PEEL.rail) and top % 100 <= 1):
-		return false
-	for o: Build.Piece in all:
-		if rank.call(o) <= r:
-			return true  # дальше по порядку только ровня и то, что ниже
-		if G.flat(o.xf.origin - p.xf.origin).length() < APART:
-			return false
-	return true
-
-
 ## Разбирают сверху вниз и в обратном порядке: перила, лестницы, доски, жерди. Пока на ярусе люди, его не трогают.
 static func _strike(sq: Squad, q: Person) -> Array:
 	var j := sq.scaf
@@ -1761,20 +1720,11 @@ static func _strike(sq: Squad, q: Person) -> Array:
 	var rank := func(p: Build.Piece) -> int: return int(p.data.lv) * 100 + int(PEEL["post" if p.data.k == "pole" else p.data.k])
 	all.sort_custom(func(a: Build.Piece, b: Build.Piece) -> bool: return rank.call(a) > rank.call(b))
 	var top: int = rank.call(all[0])
-	var some: Array[Build.Piece] = []
-	for p in all:
-		var r: int = rank.call(p)
-		if some.size() >= BATCH or not some.is_empty() and r != rank.call(some[0]):
-			break
-		if not j.busy.has(p.data.key) and (some.is_empty() or p.xf.origin.distance_to(some[0].xf.origin) < 7.5) and (r == top or _loose(p, r, top, all, rank)):
-			some.append(p)
-	if some.is_empty():
-		return []
-	var lv := int(some[0].data.lv)
-	var kind: int = rank.call(some[0]) % 100
+	var lv := int(all[0].data.lv)
+	var kind := top % 100
 	if kind != int(PEEL.rail):
 		# Настил и лестницу снимают из-под ног: сперва все спускаются ярусом ниже.
-		var y := some[0].xf.origin.y
+		var y := all[0].xf.origin.y
 		if standing(int(j.rid), G.player.global_position, 0.0).any(func(p: Build.Piece) -> bool: return p.data.k == "deck" and int(p.data.lv) >= lv and G.flat(p.xf.origin - G.player.global_position).length() < 1.7 and absf(G.player.global_position.y - p.xf.origin.y) < 0.8):
 			if Time.get_ticks_msec() > int(j.get("say", 0)):
 				j.say = Time.get_ticks_msec() + 20000
@@ -1784,6 +1734,14 @@ static func _strike(sq: Squad, q: Person) -> Array:
 			var o := sq.person(m)
 			if o and o.brain is Mate and not (o.brain as Mate).high.is_empty() and int((o.brain as Mate).high.get("lv", 0)) >= lv and absf(o.global_position.y - y) < 4.0:
 				return []
+	var some: Array[Build.Piece] = []
+	for p in all:
+		if rank.call(p) != top or some.size() >= BATCH:
+			break
+		if not j.busy.has(p.data.key) and (some.is_empty() or p.xf.origin.distance_to(some[0].xf.origin) < 7.5):
+			some.append(p)
+	if some.is_empty():
+		return []
 	var steps := []
 	var bag := {}
 	var high := {}
