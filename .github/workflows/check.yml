@@ -30,8 +30,6 @@ jobs:
       pairs: ${{ steps.plan.outputs.pairs }}
       shoots: ${{ steps.plan.outputs.shoots }}
       sans: ${{ steps.plan.outputs.sans }}
-      engines: ${{ steps.plan.outputs.engines }}
-      mine: ${{ steps.plan.outputs.mine }}
       tree: ${{ steps.plan.outputs.tree }}
       godot: ${{ steps.plan.outputs.godot }}
     env:
@@ -202,9 +200,6 @@ jobs:
     if: needs.prep.outputs.machines != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
-    permissions:
-      contents: read
-      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -227,13 +222,6 @@ jobs:
             tools/ci
           key: play-${{ needs.prep.outputs.tree }}
           fail-on-cache-miss: true
-
-      - name: Свой движок
-        if: needs.prep.outputs.mine != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          MINE: ${{ needs.prep.outputs.mine }}
-        run: bash tools/ci/mine.sh $MINE
 
       - name: Экран для меню
         if: contains(matrix.m.jobs, 'menu,')
@@ -323,9 +311,6 @@ jobs:
     if: needs.prep.outputs.shoots != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
-    permissions:
-      contents: read
-      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -349,13 +334,6 @@ jobs:
           key: play-${{ needs.prep.outputs.tree }}
           fail-on-cache-miss: true
 
-      - name: Свой движок
-        if: needs.prep.outputs.mine != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          MINE: ${{ needs.prep.outputs.mine }}
-        run: bash tools/ci/mine.sh $MINE
-
       - name: Экран
         run: |
           (sudo apt-get update -q && sudo apt-get install -y -q mesa-vulkan-drivers xvfb libxkbcommon0 libsm6 libxi6 libxfixes3 libgl1 imagemagick fonts-dejavu-core) > /tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; exit 1; }
@@ -374,16 +352,15 @@ jobs:
           retention-days: 2
 
   engine:
-    # Движок с проверкой адресов и гонок, строка «движок: да», или другой сборки, «движок: linux android» (слова - первое слово engine.sh). Кеш действий полон, поэтому готовое лежит файлом этого запуска.
+    # Движок с проверкой адресов и гонок, строка «движок: да». Кеш действий полон, поэтому готовое лежит файлом этого запуска.
     name: Движок ${{ matrix.kind }}
-    needs: prep
-    if: needs.prep.outputs.engines != '[]'
+    if: "contains(github.event.head_commit.message, 'движок: да')"
     runs-on: ubuntu-24.04
     timeout-minutes: 340
     strategy:
       fail-fast: false
       matrix:
-        kind: ${{ fromJSON(needs.prep.outputs.engines) }}
+        kind: [asan, tsan]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
@@ -391,21 +368,15 @@ jobs:
           python-version: '3.13'
       - name: Место и сборщик
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
-          [[ "${{ matrix.kind }}" == android ]] || sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           sudo apt-get update -q
           sudo apt-get install -y -q pkg-config libx11-dev libxcursor-dev libxinerama-dev libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev libudev-dev libxi-dev libxrandr-dev libwayland-dev clang lld llvm > /tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; exit 1; }
           df -h / | tail -1
       - name: Сборка
         run: |
           sudo sysctl -w vm.mmap_rnd_bits=28
-          case "${{ matrix.kind }}" in
-            asan | tsan) from=san ;;
-            android) from=eng; export JAVA_HOME="$JAVA_HOME_17_X64" PATH="$JAVA_HOME_17_X64/bin:$PATH" ;;
-            *) from=eng ;;
-          esac
-          bash "tools/ci/shoot/$from/engine.sh" "${{ matrix.kind }}" "$HOME/godot-san" > /tmp/engine.log 2>&1 || { tail -60 /tmp/engine.log; df -h /; exit 1; }
-          tail -14 /tmp/engine.log
+          bash tools/ci/shoot/san/engine.sh "${{ matrix.kind }}" "$HOME/godot-san" > /tmp/engine.log 2>&1 || { tail -60 /tmp/engine.log; df -h /; exit 1; }
+          tail -8 /tmp/engine.log
           tar c -C "$HOME" godot-san | zstd -T0 -6 -o /tmp/godot-san.tar.zst; ls -la /tmp/godot-san.tar.zst
       - uses: actions/upload-artifact@v7
         with:

@@ -489,6 +489,21 @@ float World::top(float x, float z) const {
     return surface_nl(x, z, gen_.height(x, z) + 9);
 }
 
+bool World::hollow(float x, float z, float deep) const {
+    const std::shared_lock lock(mutex_);
+    const std::int32_t ix = near_point(x), iz = near_point(z);
+    const float px = fl(ix) * VOX, pz = fl(iz) * VOX;
+    // Своды подходят к траве только там, где открыты ворота: остальное место отсекаем одной пробой шума.
+    const bool cave = gen_.shallow(px, pz, deep);
+    if (!cave && edits_.empty())
+        return false;
+    const Column c = gen_.column(px, pz);
+    for (std::int32_t iy = near_point(c.height - 1); fl(iy) * VOX >= c.height - deep; --iy)
+        if ((cave || find(chunk_of(ix, iy, iz)) != nullptr) && point_d(ix, iy, iz, &c) <= 0)
+            return true;
+    return false;
+}
+
 void World::Mix::add(Mat m, float w) {
     all += w;
     const Rgb c = material_color(m);

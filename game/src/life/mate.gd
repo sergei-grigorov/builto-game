@@ -800,6 +800,23 @@ func floored(q: Person, secs: float, dmg: float) -> bool:
 
 
 var afoot := false  # стоит на земле или на чужой палубе: на своё судно ещё надо попасть
+var _trek := 0.0  # сколько секунд идёт к судну вне взгляда
+var _miles := 0.0  # и сколько метров до него было, когда пошёл
+
+
+## Идёт ли ещё на судно ногами. Вне взгляда тоже идёт: отвернулся игрок на миг - человек не оказывается на палубе за сто метров.
+## Но если дороги нет, а смотреть некому, через время, за которое точно дошёл бы, он на месте.
+func _trudges(q: Person, dt: float) -> bool:
+	if not afoot:
+		return false
+	if not Boarding.hidden(q.global_position):
+		_trek = 0.0
+		return true
+	var far := G.flat(q.global_position - ship.global_position).length()
+	if _trek <= 0.0:
+		_miles = far
+	_trek += dt
+	return far < 300.0 and _trek < _miles / 0.8 + 40.0  # вплавь - меньше метра в секунду
 var _ways := {}  # сходни, по которым можно подняться
 var _ways_t := -10000
 
@@ -833,11 +850,12 @@ func _embark(q: Person, a: Vector3) -> Array:
 
 func _aboard(q: Person, dt: float) -> Array:
 	if post.is_empty():
-		var walks := afoot and not Boarding.hidden(q.global_position)
+		var walks := _trudges(q, dt)
 		var a := ship.global_transform.affine_inverse() * q.global_position
 		if walks and not _over_deck(a):
 			return _embark(q, a)
 		afoot = false
+		_trek = 0.0
 		post = _station()
 		_goal = {}
 		_post = {}
@@ -1476,19 +1494,20 @@ func _shoal(want: float, fw: Vector3, dt: float) -> float:
 	if _shoal_t > 0.0:
 		return want if _alt == INF else _alt
 	_shoal_t = 0.5
-	var need := ship.draft() + 0.9
+	# Шлюпке с осадкой по колено метр под килем ни к чему: иначе она к берегу не подойдёт вовсе. По дороге, что капитан промерил, - тоже.
+	var need := ship.draft() + (0.35 if not Pilot._way_of(self).is_empty() else clampf(0.35 + (ship._len - 7.0) * 0.14, 0.35, 0.9))
 	var way := maxf(0.0, ship.linear_velocity.dot(fw))
 	var far := ship._len * 0.5 + 12.0 + way * clampf(ship._len * 0.6, 7.0, 16.0)
 	var here := _deep(Vector3.ZERO, 0.0)
-	s.lee = here >= need and _deep(fw, ship._len * 0.5 + 6.0 + way * 5.0) < need
+	s.lee = here >= need and _deep(fw, ship._len * 0.5 + 6.0 + way * 5.0, 4.0) < need
 	if here < need or _clear(want, far) >= need:
 		_alt = INF
 		return want  # уже на мелком: выводит Pilot или паруса
 	if _alt != INF and _clear(_alt, far) >= need and _sails_to(_alt):
 		return _alt
 	for i in range(1, 16):
-		if i == 5 and _board_t > 0.0:
-			# На этом галсе мелко, и рядом с ним тоже: ложатся на другой, а не кружат.
+		if i == 2 and _board_t > 0.0:
+			# На этом галсе мелко, и чуть в стороне тоже: ложатся на другой. Уваливать дальше - терять всё, что вышли к ветру.
 			var w := Vehicle.wind_dir()
 			var other := wrapf(atan2(w.x, w.z) - _wide() * _board, -PI, PI)
 			if _clear(other, far) >= need:
@@ -1528,9 +1547,14 @@ func _sails_to(yaw: float) -> bool:
 
 
 ## Самое мелкое место на этом пути.
-func _deep(dir: Vector3, far: float) -> float:
+func _deep(dir: Vector3, far: float, step := 0.0) -> float:
 	var least := INF
-	for k: float in [0.4, 0.7, 1.0] if far > 0.0 else [0.0]:
+	var at := [0.4, 0.7, 1.0] if far > 0.0 else [0.0]
+	if step > 0.0:
+		# Под самым носом меряют часто: между редкими замерами прячется бугор.
+		var n := maxi(3, ceili(far * 0.7 / step))
+		at = range(n + 1).map(func(i: int) -> float: return 0.3 + 0.7 * i / n)
+	for k: float in at:
 		var p := ship.global_position + dir * far * k
 		var l := G.world.water_level(p.x, p.z)
 		least = minf(least, l - G.world.top(p.x, p.z) if l > -900.0 else -1.0)

@@ -32,6 +32,10 @@ func run(t: Node, seed_v: int) -> void:
 	v.erase("site")
 	v.stage = ""
 	v.work = -500.0
+	# На виду живут не все, и каждому хватает своего двора: двоих селим вместе сами.
+	var kin := G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and is_same((q as Person).village, v) and not (q as Person).kid and not (q as Person).guest and (q as Person).brain == null and not Doorway.of(v, (q as Person).home).is_empty())
+	if kin.size() > 1:
+		(kin[1] as Person).home = (kin[0] as Person).home
 	for d: Vector3 in G.folk.dwellings(v):
 		var home := d + Vector3(0, 0.4, 0)
 		var g := Doorway.of(v, home)

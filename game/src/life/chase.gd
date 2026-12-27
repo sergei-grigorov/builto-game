@@ -226,7 +226,27 @@ func _by_door(q: Person) -> Array:
 		way.append(end.lerp(way[-1], 0.35))
 		trip = Trip.walk(way)
 		return [Vector3.INF, 0.0]
-	return []
+	# Не жильё: мастерская, лавка, сарай. Ближняя дверь этой постройки, и в неё с улицы.
+	var door: Build.Piece = null
+	for id in G.build.structure.near(end + Vector3(0, 0.9, 0), 5.0):
+		var p: Build.Piece = G.build.parts.get(id)
+		if p and p.item == "door" and p.v == null and absf(p.xf.origin.y - end.y - 0.9) < 1.2 and (door == null or G.flat(p.xf.origin - end).length() < G.flat(door.xf.origin - end).length()):
+			door = p
+	if door == null:
+		return []
+	var o := door.xf.origin - Vector3(0, door.size.y * 0.5 - 0.05, 0)
+	var z := (door.xf.basis.z * Vector3(1, 0, 1)).normalized()
+	z *= 1.0 if z.dot(end - o) >= 0.0 else -1.0
+	var out := o - z * 1.3
+	out.y = G.world.top(out.x, out.z) + 0.03
+	if z.dot(q.global_position - o) > 0.0 and roofed(q.global_position):
+		return []  # он уже внутри
+	var to := Brain.to(q, out)
+	if to.length() > 1.1:
+		q.state = "walk"
+		return [to.normalized(), 4.0]
+	trip = Trip.walk(PackedVector3Array([out, o + z * 0.9, end.lerp(o + z * 0.9, 0.35)]))
+	return [Vector3.INF, 0.0]
 
 
 # --- заперто

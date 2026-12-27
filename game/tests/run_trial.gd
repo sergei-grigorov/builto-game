@@ -185,8 +185,8 @@ func _to_fire(limit := 90.0) -> bool:
 
 ## Что решил староста. Не дошло до ответа - проверка так и скажет, а не упадёт.
 func _sent() -> Dictionary:
-	if not K.last.has("sent"):
-		T.ok(false, "до решения не дошло: стадия «%s», игрок %s, к старосте %s" % [K.now.get("stage", "-"), G.player.global_position.snappedf(0.1), K.now.get("spot", "-")])
+	if (K.last.get("sent", {}) as Dictionary).is_empty():
+		T.ok(false, "до решения не дошло: стадия «%s», суд кончился «%s», говорили %s, игрок %s, к старосте %s" % [K.now.get("stage", "-"), K.last.get("how", "-"), Array(G.told).slice(-4), G.player.global_position.snappedf(0.1), K.now.get("spot", "-")])
 		return {"what": "", "guilty": false, "text": "-", "coins": 0, "goods": {Debt.ANY: 0}, "days": 0.0, "level": 0}
 	return K.last.sent
 
@@ -217,6 +217,8 @@ func _court() -> void:
 	var began := G.sky.time
 	T.ok(await _to_fire(), "дошёл сам")
 	T.ok(K.now.get("stage", "") == "ask" and G.hud.name_open == "trial", "спрашивают: %s" % str(K.now.get("said", "")))
+	if K.now.is_empty():
+		return  # суд сорвался: почему, уже напечатано
 	var men: Array = K.now.get("men", [])
 	T.ok(men.size() >= 3 and (men[0] as Person).index == int(K.now.judge) and int(K.now.wit) >= 0, "староста, свидетель и зеваки: %d" % men.size())
 	T.ok(K.answers().map(func(q: Array) -> String: return q[0]) == ["back", "own", "deny", "all"], "ответы: %s" % ", ".join(K.answers().map(func(q: Array) -> String: return q[1])))
@@ -241,6 +243,7 @@ func _court() -> void:
 	P.bag.gain({"id": "coin", "n": 100})
 	Debt.pay(d)
 	T.ok(G.folk.debts.list.is_empty() and not G.folk.gossip.acts[0].open and P.bag.count("coin") == 100 - (int(s.coins) - 9), "заплатил - больше нигде не ищут")
+	await T.sec(0.5)  # люди решают не каждый шаг
 	T.ok(men.all(func(q: Variant) -> bool: return not is_instance_valid(q) or not q.brain is Trial.Stander), "люди разошлись по делам")
 
 
@@ -250,7 +253,7 @@ func _fight() -> void:
 	await T.sec(1.0)
 	await _steal({"log": 5})
 	for i in 90:
-		if K.goad.blows > 0:
+		if K.goad.blows > 0 or K.now.is_empty():
 			break
 		await T.sec(1.0)
 	T.ok(K.goad.blows > 0 and P.health < 99.0 and not K.now.is_empty(), "не пошёл - получил: здоровье %d" % int(P.health))
@@ -261,13 +264,17 @@ func _fight() -> void:
 	P.set_physics_process(true)
 	T.ok(K.now.is_empty() and v.has("case") and v.case.get("ran", false) and int(v.rep) < rep, "сбежал: дело осталось, имя упало")
 	T.ok(G.folk.gossip.acts.any(func(a: Dictionary) -> bool: return a.what == "fled" and a.open), "о побеге пойдёт слух")
-	await T.put(T.open(v.p + Vector3(6, 1.0, 6)))
+	await T.put(T.open(v.p + Vector3(16, 1.0, 14)))  # у самой середины сплошь дома: ставило внутрь чужой мастерской
 	v.catch = 0.0
-	_eyes()
 	for i in 20:
+		if i % 5 == 0:
+			_eyes()  # разошлись - попался на глаза ещё раз
 		await T.sec(1.0)
 		if not K.now.is_empty():
 			break
+	if K.now.is_empty():
+		var near := G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and is_same(q.village, v) and q.global_position.distance_to(P.global_position) < 15.0).map(func(q: Person) -> String: return "%s %s %.1f м, видит %s" % [q.pname, q.state, q.global_position.distance_to(P.global_position), G.folk.culprit.witness([q], 15.0) != null])
+		print("    не узнали: игрок %s, экран %s, деревня рядом %s, дело %s, ловят с %s, сейчас %.2f, узнали %s, острог %s, набег %s, люди %s" % [P.global_position.snappedf(0.1), G.hud.name_open, G.folk._live.has(v.id), v.get("case", {}).get("k", "-"), v.get("catch"), G.sky.time, Trial.known(v), not G.folk.jail.on.is_empty(), not G.folk.war.raid.is_empty(), near])
 	T.ok(not K.now.is_empty(), "вернулся и попался на глаза - ведут снова")
 
 

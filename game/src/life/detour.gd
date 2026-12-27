@@ -1,6 +1,6 @@
 class_name Detour
 ## Что ещё нельзя пройти насквозь, кроме домов: заложенное судно, шалаши и палатки, козлы, изгороди и постройки игрока, лодки и
-## плоты на берегу, штабеля у воды, огонь. Людям это даёт следы для Route - обходят заранее и с ближней стороны.
+## плоты на берегу, штабеля у воды, огонь, ямы (Pits). Людям это даёт следы для Route - обходят заранее и с ближней стороны.
 ##
 ## След: [обратное место, полуширина, полуглубина, место, дверь (нет), род, высота земли]. Род: ship, hut или пусто.
 ## Следы построек считаются по участкам 16 м и живут, пока участок не тронут: на ходу здесь только выборка.
@@ -60,6 +60,7 @@ static func near(at: Vector3, to: Vector3) -> Array:
 		if f.host == null and not f.boxed() and G.flat(f.global_position).distance_squared_to(mid) < FAR * FAR:
 			_sift(out, [_slab(Transform3D(Basis.IDENTITY, f.global_position), 0.42, 0.42, "")], mid, end, at.y)
 	_sift(out, heaps(), mid, end, at.y)
+	_sift(out, Pits.near(at, to), mid, end, at.y)
 	if out.size() > MOST:
 		out.sort_custom(func(a: Array, b: Array) -> bool: return Route.gap(a, at) < Route.gap(b, at))
 		out.resize(MOST)
@@ -109,7 +110,11 @@ static func folk(v: Dictionary, known: Array, at: Vector3, to: Vector3) -> Array
 						_sift(out, m[1], mid, end, at.y)
 	# Стройка целиком - один след. Но кто внутри неё или идёт внутрь, тому нужны сами стенки.
 	known = known.filter(func(h: Array) -> bool: return Route.gap(h, at) >= -0.02 and Route.gap(h, to) >= -0.02)
-	return out.filter(func(r: Array) -> bool: return not known.any(func(h: Array) -> bool: return Route.gap(h, (r[3] as Transform3D).origin) < 0.25))
+	# Лишняя - только стенка, что вся внутри чужого следа. Торчит наружу хоть один торец - в него упрутся.
+	return out.filter(func(r: Array) -> bool:
+		var f: Transform3D = r[3]
+		var e := Vector3(r[1], 0, 0) if float(r[1]) > float(r[2]) else Vector3(0, 0, r[2])
+		return not known.any(func(h: Array) -> bool: return Route.gap(h, f.origin) < 0.25 and Route.gap(h, f * e) < 0.25 and Route.gap(h, f * -e) < 0.25))
 
 
 const SLICE := 450  # мкс на кадр
@@ -118,6 +123,7 @@ const SLICE := 450  # мкс на кадр
 ## Раз в кадр: следы участков, которых ждут люди, те, что у ног, вперёд. В квартале высоких домов на участке тысячи деталей,
 ## поэтому отбираем их понемногу, а в стенки собирает рабочий поток.
 static func tick() -> void:
+	Pits.tick()
 	var t0 := Time.get_ticks_usec()
 	while not _want.is_empty() and Time.get_ticks_usec() - t0 < SLICE:
 		var key: Vector4i = (_hot if not _hot.is_empty() else _want).keys()[0]

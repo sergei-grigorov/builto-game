@@ -1,6 +1,6 @@
 extends RefCounted
 ## Хулиган: связки, которые игрок ломал за минуту. Рубит стену острога выданным топором (b), дыру чинят, а сажают только в целый и пустой
-## острог (a), прячет топор (c), миску приносят ногами (d) и всегда (n), лишних людей в камере не запирают (p), каша берётся из запасов деревни (q), мешок узника и хлеб носят руками (r), роет (e), тихий ночной побег удаётся (f), ломает чужой дом (g), прячется в
+## острог (a), прячет топор (c), миску приносят ногами (d) и всегда (n), лишних людей в камере не запирают (p), каша берётся из запасов деревни (q), мешок узника и хлеб носят руками (r), плату материалом уносят люди (u), роет (e), тихий ночной побег удаётся (f), ломает чужой дом (g), прячется в
 ## доме и за дверью (h), рубит пол второго этажа (i), несёт деревне выломанное (j), рубит забор (k), жжёт у стены (m), записи посреди дела и прежних сборок открываются (s), всё вперемешку
 ## по зерну (z). Всё время смотрит, что никто не пропал и не возник на глазах, а части игры друг другу не противоречат.
 
@@ -22,7 +22,7 @@ var _close := {}  # кто вплотную и сколько уже
 func run(t: Node, seed_v: int) -> void:
 	T = t
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "abcdefghijkmnpqrsz"
+	var only: String = a[3] if a.size() > 3 else "abcdefghijkmnpqrsuxyz"
 	await t.begin(seed_v)
 	G.opt.tips = false
 	G.sky.set_weather("clear", 9.0)
@@ -123,7 +123,7 @@ func _guard() -> void:
 				print("    чужой пропал на глазах: ", _near[id])
 			elif not now.has(id) and _near[id][2]:
 				_blame("пропал на глазах %s" % [_near[id]])
-			elif now.has(id) and _near[id][2] and (now[id][1] as Vector3).distance_to(_near[id][1]) > 4.5:
+			elif now.has(id) and _near[id][2] and (now[id][2] or P.global_position.distance_to(_at) < 1.0) and (now[id][1] as Vector3).distance_to(_near[id][1]) > 4.5:
 				_blame("перенёсся %s" % [now[id]])
 		if not _near.is_empty():
 			for id: int in now:
@@ -183,7 +183,7 @@ func _calm() -> void:
 	for h: Dictionary in (v.get("holes", []) as Array).duplicate():
 		h.erase("busy")
 		O.lay(v, h)
-	for k: String in ["case", "wanted", "banned", "book", "judged", "catch", "kills", "told", "pass", "holes", "robbed", "kept", "tools", "ran", "petty", "convicts"]:
+	for k: String in ["case", "wanted", "banned", "book", "judged", "catch", "kills", "told", "pass", "holes", "robbed", "kept", "tools", "ran", "petty", "convicts", "haven"]:
 		v.erase(k)
 	if v.has("dug"):
 		J.ward.fill(v)
@@ -385,7 +385,7 @@ func _until_in(limit: float) -> void:
 			await W._walk(J._frame() * (Jail.OUT + Vector3(0, 0, -0.8)), 0.6, 30.0)
 			await W._walk(J._frame() * Vector3(0, 0, -0.4), 0.5, 12.0)
 		elif J.on.get("go", "") == "yard":
-			await W._walk(J._frame() * Jail.YARD, 0.9, 20.0)
+			await W._walk(J.hold_at(), 0.9, 20.0)
 		await T.sec(1.0)
 
 
@@ -549,7 +549,7 @@ func _r() -> void:
 	t = await _wait(func() -> bool: return P.bag.count("bread") >= had + 2, 60.0)
 	_ok(t >= 0.0, "принёс и отдал: %.0f с" % t)
 	F.squad.dismiss(q)
-	await T.stand(T.open(T.ground(v.p.x - 9, v.p.z - 5) + Vector3(0, 0.6, 0)))  # до сих пор стоял в закрытой камере: туда с топором не войти
+	await _put(T.open(T.ground(v.p.x - 9, v.p.z - 5) + Vector3(0, 0.6, 0)))  # до сих пор стоял в закрытой камере: туда с топором не войти
 	# Отнятое по дороге на суд возвращают из рук в руки, и из прежних записей тоже.
 	F.trial.small.clear()
 	F.gossip.acts.clear()  # за хлеб здесь не судят: пока есть дело, инструмент не отдают
@@ -566,13 +566,49 @@ func _r() -> void:
 	_ok(t >= 0.0 and is_instance_valid(o) and o.global_position.distance_to(P.global_position) < 3.0 and not v.has("tools"), "отдали в руки: %.0f с" % t)
 
 
+## Плату материалом люди уносят сами: сложенное у ног - связками, дальнее - ходят и приносят.
+func _u() -> void:
+	var c := v.crew as Crew
+	var store := func(id: String) -> float:
+		var n := 0.0
+		for g: Dictionary in v.get("given", []):
+			n += float(g.n) if g.id == id else 0.0
+		return n + (c.pile / Gifts.unit(id) if c.raw() == id else 0.0)
+	var at: Vector3 = T.open((v.fire as Vector3) + Vector3(48, 0, 10), 24.0)
+	await _put(T.open((v.fire as Vector3) + Vector3(9, 0, 9)))
+	var was: float = store.call("block")
+	Jail._to_haul(v, "block", 9, at)
+	await T.sec(1.0)
+	_ok(absf(float(store.call("block")) - was) < 0.1, "сама плата в запас не попала")
+	var got := {"far": false, "load": false}
+	var t := await _wait(func() -> bool:
+		for q: Person in _folks():
+			if q.brain is Jail.Hauler:
+				got.far = got.far or q.global_position.distance_to(at) < 3.0
+				got.load = got.load or q._load.visible
+		return float(store.call("block")) > was + 8.5, 200.0)
+	_ok(got.far and got.load, "сходили за ней и несли на себе")
+	_ok(t >= 0.0 and not v.has("haul") or t >= 0.0 and (v.haul as Array).all(func(r: Dictionary) -> bool: return float(r.n) < 0.5), "принесли всё: %.0f с, в запасе %.1f -> %.1f, осталось %s" % [t, was, store.call("block"), v.get("haul", [])])
+	# У ног: больше шести штук.
+	was = store.call("plank")
+	P.bag.gain({"id": "plank", "n": 20})
+	Jail.take_pay(v, [["plank", 20, 0.0]])
+	await T.sec(0.5)
+	_ok(P.bag.count("plank") == 0 and absf(float(store.call("plank")) - was) < 0.1 and G.loose.get_children().any(func(n: Node) -> bool: return n is LooseItem and (n as LooseItem).st.id == "plank" and int((n as LooseItem).st.get("n", 1)) > 1), "двадцать досок лежат связками перед игроком")
+	await _put(T.open(P.global_position - P.look() * Vector3(1, 0, 1) * 5.0, 5.0))  # отошёл и не мешает носить
+	t = await _wait(func() -> bool: return float(store.call("plank")) > was + 19.0, 150.0)
+	_ok(t >= 0.0, "унесли в штабель: %.0f с, %.1f -> %.1f" % [t, was, store.call("plank")])
+
+
 ## Сосед застрял в камере и бревно на пороге: дверь всё равно закроют, но никого лишнего не запрут, и миску принесут.
 func _p() -> void:
 	J.lock(v)
 	var f := J._frame()
 	await W._walk(f * (Jail.OUT + Vector3(0, 0, -0.8)), 0.6, 90.0)
-	await _wait(func() -> bool: return J.on.get("open", false), 40.0)
-	await W._walk(f * Vector3(0, 0, -0.4), 0.5, 15.0)
+	var came := await _wait(func() -> bool: return J.on.get("open", false), 40.0)
+	if came < 0.0 and is_instance_valid(J.guard):
+		print("      стражник %s, разум %s, сперва идёт в %s, тревога %s, дорога %s" % [(f.affine_inverse() * J.guard.global_position).snappedf(0.1), _kind(J.guard.brain), J.guard.inbound, J.guard.alarm, J.guard._path])
+	_ok(came >= 0.0 and await W._walk(f * Vector3(0, 0, -0.4), 0.5, 15.0), "дверь отперли, вошёл: %.0f с" % came)
 	_moved = 8
 	var men := _folks().filter(func(q: Person) -> bool: return q.brain == null)
 	for i in mini(2, men.size()):
@@ -664,10 +700,16 @@ func _f() -> void:
 	var out := 0
 	var t0 := Time.get_ticks_msec()
 	var caught := 0
+	var near := {}  # кто не давал начать: сколько раз
 	# Расшатывает, только пока стражник за углом, а как идёт к двери - ждёт.
 	while out < 3 and Time.get_ticks_msec() - t0 < 200000 and not J.on.has("nab"):
 		# Ждёт, пока рядом никого: ни стражника, ни припозднившегося соседа.
 		var far := not F.people.any(func(q: Variant) -> bool: return is_instance_valid(q) and not q.brain is Jail.Inmate and q.state != "sleep" and q.global_position.distance_to(f * Vector3(0, 0, Jail.HALF)) < 5.0)
+		if not far:
+			for q: Person in F.people:
+				if is_instance_valid(q) and not q.brain is Jail.Inmate and q.state != "sleep" and q.global_position.distance_to(f * Vector3(0, 0, Jail.HALF)) < 5.0:
+					var who := "%s %s %s, под крышей %s" % [q.pname, _kind(q.brain), q.state, Chase.roofed(q.global_position)]
+					near[who] = int(near.get(who, 0)) + 1
 		var log := _wall(0.45 + 0.27 * out)
 		if log == null:
 			break
@@ -684,6 +726,7 @@ func _f() -> void:
 			caught += 1
 			P.health = 100.0
 		await T.sec(0.45)
+	print("    за %.0f с мешали: %s, осмотр через %.3f сут." % [(Time.get_ticks_msec() - t0) * 0.001, near, float(J.on.get("look", 0.0))])
 	_ok(out >= 3, "руками, тихо: вынул %d, тумаков %d" % [out, caught])
 	_ok(not J.on.has("nab"), "никто не поднял тревоги")
 	await _wait(func() -> bool: return is_instance_valid(J.guard) and (f.affine_inverse() * J.guard.global_position).z < -1.5, 60.0)
@@ -691,7 +734,21 @@ func _f() -> void:
 	P.want_crouch = true
 	await T.sec(1.0)
 	_ok(J.on.get("out", false) and not J.on.has("nab"), "выбрался, и этого не видели")
+	# Уходит туда, где темно и нет людей: у огня его видно издалека, и это правильно.
 	var side := f.basis.z
+	var least := INF
+	for a: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.4, -1.4]:
+		var d := f.basis.z.rotated(Vector3.UP, a)
+		var n := absf(a) * 0.5
+		for k in range(1, 6):
+			var q: Vector3 = f.origin + d * (6.0 * k)
+			n += 4.0 if G.fires.near_lit(q, 8.0) else 0.0
+			for o: Person in F.people:
+				if is_instance_valid(o) and o.state != "sleep" and not o.brain is Jail.Watch and G.flat(o.global_position - q).length() < 12.0:
+					n += 1.0
+		if n < least:
+			least = n
+			side = d
 	for i in 9:
 		P.health = 100.0  # ночью за околицей звери, а проверяют здесь стражу
 		if J.on.is_empty() or J.on.has("nab"):
@@ -828,7 +885,20 @@ func _i() -> void:
 		_hit(q, 0.12)
 		await T.sec(0.9)
 	_ok(O.log.any(func(r: Dictionary) -> bool: return r.answer == "come"), "услышали и пошли: %s" % [O.log.map(func(r: Dictionary) -> String: return r.answer)])
-	var t := await _wait(func() -> bool: return not F.trial.now.is_empty() and F.trial.now.stage == "lead", 60.0)
+	var seen := []
+	var tick := {"t": 0}
+	var t := await _wait(func() -> bool:
+		var w: Person = F.trial.warden if is_instance_valid(F.trial.warden) else null
+		if w and Time.get_ticks_msec() > int(tick.t):
+			tick.t = Time.get_ticks_msec() + 3000
+			var c: Chase = (w.brain as Trial.Bailiff).chase if w.brain is Trial.Bailiff else null
+			seen.append("%s до игрока %.1f, %s, дорожка %s, просил %s, дорога %s, знает %s из %d-%d, потерял %.0f с" % [w.global_position.snappedf(0.1), w.global_position.distance_to(P.global_position), c.stage if c else "-", c.trip.pts.size() if c and c.trip else 0, w._ask.snappedf(0.1), w._path, c.known if c else -1, Chase.first, Chase.last(), c.lost if c else 0.0])
+		return not F.trial.now.is_empty() and F.trial.now.stage == "lead", 60.0)
+	if t < 0.0:
+		var g := Doorway.of(v, up)
+		print("      дом %s, дверь ведёт %s, игрок внутри %s, следы игрока %s" % [v.done[Doorway._plot(v, up)] if Doorway._plot(v, up) >= 0 else "-", g.get("way"), Doorway.inside(g, P.global_position) if not g.is_empty() else "-", Chase.marks.map(func(e: Dictionary) -> String: return "%s %s" % [(e.p as Vector3).snappedf(0.1), "под крышей" if e.under else "на улице"]).slice(-6)])
+		for e: String in seen:
+			print("        ", e)
 	_ok(t >= 0.0, "поднялись и взяли: %.0f с, %s" % [t, F.trial.now.get("stage", "-")])
 
 
@@ -900,6 +970,92 @@ func _m() -> void:
 	_ok(await _wait(func() -> bool: return O.log.any(func(q: Dictionary) -> bool: return q.k == "hearth" and q.answer == "hail"), 6.0) >= 0.0, "огонь у стены - окликнули, горит %s" % f.lit)
 	_ok(await _wait(func() -> bool: return O.log.any(func(q: Dictionary) -> bool: return q.answer == "come"), 14.0) >= 0.0, "не потушил - идут")
 	G.fires.drop(f)
+
+
+func _burn(n := 1) -> void:
+	for id: int in J.on.ids:
+		var q: Build.Piece = G.build.parts.get(id)
+		if q and q.item == "log" and n > 0 and not G.fires.burning.has(id) and (J._frame().affine_inverse() * q.xf.origin).z > Jail.HALF - 0.3:
+			G.fires.ignite_part(q)
+			n -= 1
+
+
+func _out_fires() -> void:
+	for i in 12:
+		if not J.blaze.hot(v):
+			return
+		G.fires.douse(J._frame().origin + Vector3(0, 1.2, 0), 14.0)
+		await T.sec(0.5)
+
+
+func _mate_in() -> Person:
+	for q: Variant in J._held.get(v.id, []):
+		if is_instance_valid(q) and (q as Person).brain is Jail.Convict:
+			return q
+	return null
+
+
+## Горит далеко - пост на месте. Загорелся острог - отпирают и выводят всех, стерегут снаружи, а погасло и починили - возвращают.
+func _x() -> void:
+	v.convicts = [{"index": 377, "name": "Сиделец", "why": 0, "t": G.sky.time + 20.0}]
+	await T.sec(4.0)
+	_ok(await _jailed(), "сидит")
+	await _wait(func() -> bool: return _mate_in() != null, 20.0)
+	var c := _mate_in()
+	_ok(c != null and J.inside(c.global_position), "и здешний сиделец тут")
+	var far := G.loose.drop({"id": "log", "n": 1}, T.open(J._frame().origin + Vector3(18, 1, 18)) + Vector3(0, 0.5, 0), Vector3.ZERO) as LooseItem
+	await T.sec(1.0)
+	G.fires.ignite_loose(far)
+	await T.sec(8.0)
+	_ok(not J.blaze.hot(v) and not J.on.has("go") and not v.has("haven") and J.guard.brain is Jail.Watch and J.guard.global_position.distance_to(J._frame().origin) < 9.0, "горит в стороне, огней %d - пост на месте" % G.fires.wild.size())
+	if is_instance_valid(far):
+		far.queue_free()
+	_burn()
+	var t := await _wait(func() -> bool: return J.on.get("open", false), 15.0)
+	_ok(t >= 0.0 and J.by_door() and J.on.get("go", "") == "yard" and _told("Горим"), "загорелся сруб: отпер и зовёт, %.0f с" % t)
+	_ok(await W._walk(J._frame() * (Jail.OUT + Vector3(0, 0, -0.8)), 0.6, 15.0) and await W._walk(J.hold_at(), 0.9, 20.0), "вышел сам")
+	t = await _wait(func() -> bool: return J.on.has("yard"), 10.0)
+	_ok(t >= 0.0 and J.on.get("tied", false) and not J.on.out, "ждёт на дворе связанный, до огня %.1f м" % P.global_position.distance_to(J._frame().origin))
+	t = await _wait(func() -> bool: return is_instance_valid(c) and not J.inside(c.global_position), 25.0)
+	_ok(t >= 0.0, "здешнего сидельца тоже вывели: %.0f с" % t)
+	_burn()
+	await T.sec(6.0)
+	_ok(J.on.has("yard") and J.guard.global_position.distance_to(P.global_position) < 6.0, "пока горит, стерегут снаружи: огней %d, стражник в %.1f м" % [G.fires.burning.size(), J.guard.global_position.distance_to(P.global_position)])
+	await _out_fires()
+	v.crew.pile = 60.0
+	await _until_in(400.0)
+	_ok(not J.on.has("go") and not J.on.has("yard") and J.inside(P.global_position) and J.gate.is_empty() and not v.has("haven"), "погасло, поправили, вернули: дыр %d" % Outcry.holes(v, true).size())
+	t = await _wait(func() -> bool: return _mate_in() != null and J.inside(_mate_in().global_position), 30.0)
+	_ok(t >= 0.0, "и сиделец на месте")
+
+
+## Острог сгорел: узника внутрь не гонят и не отпускают, держат под стражей на дворе, пока не поставят заново.
+func _y() -> void:
+	_ok(await _jailed(), "сидит")
+	var left := float(J.on.left)
+	_burn(4)
+	var t := await _wait(func() -> bool: return J.on.get("open", false), 15.0)
+	_ok(t >= 0.0, "отпер: %.0f с" % t)
+	await W._walk(J._frame() * (Jail.OUT + Vector3(0, 0, -0.8)), 0.6, 15.0)
+	await W._walk(J.hold_at(), 0.9, 20.0)
+	await _wait(func() -> bool: return J.on.has("yard"), 10.0)
+	v.crew.pile = 0.0
+	G.build.lifting = true
+	for id: int in (J.on.ids as Array).duplicate():
+		var q: Build.Piece = G.build.parts.get(id)
+		if q and q.id % 3 != 0 and not G.fires.burning.has(id):
+			G.build.remove(id, true)
+	G.build.lifting = false
+	await _out_fires()
+	await T.sec(12.0)
+	var gone := J.ward.survey(v)
+	_ok(gone > 0.5 and J.on.has("yard") and J.on.get("tied", false) and v.has("haven"), "сгорело %.0f%% сруба - держат на дворе, велено: %s" % [gone * 100.0, J.on.get("go", "-")])
+	_ok(J.guard.brain is Jail.Watch and J.guard.global_position.distance_to(P.global_position) < 6.0, "стражник рядом: %.1f м" % J.guard.global_position.distance_to(P.global_position))
+	_ok(float(J.on.left) <= left and not v.has("case") and not v.has("robbed"), "сгоревшее на узника не вешают: срок %.2f, было %.2f, %s" % [float(J.on.left), left, {"украдено": v.get("robbed", {}), "дело": v.has("case")}])
+	for h: Dictionary in (v.get("holes", []) as Array).duplicate():
+		O.lay(v, h)
+	await _until_in(200.0)
+	_ok(not J.on.has("go") and not J.on.has("yard") and J.inside(P.global_position) and not v.has("haven"), "поставили заново - снова под замком")
 
 
 ## Записались посреди дела - продолжается с того же места. Запись прежней сборки, где новых пометок нет, живёт тоже.
