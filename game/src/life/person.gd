@@ -710,7 +710,7 @@ func _physics_process(dt: float) -> void:
 	Creature.slide(self, _span)
 	var gone := was.distance_to(global_position) + ran
 	if is_on_floor() and not is_on_wall() and sp > 0.0:
-		_coast = Creature.coast(global_position - was, _span)
+		_coast = Creature.coast(self, global_position - was, _span)
 	_face()
 	if velocity.y < -2.5 and not is_on_floor():
 		var y := G.world.surface(global_position.x, global_position.z, global_position.y + 1.2)

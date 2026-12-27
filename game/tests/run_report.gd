@@ -219,6 +219,7 @@ func _cabin() -> void:
 		if not Knock.door_to(v, b.post.at).is_empty():
 			continue
 		b.post.at = c.out
+	T.ok(Report.cry("foe") != Report.cry("leak"), "срочное кричат своей фразой: %s" % Report.cry("foe"))
 	for bar: bool in [false, true]:
 		R.now = {}
 		R._out.clear()

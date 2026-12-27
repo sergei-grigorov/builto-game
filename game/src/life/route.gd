@@ -350,8 +350,8 @@ static func _between(a: Vector3, b: Vector3, all: Array) -> PackedVector3Array:
 
 
 ## Мешает ли дом идти от p к q. Кто стоит вплотную к стене, тому запас меньше: иначе от неё не отойти и к ней не подойти.
-static func _hits(r: Array, p: Vector3, q: Vector3) -> bool:
-	return crosses(r, p, q, clampf(minf(_side(r, p), _side(r, q)) - 0.03, 0.0, WIDE))
+static func _hits(r: Array, p: Vector3, q: Vector3, wide := WIDE) -> bool:
+	return crosses(r, p, q, clampf(minf(_side(r, p), _side(r, q)) - 0.03, 0.0, wide))
 
 
 ## Запас по прямым сторонам: раздутый след - прямоугольник, и у угла круглое расстояние соврало бы.
@@ -360,18 +360,31 @@ static func _side(r: Array, p: Vector3) -> float:
 	return maxf(absf(q.x) - float(r[1]), absf(q.z) - float(r[2]))
 
 
-## Кратчайший путь по углам домов on. Не нашёлся - напрямик.
+## Кратчайший путь по углам домов on. Углы заняты соседями - пробуют подальше от стен, потом в узкий проход. Не нашёлся - напрямик.
 static func _shortest(a: Vector3, b: Vector3, on: Dictionary, near: Array) -> PackedVector3Array:
+	for e: Array in [[WIDE, 0.0], [WIDE, 0.8], [0.30, 0.0]]:
+		var out := _by_corners(a, b, on, near, e[0], e[1])
+		if not out.is_empty():
+			return out
+	return PackedVector3Array([b])
+
+
+## wide - запас до стены, more - на сколько ещё дальше второй ряд углов. Пусто - дороги нет.
+static func _by_corners(a: Vector3, b: Vector3, on: Dictionary, near: Array, wide: float, more: float) -> PackedVector3Array:
 	var at: Array[Vector3] = [a, b]
+	var rows: Array[float] = [wide + 0.14]
+	if more > 0.0:
+		rows.append(wide + 0.14 + more)
 	for i: int in on:
 		var r: Array = near[i]
-		for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-			var p: Vector3 = (r[3] as Transform3D) * Vector3(s.x * (float(r[1]) + WIDE + 0.14), 0, s.y * (float(r[2]) + WIDE + 0.14))
-			if near.any(func(o: Array) -> bool: return gap(o, p) < 0.24):
-				continue  # угол упирается в соседа
-			p.y = G.world.top(p.x, p.z)
-			if G.world.water_level(p.x, p.z) < p.y + 0.5:
-				at.append(p)
+		for m in rows:
+			for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				var p: Vector3 = (r[3] as Transform3D) * Vector3(s.x * (float(r[1]) + m), 0, s.y * (float(r[2]) + m))
+				if near.any(func(o: Array) -> bool: return gap(o, p) < minf(0.24, wide - 0.06)):
+					continue  # угол упирается в соседа
+				p.y = G.world.top(p.x, p.z)
+				if G.world.water_level(p.x, p.z) < p.y + 0.5:
+					at.append(p)
 	var far: Array[float] = []
 	far.resize(at.size())
 	far.fill(1e9)
@@ -388,7 +401,7 @@ static func _shortest(a: Vector3, b: Vector3, on: Dictionary, near: Array) -> Pa
 				least = far[i] + G.flat(b - at[i]).length()
 				c = i
 		if c < 0:
-			return PackedVector3Array([b])
+			return PackedVector3Array()
 		if c == 1:
 			break
 		shut[c] = true
@@ -396,7 +409,7 @@ static func _shortest(a: Vector3, b: Vector3, on: Dictionary, near: Array) -> Pa
 			if shut.has(i) or i == c:
 				continue
 			var d := far[c] + G.flat(at[i] - at[c]).length()
-			if d < far[i] and not on.keys().any(func(k: int) -> bool: return _hits(near[k], at[c], at[i])):
+			if d < far[i] and not on.keys().any(func(k: int) -> bool: return _hits(near[k], at[c], at[i], wide)):
 				far[i] = d
 				from[i] = c
 	var out := PackedVector3Array()

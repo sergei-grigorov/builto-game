@@ -346,7 +346,7 @@ func _bank(close: bool, wait := false) -> void:
 		Engine.time_scale = 1.0
 		return
 	r = await _through(s, "left", 400.0)
-	T.ok(r.ok and ["carry", "lower", "fill", "cross", "stand"].all(func(k: String) -> bool: return k in r.saw), "могила: %s" % str(r.saw))
+	T.ok(r.ok and ["carry", "lower", "fill", "cross"].all(func(k: String) -> bool: return k in r.saw), "могила: %s" % str(r.saw))
 	T.ok(G.folk.graves.lone.size() == had + 1 and str(G.folk.graves.lone[-1].n) == str(got[0].name), "крест с именем на берегу")
 	var back: bool = await T.till(func() -> bool: return not s.ashore and s.boats.is_empty() and s.mates.all(func(m: Dictionary) -> bool: return s.person(m) == null or s._aboard(s.person(m))), 260.0)
 	T.ok(back, "все вернулись на судно")

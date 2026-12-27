@@ -271,11 +271,12 @@ static func slide(n: CharacterBody3D, dt: float) -> void:
 	n.velocity /= k
 
 
-## Ход, которым едут до следующего решения. Со ступени и кочки поднимает рывком - по инерции вверх круче склона не едут.
-static func coast(moved: Vector3, dt: float) -> Vector3:
+## Ход, которым едут до следующего решения. Вверх и вниз - только по склону под ногами: в самом ходе есть ещё и прижим к полу, и
+## рывок на кочку, продолжать их нельзя - человека трясло бы.
+static func coast(n: CharacterBody3D, moved: Vector3, dt: float) -> Vector3:
 	var v := moved / dt
-	var h := G.flat(v).length()
-	return Vector3(v.x, clampf(v.y, -h, h), v.z)
+	var up := n.get_floor_normal()
+	return Vector3(v.x, -(up.x * v.x + up.z * v.z) / up.y if up.y > 0.5 else 0.0, v.z)
 
 
 ## Стоит на месте и ничего не происходит: проверять опору каждый шаг незачем, хватит нескольких раз в секунду. left - сколько до проверки.
@@ -560,7 +561,7 @@ func _step(dir: Vector3, sp: float, dt: float) -> void:
 	slide(self, _span)
 	var gone := was.distance_to(global_position) + _ran
 	if is_on_floor() and not is_on_wall() and sp > 0.0:
-		_coast = coast(global_position - was, _span)
+		_coast = coast(self, global_position - was, _span)
 	_face()
 	if is_on_wall() and sp > 0.0 and gone < sp * dt * 0.5 and (is_on_floor() or _afloat):  # задел боком, но идёт - прыгать незачем
 		# Перескочить порог или выбраться на берег, а камень под водой проплыть поверху.
