@@ -650,9 +650,14 @@ func _grow(v: Dictionary) -> void:
 					f.ignite()
 	if G.rng.randf() < 0.25:
 		_hearths(v)
-	if G.rng.randf() < 0.05:
+	var roofs := dwellings(v).size()
+	if G.rng.randf() < 0.05 or int(_roofs.get(v.id, roofs)) != roofs:
 		_people(v)
 		Ages.adopt(v)
+	_roofs[v.id] = roofs
+
+
+var _roofs := {}  # место -> сколько в нём было жилья: прибавилось или убыло - пора глянуть, кто где живёт
 
 
 ## Сказать игроку, что строят.
@@ -2233,6 +2238,7 @@ func _people(v: Dictionary, most := 99) -> bool:
 	var homes_at := elder.vacant(v, dwellings(v))
 	if homes_at.is_empty() and (v.get("lost", {}) as Dictionary).has(CAMP):
 		homes_at.append(G.vec(v.lost[CAMP].at))
+	_resettle(v, here.values(), homes_at)
 	var cap: int = [5, 8, 14][clampi(G.opt.get("quality", 1), 0, 2)]
 	var away: Array = lumber.away(v) if v.has("cut") else []
 	var list := Kin.of(v).duplicate()
@@ -2286,6 +2292,26 @@ func _people(v: Dictionary, most := 99) -> bool:
 		_step_out(q, v.fire + Vector3(cos(i * 2.1), 0, sin(i * 2.1)) * 3.0)
 		people.append(q)
 	return false
+
+
+## Чьего дома больше нет - сняли, перенесли или дали место у огня, пока крыши не было, - тот живёт отныне там, где свободнее, а не
+## ложится на голую землю. Идёт туда сам, как стемнеет.
+func _resettle(v: Dictionary, here: Array, homes_at: Array) -> void:
+	if homes_at.is_empty():
+		return
+	var all := dwellings(v) + homes_at
+	var load := homes_at.map(func(_h: Vector3) -> int: return 0)
+	var out: Array[Person] = []
+	for q: Person in here:
+		if all.any(func(h: Vector3) -> bool: return G.flat(h).distance_to(G.flat(q.home)) < 1.5):
+			for i in homes_at.size():
+				load[i] += int((homes_at[i] as Vector3).distance_to(q.home) < 1.5)
+		elif not q.guest and q.brain == null and q.state != "sleep":
+			out.append(q)
+	for q in out:
+		var i := load.find(load.min())
+		load[i] += 1
+		q.home = (homes_at[i] as Vector3) + Vector3(0, 0.4, 0)
 
 
 ## Житель у костра. Если это место на виду, он выходит из своего дома, а нет - из-за стены или из-за околицы.
