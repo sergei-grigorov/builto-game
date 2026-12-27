@@ -168,10 +168,14 @@ func walk(t: Node, p: Vector3) -> bool:
 	return await go(t, kx(p))
 
 
-## Идти к точке мира ногами: true - дошёл и стоит на той же высоте.
-func go(t: Node, to: Vector3, limit := 6.0, tilt := 0.0) -> bool:
-	var from := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - from < limit * 1000.0:
+## Идти к точке мира ногами: true - дошёл и стоит на той же высоте. Судно на воде ходит, и место на нём - вместе с ним. Время
+## считают шагами игры: на занятой машине за те же секунды их проходит меньше.
+func go(t: Node, there: Vector3, limit := 6.0, tilt := 0.0) -> bool:
+	var spot := v.global_transform.affine_inverse() * there
+	var to := there
+	var from := Engine.get_physics_frames()
+	while Engine.get_physics_frames() - from < limit * Engine.physics_ticks_per_second:
+		to = v.global_transform * spot
 		var d := to - P.global_position
 		if Vector2(d.x, d.z).length() < 0.22 and absf(d.y) < 0.5:
 			break
@@ -184,7 +188,7 @@ func go(t: Node, to: Vector3, limit := 6.0, tilt := 0.0) -> bool:
 		await t.get_tree().physics_frame
 	P.stick = Vector2.ZERO
 	await t.sec(0.25)
-	var e := to - P.global_position
+	var e := v.global_transform * spot - P.global_position
 	return Vector2(e.x, e.z).length() < 0.5 and absf(e.y) < 0.45
 
 

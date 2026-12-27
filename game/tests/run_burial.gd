@@ -70,6 +70,7 @@ func _through(s: Squad, stop: String, sec: float) -> Dictionary:
 	var ref: WeakRef = weakref(r)
 	var last := [Vector3.INF]
 	var t0 := [0.0]
+	var why := [""]
 	out.ok = await T.till(func() -> bool:
 		t0[0] += 1.0
 		G.player.health = 100.0
@@ -79,6 +80,10 @@ func _through(s: Squad, stop: String, sec: float) -> Dictionary:
 		if out.saw.is_empty() or out.saw[-1] != o.stage:
 			out.saw.append(o.stage)
 			print("      ", o.stage, " рук ", o.hands.size(), ", час ", snappedf(G.sky.hour(), 0.1), " ", o.broke)
+		var land: Landfall = (o as Burial.Deck)._land if o is Burial.Deck else null
+		if land and land.why != why[0]:
+			why[0] = land.why
+			print("        берег: ", land.why, ", час ", snappedf(G.sky.hour(), 0.1))
 		var at := o._body.global_position
 		if o._deck and is_instance_valid(o._deck):
 			at = o._deck.global_transform.affine_inverse() * at

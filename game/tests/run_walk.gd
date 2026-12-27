@@ -427,9 +427,13 @@ func _night(t: Node, v: Dictionary, bare: bool) -> void:
 		if not q._roofed(q.home) or G.flat(q.global_position - q.home).length() > 3.6:
 			out.append("%s %s, подстилка %s" % [q.pname, q.home, q._pad != null and q._pad.visible])
 		var chest := q._sk.global_transform * Vector3(0, 0.9, 0)
-		for p: Vector3 in spots:
-			close = minf(close, p.distance_to(chest))
-		spots.append(chest)
+		for p: Array in spots:
+			var gap := (p[0] as Vector3).distance_to(chest)
+			close = minf(close, gap)
+			if gap < 0.55:
+				var o: Person = p[1]
+				print("    вповалку %.2f м: %s дом %s место %d, крыша %s | %s дом %s место %d, крыша %s; чужой дом %s и %s" % [gap, o.pname, o.home, o._slot, o._roofed(o.home), q.pname, q.home, q._slot, q._roofed(q.home), o._own, q._own])
+		spots.append([chest, q])
 	t.ok(face > 0.9, "лежат лицом вверх: %.2f" % face)
 	t.ok(out.is_empty(), "%s: %s" % ["чей дом строят - ночуют у соседей" if bare else "спят дома", out])
 	t.ok(close > 0.55, "друг на друге не лежат: ближе всего %.2f м" % close)

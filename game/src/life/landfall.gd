@@ -18,6 +18,7 @@ var road: Array[Vector3] = []  # по сходням, в осях судна
 var gang: Brow = null
 var why := ""  # чего сейчас ждут: видно в проверках
 var _sent := false
+var _idle := 0  # сколько раз подряд видели, что велели идти, а судно к берегу никто не ведёт
 var _moor := false
 var _walked := 0.0
 var _miles := PackedFloat32Array()
@@ -303,6 +304,14 @@ func _sail() -> String:
 				r.ask = "sea"
 			else:
 				y.sail_to(s, seek.way.at, Lang.t("к берегу"))
+				_idle = 0
+		elif _sent and y.stopped != s:
+			# Дорога оборвалась или вышла мелкой: место у берега ищут заново оттуда, где стоят. Остановил старший - ждут его.
+			_idle += 1
+			if _idle > 20:
+				_idle = 0
+				_sent = false
+				seek = {}
 		return ""
 	if s.go:
 		if not _sent:

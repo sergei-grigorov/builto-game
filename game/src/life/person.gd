@@ -484,6 +484,7 @@ func _physics_process(dt: float) -> void:
 	_coast = Vector3.ZERO
 	_lived = Engine.get_process_frames()
 	lived = dt
+	var on_deck := _placed
 	_placed = false
 	_gait = -1.0
 	_spin = 0.0
@@ -542,6 +543,8 @@ func _physics_process(dt: float) -> void:
 	_bite -= dt
 	_angry = maxf(0.0, _angry - dt)
 	_talk = maxf(0.0, _talk - dt)
+	if _talk <= 0.0:
+		_stand = Vector3.INF
 	_wave = maxf(0.0, _wave - dt)
 	_meet -= dt
 	var dir := Vector3.ZERO
@@ -581,6 +584,10 @@ func _physics_process(dt: float) -> void:
 		dir = p.global_position - global_position
 		_yaw = lerp_angle(_yaw, atan2(-dir.x, -dir.z), dt * 5.0)
 		dir = Vector3.ZERO
+		if _aboard_still(on_deck):
+			_face()
+			_animate(dt, 0.0, d)
+			return
 	elif brain:
 		_angry = 0.0
 		var o := _will(dt)
@@ -1890,6 +1897,25 @@ func _follow(dt: float) -> Vector3:
 	return Vector3.ZERO
 
 
+var _stand := Vector3.INF  # где стоит на палубе, пока слушает, в осях судна
+
+
+## Слушает, стоя на палубе: судно идёт дальше, и он с ним, а не остаётся висеть над водой за кормой.
+func _aboard_still(on_deck: bool) -> bool:
+	var s: Variant = brain.get("ship") if brain else null
+	if not is_instance_valid(s) or not s is Vehicle or (s as Vehicle).lost:
+		return false
+	var v: Vehicle = s
+	if _stand == Vector3.INF:
+		if not on_deck or global_position.distance_to(v.global_position) > v._len * 0.5 + 3.0:
+			return false
+		_stand = v.to_local(global_position)
+	global_position = v.global_transform * _stand
+	velocity = Vector3.ZERO
+	_placed = true
+	return true
+
+
 ## С какой скоростью переставляет ноги тот, чьё место задано: по сходням идёт, на плоту стоит.
 func _riding(sp: float) -> float:
 	return float(_steps[0].get("pace", 0.0)) if not _steps.is_empty() and _steps[0].has("ride") else sp
@@ -2235,14 +2261,24 @@ var _slot := -1  # которое место в доме моё
 var _slot_at := Vector3.INF  # и в каком доме
 
 
+## Один ли это дом: место в нём у хозяина и у гостя записано с разницей в волосок.
+static func _same_home(a: Vector3, b: Vector3) -> bool:
+	return G.flat(a - b).length_squared() < 0.36 and absf(a.y - b.y) < 1.0
+
+
+## Уже лежит ли кто-то там, где собрался лечь.
+func _slept_on(p: Vector3) -> bool:
+	return G.folk.people.any(func(q: Variant) -> bool: return is_instance_valid(q) and q != self and (q as Person)._lying and absf((q as Person).global_position.y - p.y) < 0.6 and G.flat((q as Person).global_position - p).length() < 0.5)
+
+
 ## Которое по счёту место в доме занимает: кровать, лежанка, стул. Занял - держит, пока живёт здесь: придёт ночевать сосед - хозяева
 ## и те, кто уже лёг, не сдвигаются.
 func _before(at: Vector3) -> int:
-	if _slot_at == at and _slot >= 0 and _slot < _beds():
+	if _slot >= 0 and _slot < _beds() and _same_home(_slot_at, at):
 		return _slot
 	var taken := {}
 	for q in G.folk.people:
-		if q != self and is_instance_valid(q) and q.village == village and q.home == at and q._slot_at == at:
+		if q != self and is_instance_valid(q) and q.village == village and _same_home(q.home, at) and _same_home(q._slot_at, at):
 			taken[q._slot] = true
 	_slot = 0
 	while taken.has(_slot):
@@ -2354,6 +2390,10 @@ func _lie_down() -> void:
 	collision_layer = 0
 	velocity = Vector3.ZERO
 	var t := _bunk()
+	if lodging == null and brain == null:
+		while _slept_on(t.origin) and _slot >= 0 and _slot < _beds() - 1:
+			_slot += 1  # занято: ложится на следующее
+			t = _bunk()
 	global_position = t.origin
 	rotation.y = t.basis.get_euler().y
 	_yaw = rotation.y

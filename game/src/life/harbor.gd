@@ -1014,7 +1014,7 @@ func _renew(j: Dictionary, s: Vehicle, stage: int) -> void:
 		j.to = G.xf_arr(n.global_transform)
 
 
-## Кто свободен, тот скоблит и стучит у борта.
+## Кто свободен, тот скоблит и стучит у борта - подолгу: дело стоит, пока у судна никого.
 func _hands(v: Dictionary, s: Vehicle, j: Dictionary) -> void:
 	if not G.folk._live.has(v.id) or j.stage != "strip" and G.rng.randf() > 0.02:
 		return
@@ -1027,7 +1027,7 @@ func _hands(v: Dictionary, s: Vehicle, j: Dictionary) -> void:
 		if is_instance_valid(q) and q.village == v and q.brain == null and not q.kid and q._steps.is_empty() and q.state in ["idle", "work", "walk"]:
 			var side := s.global_basis.x * (1.0 if G.rng.randf() < 0.5 else -1.0) * (s._wide * 0.5 + 0.7)
 			var p: Vector3 = s.global_position + side - s.global_basis.z * G.rng.randf_range(-0.3, 0.3) * s._len if pier.is_empty() else pier.foot
-			q._steps = [{"go": p, "r": 1.3, "do": "cut" if j.why in ["scrape", "strip"] else "dig" if j.why == "dig" else "build", "t": 9.0, "face": s.global_position, "carry": "", "fn": Callable()}]
+			q._steps = [{"go": p, "r": 1.3, "do": "cut" if j.why in ["scrape", "strip"] else "dig" if j.why == "dig" else "build", "t": 40.0 if j.why != "dig" else 9.0, "face": s.global_position, "carry": "", "fn": Callable()}]
 			q._on = false
 			q._left = 0.0
 			return
@@ -1583,7 +1583,7 @@ class Hand extends Brain:
 			if landed:
 				return _back(q)
 		if chore(q, dt):
-			return [Vector3.ZERO, 0.0]
+			return _held(q)
 		if float(trip.stuck) > 0.0 and not helm and ship._len >= 6.5 and not trip.get("foe", false):
 			# На мели: упираются шестами с борта, а не ждут, пока само снимется.
 			var e := 1.0 if at.x >= 0.0 else -1.0
@@ -1593,7 +1593,7 @@ class Hand extends Brain:
 				tool = "stick"
 			elif _pole == Vector3.INF:
 				_pole = _to
-			return [Vector3.ZERO, 0.0]
+			return _held(q)
 		_pole = Vector3.INF
 		var close := q.global_position.distance_to(me.global_position) < 14.0
 		q.collision_layer = G.LAYER_BODY if close else 0
@@ -1618,7 +1618,7 @@ class Hand extends Brain:
 		if trip.get("foe", false) and close:
 			var d := Brain.to(q, me.global_position)
 			q._yaw = atan2(-d.x, -d.z)
-			return [Vector3.ZERO, 0.0]
+			return _held(q)
 		tool = ""
 		q._yaw = ship.global_rotation.y + turn
 		var small := ship._len < 6.5
@@ -1637,4 +1637,12 @@ class Hand extends Brain:
 				if trip.leg in ["out", "home"] and float(trip.stuck) <= 0.0:
 					task = "row"
 					ship.rowed = 0.5
-		return [Vector3.ZERO, 0.0]
+		return _held(q)
+
+	## Место задано палубой: за идущим судном поспевает каждый шаг, а не раз в кадр.
+	func _held(q: Person) -> Array:
+		if q.state == "sleep" or q._lying:
+			return [Vector3.ZERO, 0.0]
+		if q.state == "idle" and task != "":
+			q.state = "work"
+		return [Vector3.INF, 1.6 if q.state == "walk" else 0.0]
