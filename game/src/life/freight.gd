@@ -1738,15 +1738,8 @@ func help(s: Squad, q: Person) -> Array:
 	return []
 
 
-## Судна уже нет, а заказ об этом ещё не узнал: он сверяется раз в полсекунды, а носильщик берёт следующую ношу сразу.
-static func _bereft(o: Order) -> bool:
-	return not o.gone and (not is_instance_valid(o.ship) or o.ship.lost)
-
-
 ## Что сейчас нужнее: где больше ждёт и меньше рук. near - только у воды (гребцы, пока лодка стоит).
 func _job(o: Order, q: Person, near := false) -> Array:
-	if _bereft(o):
-		return []
 	var wait := {}
 	for l: Dictionary in o.lots:
 		if l.get("done", false) or int(l.get("busy", 0)) != 0 or l.has("sling"):
@@ -2191,8 +2184,6 @@ static func gear(v: Dictionary, s: Vehicle, by: Vector3) -> Callable:
 ## Одна ноша через борт, вверх или вниз. place - где она за бортом: {p} на причале, {boat, p} в осях лодки. done получает, куда легла:
 ## "deck" или "hold". Единственное место, где груз поднимают: через него ходят и лодки, и причал. Возвращает, сколько это займёт, с.
 func hoist(o: Order, l: Dictionary, up: bool, place: Dictionary, done: Callable) -> float:
-	if not is_instance_valid(o.ship) or o.ship.lost:
-		return 0.1  # поднимать некуда: ноша остаётся, где лежала
 	var s := o.ship
 	var outside := func() -> Vector3:
 		if not place.has("boat"):
@@ -2223,7 +2214,7 @@ func hoist(o: Order, l: Dictionary, up: bool, place: Dictionary, done: Callable)
 
 ## Ноша, за которую взяться между палубой и трюмом.
 func deck_job(o: Order, guest := false) -> Dictionary:
-	if o.gone or _bereft(o) or not working():
+	if o.gone or not working():
 		return {}
 	# Заказ игрока принимают только свои: гребец чужой лодки его не касается.
 	if not guest:
