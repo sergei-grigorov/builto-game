@@ -1,6 +1,6 @@
 extends RefCounted
 ## Мореходство деревень: чему учатся (l), рейс к соседям (t), пробоина и стапель (s), мачты на плаву (r), подобрали в море
-## и влез сам по трапу (v), осадка и рейсы к мелким причалам (p).
+## и влез сам по трапу (v).
 
 
 func run(t: Node, seed_v: int) -> void:
@@ -15,10 +15,6 @@ func run(t: Node, seed_v: int) -> void:
 	var P := G.player
 	var F := G.folk
 	var H := F.harbor
-	if only.contains("p"):
-		await _ports(t, Y)
-		if only == "p":
-			return
 	var v: Dictionary = {}
 	var w: Dictionary = {}
 	for q in F.around(P.global_position, 5):
@@ -457,18 +453,6 @@ func _climb_up(t: Node, v: Dictionary, w: Dictionary) -> void:
 		if Time.get_ticks_msec() - int(tick[0]) > 2000:
 			tick[0] = Time.get_ticks_msec()
 			var c1: Vector3 = G.vec(tr.way[0]) if not (tr.way as Array).is_empty() else ship.global_position
-			var near := []
-			for n: Node in G.game.vehicles.get_children():
-				if n is Vehicle and n != ship and (n as Vehicle).global_position.distance_to(ship.global_position) < 25.0:
-					near.append("%.1f м длиной, до него %.1f, якорь %s" % [(n as Vehicle)._len, (n as Vehicle).global_position.distance_to(ship.global_position), (n as Vehicle).moored])
-			var hits := {}
-			var body := PhysicsServer3D.body_get_direct_state(ship.get_rid())
-			for i in body.get_contact_count():
-				var o := body.get_contact_collider_object(i)
-				if not o is CharacterBody3D:
-					hits["%s слой %d" % [o.get_class() if o else "?", (o as CollisionObject3D).collision_layer if o is CollisionObject3D else -1]] = ship.to_local(body.get_contact_collider_position(i)).snappedf(0.1)
-			var ahead := ship.global_position - ship.global_basis.z * (ship._len * 0.5)
-			print("        село %s, осадка %.2f, нужно %.2f, под носом %.1f, у шестов %d, отходят кормой %.0f, сталкивают %.0f с, мельче всего вокруг %.1f, ведут %s на %.1f, рядом %s, касается %s" % [ship.stuck, ship.draft(), float(tr.need), Seaway.depth(ahead), ship.deck_line.count() if ship.deck_line else 0, float(tr.get("astern", 0.0)), float(tr.get("pry", -1.0)), Harbor._ring(ship, ship.global_position), ship._to.snappedf(0.1), ship._to_k, near, hits])
 			print("      отход: корпус над водой %.2f, вниз %.2f, прошли %.1f, ход %.2f, нога %s, точек %d, до первой %.0f м, нос %.1f к ней, глубина %.1f, на мели %.3f, садилось %d, упёрлось %d, промер %s, якорь %s, шлюпка %s, касаний %d, трапов %d «%s» спокойно %.1f" % [ship.global_position.y - G.water.level(ship.global_position), -ship.linear_velocity.y, G.flat(ship.global_position).distance_to(G.flat(from)), G.flat(ship.linear_velocity).length(), tr.leg, (tr.way as Array).size(), G.flat(c1 - ship.global_position).length(), (-ship.global_basis.z * Vector3(1, 0, 1)).signed_angle_to((c1 - ship.global_position) * Vector3(1, 0, 1), Vector3.UP), Seaway.depth(ship.global_position), float(tr.stuck), int(tr.get("hits", 0)), int(tr.get("balk", 0)), H._anew.has(tr.id), ship.moored, tr.get("stop", false), PhysicsServer3D.body_get_direct_state(ship.get_rid()).get_contact_count(), ship.side_ladder.pieces.size(), ship.side_ladder._job, ship.side_ladder._calm])
 		return ship.side_ladder.pieces.is_empty() and G.flat(ship.global_position).distance_to(G.flat(from)) > 4.0, 80.0)  # к шестам ещё надо дойти, а разворачивают руками не быстро
 	plumb.stop()
@@ -575,60 +559,3 @@ class Plumb:
 			for q in _log:
 				print(q)
 			_log.clear()
-
-
-## Осадка по счёту и на деле, и что с рейсами: сколько дорог находилось по прежней, заниженной осадке и сколько находится по настоящей;
-## к причалу, на рейд или никак.
-func _ports(t: Node, Y: RefCounted) -> void:
-	var F := G.folk
-	var P := G.player
-	var home := P.global_position
-	var towns: Array = F.around(home, 6).filter(func(v: Dictionary) -> bool: return v.style != "tent" and F._shore(v))
-	var pairs := []
-	for a: Dictionary in towns:
-		for b: Dictionary in F.around(a.p, 2):
-			if b.id != a.id and b.style != "tent" and F._shore(b) and pairs.size() < 40:
-				pairs.append([a, b])
-	var sea: Vector3 = Y._sea()
-	P.set_physics_process(false)
-	P.global_position = sea + Vector3(0, 9, 26)
-	await t.sec(5.0)
-	var sum := Vector4i.ZERO
-	for kind: String in ["dinghy", "sloop", "cutter", "ketch", "brig"]:
-		var s := Shipwright.spawn(kind, Transform3D(Basis.IDENTITY, sea + Vector3(0, 0.1, 0)))
-		s.moored = true
-		await t.sec(9.0)
-		var k: Build.Piece = s.bilge.keel_piece
-		# На волне судно ходит вверх и вниз: меряют от живой воды и в среднем.
-		var real := 0.0
-		for i in 60:
-			real += (G.water.level(s.global_position) - (s.global_transform * k.xf * Vector3(0, -Shaped.KEEL.x * 0.5 - Shaped.deep(k.data, k.size.x), 0)).y) / 60.0
-			await t.sec(0.12)
-		var was := clampf(s.mass / 1000.0 / maxf(1.0, s._len * s._wide * 0.55), 0.25, 5.5) + 0.25
-		was = maxf(was, float(k.data.draw) + 0.35) if k.data.has("draw") else was
-		var now := s.draft()
-		t.ok(now > real - 0.15 and (now < real + 0.15 or is_equal_approx(now, was)), "%s, длина %.1f: киль на %.2f, осадка по счёту %.2f, раньше считали %.2f" % [kind, s._len, real, now, was])
-		var l := s._len
-		s.lost = true
-		s.queue_free()
-		var n := {"раньше": 0, "теперь": 0, "к причалу": 0, "на рейд": 0, "нет рейда": 0, "нет дороги": 0, "раньше садились у причала": 0}
-		for q: Array in pairs:
-			var from := Harbor.dock(q[0], l)
-			var pier := Harbor.dock(q[1], l)
-			var old := not Harbor.fairway(from, pier, was + 0.15).is_empty()
-			var to := Harbor.haven(q[1], l, now + 0.15, from)
-			var way := Harbor.route(from, q[1], l, now + 0.15)
-			n["раньше"] += int(old)
-			n["раньше садились у причала"] += int(old and Dockside._deep(pier) < real)
-			n["теперь"] += int(not way.is_empty())
-			if not way.is_empty():
-				n["к причалу" if to.is_equal_approx(pier) else "на рейд"] += 1
-			elif old:
-				n["нет рейда" if to == Vector3.INF else "нет дороги"] += 1
-				print("      пропал: %s, %s - %s, у причала %.1f, %s" % [kind, q[0].name, q[1].name, Dockside._deep(pier), "рейда нет" if to == Vector3.INF else "рейд на %.1f, до причала %.0f м" % [Dockside._deep(to), G.flat(to).distance_to(G.flat(pier))]])
-		sum += Vector4i(n["раньше"], n["теперь"], n["на рейд"], n["нет рейда"] + n["нет дороги"])
-		print("    %s, пар %d: %s" % [kind, pairs.size(), n])
-		await t.sec(0.3)
-	t.ok(sum.x > 0 and sum.w == 0, "рейсов раньше %d, теперь %d, из них на рейд %d; прежних пропало %d" % [sum.x, sum.y, sum.z, sum.w])
-	P.global_position = home
-	P.set_physics_process(true)
