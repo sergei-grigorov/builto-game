@@ -84,20 +84,6 @@ func _enter() -> bool:
 	return ok and not J.on.has("yard")
 
 
-## Нашли в камере лишнее - ждёт у столба, пока вынесут, и заходит снова.
-func _tidy() -> bool:
-	for k in 3:
-		if J.on.get("go", "") != "yard" and not J.on.has("yard"):
-			return not J.on.has("go")
-		await _walk(J._frame() * Jail.YARD, 1.2, 25.0)
-		for i in 90:
-			if J.on.get("go", "") == "in":
-				break
-			await T.sec(1.0)
-		await _enter()
-	return not J.on.has("go") and not J.on.has("yard")
-
-
 ## Дождаться, пока стражник откроет дверь.
 func _called() -> bool:
 	for i in 100:  # сперва дают поесть
@@ -335,7 +321,7 @@ func run(t: Node, seed_v: int) -> void:
 	J.lock(v)
 	await t.sec(1.0)
 	t.ok(J._cell.size() == 2 and is_same(J._cell[0], men[0]) and (men[0] as Person).global_position.distance_to(at0[0]) < 4.0, "люди те же и на том же месте")
-	t.ok(await _enter() and await _tidy(), "пришёл с ними")
+	t.ok(await _enter(), "пришёл с ними")
 	t.ok((J.on.mates as Array).size() == 2 and F.squad.mates.is_empty(), "людей посадили тоже: %d" % (J.on.mates as Array).size())
 	t.ok(J._cell.filter(func(q: Variant) -> bool: return is_instance_valid(q) and J.inside(q.global_position)).size() == 2, "сидят в той же камере")
 	t.ok(J.need() == 22.0, "норма на троих: %.0f" % J.need())

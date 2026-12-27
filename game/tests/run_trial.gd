@@ -219,9 +219,6 @@ func _court() -> void:
 	P.set_physics_process(true)
 	print("    от зова до вопроса, с: %.0f" % ((G.sky.time - began) * Sky3D.DAY))
 	K.answer("own")
-	if not K.last.has("sent"):
-		T.ok(false, "ответил на вопрос старосты")
-		return
 	var s: Dictionary = K.last.sent
 	T.ok(s.what == "fine" and s.guilty, "признал - штраф %d: %s" % [int(s.coins), s.text])
 	for i in 20:

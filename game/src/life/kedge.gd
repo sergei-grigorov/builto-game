@@ -125,7 +125,7 @@ func _physics_process(dt: float) -> void:
 		return
 	DeckLine.hold(v, "line", spot)
 	var to := (spot - v.global_position) * Vector3(1, 0, 1)
-	# Тянет Mate._push_off; кончил он - кончен и канат.
+	# Ведёт Pilot; кончил он - кончен и канат.
 	_idle = _idle + dt if not pulls() else 0.0
 	if to.length() < v._len * 0.5 + 5.0 or _t > 260.0 or _idle > 3.0:
 		_end(Lang.t("Канат выбран, судно на чистой воде") if _idle > 3.0 or to.length() < v._len * 0.5 + 5.0 else "")
@@ -136,7 +136,7 @@ var _idle := 0.0
 
 ## Ведёт ли ещё рулевой судно этим канатом.
 func pulls() -> bool:
-	return s.mates.any(func(m: Dictionary) -> bool: return s.person(m) != null and s.person(m).brain is Mate and (s.person(m).brain as Mate)._shove != Vector3.ZERO)
+	return v.pilot != null and v.pilot.leads()
 
 
 func _draw(dt: float) -> void:

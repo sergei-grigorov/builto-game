@@ -1121,7 +1121,7 @@ class Hand extends Brain:
 	func look(q: Person, p: Vector3) -> Array:
 		var d := (p - q.global_position) * Vector3(1, 0, 1)
 		if d.length() > 0.2:
-			q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), q.lag(0.12))
+			q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), 0.12)
 		return [Vector3.ZERO, 0.0]
 
 	## Спиной к ноше.

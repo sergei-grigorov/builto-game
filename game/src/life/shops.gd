@@ -745,7 +745,6 @@ class Vendor extends Brain:
 	var _work := 0.0
 	var _busy := false
 	var _hello := 0.0
-	var _pick := 0.0  # когда снова искать, за что взяться
 	var _give := 0.0
 	var _out := false
 	var _late := 0.0
@@ -897,9 +896,7 @@ class Vendor extends Brain:
 				return [Vector3.INF, 0.0]
 		else:
 			_look_at(q, t * (s.front as Vector3), dt)
-			_pick -= dt
-			if not shop.has("job") and _pick <= 0.0:
-				_pick = 1.5  # перебрать все рецепты - миллисекунды, а сырьё само не появится
+			if not shop.has("job"):
 				var j := Shops.pick_job(v, shop)
 				if not j.is_empty():
 					Shops._begin(shop, j)
