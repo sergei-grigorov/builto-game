@@ -757,10 +757,6 @@ func _f() -> void:
 		P.want_crouch = true
 		await T.sec(0.7)
 	_ok(not J.on.has("nab") and G.flat(P.global_position - f.origin).length() > 30.0, "ушёл от стен незамеченным: %.0f м" % G.flat(P.global_position - f.origin).length())
-	if J.on.has("nab"):
-		for o: Person in F.people:
-			if is_instance_valid(o) and o.state != "sleep" and not o._lying and o.global_position.distance_to(P.global_position) < 30.0:
-				print("      мог видеть %s: %s, разум %s, до игрока %.1f м, до дома %.1f, дело %s, цель в %.1f, огонь рядом %s" % [o.pname, o.state, _kind(o.brain), o.global_position.distance_to(P.global_position), o.global_position.distance_to(o.home), "-" if o._steps.is_empty() else o._steps[0].do, G.flat(o._goal - o.global_position).length(), G.fires.near_lit(P.global_position, 6.0) != null])
 	if not J.on.is_empty():
 		J.on.look = 0.0
 	var t := await _wait(func() -> bool: return J.on.is_empty() or J.on.has("nab"), 40.0)

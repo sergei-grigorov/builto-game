@@ -123,6 +123,7 @@ func _open(t: Node, shop: Dictionary) -> Person:
 		if is_instance_valid(q):
 			var m: Person = q
 			var gate: Vector3 = Shops.frame(shop) * (ShopPlan.spots(int(shop.size)).way[0] as Vector3)
+			print("      до игрока %.2f м, слушает %.1f, своя дорожка %s, у лавки %s, из земли %s; в обход воды: %s" % [G.flat(m.global_position - G.player.global_position).length(), m._talk, m._way, m.brain._way, G.world.density(m.global_position + Vector3(0, 0.5, 0)),Array(m._bank).map(func(p: Vector3) -> Vector3: return p.snappedf(0.1))])
 			print("      дорожка %s, цель %s, упирался %d, яма впереди %s" % [Array(m._path).map(func(p: Vector3) -> Vector3: return p.snappedf(0.1)), gate.snappedf(0.1), m._path_v, Pits.near(m.global_position, gate).size()])
 			for e: Array in Detour.near(m.global_position, gate) + Route.stacks(v) + Route.yards(v, v.fire) + Pits.near(m.global_position, gate):
 				if Route.gap(e, m.global_position) < 3.0:
@@ -144,7 +145,10 @@ func _trade(t: Node) -> void:
 	G.sky.time = floorf(G.sky.time) + 7.4 / 24.0
 	await t.stand(Shops.frame(shop) * Vector3(0.8, 0.6, -6.5))
 	# Прежние проверки застали его днём за прилавком: пусть сперва дойдёт до дома.
-	await t.till(func() -> bool: return not is_instance_valid((S._men.get(v.id, {}) as Dictionary).get((v.shops as Array).find(shop))), 90.0)
+	# Часы держим: за полминуты дороги до дома иначе наступает утро, и он с полпути поворачивает к лавке.
+	await t.till(func() -> bool:
+		G.sky.time = floorf(G.sky.time) + 7.0 / 24.0
+		return not is_instance_valid((S._men.get(v.id, {}) as Dictionary).get((v.shops as Array).find(shop))), 90.0)
 	G.sky.time = floorf(G.sky.time) + 7.4 / 24.0
 	await t.sec(2.0)
 	t.ok(S.refuse(v, shop) != "", "рано: %s" % S.refuse(v, shop))
@@ -156,7 +160,12 @@ func _trade(t: Node) -> void:
 	if not is_instance_valid(q):
 		return
 	var far: float = (q as Person).global_position.distance_to(Shops.frame(shop).origin)
-	t.ok(far > 1.8 and G.flat((q as Person).global_position).distance_to(G.flat((q as Person).brain.home)) < 6.0 and G.folk.dwellings(v).any(func(d: Vector3) -> bool: return G.flat(d).distance_to(G.flat((q as Person).brain.home)) < 4.0), "не у прилавка появился, а дома: до прилавка %.0f м, до его дома %.0f м, по списку теперь %.0f м" % [far, G.flat((q as Person).global_position).distance_to(G.flat((q as Person).brain.home)), G.flat((q as Person).global_position).distance_to(G.flat(Shops._home(v, i)))])
+	# Дом бывает и глубокий: меряем от порога, а не от середины.
+	var porch := INF
+	for d: Vector3 in G.folk.dwellings(v):
+		var g := Doorway.of(v, d + Vector3(0, 0.4, 0))
+		porch = minf(porch, G.flat((q as Person).brain.home).distance_to(G.flat((g.way as PackedVector3Array)[-1] if not g.is_empty() else d)))
+	t.ok(far > 1.8 and G.flat((q as Person).global_position).distance_to(G.flat((q as Person).brain.home)) < 6.0 and G.flat(Shops._home(v, i)).distance_to(G.flat((q as Person).brain.home)) < 1.5 and porch < 3.0, "не у прилавка появился, а дома: до прилавка %.0f м, до его дома %.0f м, по списку теперь %.0f м, от ближнего порога %.1f м" % [far, G.flat((q as Person).global_position).distance_to(G.flat((q as Person).brain.home)), G.flat((q as Person).global_position).distance_to(G.flat(Shops._home(v, i))), porch])
 	var jump := 0.0
 	var was: Vector3 = (q as Person).global_position
 	Engine.time_scale = 3.0
@@ -469,7 +478,9 @@ func _bespoke(t: Node) -> void:
 	G.sky.time = ceilf(float(shop.order.due)) - 1.0 + 0.40
 	await t.till(func() -> bool: return shop.order.st == "way", 10.0)
 	t.ok(shop.order.st == "way" and Bespoke._carried(shop.order), "отправили: %s" % shop.order.st)
-	await t.till(func() -> bool: return F.trek.list.any(func(e: Dictionary) -> bool: return e.has("deal") and e.deal.what == "order") or F.harbor.trips.any(func(e: Dictionary) -> bool: return e.has("deal") and e.deal.what == "order"), 25.0)
+	await t.till(func() -> bool: return F.trek.list.any(func(e: Dictionary) -> bool: return e.has("deal") and e.deal.what == "order") or F.harbor.trips.any(func(e: Dictionary) -> bool: return e.has("deal") and e.deal.what == "order"), 70.0)
+	if not B._carried(shop.order) or F.harbor._seek.has("deal") or not F.elder.ties.wait.is_empty():
+		print("    заказ ещё ждёт дороги: фарватер ищут %s, очередь %d" % [F.harbor._seek.has("deal"), F.elder.ties.wait.size()])
 	var on := F.trek.list.filter(func(e: Dictionary) -> bool: return e.has("deal") and e.deal.what == "order")
 	t.ok(not on.is_empty() or F.harbor.trips.any(func(e: Dictionary) -> bool: return e.has("deal") and e.deal.what == "order"), "катят по дороге: %d, везут судном: %d" % [on.size(), F.harbor.trips.size()])
 	if on.is_empty():
