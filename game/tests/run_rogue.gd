@@ -732,7 +732,21 @@ func _f() -> void:
 	P.want_crouch = true
 	await T.sec(1.0)
 	_ok(J.on.get("out", false) and not J.on.has("nab"), "выбрался, и этого не видели")
+	# Уходит туда, где темно и нет людей: у огня его видно издалека, и это правильно.
 	var side := f.basis.z
+	var least := INF
+	for a: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.4, -1.4]:
+		var d := f.basis.z.rotated(Vector3.UP, a)
+		var n := absf(a) * 0.5
+		for k in range(1, 6):
+			var q: Vector3 = f.origin + d * (6.0 * k)
+			n += 4.0 if G.fires.near_lit(q, 8.0) else 0.0
+			for o: Person in F.people:
+				if is_instance_valid(o) and o.state != "sleep" and not o.brain is Jail.Watch and G.flat(o.global_position - q).length() < 12.0:
+					n += 1.0
+		if n < least:
+			least = n
+			side = d
 	for i in 9:
 		P.health = 100.0  # ночью за околицей звери, а проверяют здесь стражу
 		if J.on.is_empty() or J.on.has("nab"):
