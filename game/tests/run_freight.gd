@@ -203,28 +203,6 @@ func _prices(w: Dictionary, s: Vehicle) -> void:
 	print("    ", dear)
 
 
-## Чужие суда со своим товаром сюда не заходят: их торговля сбила бы счёт. Те, что в пути, поворачивают, начатое ими забывают.
-func _alone(w: Dictionary, fresh := false) -> void:
-	var D := G.folk.dockside
-	var H := G.folk.harbor
-	D._next[w.id] = 1e9
-	D.far.assign(D.far.filter(func(t: Dictionary) -> bool: return t.to != w.id))
-	for t: Dictionary in H.trips.duplicate():
-		if t.to != w.id and t.from != w.id:
-			continue
-		var o := F.of_trip(t)
-		if o and not fresh:
-			print("      чужой заказ посреди счёта: ", o.lots.map(func(l: Dictionary) -> String: return "%s %d %s" % [l.id, int(l.n), l.at]))
-		if o:
-			F._rest(o)
-			F.orders.erase(o)
-		H.trips.erase(t)
-		H._crew_off(t)
-		if is_instance_valid(t.ship) and t.get("tramp", false):
-			(t.ship as Vehicle).lost = true
-			(t.ship as Vehicle).queue_free()
-
-
 ## Пройти заказ до конца, запоминая, где видели груз.
 func _watch(o: Freight.Order, w: Dictionary, limit: int, stop := Callable()) -> Dictionary:
 	var seen := {}
@@ -233,7 +211,6 @@ func _watch(o: Freight.Order, w: Dictionary, limit: int, stop := Callable()) -> 
 	var idle := 0
 	for i in limit:
 		await T.sec(2.0)
-		_alone(w)
 		var now: int = o.lots.map(func(l: Dictionary) -> int: return hash([l.at, l.get("done", false)])).hash()
 		idle = idle + 1 if now == last else 0
 		last = now
@@ -284,7 +261,6 @@ func _watch(o: Freight.Order, w: Dictionary, limit: int, stop := Callable()) -> 
 
 
 func _fill(w: Dictionary, s: Vehicle) -> void:
-	_alone(w, true)
 	for j: Dictionary in G.folk.beach._jobs.values():
 		if is_instance_valid(j.q):
 			(j.q as Person)._drop_steps()

@@ -209,45 +209,6 @@ func side(j: Dictionary, i: int) -> Vector3:
 	return p
 
 
-## Насколько от киля до края широкого стапеля. Ноль - киль на земле или на узких полозьях: к нему подходят вплотную.
-func brim(j: Dictionary) -> float:
-	if j.op.item != "keel":
-		return 0.0
-	if not j.has("brim"):
-		var t := (j.node as Node3D).global_transform
-		var sl := Slip.close(t.origin, 12.0)
-		j.brim = float(sl.wide) * 0.5 if not sl.is_empty() and float(sl.wide) > Fittings.SLIP.z + 0.3 and absf(((sl.top as Vector3) - t.origin).dot((sl.dir as Vector3).cross(Vector3.UP))) < 1.0 else 0.0
-	return j.brim
-
-
-## Где встать у широкого стапеля снаружи, напротив места p у киля. Бревно отсюда накатывают по полозьям.
-func rim(j: Dictionary, p: Vector3) -> Vector3:
-	var b := brim(j)
-	if b <= 0.0:
-		return p
-	var t := (j.node as Node3D).global_transform
-	var x := (t.basis.x * Vector3(1, 0, 1)).normalized()
-	var z := x.cross(Vector3.UP)
-	var out := t.origin + x * (p - t.origin).dot(x) + z * (b + 0.55) * (1.0 if (p - t.origin).dot(z) >= 0.0 else -1.0)
-	out.y = G.world.top(out.x, out.z)
-	return out
-
-
-## Переступить через край широкого стапеля, по лежням и полозу, шагом. true - на месте.
-static func cross(q: Person, dt: float, to: Vector3) -> bool:
-	var d := (to - q.global_position) * Vector3(1, 0, 1)
-	if d.length() < 0.1:
-		return true
-	q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), 1.0 - exp(-dt * 8.0))
-	var p := q.global_position + d.limit_length(0.7 * dt)
-	var g := G.ray(p + Vector3(0, 1.1, 0), p - Vector3(0, 1.5, 0), G.LAYER_TERRAIN | G.LAYER_BUILD)
-	if not g.is_empty():
-		p.y = move_toward(p.y, (g.position as Vector3).y, 1.6 * dt)
-	q.global_position = p
-	q.velocity = Vector3.ZERO
-	return false
-
-
 func finish(j: Dictionary) -> void:
 	if j.state == "done":
 		return

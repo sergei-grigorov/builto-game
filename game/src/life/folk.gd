@@ -650,14 +650,9 @@ func _grow(v: Dictionary) -> void:
 					f.ignite()
 	if G.rng.randf() < 0.25:
 		_hearths(v)
-	var roofs := dwellings(v).size()
-	if G.rng.randf() < 0.05 or int(_roofs.get(v.id, roofs)) != roofs:
+	if G.rng.randf() < 0.05:
 		_people(v)
 		Ages.adopt(v)
-	_roofs[v.id] = roofs
-
-
-var _roofs := {}  # место -> сколько в нём было жилья: прибавилось или убыло - пора глянуть, кто где живёт
 
 
 ## Сказать игроку, что строят.
@@ -1273,7 +1268,7 @@ static func _find_place(v: Dictionary, half: float, big: bool, gap := 0.0, deep 
 			var s := _slope(p, half)
 			if steep < 2.0 and absf(_porch_top(v, p) - (s.x + s.y) * 0.5) > 0.45:
 				continue  # сойти с крыльца некуда: склон поднимается к самой двери или уходит из-под лестницы
-			if s.y - s.x <= steep and (ring < 30.0 or _reached(v.p, p)):
+			if s.y - s.x <= steep:
 				fits.append([(s.y - s.x) * 5.0 + ring * 0.5, Vector3(p.x, s.y, p.z)])
 		# Пустоту под землёй щупать дорого: пробуем с лучшего места, и первое цельное - то самое.
 		fits.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
@@ -1287,19 +1282,6 @@ static func _find_place(v: Dictionary, half: float, big: bool, gap := 0.0, deep 
 		if [Vector2.ZERO, Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)].all(func(e: Vector2) -> bool: return not G.world.hollow(p.x + e.x * half * 0.8, p.z + e.y * half * 0.8, 1.5)):
 			return p
 	return Vector3.INF
-
-
-## Дойдёт ли пеший от костра до этого места: по дороге нет ни обрыва, ни воды, ни провала. Издали ровная площадка бывает и на утёсе.
-static func _reached(from: Vector3, to: Vector3) -> bool:
-	var n := ceili(G.flat(from).distance_to(G.flat(to)) / 2.0)
-	var was: float = G.world.top(from.x, from.z)
-	for i in n:
-		var q := from.lerp(to, (i + 1.0) / n)
-		var y: float = G.world.top(q.x, q.z)
-		if absf(y - was) > 1.6 or G.world.water_level(q.x, q.z) > y + 0.5:
-			return false
-		was = y
-	return true
 
 
 ## Какова земля там, где кончается лестница свайного дома: он стоит лицом к огню.
@@ -2238,7 +2220,6 @@ func _people(v: Dictionary, most := 99) -> bool:
 	var homes_at := elder.vacant(v, dwellings(v))
 	if homes_at.is_empty() and (v.get("lost", {}) as Dictionary).has(CAMP):
 		homes_at.append(G.vec(v.lost[CAMP].at))
-	_resettle(v, here.values(), homes_at)
 	var cap: int = [5, 8, 14][clampi(G.opt.get("quality", 1), 0, 2)]
 	var away: Array = lumber.away(v) if v.has("cut") else []
 	var list := Kin.of(v).duplicate()
@@ -2292,26 +2273,6 @@ func _people(v: Dictionary, most := 99) -> bool:
 		_step_out(q, v.fire + Vector3(cos(i * 2.1), 0, sin(i * 2.1)) * 3.0)
 		people.append(q)
 	return false
-
-
-## Чьего дома больше нет - сняли, перенесли или дали место у огня, пока крыши не было, - тот живёт отныне там, где свободнее, а не
-## ложится на голую землю. Идёт туда сам, как стемнеет.
-func _resettle(v: Dictionary, here: Array, homes_at: Array) -> void:
-	if homes_at.is_empty():
-		return
-	var all := dwellings(v) + homes_at
-	var load := homes_at.map(func(_h: Vector3) -> int: return 0)
-	var out: Array[Person] = []
-	for q: Person in here:
-		if all.any(func(h: Vector3) -> bool: return G.flat(h).distance_to(G.flat(q.home)) < 1.5):
-			for i in homes_at.size():
-				load[i] += int((homes_at[i] as Vector3).distance_to(q.home) < 1.5)
-		elif not q.guest and q.brain == null and q.state != "sleep":
-			out.append(q)
-	for q in out:
-		var i := load.find(load.min())
-		load[i] += 1
-		q.home = (homes_at[i] as Vector3) + Vector3(0, 0.4, 0)
 
 
 ## Житель у костра. Если это место на виду, он выходит из своего дома, а нет - из-за стены или из-за околицы.
