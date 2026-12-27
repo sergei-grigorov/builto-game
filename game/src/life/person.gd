@@ -1167,7 +1167,11 @@ func _lying_near() -> Array:
 		var z := x.cross(Vector3.UP)
 		var half := func(d: Vector3) -> float: return absf(xf.basis.x.dot(d)) * s.x + absf(xf.basis.y.dot(d)) * s.y + absf(xf.basis.z.dot(d)) * s.z
 		var top := xf.origin.y + (minf(tall, s.y + 0.12) if s.x > 0.6 else tall)
-		if top - global_position.y > STEP and top - tall * 2.0 - global_position.y < 1.4:
+		var lies := Detour.flush(xf, s) if s.x > 0.6 else INF
+		if lies < INF:
+			# Лежит по земле, хоть бы и вдоль склона: верх считают там, где через него идут, а не посередине.
+			top = xf.origin.y + xf.basis.x.y * clampf((global_position - xf.origin).dot(xf.basis.x), -s.x, s.x) + lies
+		if lies == INF and top - global_position.y > STEP and top - tall * 2.0 - global_position.y < 1.4:
 			piled.append(Route.slab(Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), xf.origin), half.call(x), half.call(z)))
 			continue
 		if top - global_position.y < 0.04 or top - global_position.y > STEP or G.flat(xf.origin - global_position).length() > 1.4 + maxf(s.x, s.z):
@@ -1402,6 +1406,14 @@ func _over_land(to: Vector3, dt: float) -> Vector3:
 		return global_position if heavy and Ford.deep(p.x, p.z) else to
 	_bank = (way as PackedVector3Array).duplicate()
 	_bank_t = 25.0
+	# Дорогу вокруг воды ищут, не глядя на дома: поворот, что пришёлся на дом, выносят за стену, а то к нему не подойти.
+	var at_v := G.folk.at(global_position, 80.0)
+	for r: Array in Route.yards(at_v, global_position) if not at_v.is_empty() else []:
+		for i in _bank.size() - 1:
+			if Route.gap(r, _bank[i]) < 0.6:
+				var o := Route.outside(r, _bank[i], 0.9)
+				if not Ford.deep(o.x, o.z):
+					_bank[i] = o
 	# Дорога могла быть найдена для соседа: в начало не возвращается.
 	while _bank.size() > 1 and not Ford.crosses(global_position, _bank[1]):
 		_bank.remove_at(0)
@@ -2119,7 +2131,7 @@ func _plan() -> void:
 			_yaw = atan2(-(village.fire.x - global_position.x), -(village.fire.z - global_position.z))
 		return
 	var crew: Crew = village.get("crew")
-	if crew and role in ["builder", "hunter", "smith", "farmer"] and (role != "farmer" or not (village.queue as Array).is_empty() and G.rng.randf() < 0.5):
+	if crew and (role in ["builder", "hunter", "smith", "farmer"] and (role != "farmer" or not (village.queue as Array).is_empty() and G.rng.randf() < 0.5) or crew.lays(self) or crew.short(self)):
 		_steps = crew.next(self)
 		if not _steps.is_empty():
 			_on = false
