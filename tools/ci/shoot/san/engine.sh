@@ -9,6 +9,9 @@ git clone -q --depth 1 --branch 4.7.2-stable https://github.com/godotengine/godo
 cd "$work/godot"
 [[ "$(git rev-parse HEAD)" == "$HASH" ]] || { echo "не тот исходник: $(git rev-parse HEAD)"; exit 1; }
 sed -i 's/"-g2"/"-g1"/' SConstruct # строк и имён хватит, а места втрое меньше
+# С этим ключом проверка отказывается открывать связку ядра и сразу выходит с кодом 66.
+sed -i 's/^#define GODOT_DLOPEN_MODE .*/#define GODOT_DLOPEN_MODE RTLD_NOW/' drivers/unix/os_unix.cpp
+[[ "$(grep -c '^#define GODOT_DLOPEN_MODE RTLD_NOW$' drivers/unix/os_unix.cpp)" -ge 1 ]] || { echo "ключ открытия связки не нашёлся"; exit 1; }
 if [[ "$kind" == asan ]]; then
     # В отчёте об ошибке памяти видны только функции движка. Допишем, какая строка игры его звала.
     cat >> main/main.cpp <<'CPP'
