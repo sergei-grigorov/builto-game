@@ -329,7 +329,14 @@ func run(t: Node, seed_v: int) -> void:
 	await t.sec(1.0)
 	t.ok(J.on.get("go", "") == "free" and P.bag.count("coin") == 0 and P.bag.count("axe_stone") == 0, "отработал: топор сдан, вещи ждут у поста")
 	await _walk(G.vec(J.on.post), 1.8, 30.0)
-	await t.sec(1.0)
+	t.ok(P.bag.count("coin") == 0, "вещи не сами в рюкзаке: ждут стражника")
+	var near := 99.0
+	for i in 220:
+		if J.on.is_empty():
+			break
+		near = J.guard.global_position.distance_to(P.global_position) if is_instance_valid(J.guard) else 99.0
+		await t.sec(0.1)
+	t.ok(near < 2.2, "отдал из рук в руки: %.1f м" % near)
 	t.ok(J.on.is_empty() and P.bag.count("coin") == coins, "отпустили с вещами, монет %d" % P.bag.count("coin"))
 	t.ok(int(v.rep) == -15 and not v.has("wanted"), "простили в меру: %d" % int(v.rep))
 	# Побег с людьми: поймали и вернули, потом ушёл далеко.

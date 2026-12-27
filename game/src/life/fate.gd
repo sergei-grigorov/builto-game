@@ -693,10 +693,10 @@ static func trouble(v: Dictionary) -> void:
 
 
 ## Едоков больше, чем еды: прежде домов распахивают ещё один огород. И там, где игрока нет, тоже.
-static func plough(v: Dictionary) -> bool:
+static func plough(v: Dictionary, now := false) -> bool:
 	if holds(v) or v.get("want") is String or int(v.get("over", 0)) >= 6 or v.get("new", false) or (v.done as Array).size() < 7:
 		return false
-	if float(v.get("starve", 0.0)) <= 0.8 or not fits(v, "field"):
+	if not now and float(v.get("starve", 0.0)) <= 0.8 or not fits(v, "field"):
 		return false
 	v.want = "field"
 	return true

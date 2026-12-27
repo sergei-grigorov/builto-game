@@ -113,7 +113,10 @@ func _check(t: Node, v: Dictionary) -> void:
 ## Подойти к селу издалека: дома видны раньше, чем до них дойти, и по дороге сами не прибавляются.
 func _walk(t: Node) -> void:
 	var F := G.folk
-	var all := F.around(G.player.global_position, 9).filter(func(q: Dictionary) -> bool: return not q.get("wild", false) and not q.get("born", false) and not q.has("streets") and q.style != "tent" and Fate.birth(q) == 2 and Fate.doom(q) > 500.0)
+	var all := []
+	for far: int in [9, 14, 20]:  # сёла редки: ищем и за дальними соседями
+		if all.is_empty():
+			all = F.around(G.player.global_position, far).filter(func(q: Dictionary) -> bool: return not q.get("wild", false) and not q.get("born", false) and not q.has("streets") and q.style != "tent" and Fate.birth(q) == 2 and Fate.doom(q) > 500.0)
 	t.ok(not all.is_empty(), "есть село, где ещё не были")
 	if all.is_empty():
 		return

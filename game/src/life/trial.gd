@@ -1334,7 +1334,7 @@ class Returner extends Brain:
 			done = true
 			return [Vector3.ZERO, 0.0]
 		tool = str(all[0].id)
-		if to.length() > 1.8:
+		if to.length() > 1.8 or not Chase.open(q, G.player.global_position):  # сквозь стену не отдают
 			q.state = "walk"
 			return [to.normalized(), 3.0 if to.length() > 9.0 else 1.8]
 		q._yaw = atan2(-to.x, -to.z)

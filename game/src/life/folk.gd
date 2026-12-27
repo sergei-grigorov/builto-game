@@ -885,6 +885,8 @@ func built(v: Dictionary) -> void:
 	if (v.done as Array).is_empty():
 		return
 	v.erase("site")
+	if v.has("pit") and not (_live.has(v.id) and v.get("crew")):
+		dig_out(v)
 	if v.has("lot"):
 		quarter.finished(v)
 		if _live.has(v.id):
@@ -1206,7 +1208,7 @@ func _shore(v: Dictionary) -> bool:
 
 
 ## Свободное место под дом: по кольцам вокруг огня, где ровнее. INF - места нет.
-func _find_place(v: Dictionary, half: float, big: bool, gap := 0.0) -> Vector3:
+func _find_place(v: Dictionary, half: float, big: bool, gap := 0.0, deep := 0.0, steep := 2.4) -> Vector3:
 	var best := Vector3.INF
 	var bs := 1e9
 	for ring: float in ([10.5, 17.5, 25.0, 32.0] if not big else [25.0, 32.0, 38.0]) + ([38.0] if v.get("town", false) else []) + ([45.0, 52.0, 59.0] if v.get("city", false) else []):
@@ -1223,7 +1225,7 @@ func _find_place(v: Dictionary, half: float, big: bool, gap := 0.0) -> Vector3:
 			if busy or G.world.water_level(p.x, p.z) > -900.0 or Graves.taken(v, p.x, p.z, half) or v.has("hist") and (Layout.onto(v, p.x, p.z, half - 0.6) or v.get("acres", []).any(func(e: Array) -> bool: return Acres.spot(e).near(G.flat(p), half))):
 				continue
 			var s := _slope(p, half)
-			if s.y - s.x > 2.4:
+			if s.y - s.x > steep or Layout.holed(G.flat(p), half) or deep > 0.0 and not firm(p, 1.3, deep):
 				continue
 			var score := (s.y - s.x) * 5.0 + ring * 0.5
 			if score < bs:
@@ -1232,6 +1234,19 @@ func _find_place(v: Dictionary, half: float, big: bool, gap := 0.0) -> Vector3:
 		if best != Vector3.INF:
 			break
 	return best
+
+
+## Цельная ли земля под местом на deep вглубь: над пещерой колодец и погреб не копают.
+static func firm(p: Vector3, r: float, deep: float) -> bool:
+	for o: Vector3 in [Vector3.ZERO, Vector3(r, 0, 0), Vector3(-r, 0, 0), Vector3(0, 0, r), Vector3(0, 0, -r)]:
+		var q := p + o
+		var top: float = G.world.top(q.x, q.z)
+		var y := 0.8
+		while y < deep:
+			if G.world.density(Vector3(q.x, top - y, q.z)) < 0.0:
+				return false
+			y += 0.4
+	return true
 
 
 ## Из чего сложена постройка этого рода в этой деревне: [детали в её осях, стоит ли на каменном цоколе]. i - номер участка.
@@ -1348,7 +1363,16 @@ func _start_next(v: Dictionary) -> void:
 	var book := Houses.yard(v, k, i)
 	if book != "":
 		half = maxf(half, Houses.size(Houses.id_of(book)).x * 0.5 + 0.4)
-	var best := G.vec(v.plots[again]) if again >= 0 else _find_place(v, half, big, 8.6 if book != "" else 0.0)
+	var deep := float({"well": 7.0, "cellar": 4.5}.get(k, 0.0))
+	var piled: bool = v.style == "stilt" and k == "house" or book != "" and Houses.BOOK[Houses.id_of(book)].has("lift")
+	var best := Vector3.INF
+	if again >= 0:
+		best = G.vec(v.plots[again])
+	else:
+		if piled:
+			best = _find_place(v, half, big, 8.6 if book != "" else 0.0, deep, 1.2)  # на круче лестница свайного дома упёрлась бы в склон
+		if best == Vector3.INF:
+			best = _find_place(v, half, big, 8.6 if book != "" else 0.0, deep)
 	if k == "belfry" and v.has("church"):
 		best = G.vec(v.church)
 		v.erase("church")
@@ -1404,7 +1428,8 @@ func _start_next(v: Dictionary) -> void:
 			pit.append([Vector3(best.x, y - 1.0 - d * 0.8, best.z), 0.75])
 	if not pit.is_empty():
 		v.pit = pit.map(func(q: Array) -> Array: return [G.arr(q[0]), q[1]])
-		if not _live.has(v.id) or Rim.hidden(t.origin):
+		# Колодец копают, когда вокруг уже сложено каменное кольцо: открытой ямы посреди деревни нет ни на глазах, ни без игрока.
+		if k != "well" and (not _live.has(v.id) or Rim.hidden(t.origin)):
 			dig_out(v)
 	v.queue = Blueprint.shutters(list, (v.plots as Array).size())
 	v.site = t.origin
@@ -1528,8 +1553,8 @@ func _hearths(v: Dictionary) -> void:
 					if lit != bool(q.data.get("on", false)):
 						# Свечу зажигает и гасит тот, кто дома; пустой дом на виду стоит тёмным.
 						if home_in == -1:
-							home_in = int(_someone(G.vec(v.plots[i]), 4.6) or Rim.hidden(G.vec(v.plots[i]) + Vector3(0, 0.4, 0)))
-						if home_in == 0:
+							home_in = int(_someone(G.vec(v.plots[i]), 4.6))
+						if home_in == 0 and not Rim.hidden(q.xf.origin):
 							continue
 					q.data.on = lit
 					q.data.left = 1.0

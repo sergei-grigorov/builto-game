@@ -80,10 +80,11 @@ func _through(s: Squad, stop: String, sec: float) -> Dictionary:
 		if out.saw.is_empty() or out.saw[-1] != o.stage:
 			out.saw.append(o.stage)
 			print("      ", o.stage, " рук ", o.hands.size(), ", час ", snappedf(G.sky.hour(), 0.1), " ", o.broke)
-		var land: Landfall = (o as Burial.Deck)._land if o is Burial.Deck else null
-		if land and land.why != why[0]:
-			why[0] = land.why
-			print("        берег: ", land.why, ", час ", snappedf(G.sky.hour(), 0.1))
+		if o is Burial.Deck and (o as Burial.Deck)._land and int(t0[0]) % 40 == 0:
+			var say := (o as Burial.Deck)._land.why
+			if say != str(out.get("why", "")):
+				out.why = say
+				print("        ждут: %s, час %.1f, велено «%s», шлюпок в деле %d, вода %.2f" % [say, G.sky.hour(), str((o as Burial.Deck).rec.get("ask", "")), s.boats.size(), s.vessel.water])
 		var at := o._body.global_position
 		if o._deck and is_instance_valid(o._deck):
 			at = o._deck.global_transform.affine_inverse() * at

@@ -22,6 +22,9 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.time = floorf(G.sky.time) + 0.40
 	await t.stand(t.ground(v.p.x - 9, v.p.z - 5) + Vector3(0, 0.6, 0))
 	t.ok(await t.till(func() -> bool: return v.get("crew") != null and _men(v).size() > 3, 40.0), "жители на месте: %d" % _men(v).size())
+	if int(v.pop) < 8:
+		v.pop = 8  # на хуторе строят втроём: дом за две минуты не поднять
+		G.folk._people(v)
 	v.queue.clear()
 	v.erase("site")
 	v.stage = ""

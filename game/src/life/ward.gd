@@ -541,7 +541,7 @@ func _show() -> void:
 func pack() -> void:
 	var on := j.on
 	var full: bool = not (on.things as Array).is_empty() and not on.out
-	var led: bool = full and on.get("go", "") in ["in", "yard"] and on.get("why", "") == "arrest" and is_instance_valid(j.guard) and chore.is_empty()
+	var led: bool = full and (on.has("hand") or on.get("go", "") in ["in", "yard"] and on.get("why", "") == "arrest") and is_instance_valid(j.guard) and chore.is_empty()
 	if led:
 		if _porter != j.guard:
 			_drop_pack()

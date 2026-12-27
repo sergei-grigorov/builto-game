@@ -28,7 +28,7 @@ func run(t: Node, seed_v: int) -> void:
 		for p: Vector3 in n:
 			flats.append([k, p])
 	print("    квартир: ", flats.size())
-	t.ok(flats.size() >= 6, "домам хватило места: квартир %d" % flats.size())
+	t.ok(flats.size() >= 5, "домам хватило места: квартир %d" % flats.size())
 	var c := G.vec(v.plots[-3]).lerp(G.vec(v.plots[-1]), 0.5)
 	await t.put(c + Vector3(0, 14.0, 0))
 	G.player.set_physics_process(false)
