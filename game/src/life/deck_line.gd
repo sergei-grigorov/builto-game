@@ -1,11 +1,12 @@
 class_name DeckLine
 extends RefCounted
 ## Работа всей палубой: выбирают канат, встав друг за другом у того конца, куда он уходит, или упираются шестами с борта. Пока дело
-## идёт, его каждый кадр подтверждает тот, кто ведёт судно: перестал - люди расходятся по местам.
+## идёт, его каждый кадр подтверждает тот, кто ведёт судно: перестал - люди расходятся по местам. Развернуть судно на месте - это упереться
+## шестами с двух концов в разные стороны: у носа с одного борта, у кормы с другого.
 
 var v: Vehicle
-var kind := "line"  # line - канат, pole - шесты
-var to := Vector3.ZERO  # line - куда уходит канат, pole - куда выталкивают судно
+var kind := "line"  # line - канат, pole - шесты, spin - шесты с двух концов
+var to := Vector3.ZERO  # line - куда уходит канат, pole - куда выталкивают судно, spin - куда ведут нос
 var since := 0  # когда начали
 var _men: Array = []
 var _spots: Array = []
@@ -17,7 +18,7 @@ var _node: MeshInstance3D = null
 
 static func hold(ship: Vehicle, kind_: String, to_: Vector3) -> DeckLine:
 	var l := ship.deck_line
-	if l == null or l.kind != kind_ or not l.live():
+	if l == null or l.kind != kind_ or not l.live() or kind_ == "spin" and l.to.dot(to_) < 0.0:
 		if l:
 			l.clear()
 		l = DeckLine.new()
@@ -42,7 +43,7 @@ func clear() -> void:
 
 ## Сколько рук поместится.
 func most() -> int:
-	return clampi(2 + int(v._len / 12.0), 2, 4) if kind == "pole" else clampi(2 + int(v._len / 5.0), 2, 10)
+	return 2 if kind == "spin" and v._len < 16.0 else 4 if kind == "spin" else clampi(2 + int(v._len / 12.0), 2, 4) if kind == "pole" else clampi(2 + int(v._len / 5.0), 2, 10)
 
 
 ## Сколько стоит по местам.
@@ -60,11 +61,17 @@ func _spot(i: int) -> Dictionary:
 	while _spots.size() <= i:
 		var n := _spots.size()
 		var e := 1.0 if n % 2 else -1.0
-		var d := (v.global_transform.basis.inverse() * to if kind == "pole" else v.global_transform.affine_inverse() * to) * Vector3(1, 0, 1)
+		var d := (v.global_transform.basis.inverse() * to if kind != "line" else v.global_transform.affine_inverse() * to) * Vector3(1, 0, 1)
 		d = d.normalized()
 		if kind == "line":
 			var z := signf(d.z) if absf(d.z) > 0.05 else -1.0
 			_spots.append({"at": Mate.on_deck(v, Vector3(e * 0.55, 0, z * (v._len * 0.30 - (n / 2) * 0.85))), "yaw": 0.0 if z < 0.0 else PI})
+			continue
+		if kind == "spin":
+			# Нос толкают к повороту, корму - от него.
+			var bow := e < 0.0
+			var side := -signf(d.x if d.x != 0.0 else 1.0) * (1.0 if bow else -1.0)
+			_spots.append({"at": Mate.on_deck(v, Vector3(side * v._wide * 0.36, 0, (-1.0 if bow else 1.0) * (v._len * 0.30 - (n / 2) * 1.3))), "yaw": atan2(-side, 0.0), "out": Vector3(side, 0, 0)})
 			continue
 		# Шестом упираются в ту сторону, откуда уходят.
 		var out := -d
@@ -105,6 +112,31 @@ static func mate(b: Mate, q: Person, dt: float) -> bool:
 	return true
 
 
+## То же для матроса чужого судна. Дело кончилось - возвращается, где стоял. Один на борту - упирается и рулевой.
+static func sailor(b: Harbor.Hand, q: Person, dt: float) -> bool:
+	var l := b.ship.deck_line
+	if l == null or not l.live():
+		if l:
+			l.clear()
+			b.ship.deck_line = null
+		if b.post != Vector3.INF and b.go(q, {"at": b.post, "yaw": 0.0}, dt):
+			b.post = Vector3.INF
+		return b.post != Vector3.INF
+	var i := l._men.find(b)
+	if i < 0:
+		if l._men.size() >= l.most() or b.helm and Harbor.free_hands(b.trip) > 0:
+			return b.post != Vector3.INF
+		i = l._men.size()
+		l._men.append(b)
+		if b.post == Vector3.INF:
+			b.post = b.at
+	if b.go(q, l._spot(i), dt):
+		q.state = "work"
+		b.task = "haul" if l.kind == "line" else "pole"
+		l._on[i] = Time.get_ticks_msec()
+	return true
+
+
 ## Шесты: от рук за борт, в дно или в причал.
 func draw() -> void:
 	var now := Time.get_ticks_msec()
@@ -116,12 +148,13 @@ func draw() -> void:
 		_node.material_override = G.mat("solid")
 		v.add_child(_node)
 	var u := Shaped.Soup.new()
-	var out := (v.global_transform.basis.inverse() * -to * Vector3(1, 0, 1)).normalized()
+	var away := (v.global_transform.basis.inverse() * -to * Vector3(1, 0, 1)).normalized()
 	var push := sin(Rowing.phase() * 0.62) * 0.25
 	var deep := v.to_local(Vector3(v.global_position.x, G.water.level(v.global_position), v.global_position.z)).y - 1.6
 	for i: int in _on:
 		if now - int(_on[i]) > 700:
 			continue
+		var out: Vector3 = _spots[i].get("out", away)
 		var a: Vector3 = _spots[i].at + Vector3(0, 1.15, 0) + out * (0.35 + push)
 		var k := 2.0 if absf(out.z) > absf(out.x) else 1.3
 		var b := Vector3(a.x + out.x * (k + 0.8), deep, a.z + out.z * (k + 0.8))
