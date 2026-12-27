@@ -549,7 +549,6 @@ func _r() -> void:
 	t = await _wait(func() -> bool: return P.bag.count("bread") >= had + 2, 60.0)
 	_ok(t >= 0.0, "принёс и отдал: %.0f с" % t)
 	F.squad.dismiss(q)
-	await T.stand(T.open(T.ground(v.p.x - 9, v.p.z - 5) + Vector3(0, 0.6, 0)))  # до сих пор стоял в закрытой камере: туда с топором не войти
 	# Отнятое по дороге на суд возвращают из рук в руки, и из прежних записей тоже.
 	F.trial.small.clear()
 	F.gossip.acts.clear()  # за хлеб здесь не судят: пока есть дело, инструмент не отдают

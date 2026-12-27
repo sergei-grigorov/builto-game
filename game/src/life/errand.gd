@@ -75,7 +75,7 @@ static func gain(c: Squad, n: int) -> void:
 ## С кем можно торговать: ближние известные деревни, куда дойдут.
 static func towns(from: Vector3) -> Array:
 	var out := []
-	for v: Dictionary in G.folk.around(from, 5, true):
+	for v: Dictionary in G.folk.around(from, 5):
 		if v.get("born", false) and int(v.get("pop", 0)) > 0 and not v.has("empty") and (v.get("seen", false) or G.flat(v.fire).distance_to(G.flat(from)) < 220.0) and G.flat(v.fire).distance_to(G.flat(from)) < FAR:
 			out.append(v)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return G.flat(a.fire).distance_to(G.flat(from)) < G.flat(b.fire).distance_to(G.flat(from)))

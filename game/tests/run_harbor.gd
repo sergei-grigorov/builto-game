@@ -261,8 +261,7 @@ func run(t: Node, seed_v: int) -> void:
 			P.set_physics_process(true)
 			P.bag.gain({"id": "bread", "n": 12})
 			H._aboard(tr, true)
-			await t.till(func() -> bool: return P.deck == ship and P.is_on_floor(), 16.0)
-			await t.sec(1.0)
+			await t.sec(2.0)
 			var men: Array = H._men.get(tr.id, [])
 			P.acts.list.clear()
 			men[0].brain.options(P.acts, men[0])
@@ -276,15 +275,7 @@ func run(t: Node, seed_v: int) -> void:
 			t.ok(float(v.get("bond", 0.0)) >= 2.0, "накормил дважды: доверие %.0f" % float(v.get("bond", 0.0)))
 			tr.hired = true
 			t.ok(H._adrift_off(ship, v), "высадили в шлюпку")
-			# Шлюпку травят на талях, потом в неё спускаются по борту: сам он в воду не попадает.
-			var wet := false
-			for i in 60:
-				await t.sec(0.5)
-				wet = wet or P.in_water
-				if P.deck != null and P.deck != ship:
-					break
-			await t.sec(1.0)
-			t.ok(not wet, "спустился по борту, а не через воду")
+			await t.sec(3.0)
 			print("    в воде ", P.in_water, " палуба ", P.deck, " до судна %.1f" % P.global_position.distance_to(ship.global_position))
 			t.ok(P.deck != null and P.deck != ship and P.deck._len < 6.0, "стою в шлюпке: %s" % P.deck)
 			await Y._look(t, P.global_position + Vector3(0, 0.6, 0), Vector3(6, 4, 6), "ha_dinghy")

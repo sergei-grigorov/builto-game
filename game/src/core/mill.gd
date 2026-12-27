@@ -17,18 +17,14 @@ static var _left := 0  # сколько дел в котле и в работе
 static var _over := false
 static var _at := 0  # сколько потоков сейчас с делом в руках
 static var _halt := false  # новых дел не брать
-static var _alone := false  # игра без экрана, см. _step
-static var _own: Array[Array] = []  # что тогда делает главный поток: [нужда, дело...]
 static var tally: Variant = null  # словарь - считать, что сколько занимает: место в коде -> [раз, мкс, самое долгое, ждали]; только для проверок
 
 
 ## Поток на каждое ядро, кроме двух, занятых кадром.
 static func _hire() -> void:
 	_over = false
-	_alone = DisplayServer.get_name() == "headless"
-	if _alone:
-		(Engine.get_main_loop() as SceneTree).process_frame.connect(_step)
-	var n := 2 if _alone else clampi(OS.get_processor_count() - 2, 3, 6)
+	# Без экрана рисует заглушка движка: сетки в ней заводят без замка, и чем больше потоков, тем чаще прогон падает на ровном месте.
+	var n := 2 if DisplayServer.get_name() == "headless" else clampi(OS.get_processor_count() - 2, 3, 6)
 	_half = n / 2
 	for i in n:
 		var t := Thread.new()
@@ -36,8 +32,8 @@ static func _hire() -> void:
 		_hands.append(t)
 
 
-## at - где это в мире, если известно. draws - заводит ли дело сетки, картинки или материалы.
-static func add(fn: Callable, kind: int, at := Vector3.INF, draws := true) -> void:
+## at - где это в мире, если известно.
+static func add(fn: Callable, kind: int, at := Vector3.INF) -> void:
 	if _hands.is_empty():
 		_hire()
 	var from := ""
@@ -48,11 +44,7 @@ static func add(fn: Callable, kind: int, at := Vector3.INF, draws := true) -> vo
 				break
 	_lock.lock()
 	if not _over:  # закрываемся - новых не берём: дело может само звать следующее
-		var box := [fn, kind == LONG, from, Time.get_ticks_usec()]
-		if _alone and draws:
-			_own.append([_need(kind, at), box])
-		else:
-			_pot[_need(kind, at)].append(box)
+		_pot[_need(kind, at)].append([fn, kind == LONG, from, Time.get_ticks_usec()])
 		_left += 1
 	_lock.unlock()
 	_bell.post()
@@ -92,28 +84,6 @@ static func _take() -> Array:
 			if not q[i][1]:
 				return q.pop_at(i)
 	return []
-
-
-## Без экрана видеосервер - заглушка движка: список сеток в ней без замка, и две сетки, заведённые разом в двух потоках, портят ей
-## память (servers/rendering/dummy/storage, RID_Owner без THREAD_SAFE). Прогоны падали бы на ровном месте и прятали настоящие
-## падения, поэтому там всё, что лепит, делает главный поток, понемногу каждый кадр. На телефоне и в окне так не бывает.
-static func _step() -> void:
-	var until := Time.get_ticks_usec() + 12000
-	while Time.get_ticks_usec() < until and not _halt:
-		_lock.lock()
-		var best := -1
-		for i in _own.size():
-			if best < 0 or _own[i][0] < _own[best][0]:
-				best = i
-		var box: Array = _own.pop_at(best)[1] if best >= 0 else []
-		_lock.unlock()
-		if box.is_empty():
-			return
-		_do(box)
-		box.clear()
-		_lock.lock()
-		_left -= 1
-		_lock.unlock()
 
 
 ## Закончив, поток сразу смотрит, нет ли ещё дела, и спит, только когда взять нечего.
@@ -193,9 +163,6 @@ static func close() -> void:
 		return
 	var rest := []
 	_lock.lock()
-	rest.append_array(_own)
-	_left -= _own.size()
-	_own.clear()
 	for l in _pot:
 		rest.append_array(l)
 		_left -= l.size()

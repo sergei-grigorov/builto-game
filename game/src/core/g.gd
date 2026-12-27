@@ -325,17 +325,16 @@ static func _slab(m: Mesh, rows := false, round := Vector3.ZERO) -> ArrayMesh:
 	return st.commit()
 
 
-## Работа в фоновом потоке, см. Mill. long - долгое неделимое дело (судно целиком, фарватер), at - где это в мире: ближнее к игроку берут
-## раньше. draws - заводит ли дело сетки, картинки или материалы: долгое обычно только считает. Важно лишь прогонам без экрана, см. Mill._step.
-static func job(fn: Callable, long := false, at := Vector3.INF, draws := not long) -> void:
-	Mill.add(fn, Mill.LONG if long else Mill.PLAIN, at, draws)
+## Работа в фоновом потоке, см. Mill. long - долгое неделимое дело (судно целиком, фарватер), at - где это в мире: ближнее к игроку берут раньше.
+static func job(fn: Callable, long := false, at := Vector3.INF) -> void:
+	Mill.add(fn, Mill.LONG if long else Mill.PLAIN, at)
 
 
 ## Дело, чей ответ ждут в q[key]: туда его кладёт главный поток, он же оттуда и читает.
-static func ask(q: Dictionary, key: String, fn: Callable, long := true, draws := not long) -> void:
+static func ask(q: Dictionary, key: String, fn: Callable, long := true) -> void:
 	job(func() -> void:
 		var got: Variant = fn.call()
-		(func() -> void: q[key] = got).call_deferred(), long, Vector3.INF, draws)
+		(func() -> void: q[key] = got).call_deferred(), long)
 
 
 ## Долгое дело по кускам: их разбирают все свободные потоки, и ни один не занят надолго. Готово всё - done в главном потоке получает

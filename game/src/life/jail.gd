@@ -199,19 +199,9 @@ func _walk(v: Dictionary, dt: float) -> void:
 	var to := goal()
 	var me := _frame().affine_inverse() * p.global_position
 	if on.go == "free":
-		var far := G.flat(p.global_position - to).length()
-		goad.point(to if not on.has("hand") else Vector3.INF, dt)
-		if far > 45.0 or far < 2.6 and ((on.things as Array).is_empty() or not is_instance_valid(guard)):
-			_release(v, far < 2.6 and (on.things as Array).is_empty())
-		elif far < 2.6 or on.has("hand"):
-			# Стражник берёт мешок у поста, подходит и отдаёт из рук в руки. Не дошёл - мешок останется у поста.
-			on.hand = float(on.get("hand", 0.0)) + dt
-			_near_t = _near_t + dt if guard.global_position.distance_to(p.global_position) < 1.9 and Chase.open(guard, p.global_position) else 0.0
-			if _near_t > 0.7 and float(on.hand) > 1.2:
-				guard.wave()
-				_release(v, true)
-			elif float(on.hand) > 20.0:
-				_release(v, false)
+		goad.point(to, dt)
+		if G.flat(p.global_position - to).length() < 2.6 or G.flat(p.global_position - to).length() > 45.0:
+			_release(v)
 		return
 	if on.go == "out" and G.sky.hour() > TOIL.y:
 		# Весь день просидел: ужин вполовину, срок длиннее.
@@ -1600,7 +1590,7 @@ func _free() -> void:
 	v.clean = G.sky.time
 	v.erase("case")
 	Outcry.square(v)
-	for key: String in ["tied", "irons", "hold", "yard", "short", "out", "hand"]:
+	for key: String in ["tied", "irons", "hold", "yard", "short", "out"]:
 		on.erase(key)
 	on.out = false
 	G.folk.gossip.served(v)
@@ -1612,17 +1602,15 @@ func _free() -> void:
 	_bark()
 
 
-## Отпускают. given - вещи отданы в руки, иначе лежат мешком у поста. С дурным именем провожают до околицы.
-func _release(v: Dictionary, given: bool) -> void:
-	if given:
+## У поста отдают вещи. С дурным именем провожают до околицы. Ушёл и не взял - лежат там мешком.
+func _release(v: Dictionary) -> void:
+	if G.flat(G.player.global_position - G.vec(on.post)).length() < 4.0:
 		take_things()
-	else:
-		G.say(Lang.t("Стражник: Вещи твои у поста, в мешке"))
 	if int(v.rep) < 0:
 		v.banned = G.sky.time
-		G.say(Lang.t("Стражник: Вот твои вещи. Но имя у тебя дурное: уходи, пустят только с дарами") if given else Lang.t("Стражник: Имя у тебя дурное: уходи, пустят только с дарами"), "info")
+		G.say(Lang.t("Стражник: Вот твои вещи. Но имя у тебя дурное: уходи, пустят только с дарами"), "info")
 	else:
-		G.say(Lang.t("Стражник: Вот твои вещи. Ступай, но мы помним") if given else Lang.t("Стражник: Ступай, но мы помним"), "ok")
+		G.say(Lang.t("Стражник: Вот твои вещи. Ступай, но мы помним"), "ok")
 	_end(true)
 
 
@@ -2160,14 +2148,6 @@ class Watch extends Brain:
 			_near += dt
 			q.state = "walk"
 			return [Brain.to(q, side).normalized(), 2.4]
-		if on.has("hand"):
-			polite = false
-			if to.length() > 1.5:
-				q.state = "walk"
-				return [to.normalized(), 1.8]
-			q._yaw = atan2(-to.x, -to.z)
-			q.state = "idle"
-			return [Vector3.ZERO, 0.0]
 		if on.go == "free":
 			var post := G.vec(on.post)
 			if Brain.to(q, post).length() > 0.9:

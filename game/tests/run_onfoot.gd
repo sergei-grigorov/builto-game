@@ -159,8 +159,7 @@ func _hired(v: Vehicle, s: Squad) -> void:
 	var out := (v.global_position - land) * Vector3(1, 0, 1)
 	G.player.set_physics_process(false)
 	G.player.global_position = land + out.normalized() * out.length() * 0.5 + Vector3(0, 6.0, 0)
-	var q := Brain.spawn(O.vil, 460, "farmer", land, Brain.new())
-	q.brain = null
+	var q := Brain.spawn(O.vil, 460, "farmer", land, null)
 	await T.sec(2.0)
 	s.hire(q)
 	var m: Dictionary = s.mates[-1]

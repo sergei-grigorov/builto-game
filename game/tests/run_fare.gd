@@ -10,7 +10,7 @@ func run(t: Node, seed_v: int) -> void:
 	var a := OS.get_cmdline_user_args()
 	var only: String = a[3] if a.size() > 3 else "hsckrmoeq"
 	var P := G.player
-	var v: Dictionary = load("res://tests/run_towns.gd").alive(8, func(q: Dictionary) -> bool: return q.style != "tent")
+	var v: Dictionary = G.folk.around(P.global_position, 2)[0]
 	G.sky.time = floorf(G.sky.time) + 0.40
 	await t.stand(t.ground(v.p.x + 9, v.p.z + 12) + Vector3(0, 0.6, 0))
 	t.ok(await t.till(func() -> bool: return is_instance_valid(v.get("crew")) and _men(v).size() > 2, 40.0), "жители на месте")

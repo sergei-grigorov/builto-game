@@ -211,8 +211,6 @@ static func owe(v: Dictionary) -> void:
 		return
 	v.erase("parted")
 	G.folk.war.apart(v)
-	if Larder.hungry(v):
-		Fate.plough(v, true)  # расстались впроголодь: пока игрока нет, прибавят огород
 	var n := (v.done as Array).size()
 	var due := gone * pace(v) + float(v.work) * 0.6
 	v.owed = {"t": v.last, "n": clampi(int(due), 0, maxi(maxi(G.folk.elder.steward.line(v), limit(v) - count(v)), int(v.get("want") is String))), "k": 0, "was": n}

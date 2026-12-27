@@ -785,7 +785,7 @@ func _lay(plan: String, at: Transform3D, fn: Callable, veil := false, drop := Ca
 					return
 				for i in hulls.size():
 					Shaped._baked[hulls[i][0][0]] = [hulls[i][0][1], pics[i]]
-				q.later = later, at.origin)).call_deferred(), true, at.origin, true)
+				q.later = later, at.origin)).call_deferred(), true, at.origin)
 
 
 var _outfit: Array[Dictionary] = []  # суда уже в мире, а припас им раскладывают следующими кадрами: {v, part, todo}
@@ -1821,7 +1821,7 @@ func guide(k: Skipper, plan: String) -> void:
 		for q: Array in tries:
 			var way := Harbor.fairway(at, q[2], need)
 			if way.size() > 1:
-				(func() -> void: out.merge({"to": q[0], "spot": q[1], "way": way})).call_deferred()
+				out.merge.call_deferred({"to": q[0], "spot": q[1], "way": way})
 				return, true)
 
 
@@ -2559,7 +2559,7 @@ class Craft:
 		var used := Dockside.hulls_near(G.arr_xf(v.port.xf).origin if v.has("port") else Vector3(v.shore[0], 0, v.shore[1]))
 		G.ask(q, "spots", func() -> Array:
 			Skiff.warm()
-			return Dockside.moorings(w, used), true, true)
+			return Dockside.moorings(w, used))
 
 	func _key() -> String:
 		return "%s%s%d" % [v.has("port"), v.get("city", false), (v.get("port", {}).get("slips", []) as Array).size()]

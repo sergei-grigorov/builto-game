@@ -850,26 +850,3 @@ TEST_CASE("Берег реки у шестой версии уходит под 
                                             << now / static_cast<float>(n));
     CHECK(now < was * 0.7F);
 }
-
-TEST_CASE("Пустота у самой травы: вход в пещеру, тонкий свод и яма, а под цельной землёй её нет") {
-    World w(7, 6);
-    int natural = 0, open = 0;
-    for (float x = -400; x < 400; x += 7)
-        for (float z = -400; z < 400; z += 7) {
-            const bool empty = w.hollow(x, z, 2.5F);
-            natural += empty ? 1 : 0;
-            if (w.gen().height(x, z) > 4 && w.top(x, z) < w.gen().height(x, z) - 3 && w.gen().column(x, z).rock < 0.1F) {
-                ++open;
-                CHECK(empty);
-            }
-        }
-    CHECK(natural >= open);
-    CHECK(open > 0);
-    float x = 0;
-    while (w.gen().height(x, 5) < 6 || w.hollow(x, 5, 2.5F))
-        x += 3;
-    const float y = w.top(x, 5);
-    for (int i = 0; i < 5; ++i)
-        w.dig({x, y - 0.5F * static_cast<float>(i), 5}, 1.0F, 1.0F, 0.0F);
-    CHECK(w.hollow(x, 5, 2.5F));
-}

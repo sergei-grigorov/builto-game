@@ -41,7 +41,9 @@ func _s() -> Squad:
 
 
 func _setup() -> bool:
-	v = load("res://tests/run_towns.gd").alive(9, func(q: Dictionary) -> bool: return q.style in ["wood", "stone"])
+	for q in G.folk.around(G.player.global_position, 3):
+		if v.is_empty() and q.style in ["wood", "stone"]:
+			v = q
 	await T.stand(v.p + Vector3(7, 0.8, 7))
 	await T.sec(6.0)
 	Ages.hurry(v)

@@ -29,22 +29,18 @@ func run(t: Node, seed_v: int) -> void:
 			var at := v.global_position
 			print("    ", c.command("go"), " ветер ", w.snappedf(0.1), " сила ", snappedf(G.sky.wind, 0.01))
 			var gone := -1
-			var made := 0.0  # сколько прошло своим ходом: у мели идут галсами и к началу возвращаются
-			var last := at
-			for i in (36 if v._len < 24.0 else 60):  # большому сперва завозят верп шлюпкой
+			for i in 36:
 				await t.sec(5.0)
-				made += G.flat(v.global_position - last).length()
-				last = v.global_position
 				if i % 3 == 0:
 					for q: Variant in G.folk.people:
-						if is_instance_valid(q) and (q as Person).brain is Mate and ((q as Person).brain as Mate).m in c.mates and is_instance_valid(((q as Person).brain as Mate).ship) and ((q as Person).brain as Mate).m.role == "helm":
+						if is_instance_valid(q) and (q as Person).brain is Mate and ((q as Person).brain as Mate).s == c and ((q as Person).brain as Mate).m.role == "helm":
 							var b := (q as Person).brain as Mate
 							print("        рулевой ", q.state, " ", b.task, ", крутит ", snappedf(v.angular_velocity.y, 0.001), ", руль ", snappedf(v._steer, 0.1), ", хочет ", int(rad_to_deg(angle_difference(v.global_rotation.y, b._tack(0.0)))), "°, в обход ", -999 if b._alt == INF else int(rad_to_deg(angle_difference(v.global_rotation.y, b._alt))), "°, мель у носа ", c.lee, ", заморожено ", v.freeze, ", причален ", v.moored, ", сел ", v.stuck, ", идём ", c.go)
-					print("      %d с: от ветра %d°, ход %.2f, прошло %.0f м, всего %.0f м, реи %s" % [(i + 1) * 5, int(rad_to_deg(angle_difference(atan2(Vehicle.wind_dir().x, Vehicle.wind_dir().z), v.global_rotation.y))), G.flat(v.linear_velocity).length(), G.flat(v.global_position - at).length(), made, v.rig.spars.map(func(p: Build.Piece) -> String: return "%.1f" % float(p.data.get("up", -1.0)))])
-				if gone < 0 and made > 40.0 and G.flat(v.global_position - at).length() > 25.0 and G.flat(v.linear_velocity).length() > 0.3:
+					print("      %d с: от ветра %d°, ход %.2f, прошло %.0f м, реи %s" % [(i + 1) * 5, int(rad_to_deg(angle_difference(atan2(w.x, w.z), v.global_rotation.y))), G.flat(v.linear_velocity).length(), G.flat(v.global_position - at).length(), v.rig.spars.map(func(p: Build.Piece) -> String: return "%.1f" % float(p.data.get("up", -1.0)))])
+				if gone < 0 and G.flat(v.global_position - at).length() > 40.0:
 					gone = (i + 1) * 5
 					break
-			t.ok(gone > 0, "%s: носом на ветер, увалило, прошло 40 м и ушло на 25 м за %d с" % [k, gone])
+			t.ok(gone > 0, "%s: носом на ветер, увалило и ушло на 40 м за %d с" % [k, gone])
 			await _away(t, v, c)
 		if only.contains("m"):
 			# Носом к берегу, ветер в спину: дойти до мели команда не должна.
@@ -99,7 +95,7 @@ func run(t: Node, seed_v: int) -> void:
 					hands_ = maxi(hands_, v.deck_line.count())
 				if i % 4 == 0:
 					for q: Variant in G.folk.people:
-						if is_instance_valid(q) and (q as Person).brain is Mate and ((q as Person).brain as Mate).m in c.mates and is_instance_valid(((q as Person).brain as Mate).ship) and ((q as Person).brain as Mate).m.role == "helm":
+						if is_instance_valid(q) and (q as Person).brain is Mate and ((q as Person).brain as Mate).s == c and ((q as Person).brain as Mate).m.role == "helm":
 							var b := (q as Person).brain as Mate
 							print("        лоцман %s, ведут %s, обход %s, велено идти %s, осадка %.2f, верп %s" % [v.pilot.stage if v.pilot else "нет", v.pilot.shove.snappedf(0.1) if v.pilot else "-", b._alt != INF, c.go, v.draft(), "%s %.0f м" % [v.kedge.step, G.flat(v.kedge.spot - v.global_position).length()] if is_instance_valid(v.kedge) else "-"])
 					print("      %d с: прошло %.0f м, ход %.2f, мель у носа %s, глубина %.1f" % [(i + 1) * 5, G.flat(v.global_position - at).length(), G.flat(v.linear_velocity).length(), c.lee, Seaway.depth(v.global_position)])

@@ -158,9 +158,7 @@ func _land(t: Node) -> void:
 	_clear(car.global_position, Vector3(0, 0, -20))
 	P.stick = Vector2(0, -1)
 	var a := car.global_position
-	for i in 10:
-		await t.sec(0.5)
-		print("      %.1f с: прошла %.1f м, ход %.1f, тяга %.1f, сила %.0f, масса %.0f, лошадей %d, стоит %s, на приколе %s, земля готова %s, y над землёй %.2f, наклон %.2f, упёрлась %s" % [(i + 1) * 0.5, car.global_position.distance_to(a), car.linear_velocity.length(), car.throttle, car._power(), car.mass, car.team.size(), car.freeze, car.moored, G.terrain.loaded(car.global_position), car.global_position.y - G.world.top(car.global_position.x, car.global_position.z), car.global_basis.y.y, car.get_colliding_bodies().map(func(o: Node) -> String: return "%s/%s" % [o.name, o.get_parent().name])])
+	await t.sec(5.0)
 	await t.shot("v_car")
 	t.ok(car.global_position.distance_to(a) > 8.0, "повозка едет: %.1f м за 5 с, %d км/ч" % [car.global_position.distance_to(a), int(car.linear_velocity.length() * 3.6)])
 	t.ok(car.global_basis.y.y > 0.7, "повозка не опрокинулась")

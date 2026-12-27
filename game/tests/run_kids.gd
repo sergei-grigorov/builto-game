@@ -16,7 +16,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.time = floorf(G.sky.time) + 10.0 / 24.0
 	var a := OS.get_cmdline_user_args()
 	var only: String = a[3] if a.size() > 3 else "hobds"
-	vil = load("res://tests/run_towns.gd").alive(9)
+	vil = G.folk.around(P.global_position, 3)[0]
 	_calm()
 	var at: Vector3 = vil.fire
 	at.y = G.world.top(at.x + 4.0, at.z)

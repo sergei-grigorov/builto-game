@@ -61,9 +61,8 @@ static func _lot(v: Dictionary) -> int:
 		return small
 	var c := Vector2i(int(id.get_slice(",", 0)), int(id.get_slice(",", 1)))
 	var big := Vector2i(floori(c.x / 3.0), floori(c.y / 3.0))
-	# Город - только в четырёх клетках из девяти, с одного края: тогда от города до города не меньше пятисот метров.
-	var one := absi(hash([G.seed_value, "city", big.x, big.y])) % 4
-	if c - big * 3 == Vector2i(one % 2, one / 2):
+	var one := absi(hash([G.seed_value, "city", big.x, big.y])) % 9
+	if c - big * 3 == Vector2i(one % 3, one / 3):
 		return 3 if G.folk._shore(v) and Harbor.water(v, 14.0) > 1.8 else 2
 	var two := absi(hash([G.seed_value, "town", big.x, big.y])) % 9
 	return 2 if c - big * 3 == Vector2i(two % 3, two / 3) else small
@@ -694,10 +693,10 @@ static func trouble(v: Dictionary) -> void:
 
 
 ## Едоков больше, чем еды: прежде домов распахивают ещё один огород. И там, где игрока нет, тоже.
-static func plough(v: Dictionary, now := false) -> bool:
+static func plough(v: Dictionary) -> bool:
 	if holds(v) or v.get("want") is String or int(v.get("over", 0)) >= 6 or v.get("new", false) or (v.done as Array).size() < 7:
 		return false
-	if not now and float(v.get("starve", 0.0)) <= 0.8 or not fits(v, "field"):
+	if float(v.get("starve", 0.0)) <= 0.8 or not fits(v, "field"):
 		return false
 	v.want = "field"
 	return true

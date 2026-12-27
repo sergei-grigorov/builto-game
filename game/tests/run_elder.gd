@@ -717,21 +717,17 @@ func _helm() -> void:
 			break
 	T.ok(not E.voyage.pilot.is_empty(), "глава молчит, а еды мало: капитан сам повёл в порт")
 	var far := G.flat(_ship.global_position).distance_to(G.flat(dock))
-	OS.set_environment("BUILTO_HELM", "1")
-	if _ship.pilot:
-		_ship.pilot._log = true
 	Engine.time_scale = 4.0
 	for i in 120:
 		await T.sec(1.0)
 		G.sky.wind = 0.45
 		if E.voyage.pilot.is_empty():
 			break
-		if i % 10 == 0:
+		if i % 20 == 0:
 			var a: Vector3 = E.voyage.pilot.way[0]
 			var act := c.mates.map(func(m: Dictionary) -> String: return "%s %s %s" % [m.role, c.person(m).state if c.person(m) else "нет", (c.person(m).brain as Mate).task if c.person(m) else ""])
-			print("      до точки %.0f м из %d, курс %.2f нос %.2f, ход %.1f, паруса %.1f, поднято %s, вода %.2f, люди %s, мель у носа %s, глубина %.1f, осадка %.1f, лоцман %s, ведут %s, отрезков %d" % [G.flat(a - _ship.global_position).length(), E.voyage.pilot.way.size(), c.course, _ship.global_rotation.y, _ship.linear_velocity.length(), c.canvas, _ship.rig.spars.map(func(p: Build.Piece) -> float: return snappedf(p.data.get("up", -1.0), 0.1)), _ship.water, act, c.lee, Seaway.depth(_ship.global_position), _ship.draft(), _ship.pilot.stage if _ship.pilot else "-", _ship.pilot.shove.snappedf(0.1) if _ship.pilot else "-", _ship.pilot.lane.size() if _ship.pilot else 0])
+			print("      до точки %.0f м из %d, курс %.2f нос %.2f, ход %.1f, паруса %.1f, поднято %s, вода %.2f, люди %s" % [G.flat(a - _ship.global_position).length(), E.voyage.pilot.way.size(), c.course, _ship.global_rotation.y, _ship.linear_velocity.length(), c.canvas, _ship.rig.spars.map(func(p: Build.Piece) -> float: return snappedf(p.data.get("up", -1.0), 0.1)), _ship.water, act])
 	Engine.time_scale = 1.0
-	OS.unset_environment("BUILTO_HELM")
 	var left := G.flat(_ship.global_position).distance_to(G.flat(dock))
 	T.ok(left < far * 0.7, "подошли: было %.0f м, стало %.0f, на якоре %s" % [far, left, _ship.moored])
 	var off := Vector2(v.shore[0], v.shore[1]).distance_to(G.flat(_ship.global_position))

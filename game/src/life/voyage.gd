@@ -385,11 +385,7 @@ func sail_to(c: Squad, to: Vector3, name: String, id := "") -> void:
 	var need := c.vessel.draft() + 0.2
 	var job := {"way": null, "crew": c, "to": id, "name": name}
 	_path = job
-	stopped = null
 	G.ask(job, "way", func() -> Array: return Harbor.fairway(from, to, need))
-
-
-var stopped: Squad = null  # кому старший отменил этот путь своим приказом
 
 
 ## Старший приказал своё про ход и курс: капитан больше не ведёт к берегу.
@@ -397,7 +393,6 @@ func ordered(c: Squad, what: String) -> void:
 	if what in ["course", "hold", "left", "right", "stop", "moor", "long"] and not pilot.is_empty() and pilot.crew == c:
 		pilot = {}
 		_path = {}
-		stopped = c
 
 
 func _steer(_dt: float) -> void:

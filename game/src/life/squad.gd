@@ -1572,23 +1572,19 @@ var _beds_at := 0
 var _hut := {}  # шалаш, который сейчас ставят, см. Tents
 
 
-var _pitcher: Variant = null  # кто сейчас несёт костёр или лежанку
-
-
 func _camp_step(q: Person) -> Array:
 	if not _hut.is_empty() and not camp.is_empty() and is_same(_hut.ids, camp.ids) and not (_hut.rest as Array).is_empty():
 		return G.folk.tents.steps(q, _hut) if Tents.hands(_hut) < Tents.HANDS else []
 	_hut = {}
 	var c := _camp_next()
-	# Взялся один. Дело у него перебили или он пропал с глаз - берётся следующий, а не стоит недостроенный лагерь до утра.
-	var taken: bool = is_instance_valid(_pitcher) and (_pitcher as Person)._steps.any(func(e: Dictionary) -> bool: return e.has("lair") and is_same(e.lair, camp.ids))
-	if c.is_empty() or taken:
+	if c.is_empty() or camp.get("busy", false):
 		return []
 	var own := camp  # пока несут, лагерь могли снять или разбить в другом месте
-	_pitcher = q
+	own.busy = true
 	var p: Vector3 = c.at
 	p.y = G.world.top(p.x, p.z)
 	if c.what == "hut":
+		own.busy = false
 		camp.huts = int(camp.huts) + 1
 		var up := func() -> void:
 			if is_same(own, camp) and _camp_next().is_empty():
@@ -1596,8 +1592,9 @@ func _camp_step(q: Person) -> Array:
 		_hut = G.folk.tents.up(Tents.hut(c.xf, int(c.beds), {"nail": true, "tent": int(camp.huts)}), camp.ids, p, [q], up)
 		return q._steps if not _hut.is_empty() else []
 	var aside := p + Vector3(-4.0, 0, 3.0)
-	return [{"lair": own.ids, "go": aside, "r": 1.6, "do": "lift", "t": 1.6, "face": aside, "carry": "", "wait": 15.0, "fn": Callable()},
-		{"lair": own.ids, "go": p + Vector3(0.9, 0, 0.9), "r": 1.8, "do": "tie", "t": 4.0, "face": p, "carry": "firewood" if c.what == "fire" else "bedroll", "fn": func() -> void:
+	return [{"go": aside, "r": 1.6, "do": "lift", "t": 1.6, "face": aside, "carry": "", "wait": 15.0, "undo": func() -> void: own.busy = false, "fn": Callable()},
+		{"go": p + Vector3(0.9, 0, 0.9), "r": 1.8, "do": "tie", "t": 4.0, "face": p, "carry": "firewood" if c.what == "fire" else "bedroll", "undo": func() -> void: own.busy = false, "fn": func() -> void:
+		own.busy = false
 		if not is_same(own, camp):
 			return
 		if c.what == "fire":

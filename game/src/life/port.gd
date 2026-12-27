@@ -147,18 +147,6 @@ static func quoins(w: float, d: float, y: float, h: float, off := 0.0) -> Array:
 	return out
 
 
-## Проход шириной с человека по этим точкам: здесь ходят от двери к лестнице (см. Doorway.of), мебель не ставят.
-static func lane(pts: Array) -> Array:
-	var out := []
-	for i in pts.size() - 1:
-		var a: Vector2 = pts[i]
-		var b: Vector2 = pts[i + 1]
-		var n := ceili(a.distance_to(b) / 0.3)
-		for k in n + 1:
-			out.append(Rect2(a.lerp(b, float(k) / n) - Vector2(0.32, 0.32), Vector2(0.64, 0.64)))
-	return out
-
-
 ## Городской дом: каменный низ, штукатуреный верх, черепица. front смотрит в -z.
 static func house(w: float, d: float, floors: int, paint: String, shop := false, no := 0) -> Array:
 	const H := 2.8
@@ -228,8 +216,6 @@ static func house(w: float, d: float, floors: int, paint: String, shop := false,
 		var room := {"c": Vector3(0, f * H + 0.07 * float(f > 0), 0), "half": Vector2(w, d) * 0.5 - Vector2(T, T), "holes": holes, "high": H - 0.14, "use": "bed" if f > 0 else "shop" if shop else "live", "upstairs": floors > 1}
 		if floors > 1:
 			room.hatch = Vector2(w * 0.5 - T - 0.52, d * 0.5 - T - 0.55)
-			if f == 0:
-				room.free = lane([Vector2(w * 0.5 - T - 0.5, d * 0.5 - 0.8), Vector2(1.2, d * 0.5 - 2.3), Vector2(0, 1.0 - d * 0.5)])
 		if f == 0:
 			room.door = Vector3(0, 0, -d * 0.5)
 		room.busy = []

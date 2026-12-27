@@ -95,8 +95,6 @@ public:
     [[nodiscard]] bool mouth(float x, float z, const Column& c, float step) const;
     /// Бывают ли устья на этом квадрате. Дёшево: почти везде их нет.
     [[nodiscard]] bool mouths(float x, float z, float size) const;
-    /// Бывают ли здесь пустоты ближе depth к траве.
-    [[nodiscard]] bool shallow(float x, float z, float depth) const;
     [[nodiscard]] float density(float x, float y, float z, const Column& c) const;
     /// Столбец породы сверху донизу: что не зависит от высоты, посчитано один раз.
     class Shaft {
