@@ -856,6 +856,16 @@ func _h() -> void:
 	Doorway.swing(r.gate.door, false)
 	var door: Build.Piece = G.build.parts.get(r.gate.door)
 	var box := G.build.add("chest", (r.gate.f as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, 0.35, 0.55)), Items.get_def("chest").part.size, {}, true)
+	await T.sec(3.0)
+	var f := (r.gate.f as Transform3D).affine_inverse()
+	for q in F.people:
+		var c: Chase = null
+		if is_instance_valid(q) and q.brain is Outcry.Hand:
+			c = q.brain.chase
+		elif is_instance_valid(q) and q.brain is Jail.Watch:
+			c = q.brain._run
+		if c:
+			print("      ищет %s: стоит %s, %s, потерял %.1f с назад у %s, след до %d из %d, мест %d (в осях двери)" % [q.pname, (f * q.global_position).snappedf(0.1), c.stage, c.lost, (f * c.spot).snappedf(0.1), c.known, Chase.last(), c._posts.size()])
 	var t := await _wait(func() -> bool: return not J.on.has("nab"), 100.0)
 	_ok(t >= 0.0 and J.on.get("tied", false), "вошли и взяли в доме: %.0f с" % t)
 	_ok(not G.build.parts.has(door.id) or door.data.get("open", false) or not G.build.parts.has(box), "дверь открыли или выломали")

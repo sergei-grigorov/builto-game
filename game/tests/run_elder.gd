@@ -617,8 +617,14 @@ func _tour() -> void:
 	var seen := {}
 	var coins := int(v.coins)
 	G.sky.time = floorf(G.sky.time) + 1.34
+	var plan := ""
 	for i in 240:
 		await T.sec(0.5)
+		for q: Dictionary in E.ties.wait:
+			var now_ := "%s, дальше %d" % [q.deal.to, (q.deal.get("ports", []) as Array).size()]
+			if now_ != plan:
+				plan = now_
+				print("      ждёт пути в %s; судно свободно %s, на якоре %s, работы у него %d, ищут %s" % [now_, G.folk.harbor._idle(_ship), _ship.moored, G.folk.harbor.jobs.filter(func(j: Dictionary) -> bool: return is_same(j.ship, _ship)).size(), not G.folk.harbor._seek.is_empty()])
 		var on := G.folk.harbor.trips.filter(func(t: Dictionary) -> bool: return is_same(t.get("ship"), _ship))
 		if not on.is_empty():
 			var key := "%s %s" % [on[0].leg, on[0].to if on[0].leg in ["out", "stay"] else ""]

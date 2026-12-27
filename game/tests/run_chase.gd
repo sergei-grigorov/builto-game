@@ -106,6 +106,7 @@ func _tick() -> float:
 func _bear() -> void:
 	for k: String in ["bear", "boar"]:
 		var safe := 0
+		var gone := 0
 		for i in 5:
 			var a := i * TAU / 5.0
 			var c := await _place(k, Vector3(cos(a), 0, sin(a)) * 5.0)
@@ -115,16 +116,25 @@ func _bear() -> void:
 			var said := c.state == "warn"
 			var s := 0.0
 			var top := 0.0
-			while s < 25.0 and c.state in ["warn", "hunt"] and not P.dead:
+			var was := c.global_position
+			while s < 25.0 and is_instance_valid(c) and c.state in ["warn", "hunt"] and not P.dead:
 				var dt := await _tick()
 				s += dt
+				if not is_instance_valid(c):
+					print("    %s пропал на бегу: был в %.0f м, у %s, построек рядом %d" % [k, was.distance_to(P.global_position), was.round(), G.build.structure.near(was + Vector3(0, 1.5, 0), 3.0).size()])
+					break
+				was = c.global_position
 				P.want_run = true
 				_steer(((P.global_position - c.global_position) * Vector3(1, 0, 1)).normalized(), dt)
 				top = maxf(top, c.global_position.distance_to(P.global_position))
 			P.stick = Vector2.ZERO
+			if not is_instance_valid(c):
+				gone += 1
+				continue
 			var fine := said and P.health >= 60.0 and not c.state in ["warn", "hunt"]
 			safe += int(fine)
 			print("    %s %d: за %.1f с, здоровья %.0f, сил %.0f, оторвался на %.0f м, теперь %s" % [k, i, s, P.health, P.energy, top, c.state])
+		T.ok(gone == 0, "%s: зверь, что гонится, не пропадает: %d" % [k, gone])
 		T.ok(safe >= 4, "%s: убежал в %d из 5" % [k, safe])
 	var c := await _place("bear", Vector3(3.5, 0, 0))
 	c.set_meta("mine", true)
