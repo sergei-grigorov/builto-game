@@ -1656,7 +1656,6 @@ func _free() -> void:
 	for key: String in ["tied", "irons", "hold", "yard", "short", "out", "hand"]:
 		on.erase(key)
 	on.out = false
-	_seize_sack()  # лежали мешком у поста - стражник поднимет и отдаст, а не сами прыгнут в рюкзак
 	G.folk.gossip.served(v)
 	v.rep = maxi(int(v.rep), -15)
 	on.day = false

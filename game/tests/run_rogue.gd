@@ -123,7 +123,7 @@ func _guard() -> void:
 				print("    чужой пропал на глазах: ", _near[id])
 			elif not now.has(id) and _near[id][2]:
 				_blame("пропал на глазах %s" % [_near[id]])
-			elif now.has(id) and _near[id][2] and (now[id][2] or P.global_position.distance_to(_at) < 1.0) and (now[id][1] as Vector3).distance_to(_near[id][1]) > 4.5:
+			elif now.has(id) and _near[id][2] and (now[id][1] as Vector3).distance_to(_near[id][1]) > 4.5:
 				_blame("перенёсся %s" % [now[id]])
 		if not _near.is_empty():
 			for id: int in now:
