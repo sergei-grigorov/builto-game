@@ -36,9 +36,10 @@ LANES = (os.cpu_count() or 2) + 1  # прогонов сразу: ядер у м
 AIM = 3  # минут на дорожку; дольше идут только неделимые прогоны. Вес в списке - минуты прогона на занятой машине
 MOST = 14  # машин: одновременно работ не больше двадцати, место нужно и подготовке
 LIMIT = 20 * 60  # секунд на прогон, если не сказано иное
-HEAP = ["env", "LD_PRELOAD=/lib/x86_64-linux-gnu/libc_malloc_debug.so.0", "GLIBC_TUNABLES=glibc.malloc.check=3"]  # строгая куча: «gang m +HEAP», «run split 7 t heap»
-# Та же строгая куча, но brk не подрезают и растят крупно: проверка двух куч на одном brk, см. heaps
-WIDE = [*HEAP[:2], HEAP[2] + ":glibc.malloc.trim_threshold=17179869184:glibc.malloc.top_pad=67108864"]
+# Строгая куча: «gang m +HEAP», «run split 7 t heap». Только без подрезания brk: связка открыта с RTLD_DEEPBIND и берёт память у libc, а движок -
+# у подставленной кучи, и обе двигают один brk под разными замками. С подрезанием память портила сама проверка: 19 из 20 без всякой игры, см. heaps.
+RAW = ["env", "LD_PRELOAD=/lib/x86_64-linux-gnu/libc_malloc_debug.so.0", "GLIBC_TUNABLES=glibc.malloc.check=3"]  # прежний вид, только для опыта heaps
+HEAP = [*RAW[:2], RAW[2] + ":glibc.malloc.trim_threshold=17179869184:glibc.malloc.top_pad=67108864"]
 AGAIN = 8 * 60  # провал дольше этого второй раз не гоняем: машине отпущено 50 минут
 QUIET = 240  # после ошибки в коде прогон часто замирает: столько ждём вывода и снимаем
 DUMB = 360  # и без ошибки столько молчат только зависшие
@@ -61,7 +62,7 @@ def wanted(full, text):
         return full
     out = []
     for p in asked:
-        env = [w[1:] for w in p if re.fullmatch(r"\+(BUILTO_\w+|TRACE|HEAP)", w)] + [w for w in p if re.fullmatch(r"=\d{2,4}|@\d{1,6}\w?|!", w)]
+        env = [w[1:] for w in p if re.fullmatch(r"\+(BUILTO_\w+|TRACE|HEAP|CORE)", w)] + [w for w in p if re.fullmatch(r"=\d{2,4}|@\d{1,6}\w?|!", w)]
         p = [w for w in p if w[0] not in "+=@!"]
         was = len(out)
         same = [q for q in full if q[0] == p[0]]
@@ -159,6 +160,8 @@ def play(what, letters, flags, log):
         env = os.environ | {k: "1" for k in flags if k.startswith(("BUILTO_", "TRACE"))} | {"BUILTO_LIGHT": "1", "XDG_DATA_HOME": f"{home}/data", "XDG_CONFIG_HOME": f"{home}/config", "XDG_CACHE_HOME": f"{home}/cache"}
         # Меню жмут пальцем, а без окна касания в кнопки не попадают.
         tight = HEAP if "HEAP" in flags else []
+        if "CORE" in flags:  # «order gj +CORE» - упавший оставит слепок, следы всех потоков лягут рядом с журналом
+            cores_on()
         face = ["xvfb-run", "-a", "-s", "-screen 0 1600x720x24", *tight, GODOT] if what == "menu" else [*tight, GODOT, "--headless"]
         p = subprocess.Popen([*face, "--path", f"{ROOT}/game", "--audio-driver", "Dummy", "--resolution", "1600x720", "--", *args],
                              stdout=f, stderr=subprocess.STDOUT, env=env, start_new_session=True)
@@ -191,6 +194,9 @@ def play(what, letters, flags, log):
                 pass
         p.wait()
     text = open(log, encoding="utf-8", errors="replace").read()
+    if "CORE" in flags and p.returncode and not why:
+        keep_core(LOGS)
+        read_cores(LOGS, os.path.basename(log)[:-4])
     return (124 if why else p.returncode), int(time.monotonic() - t), text, why
 
 
@@ -279,7 +285,11 @@ def pair(spec):
     if what == "shoot":  # «пара: <дерево> shoot wsu_look2» - одна съёмка обеими играми подряд на одной машине
         global ROOT
         here, out = ROOT, 0
-        for n, g in [("до", os.path.dirname(old)), ("после", here)] if old else [("после", here)]:
+        turns = [("до", os.path.dirname(old)), ("после", here)] if old else [("после", here)]
+        if "abba" in letters:  # до, после, после, до: чтобы прогретая машина не досталась одной стороне
+            letters.remove("abba")
+            turns = [(f"{n}_{i // 2 + 1}", g) for i, (n, g) in enumerate(turns + turns[::-1])]
+        for n, g in turns:
             ROOT = g
             out += shoot(" ".join(letters))
             os.rename("/tmp/shots", f"{LOGS}/{n}")
@@ -501,8 +511,8 @@ def heaps(times):
     shutil.copytree(f"{HERE}/shoot/engine", at, dirs_exist_ok=True)
     subprocess.run("gcc -O1 -g '-DNAME(x)=lib_##x' -shared -fPIC heaplib.c -o heaplib.so && gcc -O1 -g '-DNAME(x)=main_##x' heaplib.c heaps.c -o heaps -ldl -lpthread && ldd --version | head -1", shell=True, cwd=at, check=True)
     heap_works()
-    for name, pre, bind, men in (("две кучи, потоков 3", HEAP, "deep", 3), ("две кучи, поток один", HEAP, "deep", 0), ("две кучи, без подрезания", WIDE, "deep", 3),
-                                 ("одна строгая", HEAP, "flat", 3), ("одна обычная", [], "deep", 3)):
+    for name, pre, bind, men in (("две кучи, потоков 3", RAW, "deep", 3), ("две кучи, поток один", RAW, "deep", 0), ("две кучи, без подрезания", HEAP, "deep", 3),
+                                 ("одна строгая", RAW, "flat", 3), ("одна обычная", [], "deep", 3)):
         ends, says = collections.Counter(), []
         for i in range(times):
             try:
@@ -568,14 +578,14 @@ def shoot(name):
     live, shots = "/tmp/live_ci", "/tmp/shots"
     log = f"{shots}/{'_'.join([name, *extra]).replace('=', '')}.log"
     keys = [w for q in extra if q.startswith("rt-") for w in ("--render-thread", q[3:])]  # «x_bury rt-separate» - с ключом движка
-    tight = HEAP if "heap" in extra else WIDE if "wide" in extra else []  # «x_leap rt-separate heap ~3» - строгая куча (wide - без подрезания brk); ~3 отличает заход только именем журнала
+    tight = HEAP if "heap" in extra else []  # «x_leap rt-separate heap ~3» - строгая куча; ~3 отличает заход только именем журнала
     cores = bool(tight) or "core" in extra  # core - куча обычная, но упавший оставит слепок
     tag = "_".join([name, *extra]).replace("=", "")
     if tight:
         heap_works()
     if cores:
         cores_on()
-    extra = [q for q in extra if not q.startswith("rt-") and q not in ("heap", "wide", "core") and q[0] != "~"]
+    extra = [q for q in extra if not q.startswith("rt-") and q not in ("heap", "core") and q[0] != "~"]
     os.makedirs(live, exist_ok=True)
     os.makedirs(shots, exist_ok=True)
     icd = sorted(glob.glob("/usr/share/vulkan/icd.d/lvp_icd*.json"))

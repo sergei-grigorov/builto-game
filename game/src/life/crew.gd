@@ -198,12 +198,13 @@ func next(q: Person) -> Array:
 	var away := over.next(q)
 	if not away.is_empty():
 		return away
-	var got := gifts.job(q)
+	var build := lays(q)
+	var got := gifts.job(q) if not build else []
 	if not got.is_empty():
 		return got
-	if q.role == "smith" and Folk.tier(v) < Ages.metal(v) and G.rng.randf() < 0.6:
+	if q.role == "smith" and Folk.tier(v) < Ages.metal(v) and G.rng.randf() < 0.6 and (not build or _at_home().any(func(o: Person) -> bool: return o.role == "builder")):
 		return _forging(q)
-	if q.role == "hunter" and not _taken.has("hunt") and Larder.want(v):
+	if q.role == "hunter" and not build and not _taken.has("hunt") and Larder.want(v):
 		var trip := Larder.hunt(q, v.fire, 75.0, func(n: float) -> void:
 			if not Kitchen.feast(q, v, q.get_meta("game", {})):
 				Larder.add(v, n * 0.8)
@@ -214,7 +215,7 @@ func next(q: Person) -> Array:
 		trip = _hunt_over(q)
 		if not trip.is_empty():
 			return trip
-	if q.role == "hunter":
+	if q.role == "hunter" and not build:
 		var loops := Trapper.village(self, q)
 		if not loops.is_empty():
 			return loops
@@ -229,13 +230,43 @@ func next(q: Person) -> Array:
 		return []  # в шахте кто-то есть: крышу над ним не ставят, ждут, пока вылезет
 	var want := minf(need(), ROOM)
 	# Куча почти полна - носить больше некуда: кладут все, кто свободен, а не только плотник, кузнец и охотник.
-	if able() and (q.role in ["builder", "smith", "hunter"] or gifts.have(Gifts.kin(queue[0][0])) > 0.0 or pile >= want - TRIP * 0.5):
+	if able() and (q.role in ["builder", "smith", "hunter"] or gifts.have(Gifts.kin(queue[0][0])) > 0.0 or pile >= want - TRIP * 0.5 or build):
 		return lay()
 	if queue.is_empty():
 		want = 9.0 if G.rng.randf() < 0.35 else 0.0  # запас впрок
 	if pile < want:
 		return _fetching(q)
 	return []
+
+
+const HANDS := {"farmer": 0, "weaver": 1, "fisher": 2, "trader": 3, "hunter": 4}  # кого зовут класть, если мастеров нет: охотника последним, он кормит
+
+
+## Его ли дело сейчас класть. Дом заложен, материал в куче есть - плотник и кузнец строят, а брёвна, подарки и берег на остальных.
+## Мастера в лесу или в походе - дом поднимают двое из тех, кто остался.
+func lays(q: Person) -> bool:
+	if not able():
+		return false
+	if q.role in MASTERS:
+		return true
+	var home := _at_home()
+	if not q in home or home.any(func(o: Person) -> bool: return o.role in MASTERS):
+		return false
+	var before := home.filter(func(o: Person) -> bool: return int(HANDS.get(o.role, 3)) < int(HANDS.get(q.role, 3)) or int(HANDS.get(o.role, 3)) == int(HANDS.get(q.role, 3)) and o.index < q.index)
+	return before.size() < mini(2, maxi(1, home.size() - 1))
+
+
+## Дом заложен, а класть не из чего: за брёвнами идут все, кто свободен, а не только плотник с крестьянином. Охотник кормит деревню.
+func short(q: Person) -> bool:
+	return not q.kid and q.role != "hunter" and v.has("site") and v.get("stage", "") == "build" and not (v.queue as Array).is_empty() and not able()
+
+
+const MASTERS: Array[String] = ["builder", "smith"]
+
+
+## Взрослые, кто сейчас в деревне и сам себе хозяин.
+func _at_home() -> Array:
+	return G.folk.people.filter(func(o: Variant) -> bool: return is_instance_valid(o) and is_same((o as Person).village, v) and not (o as Person).guest and not (o as Person).kid and not (o as Person).dead and (o as Person).brain == null)
 
 
 ## Сперва развалины: пока на участке хлам, новый дом не поставить. Принесённым игроком заняты носильщики: см. Gifts.

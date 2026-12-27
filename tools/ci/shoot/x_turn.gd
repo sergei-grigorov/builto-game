@@ -1,5 +1,5 @@
 extends RefCounted
-## Судно деревни разворачивают на месте шестами: нос над отмелью, дорога за кормой. Кадры с палубы и со стороны, пока люди упираются.
+## Судно деревни разворачивают на месте шестами: нос над отмелью, дорога за кормой. Кадры с 3-4 м, пока люди упираются, и общий.
 ## Место ищут настоящее, у берега деревни: под судном шест до дна достаёт, а впереди мелко. Ничего не подкладывают и не ускоряют.
 
 
@@ -114,24 +114,30 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 	var from := ship.global_rotation.y
 	var ok: bool = await t.till(func() -> bool: return ship.deck_line != null and ship.deck_line.count() > 0, 40.0)
 	print("МЕСТО ", p, " глубина %.1f, впереди %.1f, длина %.1f, осадка %.1f, у шестов %s, на борту %d, на плаву %s" % [Seaway.depth(p), Seaway.depth(p + a * (ship._len * 0.5 + 9.0)), ship._len, float(tr.need), ok, H._hands_on(tr), ship._afloat])
-	for i in 8:
+	for i in 12:
 		var l := ship.deck_line
-		var out := ship.global_basis.x
-		if l and not l._spots.is_empty():
-			out = ship.global_basis * (l._spots[0].get("out", Vector3.RIGHT) as Vector3)
-		var c := ship.global_position
 		var fw := -ship.global_basis.z
+		var c := ship.global_position
+		# Кто сейчас стоит у шеста: [место, куда упирается], в осях судна.
+		var men := []
+		if l and l.kind != "line":
+			for k: int in l._on:
+				if Time.get_ticks_msec() - int(l._on[k]) < 700:
+					men.append([l._spots[k].at, l._spots[k].get("out", Vector3.RIGHT * signf((l._spots[k].at as Vector3).x + 0.001))])
+		var one: Array = men[i / 4 % men.size()] if not men.is_empty() else [Vector3(ship._wide * 0.36, 1.0, -ship._len * 0.3), Vector3.RIGHT]
+		var post: Vector3 = one[0]
+		var out: Vector3 = one[1]
 		match i % 4:
-			0:  # со стороны носового шеста
-				eye(c + out * 11.0 + fw * 6.0 + Vector3(0, 4.0, 0), c + fw * 2.0 + Vector3(0, 0.8, 0))
-			1:  # с палубы, от руля к носу
-				eye(ship.global_transform * (Mate.on_deck(ship, Vector3(0, 0, ship._len * 0.36)) + Vector3(0, 2.1, 0)), ship.global_transform * (Mate.on_deck(ship, Vector3(0, 0, -ship._len * 0.30)) + Vector3(0, 0.9, 0)))
-			2:  # со стороны кормового шеста
-				eye(c - out * 11.0 - fw * 6.0 + Vector3(0, 4.0, 0), c - fw * 2.0 + Vector3(0, 0.8, 0))
-			3:  # сверху: видно, что шесты с разных бортов
-				eye(c + out * 9.0 - fw * 3.0 + Vector3(0, 11.0, 0), c)
+			0:  # из-за борта, 4 м: человек, руки и шест до воды
+				eye(ship.global_transform * (post + out * 4.2 + Vector3(0, 1.3, 1.6 if post.z < 0.0 else -1.6)), ship.global_transform * (post + out * 0.9 + Vector3(0, 0.5, 0)))
+			1:  # с палубы, 3 м, сбоку от него
+				eye(ship.global_transform * (post - out * 1.0 + Vector3(0, 1.75, 2.6 if post.z < 0.0 else -2.6)), ship.global_transform * (post + out * 0.5 + Vector3(0, 1.0, 0)))
+			2:  # сверху вдоль шеста: видно, как уходит в воду до дна
+				eye(ship.global_transform * (post + Vector3(0, 3.6, 0) - out * 0.4), ship.global_transform * (post + out * 2.2 + Vector3(0, -1.0, 0)))
+			3:  # всё судно, 12 м: паруса полощут, шесты с двух бортов
+				eye(c + ship.global_basis * out * 11.0 + fw * 5.0 + Vector3(0, 5.0, 0), c + Vector3(0, 1.6, 0))
 		await t.sec(0.35)
-		print("КАДР x_turn_%d: у шестов %d, разворот на месте %s, повернули на %.2f рад, крутит %.3f рад/с, ход %.2f, корпус над водой %.2f, спускают кормой %.1f, на мели %.3f" % [i, ship.deck_line.count() if ship.deck_line else 0, tr.get("spin", false), angle_difference(from, ship.global_rotation.y), ship.angular_velocity.y, G.flat(ship.linear_velocity).length(), ship.global_position.y - G.water.level(ship.global_position), float(tr.get("astern", 0.0)), float(tr.stuck)])
+		print("КАДР x_turn_%d: парус растравлен на %.2f, дела у команды %s, у шестов %d, разворот на месте %s, повернули на %.2f рад, крутит %.3f рад/с, ход %.2f, корпус над водой %.2f, спускают кормой %.1f, на мели %.3f" % [i, ship.rig._ease, (H._men.get(tr.id, []) as Array).map(func(q: Variant) -> String: return "%s/%s" % [(q as Person).state, (q as Person).brain.task] if is_instance_valid(q) and (q as Person).brain else "-"), ship.deck_line.count() if ship.deck_line else 0, tr.get("spin", false), angle_difference(from, ship.global_rotation.y), ship.angular_velocity.y, G.flat(ship.linear_velocity).length(), ship.global_position.y - G.water.level(ship.global_position), float(tr.get("astern", 0.0)), float(tr.stuck)])
 		await t.shot("x_turn_%d" % i)
 		await t.sec(1.4)
 	P.set_physics_process(true)
