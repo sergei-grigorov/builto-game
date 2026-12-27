@@ -47,7 +47,7 @@ class Tick:
 		var other := Mill.lone - _lone
 		_lone = Mill.lone
 		host.frame((c - _cpu - other) / 1000.0, (w - _wall - other) / 1000.0, steps)
-		host.step_us += c - _first if steps > 0 else 0
+		host.step_us += c - _first - other if steps > 0 else 0
 		host.step_n += steps
 		steps = 0
 		host.watch_homes()

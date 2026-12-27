@@ -78,9 +78,10 @@ func size_of(st: Dictionary) -> Vector3:
 	return Vector3(maxf(a.x, 0.09), maxf(a.y, 0.07), maxf(a.z, 0.09)) * float(st.get("s", 1.0))
 
 
-func spawn(st: Dictionary, xf: Transform3D, vel: Vector3) -> LooseItem:
+func spawn(st: Dictionary, xf: Transform3D, vel: Vector3, still := false) -> LooseItem:
 	var b := LooseItem.new()
 	b.setup(st, size_of(st))
+	b.freeze = still  # до входа в мир: иначе физика заводит падающее тело и тут же переделывает
 	add_child(b)
 	b.global_transform = xf
 	b.reset_physics_interpolation()
@@ -108,6 +109,21 @@ func _put_away(b: LooseItem) -> void:
 	_far.append({"st": b.st, "xf": b.global_transform, "still": b.freeze, "own": b.has_meta("own")})
 	b.set_meta("far", true)
 	b.queue_free()
+
+
+## Лежачая вещь далеко: только запись.
+func away(st: Dictionary, xf: Transform3D, own: bool) -> void:
+	_far.append({"st": st, "xf": xf, "still": true, "own": own})
+
+
+## Кто лежит в этом объёме или касается его.
+func lying(box: AABB) -> Array[LooseItem]:
+	var out: Array[LooseItem] = []
+	for c: Node in get_children():
+		var q := c as LooseItem
+		if q and q.freeze and not q.is_queued_for_deletion() and box.grow(q.size().length() * 0.5).has_point(q.global_position):
+			out.append(q)
+	return out
 
 
 ## Из-под низа что-то забрали: лежавшее сверху просыпается и падает.
@@ -212,22 +228,45 @@ func _process(dt: float) -> void:
 	if G.player != null:
 		spill.step(dt)
 	_tick -= dt
-	if _tick > 0.0 or G.player == null:
+	if G.player == null:
 		return
-	_tick = 0.5
+	# Обход - не чаще двух раз в секунду и по частям: полторы сотни вещей за один кадр были заметным рывком.
+	if not _round.is_empty():
+		_visit()
+	elif _tick <= 0.0:
+		_span = 0.5 - _tick
+		_tick = 0.5
+		_here.clear()
+		for c: Node in get_children():
+			_round.append(c.get_instance_id())
+		_round.reverse()
+		_slice = ceili(_round.size() / 12.0)
+		if _round.is_empty():
+			_rounded()
+	elif not litter.step():
+		_recall()
+
+
+var _round: Array[int] = []  # кого в этом обходе ещё не смотрели
+var _here: Array[LooseItem] = []
+var _slice := 0
+var _span := 0.5  # сколько прошло с прошлого обхода
+
+
+func _visit() -> void:
 	var pp := G.player.global_position
-	var here: Array[LooseItem] = []
-	for c: Node in get_children():
-		var b := c as LooseItem
-		if b == null or b.is_queued_for_deletion():
+	for i in mini(_slice, _round.size()):
+		var b := instance_from_id(_round.pop_back()) as LooseItem
+		if b == null or b.is_queued_for_deletion() or not b.is_inside_tree():
 			continue
 		if b.global_position.distance_to(pp) > FAR:
 			_put_away(b)
 		elif b.global_position.y < -80.0:
 			b.queue_free()
 		else:
-			Food.age(b.st, 0.5, b.global_position)
-			here.append(b)
+			Food.age(b.st, _span, b.global_position)
+			_here.append(b)
+			litter.sort(b)
 			if b.packed.is_empty() and b._mi:
 				# Дальше тень растаяла: в снимок теней вещь не идёт.
 				var cast := b.global_position.distance_to(pp) < Shade.REACH + 3.0 + b._size.length()
@@ -235,27 +274,44 @@ func _process(dt: float) -> void:
 				var want := (Shade.LIVE if live else Shade.LAYER) if cast else 0
 				if want != b._mi.layers & (Shade.LAYER | Shade.LIVE):
 					Shade.cast(b._mi, cast, false, live)
-	litter.gather(here)
+	if _round.is_empty():
+		_rounded()
+
+
+func _rounded() -> void:
+	litter.gather()
 	if not _under.is_empty():
 		_undercut()
+	var here: Array[LooseItem] = []
+	for b: Variant in _here:
+		if is_instance_valid(b) and not (b as LooseItem).is_queued_for_deletion() and (b as LooseItem).is_inside_tree():
+			here.append(b)
+	_here.clear()
 	_tend(here)
-	var n := 0
-	for i in range(_far.size() - 1, -1, -1):
+	_back = _far.size()
+
+
+var _back := 0  # сколько далёких записей ещё не смотрели
+
+
+## Подошли к далёкой вещи - она снова тело, по одной за кадр.
+func _recall() -> void:
+	var pp := G.player.global_position
+	_back = mini(_back, _far.size())
+	for i in mini(_back, 60):
+		_back -= 1
 		if get_child_count() > LIMIT - 12:
 			break
-		var q: Dictionary = _far[i]
+		var q: Dictionary = _far[_back]
 		var p: Vector3 = (q.xf as Transform3D).origin
 		if p.distance_to(pp) < FAR - 8.0 and G.terrain.loaded(p):
-			_far.remove_at(i)
-			var b := spawn(q.st, q.xf, Vector3.ZERO)
-			b.freeze = q.get("still", false)
+			_far.remove_at(_back)
+			var b := spawn(q.st, q.xf, Vector3.ZERO, q.get("still", false))
 			if q.get("own", false):
 				b.set_meta("own", true)
 			if b.freeze:
 				b._settle.call_deferred()
-			n += 1
-			if n > 5:
-				break
+			return
 
 
 ## Всё такое же рядом - одним движением.

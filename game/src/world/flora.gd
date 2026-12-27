@@ -41,10 +41,12 @@ func update_around(p: Vector3) -> void:
 	var c := cell(p)
 	if c == _center and G.flat(p - _at).length_squared() < 4.0:
 		if _groups.has(BY) and G.flat(p - _by_at).length_squared() > 1.5:
-			_by_at = p
 			_at.x = p.x  # см. _closest: список ближних - вокруг нынешнего места
 			_at.z = p.z
-			_stale[BY] = true
+			if G.flat(p - _by_at).length_squared() > 4.4:
+				_stale[BY] = true  # рабочий поток не поспел, а ждать дольше запаса нельзя
+			elif not _by_busy:
+				_ask_closest()
 		return
 	_at = p
 	var r := domain()
@@ -58,7 +60,7 @@ func update_around(p: Vector3) -> void:
 	for dx in range(-n, n + 1):
 		for dz in range(-n, n + 1):
 			var k := c + Vector2i(dx, dz)
-			if not _near.has(k) and not _queue.has(k) and _half.get("k") != k and _gap(k, 1, p).x < r:
+			if not _near.has(k) and not _queue.has(k) and _half.get("k") != k and not _plans.has(k) and _gap(k, 1, p).x < r:
 				_queue.append(k)
 	_queue.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - c).length_squared() < (b - c).length_squared())
 	_choose(p)
@@ -95,7 +97,7 @@ var _steps: Array[Callable] = []
 
 ## Всё ли вокруг посажено: дощечка загрузки ждёт этого.
 func settled() -> bool:
-	return _queue.is_empty() and _steps.is_empty() and _half.is_empty() and _far_due.is_empty() and _far_wait.is_empty()
+	return _queue.is_empty() and _steps.is_empty() and _half.is_empty() and _plans.is_empty() and _far_due.is_empty() and _far_wait.is_empty()
 
 
 func _process(dt: float) -> void:
@@ -114,21 +116,25 @@ func _process(dt: float) -> void:
 		_half = {}
 		if _gap(q.k, 1, _at).x < _domain + 5.0:
 			_plant_cell(q)
-		else:
-			_half = q
-			_drop_half()
 		quota = 0
 	elif not _steps.is_empty():
 		(_steps.pop_back() as Callable).call()
 		quota = 0
+	elif not _grown.is_empty():
+		_sow()
 	while quota > 0 and not _queue.is_empty():
 		var k: Vector2i = _queue.pop_front()
 		if _gap(k, 1, _at).x < _domain + 5.0:
-			if G.player and G.player.active:
-				_half = _plan_cell(k)
-			else:
+			if not (G.player and G.player.active):
 				_build_cell(k)
+			elif _pressing.has(k):
+				_half = _plan_cell(k)
+			elif _plans.size() < PLANS:
+				_ask_plan(k)
+			else:
+				_queue.push_front(k)
 			quota -= 1
+		_pressing.erase(k)
 	_show()
 	_far_step()
 	field.flush(_far, self, _at, dt, G.player == null or not G.player.active)
@@ -165,16 +171,47 @@ func _season_ok(d: Dictionary) -> bool:
 
 
 func items_of(k: Vector2i) -> Array:
-	var out := []
 	var raw := G.world.scatter(k.x, k.y, CELL)
+	var ids := _ids(raw)
+	return _items(raw, ids, _lost(ids)[0]) + _sown(k)
+
+
+## Имена всего, что само выросло в клетке, по порядку.
+static func _ids(raw: Variant) -> PackedStringArray:
+	var out := PackedStringArray()
 	for i in raw.size() / 8:
-		var o := i * 8
-		var id := "%d" % int(raw[o + 7])
+		out.append("%d" % int(raw[i * 8 + 7]))
+	return out
+
+
+## Чего из этого сейчас нет и на каких кустах обобраны ягоды: [{имя: true}, {имя: true}].
+func _lost(ids: PackedStringArray) -> Array:
+	var no := {}
+	var bare := {}
+	for id in ids:
 		if gone.has(id):
 			if gone[id] == 0 or G.sky.day() < gone[id]:
-				continue
-			gone.erase(id)
-		out.append({"k": int(raw[o + 6]), "id": id, "p": Vector3(raw[o], raw[o + 1], raw[o + 2]), "s": raw[o + 3], "a": raw[o + 4], "t": raw[o + 5]})
+				no[id] = true
+			else:
+				gone.erase(id)
+		if gone.has("b" + id):
+			bare[id] = true
+	return [no, bare]
+
+
+static func _items(raw: Variant, ids: PackedStringArray, no: Dictionary) -> Array:
+	var out := []
+	for i in ids.size():
+		if no.has(ids[i]):
+			continue
+		var o := i * 8
+		out.append({"k": int(raw[o + 6]), "id": ids[i], "p": Vector3(raw[o], raw[o + 1], raw[o + 2]), "s": raw[o + 3], "a": raw[o + 4], "t": raw[o + 5]})
+	return out
+
+
+## Посаженное в этой клетке руками.
+func _sown(k: Vector2i) -> Array:
+	var out := []
 	for id: String in planted:
 		var q: Dictionary = planted[id]
 		var p: Vector3 = q.p
@@ -191,10 +228,14 @@ func _mesh_name(d: Dictionary, it: Dictionary, lod: int) -> String:
 
 ## Что это за растение: имя модели без ступени подробности.
 func _kin(d: Dictionary, it: Dictionary) -> String:
+	return _kin_of(d, it, d.t == "berry" and (not _season_ok(d) or gone.has("b" + str(it.id))))
+
+
+static func _kin_of(d: Dictionary, it: Dictionary, bare: bool) -> String:
 	var v := int(it.t * 0.999 * int(d.get("v", 1)))
 	match str(d.t):
 		"tree", "rock", "bush", "berry":
-			if d.t == "berry" and (not _season_ok(d) or gone.has("b" + str(it.id))):
+			if bare:
 				return "bush0"
 			return "%s%d" % [d.m, v]
 		"deco":
@@ -324,7 +365,12 @@ func _show() -> void:
 func _assemble(g: Vector3i) -> void:
 	_stale.erase(g)
 	var t := _side(g.y)
-	var all := _closest() if g == BY else {}
+	var all := {}
+	if g == BY:
+		_by_no += 1  # что считают в стороне, уже не нужно
+		_by_busy = false
+		_by_at = _at
+		all = _closest(_rows_near(), _at)
 	for x in t if g != BY else 0:
 		for z in t:
 			var sets: Dictionary = _near.get(Vector2i(g.x * t + x, g.z * t + z), {}).get("sets", {})
@@ -336,6 +382,11 @@ func _assemble(g: Vector3i) -> void:
 					all[m].append_array(sets[n])
 				else:
 					all[m] = (sets[n] as PackedFloat32Array).duplicate()
+	_dress(g, all)
+
+
+## Надеть на ступень эти множества: {имя сетки: места}.
+func _dress(g: Vector3i, all: Dictionary) -> void:
 	var was: Dictionary = _groups[g]
 	for m: String in was.keys():
 		if not all.has(m):
@@ -352,24 +403,52 @@ const BY := Vector3i(0, 0, 0)  # самая подробная ступень о
 
 
 ## Кто стоит так близко, что рисуется самым подробным. С запасом на полтора шага: дальше список собирается заново.
-func _closest() -> Dictionary:
-	_by_at = _at
+static func _closest(rows: Array, at: Vector3) -> Dictionary:
 	var out := {}
+	for q: Array in rows:
+		var b: PackedFloat32Array = q[1]
+		var m: String = q[0] + "_l0"
+		for i in range(0, b.size(), 12):
+			if reach_of(b[i + 3], b[i + 11], at) < BODY + 2.5:
+				if not out.has(m):
+					out[m] = PackedFloat32Array()
+				out[m].append_array(b.slice(i, i + 12))
+	return out
+
+
+## Все растения клеток, которых касается самая подробная ступень: [[имя, места]].
+func _rows_near() -> Array:
+	var out := []
 	for k: Vector2i in _near:
 		if _gap(k, 1, _at).x > (BODY + 2.5) / (1.0 - OWN):
 			continue
 		var sets: Dictionary = _near[k].sets
 		for n: String in sets:
-			if not _stepped(n):
-				continue
-			var b: PackedFloat32Array = sets[n]
-			var m := n + "_l0"
-			for i in range(0, b.size(), 12):
-				if reach_of(b[i + 3], b[i + 11], _at) < BODY + 2.5:
-					if not out.has(m):
-						out[m] = PackedFloat32Array()
-					out[m].append_array(b.slice(i, i + 12))
+			if _stepped(n):
+				out.append([n, sets[n]])
 	return out
+
+
+var _by_no := 0
+var _by_busy := false
+
+
+## На ходу ближних перебирает рабочий поток: каждые полтора метра это сотни растений.
+func _ask_closest() -> void:
+	_by_no += 1
+	_by_busy = true
+	var no := _by_no
+	var at := _at
+	var rows := _rows_near()
+	var me := get_instance_id()
+	Mill.add(func() -> void:
+		var all := _closest(rows, at)
+		(func() -> void:
+			var f := instance_from_id(me) as Flora
+			if f != null and f._by_no == no and f._groups.has(BY):
+				f._by_busy = false
+				f._by_at = at
+				f._dress(BY, all)).call_deferred(), Mill.RUSH, at, false)
 
 
 var _by_at := Vector3(1e6, 0, 1e6)
@@ -531,70 +610,134 @@ func _build_cell(k: Vector2i) -> void:
 			_assemble(g)
 
 
-## Что и где растёт в клетке. Половина работы: вторая, _plant_cell, в игре идёт следующим кадром.
+## Что и где растёт в клетке, сразу. Половина работы: вторая, _plant_cell, в игре идёт следующим кадром. Так - только там, где дерево на глазах
+## меняется на пень; на ходу клетки считает рабочий поток, см. _ask_plan.
 func _plan_cell(k: Vector2i) -> Dictionary:
 	if _half.get("k") == k:
-		_drop_half()
-	var items := items_of(k)
-	var floors := _floors(k)
+		_half = {}
+	_plans.erase(k)
+	var raw := G.world.scatter(k.x, k.y, CELL)
+	var ids := _ids(raw)
+	return _reckon(G.world, k, raw, ids, _asides(k, ids))
+
+
+## Всё, что счёту клетки надо знать от игры: чего нет, что обобрано, что посажено, у кого зарубка, где полы и какое время года.
+func _asides(k: Vector2i, ids: PackedStringArray) -> Dictionary:
+	var lost := _lost(ids)
+	var cut := {}
+	for id: Variant in chops:
+		if _hacked(id):
+			cut[id] = true
+	return {"no": lost[0], "bare": lost[1], "sown": _sown(k), "cut": cut, "floors": _floors(k), "season": G.sky.season()}
+
+
+static func _reckon(w: BuiltoWorld, k: Vector2i, raw: Variant, ids: PackedStringArray, by: Dictionary) -> Dictionary:
 	var sets := {}
-	var body: StaticBody3D = null
+	var solids := []  # [шар ли, радиус, высота, место, имя]: тело из них собирает главный поток
 	var keep := []
-	for it: Dictionary in items:
+	for it: Dictionary in _items(raw, ids, by.no) + by.sown:
 		var d: Dictionary = FloraDefs.LIST[it.k]
-		if d.t != "tree" and d.t != "berry" and not _season_ok(d):
+		var now: bool = not d.has("season") or (d.season as Array).has(by.season)
+		if d.t != "tree" and d.t != "berry" and not now:
 			continue
 		# Земля под предметом могла измениться.
 		if d.has("float"):
-			it.p.y = G.world.water_level(it.p.x, it.p.z) + 0.02
+			it.p.y = w.water_level(it.p.x, it.p.z) + 0.02
 			if it.p.y < -900.0:
 				continue
 		elif d.t != "tree":
-			it.p.y = _ground(it.p)
+			it.p.y = _ground(w, it.p)
 			if it.p.y < -900:
 				continue
-		if _covered(Vector2(it.p.x, it.p.z), floors, float(WIDE.get(d.t, 0.0)) * float(it.s), float(CROWN.get(d.m, 1.5)) * float(it.s) if d.t == "tree" else 0.0):
+		if _covered(Vector2(it.p.x, it.p.z), by.floors, float(WIDE.get(d.t, 0.0)) * float(it.s), float(CROWN.get(d.m, 1.5)) * float(it.s) if d.t == "tree" else 0.0):
 			continue  # на полу дома, на фундаменте и вплотную к стене ничего не растёт
 		keep.append(it)
-		if not _hacked(it.id):
-			var n := _kin(d, it)
+		if not by.cut.has(it.id):
+			var n := _kin_of(d, it, d.t == "berry" and (not now or by.bare.has(it.id)))
 			if not sets.has(n):
 				sets[n] = PackedFloat32Array()
 			var a := cos(it.a) * float(it.s)
 			var b := sin(it.a) * float(it.s)
 			sets[n].append_array(PackedFloat32Array([a, 0, b, it.p.x, 0, it.s, 0, it.p.y, -b, 0, a, it.p.z]))
 		if d.has("r"):
-			if body == null:
-				body = StaticBody3D.new()
-				body.collision_layer = G.LAYER_TREE
-				body.collision_mask = 0
-				body.set_meta("ids", [])
 			if d.t == "rock" and not d.has("h"):
-				var sp := SphereShape3D.new()
-				sp.radius = d.r * it.s * (0.9 if d.r < 1.0 else 0.85)
-				_solid(body, sp, it.p + Vector3(0, sp.radius * 0.35, 0))
+				var r: float = d.r * it.s * (0.9 if d.r < 1.0 else 0.85)
+				solids.append([true, r, 0.0, it.p + Vector3(0, r * 0.35, 0), it.id])
 			else:
-				var cy := CylinderShape3D.new()
-				cy.radius = d.r * it.s * 1.1
-				cy.height = float(d.h) * it.s + 0.6
-				_solid(body, cy, it.p + Vector3(0, cy.height * 0.5 - 0.3, 0))
-			(body.get_meta("ids") as Array).append(it.id)
-	return {"k": k, "sets": sets, "body": body, "keep": keep}
+				var h: float = float(d.h) * it.s + 0.6
+				solids.append([false, d.r * it.s * 1.1, h, it.p + Vector3(0, h * 0.5 - 0.3, 0), it.id])
+	return {"k": k, "sets": sets, "solids": solids, "keep": keep}
 
 
-func _drop_half() -> void:
-	if _half.get("body") != null:
-		(_half.body as Node).free()
-	_half = {}
+var _plans: Dictionary = {}  # клетка -> номер просьбы: её считает рабочий поток
+var _plan_no := 0
+var _grown: Array[Dictionary] = []  # посчитанные клетки: растут по одной за кадр
+var _pressing: Dictionary = {}  # клетки, которые ждать не могут: дерево падает, встаёт пень
+const PLANS := 3  # столько клеток считаем сразу
+
+
+## Посчитать клетку в стороне от кадра. Сперва узнаём имена, потом спрашиваем у игры, чего из них нет, потом считаем.
+func _ask_plan(k: Vector2i) -> void:
+	_plan_no += 1
+	var no := _plan_no
+	_plans[k] = no
+	var w := G.world
+	var me := get_instance_id()
+	var mid := Vector3((k.x + 0.5) * CELL, 0, (k.y + 0.5) * CELL)
+	Mill.add(func() -> void:
+		var raw: Variant = w.scatter(k.x, k.y, CELL)
+		var ids := _ids(raw)
+		(func() -> void:
+			var f: Variant = instance_from_id(me)
+			if f == null or G.world != w or (f as Flora)._plans.get(k, 0) != no:
+				return
+			var by: Dictionary = (f as Flora)._asides(k, ids)
+			Mill.add(func() -> void:
+				var q := _reckon(w, k, raw, ids, by)
+				q.no = no
+				(func() -> void:
+					var o: Variant = instance_from_id(me)
+					if o != null and G.world == w and (o as Flora)._plans.get(k, 0) == no:
+						(o as Flora)._grown.append(q)).call_deferred(), Mill.PLAIN, mid, false)).call_deferred(), Mill.PLAIN, mid, false)
+
+
+## Посадить одну посчитанную клетку.
+func _sow() -> void:
+	var q: Dictionary = _grown.pop_front()
+	var k: Vector2i = q.k
+	if _plans.get(k, 0) != q.no:
+		return
+	_plans.erase(k)
+	if _gap(k, 1, _at).x >= _domain + 5.0:
+		return
+	for it: Dictionary in q.keep:
+		if gone.has(it.id) and (gone[it.id] == 0 or G.sky.day() < gone[it.id]):
+			_queue.push_front(k)  # пока считали, что-то срубили
+			return
+	_plant_cell(q)
 
 
 func _exit_tree() -> void:
-	_drop_half()
+	_half = {}
+	_plans.clear()
 
 
 func _plant_cell(q: Dictionary) -> void:
 	var k: Vector2i = q.k
-	var body: StaticBody3D = q.body
+	var body: StaticBody3D = null
+	for e: Array in q.solids:
+		if body == null:
+			body = _stand()
+		if e[0]:
+			var sp := SphereShape3D.new()
+			sp.radius = e[1]
+			_solid(body, sp, e[3])
+		else:
+			var cy := CylinderShape3D.new()
+			cy.radius = e[1]
+			cy.height = e[2]
+			_solid(body, cy, e[3])
+		(body.get_meta("ids") as Array).append(e[4])
 	if _near.has(k):
 		_free_cell(k)
 	var nodes := []
@@ -615,10 +758,7 @@ func _plant_cell(q: Dictionary) -> void:
 		add_child(n)
 		nodes.append(n)
 		if body == null:
-			body = StaticBody3D.new()
-			body.collision_layer = G.LAYER_TREE
-			body.collision_mask = 0
-			body.set_meta("ids", [])
+			body = _stand()
 		var cy := CylinderShape3D.new()
 		cy.radius = float(FloraDefs.LIST[s.it.k].r) * float(s.it.s) * 1.05
 		cy.height = float(s.y) * float(s.it.s) * 0.94 + 0.3
@@ -628,6 +768,14 @@ func _plant_cell(q: Dictionary) -> void:
 		add_child(body)  # только когда собраны все формы: иначе тело пересчитывается на каждой
 	_near[k] = {"items": q.keep, "sets": q.sets, "nodes": nodes, "body": body}
 	_touch(k)
+
+
+static func _stand() -> StaticBody3D:
+	var b := StaticBody3D.new()
+	b.collision_layer = G.LAYER_TREE
+	b.collision_mask = 0
+	b.set_meta("ids", [])
+	return b
 
 
 ## Форма прямо в теле: узел на каждое дерево вышел бы в несколько раз дороже.
@@ -642,8 +790,8 @@ static func _solid_at(body: Node, shape: int) -> Vector3:
 	return b.shape_owner_get_transform(b.shape_find_owner(shape)).origin
 
 
-func _ground(p: Vector3) -> float:
-	var y := G.world.surface(p.x, p.z, p.y + 1.2)
+static func _ground(w: BuiltoWorld, p: Vector3) -> float:
+	var y := w.surface(p.x, p.z, p.y + 1.2)
 	return y if absf(y - p.y) < 0.9 else -1000.0
 
 
@@ -686,7 +834,9 @@ func _ask_cell(k: Vector2i) -> void:
 		_build_cell(k)
 		return
 	if _half.get("k") == k:
-		_drop_half()  # посчитана ещё по-старому
+		_half = {}  # посчитана ещё по-старому
+	_plans.erase(k)
+	_pressing[k] = true
 	_queue.erase(k)
 	_queue.push_front(k)
 

@@ -483,7 +483,7 @@ func fetch(q: Person, b: LooseItem) -> Array:
 	var half := b.global_basis.x.normalized() * maxf(0.0, G.loose.size_of(b.st).x * 0.5 - 0.3)
 	var p := Geometry3D.get_closest_point_to_segment(q.global_position, b.global_position - half, b.global_position + half)
 	crew.take(i)
-	return [{"go": p, "r": 1.4, "wait": 5.0 + p.distance_to(q.global_position), "do": "lift", "t": 0.6, "face": p, "carry": "", "undo": crew.drop.bind(i), "fn": func() -> void:
+	return [{"go": p, "r": 1.4, "wait": 5.0 + p.distance_to(q.global_position), "do": "lift", "t": 0.6, "face": p, "carry": "", "undo": crew.drop.bind(i), "vain": func() -> void: _seen[i] = Time.get_ticks_msec() + 60000, "fn": func() -> void:
 		crew.drop(i)
 		if not is_instance_valid(b) or b.is_queued_for_deletion():
 			q._steps.clear()  # игрок передумал и забрал: своё - его дело

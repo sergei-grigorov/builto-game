@@ -11,7 +11,6 @@ const BIRTHS := 4  # путей за кадр
 const PULL := 9.8
 const TICK := 0.06  # с: через столько щупаем путь
 const HEAP := 0.22  # м: клетка кучи, в ней помним, докуда уже навалено
-const PATIENCE := 20.0  # с: столько лежит без дела, прежде чем стать вещью, хотя рядом никого
 
 
 ## Одна вещь.
@@ -83,6 +82,7 @@ func step(dt: float) -> void:
 		return
 	var eye := G.player.global_position
 	var turn: Array[Bit] = []  # кому пора стать вещью
+	var gone: Bit = null  # кто остался далеко позади
 	for b in _bits:
 		if b.at < b.arcs.size():
 			_fly(b, dt)
@@ -90,8 +90,14 @@ func step(dt: float) -> void:
 		b.t += dt
 		if b.rest.origin.distance_squared_to(eye) < WAKE * WAKE:
 			turn.push_front(b)
-		elif not b.lazy or b.t > PATIENCE:
+		elif not b.lazy:
 			turn.append(b)
+		elif gone == null and b.rest.origin.distance_squared_to(eye) > Loose.FAR * Loose.FAR:
+			gone = b
+	if gone != null:
+		# Ушли: остаётся запись, как у любой далёкой вещи. Тело ради этого не заводим. А пока игрок не ушёл, лежачая ничего не стоит.
+		_drop(gone)
+		G.loose.away(gone.st, gone.rest, gone.own)
 	for i in mini(turn.size(), 2 if not turn.is_empty() and turn[0].rest.origin.distance_squared_to(eye) < WAKE * WAKE else 1):
 		_wake(turn[i])
 	for k: String in _crowds.keys():
@@ -286,8 +292,7 @@ func _paint(k: String) -> void:
 ## Лежачая становится вещью: на том же месте, той же стороной вверх.
 func _wake(b: Bit) -> void:
 	_drop(b)
-	var it := G.loose.spawn(b.st, b.rest, Vector3.ZERO)
-	it.freeze = true
+	var it := G.loose.spawn(b.st, b.rest, Vector3.ZERO, true)
 	if b.own:
 		it.set_meta("own", true)
 	it._settle()

@@ -1,5 +1,6 @@
 extends RefCounted
 ## Подошвы и повороты у всех людей порта, каждый шаг физики. Арг: v - деревенские мостки: дорога с берега на настил, лодочники вечером,
+## f - мебель: на стол, лавку, кровать, бочку, сундук и полку ставят жителя, он слезает сам и обратно не лезет,
 ## g - города со снимков пользователя, зерно 202211650, p - порт: суда под разгрузкой, грузчики, шлюпки, команда на стоянке и на отходе. Четвёртый арг - сколько минут смотреть (3).
 ## Провал: подошвы выше опоры на 0.12 или ниже на 0.06, трижды за секунду повернулся туда-обратно на месте, шагает, а не движется.
 ## Кадры ft_*: первый провал каждого вида.
@@ -8,7 +9,7 @@ const UP := 0.12
 const DOWN := 0.06
 const HOLD := 8  # шагов физики подряд: кромка ступени под серединой стопы - ещё не провал
 const NEAR := 45.0
-const KINDS: Dictionary = {"air": "выше опоры", "sunk": "утоплен", "over": "идёт по воздуху за бортом", "spin": "крутится на месте", "vain": "шагает на месте", "upright": "стоя по глубокой воде"}
+const KINDS: Dictionary = {"air": "выше опоры", "sunk": "утоплен", "over": "идёт по воздуху за бортом", "spin": "крутится на месте", "vain": "шагает на месте", "upright": "стоя по глубокой воде", "perch": "стоит на мебели или в штабеле"}
 
 var T: Node
 var P: Player
@@ -65,7 +66,7 @@ class Meter extends Node:
 
 	func _look(q: Person) -> void:
 		seen[q.get_instance_id()] = true
-		var m: Dictionary = men.get_or_add(q.get_instance_id(), {"air": 0, "sunk": 0, "over": 0, "upright": 0, "log": [], "mute": {}})
+		var m: Dictionary = men.get_or_add(q.get_instance_id(), {"air": 0, "sunk": 0, "over": 0, "upright": 0, "perch": 0, "log": [], "mute": {}})
 		var p := q.global_position
 		var kind := ""
 		var how := 0.0
@@ -85,20 +86,26 @@ class Meter extends Node:
 			kind = "upright"  # тонуть не тонет, но и не плывёт: на глаз - идёт по воде
 			how = G.water.level(p) - p.y
 		else:
+			var h := G.ray(p + Vector3(0, 0.45, 0), p - Vector3(0, 0.35, 0), G.LAYER_BUILD)
+			if not is_nan(Person.lofty(h)) and (q._steps.is_empty() or not q._steps[0].get("high", false)):
+				kind = "perch"
+				how = p.y - Person.lofty(h)
 			var y := p.y + (q._hop if q._placed else minf(q._hop, q._skin))
 			var mid := _under(q, p, 0.0)
 			# На судне щупаем шире: край люка и нижняя ступень трапа рядом, а пайолы в трюме неровные.
 			var deck := q._placed and _ship(q) != null
 			var top := _under(q, p, 0.5 if deck else 0.22)
-			if y - top > (0.16 if deck else UP):
+			if kind == "perch":
+				pass
+			elif y - top > (0.16 if deck else UP):
 				kind = "air"
 				how = minf(y - top, 9.0)
 			elif mid - y > DOWN:
 				kind = "sunk"
 				how = mid - y
-		for k: String in ["air", "sunk", "over", "upright"]:
+		for k: String in ["air", "sunk", "over", "upright", "perch"]:
 			m[k] = int(m[k]) + 1 if k == kind else 0
-		if kind != "" and int(m[kind]) >= (HOLD if kind != "upright" else 45):
+		if kind != "" and int(m[kind]) >= ({"upright": 45, "perch": 180}.get(kind, HOLD) as int):
 			_fail(kind, q, m, how)
 		if steps % 3 == 0:
 			_turns(q, m)
@@ -348,6 +355,40 @@ func _boats(m: Meter, w: Dictionary, mins: float, f: Transform3D) -> void:
 					await T.aim((q as Person).global_position)
 					await T.shot("ft_leave")
 	T.ok(wet == 0, "сошли вброд или посуху, не вплавь: %d" % wet)
+
+
+func _f(_mins: float) -> void:
+	var Y: RefCounted = D.Y
+	var o: Vector3 = await Y._flat(T)
+	var v: Dictionary = G.folk.around(P.global_position, 3)[0]
+	await T.stand(o + Vector3(0, 0.3, 5.0))
+	var list: Array[String] = ["table", "bench", "bed", "barrel", "chest"]
+	var men: Array[Person] = []
+	for i in list.size():
+		var size: Vector3 = Items.get_def(list[i]).part.size
+		var at := o + Vector3((i - 2) * 2.6, 0, 0)
+		at.y = G.world.top(at.x, at.z)
+		G.build.add(list[i], Transform3D(Basis.IDENTITY, at + Vector3(0, size.y * 0.5, 0)), size, {}, true)
+		await T.sec(0.3)
+		var q := Brain.spawn(v, 60 + i, "farmer", at + Vector3(0, size.y + 0.05, 0), Stay.new(), true)
+		q.global_position = at + Vector3(0, size.y + 0.05, 0)
+		men.append(q)
+	await T.aim(o + Vector3(0, 0.6, 0))
+	await T.shot("ft_f_on")
+	await T.sec(6.0)
+	await T.shot("ft_f_off")
+	for i in list.size():
+		var q := men[i]
+		var h := G.ray(q.global_position + Vector3(0, 0.45, 0), q.global_position - Vector3(0, 0.35, 0), G.LAYER_BUILD)
+		T.ok(is_nan(Person.lofty(h)) and absf(q.global_position.y - G.world.top(q.global_position.x, q.global_position.z)) < 0.12, "%s: слез на землю, выше неё на %.2f, отошёл на %.1f м" % [list[i], q.global_position.y - G.world.top(q.global_position.x, q.global_position.z), G.flat(q.global_position).distance_to(G.flat(o + Vector3((i - 2) * 2.6, 0, 0)))])
+		G.folk.people.erase(q)
+		q.queue_free()
+
+
+class Stay extends Brain:
+	func drive(q: Person, _dt: float) -> Array:
+		q.state = "idle"
+		return [Vector3.ZERO, 0.0]
 
 
 ## Мир пользователя (зерно 202211650): города с его снимков как есть, со всеми, кто у воды живёт.

@@ -271,7 +271,7 @@ Column Generator::column(float x, float z) const {
     const float dry =
         smooth(0.18F, 0.42F, c.temp) * smooth(0.05F, -0.22F, c.moist) * land * (1 - c.rock);
     if (dry > 0)
-        h += dry * 5.5F * std::pow(1 - std::fabs(noise2(wx / 58, wz / 130, seed_ + 13)), 2.2F);
+        h += dry * 5.5F * std::pow(std::max(0.0F, 1 - std::fabs(noise2(wx / 58, wz / 130, seed_ + 13))), 2.2F);
     const float bog = smooth(0.30F, 0.48F, c.moist) * smooth(0.5F, 0.2F, std::fabs(c.temp)) * land *
                       (1 - hilly) * (1 - c.rock);
     if (bog > 0)

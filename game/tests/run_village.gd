@@ -93,16 +93,34 @@ func run(t: Node, seed_v: int) -> void:
 	var walk: GDScript = load("res://tests/run_walk.gd")
 	var book := {}
 	var piles := PackedStringArray()
-	var days := {}  # строитель -> что делал, раз в четыре секунды игры
+	var days := {}  # строитель -> что делал, пока деталей не прибавлялось: только перемены
+	var spots := {}  # житель -> [где, с какой секунды]: идёт, а не сходит с места
+	var stuck := {}
+	var still := 0  # сколько секунд не прибавляется
+	var before := -1
 	for i in 140:  # до леса и обратно бывает далеко, а в дождь не работают
 		for k in 8:
 			await t.sec(0.25)
 			walk.tally(book, v, 0.25)
-		if i % 2 == 0 and v.get("crew"):
+		still = still + 2 if laid == before else 0
+		before = laid
+		for o: Variant in G.folk.people:
+			if not is_instance_valid(o) or not is_same((o as Person).village, v):
+				continue
+			var q_ := o as Person
+			if q_.brain != null or q_._on or q_._steps.is_empty() or not q_._steps[0].get("do", "") in ["lift", "drop", "build"]:
+				spots.erase(q_)
+			elif not spots.has(q_) or G.flat(q_.global_position - (spots[q_][0] as Vector3)).length() > 3.0:
+				spots[q_] = [q_.global_position, i * 2]
+			elif i * 2 - int(spots[q_][1]) >= 40:
+				stuck["%s №%d" % [q_.role, q_.index]] = "%s у %s, цель %s, у двери %d, в обход %d" % [walk.busy(q_, v), q_.global_position.snappedf(0.1), q_._steps[0].go, q_._way.size(), q_._bank.size()]
+		if i % 2 == 0 and still >= 4 and v.get("crew"):
 			for o: Variant in G.folk.people:
 				if is_instance_valid(o) and is_same((o as Person).village, v) and not (o as Person).kid and (v.crew as Crew).lays(o):
 					var w: Array = days.get_or_add("%s №%d" % [o.role, o.index], [])
-					w.append("%d с: %s, _t %.0f, до стройки %.0f" % [i * 2, walk.busy(o, v), o._t, G.flat(o.global_position - (v.get("site", v.fire) as Vector3)).length()])
+					var now: String = walk.busy(o, v)
+					if w.is_empty() or not str(w[-1]).contains(": %s, до" % now):
+						w.append("%d с: %s, до стройки %.0f, куча %.0f" % [i * 2, now, G.flat(o.global_position - (v.get("site", v.fire) as Vector3)).length(), (v.crew as Crew).pile])
 		if i % 10 == 0 and v.get("crew"):
 			piles.append("%.0f/%d" % [(v.crew as Crew).pile, most - (v.queue as Array).size()])
 		G.sky.rain = 0.0
@@ -121,9 +139,10 @@ func run(t: Node, seed_v: int) -> void:
 	# Время здесь игровое: на машине без видеочипа кадров мало, и по часам на стене проверка идёт втрое дольше.
 	var pace := (laid - 1) / maxf(0.1, (seen - first) * 2.0 / 60.0) if first >= 0 else 0.0
 	t.ok(pace > 3.0, "стройка не стоит: первая деталь через %d с игры, дальше %.1f в минуту игры; по часам на стене %.0f с" % [first * 2 + 2, pace, (Time.get_ticks_msec() - from_ms) * 0.001])
-	print("    кончили в %.1f ч; строители, пока было что класть:" % G.sky.hour())
+	print("    кончили в %.1f ч; строители, пока было что класть, а деталей не прибавлялось:" % G.sky.hour())
 	for k: String in days:
 		print("      ", k, ": ", " | ".join(days[k]))
+	t.ok(stuck.is_empty(), "с ношей никто не топчется на месте по сорок секунд: %s" % [stuck])
 	print("    материал/уложено раз в 20 с: ", " ".join(piles))
 	walk.told(book, v)
 	if v.has("site"):

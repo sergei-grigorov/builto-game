@@ -197,7 +197,7 @@ func _at(p: Vector3, d: Vector3) -> void:
 
 func _calm() -> void:
 	for i in 500:
-		if G.terrain._want.is_empty() and G.terrain._running == 0 and G.flora._queue.is_empty() and G.flora._half.is_empty() and G.flora._far_wait.is_empty() and G.build._todo.is_empty() and G.build._slow.is_empty():
+		if G.terrain._want.is_empty() and G.terrain._running == 0 and G.flora._queue.is_empty() and G.flora._half.is_empty() and G.flora._plans.is_empty() and G.flora._far_wait.is_empty() and G.build._todo.is_empty() and G.build._slow.is_empty():
 			break
 		await t.get_tree().process_frame
 	await t.sec(0.45)

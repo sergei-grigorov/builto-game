@@ -802,10 +802,18 @@ class Vendor extends Brain:
 	var _give := 0.0
 	var _out := false
 	var _late := 0.0
+	var _level := 0.0
 	var _dined := -1
 
 	func _shop() -> Dictionary:
 		return v.shops[i]
+
+	## Палатка стоит на улице без пола, а земля под ней неровная: идёт и стоит по ней, а не по чертежу.
+	func _soles(p: Vector3) -> Vector3:
+		if int(_shop().size) > 0:
+			return p
+		var y := Boarding.sole(p)
+		return Vector3(p.x, y, p.z) if absf(y - p.y) < 0.6 else p
 
 	func _t() -> Transform3D:
 		return Shops.frame(_shop())
@@ -821,7 +829,7 @@ class Vendor extends Brain:
 	func sit(q: Person) -> void:
 		_in = true
 		here = true
-		q.global_position = _t() * (_s().at as Vector3)
+		q.global_position = _soles(_t() * (_s().at as Vector3))
 		q.reset_physics_interpolation()
 
 	func hand_over(q: Person) -> void:
@@ -863,14 +871,14 @@ class Vendor extends Brain:
 		# На дорожке у входа стоит игрок: лавочник обходит его, а не ждёт, пока тот уступит место.
 		if _way.size() > 1 and G.flat(G.player.global_position).distance_to(G.flat(_way[0])) < 0.95 and G.flat(q.global_position).distance_to(G.flat(_way[0])) < 1.2:
 			_way.pop_front()
-		var to: Vector3 = _way[0] - q.global_position
+		var to: Vector3 = _soles(_way[0]) - q.global_position
 		var door := Doorway._door(_t().origin) if int(_shop().size) > 0 else null
 		if door and door.xf.origin.distance_to(q.global_position) < 1.5:
 			Doorway.swing(door.id, G.flat(door.xf.origin).distance_to(G.flat(q.global_position)) < 1.15 or to.dot(door.xf.origin - q.global_position) > 0.0)
 		if to.length() <= sp * dt:
-			q.global_position = _way.pop_front()
+			q.global_position = _soles(_way.pop_front())
 		else:
-			q.global_position += to.normalized() * sp * dt
+			q.global_position = _soles(q.global_position + to.normalized() * sp * dt)
 			if G.flat(to).length() > 0.05:
 				q._yaw = lerp_angle(q._yaw, atan2(-to.x, -to.z), 1.0 - exp(-dt * 8.0))
 		q.velocity = Vector3.ZERO
@@ -908,6 +916,10 @@ class Vendor extends Brain:
 			return [d, 1.7]  # дома обходит сам Person, второй раз за кадр не надо
 		if _step(q, dt, 1.4):
 			return [Vector3.INF, 0.0]
+		_level -= dt
+		if _level < 0.0:
+			_level = 1.0  # земля достроилась или её копнули
+			q.global_position = _soles(q.global_position)
 		q.velocity = Vector3.ZERO
 		var shop := _shop()
 		if _busy:

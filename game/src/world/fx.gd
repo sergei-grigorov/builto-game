@@ -37,28 +37,95 @@ static func _bit(c: Color, size: float, glow: float) -> Mesh:
 	return _bits[k]
 
 
+## Запас излучателей: род -> свободные. Завести новый (узел, его множество, дорожки) дороже, чем пустить готовый, а при обвале их просят по
+## пять за кадр. Свободный остаётся в мире, но спрятан и стоит.
+static var _idle: Dictionary = {}
+static var _started := 0  # сколько пущено в этом кадре
+static var _started_at := -1
+static var _line: Array[Callable] = []  # кому в этом кадре не хватило места
+const STARTS := 2
+
+
+static func _take(kind: String, amount: int) -> CPUParticles3D:
+	var free: Array = _idle.get_or_add(kind, [])
+	free = free.filter(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Node).get_parent() == G.game)  # прочие - от прошлой игры
+	_idle[kind] = free
+	if not free.is_empty():
+		var pick := free.size() - 1
+		for i in free.size():
+			if (free[i] as CPUParticles3D).amount == amount:
+				pick = i
+		var had: CPUParticles3D = free.pop_at(pick)
+		if had.amount != amount:
+			had.amount = amount
+		return had
+	var q := CPUParticles3D.new()
+	q.emitting = false
+	q.one_shot = true
+	q.amount = amount
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return q
+
+
+## Вернуть в запас, когда отлетало.
+static func _rest(q: CPUParticles3D, kind: String, sec: float) -> void:
+	var id := q.get_instance_id()
+	G.tree.create_timer(sec).timeout.connect(func() -> void:
+		var o := instance_from_id(id) as CPUParticles3D
+		if o == null or o.is_queued_for_deletion():
+			return
+		var free: Array = _idle.get_or_add(kind, [])
+		if free.size() >= 24:
+			o.queue_free()
+			return
+		o.emitting = false
+		o.visible = false
+		free.append(o))
+
+
+## Можно ли пустить ещё один сейчас. Нельзя - пойдёт в следующих кадрах.
+static func _turn(fn: Callable) -> bool:
+	if _started_at != Engine.get_process_frames():
+		_started_at = Engine.get_process_frames()
+		_started = 0
+	if _started < STARTS:
+		_started += 1
+		return true
+	_line.append(fn)
+	if not G.tree.process_frame.is_connected(_next):
+		G.tree.process_frame.connect(_next)
+	return false
+
+
+static func _next() -> void:
+	for i in mini(STARTS, _line.size()):
+		(_line.pop_front() as Callable).call()
+	if _line.is_empty():
+		G.tree.process_frame.disconnect(_next)
+
+
 static func burst(p: Vector3, c: Color, n := 10, power := 2.0, size := 0.05, glow := 0.0, dir := Vector3.UP) -> void:
 	if G.game == null or G.player == null or G.player.global_position.distance_to(p) > 45.0:
 		return
-	var q := CPUParticles3D.new()
-	q.one_shot = true
-	q.explosiveness = 0.95
-	q.amount = n
-	q.lifetime = 0.9
+	if not _turn(func() -> void: burst(p, c, n, power, size, glow, dir)):
+		return
+	var q := _take("burst", n)
+	if q.get_parent() == null:
+		q.explosiveness = 0.95
+		q.lifetime = 0.9
+		q.spread = 55.0
+		q.gravity = Vector3(0, -9.0, 0)
+		q.angular_velocity_min = -400.0
+		q.angular_velocity_max = 400.0
+		q.scale_amount_min = 0.5
+		q.scale_amount_max = 1.4
 	q.direction = dir
-	q.spread = 55.0
 	q.initial_velocity_min = power * 0.5
 	q.initial_velocity_max = power * 1.3
-	q.gravity = Vector3(0, -9.0, 0)
-	q.angular_velocity_min = -400.0
-	q.angular_velocity_max = 400.0
-	q.scale_amount_min = 0.5
-	q.scale_amount_max = 1.4
 	# Крошка - окатанные комочки, а не кубики.
 	q.mesh = _bit(c, size, glow)
-	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_here(q, p)
-	G.tree.create_timer(1.6).timeout.connect(q.queue_free)
+	_rest(q, "burst", 1.6)
 
 
 ## Вода из ведра: летит дугой от рук до огня. Отдаёт, через сколько секунд долетит.
@@ -67,10 +134,8 @@ static func toss(from: Vector3, to: Vector3, c := Color("c4e6f2")) -> float:
 	if G.game == null or G.player == null or G.player.global_position.distance_to(from) > 45.0:
 		return t
 	var v := (to - from) / t + Vector3(0, 4.9 * t, 0)
-	var q := CPUParticles3D.new()
-	q.one_shot = true
+	var q := _take("toss", 44)
 	q.explosiveness = 0.72
-	q.amount = 44
 	q.lifetime = t
 	q.direction = v.normalized()
 	q.spread = 5.0
@@ -81,16 +146,18 @@ static func toss(from: Vector3, to: Vector3, c := Color("c4e6f2")) -> float:
 	q.emission_sphere_radius = 0.10
 	q.scale_amount_min = 0.6
 	q.scale_amount_max = 1.5
-	var m := SphereMesh.new()
-	m.radius = 0.10
-	m.height = 0.17
-	m.radial_segments = 7
-	m.rings = 3
-	m.material = _flat(c)
-	q.mesh = m
-	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var k := "toss" + c.to_html()
+	if not _bits.has(k):
+		var m := SphereMesh.new()
+		m.radius = 0.10
+		m.height = 0.17
+		m.radial_segments = 7
+		m.rings = 3
+		m.material = _flat(c)
+		_bits[k] = m
+	q.mesh = _bits[k]
 	_here(q, from)
-	G.tree.create_timer(t * 2.0 + 0.4).timeout.connect(q.queue_free)
+	_rest(q, "toss", t * 2.0 + 0.4)
 	return t
 
 
@@ -99,7 +166,11 @@ static func toss(from: Vector3, to: Vector3, c := Color("c4e6f2")) -> float:
 static func _here(q: CPUParticles3D, p: Vector3) -> void:
 	q.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	q.position = p
-	G.game.add_child(q)
+	q.visible = true
+	if q.get_parent() == null:
+		G.game.add_child(q)
+	else:
+		q.restart()  # прежние крошки долой
 	q.emitting = true
 
 
@@ -185,35 +256,44 @@ static func _fade(top: float) -> Gradient:
 static func dust(p: Vector3, size := 1.0, c := Color("b9a68a")) -> void:
 	if G.game == null or G.player == null or G.player.global_position.distance_to(p) > 60.0:
 		return
-	var q := CPUParticles3D.new()
-	q.one_shot = true
-	q.explosiveness = 0.8
-	q.amount = 9
-	q.lifetime = 1.5
-	q.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	if not _turn(func() -> void: dust(p, size, c)):
+		return
+	var q := _take("dust", 9)
+	if q.get_parent() == null:
+		q.explosiveness = 0.8
+		q.lifetime = 1.5
+		q.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		q.direction = Vector3.UP
+		q.spread = 80.0
+		q.gravity = Vector3(0, 0.15, 0)
+		q.damping_min = 1.0
+		q.damping_max = 1.5
+		if _swell == null:
+			_swell = Curve.new()
+			_swell.add_point(Vector2(0, 0.35))
+			_swell.add_point(Vector2(0.4, 1.0))
+			_swell.add_point(Vector2(1, 0.0))
+			_melt = _fade(1.0)
+		q.scale_amount_curve = _swell
+		q.color_ramp = _melt
 	q.emission_sphere_radius = 0.4 * size
-	q.direction = Vector3.UP
-	q.spread = 80.0
 	q.initial_velocity_min = 0.3 * size
 	q.initial_velocity_max = 1.1 * size
-	q.gravity = Vector3(0, 0.15, 0)
-	q.damping_min = 1.0
-	q.damping_max = 1.5
-	var cv := Curve.new()
-	cv.add_point(Vector2(0, 0.35))
-	cv.add_point(Vector2(0.4, 1.0))
-	cv.add_point(Vector2(1, 0.0))
-	q.scale_amount_curve = cv
 	q.scale_amount_min = 0.7 * size
 	q.scale_amount_max = 1.3 * size
-	q.color_ramp = _fade(1.0)
-	var m := QuadMesh.new()
-	m.size = Vector2(0.62, 0.62)
-	m.material = puff(c)
-	q.mesh = m
-	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var k := "dust" + c.to_html()
+	if not _bits.has(k):
+		var m := QuadMesh.new()
+		m.size = Vector2(0.62, 0.62)
+		m.material = puff(c)
+		_bits[k] = m
+	q.mesh = _bits[k]
 	_here(q, p)
-	G.tree.create_timer(2.4).timeout.connect(q.queue_free)
+	_rest(q, "dust", 2.4)
+
+
+static var _swell: Curve = null  # клуб сперва растёт, потом сходит на нет
+static var _melt: Gradient = null
 
 
 static func splash(p: Vector3, size := 1.0) -> void:

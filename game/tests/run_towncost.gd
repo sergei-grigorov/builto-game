@@ -84,21 +84,38 @@ func face(to: Vector3) -> void:
 	G.player.pitch = -0.05
 
 
+var _jog: Jog = null
+
+
+## Бежит туда и обратно сам и встаёт там же, где стоял.
 func _run_on(on: bool) -> void:
-	G.player.stick = Vector2(0, -1) if on else Vector2.ZERO
-	G.player.want_run = on
+	if on and _jog == null:
+		_jog = Jog.start()
+	elif not on and _jog != null:
+		_jog.stop()
+		_jog = null
+
+
+## Стоя и на бегу рядом: средний и худшие кадры, расчёты со всеми шагами.
+func _both(where: String, got: Dictionary) -> void:
+	var a: Array = got["стоя"]
+	var b: Array = got["бег"]
+	print("ИТОГ %s: стоя средний %.2f, девять из десяти %.2f, худшие %.1f %.1f %.1f | бег средний %.2f, девять из десяти %.2f, худшие %.1f %.1f %.1f | бег дороже в %.2f раза" % [where, _mean(a), a[int(a.size() * 0.9)], a[-1], a[-2], a[-3], _mean(b), b[int(b.size() * 0.9)], b[-1], b[-2], b[-3], _mean(b) / maxf(0.01, _mean(a))])
 
 
 ## Главный поток: работа кадра и шаг физики порознь, без ожидания.
 func _c(where: String) -> void:
+	var got := {}
 	for on: bool in [false, true]:
 		_run_on(on)
 		await T.sec(0.6)
-		var q := await _time(300)
+		var q := await _time(1200 if on else 300)  # на бегу - весь путь туда и обратно
+		got["бег" if on else "стоя"] = q[3]
 		var own: Array[float] = q[0]
 		var step: Array[float] = q[1]
 		print("КАДР %s %s: работа %.2f, шаг %.2f, вместе %.2f; девять из десяти: %.2f и %.2f; за рабочих ещё %.2f, на телефоне это не здесь" % [where, "бег" if on else "стоя", _mean(own), _mean(step), _mean(own) + _mean(step), own[int(own.size() * 0.9)], step[int(step.size() * 0.9)], q[2]])
 	_run_on(false)
+	_both(where, got)
 
 
 ## Столько кадров подряд: [работа кадра без шагов физики, средний шаг, сколько в среднем главный поток делал за рабочих], мс. Последнее из
@@ -111,6 +128,7 @@ func _time(n: int) -> Array:
 		c.n += 1
 	var own: Array[float] = []
 	var step: Array[float] = []
+	var whole: Array[float] = []
 	await T.get_tree().process_frame
 	T.get_tree().physics_frame.connect(beat)
 	var was := BuiltoStructure.cpu_time()
@@ -121,8 +139,11 @@ func _time(n: int) -> Array:
 		c.at = 0
 		await T.get_tree().process_frame
 		var now := BuiltoStructure.cpu_time()
-		var ph: float = (now - int(c.at)) / 1000.0 if c.n > 0 else 0.0
-		own.append((now - was - (Mill.lone - lone)) / 1000.0 - ph)
+		# За рабочих главный поток лепит в начале кадра, после шагов физики: это окно между первым шагом и нынешним мигом.
+		var others := Mill.lone - lone
+		var ph: float = (now - int(c.at) - others) / 1000.0 if c.n > 0 else 0.0
+		own.append((now - was - others) / 1000.0 - ph)
+		whole.append((now - was - others) / 1000.0)
 		if c.n > 0:
 			step.append(ph / int(c.n))
 		was = now
@@ -130,7 +151,8 @@ func _time(n: int) -> Array:
 	T.get_tree().physics_frame.disconnect(beat)
 	own.sort()
 	step.sort()
-	return [own, step, (lone - first) / 1000.0 / n]
+	whole.sort()
+	return [own, step, (lone - first) / 1000.0 / n, whole]
 
 
 ## Доля движка: в профиль скриптов она не попадает. Части игры останавливаем по одной, каждую сверяем с кадром до и после неё.
@@ -145,6 +167,15 @@ func _e(where: String) -> void:
 	print("ФИЗИКА %s: в движении %d, пар %d" % [where, Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS), Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS)])
 	var tree := T.get_tree()
 	var parts := {"Folk": G.folk, "Fauna": G.fauna, "Build": G.build, "Hud": G.hud, "Sky": G.sky, "Flora": G.flora, "Terrain": G.terrain, "Water": G.water, "Snd": G.snd, "Fires": G.fires, "Loose": G.loose, "Player": G.player}
+	for on: bool in [false, true]:
+		_run_on(on)
+		await T.sec(0.6)
+		await _without(where + (", бег" if on else ", стоя"), tree, parts)
+	_run_on(false)
+
+
+## По одной без каждой части игры.
+func _without(where: String, tree: SceneTree, parts: Dictionary) -> void:
 	var was := await _pace()
 	var ships: Array = G.game.vehicles.get_children().filter(func(n: Node) -> bool: return n is Vehicle and n.is_physics_processing())
 	print("СУДА %s: всего %d, считают воду %d" % [where, G.game.vehicles.get_child_count(), ships.size()])
@@ -170,13 +201,21 @@ func _e(where: String) -> void:
 		await T.sec(0.4)
 		var now := await _pace()
 		var d := (was + now) * 0.5 - q
-		print("БЕЗ %s, %s: работа легче на %.2f, шаг на %.2f; сам кадр гулял на %.2f" % [where, k, d.x, d.y, absf(was.x + was.y - now.x - now.y)])
+		print("БЕЗ %s, %s: работа легче на %.2f, шаг на %.2f; сам кадр гулял на %.2f; худший %.1f, без неё %.1f" % [where, k, d.x, d.y, absf(was.x + was.y - now.x - now.y), maxf(was.z, now.z), q.z])
 		was = now
 
 
 ## Кто держит множественные сетки, сколько из них в кадре и сколько в каждой вещей. У построек - сколько вызовов и памяти вышло бы, слей все
 ## сетки одной краски на участке в одну.
-func _n(where: String) -> void:
+func _n(place: String) -> void:
+	for on: bool in [false, true]:
+		_run_on(on)
+		await T.sec(9.0 if on else 0.1)  # у дальнего конца пути
+		_nets(place + (", бег" if on else ", стоя"))
+	_run_on(false)
+
+
+func _nets(where: String) -> void:
 	var own := {}
 	var fused := {}
 	for n: MultiMeshInstance3D in T.get_tree().root.find_children("*", "MultiMeshInstance3D", true, false):
@@ -251,9 +290,10 @@ func _f(where: String) -> void:
 	print("СКЕЛЕТЫ %s: поз посчитано %d, скелетов тронуто %d" % [where, seen, touched])
 
 
-func _pace() -> Vector2:
-	var q := await _time(120)
-	return Vector2(_mean(q[0]), _mean(q[1]))
+## [работа кадра, шаг, худший кадр]. На бегу - дольше: за две секунды новых участков может и не встретиться.
+func _pace() -> Vector3:
+	var q := await _time(120 if _jog == null else 420)
+	return Vector3(_mean(q[0]), _mean(q[1]), q[3][-1])
 
 
 func _mean(a: Array[float]) -> float:
@@ -269,7 +309,7 @@ func _p(where: String) -> void:
 		await T.sec(0.6)
 		var from := [Engine.get_process_frames(), Engine.get_physics_frames(), BuiltoStructure.cpu_time(), Mill.lone]
 		EngineDebugger.profiler_enable("scripts", true)
-		await T.sec(8.0)
+		await T.sec(20.0 if on else 8.0)
 		print("ПРОФИЛЬ %s %s: кадров %d, шагов %d, главный поток %.0f мс, из них за рабочих %.0f мс" % [where, "бег" if on else "стоя", Engine.get_process_frames() - int(from[0]), Engine.get_physics_frames() - int(from[1]), (BuiltoStructure.cpu_time() - int(from[2])) / 1000.0, (Mill.lone - int(from[3])) / 1000.0])
 		EngineDebugger.profiler_enable("scripts", false)
 		print("КОНЕЦ ПРОФИЛЯ")

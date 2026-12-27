@@ -1598,6 +1598,49 @@ func piece_at(body: Object, shape: int) -> Piece:
 	return null
 
 
+## Дом свёрнут: тела, в которых нет ничего, кроме его деталей, уходят целиком. Вынимать из тела формы по одной дорого: физика каждый раз
+## складывает его заново.
+func shed(ids: Array) -> void:
+	var by := {}
+	for id: int in ids:
+		var p: Piece = parts.get(id)
+		if p != null and p.owner_id >= 0 and p.body != null:
+			(by.get_or_add(p.body, []) as Array).append(p)
+	for b: StaticBody3D in by:
+		var r: Dictionary = _regions.get(b.get_meta("region"), {})
+		if r.is_empty() or not r.live or is_same(b, r.body) or (b.get_meta("map") as Dictionary).size() != (by[b] as Array).size():
+			continue
+		for p: Piece in by[b]:
+			p.owner_id = -1
+			p.body = null
+		(r.bodies as Array).erase(b)
+		if is_same(b, r.get("raw")):
+			r.erase("raw")
+		_hush(r)
+		b.queue_free()
+
+
+var _stirred: Array = []  # откуда ушли детали потока: [место, радиус]
+
+
+## Поток деталей на этот кадр кончился: вещи, что лежали на ушедших, просыпаются. Вещей перебираем один раз, а не на каждой детали.
+func settle_stream() -> void:
+	if _stirred.is_empty() or G.loose == null:
+		_stirred.clear()
+		return
+	var box := AABB(_stirred[0][0], Vector3.ZERO)
+	var far := 0.0
+	for q: Array in _stirred:
+		box = box.expand(q[0])
+		far = maxf(far, q[1])
+	for b: LooseItem in G.loose.lying(box.grow(far)):
+		for q: Array in _stirred:
+			if b.freeze and b.global_position.y > (q[0] as Vector3).y + 0.05 and b.global_position.distance_to(q[0]) < float(q[1]) + b.size().length() * 0.5:
+				b.wake()
+				break
+	_stirred.clear()
+
+
 func remove(id: int, burnt := false) -> void:
 	var p: Piece = parts.get(id)
 	if p == null:
@@ -1644,6 +1687,8 @@ func remove(id: int, burnt := false) -> void:
 			else:
 				_soil(r)
 				r.calm = false
+		elif stream and (r.get("calm", false) or not r.dirty):
+			_hush(r)  # тело уже ушло целиком, см. shed, а картинку перерисовать надо
 		if p.node:
 			p.node.queue_free()
 	parts.erase(id)
@@ -1654,7 +1699,10 @@ func remove(id: int, burnt := false) -> void:
 		_packs.erase(id >> 5)
 	p.pack = null
 	if G.loose and p.size.x > 0.3:
-		G.loose.stir(p.xf.origin, p.size.length() * 0.5)
+		if stream:
+			_stirred.append([p.xf.origin, p.size.length() * 0.5])
+		else:
+			G.loose.stir(p.xf.origin, p.size.length() * 0.5)
 	if p.data.has("rid") or Rig.soft(p):
 		rig.dirty = true
 	_doom.erase(id)

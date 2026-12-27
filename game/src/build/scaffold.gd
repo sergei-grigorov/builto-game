@@ -1817,6 +1817,7 @@ static func _strike(sq: Squad, q: Person, keep: Array = []) -> Array:
 			G.build.stream = true  # разбирают по порядку: пересчитывать, что держится, на каждой жерди незачем
 			G.build.remove(id)
 			G.build.stream = false
+			G.build.settle_stream()
 			touch(int(j.rid))
 			G.snd.any("creak", 3, at, -8.0)}
 		carry = "plank" if p.item == "plank" else "beam"

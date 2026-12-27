@@ -21,20 +21,48 @@ static func calm(b: LooseItem) -> bool:
 	return not b.towed and m.mesh != null and m.get_child_count() == 0 and m.material_override == G.mat("solid") and (tint == null or tint == Color.WHITE or tint == LooseItem.BLACK) and not b.st.get("lit", false) and not b.is_queued_for_deletion()
 
 
-func gather(items: Array[LooseItem]) -> void:
-	var by := {}
-	for b in items:
-		if calm(b):
-			var c := b.global_position / SIDE
-			var k := [b._mi.mesh, snappedf(float(G.dyed(b._mi, "lift")), 0.02), Vector3i(floori(c.x), floori(c.y), floori(c.z)), b.st.has("soot")]
-			(by.get_or_add(k, []) as Array).append(b)
-	for k: Array in _sets.keys():
-		var list: Array = by.get(k, [])
-		if list.size() < 2 or list.map(func(b: LooseItem) -> int: return b.get_instance_id()) != _sets[k].ids:
-			_free(k)
-	for k: Array in by:
-		if (by[k] as Array).size() > 1 and not _sets.has(k):
-			_make(k, by[k])
+var _by: Dictionary = {}  # кто с кем лежит, пока идёт обход
+var _redo: Array = []  # кучки, которые собрать заново: [ключ, номера], по одной за кадр
+
+
+## Обход вещей, см. Loose: очередную - в её кучку.
+func sort(b: LooseItem) -> void:
+	if calm(b):
+		var c := b.global_position / SIDE
+		var k := [b._mi.mesh, snappedf(float(G.dyed(b._mi, "lift")), 0.02), Vector3i(floori(c.x), floori(c.y), floori(c.z)), b.st.has("soot")]
+		(_by.get_or_add(k, []) as Array).append(b.get_instance_id())
+
+
+## Обошли всех: какие кучки стали другими.
+func gather() -> void:
+	_redo.clear()
+	for k: Array in _sets:
+		if not _by.has(k):
+			_redo.append([k, []])
+	for k: Array in _by:
+		if _sets.has(k) and _sets[k].ids != _by[k] or not _sets.has(k) and (_by[k] as Array).size() > 1:
+			_redo.append([k, _by[k]])
+	_by = {}
+	_cast()
+
+
+## Собрать заново одну кучку. Все разом были рывком дважды в секунду: у обвала их ложится полторы сотни вещей. Ложь - больше нечего.
+func step() -> bool:
+	if _redo.is_empty():
+		return false
+	var q: Array = _redo.pop_back()
+	_free(q[0])
+	var list := []
+	for id: int in q[1]:
+		var b := instance_from_id(id) as LooseItem
+		if b != null and b.is_inside_tree() and b.packed.is_empty() and calm(b):  # пока ждали очереди, её могли взять
+			list.append(b)
+	if list.size() > 1:
+		_make(q[0], list)
+	return true
+
+
+func _cast() -> void:
 	var eye := G.player.global_position
 	for k: Array in _sets:
 		var n: MultiMeshInstance3D = _sets[k].node

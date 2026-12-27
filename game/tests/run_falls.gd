@@ -1,6 +1,6 @@
 extends RefCounted
 ## Рывки от падений: дерево рубят и валят, свод рушится на глыбы в 10, 25 и 50 м от игрока. Против покоя на том же месте: средний кадр, девять
-## из десяти, худшие, и сколько в них долгих. Буквы: t - дерево, c - свод, h - россыпь (Spill): каждая вещь легла на землю, не в неё и не над ней, попала в запись, а подошли - стала настоящей на том же месте; с ключом -d (к вводу «yes c») ещё и кто сколько съел, по
+## из десяти, худшие, и сколько в них долгих. Буквы: t - дерево, c - свод, r - дерево и свод в 25 м, пока игрок бежит туда и обратно, h - россыпь (Spill): каждая вещь легла на землю, не в неё и не над ней, попала в запись, а подошли - стала настоящей на том же месте; с ключом -d (к вводу «yes c») ещё и кто сколько съел, по
 ## функциям: разбирает tests/towncost.py. Мерить без экрана: считаем время самого главного потока, без работы за рабочих, см. Mill._step.
 ## Телефон медленнее в 3-5 раз, поэтому порог здесь - 3 мс сверх обычного кадра.
 
@@ -13,7 +13,7 @@ var T: Node
 func run(t: Node, seed_v: int) -> void:
 	T = t
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "tch"
+	var only: String = a[3] if a.size() > 3 else "tcrh"
 	await t.begin(seed_v)
 	G.opt.tips = false
 	G.sky.set_weather("clear", 90.0)
@@ -89,6 +89,24 @@ func _watch(name: String, what: Callable) -> Array:
 	return out
 
 
+var _on_run := false
+
+
+## Обвал и дерево, пока игрок бежит мимо, туда и обратно. Покой здесь - тот же бег без них.
+func _r() -> void:
+	_on_run = true
+	var j := Jog.start()
+	await _t()
+	await _c()
+	j.stop()
+	_on_run = false
+
+
+func _fars() -> Array[float]:
+	var one: Array[float] = [25.0]
+	return one if _on_run else FAR
+
+
 func _judge(name: String, calm: Array, got: Array) -> void:
 	T.ok(got[2] < maxf(calm[1], calm[2]) + MOST or EngineDebugger.is_active(), "%s: худший кадр %.1f мс, в покое худший %.1f" % [name, got[2], calm[2]])
 	T.ok(got[0] < calm[0] * 1.35 + 0.3 or EngineDebugger.is_active(), "%s: в среднем %.2f мс против %.2f" % [name, got[0], calm[0]])
@@ -112,16 +130,17 @@ func _tree(far: float) -> Dictionary:
 
 
 func _t() -> void:
-	for far in FAR:
+	for far in _fars():
 		var it := _tree(far)
 		if it.is_empty():
 			T.ok(false, "дерево в %.0f м нашлось" % far)
 			continue
 		var d := (it.p as Vector3) - G.player.global_position
-		G.player.yaw = atan2(-d.x, -d.z)
+		if not _on_run:
+			G.player.yaw = atan2(-d.x, -d.z)
 		await T.sec(3.0)
-		var name := "дерево %.0f м" % far
-		var calm := await _watch(name + ", покой", func() -> void: await T.sec(4.0))
+		var name := ("на бегу, " if _on_run else "") + "дерево %.0f м" % far
+		var calm := await _watch(name + ", покой", func() -> void: await T.sec(20.0 if _on_run else 4.0))
 		var from: Vector3 = it.p + Vector3(1.2, 0, 0.3)
 		var chop := await _watch(name + ", рубят", func() -> void:
 			for i in 60:
@@ -143,16 +162,16 @@ func _c() -> void:
 	while m < 40 and BuiltoWorld.material_hardness(m) < 0.35:
 		m += 1
 	var o := G.player.global_position
-	for i in FAR.size():
-		var far := FAR[i]
+	for i in _fars().size():
+		var far := _fars()[i]
 		var a := 0.9 + i * 2.1
 		var p := o + Vector3(cos(a), 0, sin(a)) * far
 		var y := G.world.top(p.x, p.z) - 11.0
 		for j in 6:
 			G.terrain.dig(Vector3(p.x + (j - 2.5) * 0.9, y, p.z), 2.0, 0.98)
 		await T.sec(6.0)
-		var name := "свод %.0f м" % far
-		var calm := await _watch(name + ", покой", func() -> void: await T.sec(4.0))
+		var name := ("на бегу, " if _on_run else "") + "свод %.0f м" % far
+		var calm := await _watch(name + ", покой", func() -> void: await T.sec(20.0 if _on_run else 4.0))
 		var had := {}
 		for b: Node in _rocks():
 			had[b.get_instance_id()] = true
@@ -206,7 +225,7 @@ func _h() -> void:
 	T.ok(sunk == 0 and hung == 0, "в земле %d, висит %d" % [sunk, hung])
 	T.ok(S.save().size() == spots.size() and not spots.is_empty(), "в записи %d из %d" % [S.save().size(), spots.size()])
 	await T.put(p + Vector3(0, 0.5, 4.0))
-	await T.sec(3.0)
+	await T.till(func() -> bool: return S.count() == Vector2i.ZERO, 40.0)  # по две за кадр: под съёмкой кадров мало
 	var real := G.loose.get_children().filter(func(b: Node) -> bool: return b is LooseItem and spots.any(func(q: Vector3) -> bool: return q.distance_to((b as LooseItem).global_position) < 0.35))
 	T.ok(S.count() == Vector2i.ZERO and real.size() >= spots.size() * 0.9, "подошли - настоящие и на том же месте: %d из %d" % [real.size(), spots.size()])
 

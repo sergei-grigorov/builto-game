@@ -46,9 +46,7 @@ func setup(s: Dictionary, size: Vector3) -> void:
 		c.height = size.y
 		cs.shape = c
 	else:
-		var b := BoxShape3D.new()
-		b.size = size
-		cs.shape = b
+		cs.shape = _brick(size)
 	add_child(cs)
 	if d.get("shape", false):
 		# Шпангоут и киль лежат своей формой, а не коробкой.
@@ -99,6 +97,20 @@ func setup(s: Dictionary, size: Vector3) -> void:
 		max_contacts_reported = 4
 	if mass > 12.0:
 		body_entered.connect(_bump)
+
+
+static var _bricks: Dictionary = {}  # размер -> форма: у сотни камешков она одна
+
+
+static func _brick(size: Vector3) -> BoxShape3D:
+	var had: BoxShape3D = _bricks.get(size)
+	if had == null:
+		if _bricks.size() > 200:
+			_bricks.clear()  # обрубки бывают любой длины
+		had = BoxShape3D.new()
+		had.size = size
+		_bricks[size] = had
+	return had
 
 
 static var _hulls: Dictionary = {}  # сетка и размер -> готовая форма

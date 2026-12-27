@@ -6,6 +6,9 @@ extends Node
 const SETTLE := 0.45
 const PAINT := 1.4  # после смены краски: первое время видеочип рисует запасной, медленной
 const LONG := 1.1
+const STAY := 6.0  # с: подолгу стоим, прежде чем побежать
+var _long: Dictionary = {}  # долгий замер -> кадры, мс: у них важны худшие, а не только средний
+var _last := 0
 var _same := ""  # «как есть»: повторяется в начале, в середине и в конце, телефон греется, и кадр дорожает сам
 var _empty := ""
 const WALLS: Array[String] = ["house", "built", "clean", "lite", "multi:built"]
@@ -137,6 +140,12 @@ func _ready() -> void:
 					n.process_mode = Node.PROCESS_MODE_INHERIT],
 		[_same, func() -> Callable: return Callable()],
 	]
+	if Jog.can():
+		_steps.append_array([
+			[Lang.t("стоя, подолгу"), func() -> Callable: return Callable(), SETTLE, STAY],
+			[Lang.t("на бегу, туда и обратно"), func() -> Callable: return Jog.start().stop, 1.0, Jog.LEG * 2.0]])
+		for q: Array in _steps.slice(-2):
+			_long[q[0]] = []
 
 
 func _scale(v: float) -> Callable:
@@ -369,11 +378,15 @@ func _exit_tree() -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
+	var now := Time.get_ticks_usec()
 	if _i >= 0 and _i < _steps.size() and _t > _ready_at:
+		if _n > 0 and _long.has(_steps[_i][0]):
+			_long[_steps[_i][0]].append((now - _last) / 1000.0)
+		_last = now
 		_n += 1
 		_phys += _phys_now
 	_done = Time.get_ticks_usec()
-	if _i >= 0 and _t < _ready_at + LONG:
+	if _i >= 0 and _t < _ready_at + (float(_steps[_i][3]) if (_steps[_i] as Array).size() > 3 else LONG):
 		return
 	if _i >= 0:
 		var k := float(maxi(1, _n))
@@ -421,16 +434,30 @@ func _told() -> Array[String]:
 	var dark := _rows.any(func(r: Array) -> bool: return r[3] > 0.04)
 	for i in _rows.size():
 		var r: Array = _rows[i]
+		if _long.has(r[0]):
+			continue
 		var more := "" if r[0] == _same else " (%+.1f)" % (r[1] - _level(i, 1))
 		var chip := "" if r[0] == _same else " (%+.1f)" % (r[2] - _level(i, 2))
 		out.append(Lang.t("%s: %.1f%s мс, видеочип %.1f%s, расчёты %.1f, вывод %.1f, вызовов %d, тыс. треугольников %d") % [r[0], r[1], more, r[2], chip, r[4], r[5], r[6], r[7]] + Lang.t(", физика %.1f, шагов на кадр %.1f") % [r[8], r[9]] + (Lang.t(", тени %.1f") % r[3] if dark else ""))
 	if not dark:
 		out.append(Lang.t("Время теней этот видеочип отдельно не измеряет: смотри строку «без теней»."))
 	# Самое дорогое - первой строкой: ради неё замер и нужен.
-	var worst := range(_rows.size()).filter(func(i: int) -> bool: return not str(_rows[i][0]).begins_with(_empty) and _rows[i][0] != _same)
+	var worst := range(_rows.size()).filter(func(i: int) -> bool: return not str(_rows[i][0]).begins_with(_empty) and _rows[i][0] != _same and not _long.has(_rows[i][0]))
 	worst.sort_custom(func(a: int, b: int) -> bool: return _rows[a][1] - _level(a, 1) < _rows[b][1] - _level(b, 1))
 	out.push_front(Lang.t("Дороже всего: ") + ", ".join(worst.slice(0, 4).map(func(i: int) -> String: return "%s %.1f" % [_rows[i][0], _rows[i][1] - _level(i, 1)])))
+	for i in range(_rows.size() - 1, -1, -1):
+		if _long.has(_rows[i][0]):
+			out.push_front(_ran(_rows[i]))
 	return out
+
+
+## Долгий замер словами: средний кадр ещё не бег, рывки видно по худшим.
+func _ran(r: Array) -> String:
+	var ms: Array = _long[r[0]].duplicate()
+	ms.sort()
+	while ms.size() < 3:
+		ms.append(0.0)
+	return Lang.t("%s: средний %.1f мс, девять из десяти %.1f, худшие %.1f, %.1f и %.1f; видеочип %.1f, расчёты %.1f, физика %.1f, шагов на кадр %.1f") % [r[0], r[1], ms[int(ms.size() * 0.9)], ms[-1], ms[-2], ms[-3], r[2], r[4], r[8], r[9]]
 
 
 func _finish() -> void:

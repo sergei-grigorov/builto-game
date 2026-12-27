@@ -2114,6 +2114,7 @@ func _fold(t: Town, i: int, quick := false) -> void:
 				_keep(t, i)
 				return
 	_cool(r)
+	G.build.shed(r.ids)
 	t.drop.append_array(r.ids)
 	if quick:
 		_clear(t, 1e9)
@@ -2138,6 +2139,7 @@ func _clear(t: Town, us: float) -> void:
 			G.build.remove(id)
 	G.build.lifting = false
 	G.build.stream = false
+	G.build.settle_stream()
 
 
 ## Дом теперь сам по себе: детали сохраняются, модель больше не нужна.

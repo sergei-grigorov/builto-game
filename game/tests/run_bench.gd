@@ -9,9 +9,10 @@ func run(t: Node, seed_v: int) -> void:
 	var ground: Array = Terrain.PAINTED + ["terrain_far:mid", "terrain_far:far"]
 	for n: String in Bench.WALLS + Bench.GOODS + Bench.PLANTS + Water.PAINTS + ground:
 		was[n] = G.mat(n).shader
+	var at := G.player.global_position
 	Bench.run()
 	var b: Bench = G.game.get_children().filter(func(n: Node) -> bool: return n is Bench)[0]
-	t.ok(b._steps.size() <= 40, "шагов %d" % b._steps.size())
+	t.ok(b._steps.size() <= 44, "шагов %d" % b._steps.size())
 	var back := b._bony(["house", "built"])
 	t.ok(["house", "built"].all(func(n: String) -> bool: return not G.mat(n).shader.get_shader_uniform_list().is_empty()), "краска «только вершины» собирается")
 	back.call()
@@ -23,6 +24,7 @@ func run(t: Node, seed_v: int) -> void:
 	await t.shot("b_end")
 	var told := b._told()
 	print("\n".join(told))
-	t.ok(b._rows.size() == b._steps.size() and told[0].begins_with("Дороже всего"), "замер дошёл до конца и назвал самое дорогое")
+	t.ok(b._rows.size() == b._steps.size() and told.any(func(s: String) -> bool: return s.begins_with("Дороже всего")) and (not Jog.can() or told[0].begins_with("стоя, подолгу") and told[1].begins_with("на бегу")), "замер дошёл до конца и назвал самое дорогое")
+	t.ok(G.player.global_position.distance_to(at) < 1.5 and G.player.stick == Vector2.ZERO, "набегался и стоит, где стоял: %.1f м" % G.player.global_position.distance_to(at))
 	t.ok(was.keys().all(func(n: String) -> bool: return G.mat(n).shader == was[n]) and G.build.visible and G.folk.visible and Cover.on and Lens.view().use_occlusion_culling, "картинка вернулась")
 	t.ok(b._rows.all(func(r: Array) -> bool: return r.size() == 10) and b._rows[0][9] > 0.0, "физика посчитана: %.1f мс, шагов на кадр %.1f" % [b._rows[0][8], b._rows[0][9]])

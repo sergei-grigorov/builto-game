@@ -384,9 +384,68 @@ func _ledge(fwd: Vector3) -> float:
 	for r: float in [0.38, 0.55, 0.72]:
 		var p := global_position + fwd * r
 		var g := G.ray(p + Vector3(0, 0.95, 0), p + Vector3(0, 0.05, 0), G.SOLID, [get_rid()])
+		if not is_nan(lofty(g)):
+			return 0.0  # на мебель и штабель не запрыгивают: обходят
 		if not g.is_empty() and (g.normal as Vector3).y > 0.6:
 			h = maxf(h, (g.position as Vector3).y - global_position.y)
 	return h if h > 0.05 and h < 0.62 else 0.0
+
+
+const FURNITURE: Array[String] = ["table", "chair", "bench", "bed", "barrel", "chest", "shelf", "workbench", "crate"]
+
+
+## Мебель это или штабель, на чём стоять не положено: где пол под ней. NAN - пол, земля, настил. h - что нашёл луч.
+static func lofty(h: Dictionary) -> float:
+	if h.is_empty():
+		return NAN
+	if h.collider is Wares or h.collider is Beach.Stack:
+		return (h.collider as Node3D).global_position.y
+	var p: Build.Piece = G.build.piece_at(h.collider, h.shape)
+	return p.xf.origin.y - p.size.y * 0.5 if p and p.item in FURNITURE else NAN
+
+
+var _perch := 0.0  # сколько уже стоит на мебели
+var _perch_t := 0.0
+
+
+## Оказался на столе, лавке, бочке или в штабеле: появился там, запрыгнул или вытолкнули. Слезает на свободное место рядом.
+func _get_off(dt: float) -> void:
+	_perch_t -= dt
+	if _perch_t > 0.0:
+		return
+	_perch_t = 0.4
+	var p := global_position
+	if state in ["sit", "sleep"] or _lying or dead or _afloat or boarding or not alarm.is_empty() or collision_mask == 0 or not _steps.is_empty() and _steps[0].get("high", false) or p.distance_squared_to(G.player.global_position) > 2025.0:
+		_perch = 0.0
+		return
+	var low := lofty(G.ray(p + Vector3(0, 0.45, 0), p - Vector3(0, 0.35, 0), G.LAYER_BUILD))
+	if is_nan(low):
+		_perch = 0.0
+		return
+	_perch += 0.4
+	if _perch < 1.2:
+		return  # переступает по дороге
+	_perch = 0.0
+	var c := p + Vector3(0, 0.9, 0)
+	for k in 8:
+		for i in 12:
+			var a := i * TAU / 12.0 + _yaw
+			var o := Vector3(p.x, low, p.z) + Vector3(cos(a), 0, sin(a)) * (0.5 + k * 0.3)
+			var g := G.ray(o + Vector3(0, 0.5, 0), o - Vector3(0, 0.5, 0), G.LAYER_BUILD | G.LAYER_TERRAIN)
+			if g.is_empty() or not is_nan(lofty(g)):
+				continue
+			o.y = (g.position as Vector3).y + 0.03
+			if G.water.level(o) > o.y + 0.3 or not fits(o) or not G.ray(c, o + Vector3(0, 0.9, 0), G.LAYER_BUILD).is_empty():
+				continue
+			velocity = Vector3.ZERO
+			if Creature.unseen(self):
+				global_position = o
+				reset_physics_interpolation()
+			else:
+				_way = PackedVector3Array([o])
+				_exit = true
+				_pause = 0.0
+			return
 
 
 ## Место ему задают другие, и оно едет: палуба, лодка, ноша вдвоём. Кто сидит на лавке, тот не едет.
@@ -558,6 +617,8 @@ func _physics_process(dt: float) -> void:
 			_gate = {}
 			_exit = true
 			_pause = 0.0
+	if _way.is_empty():
+		_get_off(dt)
 	if _bench and not _on:
 		_bench = false
 		Toil.clear(self)
@@ -583,6 +644,7 @@ func _physics_process(dt: float) -> void:
 		_ajar_t += dt
 		if _ajar_t > 1.2:
 			_shut()
+	_toward(dt)
 	if not _way.is_empty():
 		if (brain == null or _exit) and not dead:
 			_tread(dt, d)
@@ -905,6 +967,8 @@ func _stand_up(dt: float, d: float, was: float) -> void:
 		var p := global_position
 		var h := G.ray(p + Vector3(0, 0.8, 0), p - Vector3(0, 0.6, 0), G.LAYER_BUILD | G.LAYER_TERRAIN)
 		_rise_to = (h.position as Vector3).y + Boarding.skin(h) - p.y if not h.is_empty() else 0.0
+		if _rise_to > STEP and not is_nan(lofty(h)):
+			_rise_to = 0.0  # через стол и бочку поверху не ходят
 	_rise = move_toward(was, _rise_to, dt * 8.0)
 	global_position.y += _rise
 	_rose_at = global_position
@@ -2115,6 +2179,51 @@ static func _alike(a: Callable, b: Callable) -> bool:
 	var x := a.get_bound_arguments()
 	var y := b.get_bound_arguments()
 	return x.size() == y.size() and range(x.size()).all(func(i: int) -> bool: return is_same(x[i], y[i]))
+
+
+const VAIN := 25.0  # столько идёт к ноше или к стене, не приближаясь
+var _near_of := {}  # к какому шагу идёт
+var _near_n := 0  # сколько поворотов в обход воды осталось
+var _near_min := 0.0
+var _near_turns := 0
+var _near_for := 0.0
+
+
+## Идёт за ношей, а ближе не становится: топчется у порога или у воды. Счёт времени в пути (_left) там стоит, поэтому смотрят на
+## само расстояние. Не выходит - бросает, и дело достаётся другому. Кому велено ждать долго (сходни, плот), тех не трогают.
+func _toward(dt: float) -> void:
+	if _steps.is_empty() or _on or brain != null or _talk > 0.0 or not alarm.is_empty():
+		_near_of = {}
+		return
+	var s: Dictionary = _steps[0]
+	if not s.get("do", "") in ["lift", "drop", "build"] or s.go == Vector3.INF or s.has("track") or s.has("ride") or s.has("here") or s.has("ramp") or s.has("high") or float(s.get("wait", 0.0)) >= 60.0 and not s.has("vain"):
+		_near_of = {}
+		return
+	var far := G.flat((_bank[0] if not _bank.is_empty() else s.go as Vector3) - global_position).length()
+	if not is_same(s, _near_of):
+		_near_of = s
+		_near_n = _bank.size()
+		_near_turns = 0
+		_near_min = far
+		_near_for = 0.0
+	elif _bank.size() != _near_n:
+		_near_n = _bank.size()
+		_near_min = far
+		_near_turns += 1
+		if _near_turns < 12:
+			_near_for = 0.0  # прошёл поворот или нашёл обход; а кто ищет их без конца, тот не идёт
+	elif far < _near_min - 1.0:
+		_near_min = far
+		_near_for = 0.0
+	_near_for += dt
+	if _near_for < VAIN:
+		return
+	_near_of = {}
+	if G.game.auto:
+		print("    не дойти: %s №%d %s, стоит %s, цель %s, у двери %d, в обход %d" % [role, index, s.do, global_position.snappedf(0.1), (s.go as Vector3).snappedf(0.1), _way.size(), _bank.size()])
+	if s.has("vain"):
+		(s.vain as Callable).call()
+	_drop_steps()
 
 
 ## Один шаг: дойти, поработать, закончить. Возвращает, куда идти.

@@ -234,7 +234,7 @@ func next(q: Person) -> Array:
 	var got := gifts.job(q) if not build else []
 	if not got.is_empty():
 		return got
-	if q.role == "smith" and Folk.tier(v) < Ages.metal(v) and G.rng.randf() < 0.6 and (not build or _at_home().any(func(o: Variant) -> bool: return is_instance_valid(o) and (o as Person).role == "builder")):
+	if q.role == "smith" and Folk.tier(v) < Ages.metal(v) and G.rng.randf() < 0.6 and (not build or _at_home().any(func(o: Variant) -> bool: return is_instance_valid(o) and o != q and _laying(o))):  # к горну - только когда кто-то и вправду кладёт
 		return _forging(q)
 	if q.role == "hunter" and not build and not _taken.has("hunt") and Larder.want(v):
 		var trip := Larder.hunt(q, v.fire, 75.0, func(n: float) -> void:
@@ -319,17 +319,23 @@ func _at_home() -> Array[Person]:
 		_home.append(q)
 		if not q.role in MASTERS:
 			others.append(q)
-		elif not q._steps.any(func(e: Dictionary) -> bool: return e.get("do", "") in ["forge", "ore"]):
-			need -= 1  # кузнец у горна - не строитель: строят двое, и на его место встаёт другой
+		elif q._steps.is_empty() or _laying(q):
+			need -= 1  # у горна, в лесу или с чужой ношей мастер не строит: строят двое, и на его место встаёт другой
 	if need < 1:
 		return _home
+	# Сперва те, кто кладёт или свободен: занятый долгой ходкой заменит мастера только через минуту.
 	others.sort_custom(func(a: Person, b: Person) -> bool:
-		var x := int(HANDS.get(a.role, 3))
-		var y := int(HANDS.get(b.role, 3))
+		var x := int(HANDS.get(a.role, 3)) + (0 if a._steps.is_empty() or _laying(a) else 10)
+		var y := int(HANDS.get(b.role, 3)) + (0 if b._steps.is_empty() or _laying(b) else 10)
 		return x < y or x == y and a.index < b.index)
 	for q in others.slice(0, mini(need, maxi(1, others.size() - 1))):
 		_subs[q.get_instance_id()] = true
 	return _home
+
+
+## Занят ли он кладкой: несёт деталь к стене или ставит её.
+static func _laying(q: Person) -> bool:
+	return q._steps.any(func(e: Dictionary) -> bool: return e.get("do", "") == "build")
 
 
 ## Сперва развалины: пока на участке хлам, новый дом не поставить. Принесённым игроком заняты носильщики: см. Gifts.

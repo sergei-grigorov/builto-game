@@ -506,6 +506,14 @@ Vec3 meadow(const World& w) {
     }
     return {};
 }
+TEST_CASE("Высота в пустыне - всегда число") {
+    // Шум изредка чуть больше единицы, и корень из отрицательного портил землю дюн: дыра или пятно без света.
+    const World w(3, 7);
+    for (int j = 0; j < 40; ++j)
+        for (int i = 0; i < 40; ++i)
+            CHECK(std::isfinite(w.gen().height(200.0F + static_cast<float>(i) * 2,
+                                               -640.0F + static_cast<float>(j) * 2)));
+}
 } // namespace
 
 TEST_CASE("Дёрн срезается с первого удара: под лопатой сразу земля, а вокруг трава цела") {

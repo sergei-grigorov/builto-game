@@ -412,8 +412,10 @@ func run(t: Node, seed_v: int) -> void:
 	J.on.erase("work")
 	J.on.day = false
 	P.bag.take("axe_stone", 1)
+	# Бежит из запертой камеры: вышедшего на работу в открытую дверь ведут к столбу, и это не побег.
+	_stand(J._bay())
 	J._open(false)
-	await t.till(func() -> bool: return J.gate.is_empty(), 30.0)  # пока створка идёт к косяку, вышедшего ведут к столбу, а не ловят
+	t.ok(await t.till(func() -> bool: return J.gate.is_empty() and not J.on.has("go") and not J.on.has("yard"), 40.0) and J.inside(P.global_position), "перед побегом заперт: велено %s, створка %s" % [J.on.get("go", "-"), J.gate.get("k", "на месте")])
 	await _break_out(v)
 	t.ok(J.on.out or J.on.has("nab") or J.on.get("tied", false), "заметили, что снаружи")
 	for i in 25:
@@ -426,7 +428,8 @@ func run(t: Node, seed_v: int) -> void:
 		whole += 1 if G.build.parts.has(id) else 0
 	t.ok(whole == (J.on.ids as Array).size(), "сруб поставили заново: %d из %d" % [whole, (J.on.ids as Array).size()])
 	P.health = 100.0
-	t.ok(await _enter() and await _tidy() and J.inside(P.global_position), "вернулся в камеру ногами")
+	# Камеру ещё прибирают - велят стоять у столба: туда и идёт, а не в запертую дверь.
+	t.ok((J.on.get("go", "") != "in" or await _enter()) and await _tidy() and J.inside(P.global_position), "вернулся в камеру ногами: велено %s" % J.on.get("go", "-"))
 	await t.till(func() -> bool: return J.gate.is_empty(), 30.0)
 	await _break_out(v)
 	for i in 25:

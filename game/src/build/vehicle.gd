@@ -1430,14 +1430,21 @@ static func wind_dir() -> Vector3:
 
 const NAP := 34.0  # дальше от игрока лодка на якоре дремлет: покачивается на волне, но не считается
 var _nap := false
-var _age := 0.0  # сколько живёт в мире
 
 
 ## Пустая лодка деревни у берега далеко от игрока. Ближе или в деле - обычное судно.
 func _dozing() -> bool:
 	if folk == "" or not moored or _len > Dinghy.SHORT or driven or held or sunk or hauling or stowed or not _afloat or not tow.is_empty() or berth != Vector3.INF or water > 0.01 or _grip < 1.0:
 		return false
+	if _nap and _stance.size() > 6 and int(_stance[6]) > 0 and G.player.deck != self and G.player.vehicle != self:
+		return true  # сидит на дне у берега: пока на неё не ступили, ей незачем шевелиться и вблизи
 	return global_position.distance_to(G.player.global_position) > (NAP - 6.0 if _nap else NAP)
+
+
+## Земля вокруг ещё не готова, а стоящее судно уже видно: пусть стоит так, как встанет, когда к нему подойдут. Прежде оно замирало там,
+## где его поставили, и подпрыгивало, стоило земле подгрузиться.
+func _blind() -> bool:
+	return folk != "" and moored and not held and not sunk and not hauling and not driven and stowed == null and tow.is_empty() and berth == Vector3.INF and water <= 0.01 and _wheels.is_empty() and not G.terrain.loaded(global_position)
 
 
 ## Столбики отсека, по которым считают силу воды: соседние слиты в один крупный, по пять чисел, как в _cols. Раньше брали каждый n-й:
@@ -1493,6 +1500,13 @@ func poise(at := Transform3D.IDENTITY, sea := 0.0, shoal := false) -> Array:
 			var a := kp.xf * Vector3(kp.size.x * (i / 6.0 - 0.5) * 0.92, low, 0)
 			var w := at * a
 			feet.append([a, G.world.surface(w.x, w.z, sea + 0.5) - sea])
+		# И скулы: на отмели лодка ложится на бок, пока не обопрётся днищем.
+		for r in bilge.rooms:
+			var c := thin(r)
+			for i in range(0, c.size(), 5):
+				var a := Vector3(c[i], c[i + 2] - Shaped.THICK, c[i + 1])
+				var w := at * a
+				feet.append([a, G.world.surface(w.x, w.z, sea + 0.5) - sea])
 	var yaw := Basis(Vector3.UP, at.basis.get_euler().y)
 	var hard := _wide * _len * 4.0  # дно держит вчетверо жёстче воды
 	var kh := maxf(area, _len * _wide * 0.25)
@@ -1503,7 +1517,9 @@ func poise(at := Transform3D.IDENTITY, sea := 0.0, shoal := false) -> Array:
 	var f := 0.0
 	var tq := Vector3.ZERO
 	var n := 0
-	while n < 90:
+	var on := 0
+	var shaken := feet.is_empty()
+	while n < (90 if shaken and feet.is_empty() else 220):
 		n += 1
 		var b := Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, roll)
 		var com := b * center_of_mass
@@ -1525,7 +1541,7 @@ func poise(at := Transform3D.IDENTITY, sea := 0.0, shoal := false) -> Array:
 					tq += (p + b.y * h * 0.5 - com).cross(Vector3(0, up, 0))
 		if bilge.keel:
 			tq += b.y.cross(Vector3.UP) * weight * _wide * 0.34
-		var on := 0
+		on = 0
 		for q: Array in feet:
 			var p := b * (q[0] as Vector3)
 			var press := float(q[1]) - (p.y + y)
@@ -1538,12 +1554,17 @@ func poise(at := Transform3D.IDENTITY, sea := 0.0, shoal := false) -> Array:
 		pitch = clampf(pitch + clampf(tq.x / (soft * _len * _len * 0.08 + weight * _len * 0.1) * 0.6, -0.05, 0.05), -0.5, 0.5)
 		roll = clampf(roll + clampf(tq.z / (kh * _wide * _wide * 0.08 + weight * _wide * 0.40) * 0.6, -0.05, 0.05), -0.6, 0.6)
 		if absf(f) < weight * 0.002 and absf(tq.x) < weight * _len * 0.0005 and absf(tq.z) < weight * _wide * 0.0005:
-			break
-	return [y, pitch, roll, absf(f) / weight, Vector2(tq.x, tq.z).length() / weight, n]
+			if shaken or on == 0:
+				break
+			# На одном киле лодка не стоит: чуть качнуть, и она либо вернётся, либо ляжет на скулу.
+			shaken = true
+			roll += 0.04 if roll >= 0.0 else -0.04
+	return [y, pitch, roll, absf(f) / weight, Vector2(tq.x, tq.z).length() / weight, n, on]
 
 
 var _stance := []  # как стоит на этом месте, см. poise
 var _stance_at := Vector3.INF
+var _stood := false  # уже жило настоящей физикой: дальше только плавно
 static var _poised := -1  # в каком кадре уже считали: на лодку уходит миллисекунда-другая, считаем по одной
 
 
@@ -1576,7 +1597,9 @@ func _sway(dt: float) -> bool:
 	var rise := (G.water.level(p + f) - G.water.level(p - f)) / (_len * 0.8)
 	var k := 1.0 - exp(-dt * 2.0)
 	var turn := Basis.looking_at(f.normalized() + Vector3(0, clampf(rise, -0.2, 0.2), 0), Vector3.UP) * Basis(Vector3.RIGHT, float(_stance[1])) * Basis(Vector3.BACK, float(_stance[2]))
-	if first and _age < 0.5:
+	if first and not _stood:
+		_stood = true
+		_afloat = true
 		k = 1.0  # только что встала в мир: сразу так, как будет стоять
 	p.y = lerpf(p.y, G.water.level(p) + float(_stance[0]), k)
 	global_transform = Transform3D(global_basis.slerp(turn, k).orthonormalized(), p)
@@ -1608,8 +1631,7 @@ func _physics_process(dt: float) -> void:
 		_measure()
 	elif _load_dirty:
 		_weigh()
-	_age += dt
-	if _dozing() and (_nap and global_position.distance_squared_to(G.player.global_position) > 22500.0 or _sway(dt)):
+	if (_dozing() or _blind()) and (_nap and global_position.distance_squared_to(G.player.global_position) > 22500.0 or _sway(dt)):
 		return
 	if _nap:
 		_nap = false
@@ -1642,6 +1664,7 @@ func _physics_process(dt: float) -> void:
 		return
 	if freeze and not sunk:
 		freeze = false
+	_stood = true
 	_speed_in = linear_velocity
 	var up := global_basis.y
 	var sub_k := _buoy(dt)

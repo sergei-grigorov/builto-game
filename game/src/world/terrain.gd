@@ -554,16 +554,16 @@ func _tiles_around(p: Vector3) -> void:
 			G.job(func() -> void:
 				var a: Array = w.build_far(q[1] * q[0], q[2] * q[0], q[0], q[3])
 				var wet := Water.far_mesh(a, q[0])
+				var m := _mesh([[], [], [], [], a])
 				_lock.lock()
-				_tiles_got.append([k, q, a, wet])
+				_tiles_got.append([k, q, m, wet])
 				_lock.unlock(), false, Vector3((float(q[1]) + 0.5) * float(q[0]), 0, (float(q[2]) + 0.5) * float(q[0])))
 
 
-func _tile_done(k: String, q: Array, a: Array, wet: Array) -> void:
+func _tile_done(k: String, q: Array, m: ArrayMesh, wet: Array) -> void:
 	_tile_wait.erase(k)
 	if G.world == null or _tiles.has(k):
 		return
-	var m := _mesh([[], [], [], [], a])
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	mi.position = Vector3(q[1] * q[0], 0, q[2] * q[0])
