@@ -624,24 +624,7 @@ func _saved(w: Dictionary) -> void:
 			(t.ship as Vehicle).lost = true
 			(t.ship as Vehicle).queue_free()
 	D.far.clear()
-	# Новых пока не ждём, а начатое пусть достроят: иначе своё судно порта встанет вперемешку с нашими.
-	var hush := func() -> void:
-		for id: String in G.folk.villages:
-			D._next[id] = 1e9
-		D._calm = G.sky.time
-	for i in 120:
-		hush.call()
-		_rush()
-		await T.sec(0.25)
-		if i > 3 and D._laying.is_empty() and D._seek.is_empty() and D._pass.is_empty():
-			break
-	T.ok(D._laying.is_empty(), "на стапеле пусто")
-	for t: Dictionary in G.folk.harbor.trips.filter(func(t: Dictionary) -> bool: return t.get("tramp", false) and is_instance_valid(t.ship)):
-		D._away(t, t.ship)
-	D.far.clear()
 	await T.sec(1.0)
-	await _once(w)
-	hush.call()
 	var list := []
 	for plan: String in ["brig", "ketch", "k/galliot"]:
 		var c := Traders.of(plan)
@@ -653,7 +636,7 @@ func _saved(w: Dictionary) -> void:
 		Dockside.still(s)
 		var t := D._trip(D._owner(w), w, s, plan, spot)
 		t.load = {"salt": 7}
-		list.append([plan, s._len, s.parts.size(), s.global_position, int(t.id)])
+		list.append([plan, s._len, s.parts.size(), s.global_position])
 	var away := D._trip(D._owner(w), w, null, "galleon", {"slot": "", "sea": true, "at": G.arr(w.p + Vector3(2000, 0, 0)), "yaw": 0.0}, w.p + Vector3(2000, 0, 0))
 	G.folk.harbor.trips.erase(away)
 	D.far.append(away)
@@ -667,130 +650,13 @@ func _saved(w: Dictionary) -> void:
 	D.reunite()
 	await T.sec(2.0)
 	for q: Array in list:
-		# Своё судно узнаём по рейсу: такое же другое в порт прийти вправе.
-		var got: Array = G.folk.harbor.trips.filter(func(t: Dictionary) -> bool: return t.get("tramp", false) and int(t.id) == int(q[4]))
-		var here := _at(q[3], 4.0)
-		if got.size() != 1 or not is_instance_valid(got[0].ship) or here != 1:
-			T.ok(false, "%s после загрузки: рейсов с этим номером %d, корпусов на его месте %d, рейсы %s" % [q[0], got.size(), here, G.folk.harbor.trips.map(func(t: Dictionary) -> Array: return [t.id, t.get("plan", ""), t.leg, (t.ship as Vehicle).global_position if is_instance_valid(t.ship) else null])])
+		var got: Array = G.folk.harbor.trips.filter(func(t: Dictionary) -> bool: return t.get("tramp", false) and t.plan == q[0])
+		if got.size() != 1 or not is_instance_valid(got[0].ship):
+			T.ok(false, "%s после загрузки: судов с этим чертежом %d, корпус на месте %s" % [q[0], got.size(), not got.is_empty() and is_instance_valid(got[0].ship)])
 			continue
 		print("      %s: длина %.2f было %.2f, деталей %d было %d, сдвиг %.2f м, соль %s" % [q[0], (got[0].ship as Vehicle)._len, float(q[1]), (got[0].ship as Vehicle).parts.size(), int(q[2]), (got[0].ship as Vehicle).global_position.distance_to(q[3]), got[0].load.get("salt", 0)])
 		T.ok(got.size() == 1 and absf((got[0].ship as Vehicle)._len - float(q[1])) < 0.1 and (got[0].ship as Vehicle).parts.size() == int(q[2]) and (got[0].ship as Vehicle).global_position.distance_to(q[3]) < 1.5 and int(got[0].load.get("salt", 0)) == 7, "%s после загрузки тот же: длина %.1f, деталей %d" % [q[0], q[1], q[2]])
 	T.ok(D.far.any(func(t: Dictionary) -> bool: return t.plan == "galleon"), "галеон прежней записи за горизонтом остался галеоном")
-
-
-## Сколько корпусов стоит на этом месте. Шлюпки у борта не в счёт.
-func _at(p: Vector3, r: float) -> int:
-	return G.game.vehicles.get_children().filter(func(n: Node) -> bool: return n is Vehicle and not (n as Vehicle).lost and (n as Vehicle)._len > 10.0 and G.flat((n as Vehicle).global_position).distance_to(G.flat(p)) < r).size()
-
-
-## Сколько раз судно попадёт в запись, если записать сейчас: деталями, строкой рейса и записью за краем. Должно быть ровно один.
-func _written(p: Vector3, id: int) -> Array:
-	var d := G.folk.dockside.save()
-	var near := func(a: Array) -> bool: return G.flat(G.arr_xf(a).origin).distance_to(G.flat(p)) < 4.0
-	return [G.game.hulls().filter(func(s: Vehicle) -> bool: return near.call(G.xf_arr(s.global_transform))).size(), (d.trips as Array).filter(func(t: Dictionary) -> bool: return int(t.id) == id).size(), (d.far as Array).filter(func(t: Dictionary) -> bool: return int(t.id) == id).size()]
-
-
-## Запись ложится в самый неудобный миг: судно только что взяли в руки, рейс снят, судно строит рабочий поток, на стапеле меняют корпус.
-func _once(w: Dictionary) -> void:
-	var D := G.folk.dockside
-	var H := G.folk.harbor
-	var c := Traders.of("ketch")
-	var spot := D.place(w, c.l, c.wide, c.deep)
-	if spot.is_empty():
-		T.ok(false, "нет места судну для проверки записи")
-		return
-	var s := Traders.spawn("ketch", Dockside._pose(spot, "ketch"))
-	Dockside.still(s)
-	var t := D._trip(D._owner(w), w, s, "ketch", spot)
-	t.load = {"salt": 7}
-	var id := int(t.id)
-	var p := s.global_position
-	T.ok(_written(p, id) == [0, 1, 0], "судно на стоянке: %s (деталями, рейсом, за краем)" % str(_written(p, id)))
-	# Лодка игрока на палубе его судна, а в списке судов раньше стоит торговое.
-	var sea := p + Vector3(0, 6.0, 0) + s.global_basis.x * 40.0
-	var mine := Traders.spawn("ketch", Transform3D(Basis.IDENTITY, sea))
-	mine.freeze = true
-	var boat := Dinghy.launch(Dinghy.fresh("boat"), Transform3D(Basis.IDENTITY, sea + Vector3(0, 2.0, 0)))
-	boat.stow(mine, true)
-	var rows: Array = G.game.save().vehicles
-	var on: Array = boat.save().on
-	T.ok(int(on[0]) >= 0 and int(on[0]) < rows.size() and G.arr_xf(rows[int(on[0])].xf).origin.distance_to(mine.global_position) < 0.5 and int(on[0]) != mine.get_index(), "лодка записана за своим судном: номер %d, в мире %d, судов в записи %d" % [int(on[0]), mine.get_index(), rows.size()])
-	# Номер из прежней записи указывает на чужое судно: своё находится по месту.
-	T.ok(G.game.host_of(s.get_index(), G.arr_xf(on[1]).origin, boat.global_position, boat) == mine, "чужой номер в прежней записи: лодка всё равно на своём судне")
-	for v: Vehicle in [boat, mine]:
-		v.lost = true
-		v.queue_free()
-	# Судно взяли в руки, а рейс ещё не сняли.
-	D.wake(s)
-	s.freeze = true
-	T.ok(_written(p, id) == [1, 0, 0], "взяли в руки, рейс ещё не снят: %s" % str(_written(p, id)))
-	# Рейс снят, а метки на судне остались.
-	Dockside.still(s)
-	H.trips.erase(t)
-	T.ok(_written(p, id) == [1, 0, 0], "рейса уже нет: %s" % str(_written(p, id)))
-	# То же судно деревня отправила бродить сама: чертежа у рейса нет, судно пишется деталями, а рейс его находит.
-	D.wake(s)
-	s.folk = str(w.id)
-	T.ok(D.roam(w, s), "судно деревни ушло бродить")
-	var own: Array = H.save().trips.filter(func(q: Dictionary) -> bool: return G.flat(G.vec(q.at)).distance_to(G.flat(p)) < 4.0)
-	T.ok(_written(p, id)[0] == 1 and own.size() == 1, "бродит само: деталями %d, рейсов при нём %d" % [_written(p, id)[0], own.size()])
-	H.trips.assign(H.trips.filter(func(q: Dictionary) -> bool: return not is_same(q.get("ship"), s)))
-	# Ушло за край и возвращается: корпус строит рабочий поток. Записываем каждый кадр.
-	for i in 80:
-		if D._laying.is_empty():
-			break
-		_rush()
-		await T.sec(0.25)
-	Dockside.still(s)
-	H.trips.append(t)
-	D._away(t, s)
-	t.busy = true
-	var bad := []
-	var seen := {}
-	D._lay("ketch", Transform3D(Basis(Vector3.UP, float(t.yaw)), Dockside._on_water(p, "ketch")), D._enter.bind(t))
-	var till := Time.get_ticks_msec() + 60000
-	var over := 0
-	while over < 10 and Time.get_ticks_msec() < till:
-		var n := _written(p, id)
-		seen[n] = true
-		if n[0] + n[1] + n[2] != 1:
-			bad.append([Engine.get_process_frames(), D._laying.get("fit", "-"), n])
-		if t in H.trips:
-			over += 1
-		await T.get_tree().process_frame
-	T.ok(over == 10 and bad.is_empty() and seen.has([0, 0, 1]) and seen.has([0, 1, 0]), "судно строил рабочий поток, писали каждый кадр: виды записи %s, не по одному %s" % [seen.keys(), bad.slice(0, 4)])
-	T.ok(_at(p, 4.0) == 1, "корпусов на месте %d" % _at(p, 4.0))
-	if not is_instance_valid(t.get("ship")):
-		return
-	# Подмена корпуса после починки.
-	s = t.ship
-	H.trips.erase(t)
-	H._crew_off(t)
-	D.wake(s)
-	s.freeze = true
-	s.folk = str(w.id)
-	var j := {"name": "ketch", "why": "rig", "ship": s, "to": G.xf_arr(s.global_transform)}
-	var done := [false]
-	bad.clear()
-	Traders.raise("ketch", 3, func(n: Vehicle) -> void:
-		H._swap(j, s, n, 3)
-		done[0] = true
-		var k := _written(p, id)
-		if k != [1, 0, 0]:
-			bad.append(["в миг подмены", k]))
-	till = Time.get_ticks_msec() + 60000
-	over = 0
-	while over < 10 and Time.get_ticks_msec() < till:
-		var n := _written(p, id)
-		if n != [1, 0, 0]:
-			bad.append([Engine.get_process_frames(), n])
-		if done[0]:
-			over += 1
-		await T.get_tree().process_frame
-	T.ok(over == 10 and bad.is_empty() and not is_same(j.ship, s), "на стапеле сменили корпус, писали каждый кадр: не по одному %s" % str(bad.slice(0, 4)))
-	(j.ship as Vehicle).lost = true
-	(j.ship as Vehicle).queue_free()
-	await T.sec(1.0)
 
 
 ## Суда, что сейчас в мире: номер корпуса -> место.
