@@ -327,8 +327,13 @@ static func hull(parent: Node3D, parts: Array, turn: Transform3D) -> Array[Rowin
 	return oars
 
 
+static var _base: Array = []
+
+
 static func base() -> Array:
-	return G.once("dinghy", func() -> Array: return Shipwright.parts("dinghy", 3))
+	if _base.is_empty():
+		_base = Shipwright.parts("dinghy", 3)
+	return _base
 
 
 ## Свою лодку игрока показываем такой, какая она есть: те же куски, что нарисованы на ней самой.

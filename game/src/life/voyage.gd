@@ -385,7 +385,7 @@ func sail_to(c: Squad, to: Vector3, name: String, id := "") -> void:
 	var need := c.vessel.draft() + 0.2
 	var job := {"way": null, "crew": c, "to": id, "name": name}
 	_path = job
-	G.ask(job, "way", func() -> Array: return Harbor.fairway(from, to, need))
+	G.job(func() -> void: job.way = Harbor.fairway(from, to, need), true)
 
 
 ## Старший приказал своё про ход и курс: капитан больше не ведёт к берегу.

@@ -52,13 +52,11 @@ func run(t: Node, seed_v: int) -> void:
 
 ## Средняя полутолщина бревна в месте x по его сетке: рубят с одной стороны, поэтому обратная почти цела.
 func _waist(b: LooseItem, x: float) -> float:
-	# Сетка в долях размера, узел растянут на size: см. Notch.dress. Меряем в метрах.
-	var k := b._mi.scale
 	var r := 0.0
 	var n := 0
 	var v: PackedVector3Array = b._mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	for p in v:
-		if absf(p.x * k.x - x) < 0.06:
-			r += Vector2(p.y * k.y, p.z * k.z).length()
+		if absf(p.x - x) < 0.02:
+			r += Vector2(p.y, p.z).length()
 			n += 1
-	return r / n if n > 0 else 1e9
+	return r / maxi(1, n)

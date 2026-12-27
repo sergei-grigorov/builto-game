@@ -330,62 +330,6 @@ static func job(fn: Callable, long := false, at := Vector3.INF) -> void:
 	Mill.add(fn, Mill.LONG if long else Mill.PLAIN, at)
 
 
-## Дело, чей ответ ждут в q[key]: туда его кладёт главный поток, он же оттуда и читает.
-static func ask(q: Dictionary, key: String, fn: Callable, long := true) -> void:
-	job(func() -> void:
-		var got: Variant = fn.call()
-		(func() -> void: q[key] = got).call_deferred(), long)
-
-
-## Долгое дело по кускам: их разбирают все свободные потоки, и ни один не занят надолго. Готово всё - done в главном потоке получает
-## ответы в том же порядке.
-static func batch(parts: Array, done: Callable, at := Vector3.INF) -> void:
-	if parts.is_empty():
-		done.call([])
-		return
-	var got := []
-	got.resize(parts.size())
-	var left := [parts.size()]
-	for i in parts.size():
-		var part: Callable = parts[i]
-		job(func() -> void:
-			var one: Variant = part.call()
-			(func() -> void:
-				got[i] = one
-				left[0] -= 1
-				if left[0] == 0:
-					done.call(got)).call_deferred(), false, at)
-
-
-static var _guard := Mutex.new()
-static var _once: Dictionary = {}  # лепится один раз на всю игру, см. once
-
-
-## Общие таблицы готового читает главный поток, а пополняют и рабочие. Прочесть словарь, пока в него кладут, - верное падение,
-## поэтому брать из них и класть - только через peek и keep. Замок держится мгновение, само дело считают без него.
-static func peek(t: Dictionary, key: Variant) -> Variant:
-	_guard.lock()
-	var got: Variant = t.get(key)
-	_guard.unlock()
-	return got
-
-
-## Положить готовое. Если то же самое успел слепить другой поток, остаётся его: на нём уже могут стоять ссылки. Возвращает то, что лежит.
-static func keep(t: Dictionary, key: Variant, v: Variant) -> Variant:
-	_guard.lock()
-	var got: Variant = t.get(key)
-	if got == null:
-		t[key] = v
-		got = v
-	_guard.unlock()
-	return got
-
-
-static func once(key: String, make: Callable) -> Variant:
-	var got: Variant = peek(_once, key)
-	return got if got != null else keep(_once, key, make.call())
-
-
 static var _scrap: Array = []
 
 
@@ -552,11 +496,15 @@ static func bye() -> void:
 	Fire._thread = null
 	Fouling._mesh = null
 	Yard._cache.mesh = null
-	_once.clear()
+	Squad._boat_mesh = null
+	Skiff._dolls = null
+	Skiff._sails = null
+	Skiff._nets = null
 	Tavern._mug = null
 	Tavern._cowl = null
 	Props._all.clear()
 	Flora._pebble = null
+	Squad._boat_far = null
 	Berth._made.clear()
 	Magazine._big.clear()
 	Beach._made.clear()
@@ -565,6 +513,7 @@ static func bye() -> void:
 	Wares.Gangway._made.clear()
 	Freight._hatches.clear()
 	Beach._plans.clear()
+	Dinghy._flat = null
 	Dinghy._coat.clear()
 	Bilge._caps.clear()
 	Rowing._oar.clear()
@@ -575,24 +524,12 @@ static func bye() -> void:
 
 
 static func mesh(name: String) -> Mesh:
-	return peek(_models, name)
+	return _models.get(name)
 
 
 ## Сетка, слепленная по ходу игры, под своим именем.
 static func keep_mesh(name: String, m: Mesh) -> void:
-	var now := shared(m)
-	_guard.lock()
-	var was: Variant = _models.get(name)  # прежняя уйдёт уже без замка
-	_models[name] = now
-	_guard.unlock()
-
-
-## Все сетки сразу, своим списком.
-static func meshes() -> Array:
-	_guard.lock()
-	var all := _models.values()
-	_guard.unlock()
-	return all
+	_models[name] = shared(m)
 
 
 ## Та же сетка, у которой соседние грани делят вершины. Слепленное треугольник за треугольником видеочип считал по три вершины на грань,
@@ -613,7 +550,7 @@ static func shared(m: Mesh) -> Mesh:
 
 
 static func has_mesh(name: String) -> bool:
-	return peek(_models, name) != null
+	return _models.has(name)
 
 
 static func people(name: String) -> Mesh:
@@ -652,8 +589,7 @@ const INK: Dictionary = {"solid": "ink", "solid:skin": "ink:skin", "solid:flip":
 ## Материалы на весь мир одни и те же - меньше переключений у видеочипа. После двоеточия - разновидность:
 ## solid и multi - с контуром, solid:plain, multi:plain и multi:grass - без него.
 static func mat(name: String) -> ShaderMaterial:
-	var had: Variant = peek(_mats, name)
-	if had == null:
+	if not _mats.has(name):
 		var m := ShaderMaterial.new()
 		var base := name.get_slice(":", 0)
 		m.shader = load("res://shaders/%s.gdshader" % base)
@@ -679,10 +615,10 @@ static func mat(name: String) -> ShaderMaterial:
 		m.render_priority = -10 if name.ends_with(":hand") else 20 if base in ["turf", "bare", "edge", "rock", "terrain"] else 30 if base.ends_with("_thick") else 40 if base == "terrain_far" else 0
 		if name.ends_with(":fine"):
 			m.render_priority = 19  # мелкая сетка у ног лежит на той же земле, см. Bumps: сперва она, и закрытое под ней не красится второй раз
-		had = keep(_mats, name, m)
+		_mats[name] = m
 		if INK.has(name) and opt.get("ink", false):
-			(had as ShaderMaterial).next_pass = mat(INK[name])
-	return had
+			m.next_pass = mat(INK[name])
+	return _mats[name]
 
 
 const PLAIN_KINDS: Array[int] = [0, 12, 13, 16, 17, 18, 19, 20, 22, 23, 24, 25]  # виды, которым хватает лёгкого шейдера built
@@ -724,12 +660,9 @@ static func live_mat(model: String, near: bool, step := -1) -> ShaderMaterial:
 
 ## Включить или убрать контуры разом у всего.
 static func ink(on: bool) -> void:
-	_guard.lock()
-	var all := _mats.keys()
-	_guard.unlock()
-	for name: String in all:
+	for name: String in _mats:
 		if INK.has(name):
-			(mat(name) as ShaderMaterial).next_pass = mat(INK[name]) if on else null
+			(_mats[name] as ShaderMaterial).next_pass = mat(INK[name]) if on else null
 
 
 const ICONS: Dictionary = {"shotbox": "crate", "powderkeg": "keg", "waterbutt": "barrel"}  # пока своя картинка не нарисована

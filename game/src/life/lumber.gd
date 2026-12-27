@@ -30,9 +30,8 @@ func tick(dt: float) -> void:
 			_seek = true
 			v.cut_at = G.sky.time
 			var full := _camps() + _worn
-			var at := {"p": v.p}
 			G.job(func() -> void:
-				var f := forest(at, full)
+				var f := forest(v, full)
 				(func() -> void:
 					_seek = false
 					if not v.has("cut"):

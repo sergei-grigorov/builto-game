@@ -1240,14 +1240,7 @@ func _round(q: Person, b: Mate, to: Vector3) -> Vector3:
 						all.append(Route.slab(d, float(h.hx), float(h.front) * 0.5))
 		if s._heap and s._heap.has_method("rects"):
 			for r: Array in s._heap.rects():
-				var heap := Route._rect(r[0], r[1])
-				all.append(heap)
-				if Route.gap(heap, q.global_position) < -0.05 and G.world.top(q.global_position.x, q.global_position.z) < q.global_position.y - 0.4:
-					# Забрался на штабель: слезает с него, а не топчется наверху.
-					var off := Route.leave(heap, q.global_position)
-					if not off.is_empty():
-						b.trip = Trip.walk(off)
-						return to
+				all.append(Route._rect(r[0], r[1]))
 		b.road = Route.around(q.global_position, to, all) if not all.is_empty() else PackedVector3Array([to])
 	while b.road.size() > 1 and G.flat(b.road[0] - q.global_position).length() < 0.6:
 		b.road.remove_at(0)

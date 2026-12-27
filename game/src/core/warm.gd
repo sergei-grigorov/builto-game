@@ -97,7 +97,7 @@ static func _forms() -> Array[Mesh]:
 		var s := Shaped.Soup.new()
 		Shaped.tube(s, PackedVector3Array([Vector3.ZERO, Vector3.RIGHT]), [Vector3.UP, Vector3.UP], [Vector3.BACK, Vector3.BACK], Color.WHITE, 0.0, 4)
 		var seen := {}
-		for m: Mesh in [Shaped.to_mesh(s)] + G.meshes():
+		for m: Mesh in [Shaped.to_mesh(s)] + G._models.values():
 			if m is ArrayMesh and m.get_surface_count() > 0 and not seen.has((m as ArrayMesh).surface_get_format(0)):
 				seen[(m as ArrayMesh).surface_get_format(0)] = true
 				_kinds.append(m)

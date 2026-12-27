@@ -51,9 +51,8 @@ static func of(plan: String) -> Dictionary:
 
 
 static func line(plan: String) -> float:
-	var had: Variant = G.peek(_line, plan)
-	if had != null:
-		return had
+	if _line.has(plan):
+		return _line[plan]
 	if plan.begins_with(MARK):
 		return -float(of(plan).draw) - Shaped.KEEL.x * 0.5
 	return float(Dockside.LINE.get(plan, 0.0))
@@ -116,7 +115,7 @@ static func sit(plan: String, v: Vehicle) -> void:
 			lo = y
 		else:
 			hi = y
-	G.keep(_line, plan, -lo)
+	_line[plan] = -lo
 
 
 static func spawn(plan: String, at: Transform3D, stage := 3) -> Vehicle:

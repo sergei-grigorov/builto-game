@@ -2059,11 +2059,17 @@ func _walls() -> void:
 		return
 	var bk := Yard.beak(s)
 	if bk >= 0 and on(o, "fore"):
+		# Настройки примерки общие с рукой игрока: здесь нужны свои, поэтому стену считаем сами по ряду.
 		var low := Yard.beak_low(s, bk)
+		var hand := [Yard.beak_round, Yard.beak_door]
+		Yard.beak_round = true
+		Yard.beak_door = true
 		for k in 80:
-			var q := Yard._plan_beak(s, bk, Vector3(0, low + 0.2, 1.0 if k % 2 else -1.0), true, true)
+			var q := Yard._plan_beak(s, bk, Vector3(0, low + 0.2, 1.0 if k % 2 else -1.0))
 			if q.get("bad", "") != "" or plan("fore", "plank", q, {}, 3) == null:
 				break
+		Yard.beak_round = hand[0]
+		Yard.beak_door = hand[1]
 		for n in 2:
 			var d := Yard._beak_leaf(s, bk)
 			if d.is_empty():
