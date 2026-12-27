@@ -388,9 +388,16 @@ func _climb_up(t: Node, v: Dictionary, w: Dictionary) -> void:
 			p = q
 	# Судно подходит носом: трап у середины, к нему огибают скулу.
 	var by := ship.global_transform * (p.xf.origin + Vector3(5.0 * float(p.data.side), 0, 0))
+	# Трап бывает один и с другого борта: сквозь корпус не проплыть, огибают нос.
+	var round_ := signf(ship.to_local(P.global_position).x) != signf(float(p.data.side))
 	for i in 500:
 		var d := ship.global_transform * p.xf.origin - P.global_position
-		if by != Vector3.INF:
+		if round_:
+			var o := ship.to_local(P.global_position)
+			var bow := Vector3(signf(o.x) * (ship._wide * 0.5 + 3.0), 0, -ship._len * 0.5 - 3.0) if o.z > -ship._len * 0.5 - 2.0 else Vector3(float(p.data.side) * (ship._wide * 0.5 + 3.0), 0, -ship._len * 0.5 - 3.0)
+			d = ship.global_transform * bow - P.global_position
+			round_ = signf(o.x) != signf(float(p.data.side)) or absf(o.x) < ship._wide * 0.5 + 1.0
+		elif by != Vector3.INF:
 			d = by - P.global_position
 			if G.flat(d).length() < 1.5:
 				by = Vector3.INF
@@ -406,6 +413,8 @@ func _climb_up(t: Node, v: Dictionary, w: Dictionary) -> void:
 			break
 	P.stick = Vector2.ZERO
 	t.ok(P.deck == ship and P.is_on_floor(), "доплыл и влез по трапу сам, ждать ещё %.0f с" % float(tr.hail))
+	if P.deck != ship:
+		print("    застрял: в осях судна ", ship.to_local(P.global_position).snappedf(0.1), " трап ", p.xf.origin.snappedf(0.1), " борт ", p.data.side, " лезет ", P.climbing, " в воде ", P.in_water, " трапов ", ship.side_ladder.pieces.size() if ship.side_ladder else -1)
 	t.ok(tr.told and float(tr.hail) > 0.0, "судно ждёт, что скажет человек")
 	# Судно дрейфует и качается, поэтому место человека смотрим в осях судна.
 	var was := ship.to_local(P.global_position)

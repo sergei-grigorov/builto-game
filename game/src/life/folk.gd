@@ -1268,7 +1268,7 @@ static func _find_place(v: Dictionary, half: float, big: bool, gap := 0.0, deep 
 			var s := _slope(p, half)
 			if steep < 2.0 and absf(_porch_top(v, p) - (s.x + s.y) * 0.5) > 0.45:
 				continue  # сойти с крыльца некуда: склон поднимается к самой двери или уходит из-под лестницы
-			if s.y - s.x <= steep:
+			if s.y - s.x <= steep and (ring < 30.0 or _reached(v.p, p)):
 				fits.append([(s.y - s.x) * 5.0 + ring * 0.5, Vector3(p.x, s.y, p.z)])
 		# Пустоту под землёй щупать дорого: пробуем с лучшего места, и первое цельное - то самое.
 		fits.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
@@ -1282,6 +1282,19 @@ static func _find_place(v: Dictionary, half: float, big: bool, gap := 0.0, deep 
 		if [Vector2.ZERO, Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)].all(func(e: Vector2) -> bool: return not G.world.hollow(p.x + e.x * half * 0.8, p.z + e.y * half * 0.8, 1.5)):
 			return p
 	return Vector3.INF
+
+
+## Дойдёт ли пеший от костра до этого места: по дороге нет ни обрыва, ни воды, ни провала. Издали ровная площадка бывает и на утёсе.
+static func _reached(from: Vector3, to: Vector3) -> bool:
+	var n := ceili(G.flat(from).distance_to(G.flat(to)) / 2.0)
+	var was: float = G.world.top(from.x, from.z)
+	for i in n:
+		var q := from.lerp(to, (i + 1.0) / n)
+		var y: float = G.world.top(q.x, q.z)
+		if absf(y - was) > 1.6 or G.world.water_level(q.x, q.z) > y + 0.5:
+			return false
+		was = y
+	return true
 
 
 ## Какова земля там, где кончается лестница свайного дома: он стоит лицом к огню.

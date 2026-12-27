@@ -257,6 +257,7 @@ func _well() -> void:
 		return
 	var xf := G.build.visual_xf(w)
 	P.set_physics_process(true)
+	print("      колодец %s, до костра %.0f м, игрок %s, глаза над краем %.1f м" % [at.snappedf(0.1), G.flat(at - (v.fire as Vector3)).length(), P.global_position.snappedf(0.1), P.eye().y - at.y - 0.9])
 	for to: Array in [["вода", xf * Vector3(0.35, -1.0, 0.2)], ["ведро", xf * Vector3(0, -0.95, 0.09)], ["вода у края", xf * Vector3(-0.45, -1.0, -0.2)]]:
 		await t.aim(to[1])
 		print("      ", to[0], ": ", t.names())

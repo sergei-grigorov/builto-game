@@ -51,7 +51,8 @@ func run(t: Node, seed_v: int) -> void:
 		Ages.work(home, 10)
 		worst = maxi(worst, Time.get_ticks_msec() - t1)
 	print("    достройка %d мс, самый долгий шаг %d мс" % [Time.get_ticks_msec() - t0, worst])
-	t.ok(home.done.size() > was + 8 and int(home.pop) > pop, "за 30 дней: построек %d -> %d, жителей %d -> %d" % [was, home.done.size(), pop, int(home.pop)])
+	# Дома, которым не нашлось места, в счёт больше не идут: растут настолько, насколько есть куда.
+	t.ok(home.done.size() > was + 4 and int(home.pop) > pop, "за 30 дней: построек %d -> %d, жителей %d -> %d" % [was, home.done.size(), pop, int(home.pop)])
 	t.ok(home.knows.has("brick") and home.knows.has("tiles"), "кирпич и черепица в ходу")
 	# Новые деревни - разные и взрослые.
 	var sizes := []
