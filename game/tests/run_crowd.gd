@@ -51,7 +51,7 @@ var _tale := {}  # слившаяся пара -> как сходились
 func _note(q: Person) -> void:
 	var h: Array = _hist.get_or_add(q.get_instance_id(), [])
 	var hut := Detour.hut_at(q.global_position, 0.3)
-	h.append({"p": q.global_position, "s": "%s%s%s%s%s, цель %s%s, сторонится %s" % [q.state, " [%s]" % q._steps[0].do if not q._steps.is_empty() else "", " лезет" if not q._way.is_empty() else "", "", " у шалаша" if not hut.is_empty() else "", q._path_to.snappedf(0.1), " поворот %s" % q._path[0].snappedf(0.1) if q._path.size() > 1 else "", q._crowd.snappedf(0.1)]})
+	h.append({"p": q.global_position, "s": "%s%s%s%s%s, цель %s%s, сторонится %s" % [q.state, " [%s]" % q._steps[0].do if not q._steps.is_empty() else "", " лезет" if not q._way.is_empty() else "", " ждёт очереди" if q._queued else "", " у шалаша" if not hut.is_empty() else "", q._path_to.snappedf(0.1), " поворот %s" % q._path[0].snappedf(0.1) if q._path.size() > 1 else "", q._crowd.snappedf(0.1)]})
 	if h.size() > 16:
 		h.pop_front()
 
