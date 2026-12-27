@@ -88,7 +88,7 @@ func run(t: Node, seed_v: int) -> void:
 				if is_instance_valid(tug):
 					print("          катят ", ship.hauling, " ход ", snappedf(ship.hauled, 0.01), " дело ", tug.how, " людей ", tug.who.size(), " на местах ", tug.here(), " тяга ", snappedf(tug.pace(), 0.01), " где ", range(tug.who.size()).map(func(k: int) -> String: return "%s %.1f м, плывёт %s" % [tug.who[k].state, G.flat(tug.who[k].global_position - (tug._place(k).at as Vector3)).length(), tug.who[k]._afloat]))
 				else:
-					print("          катят ", ship.hauling, ", рук нет, вытащена ", ship.held, ", осадка ", snappedf(ship.draft(), 0.01), ", глубина ", snappedf(Seaway.depth(ship.global_position), 0.01), ", потоплено ", ship.sunk, ", на приколе ", ship.moored, ", живёт ", ship.is_physics_processing(), ", дремлет ", ship._dozing(), ", земля готова ", G.terrain.loaded(ship.global_position), ", закреплено ", ship.stowed != null, ", стапель ", G.folk.harbor.jobs.filter(func(j: Dictionary) -> bool: return is_same(j.ship, ship)).map(func(j: Dictionary) -> String: return "%s %s %.3f" % [j.why, j.stage, float(j.t)]))
+					print("          катят ", ship.hauling, ", рук нет, вытащена ", ship.held, ", осадка ", snappedf(ship.draft(), 0.01), ", глубина ", snappedf(Seaway.depth(ship.global_position), 0.01))
 			if ship.moored:
 				break
 		await t.aim(ship.global_position + Vector3(0, 0.5, 0))

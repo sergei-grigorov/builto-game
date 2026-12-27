@@ -120,18 +120,6 @@ func _called() -> bool:
 	return false
 
 
-## Пока его отпускают: как близко стражник и что у него в руках.
-func _watch_hand(give: Dictionary) -> void:
-	while give.run and is_instance_valid(G.player):
-		if not J.on.is_empty() and is_instance_valid(J.guard):
-			give.n = int(give.get("n", 0)) + 1
-			give.near = J.guard.global_position.distance_to(G.player.global_position)
-			give.h = int(give.get("h", 0)) + int(J.on.has("hand"))
-			give.load = give.load or J.on.has("hand") and J.guard._load.visible
-			give.early = give.early or G.player.bag.count("coin") > 0
-		await T.get_tree().physics_frame
-
-
 ## Чем занят острог: печатают, когда шаг не удался.
 func _why(what: String) -> void:
 	var g := J.guard
@@ -343,7 +331,14 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(J.on.get("go", "") == "free" and P.bag.count("coin") == 0 and P.bag.count("axe_stone") == 0, "отработал: топор сдан, вещи ждут у поста")
 	# Стражник может встретить ещё по дороге к посту, поэтому смотрят с первого шага.
 	var give := {"near": 99.0, "load": false, "early": false, "run": true}
-	_watch_hand(give)
+	var watch := func() -> void:
+		while give.run and is_instance_valid(P):
+			if not J.on.is_empty() and is_instance_valid(J.guard):
+				give.near = J.guard.global_position.distance_to(P.global_position)
+				give.load = give.load or J.on.has("hand") and J.guard._load.visible
+				give.early = give.early or P.bag.count("coin") > 0
+			await t.get_tree().physics_frame
+	watch.call()
 	await _walk(G.vec(J.on.post), 1.8, 30.0)
 	for i in 220:
 		if J.on.is_empty():
@@ -351,7 +346,7 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(0.1)
 	give.run = false
 	t.ok(give.load and not give.early, "мешок поднял стражник, сами вещи в рюкзак не прыгнули")
-	t.ok(float(give.near) < 2.2, "отдал из рук в руки: %.1f м, кадров под присмотром %d, из них с мешком %d, говорили %s" % [float(give.near), int(give.get("n", 0)), int(give.get("h", 0)), Array(G.told).slice(-3)])
+	t.ok(float(give.near) < 2.2, "отдал из рук в руки: %.1f м" % float(give.near))
 	t.ok(J.on.is_empty() and P.bag.count("coin") == coins, "отпустили с вещами, монет %d" % P.bag.count("coin"))
 	t.ok(int(v.rep) == -15 and not v.has("wanted"), "простили в меру: %d" % int(v.rep))
 	# Побег с людьми: поймали и вернули, потом ушёл далеко.
@@ -409,7 +404,7 @@ func run(t: Node, seed_v: int) -> void:
 		whole += 1 if G.build.parts.has(id) else 0
 	t.ok(whole == (J.on.ids as Array).size(), "сруб поставили заново: %d из %d" % [whole, (J.on.ids as Array).size()])
 	P.health = 100.0
-	t.ok(await _enter() and await _tidy() and J.inside(P.global_position), "вернулся в камеру ногами")
+	t.ok(await _enter() and J.inside(P.global_position), "вернулся в камеру ногами")
 	await t.sec(2.0)
 	_stand(G.vec(J.on.post) + Vector3(2, 0.3, 0))
 	for i in 25:
@@ -435,7 +430,7 @@ func run(t: Node, seed_v: int) -> void:
 	F.gossip.bad(v, "steal", 3)
 	t.ok(v.has("banned"), "выгнали за воровство")
 	v.queue = []  # стройки нет: раньше выгнанного тут же объявляли в розыск, и встречал его не человек с окриком, а стражник
-	await t.put(t.open(v.p + Vector3(16, 1.0, 14)))  # на улице, а не внутри чужой постройки, куда он не входил
+	await t.put(v.p + Vector3(8, 1.0, 8))
 	await t.sec(5.0)
 	for i in 60:
 		if is_instance_valid(J._seek) and J._seek.brain is Jail.Usher and J._seek.brain._said:
@@ -445,13 +440,6 @@ func run(t: Node, seed_v: int) -> void:
 	if not (is_instance_valid(J._seek) and J._seek.brain is Jail.Usher and J._seek.brain._said):
 		var u: Person = J._seek if is_instance_valid(J._seek) else null
 		print("    не встретили: час %.1f, в розыске %s, старое %s, выгнан %s, слава %d, стройка %d, жителей %d, пропуск %s, игрок %s, в %.1f м от огня, шёл %s" % [G.sky.hour(), v.get("wanted"), v.get("petty"), v.get("banned"), int(v.rep), (v.queue as Array).size(), int(v.pop), v.get("pass"), P.global_position, G.flat(P.global_position - v.p).length(), [u.pname, str(u.brain), u.state, u.global_position, u.global_position.distance_to(P.global_position), u.brain.get("_t")] if u else "никто"])
-		if u:
-			var block := []
-			for y: float in [0.6, 1.2, 1.5]:
-				var h := G.ray(u.global_position + Vector3(0, y, 0), P.global_position + Vector3(0, minf(y, 1.4), 0), G.LAYER_TERRAIN | G.LAYER_BUILD | G.LAYER_VEHICLE)
-				var e: Build.Piece = G.build.piece_at(h.collider, h.get("shape", 0)) if not h.is_empty() else null
-				block.append("%.1f м: %s" % [y, "%s %s %s ж%d" % [e.item, e.xf.origin.snappedf(0.1), e.size.snappedf(0.1), e.folk] if e else "свободно" if h.is_empty() else "%s %s" % [h.collider, (h.position as Vector3).snappedf(0.1)]])
-			print("      место встречи %s, сейчас нашлось бы %s, видит %s, под крышей он %s, игрок %s, дорога %s, между ними %s" % [u.brain.get("_spot"), Route.meet(P.global_position, v, u.global_position), Route.sees(u.global_position, P.global_position), Chase.roofed(u.global_position), Chase.roofed(P.global_position), u._path, block])
 	t.ok(is_instance_valid(J._seek) and J._seek.brain is Jail.Usher and J._seek.brain._said, "встретили и не пускают")
 	P.bag.gain({"id": "coin", "n": 40})
 	P.acts.list.clear()

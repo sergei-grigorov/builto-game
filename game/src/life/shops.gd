@@ -887,7 +887,7 @@ class Vendor extends Brain:
 				return [Vector3.INF, 0.0]
 			q.state = "walk"
 			bound = gate if d.length() > 8.0 else Vector3.INF
-			return [d, 1.7]  # дома обходит сам Person, второй раз за кадр не надо
+			return [q._bypass(d, dt) if d.length() > 3.0 else d, 1.7]
 		if _step(q, dt, 1.4):
 			return [Vector3.INF, 0.0]
 		q.velocity = Vector3.ZERO
@@ -972,4 +972,4 @@ class Vendor extends Brain:
 		if d.length() < 1.4 or _late > 90.0 and not Brain.seen(q.global_position + Vector3(0, 1, 0)):
 			done = true
 		q.state = "walk"
-		return [d, 1.6]  # дома обходит сам Person, второй раз за кадр не надо
+		return [q._bypass(d, dt) if d.length() > 3.0 else d, 1.6]

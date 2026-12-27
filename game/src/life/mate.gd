@@ -1494,12 +1494,11 @@ func _shoal(want: float, fw: Vector3, dt: float) -> float:
 	if _shoal_t > 0.0:
 		return want if _alt == INF else _alt
 	_shoal_t = 0.5
-	# Шлюпке с осадкой по колено метр под килем ни к чему: иначе она к берегу не подойдёт вовсе. По дороге, что капитан промерил, - тоже.
-	var need := ship.draft() + (0.35 if not Pilot._way_of(self).is_empty() else clampf(0.35 + (ship._len - 7.0) * 0.14, 0.35, 0.9))
+	var need := ship.draft() + 0.9
 	var way := maxf(0.0, ship.linear_velocity.dot(fw))
 	var far := ship._len * 0.5 + 12.0 + way * clampf(ship._len * 0.6, 7.0, 16.0)
 	var here := _deep(Vector3.ZERO, 0.0)
-	s.lee = here >= need and _deep(fw, ship._len * 0.5 + 6.0 + way * 5.0, 4.0) < need
+	s.lee = here >= need and _deep(fw, ship._len * 0.5 + 6.0 + way * 5.0) < need
 	if here < need or _clear(want, far) >= need:
 		_alt = INF
 		return want  # уже на мелком: выводит Pilot или паруса
@@ -1526,11 +1525,6 @@ func _shoal(want: float, fw: Vector3, dt: float) -> float:
 				G.say(Lang.t("%s: впереди мелко, беру левее") % m.name if side > 0.0 else Lang.t("%s: впереди мелко, беру правее") % m.name)
 			_alt = yaw
 			return yaw
-	# Дорогу капитан промерил, а паруса по ней не несут: не бросают рейс посреди протоки, а ведут шестами.
-	if ship.pilot and not Pilot._way_of(self).is_empty() and ship.pilot.beg():
-		s.lee = true
-		_alt = INF
-		return want
 	s.go = false
 	_alt = INF
 	G.say(Lang.t("%s: кругом мель, дальше не пойдём! Ложимся в дрейф") % m.name, "bad")
@@ -1552,14 +1546,9 @@ func _sails_to(yaw: float) -> bool:
 
 
 ## Самое мелкое место на этом пути.
-func _deep(dir: Vector3, far: float, step := 0.0) -> float:
+func _deep(dir: Vector3, far: float) -> float:
 	var least := INF
-	var at := [0.4, 0.7, 1.0] if far > 0.0 else [0.0]
-	if step > 0.0:
-		# Под самым носом меряют часто: между редкими замерами прячется бугор.
-		var n := maxi(3, ceili(far * 0.7 / step))
-		at = range(n + 1).map(func(i: int) -> float: return 0.3 + 0.7 * i / n)
-	for k: float in at:
+	for k: float in [0.4, 0.7, 1.0] if far > 0.0 else [0.0]:
 		var p := ship.global_position + dir * far * k
 		var l := G.world.water_level(p.x, p.z)
 		least = minf(least, l - G.world.top(p.x, p.z) if l > -900.0 else -1.0)

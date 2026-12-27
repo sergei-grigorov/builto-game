@@ -227,10 +227,9 @@ func next(q: Person) -> Array:
 	var queue: Array = v.queue
 	if _down():
 		return []  # в шахте кто-то есть: крышу над ним не ставят, ждут, пока вылезет
-	var want := minf(need(), ROOM)
-	# Куча почти полна - носить больше некуда: кладут все, кто свободен, а не только плотник, кузнец и охотник.
-	if able() and (q.role in ["builder", "smith", "hunter"] or gifts.have(Gifts.kin(queue[0][0])) > 0.0 or pile >= want - TRIP * 0.5):
+	if able() and (q.role in ["builder", "smith", "hunter"] or gifts.have(Gifts.kin(queue[0][0])) > 0.0):
 		return lay()
+	var want := minf(need(), ROOM)
 	if queue.is_empty():
 		want = 9.0 if G.rng.randf() < 0.35 else 0.0  # запас впрок
 	if pile < want:

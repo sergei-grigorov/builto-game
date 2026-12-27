@@ -10,7 +10,9 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.time = 3.45
 	var F := G.folk
 	var v: Dictionary = {}
-	v = load("res://tests/run_towns.gd").roomy(3)
+	for q in F.around(G.player.global_position, 3):
+		if q.style in ["wood", "stone"] and v.is_empty():
+			v = q
 	await t.put(v.p + Vector3(40, 1, 0))
 	await t.sec(7.0)
 	v.pop = 14
@@ -18,11 +20,6 @@ func run(t: Node, seed_v: int) -> void:
 	F.era = {"brick": true, "iron": true, "tiles": true}
 	for k: String in ["jail", "stone2", "stone3", "store", "barrack", "tall", "tower3", "manor", "barn", "cellar", "loft"]:
 		v.erase("next")
-		if k != "loft" and not load("res://tests/run_towns.gd").places(v, 1):
-			v = load("res://tests/run_towns.gd").roomy(3)  # здесь уже всё занято
-			await t.put(v.p + Vector3(40, 1, 0))
-			await t.sec(7.0)
-			(v.queue as Array).clear()
 		if k == "loft" and F._old_house(v, "loft") < 0:
 			print("    надстраивать нечего: во дворах дома из каталога")
 			continue

@@ -13,7 +13,7 @@ func run(t: Node, seed_v: int) -> void:
 	for q in G.folk.around(G.player.global_position, 14):
 		if q.style == "wood" and not q.has("empty") and not Fate.holds(q):
 			Ages.hurry(q)
-			if (q.done as Array).size() > 4 and int(q.pop) > 3 and Ages.room(q) and load("res://tests/run_towns.gd").places(q, 2, false):
+			if (q.done as Array).size() > 4 and int(q.pop) > 3 and Ages.room(q):
 				v = q
 				break
 	if v.is_empty():
@@ -223,19 +223,14 @@ func _log(t: Node, v: Dictionary) -> void:
 	(v.crew as Crew).take(b.get_instance_id())  # занято: никто не унесёт
 	await t.sec(1.5)
 	b.freeze = true
-	var off := G.flat(b.global_position - c).length()
-	var box := {"on": 0, "in": 9.0, "up": 0.0, "shot": 0, "by": 99.0}
 	await t.put(c + Vector3(0, 0.2, 0) + d.cross(Vector3.UP) * 4.5)
 	await t.aim(c + Vector3(0, 0.5, 0))
+	var box := {"on": 0, "in": 9.0, "up": 0.0, "shot": 0}
 	var top := b.global_position.y + b._size.y * 0.5
-	var road := []
 	var q: Person = await _send(t, v, way[0], way[1], func(m: Person) -> void:
-		if road.size() < 40 and G.flat(m.global_position - c).length() < 5.0 and (road.is_empty() or (road[-1] as Vector3).distance_to(m.global_position) > 1.0):
-			road.append(m.global_position)
 		var o := b.global_transform.affine_inverse() * m.global_position
 		var feet := m.global_position.y + m._sk.position.y * m.scale.y
 		box.up = maxf(box.up, feet - m.global_position.y)
-		box.by = minf(box.by, G.flat(m.global_position - b.global_position).length())
 		if absf(o.x) < b._size.x * 0.5 and absf(o.z) < b._size.z * 0.5:
 			box.on = int(box.on) + 1
 			box["in"] = minf(box["in"], feet - top)
@@ -243,14 +238,6 @@ func _log(t: Node, v: Dictionary) -> void:
 				box.shot = 1
 				t.shot("w_log"))
 	t.ok(q != null and int(box.on) > 0, "перешёл через бревно: %d шагов над ним" % int(box.on))
-	print("    бревно откатилось на %.1f м от дорожки, прошёл от его середины в %.1f м, наклон его %.2f" % [off, box.by, b.global_basis.x.y])
-	if int(box.on) < 1:
-		var f := Transform3D(Basis(d.cross(Vector3.UP), Vector3.UP, -d), c).affine_inverse()
-		print("      шёл (вбок, вдоль): ", road.map(func(p: Vector3) -> Vector2: return G.flat(f * p).snappedf(0.1)))
-		for e: Array in Detour.near(way[0], way[1]) + Route.stacks(v) + Route.yards(v, v.fire):
-			var o: Vector3 = f * (e[3] as Transform3D).origin
-			if G.flat(o).length() < 6.0:
-				print("      рядом преграда %s: (%.1f, %.1f), %.1f x %.1f м" % [e[5] if e.size() > 5 else "дом", o.x, o.z, e[1] * 2.0, e[2] * 2.0])
 	if q == null:
 		b.queue_free()
 		return
@@ -296,7 +283,7 @@ func _site(t: Node, v: Dictionary) -> void:
 	for i in 4:
 		if (v.queue as Array).is_empty():
 			G.folk._start_next(v)
-	t.ok(not (v.queue as Array).is_empty() and v.has("site"), "стройка начата: %s, тесно %s, домов %d, участков %d" % [v.done[-1], v.has("tight"), v.done.size(), (v.get("lots", []) as Array).size()])
+	t.ok(not (v.queue as Array).is_empty() and v.has("site"), "стройка начата: %s" % v.done[-1])
 	if (v.queue as Array).is_empty():
 		return
 	c.begin(v.done[-1], true)
@@ -368,8 +355,6 @@ func _site(t: Node, v: Dictionary) -> void:
 	lay = need - (v.queue as Array).size()
 	print("    за %.0f с положено %d деталей из %d; внутри %s, в воздухе %s, топтались %s" % [(Time.get_ticks_msec() - t0) / 1000.0, lay, need, inside.values(), air.values(), stuck.values()])
 	t.ok(lay > 12, "дом растёт: %d деталей" % lay)
-	if lay <= 12:
-		print("    до костра %.0f м, материала %.0f, ступень %s, первая деталь %s, люди: %s" % [G.flat(o - f).length(), c.pile, v.get("stage", ""), str((v.queue as Array)[0][0]), _men(v).map(func(q: Person) -> String: return "%s %s %s" % [q.role, last.get(q.get_instance_id(), "?"), q.brain.label(q).split("\n")[0] if q.brain else ""])])
 	t.ok(inside.values().all(func(s: float) -> bool: return s < 2.5), "внутрь стен с ношей не лезут")
 	t.ok(air.values().all(func(s: float) -> bool: return s < 1.0), "по воздуху и по стенам не ходят")
 	t.ok(stuck.size() < 2, "никто не топчется у стены: %d" % stuck.size())
@@ -417,9 +402,6 @@ func _night(t: Node, v: Dictionary, bare: bool) -> void:
 					G.folk._start_next(v)
 			(v.crew as Crew).begin(v.done[-1], true)
 		(v.crew as Crew).pile = 0.0
-		if (v.queue as Array).is_empty() or not v.has("site"):
-			t.ok(false, "для ночёвки у соседей начата стройка: %s" % v.done[-1])
-			return
 		house = v.site
 		for i in 2:
 			(_men(v)[i] as Person).home = house + Vector3(0, 0.4, 0)

@@ -22,10 +22,7 @@ var _stones: Dictionary = {}  # камни на дорогах: плитка -> 
 var _center := Vector2i(99999, 0)
 var _falling: Array[Dictionary] = []
 var _crop_nodes: Dictionary = {}
-var _crop_dirty := true  # пересмотреть все грядки
-var _beds: Dictionary = {}  # клетка -> её посевы: {ключ: true}
-var _bed_due: Dictionary = {}  # клетки, где посевы сменили вид
-var _rows: Array = []  # до каких посевов в этом обходе рост ещё не дошёл
+var _crop_dirty := true
 var _tick := 0.0
 var _look := 0.0
 var _queue: Array[Vector2i] = []
@@ -95,7 +92,7 @@ var _steps: Array[Callable] = []
 
 ## Всё ли вокруг посажено: дощечка загрузки ждёт этого.
 func settled() -> bool:
-	return _queue.is_empty() and _steps.is_empty() and _half.is_empty() and _far_due.is_empty() and _far_wait.is_empty()
+	return _queue.is_empty() and _steps.is_empty() and _half.is_empty()
 
 
 func _process(dt: float) -> void:
@@ -151,10 +148,10 @@ func _process(dt: float) -> void:
 	_tick -= dt
 	if _tick < 0.0:
 		_tick = 2.0
-		_grow_rows(INF)  # прошлый обход обычно давно кончен
-		_rows = crops.keys()
-	_grow_rows(Time.get_ticks_usec() + 250)
-	_draw_crops()
+		_grow(2.0)
+	if _crop_dirty:
+		_crop_dirty = false
+		_draw_crops()
 	G.spent(began)
 
 
@@ -919,8 +916,10 @@ func _floors(k: Vector2i) -> Array:
 		return out
 	var c := Vector3((k.x + 0.5) * CELL, 0, (k.y + 0.5) * CELL)
 	c.y = G.world.height(c.x, c.z)
-	for p in G.build.low_near(c, CELL * 0.85):
-		out.append([p.xf.affine_inverse(), p.size.x * 0.5 + 0.12, p.size.z * 0.5 + 0.12, p.xf.origin.y])
+	for id in G.build.structure.near(c, CELL * 0.85):
+		var p: Build.Piece = G.build.parts.get(id)
+		if p and low(p):
+			out.append([p.xf.affine_inverse(), p.size.x * 0.5 + 0.12, p.size.z * 0.5 + 0.12, p.xf.origin.y])
 	if G.folk:
 		out.append_array(G.folk.quarter.floors(c, CELL * 0.75 + 3.0))
 		out.append_array(G.folk.graves.floors(c, CELL * 0.75 + 3.0))
@@ -1369,7 +1368,8 @@ func ground_changed(p: Vector3, r: float) -> void:
 						remove(it, 0)
 	for key: String in crops.keys():
 		if G.flat(crops[key].p).distance_to(G.flat(p)) < r:
-			_unbed(key)
+			crops.erase(key)
+			_crop_dirty = true
 
 
 # --- рубка
@@ -1787,9 +1787,7 @@ func sow(kind: String, p: Vector3) -> bool:
 	var q := Vector3(roundf(p.x / 0.8) * 0.8, p.y, roundf(p.z / 0.8) * 0.8)
 	q.y = G.world.surface(q.x, q.z, p.y + 1.0)
 	crops[k] = {"k": kind, "p": q, "g": 0.0, "w": 0.35}
-	var c := cell(q)
-	_beds.get_or_add(c, {})[k] = true
-	_bed_due[c] = true
+	_crop_dirty = true
 	return true
 
 
@@ -1819,47 +1817,28 @@ func harvest(k: String) -> void:
 	if q.g >= 1.0:
 		for id: String in d.give:
 			G.player.bag.gain({"id": id, "n": int(d.give[id])}, q.p)
-	_unbed(k)
-
-
-func _unbed(k: String) -> void:
-	var c := cell(crops[k].p)
 	crops.erase(k)
-	(_beds.get(c, {}) as Dictionary).erase(k)
-	_bed_due[c] = true
+	_crop_dirty = true
 
 
 func _grow(dt: float) -> void:
-	for k: String in crops:
-		_sprout(k, dt)
-
-
-## Обход посевов понемногу за кадр: весь огород деревни разом - рывок каждые две секунды.
-func _grow_rows(until: float) -> void:
-	while not _rows.is_empty():
-		for i in mini(8, _rows.size()):
-			var k: String = _rows.pop_back()
-			if crops.has(k):
-				_sprout(k, 2.0)
-		if Time.get_ticks_usec() > until:
-			return
-
-
-func _sprout(k: String, dt: float) -> void:
+	if crops.is_empty():
+		return
 	var days: float = dt / Sky3D.DAY * G.sky.speed
-	var q: Dictionary = crops[k]
-	var d: Dictionary = FloraDefs.CROPS[q.k]
-	var t := G.sky.temperature(q.p)
-	if G.sky.rain > 0.2:
-		q.w = minf(1.2, q.w + days * 6.0)
-	q.w = maxf(0.0, q.w - days * 0.55)
-	var st := mini(3, int(q.g * 3.0001))
-	if t < float(d.cold) - 6.0 and q.g < 1.0:
-		q.g = maxf(0.0, q.g - days * 0.2)
-	elif q.w > 0.02 and t > float(d.cold):
-		q.g = minf(1.0, q.g + days / float(d.days))
-	if mini(3, int(q.g * 3.0001)) != st:
-		_bed_due[cell(q.p)] = true
+	for k: String in crops:
+		var q: Dictionary = crops[k]
+		var d: Dictionary = FloraDefs.CROPS[q.k]
+		var t := G.sky.temperature(q.p)
+		if G.sky.rain > 0.2:
+			q.w = minf(1.2, q.w + days * 6.0)
+		q.w = maxf(0.0, q.w - days * 0.55)
+		var st := mini(3, int(q.g * 3.0001))
+		if t < float(d.cold) - 6.0 and q.g < 1.0:
+			q.g = maxf(0.0, q.g - days * 0.2)
+		elif q.w > 0.02 and t > float(d.cold):
+			q.g = minf(1.0, q.g + days / float(d.days))
+		if mini(3, int(q.g * 3.0001)) != st:
+			_crop_dirty = true
 
 
 ## Прошло время без игрока: сон или отъезд.
@@ -1869,61 +1848,25 @@ func skip(days: float) -> void:
 	_crop_dirty = true
 
 
-## Перерисовать только те клетки, где что-то выросло, посажено или сжато. По клеткам и множества: одно на все огороды мира рисовалось
-## целиком, где бы ни стоял игрок.
 func _draw_crops() -> void:
-	var all := _crop_dirty or G.player == null or not G.player.active
-	if _crop_dirty:
-		_crop_dirty = false
-		for c: Vector2i in _beds:
-			_bed_due[c] = true
-		for c: Vector2i in _crop_nodes:
-			for m: String in _crop_nodes[c]:
-				(_crop_nodes[c][m][0] as Node).queue_free()
-		_crop_nodes.clear()
-		_beds.clear()
-		for k: String in crops:
-			var c := cell(crops[k].p)
-			_beds.get_or_add(c, {})[k] = true
-			_bed_due[c] = true
-	var until := Time.get_ticks_usec() + 400
-	while not _bed_due.is_empty():
-		var c: Vector2i = _bed_due.keys()[0]
-		_bed_due.erase(c)
-		_draw_bed(c)
-		if not all and Time.get_ticks_usec() > until:
-			return
-
-
-func _draw_bed(c: Vector2i) -> void:
+	for n: String in _crop_nodes:
+		_crop_nodes[n].queue_free()
+	_crop_nodes.clear()
 	var groups := {}
-	for k: String in _beds.get(c, {}):
+	for k: String in crops:
 		var q: Dictionary = crops[k]
-		var m := "crop_%s%d" % [q.k, mini(3, int(q.g * 3.0001))]
-		if not groups.has(m):
-			groups[m] = [] as Array[String]
-		groups[m].append(k)
-	var had: Dictionary = _crop_nodes.get_or_add(c, {})
-	for m: String in had.keys():
-		if not groups.has(m) or hash(groups[m]) != had[m][1]:
-			(had[m][0] as Node).queue_free()
-			had.erase(m)
-	for m: String in groups:
-		if had.has(m):
-			continue
-		var list := []
-		for k: String in groups[m]:
-			var p: Vector3 = crops[k].p
-			list.append(Transform3D(Basis(Vector3.UP, p.x * 13.0 + p.z * 7.0), p))
-		var n := _multi(m, list, G.live_mat(m, true), true)
+		# По клеткам: одно множество на все огороды мира рисовалось целиком, где бы ни стоял игрок.
+		var c := cell(q.p)
+		var mn := "crop_%s%d@%d,%d" % [q.k, mini(3, int(q.g * 3.0001)), c.x, c.y]
+		if not groups.has(mn):
+			groups[mn] = []
+		groups[mn].append(Transform3D(Basis(Vector3.UP, q.p.x * 13.0 + q.p.z * 7.0), q.p))
+	for mn: String in groups:
+		var m := mn.get_slice("@", 0)
+		_crop_nodes[mn] = _multi(m, groups[mn], G.live_mat(m, true), true)
 		if G.only(m, [4]):
 			# Колосья к краю травы уменьшаются до нуля сами (см. leaf.gdshaderinc), дальше их и не рисуем.
-			n.visibility_range_end = ([20.0, 20.0, 30.0, 38.0][clampi(G.opt.get("grass", 1), 0, 3)] as float) + CELL * 0.75
-		had[m] = [n, hash(groups[m])]
-	if had.is_empty():
-		_crop_nodes.erase(c)
-	if (_beds.get(c, {}) as Dictionary).is_empty():
-		_beds.erase(c)
+			_crop_nodes[mn].visibility_range_end = ([20.0, 20.0, 30.0, 38.0][clampi(G.opt.get("grass", 1), 0, 3)] as float) + CELL * 0.75
 
 
 func save() -> Dictionary:
