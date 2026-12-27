@@ -24,5 +24,5 @@ func run(t: Node, seed_v: int) -> void:
 	var told := b._told()
 	print("\n".join(told))
 	t.ok(b._rows.size() == b._steps.size() and told[0].begins_with("Дороже всего"), "замер дошёл до конца и назвал самое дорогое")
-	t.ok(was.keys().all(func(n: String) -> bool: return G.mat(n).shader == was[n]) and G.build.visible and G.folk.visible and Cover.on and G.tree.root.use_occlusion_culling, "картинка вернулась")
+	t.ok(was.keys().all(func(n: String) -> bool: return G.mat(n).shader == was[n]) and G.build.visible and G.folk.visible and Cover.on and Lens.view().use_occlusion_culling, "картинка вернулась")
 	t.ok(b._rows.all(func(r: Array) -> bool: return r.size() == 10) and b._rows[0][9] > 0.0, "физика посчитана: %.1f мс, шагов на кадр %.1f" % [b._rows[0][8], b._rows[0][9]])

@@ -122,9 +122,8 @@ func lock(v: Dictionary, q: Person = null) -> bool:
 	_shut_gate()
 	v.erase("banned")  # сидит - значит, не выгнан
 	on = {"v": v.id, "at": G.arr(at), "yaw": yaw, "post": G.arr(post), "fed": _meal_no(), "left": TERM * strict(v), "look": GAP / strict(v), "last": G.sky.time, "ids": [], "out": false, "things": [], "from": G.sky.day()}
-	for st: Dictionary in v.get("kept", []):
-		(on.things as Array).append(st)  # инструмент отняли ещё по дороге на суд
-	v.erase("kept")
+	(on.things as Array).append_array(Trial.tools(v))  # инструмент отняли ещё по дороге на суд
+	v.erase("tools")
 	_seize()
 	v.prison = [G.arr(at), yaw]
 	on.mates = _round_up()
@@ -220,6 +219,15 @@ func _walk(v: Dictionary, dt: float) -> void:
 	if on.go in ["in", "yard"] and on.get("axe", false) and me.z > -HALF - 2.6 and absf(me.x) < 2.6:
 		_count(dt)
 	if on.go == "yard":
+		_ask -= dt
+		if _ask <= 0.0:
+			_ask = 2.0
+			if ward.chore.is_empty() and ward.state(true) == "":
+				# Пока шёл к столбу, хлам уже вынесли: ждать там нечего.
+				on.erase("blamed")
+				_send("in", "yard")
+				G.say(Lang.t("Стражник: Готово. Заходи"), "bad")
+				return
 		there = G.flat(p.global_position - to).length() < 1.6
 		goad.point(to if not there else Vector3.INF, dt)
 	if there:
@@ -519,7 +527,7 @@ func bail() -> void:
 static func take_pay(v: Dictionary, pay: Array) -> void:
 	for e: Array in pay:
 		if G.player.bag.take(e[0], e[1]):
-			Gifts.send(v, e[0], e[1])
+			_lay_down(v, e[0], e[1], G.player.look())
 
 
 ## Срок вышел, а выкупа нет. Самого приговора не видно: темнеет, и ты приходишь в себя дома.
@@ -1492,10 +1500,15 @@ func deliver() -> void:
 
 ## Принесённое ложится у ног стражника, дальше его разносят носильщики.
 func _hand_in(v: Dictionary, id: String, n: int) -> void:
-	if n > 6 or not is_instance_valid(guard):
+	_lay_down(v, id, n, (guard.global_position - G.player.global_position) if is_instance_valid(guard) else Vector3.ZERO)
+
+
+## Материал кладут на землю перед собой, а в штабель его уносят жители. Много сразу - прямо в запас.
+static func _lay_down(v: Dictionary, id: String, n: int, d: Vector3) -> void:
+	d.y = 0.0
+	if n > 6 or d.length() < 0.05:
 		Gifts.send(v, id, n)
 		return
-	var d := (guard.global_position - G.player.global_position) * Vector3(1, 0, 1)
 	var at := G.player.global_position + d.normalized() * 1.1
 	for i in n:
 		G.loose.spawn({"id": id, "n": 1}, Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)), at + Vector3(0, 0.4 + 0.32 * i, 0)), Vector3.ZERO).set_meta("own", true)
@@ -1804,7 +1817,7 @@ class Inmate extends Brain:
 				task = "chop" if by else ""
 				if by:
 					var d := Brain.to(q, _tree)
-					q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), 0.2)
+					q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), q.lag(0.2))
 				if _t < 0.0:
 					_t = 7.0 if _leg % 2 == 1 else 1.0
 					_leg += 1
@@ -2291,7 +2304,8 @@ class Usher extends Brain:
 	var _wait := 14.0
 	var _said := false
 	var _beat := 0.0
-	var _by := 0.0  # сколько он уже рядом, а вплотную не подойти: между ними брёвна или забор
+	var _spot := Vector3.INF  # где встать: на дороге перед игроком, между ним и деревней
+	var _pick := 0.0
 	var chase := Chase.new()
 
 	func label(q: Person) -> String:
@@ -2325,17 +2339,22 @@ class Usher extends Brain:
 			return [Vector3.ZERO, 0.0]
 		var to := Brain.to(q, me)
 		var room := G.folk.trespass.where(me) if to.length() < 6.0 else {}
-		var near := to.length() < 2.4 and chase.reach(q, 2.6)
-		_by = _by + dt if to.length() < 5.0 else 0.0
-		if not _said and (near or _by > 3.0):
-			_said = true
-			G.say(Lang.t("%s: тебе здесь не рады. С дарами пущу, а нет - ступай прочь") % q.pname, "bad")
-		if near:
+		_pick -= dt
+		if _pick <= 0.0:
+			_pick = 0.5
+			_spot = Vector3.INF if Chase.roofed(me) or Chase.roofed(q.global_position) else Route.meet(me, v, q.global_position)
+		# Говорит, когда дошёл и видит, с кем говорит.
+		if to.length() < 2.6 and Route.sees(q.global_position, me):
+			if not _said:
+				_said = true
+				G.say(Lang.t("%s: тебе здесь не рады. С дарами пущу, а нет - ступай прочь") % q.pname, "bad")
 			q._yaw = atan2(-to.x, -to.z)
 			_wait -= dt
 			if _wait < 0.0 and _beat < 0.0:
 				# Гонят тычками к околице.
 				_beat = 1.6
+				if not Chase.open(q, me):
+					return [Vector3.ZERO, 0.0]  # между ними изгородь: рукой не достать
 				G.player.hurt(4.0, Lang.t("Вытолкали из деревни"))
 				G.snd.any("thud", 1, me)
 				# Из дома - к двери, а на улице - прочь от деревни.
@@ -2343,6 +2362,11 @@ class Usher extends Brain:
 				G.player.velocity += (way * Vector3(1, 0, 1)).normalized() * (7.0 if room.is_empty() else 4.0) + Vector3(0, 2.0 if room.is_empty() else 0.6, 0)
 			q.state = "idle"
 			return [Vector3.ZERO, 0.0]
+		if _spot != Vector3.INF and chase.trip == null:
+			var on := Brain.to(q, _spot)
+			if on.length() > 0.5:
+				q.state = "walk"
+				return [on.normalized() if on.length() > 1.05 else on, 3.0 if _wait > 0.0 else 4.2]
 		var go := chase.step(q, dt, 3.0 if _wait > 0.0 else 4.2)
 		if go.is_empty():
 			done = true

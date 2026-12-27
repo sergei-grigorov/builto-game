@@ -231,7 +231,10 @@ static func chart(job: Dictionary) -> Dictionary:
 
 ## Проходит ли отрезок через прямоугольник дома (в осях дома).
 static func _cuts(a: Vector3, b: Vector3, h: Vector2) -> bool:
-	return AABB(Vector3(-h.x, -50.0, -h.y), Vector3(h.x * 2.0, 100.0, h.y * 2.0)).intersects_segment(Vector3(a.x, 0, a.z), Vector3(b.x, 0, b.z)) != null
+	if h.x < 0.0:
+		return false  # ворота
+	var deep := maxf(h.y, 0.05)  # тонкая ограда и причал после отступа выходят «меньше нуля», а пройти сквозь них нельзя
+	return AABB(Vector3(-h.x, -50.0, -deep), Vector3(h.x * 2.0, 100.0, deep * 2.0)).intersects_segment(Vector3(a.x, 0, a.z), Vector3(b.x, 0, b.z)) != null
 
 
 # --- кто где

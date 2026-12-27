@@ -222,6 +222,9 @@ var _coast := Vector3.ZERO  # между своими шагами едет с �
 var _ahead := 0.0  # сколько времени уже проехал так
 var _span := STEP  # сколько из нынешнего шага осталось пройти
 var _ran := 0.0  # сколько метров уже проехал
+var _gait := -1.0  # с какой скоростью переставляет ноги между своими шагами
+var _posed := -1  # в каком кадре вставал в позу
+var _posed_step := 0
 var _rest := 0.0  # когда снова проверить опору под стоящим
 var _turn_t := 0.0
 var _shut := false  # закрыт холмом, домом или стеной
@@ -234,22 +237,46 @@ var _lain := 0.0
 ## Пора ли жить: acc - сколько накопилось, was - в каком кадре жил, every - через сколько шагов. Кадр долгий, и шагов физики в нём
 ## два-три - живёт раз в кадр: увидеть остальные нельзя, а каждый удлиняет следующий кадр.
 static func due(acc: float, was: int, every: int) -> bool:
-	if acc >= 0.0:
-		return true  # замер: живут каждый шаг
+	var fresh := was != Engine.get_process_frames() or acc > 3.0 * STEP - 0.004
 	if every > 1:
-		return acc > every * STEP - 0.004
-	return was != Engine.get_process_frames() or acc > 3.0 * STEP - 0.004
+		return fresh and acc > every * STEP - 0.004
+	return fresh
 
 
 const STEP := 1.0 / 60.0
 
+var _spin := 0.0  # на сколько доворачивается за шаг физики
+
+
+## Через сколько шагов физики решать, что делать. Погоня, бегство, падение и плавание не ждут.
+func _often() -> int:
+	if dead:
+		return 2 if unseen(self) else 1
+	if state in ["hunt", "flee"] or _coast == Vector3.ZERO and velocity.length_squared() > 0.04:
+		return 1
+	return 2 if global_position.distance_squared_to(G.player.global_position) < 64.0 and not unseen(self) else 3
+
+
+func _face() -> void:
+	var n := _often()
+	_spin = absf(angle_difference(rotation.y, _yaw)) / n if n > 1 else 0.0
+	rotation.y = rotate_toward(rotation.y, _yaw, _spin) if n > 1 else _yaw
+
 
 ## Ход со столкновениями за время dt, а не за один шаг физики.
 static func slide(n: CharacterBody3D, dt: float) -> void:
-	var k := 1.0  # замер: шаг всегда один
+	var k := maxf(1.0, dt / n.get_physics_process_delta_time())  # при ускоренном времени шаг физики и сам длиннее
 	n.velocity *= k
 	n.move_and_slide()
 	n.velocity /= k
+
+
+## Ход, которым едут до следующего решения. Вверх и вниз - только по склону под ногами: в самом ходе есть ещё и прижим к полу, и
+## рывок на кочку, продолжать их нельзя - человека трясло бы.
+static func coast(n: CharacterBody3D, moved: Vector3, dt: float) -> Vector3:
+	var v := moved / dt
+	var up := n.get_floor_normal()
+	return Vector3(v.x, -(up.x * v.x + up.z * v.z) / up.y if up.y > 0.5 else 0.0, v.z)
 
 
 ## Стоит на месте и ничего не происходит: проверять опору каждый шаг незачем, хватит нескольких раз в секунду. left - сколько до проверки.
@@ -336,10 +363,14 @@ func _look_out(dt: float, dist: float) -> void:
 func _physics_process(dt: float) -> void:
 	var off := global_position.distance_squared_to(G.player.global_position) > FAR_OFF * FAR_OFF and not dead and rider == false
 	_acc += dt
-	if not rider and not yoke and not due(_acc, _lived, (SPARE * 3 if _idles() else 3) if off else 2 if unseen(self) and state != "hunt" else 1):
+	if not rider and not yoke and not due(_acc, _lived, (SPARE * 3 if _idles() else 3) if off else _often()):
 		if _coast != Vector3.ZERO:
 			global_position += _coast * dt
 			_ahead += dt
+		if _spin > 0.0:
+			rotation.y = rotate_toward(rotation.y, _yaw, _spin)
+		if not off and not dead and _gait >= 0.0:
+			_animate(dt, _gait)  # ноги - каждый кадр
 		return
 	dt = _acc
 	_acc = 0.0
@@ -348,6 +379,8 @@ func _physics_process(dt: float) -> void:
 	_ahead = 0.0
 	_coast = Vector3.ZERO
 	_lived = Engine.get_process_frames()
+	_gait = -1.0
+	_spin = 0.0
 	if _bleed > 0.0 and not dead and _ooze(dt):
 		return
 	if not G.terrain.loaded(global_position):
@@ -502,7 +535,7 @@ func _step(dir: Vector3, sp: float, dt: float) -> void:
 			_t = maxf(_t, 1.5)
 			_yaw += dt * 9.0 * (1.0 if get_instance_id() % 2 == 0 else -1.0)
 			_animate(dt, 0.0)
-			rotation.y = _yaw
+			_face()
 			return
 	_rest -= dt
 	if rests(self, sp, _rest):
@@ -523,14 +556,14 @@ func _step(dir: Vector3, sp: float, dt: float) -> void:
 		velocity.y = clampf((_wet - draft()) * 4.0, -1.2, 2.0)
 	elif d.get("hop", false) and sp > 2.0 and is_on_floor():
 		velocity.y = 2.6
-	rotation.y = _yaw
 	_rest = 0.2
 	var was := global_position
 	slide(self, _span)
 	var gone := was.distance_to(global_position) + _ran
 	if is_on_floor() and not is_on_wall() and sp > 0.0:
-		_coast = (global_position - was) / _span
-	if is_on_wall() and sp > 0.0 and (is_on_floor() or _afloat):
+		_coast = coast(self, global_position - was, _span)
+	_face()
+	if is_on_wall() and sp > 0.0 and gone < sp * dt * 0.5 and (is_on_floor() or _afloat):  # задел боком, но идёт - прыгать незачем
 		# Перескочить порог или выбраться на берег, а камень под водой проплыть поверху.
 		velocity.y = (4.4 if state != "hunt" or _hop() else velocity.y) if not _afloat or bank(global_position, Vector3(-sin(_yaw), 0, -cos(_yaw)), _wet) else 1.1
 	if sp > 0.0 and gone < sp * dt * 0.25:
@@ -575,6 +608,13 @@ const LEGS: Array[String] = ["fl", "fr", "bl", "br"]
 
 
 func _animate(dt: float, sp: float) -> void:
+	_gait = sp
+	if _posed == Engine.get_process_frames():
+		return
+	_posed = Engine.get_process_frames()
+	var tick := get_physics_process_delta_time()
+	dt = clampf((Engine.get_physics_frames() - _posed_step) * tick, tick, 0.4)
+	_posed_step = Engine.get_physics_frames()
 	if _flinch > 0.0:
 		# Всем телом от удара: дёрнулся и выпрямился.
 		_flinch = maxf(0.0, _flinch - dt * 3.6)

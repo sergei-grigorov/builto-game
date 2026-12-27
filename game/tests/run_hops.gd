@@ -153,6 +153,9 @@ func _roam(t: Node, name: String, spots: PackedVector3Array) -> void:
 				var d := G.flat(p - (was[q] as Vector3)).length()
 				e[0] += d
 				e[4] = maxf(e[4], d)
+				if d > 0.15 and told < 12:
+					told += 1
+					print("      %s рывок %.2f м, %s -> %s, у стены %s, дорожка %d, углов %d" % [q.pname, d, (was[q] as Vector3).snappedf(0.01), p.snappedf(0.01), q.is_on_wall(), q._way.size(), q._path.size()])
 				e[5] += absf(p.y - (was[q] as Vector3).y)
 				var gait: Variant = q.get("_gait")
 				e[1] += maxf(float(gait), 0.0) / 60.0 if gait != null else d

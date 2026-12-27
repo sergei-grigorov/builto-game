@@ -65,7 +65,8 @@ func begin(seed_v: int, dir := "", rules := Saver.NEW_WORLD) -> void:
 			print("загрузка зависла ", G.terrain.progress(), " ", G.flora._queue.size())
 			break
 	if OS.has_environment("BUILTO_LIGHT"):
-		get_tree().root.scaling_3d_scale = 0.35
+		Lens.share = 0.35
+		Lens.fit()
 		G.sky._shade.setup(false, 512)
 	print("загрузка, с: ", (Time.get_ticks_msec() - t) / 1000.0)
 	# Соседние деревни достраиваются понемногу, пока игрок идёт. Проверкам нужен мир, где уже всё стоит.

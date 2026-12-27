@@ -91,7 +91,7 @@ func gather() -> bool:
 			var f := forest(c, full + towns)
 			f.append_array(forest(c, full + towns, 380.0, 12.0))
 			f.append(beyond(c))
-			_judge.bind(f).call_deferred())
+			_judge.bind(f).call_deferred(), true)
 		return true
 	return _leave(_spare())
 
