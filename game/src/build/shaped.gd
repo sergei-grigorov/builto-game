@@ -557,11 +557,17 @@ static func _keel(s: Soup, size: Vector3, data: Dictionary, afloat: bool) -> voi
 		_beam(s, inner, wide, deepk, BARK.lerp(SAPWOOD, 0.45), 12.0)
 	var low := deep(data, size.x)
 	if low > 0.0:
-		var y := -KEEL.x * 0.5 - low * 0.5
-		var a := Vector3(-size.x * 0.5 - 0.06, y, 0)
-		var b := Vector3(size.x * 0.5 - 0.30, y, 0)
-		var c := Vector3(size.x * 0.5 + 0.16, y + low * 0.75 + 0.10, 0)
-		_beam(s, PackedVector3Array([a, b, c]), [Vector3(0, 0, KEEL.y * 0.42), Vector3(0, 0, KEEL.y * 0.42), Vector3(0, 0, KEEL.y * 0.42)], [Vector3(0, low * 0.5 + 0.02, 0), Vector3(0, low * 0.5 + 0.02, 0), Vector3(0, low * 0.35, 0)], BARK.lerp(SAPWOOD, 0.25), 12.0)
+		# Фальшкиль врезан в киль до его оси: у лодки киль тоньше, у кормы и носа он поднимается, а щели между ними быть не должно.
+		var foot := -KEEL.x * 0.5 - low - 0.02
+		var wide := Vector3(0, 0, KEEL.y * 0.42 * slim)
+		var line := PackedVector3Array()
+		var sides := []
+		var ups := []
+		for q: Array in [[-size.x * 0.5 - 0.06, foot, 0.14], [-size.x * 0.5 + 0.24, foot, 0.0], [size.x * 0.5 - 0.42, foot, 0.0], [size.x * 0.5 + 0.10, foot * 0.25, 0.16]]:
+			line.append(Vector3(q[0], (float(q[1]) + float(q[2])) * 0.5, 0))
+			sides.append(wide)
+			ups.append(Vector3(0, (float(q[2]) - float(q[1])) * 0.5, 0))
+		_beam(s, line, sides, ups, BARK.lerp(SAPWOOD, 0.25), 12.0)
 	if afloat:
 		return
 	# Кильблоки: на берегу киль лежит на поперечных брусьях и никуда не заваливается.
