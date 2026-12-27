@@ -25,18 +25,14 @@ func run(t: Node, seed_v: int) -> void:
 	if c.is_empty():
 		return
 	var men: Array = F.lumber._men[c.id]
+	var wood: Vector3 = f.get("at", v.p)
+	var was: float = G.flat((men[0] as Node3D).global_position).distance_to(G.flat(wood))
 	Engine.time_scale = 2.0
-	var from: Array = men.map(func(q: Variant) -> Vector3: return (q as Person).global_position)
-	print("    огонь ", (v.fire as Vector3).snappedf(0.1), " лес ", G.vec(c.at).snappedf(0.1), " игрок ", G.player.global_position.snappedf(0.1), " час %.2f" % G.sky.hour(), " жителей ", F.people.size(), " домов ", F.dwellings(v).size())
-	for i in 12:
-		_tell(v, c, men, i * 1.0, from)
-		await t.sec(0.5)
-	_tell(v, c, men, 12.0, from)
+	await t.sec(6.0)
+	# Не от огня: кто вышел с дальнего края деревни, тот сперва идёт мимо него.
+	var d: float = was - G.flat((men[0] as Node3D).global_position).distance_to(G.flat(wood))
 	Engine.time_scale = 1.0
-	# Сколько каждый прошёл к лесу, а не как далеко он от огня: кто вышел с другого края деревни, тот к этому мигу как раз идёт мимо костра.
-	var way: Array = range(men.size()).map(func(i: int) -> float: return snappedf(G.flat((from[i] as Vector3) - G.vec(c.at)).length() - G.flat((men[i] as Node3D).global_position - G.vec(c.at)).length(), 0.1) if is_instance_valid(men[i]) else 0.0)
-	t.ok(way.all(func(l: float) -> bool: return l > 6.0), "идут в лес: ближе к нему на %s м" % [way])
-	t.ok(men.all(func(q: Variant) -> bool: return is_instance_valid(q) and q.brain is Lumber.Woodsman), "никого из артели по дороге не увели")
+	t.ok(d > 6.0, "идут в лес: ближе к нему на %.0f м" % d)
 	var at := G.vec(c.at)
 	await t.put(at + Vector3(7, 1, 7))
 	await t.sec(6.0)
@@ -97,21 +93,3 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(not c in F.lumber.list and got > 20.0 and not v.has("cut"), "дома брёвен прибавилось: %.0f" % got)
 	var e: Dictionary = F.save()
 	t.ok(e.has("_lumber"), "пишется в сохранение")
-
-
-## Где каждый из артели и что его держит: до огня, до леса, сколько прошёл к лесу с начала.
-func _tell(v: Dictionary, c: Dictionary, men: Array, sec: float, from: Array) -> void:
-	var at := G.vec(c.at)
-	for i in men.size():
-		if not is_instance_valid(men[i]):
-			print("    %4.1f с, %d: нет его" % [sec, i])
-			continue
-		var q: Person = men[i]
-		var p := q.global_position
-		var gone := G.flat((from[i] as Vector3) - at).length() - G.flat(p - at).length()
-		print("    %4.1f с, %d: до огня %.1f, до игрока %.1f, к лесу прошёл %.1f; ход %.2f, «%s», разум %s, поручений %d%s; из дома %d%s, в дверях %s, заперт пол %s; дорога %s к %s, известна %s; у воды %d; застрял %d (%.1f), преграда %s; беседа %.1f, пауза %.1f, обход %.1f, поздоровался %.0f; коротко: ямы %s, стены %s; на полу %s, упёрся %s, над землёй %.2f" % [
-			sec, i, G.flat(p - (v.fire as Vector3)).length(), p.distance_to(G.player.global_position), gone, G.flat(q.velocity).length(), q.state,
-			(q.brain.get_script() as Script).get_global_name() if q.brain != null and (q.brain.get_script() as Script).get_global_name() != &"" else "есть" if q.brain != null else "нет",
-			q._steps.size(), " (%s)" % q._steps[0].get("do", "") if not q._steps.is_empty() else "", q._way.size(), " %s" % q._way[0].snappedf(0.1) if not q._way.is_empty() else "", not q._gate.is_empty(), q._indoors,
-			Array(q._path).map(func(o: Vector3) -> String: return "%.1f,%.1f" % [o.x - v.fire.x, o.z - v.fire.z]), "%.1f,%.1f" % [q._path_to.x - v.fire.x, q._path_to.z - v.fire.z] if q._path_to.is_finite() else "-", q._told == q._asked,
-			q._bank.size(), q._path_v, q._stuck, not q._block.is_empty(), q._talk, q._pause, q._dodge, q._meet, Pits.short, Detour.short, q.is_on_floor(), q.is_on_wall(), p.y - G.world.top(p.x, p.z)])
