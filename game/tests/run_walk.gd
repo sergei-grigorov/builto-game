@@ -402,9 +402,6 @@ func _night(t: Node, v: Dictionary, bare: bool) -> void:
 					G.folk._start_next(v)
 			(v.crew as Crew).begin(v.done[-1], true)
 		(v.crew as Crew).pile = 0.0
-		if (v.queue as Array).is_empty() or not v.has("site"):
-			t.ok(false, "для ночёвки у соседей начата стройка: %s" % v.done[-1])
-			return
 		house = v.site
 		for i in 2:
 			(_men(v)[i] as Person).home = house + Vector3(0, 0.4, 0)

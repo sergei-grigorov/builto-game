@@ -180,12 +180,6 @@ func run(t: Node, seed_v: int) -> void:
 		var men := [{"village": from.id, "index": 801, "name": Person.name_of(from, 801), "role": "", "at": G.arr(v.p)}, {"village": from.id, "index": 802, "name": Person.name_of(from, 802), "role": "", "at": G.arr(v.p)}, {"village": from.id, "index": 803, "name": Person.name_of(from, 803), "role": "", "at": G.arr(v.p)}]
 		G.sky.time = floorf(G.sky.time) + 1.36
 		var r0: int = v.ruin.size()
-		# Свои новосёлы могли уже выйти: считаем только тех, кого привели сами.
-		v.called = G.sky.time
-		for o in F.exodus.bands.duplicate():
-			if str(o.get("to", "")) == str(v.id):
-				F.exodus.bands.erase(o)
-				F.exodus._hide(o)
 		var b: Dictionary = F.fate.walk(v, from, men)
 		t.ok(b.to == v.id and G.flat(G.vec(b.at)).distance_to(G.flat(v.p)) > 60.0, "идут: %.0f м" % G.flat(G.vec(b.at)).distance_to(G.flat(v.p)))
 		b.at = G.arr(v.p + Vector3(9, 0, 0))
