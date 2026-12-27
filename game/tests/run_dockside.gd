@@ -492,7 +492,6 @@ func _small(w: Dictionary) -> void:
 	if not D.craft.has(w.id):
 		return
 	var c: Dockside.Craft = D.craft[w.id]
-	await T.till(func() -> bool: return c.boats.size() >= 2, 60.0)  # места считает рабочий поток, без экрана он небыстр
 	print("    мест для лодок ", Dockside.moorings(w, []).size(), " рабочих ", c.boats.size(), " пустых ", c._idle.size())
 	T.ok(c.boats.size() >= 2 and c._idle.size() >= 3, "рабочих лодок %d, пустых %d" % [c.boats.size(), c._idle.size()])
 	var food := Larder.food(w)

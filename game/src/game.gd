@@ -274,7 +274,6 @@ func _begin() -> void:
 		_warm = null
 	_again = false
 	p.active = true
-	Sight.warm()
 	p.hands.refresh()
 	board = null
 	var l := _load.get_parent()

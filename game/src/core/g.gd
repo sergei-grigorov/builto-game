@@ -84,13 +84,9 @@ static func art_steps() -> Array[Callable]:
 	out.append(Stock.keep)
 	for k: String in ["spar", "tube", "furl", "square", "course", "topsail", "gaff", "slant", "lateen", "lug"]:
 		out.append(func() -> void: Rig._mesh_of(k))  # заранее: иначе парус лепился бы в тот миг, когда к берегу подходит первое судно
-	for part in 24:
-		out.append(func() -> void:
-			var all := _models.keys()
-			for i in range(part, all.size(), 24):
-				var m := shared(_models[all[i]])
-				kinds(m)
-				_models[all[i]] = m)
+	out.append(func() -> void:
+		for n: String in _models:
+			_models[n] = shared(_models[n]))
 	out.append(func() -> void:
 		var pl: MeshLibrary = load("res://assets/models/people.res")
 		for i in pl.get_item_list():
@@ -608,49 +604,13 @@ static func shared(m: Mesh) -> Mesh:
 	var a := m.surface_get_arrays(0)
 	if a.is_empty() or not a[Mesh.ARRAY_VERTEX] is PackedVector3Array or (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() < 9:
 		return m
-	var out := sewn(a)
-	out.resource_name = m.resource_name
-	return out
-
-
-## Сетка со сросшимися вершинами из точек, которые ещё на руках. Всё, что о ней потом спросят, записано сразу: с отдельным потоком
-## отрисовки вопрос к видеочипу стоил кадру нескольких миллисекунд ожидания.
-static func sewn(a: Array, hold := false) -> ArrayMesh:
-	var out := ArrayMesh.new()
-	if (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
-		return out
 	var st := SurfaceTool.new()
 	st.create_from_arrays(a)
 	st.index()
-	var b := st.commit_to_arrays()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b)
-	_note(out, a)
-	if hold:
-		keep(Quarter._arrays, out, b)  # из неё будут лепить дома
+	var out := st.commit()
+	out.resource_name = m.resource_name
+	out.set_meta("tone", Paint.mean(a[Mesh.ARRAY_COLOR]))  # краску считают от среднего цвета, а у сросшейся сетки он вышел бы другим
 	return out
-
-
-## Записать на сетке средний цвет (краску считают от него, а у сросшейся он вышел бы другим) и виды её поверхностей.
-static func _note(m: Mesh, a: Array) -> void:
-	if not m.has_meta("tone"):
-		m.set_meta("tone", Paint.mean(a[Mesh.ARRAY_COLOR]))
-	var got: Dictionary = m.get_meta("kinds", {})
-	var was := -1
-	if a[Mesh.ARRAY_TEX_UV] != null:
-		for q: Vector2 in a[Mesh.ARRAY_TEX_UV]:
-			var k := int(floor(q.x + 0.5))
-			if k != was:
-				got[k] = true
-				was = k
-	m.set_meta("kinds", got)
-
-
-## Какие виды поверхностей есть в сетке. У готовых моделей спрошено при загрузке.
-static func kinds(m: Mesh) -> Dictionary:
-	if not m.has_meta("kinds"):
-		for s in m.get_surface_count():
-			_note(m, m.surface_get_arrays(s))
-	return m.get_meta("kinds", {})
 
 
 static func has_mesh(name: String) -> bool:
@@ -733,16 +693,19 @@ static var _simple: Dictionary = {}  # модель и список -> хват�
 
 
 ## Есть ли в модели только эти виды поверхности.
-static func only(model: String, list: Array[int]) -> bool:
-	var key := [model, list.size()]
+static func only(model: String, kinds: Array[int]) -> bool:
+	var key := [model, kinds.size()]
 	if not _simple.has(key):
 		var ok := true
 		var m := mesh(model)
 		if m == null:
 			push_warning("нет сетки " + model)
 			return true
-		for k: int in G.kinds(m):
-			ok = ok and k in list
+		for s in m.get_surface_count():
+			for q: Vector2 in m.surface_get_arrays(s)[Mesh.ARRAY_TEX_UV]:
+				if int(floor(q.x + 0.5)) not in kinds:
+					ok = false
+					break
 		_simple[key] = ok
 	return _simple[key]
 

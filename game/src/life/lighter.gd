@@ -285,15 +285,13 @@ func _physics_process(dt: float) -> void:
 				var q := s.person(m)
 				if q != null and _wets(q) and _t < 110.0:
 					continue  # ещё несёт воду
-				if q != null and q.boarding != null and _t < 60.0:
-					continue  # ещё сходит на берег: пусть встанет на ноги, без него не отойдут
 				if q == null or _t > (14.0 if m.has("held") or trip or not errand.is_empty() else 45.0) or q.global_position.distance_to(global_position) < 3.6:
 					here += 1
 			if here == men.size():
 				if not trip and errand.is_empty():
 					# Кто не дошёл, того возьмут следующей ходкой: по воздуху в шлюпку не попадают.
 					var all := men.size()
-					men = men.filter(func(m: Dictionary) -> bool: return s.person(m) == null or m.has("held") or s.person(m).boarding == null and s.person(m).global_position.distance_to(global_position) < 4.5)
+					men = men.filter(func(m: Dictionary) -> bool: return s.person(m) == null or m.has("held") or s.person(m).global_position.distance_to(global_position) < 4.5)
 					s.passage.late = s.passage.late or men.size() < all
 				if me and G.player.global_position.distance_to(global_position) < 25.0:
 					_take_me()
