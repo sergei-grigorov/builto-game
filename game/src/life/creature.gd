@@ -188,10 +188,10 @@ func saddle() -> Vector3:
 	return get_global_transform_interpolated().origin + Vector3(0, height() - 0.55 + float(G.meta.animals[kind].h) * 0.35, 0)
 
 
-## Если зверя засыпало или он провалился - наверх.
-static func _unstick(b: CharacterBody3D) -> void:
+## Если зверя засыпало или он провалился - наверх. Отдаёт место, куда выбираться, INF - всё в порядке. Выбираются шагом, а не скачком.
+static func _unstick(b: CharacterBody3D) -> Vector3:
 	if Engine.get_physics_frames() / 3 % 7 != b.get_instance_id() % 7:  # тройками шагов: живут и через два на третий
-		return
+		return Vector3.INF
 	var p := b.global_position + Vector3(0, 0.5, 0)
 	if G.world.density(p) > 0.25:
 		var up := G.world.surface(p.x, p.z, p.y + 6.0) + 0.1
@@ -201,11 +201,9 @@ static func _unstick(b: CharacterBody3D) -> void:
 				for i in 8:
 					var o := p + Vector3(cos(i * TAU / 8.0), 0, sin(i * TAU / 8.0)) * r
 					if G.world.density(o) < 0.1 and G.world.density(o + Vector3(0, 0.9, 0)) < 0.1:
-						b.global_position = Vector3(o.x, G.world.surface(o.x, o.z, p.y + 0.3) + 0.05, o.z)
-						b.velocity = Vector3.ZERO
-						return
-		b.global_position.y = up
-		b.velocity = Vector3.ZERO
+						return Vector3(o.x, G.world.surface(o.x, o.z, p.y + 0.3) + 0.05, o.z)
+		return Vector3(p.x, up, p.z)
+	return Vector3.INF
 
 
 # --- разум
@@ -222,6 +220,7 @@ var _coast := Vector3.ZERO  # между своими шагами едет с �
 var _ahead := 0.0  # сколько времени уже проехал так
 var _span := STEP  # сколько из нынешнего шага осталось пройти
 var _ran := 0.0  # сколько метров уже проехал
+var _free := Vector3.INF  # куда выбирается из земли
 var _gait := -1.0  # с какой скоростью переставляет ноги между своими шагами
 var _posed := -1  # в каком кадре вставал в позу
 var _posed_step := 0
@@ -252,7 +251,7 @@ var _spin := 0.0  # на сколько доворачивается за шаг
 func _often() -> int:
 	if dead:
 		return 2 if unseen(self) else 1
-	if state in ["hunt", "flee"] or _coast == Vector3.ZERO and velocity.length_squared() > 0.04:
+	if state in ["hunt", "flee"] or _free != Vector3.INF or _coast == Vector3.ZERO and velocity.length_squared() > 0.04:
 		return 1
 	return 2 if global_position.distance_squared_to(G.player.global_position) < 64.0 and not unseen(self) else 3
 
@@ -390,7 +389,15 @@ func _physics_process(dt: float) -> void:
 		_lie(dt)
 		return
 	_t -= dt
-	_unstick(self)
+	if _free == Vector3.INF:
+		_free = _unstick(self)
+	if _free != Vector3.INF:
+		velocity = Vector3.ZERO
+		global_position = global_position.move_toward(_free, 100.0 if unseen(self) else 1.6 * dt)
+		if global_position == _free:
+			_free = Vector3.INF
+		_animate(dt, 0.8)
+		return
 	_bite = maxf(0.0, _bite - dt)
 	_call -= dt
 	if _call < 0.0:

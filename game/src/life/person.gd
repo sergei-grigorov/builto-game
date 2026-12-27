@@ -402,7 +402,29 @@ func _landed() -> bool:
 	return true
 
 
+var _deck_of: Vehicle = null  # на чьей палубе стоит
+var _deck_at := 0
+
+
+## Место на палубе ему задано. Тело матроса судну не упор: иначе команда у борта держит собственное судно на месте.
+func ride(v: Vehicle) -> void:
+	_deck_at = Engine.get_physics_frames()
+	if is_instance_valid(_deck_of) and _deck_of == v:
+		return
+	_ashore()
+	_deck_of = v
+	add_collision_exception_with(v)
+
+
+func _ashore() -> void:
+	if is_instance_valid(_deck_of):
+		remove_collision_exception_with(_deck_of)
+	_deck_of = null
+
+
 func _physics_process(dt: float) -> void:
+	if _deck_of != null and Engine.get_physics_frames() - _deck_at > 90:
+		_ashore()  # сошёл на берег: борт для него снова стена
 	if boarding:
 		var b := boarding
 		var on := not dead and b.step(self, dt)
@@ -493,7 +515,16 @@ func _physics_process(dt: float) -> void:
 	_t -= dt
 	if collision_mask == 0 and not brain is Tavern.Guest:
 		collision_mask = G.SOLID  # встал из-за стола
-	Creature._unstick(self)
+	var free := Creature._unstick(self) if _way.is_empty() else Vector3.INF
+	if free != Vector3.INF:
+		velocity = Vector3.ZERO
+		if dead or Creature.unseen(self):
+			global_position = free
+		else:
+			_way = PackedVector3Array([free])  # из земли выбирается ногами
+			_gate = {}
+			_exit = true
+			_pause = 0.0
 	if _bench and not _on:
 		_bench = false
 		Toil.clear(self)
@@ -508,6 +539,12 @@ func _physics_process(dt: float) -> void:
 	var d := global_position.distance_to(p.global_position)
 	if d < 1.2 and state != "sleep":
 		_off_eyes(dt)
+	if not _held or not _way.is_empty():
+		_ajar_t = 0.0
+	else:
+		_ajar_t += dt
+		if _ajar_t > 1.2:
+			_shut()
 	if not _way.is_empty():
 		if (brain == null or _exit) and not dead:
 			_tread(dt, d)
@@ -1483,6 +1520,8 @@ var _gate: Dictionary = {}  # дорога из своей комнаты на �
 var _gate_t := 0.0
 var _way := PackedVector3Array()  # отрезок через дверь и по лестнице: идёт по точкам
 var _held := false  # дверь открыл сам - сам и закроет
+var _ajar := -1  # какую
+var _ajar_t := 0.0  # с: прошёл или передумал идти, а она ещё открыта
 var _pause := 0.0
 
 
@@ -1532,8 +1571,11 @@ func _tread(dt: float, d: float) -> void:
 		return
 	var door: Vector3 = (_gate.f as Transform3D).origin if not _gate.is_empty() else Vector3.INF
 	var by := door.distance_to(global_position)
+	if _held and (_gate.is_empty() or int(_gate.door) != _ajar):
+		_shut()  # свернул на другую дорогу: дверь за собой всё равно закрывает
 	if by < 1.5 and not _held and _through(door):
 		_held = Doorway.swing(_gate.door, true)
+		_ajar = _gate.door
 	elif by > 1.3 and _held and not _through(door):
 		_shut()
 	var pace := 0.8 if flat.length() < absf(to.y) * 0.3 else 3.0 if _angry > 0.0 or _scare > 0.0 else 1.35
@@ -1570,10 +1612,17 @@ func _through(door: Vector3) -> bool:
 	return false
 
 
+func _exit_tree() -> void:
+	if _held and is_instance_valid(G.build):
+		_shut()  # ушёл совсем, а дверь за собой прикрыл
+
+
+## Закрыть ту дверь, которую открыл, даже если дорога с тех пор другая.
 func _shut() -> void:
-	if _held and not _gate.is_empty():
-		Doorway.swing(_gate.door, false)
+	if _held:
+		Doorway.swing(_ajar, false)
 	_held = false
+	_ajar_t = 0.0
 
 
 ## Загон обходят стороной, а не тычутся в жерди. Кому надо внутрь или наружу, перелезает.

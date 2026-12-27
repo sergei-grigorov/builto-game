@@ -689,13 +689,15 @@ static func trouble(v: Dictionary) -> void:
 			wane(v, "hunger")
 
 
-## Не справляются с потоком: людей больше, чем мест, судов больше, чем причалов. Тогда нужное строят вне очереди и даже
+## Не справляются с потоком: людей больше, чем мест или еды, судов больше, чем причалов. Тогда нужное строят вне очереди и даже
 ## сверх потолка.
 static func press(v: Dictionary) -> void:
 	if holds(v) or v.get("want") is String or int(v.get("over", 0)) >= 6 or v.get("new", false) or (v.done as Array).size() < 7:
 		return
 	var want := ""
-	if int(v.pop) >= F_homes(v) * 3 or (v.get("kids", []) as Array).size() + int(v.pop) > F_homes(v) * 3:
+	if float(v.get("starve", 0.0)) > 0.8 and fits(v, "field"):
+		want = "field"  # едоков больше, чем еды: прежде домов распахивают ещё один огород
+	elif int(v.pop) >= F_homes(v) * 3 or (v.get("kids", []) as Array).size() + int(v.pop) > F_homes(v) * 3:
 		want = "barrack" if fits(v, "barrack") else "loft" if fits(v, "loft") else "house"
 	else:
 		var berths := 0
@@ -730,6 +732,8 @@ static func fits(v: Dictionary, k: String) -> bool:
 			return G.folk._shore(v) and done.has("pier") and not done.has("wharf") and not done.has("port")
 		"store":
 			return done.count("store") < 3
+		"field":
+			return done.count("field") < 1 + int(v.pop) / 8
 	return false
 
 
