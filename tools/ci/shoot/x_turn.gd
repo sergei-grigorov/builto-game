@@ -131,9 +131,9 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 			0:  # из-за борта, 4 м: человек, руки и шест до воды
 				eye(ship.global_transform * (post + out * 4.2 + Vector3(0, 1.3, 1.6 if post.z < 0.0 else -1.6)), ship.global_transform * (post + out * 0.9 + Vector3(0, 0.5, 0)))
 			1:  # с палубы, 3 м, сбоку от него
-				eye(ship.global_transform * (post + out * 0.9 + Vector3(0, 2.1, 2.7 if post.z < 0.0 else -2.7)), ship.global_transform * (post + out * 0.2 + Vector3(0, 0.9, 0)))
+				eye(ship.global_transform * (post - out * 1.0 + Vector3(0, 1.75, 2.6 if post.z < 0.0 else -2.6)), ship.global_transform * (post + out * 0.5 + Vector3(0, 1.0, 0)))
 			2:  # сверху вдоль шеста: видно, как уходит в воду до дна
-				eye(ship.global_transform * (post + out * 3.0 + Vector3(0, 2.4, 2.0 if post.z < 0.0 else -2.0)), ship.global_transform * (post + out * 1.6 + Vector3(0, -0.6, 0)))
+				eye(ship.global_transform * (post + Vector3(0, 3.6, 0) - out * 0.4), ship.global_transform * (post + out * 2.2 + Vector3(0, -1.0, 0)))
 			3:  # всё судно, 12 м: паруса полощут, шесты с двух бортов
 				eye(c + ship.global_basis * out * 11.0 + fw * 5.0 + Vector3(0, 5.0, 0), c + Vector3(0, 1.6, 0))
 		await t.sec(0.35)
