@@ -201,7 +201,7 @@ func tick(dt: float) -> void:
 func _step(v: Dictionary, shop: Dictionary, o: Dictionary) -> void:
 	match str(o.st):
 		"make":
-			if G.sky.time >= float(o.due) and Shops.open_now() and not _await_hands(v, shop, o):
+			if G.sky.time >= float(o.due) and Shops.open_now():
 				_roll_out(v, shop, o, Shops.frame(shop) * ((ShopPlan.spots(int(shop.size)).door) as Vector3))
 		"wait":
 			var w: Dictionary = G.folk.villages.get(o.from, {})
@@ -221,11 +221,11 @@ func _step(v: Dictionary, shop: Dictionary, o: Dictionary) -> void:
 			if not _r(o).get("roll", false) or G.sky.time > float(o.held) + 0.06:
 				o.st = "ready"  # загрузились, пока его катили, или катить стало некому: уже на месте
 		"way":
-			if Market.have(v, o.what) > 0 and not _await_hands(v, shop, o):
+			if Market.have(v, o.what) > 0:
 				# Привезли на склад деревни: оттуда к мастерской катят люди.
 				v.stock[o.what] = Market.have(v, o.what) - 1
 				_roll_out(v, shop, o, Beach.store(v))
-			elif Market.have(v, o.what) <= 0 and G.sky.time > float(o.sent) + 0.4 and not _carried(o):
+			elif G.sky.time > float(o.sent) + 0.4 and not _carried(o):
 				o.st = "wait"  # не доехали: шлют снова
 				o.due = G.sky.time + 1.0
 				if v.get("seen", false):
@@ -250,17 +250,6 @@ static func _yard(shop: Dictionary, s: Vector3) -> Vector3:
 				return p
 	best.y = G.world.top(best.x, best.z)
 	return best
-
-
-## Игрок рядом, а все заняты: ждут свободного человека, а не ставят заказ на место сами. true - ещё ждут, но не дольше пары часов.
-func _await_hands(v: Dictionary, shop: Dictionary, o: Dictionary) -> bool:
-	var near: bool = G.folk._live.has(v.id) and Shops.frame(shop).origin.distance_to(G.player.global_position) < 120.0
-	if not near or not Freight.idlers(v).is_empty():
-		return false
-	var r := _r(o)
-	if not r.has("late"):
-		r.late = G.sky.time + 0.1
-	return G.sky.time < float(r.late)
 
 
 ## Выкатить к мастерской: при игроке это делают руками.

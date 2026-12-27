@@ -618,7 +618,7 @@ func _lead(v: Dictionary) -> void:
 		# Чем ломал, то отняли. Отпустят - вернут.
 		var had := Outcry.disarm()
 		if not had.is_empty():
-			(v.get_or_add("tools", []) as Array).append_array(had.filter(func(st: Dictionary) -> bool: return st.get("lent", "") == ""))
+			(v.get_or_add("kept", []) as Array).append_array(had.filter(func(st: Dictionary) -> bool: return st.get("lent", "") == ""))
 			now.bind = true
 			G.say(Lang.t("%s: инструмент сюда. Руки!") % warden.pname, "bad")
 	var c: Vector3 = v.fire
@@ -637,36 +637,11 @@ func _give_back() -> void:
 		return
 	for id: String in G.folk._live:
 		var v: Dictionary = G.folk.villages[id]
-		if tools(v).is_empty() or v.has("case") or G.flat(v.p).distance_to(G.flat(G.player.global_position)) > NEAR or G.player.dead or is_instance_valid(_giver) and _giver.brain is Returner:
-			continue
-		_wait_ -= 1
-		if _wait_ > 0:
-			continue
-		_wait_ = 120
-		var q: Person = null
-		for o in G.folk.people:
-			if is_instance_valid(o) and is_same(o.village, v) and o.brain == null and not o.kid and not o.guest and not o.dead and o.state != "sleep" and (q == null or o.global_position.distance_to(G.player.global_position) < q.global_position.distance_to(G.player.global_position)):
-				q = o
-		if q == null:
-			return
-		var b := Returner.new()
-		b.v = v
-		q._drop_steps()
-		q._get_up()
-		q.brain = b
-		_giver = q
-
-
-var _giver: Person = null  # несёт игроку отнятый инструмент
-var _wait_ := 0  # кадров до следующей попытки его послать
-
-
-## Инструмент, который отняли по дороге на суд. В прежних записях он лежал в «kept», где порт держит монеты за товар.
-static func tools(v: Dictionary) -> Array:
-	if v.get("kept") is Array:
-		(v.get_or_add("tools", []) as Array).append_array(v.kept)
-		v.erase("kept")
-	return v.get("tools", [])
+		if v.has("kept") and not v.has("case") and G.flat(v.p).distance_to(G.flat(G.player.global_position)) < NEAR:
+			for st: Dictionary in v.kept:
+				G.player.bag.gain(st)
+			v.erase("kept")
+			G.say(Lang.t("%s: инструмент твой вот, забирай") % v.name)
 
 
 const IRONS := 1.2  # суток в кандалах за взлом острога
@@ -1304,48 +1279,6 @@ class Bailiff extends Brain:
 			return [go.normalized(), 4.3 if trial._blow or go.length() > 8.0 else 2.8 if go.length() > 2.5 else 1.5]
 		q._yaw = atan2(-to.x, -to.z)
 		q.state = "idle"
-		return [Vector3.ZERO, 0.0]
-
-
-## Отпустили - несёт отнятый инструмент и отдаёт в руки.
-class Returner extends Brain:
-	var v: Dictionary
-	var _t := 0.0
-	var _way: Trip = null
-	var _left := false
-
-	func label(q: Person) -> String:
-		return q.title() + "\n" + Lang.t("Несёт тебе инструмент")
-
-	func drive(q: Person, dt: float) -> Array:
-		_t += dt
-		var all := Trial.tools(v)
-		if not _left:
-			_left = true
-			_way = Chase.way_out(q)
-		if _way:
-			if not _way.go(q, dt):
-				return [Vector3.INF, 0.0]
-			_way = null
-			q.velocity = Vector3.ZERO
-		var to := Brain.to(q, G.player.global_position)
-		if all.is_empty() or _t > 70.0 or G.player.dead or v.has("case") or to.length() > 90.0:
-			tool = ""
-			done = true
-			return [Vector3.ZERO, 0.0]
-		tool = str(all[0].id)
-		if to.length() > 1.8:
-			q.state = "walk"
-			return [to.normalized(), 3.0 if to.length() > 9.0 else 1.8]
-		q._yaw = atan2(-to.x, -to.z)
-		q.state = "idle"
-		q.wave()
-		for st: Dictionary in all:
-			G.player.bag.gain(st, q.global_position + Vector3(0, 1.0, 0))
-		v.erase("tools")
-		G.say(Lang.t("%s: инструмент твой вот, забирай") % q.pname)
-		tool = ""
-		done = true
 		return [Vector3.ZERO, 0.0]
 
 

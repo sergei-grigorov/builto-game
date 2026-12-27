@@ -137,9 +137,6 @@ func _ways(t: Node, H: RefCounted, v: Dictionary) -> void:
 		H._start(F, v, "house" if k == "stilt" else k)
 		var made: Array = (v.queue as Array).duplicate(true)
 		F._finish(v)
-		if k == "loft" and (v.get("loft", {}) as Dictionary).is_empty():
-			print("    надстраивать нечего: дома каталога кладут заново целиком")
-			continue
 		var i: int = v.plots.size() - 1 if k != "loft" else int((v.loft as Dictionary).keys()[0])
 		var at := G.vec(v.plots[i])
 		await t.put(at + Vector3(0, 16.0, 0))

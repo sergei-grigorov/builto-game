@@ -1491,7 +1491,7 @@ func lead(b: Mate, q: Person) -> Array:
 	if v.length() > 2.0:
 		q.state = "walk"
 		return [v.normalized(), 2.6 if v.length() > 6.0 else 1.7]
-	q._yaw = lerp_angle(q._yaw, atan2(-v.x, -v.z), q.lag(0.15))
+	q._yaw = lerp_angle(q._yaw, atan2(-v.x, -v.z), 0.15)
 	q.state = "idle"
 	return [Vector3.ZERO, 0.0]
 
@@ -1586,7 +1586,6 @@ class Post extends Mate:
 		if post.is_empty():
 			post = {"at": base, "yaw": 0.0}
 			_goal = {}
-		q.ride(ship)
 		q.global_position = ship.global_transform * (post.at as Vector3)
 		q._yaw = ship.global_rotation.y + float(post.yaw)
 		q.velocity = Vector3.ZERO

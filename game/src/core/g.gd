@@ -325,9 +325,9 @@ static func _slab(m: Mesh, rows := false, round := Vector3.ZERO) -> ArrayMesh:
 	return st.commit()
 
 
-## Работа в фоновом потоке, см. Mill. long - долгое неделимое дело (судно целиком, фарватер), at - где это в мире: ближнее к игроку берут раньше.
-static func job(fn: Callable, long := false, at := Vector3.INF) -> void:
-	Mill.add(fn, Mill.LONG if long else Mill.PLAIN, at)
+## Работа в фоновом потоке, см. Mill. long - долгое дело (судно целиком): идёт своей очередью и не держит землю с травой.
+static func job(fn: Callable, long := false) -> void:
+	Mill.add(fn, Mill.LONG if long else Mill.PLAIN)
 
 
 static var _scrap: Array = []
@@ -538,7 +538,7 @@ static func shared(m: Mesh) -> Mesh:
 	if not m is ArrayMesh or m.get_surface_count() != 1 or (m as ArrayMesh).surface_get_format(0) & (Mesh.ARRAY_FORMAT_INDEX | Mesh.ARRAY_FORMAT_CUSTOM0):
 		return m
 	var a := m.surface_get_arrays(0)
-	if a.is_empty() or not a[Mesh.ARRAY_VERTEX] is PackedVector3Array or (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() < 9:
+	if (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() < 9:
 		return m
 	var st := SurfaceTool.new()
 	st.create_from_arrays(a)

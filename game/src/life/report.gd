@@ -110,9 +110,7 @@ func tick(dt: float) -> void:
 		var gone: bool = now.s != mine() or now.s.person(now.m) == null or now.m.has("held")
 		if gone or now.step == "go" and float(now.late) > 75.0:
 			# Не дошёл: ушли с судна, ранен или не пробиться. Чтобы важное не пропало, говорит издали.
-			if now.step == "go" and now.has("asked"):
-				_told.erase(now.key)  # не отпер: придут ещё раз
-			elif now.step == "go":
+			if now.step == "go":
 				G.say("%s: %s" % [now.m.name, now.text], "bad" if now.fast else "")
 			_drop()
 		elif now.step == "say" and float(now.t) > STAND:
@@ -195,21 +193,7 @@ func hand(b: Mate, q: Person, dt: float) -> bool:
 	return true
 
 
-## Суть срочного одной фразой: через дощатую дверь слышно только её.
-static func cry(key: String) -> String:
-	match key:
-		"foe":
-			return Lang.t("Капитан, пираты!")
-		"leak":
-			return Lang.t("Капитан, течь!")
-		"storm":
-			return Lang.t("Капитан, шторм идёт!")
-		"land":
-			return Lang.t("Капитан, земля!")
-	return Lang.t("Капитан, беда! Отоприте!")
-
-
-## К игроку ведёт Knock: он знает трапы и двери, а здесь только слова. Заперто - просят отпереть.
+## К игроку ведёт Knock: он знает трапы и двери, а здесь только слова. Заперто - говорят через дверь.
 func _visit(q: Person, v: Vehicle, dt: float) -> bool:
 	if not now.has("visit"):
 		now.visit = _knock.call_on(q, v, now.fast)
@@ -230,19 +214,7 @@ func _visit(q: Person, v: Vehicle, dt: float) -> bool:
 			"in":
 				_speak(q)
 			"shut":
-				# На засове: сквозь дверь не докладывают. Просит отпереть и ждёт, а отперли - входит и говорит. Срочное ждать не может:
-				# колотит и кричит суть, а подробности и ответ - когда отопрут.
-				now.pound = float(now.get("pound", 0.0)) - dt
-				if not now.has("asked") or now.fast and float(now.pound) <= 0.0:
-					now.pound = 9.0
-					G.snd.say(q, "ask", 2.0)
-					if now.fast:
-						for k in 3:
-							G.snd.at("place_wood2", q.global_position + Vector3(0, 1.2, 0), 1.0, 0.0, 0.2 * k)
-						G.say("%s: %s" % [now.m.name, cry(now.key)], "bad")
-					else:
-						G.say(Lang.t("%s: капитан, отоприте, дело есть") % now.m.name)
-					now.asked = true
+				_speak(q, true)
 	return true
 
 
@@ -275,7 +247,7 @@ func march(b: Mate, q: Person) -> Array:
 			return [d.normalized(), 4.2 if now.fast else 1.6]
 		_speak(q)
 	q.state = "idle"
-	q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), q.lag(0.12))
+	q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), 0.12)
 	return [d.normalized(), 1.6] if d.length() > 4.5 else [Vector3.ZERO, 0.0]
 
 

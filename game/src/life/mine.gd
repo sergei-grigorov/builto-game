@@ -35,7 +35,7 @@ static func start(s: Squad, id: String, n: int) -> String:
 	var mine := s.mine
 	G.job(func() -> void:
 		var at := vein(w, near, m, SEEK)
-		_found.call_deferred(s, mine, at), true)
+		_found.call_deferred(s, mine, at))
 	return Lang.t("%s: ищем жилу, %s") % [s.word(), Lang.low(ORES[id])]
 
 
@@ -48,7 +48,7 @@ static func dig_for(s: Squad, id: String, n: int) -> void:
 	var mine := s.mine
 	G.job(func() -> void:
 		var at := vein(w, near, m, SEEK)
-		_found.call_deferred(s, mine, at), true)
+		_found.call_deferred(s, mine, at))
 
 
 ## Ближайшая жила: считаем и дорогу по земле, и глубину. Глубже грунтовых вод не лезут.
@@ -253,7 +253,7 @@ static func _pick(s: Squad, q: Person, m: Dictionary) -> Array:
 		m.seek = true
 		G.job(func() -> void:
 			var at := _next_vein(w2, end, want)
-			_extend.call_deferred(s, m, at), true)
+			_extend.call_deferred(s, m, at))
 		return []
 	var got := {"dirt": 0.0, "stone": 0, "ore": 0}
 	return w + [{"go": spot(m, float(m.k) - 0.5)[0], "r": 1.3, "do": "dig", "t": 5.0, "face": best.p, "carry": "", "undo": func() -> void: m.busy = false, "fn": func() -> void:

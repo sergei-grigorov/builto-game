@@ -83,23 +83,6 @@ static func road(from: Vector3, to: Vector3, hull: Vehicle = null) -> Array:
 	return out.slice(1) + [low]
 
 
-## Через борт в воду: к борту, через планширь и вниз. e - с какого борта, after - когда уже плывёт.
-static func dive(q: Person, s: Vehicle, e: float, after := Callable()) -> void:
-	var a := s.global_transform.affine_inverse() * q.global_position
-	var p := s.global_transform * Vector3(e * (s._wide * 0.5 + 1.4), a.y, a.z)
-	var l := G.water.level(p)
-	if l > -900.0:
-		p.y = l - 0.6
-	walk(q, [s.global_transform * Vector3(e * s._wide * 0.5, a.y + 0.4, a.z), p], null, func() -> void:
-		if not is_instance_valid(q):
-			return
-		if not hidden(q.global_position):
-			Fx.splash(q.global_position + Vector3(0, 0.6, 0), 1.2)
-			G.snd.any("splash", 3, q.global_position, -2.0)
-		if after.is_valid():
-			after.call())
-
-
 ## Место номера i рядом с этим: на пирсе в ряд вдоль него, а не за краем в воде.
 static func beside(p: Vector3, i: int) -> Vector3:
 	if i == 0:
@@ -167,8 +150,6 @@ func step(q: Person, dt: float) -> bool:
 		else:
 			_at += d / l * pace * left
 			left = 0.0
-	if _on and base is Vehicle:
-		q.ride(base as Vehicle)
 	q.global_position = t * _at
 	q.velocity = Vector3.ZERO
 	q.collision_layer = 0

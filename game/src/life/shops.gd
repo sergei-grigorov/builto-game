@@ -266,8 +266,8 @@ static func pick_job(v: Dictionary, shop: Dictionary) -> Dictionary:
 		var id := k + metal if k.ends_with("_") else k
 		if not Items.has(id) or on_shelf(shop, id) + Market.have(v, id) >= int(KEEP[shop.k][k]) or id in ["gunpowder", "bullet"] and not Bespoke.smith(v):
 			continue
-		for r: Dictionary in Recipes.of(id):
-			if (r.need as Dictionary).keys().all(func(e: String) -> bool: return int(raw.get(e, 0)) >= int(r.need[e])):
+		for r: Dictionary in Recipes.list:
+			if r.out == id and (r.need as Dictionary).keys().all(func(e: String) -> bool: return int(raw.get(e, 0)) >= int(r.need[e])):
 				return {"need": r.need, "out": id, "n": int(r.n), "how": "forge" if id.begins_with("ingot") or id.contains("_") and metal != "stone" else "build"}
 	# В городе пушки стоят готовые: льют их не чаще раза в двое суток и больше двух не держат.
 	if v.get("city", false) and int(shop.size) > 0 and on_shelf(shop, "cannon") < 2 and G.sky.time - float(shop.get("cast", -9.0)) > 2.0:
@@ -745,7 +745,6 @@ class Vendor extends Brain:
 	var _work := 0.0
 	var _busy := false
 	var _hello := 0.0
-	var _seek := 0.0  # когда снова искать дело
 	var _give := 0.0
 	var _out := false
 	var _late := 0.0
@@ -897,9 +896,7 @@ class Vendor extends Brain:
 				return [Vector3.INF, 0.0]
 		else:
 			_look_at(q, t * (s.front as Vector3), dt)
-			_seek -= dt
-			if not shop.has("job") and _seek <= 0.0:
-				_seek = 1.0  # не из чего - склад за кадр не пополнится
+			if not shop.has("job"):
 				var j := Shops.pick_job(v, shop)
 				if not j.is_empty():
 					Shops._begin(shop, j)

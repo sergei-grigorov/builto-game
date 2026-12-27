@@ -142,7 +142,7 @@ func meet(v: Vehicle, what := "") -> void:
 			var model := Traders.stranger(what, at, v._len)
 			G.job(func() -> void:
 				Traders.parts(model)
-				_show.call_deferred(what, model, at, v), true)
+				_show.call_deferred(what, model, at, v))
 		"wreck":
 			var at := _spot(v, 125.0)
 			if at == Vector3.INF:

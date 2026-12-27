@@ -157,7 +157,7 @@ func sail_on(t: Dictionary, s: Vehicle) -> String:
 		var at := Harbor.dock(G.folk.villages[to], s._len) if to != "" else G.vec(t.home)
 		var need := float(t.need)
 		_legs[t.id] = leg
-		G.job(func() -> void: leg.way = Harbor.fairway(from, at, need), true)
+		G.job(func() -> void: leg.way = Harbor.fairway(from, at, need))
 		return "wait"
 	var leg: Dictionary = _legs[t.id]
 	if leg.way == null:

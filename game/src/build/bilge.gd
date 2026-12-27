@@ -521,9 +521,8 @@ var rush := 0.0
 var _tick := 0.0
 
 
-## Из мира в оси картинки. Место берём то, где судно нарисовано: между шагами физики его ведут плавно, и вырез по шагу отставал бы от борта.
 func inverse(v: Vehicle) -> Transform3D:
-	return (v.get_global_transform_interpolated() * base).affine_inverse()
+	return (v.global_transform * base).affine_inverse()
 
 
 func show(v: Vehicle, dt: float) -> void:
@@ -537,7 +536,6 @@ func show(v: Vehicle, dt: float) -> void:
 			n.visible = false
 		_shut(v)
 		return
-	var spot := v.get_global_transform_interpolated().origin
 	var y := v.global_position.y
 	if _wait < 0.0:
 		_wait = 0.1
@@ -557,8 +555,7 @@ func show(v: Vehicle, dt: float) -> void:
 			if float(r.room) >= 0.05:
 				low = minf(low, y + float(r.get("lift", -1.0)) - sea)
 		_gap = lerpf(_gap, low, 1.0 - exp(-dt * 1.5))
-		# Лужа в лодке, что сидит высоко, тоже бывает вровень с морем, но это не потоп: крышка и вырез остаются.
-		full = _gap > (-0.12 if full else -0.03) and v.water > v._room * (0.45 if full else 0.55)
+		full = _gap > (-0.12 if full else -0.03)
 	else:
 		full = false
 	_shut(v)
@@ -568,7 +565,6 @@ func show(v: Vehicle, dt: float) -> void:
 		n.material_override = G.mat("bilge").duplicate()
 		n.material_override.render_priority = -2  # раньше крышки, а то скрылась бы под ней
 		n.top_level = true
-		n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # место ей ставят каждый кадр
 		Shade.cast(n, false)
 		v.add_child(n)
 		_nodes.append(n)
@@ -582,7 +578,7 @@ func show(v: Vehicle, dt: float) -> void:
 		var r := rooms[i]
 		if (n.mesh as PlaneMesh).size != wide:
 			(n.mesh as PlaneMesh).size = wide
-		n.global_position = spot + Vector3(0, float(r.lift), 0)
+		n.global_position = Vector3(v.global_position.x, y + float(r.lift), v.global_position.z)
 		var m := n.material_override as ShaderMaterial
 		m.set_shader_parameter("hull_inv", [inv, Projection(), Projection()])
 		m.set_shader_parameter("hull_box", [box, box, box])
@@ -607,12 +603,12 @@ func _shut(v: Vehicle) -> void:
 	_lid.visible = on
 
 
-## Нужен ли судну вырез в шейдере: 3 - глаза внутри ниже борта, 2 - в борту дыры, 1 - большое, море видно и в порты, 0 - хватит крышки.
+## Нужен ли судну вырез в шейдере: 2 - глаза внутри ниже борта или в борту дыры, 1 - большое, море видно и в порты, 0 - хватит крышки.
 func _needs(v: Vehicle, eye: Vector3) -> int:
-	var o := v.get_global_transform_interpolated().affine_inverse() * eye
-	if o.y < _brim + 0.15 and absf(o.z) < v._len * 0.5 + 1.0 and absf(o.x) < v._wide * 0.5 + 0.3:
-		return 3
 	if not holes.is_empty() or _cap == null:
+		return 2
+	var o := v.global_transform.affine_inverse() * eye
+	if o.y < _brim + 0.15 and absf(o.z) < v._len * 0.5 + 1.0 and absf(o.x) < v._wide * 0.5 + 0.3:
 		return 2
 	return 1 if v._len > Dinghy.SHORT else 0
 
@@ -638,7 +634,7 @@ static func sync() -> void:
 			lids.append(_plot(v))
 		var k := b._needs(v, eye) if dry and d < 80.0 else 0
 		if k > 0:
-			near.append([k * -1000.0 + d - (4.0 if b.slot else 0.0), v])
+			near.append([(k - 2) * -1000.0 + d - (4.0 if b.slot else 0.0), v])
 		elif b.slot:
 			b.slot = false
 			b._shut(v)  # крышка ложится в тот же кадр, а не на следующем шаге физики: иначе внутри мелькает море
