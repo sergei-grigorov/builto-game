@@ -783,10 +783,10 @@ func _physics_process(dt: float) -> void:
 		velocity.y = clampf((_wet - DRAFT * scale.y) * 5.0, -1.5, 2.2)
 	_rest = 0.2
 	var was := global_position
-	Creature.slide(self, _span)
+	var led := Creature.slide(self, _span)
 	var gone := was.distance_to(global_position) + ran
 	if is_on_floor() and not is_on_wall() and sp > 0.0:
-		_coast = Creature.coast(self, global_position - was, _span, maxf(sp, G.flat(velocity).length()))
+		_coast = Creature.coast(self, global_position - was, _span, INF if led else maxf(sp, G.flat(velocity).length()))
 	_face()
 	if velocity.y < -2.5 and not is_on_floor():
 		var y := G.world.surface(global_position.x, global_position.z, global_position.y + 1.2)
@@ -2008,7 +2008,7 @@ func _follow(dt: float) -> Vector3:
 		if s.do in Toil.HARD:
 			# Ещё шаг-другой, чтобы топор доставал до дерева, а не до воздуха перед ним.
 			var gap := Toil.short(self, s)
-			if gap > 0.0 and float(s.get("near", 0.0)) < 2.2 and not s.get("high", false):  # с лесов за край не шагают
+			if gap > 0.0 and float(s.get("near", 0.0)) < 2.2 and not s.has("track") and not s.get("high", false):  # с лесов за край не шагают
 				s.near = float(s.get("near", 0.0)) + dt
 				var on := ((s.face as Vector3) - global_position) * Vector3(1, 0, 1)
 				# Половицу и печь кладут через низкую стену: за ней уже дом, внутрь стройки не ступают.

@@ -975,21 +975,6 @@ func _by_depot(q: Person) -> Vector3:
 	return depot + Vector3(cos(a), 0, sin(a)) * 1.9
 
 
-## Где мастерить у склада: [где стоять, куда смотреть]. Лицом наружу, на свободном месте, чтобы изделие не легло в штабель.
-func _craft_spot(q: Person) -> Array[Vector3]:
-	var from := float(q.seed_v % 628) / 100.0
-	for r: float in [1.9, 2.8, 3.7]:
-		for i in 8:
-			var d := Vector3(cos(from + i * TAU / 8.0), 0, sin(from + i * TAU / 8.0))
-			var at := depot + d * r
-			var to := depot + d * (r + 1.1)
-			at.y = G.world.top(at.x, at.z)
-			to.y = G.world.top(to.x, to.z)
-			if absf(to.y - at.y) < 0.5 and G.world.water_level(to.x, to.z) < -900.0 and Person.fits(at + Vector3(0, 0.05, 0)) and Person.fits(to + Vector3(0, 0.05, 0)) and Person.fits((at + to) * 0.5 + Vector3(0, 0.05, 0)) and not G.fires.list.any(func(o: Fire) -> bool: return G.flat(o.global_position - to).length() < 1.6):
-				return [at, to]
-	return [_by_depot(q), depot]
-
-
 func _put_step(q: Person, id: String, n: int, carry: String) -> Dictionary:
 	return {"go": _by_depot(q), "r": 1.6, "do": "drop", "t": 0.6, "face": depot, "carry": carry, "fn": func() -> void:
 		if n > 0:
@@ -1861,9 +1846,7 @@ func _craft(q: Person, id: String) -> Array:
 	for r: String in c[0]:
 		if count(r) < int(c[0][r]):
 			return _craft(q, r)
-	var saws: bool = (c[0] as Dictionary).has("log")
-	var by: Array[Vector3] = [_by_depot(q), depot] if saws else _craft_spot(q)
-	return [{"go": by[0], "r": 1.6 if saws else 0.5, "do": "saw" if saws else "build", "t": 5.0, "face": by[1], "bench": not saws, "carry": "", "fn": func() -> void:
+	return [{"go": _by_depot(q), "r": 1.6, "do": "saw" if (c[0] as Dictionary).has("log") else "build", "t": 5.0, "face": depot, "carry": "", "fn": func() -> void:
 		if spend(c[0]):
 			gain(q, id, int(c[1]))
 		if (c[0] as Dictionary).has("log"):
@@ -1962,8 +1945,7 @@ func _storage(q: Person) -> Array:
 		var row := ["crate", "keg", "bale"].find(kind)
 		var at := depot + Vector3(-2.2 - row * 1.1, 0, -1.8 + have * 1.05)
 		at.y = G.world.top(at.x, at.z)
-		var by := _craft_spot(q)
-		return [{"go": by[0], "r": 0.5, "do": "build", "t": 7.0, "face": by[1], "bench": true, "carry": "", "undo": off, "due": need, "fn": Callable()},
+		return [{"go": _by_depot(q), "r": 1.6, "do": "build", "t": 7.0, "face": depot, "carry": "", "undo": off, "due": need, "fn": Callable()},
 			{"go": at + Vector3(0.9, 0, 0), "r": 1.2, "do": "drop", "t": 1.0, "face": at, "carry": "block", "undo": off, "due": need, "fn": func() -> void:
 				_boxing = false
 				var size := Cargo.size(id)
