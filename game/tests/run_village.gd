@@ -87,8 +87,15 @@ func run(t: Node, seed_v: int) -> void:
 	var laid := 0
 	v.work = 3.0
 	G.sky.time = floorf(G.sky.time) + 0.4
+	var walk: GDScript = load("res://tests/run_walk.gd")
+	var book := {}
+	var piles := PackedStringArray()
 	for i in 140:  # до леса и обратно бывает далеко, а в дождь не работают
-		await t.sec(2.0)
+		for k in 8:
+			await t.sec(0.25)
+			walk.tally(book, v, 0.25)
+		if i % 10 == 0 and v.get("crew"):
+			piles.append("%.0f/%d" % [(v.crew as Crew).pile, most - (v.queue as Array).size()])
 		G.sky.rain = 0.0
 		var left := (v.queue as Array).size()
 		most = maxi(most, left)
@@ -99,6 +106,8 @@ func run(t: Node, seed_v: int) -> void:
 			break
 	t.ok(v.done.size() > n0 or v.has("lot") or (v.get("lots", []) as Array).any(func(l: Array) -> bool: return int(l[6]) == 1 and not (l as Array) in lots0), "начали строить: %s" % ("двор на улице" if v.has("lot") else str(v.done[-1])))
 	t.ok(laid > 0, "кладут по детали: %d из %d" % [laid, most])
+	print("    материал/уложено раз в 20 с: ", " ".join(piles))
+	walk.told(book, v)
 	if v.has("site"):
 		var s: Vector3 = v.site
 		await t.put(t.ground(s.x + 9, s.z + 5) + Vector3(0, 0.5, 0))

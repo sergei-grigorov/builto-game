@@ -24,6 +24,7 @@ class Tick:
 	var host: RefCounted
 	var _cpu := 0
 	var _wall := 0
+	var _lone := 0  # без экрана главный поток лепит и за рабочих, см. Mill._step: это не кадр игры
 	var steps := 0  # сколько шагов физики легло в кадр
 	var _first := 0  # когда начался первый из них
 
@@ -38,11 +39,14 @@ class Tick:
 		process_physics_priority = -100000
 		_cpu = BuiltoStructure.cpu_time()
 		_wall = Time.get_ticks_usec()
+		_lone = Mill.lone
 
 	func _process(_dt: float) -> void:
 		var c := BuiltoStructure.cpu_time()
 		var w := Time.get_ticks_usec()
-		host.frame((c - _cpu) / 1000.0, (w - _wall) / 1000.0, steps)
+		var other := Mill.lone - _lone
+		_lone = Mill.lone
+		host.frame((c - _cpu - other) / 1000.0, (w - _wall - other) / 1000.0, steps)
 		host.step_us += c - _first if steps > 0 else 0
 		host.step_n += steps
 		steps = 0
