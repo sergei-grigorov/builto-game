@@ -743,7 +743,7 @@ func _f(pause := 0.0) -> void:
 			var z := (f.affine_inverse() * J.guard.global_position).z
 			var left: bool = z < -1.5 and float(was[0]) >= -1.5
 			was[0] = z
-			return left and not F.people.any(func(q: Variant) -> bool: return is_instance_valid(q) and not q.brain is Jail.Inmate and not q.brain is Jail.Watch and q.state != "sleep" and q.global_position.distance_to(f * Vector3(0, 0, 10.0)) < 14.0), 45.0)  # дольше нельзя: скоро осмотр
+			return left and not F.people.any(func(q: Variant) -> bool: return is_instance_valid(q) and not q.brain is Jail.Inmate and not q.brain is Jail.Watch and q.state != "sleep" and q.global_position.distance_to(f * Vector3(0, 0, 10.0)) < 14.0), clampf(float(J.on.get("look", 0.0)) * Sky3D.DAY - 15.0, 0.0, 45.0))  # дольше нельзя: придёт осмотр и увидит дыру
 		print("    ждал своей минуты %.0f с" % t1)
 	await _put(f * Vector3(0, 0.3, Jail.HALF + 1.1))
 	P.want_crouch = true
