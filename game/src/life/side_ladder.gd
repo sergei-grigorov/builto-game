@@ -75,8 +75,6 @@ func _look(sec: float) -> void:
 	elif _job != "":
 		if _job == "down" and (_calm == 0.0 or not _fit()):
 			_quit()
-		elif _job == "up" and _calm >= 1.0 and _fit() and v.folk != "":
-			_leave()  # пошли было и снова встали: трап оставляют, а не тянут наверх, чтобы тут же спускать
 	elif pieces.is_empty():
 		if _calm >= CALM and _fit() and not v._cols.is_empty() and not Climb.let_down(v):
 			_seek()
@@ -117,7 +115,7 @@ func _feel(sec: float) -> void:
 	# Волна водит судно взад и вперёд на одном месте: это не ход. Считают, куда его уносит в среднем.
 	var step := Vector2.ZERO if _was == Vector3.INF else (G.flat(at) - G.flat(_was)) / sec
 	_was = at
-	_way = _way.lerp(step, 1.0 - exp(-sec / 3.0))
+	_way = _way.lerp(step, 1.0 - exp(-sec / 1.5))
 	var sp := _way.length()
 	# Место у судов в рейсе меняют напрямую, скорости у тела при этом нет: ход виден только по пройденному.
 	_calm = _calm + sec if sp < (STILL if pieces.is_empty() else GOES) else 0.0
@@ -160,14 +158,6 @@ func _quit() -> void:
 	_man = null
 	_work = 0.0
 	_lines.clear()
-
-
-## Бросить подъём на полпути: трап снова висит до воды.
-func _leave() -> void:
-	var roll: Variant = _rolled.get(pieces[0]) if not pieces.is_empty() else null
-	if is_instance_valid(roll):
-		(roll as Node3D).scale.y = 1.0
-	_quit()
 
 
 ## Издали и у только что показавшегося судна трап уже висит: при ком спускали, того здесь не было.

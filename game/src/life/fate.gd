@@ -612,9 +612,9 @@ func _embark(v: Dictionary, from: Dictionary, men: Array) -> bool:
 		return false
 	var q := {"v": v, "a": from, "men": men, "way": null, "s": mine[0] if not mine.is_empty() else null, "at": start}
 	_voyage = q
-	var l: float = (mine[0] as Vehicle)._len if not mine.is_empty() else 7.0
+	var to := Harbor.dock(v, 7.0)
 	var need := (mine[0] as Vehicle).draft() + 0.15 if not mine.is_empty() else float(Harbor.DRAFT.get("sloop", 1.0)) + 0.1
-	G.ask(q, "way", func() -> Array: return Harbor.route(start, v, l, need))
+	G.ask(q, "way", func() -> Array: return Harbor.fairway(start, to, need))
 	return true
 
 
@@ -646,97 +646,17 @@ func _sail() -> void:
 		G.say(Lang.t("В брошенное место %s снарядили судно с новосёлами") % v.name, "ok")
 
 
-var _walks: Dictionary = {}  # рейс у причала -> кто из новосёлов уже сходит: [человек, запись]
-
-
-const ROWED := 170.0  # пока игрок ближе, начатую на глазах ходку довозят на глазах
-
-
-## Судно с новосёлами дошло: сходят на берег и остаются. С рейда их свозит шлюпка, см. Settlers, у причала идут по сходням. Без игрока
-## идёт то же самое, только по часам, ходка за ходкой: подплывёт посреди высадки - застанет тех, кого ещё не свезли. Пока сошли не
-## все, судно не уходит: см. Harbor._sail.
+## Судно с новосёлами дошло: сходят на берег и остаются.
 func _landing() -> void:
 	for t: Dictionary in G.folk.harbor.trips:
-		if not t.has("settlers") or not t.leg in ["stay", "home"]:
-			continue
-		var v: Dictionary = G.folk.villages.get(t.to, {})
-		var s: Vehicle = t.ship if is_instance_valid(t.ship) else null
-		var boat := G.folk.dockside.tenders.filter(func(n: Variant) -> bool: return is_instance_valid(n) and n is Settlers and not (n as Tender).done and is_same((n as Tender).t, t))
-		if v.is_empty():
+		if t.has("settlers") and t.leg in ["stay", "home"]:
+			var men: Array = t.settlers
 			t.erase("settlers")
-			continue
-		var busy: bool = not boat.is_empty() or _walks.has(t.id)
-		var far := s == null or s.global_position.distance_to(G.player.global_position) > (ROWED if busy else Harbor.SHOW)
-		if far or t.leg == "home":
-			_unseen(t, s, v, boat)
-			continue
-		t.erase("ferry")
-		var g := Boarding.gate(v, s)
-		if not g.is_empty() and boat.is_empty():
-			_by_gate(t, s, v, g)
-		elif boat.is_empty() and not _walks.has(t.id) and Freight.working():
-			var o := Settlers.new()
-			o.host = G.folk.dockside
-			o.t = t
-			o.ship = s
-			o.b = v
-			G.folk.add_child(o)
-			o.start()
-			G.folk.dockside.tenders.append(o)
-
-
-## Без игрока: очередная ходка занимает столько же, сколько на глазах. Кого он видел в шлюпке, те уже на берегу.
-func _unseen(t: Dictionary, s: Vehicle, v: Dictionary, boat: Array) -> void:
-	for n: Settlers in boat:
-		if n._step in ["row", "camp"]:
-			Settlers.settle(v, t, n.riders, false)
-		n.riders.map(func(r: Array) -> void: _dismiss(r[0]))
-		n.riders = []
-		n.done = true
-	if _walks.has(t.id):
-		var list: Array = _walks[t.id]
-		_walks.erase(t.id)
-		Settlers.settle(v, t, list, false)
-		list.map(func(r: Array) -> void: _dismiss(r[0]))
-	var left: Array = t.get("settlers", [])
-	if left.is_empty():
-		t.erase("settlers")
-		return
-	if s == null or t.leg == "home":
-		t.erase("settlers")  # судна нет или оно уже ушло: сойти успели все
-		Exodus.join(v, left, "free")
-		return
-	var one := (G.flat(s.global_position).distance_to(G.flat(Harbor.dock(v, s._len))) * 2.0 / Tender.ROW + 75.0) / Sky3D.DAY
-	if not t.has("ferry"):
-		t.ferry = G.sky.time
-	var runs := int(Freight.shift(float(t.ferry), G.sky.time) / one)  # ночью не возят
-	if runs > 0:
-		t.ferry = G.sky.time
-	for i in runs:
-		if not t.has("settlers"):
-			break
-		Settlers.settle(v, t, (t.settlers as Array).slice(0, Settlers.ABOARD).map(func(m: Dictionary) -> Array: return [null, m]), false)
-	if not t.has("settlers") and near(v, 260.0):
-		G.say(Lang.t("%s: новосёлы сошли на берег") % v.name, "ok")
-
-
-static func _dismiss(q: Variant) -> void:
-	if is_instance_valid(q) and (q as Person).brain:
-		(q as Person).brain.done = true
-
-
-## У причала: по одному из трюма на сходни. Сошли все - остались жить.
-func _by_gate(t: Dictionary, s: Vehicle, v: Dictionary, g: Dictionary) -> void:
-	var list: Array = _walks.get_or_add(t.id, [])
-	if list.size() < (t.settlers as Array).size():
-		var b := Settlers.Passenger.new()
-		b.ashore = true
-		var foot := Boarding.beside(g.foot, list.size() % 4)
-		var q := Settlers.person(t.settlers[list.size()], s, foot, b, null)
-		list.append([q, t.settlers[list.size()]])
-	elif not Settlers._climbing(list.map(func(r: Array) -> Variant: return r[0])):
-		_walks.erase(t.id)
-		Settlers.settle(v, t, list)
+			var v: Dictionary = G.folk.villages.get(t.to, {})
+			if not v.is_empty():
+				if near(v, 260.0):
+					G.say(Lang.t("%s: новосёлы сошли на берег") % v.name, "ok")
+				Exodus.join(v, men, "free")
 
 
 # --- заботы поселения

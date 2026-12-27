@@ -340,7 +340,6 @@ func _physics_process(dt: float) -> void:
 
 
 func _exit_tree() -> void:
-	Settlers.aboard.clear()
 	throng.clear()
 	deckhands.clear()
 	shore.clear()
