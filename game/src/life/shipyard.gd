@@ -1376,7 +1376,7 @@ func _join(q: Person) -> Array:
 			"feed":
 				if int(j.logs) + int(j.carry) < int(j.feed):
 					j.carry = int(j.carry) + 1
-					var by := shop.rim(j, shop.side(j, q.seed_v % 4))
+					var by := shop.side(j, q.seed_v % 4)
 					var off := func() -> void: j.carry = int(j.carry) - 1
 					return [{"go": s._by_depot(q), "r": 1.6, "do": "lift", "t": 0.5, "face": s.depot, "carry": "", "undo": off, "fn": Callable()},
 						{"go": by, "r": 1.1, "do": "drop", "t": 0.6, "face": (j.node as Node3D).global_position, "carry": "log", "undo": off, "fn": func() -> void:
@@ -1388,17 +1388,7 @@ func _join(q: Person) -> Array:
 				if int(j.hewers) < most:
 					var i := int(j.hewers)
 					j.hewers = i + 1
-					var by := shop.side(j, i)
-					var off := func() -> void: j.hewers = int(j.hewers) - 1
-					var cut := {"go": by, "r": 0.7, "do": "cut", "t": 40.0, "face": (j.node as Node3D).global_position + ((by - (j.node as Node3D).global_position) * axis().abs()) * 0.9, "carry": "", "wait": 14.0, "undo": off, "each": func() -> bool: return not is_instance_valid(shop) or shop.hew(j, q, Squad.zeal((q.brain as Mate).m) if q.brain is Mate else 1.0), "fn": off}
-					if shop.brim(j) <= 0.0:
-						return [cut]
-					# Стапель широк: через его край переступают туда и обратно.
-					var out := shop.rim(j, by)
-					return [{"go": out, "r": 1.1, "do": "", "t": 0.0, "carry": "", "undo": off, "fn": Callable()},
-						{"go": Vector3.INF, "r": 1.0, "do": "", "t": 0.0, "carry": "", "undo": off, "fn": Callable(), "pace": 0.7, "ride": func(p: Person, dt: float) -> bool: return Joinery.cross(p, dt, by)},
-						cut,
-						{"go": Vector3.INF, "r": 1.0, "do": "", "t": 0.0, "carry": "", "fn": Callable(), "pace": 0.7, "ride": func(p: Person, dt: float) -> bool: return Joinery.cross(p, dt, out)}]
+					return [{"go": shop.side(j, i), "r": 0.7, "do": "cut", "t": 40.0, "face": (j.node as Node3D).global_position + ((shop.side(j, i) - (j.node as Node3D).global_position) * axis().abs()) * 0.9, "carry": "", "wait": 14.0, "undo": func() -> void: j.hewers = int(j.hewers) - 1, "each": func() -> bool: return not is_instance_valid(shop) or shop.hew(j, q, Squad.zeal((q.brain as Mate).m) if q.brain is Mate else 1.0), "fn": func() -> void: j.hewers = int(j.hewers) - 1}]
 	return []
 
 

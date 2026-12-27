@@ -360,7 +360,7 @@ static func lone(item: String, data: Dictionary) -> ArrayMesh:
 	if v.size() < 600:
 		return G.sewn(a)
 	var m := _done(v, n, c, uv)
-	G._note(m, [a])
+	G._note(m, a)
 	return m
 
 
@@ -637,14 +637,14 @@ static func _parted(v: PackedVector3Array, n: PackedVector3Array, c: PackedColor
 		plain.append(simple)
 	im.generate_lods(60.0, -1.0, [])
 	var m := im.get_mesh()
-	G.note(m, "plain", plain)
+	m.set_meta("plain", plain)
 	return m
 
 
 ## Раздать краски частям модели: в рабочем потоке, где её лепят, материалов не трогаем.
 static func _painted(m: ArrayMesh) -> ArrayMesh:
-	var plain: Variant = G.noted(m, "plain")
-	if plain != null:
+	if m != null and m.has_meta("plain"):
+		var plain: Array[bool] = m.get_meta("plain")
 		for i in plain.size():
 			m.surface_set_material(i, G.mat("built" if plain[i] else "house"))
 	return m
@@ -652,7 +652,7 @@ static func _painted(m: ArrayMesh) -> ArrayMesh:
 
 ## Чем красить узел с этой сеткой: null - у частей краски свои.
 static func _coat(m: Mesh) -> Material:
-	return null if G.noted(m, "plain") != null else G.mat("house")
+	return null if m != null and m.has_meta("plain") else G.mat("house")
 
 
 static func _quad(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, t: Transform3D, w: float, h: float, col: Color, kind: float) -> void:
@@ -952,7 +952,7 @@ static func warm(us: int) -> bool:
 			Figures.poses()
 		elif G.has_mesh(q[0]):
 			_prime(G.mesh(q[0]), q[1])
-	return Sight.warm(until)
+	return true
 
 
 static func _dye(paint: Variant, m: Mesh, key: String) -> Color:
@@ -2291,8 +2291,7 @@ func _still(t: Town, m: ArrayMesh, at: Transform3D) -> MultiMeshInstance3D:
 
 ## Камни вокруг цоколя у подробной модели. В саму модель они не входят: там их три ряда, а два нижних почти везде в земле, и половина всех
 ## граней дома рисовалась впустую. Кладём те, что видны, как у настоящего дома (Build.coat).
-## Какие видны, смотрит рабочий поток: это сотня камней по четыре точки земли, и у большого дома кадр вставал на 28 мс. melt - камни проступают.
-func _curb(t: Town, i: int, melt := false) -> void:
+func _curb(t: Town, i: int) -> void:
 	if t.curb.has(i):
 		(t.curb[i] as Node).queue_free()
 		t.curb.erase(i)
@@ -2300,21 +2299,8 @@ func _curb(t: Town, i: int, melt := false) -> void:
 	var key: String = l[4]
 	if Ruins.stage(key) > 0 or key[0] == "s" and not Houses.has(key) or bare(key) or Publics.is_key(key) or not G.has_mesh("p_curb_l"):
 		return
-	var f := xf(l) * SNUG
-	if not G.player.active:
-		_lay_curb(t, i, _visible_stones(key, f), melt)
-		return
-	var one: Node = t.fine.get(i)
-	G.rush(func() -> void:
-		var open := _visible_stones(key, f)
-		(func() -> void:
-			# Пока считали, модель могли сменить или убрать: у новой камни свои.
-			if is_instance_valid(t.node) and is_instance_valid(one) and is_same(t.fine.get(i), one) and not t.curb.has(i):
-				_lay_curb(t, i, open, melt)).call_deferred())
-
-
-static func _visible_stones(key: String, f: Transform3D) -> Array[Transform3D]:
 	var foot := _foot(key)
+	var f := xf(l) * SNUG
 	var open: Array[Transform3D] = []
 	for q: Transform3D in Build.clad("block", Transform3D(Basis.IDENTITY, Vector3(0, -0.85, 0)), Vector3(foot.x, 1.7, foot.y), {})[1]:
 		var x := f * q
@@ -2324,10 +2310,6 @@ static func _visible_stones(key: String, f: Transform3D) -> Array[Transform3D]:
 			low = minf(low, minf(G.world.height(p.x, p.z), G.world.top(p.x, p.z)))  # землю у дома могли и срезать
 		if x.origin.y > low - 0.28:
 			open.append(x)
-	return open
-
-
-func _lay_curb(t: Town, i: int, open: Array[Transform3D], melt: bool) -> void:
 	if open.is_empty():
 		return
 	var n := _still(t, _stones(), open[0])
@@ -2336,8 +2318,6 @@ func _lay_curb(t: Town, i: int, open: Array[Transform3D], melt: bool) -> void:
 		n.multimesh.set_instance_transform(k, open[k])
 	n.material_override = G.mat("built")
 	t.curb[i] = n
-	if melt:
-		Melt.show(n)
 	_steps(t, i, n)
 
 
@@ -2454,8 +2434,10 @@ func _draw(t: Town, me: Vector3) -> void:
 				var late: bool = one == null and t.plain.has(i) and G.player.active
 				one = _still(t, model(l[4])[0], f * (OVER if late else SNUG))
 				t.fine[i] = one
-				_curb(t, i, late)
+				_curb(t, i)
 				if late:
+					if t.curb.has(i):
+						Melt.show(t.curb[i])
 					t.rising[i] = true
 					Melt.show(one, func() -> void:
 						one.multimesh.set_instance_transform(0, f * SNUG)
