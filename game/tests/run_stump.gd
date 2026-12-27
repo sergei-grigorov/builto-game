@@ -1,7 +1,7 @@
 extends RefCounted
 ## Пень, ямка от него и лежачие брёвна. m - у пня один срез: кольца, скос зарубки и кора до кромки, ничего не нависает; p - корчёвка: пень,
 ## трава и земля сменяются в одном кадре, вокруг ямы нет валика от пня, на дне рыхлая земля, края покатые; l - бревно просыпается, когда
-## убрали опору (пень, землю, без игрока - в записи), и не лежит сквозь фундамент; u - палка торчком падает; w - житель машет один раз, а
+## убрали опору (пень, землю, без игрока - в записи), и не лежит сквозь фундамент; u - палка торчком падает; g - чужое трение не стирает, мелочь зря не будит, из породы поднимает; w - житель машет один раз, а
 ## не каждую минуту, и не сквозь стену. Букве s нужна картинка (xvfb).
 
 var T: Node
@@ -19,7 +19,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.set_weather("clear", 90.0)
 	G.sky.time = 3.45
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "mpluw"
+	var only: String = a[3] if a.size() > 3 else "mplugw"
 	o = await Y._flat(t)
 	for c: String in only:
 		await call("_" + c)
@@ -367,6 +367,36 @@ func _w() -> void:
 		was = q._wave
 	Engine.time_scale = 1.0
 	T.ok(waved == 1, "за две с половиной минуты рядом поздоровался %d раз" % waved)
+
+
+func _g() -> void:
+	await T.put(o + Vector3(0, 0.4, 5))
+	# Верёвка снимает с груза трение и будит его каждый шаг: пробуждение её материал не стирает.
+	var b := _log(o + Vector3(0, 0.3, 0), 2.0)
+	var slick := PhysicsMaterial.new()
+	b.physics_material_override = slick
+	b.wake()
+	T.ok(b.physics_material_override == slick, "проснулось, а скольжение от верёвки на месте")
+	b.queue_free()
+	# Мелочь, что лежит с щелью в пару пальцев, не будят: иначе её кучку рисуют поштучно.
+	var small: Array[LooseItem] = []
+	for i in 6:
+		var p := o + Vector3(0.35 * (i % 3) - 2.0, 0, 0.35 * (i / 3))
+		p.y = G.world.surface(p.x, p.z, o.y + 2.0) + 0.1
+		small.append(G.loose.spawn({"id": "flint", "n": 1}, Transform3D(Basis.IDENTITY, p), Vector3.ZERO))
+		small[-1].freeze = true
+	# А провалившееся в породу выходит наверх, даже там, где у земли нет сетки.
+	var d := o + Vector3(2.0, 0, 0)
+	var low := G.loose.spawn({"id": "stick", "n": 1}, Transform3D(Basis.IDENTITY, d - Vector3(0, 22, 0)), Vector3.ZERO)
+	low.freeze = true
+	var solid := G.world.density(low.global_position) > 1.0
+	var woke := 0
+	for i in 900:
+		await T.get_tree().physics_frame
+		woke += int(small.any(func(q: LooseItem) -> bool: return not q.freeze))
+	T.ok(woke == 0, "мелочь не просыпается: шагов %d" % woke)
+	T.ok(not solid or low.global_position.y > G.world.top(d.x, d.z) - 0.5, "провалившееся вышло наверх: %.1f ниже земли, порода %s" % [G.world.top(d.x, d.z) - low.global_position.y, solid])
+	_wipe()
 
 
 ## Снимки: пень с двух сторон, корчёвка по кадрам, готовая яма.

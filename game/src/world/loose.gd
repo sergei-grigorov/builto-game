@@ -113,7 +113,7 @@ func _tend(here: Array[LooseItem]) -> void:
 	for i in mini(here.size(), 24):
 		_turn += 1
 		var b := here[_turn % here.size()]
-		if b.freeze and not b.sure() and b.settled_ground():
+		if b.freeze and not b.sure() and (b.settled_ground() or b.buried()):
 			b.tend()
 			return
 

@@ -303,13 +303,14 @@ func _physics_process(dt: float) -> void:
 			_step_out(dt)
 		return
 	_was = linear_velocity
-	if not G.terrain.loaded(global_position):
-		linear_velocity = Vector3.ZERO
-		return
+	# Сперва поднимаем, потом смотрим, готова ли земля: сплошная порода куска сетки не имеет, и провалившееся застревало бы в ней навсегда.
 	_probe -= dt
 	if _probe < 0.0:
 		_probe = 0.15
 		_rise()
+	if not G.terrain.loaded(global_position):
+		linear_velocity = Vector3.ZERO
+		return
 	var l := G.water.level(global_position)
 	if l > -900.0 and global_position.y < l + _size.y * 0.5 and G.water.covers(global_position):
 		if not _wet:
@@ -335,12 +336,12 @@ func _physics_process(dt: float) -> void:
 	if v < 0.08 or _trunk > 0.0 and _still(dt):
 		_calm += dt
 		if _calm > 1.5:
-			if _fidgets < 6 and _uneasy():
+			if _fidgets < 6 and not towed and _uneasy():
 				_fidgets += 1
 				_calm = 0.0
 				return
 			freeze = true
-			physics_material_override = null
+			_ease(false)
 			_lain = global_position if _tended else Vector3.INF
 			_settle()
 	else:
@@ -374,9 +375,27 @@ func settled_ground() -> bool:
 	return true
 
 
-const FEEL := 0.04  # на столько ниже щупаем опору
+const FEEL := 0.04  # на столько ниже щупаем опору бревна
+const NEAR := 0.15  # а под мелочью щель в ладонь не видна: будить её - значит разбирать кучку, которую рисует Litter
 
 var _aside := Vector3.ZERO  # куда его отпирает стена, к которой оно прижалось
+var _smooth: PhysicsMaterial = null  # своё скольжение у стены. Чужое - верёвка тянет, см. Hawser._slip_on - не трогаем
+
+
+func _ease(on: bool) -> void:
+	if on and physics_material_override == null:
+		_smooth = PhysicsMaterial.new()
+		_smooth.friction = 0.05
+		physics_material_override = _smooth
+	elif not on and _smooth != null:
+		if physics_material_override == _smooth:
+			physics_material_override = null
+		_smooth = null
+
+
+## Провалилось в сплошную породу.
+func buried() -> bool:
+	return G.world.density(global_position) > 1.0
 
 
 ## Держат ли его с обеих сторон от середины. Щупаем самой его формой чуть ниже. Стена сбоку - не опора: бревно, заклиненное концом о
@@ -390,8 +409,10 @@ func held() -> bool:
 	if cs == null or cs.shape == null:
 		return true
 	var u := PhysicsShapeQueryParameters3D.new()
+	var a := along()
+	var l := a.length()
 	u.shape = cs.shape
-	u.transform = cs.global_transform.orthonormalized().translated(Vector3(0, -FEEL, 0))
+	u.transform = cs.global_transform.orthonormalized().translated(Vector3(0, -(FEEL if _trunk > 0.0 else 0.07 if l >= 0.6 else NEAR), 0))
 	u.collision_mask = collision_mask & ~G.LAYER_BODY
 	u.exclude = [get_rid()]
 	var all := get_world_3d().direct_space_state.collide_shape(u, 32)
@@ -399,15 +420,13 @@ func held() -> bool:
 	_aside = Vector3.ZERO
 	for i in range(0, all.size() - 1, 2):
 		var push := all[i + 1] - all[i]
-		if push.length() < 0.001 or absf(push.y) > push.length() * 0.5:
+		if l < 0.6 or push.length() < 0.001 or absf(push.y) > push.length() * 0.5:
 			pts.append(all[i])
 		else:
 			push.y = 0.0
 			_aside += push * signf(push.dot(global_position - all[i]))
 	if pts.is_empty():
 		return G.water.level(global_position) > global_position.y - _size.y
-	var a := along()
-	var l := a.length()
 	if l < 0.6 or absf(a.y) > l * 0.8:
 		return true
 	a /= l
@@ -432,9 +451,7 @@ func _uneasy() -> bool:
 	if not settled_ground() or held():
 		return false
 	# Заклинило: трение о стену пропадает, и бревно сползает на землю.
-	if physics_material_override == null:
-		physics_material_override = PhysicsMaterial.new()
-		physics_material_override.friction = 0.05
+	_ease(true)
 	if _aside.length() > 0.001:
 		linear_velocity += _aside.normalized() * 0.4
 	return true
@@ -458,6 +475,10 @@ func tend() -> void:
 	if not _way.is_empty():
 		return
 	_tended = true
+	if buried():
+		wake()
+		_tended = true
+		return
 	if _trunk > 0.0 and Loose.depth_in(_size, global_transform) > 0.14:
 		var to := Loose.clear_of(st, global_transform, global_position)
 		if not to.is_equal_approx(global_transform):
@@ -664,7 +685,7 @@ func wake() -> void:
 	_calm = 0.0
 	_lay_t = 0.0
 	_fidgets = 0
-	physics_material_override = null
+	_ease(false)
 	_way = []
 	_tended = false
 	_lain = Vector3.INF

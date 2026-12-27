@@ -13,18 +13,28 @@ func _stand(p: Vector3) -> void:
 	G.player.reset_physics_interpolation()
 
 
-## Побег сквозь стену: бревна нет, узник снаружи. Чтобы не ждать починки, жители тут же ставят бревно на место.
+## Побег сквозь стену: в задней стене нет бревна, узник снаружи. Чтобы не ждать починки, жители тут же ставят бревно на место.
 func _break_out(v: Dictionary) -> void:
-	for id: int in (J.on.ids as Array).duplicate():
+	var back := J._frame() * Vector3(0, 0.9, Jail.HALF)
+	var best: Build.Piece = null
+	for id: int in J.on.ids:
 		var q: Build.Piece = G.build.parts.get(id)
-		if q and q.item == "log" and not q.data.has("gate") and q.xf.origin.y > G.vec(J.on.at).y + 0.5:
-			(J.on.ids as Array).erase(id)
-			G.build.remove(id)
-			break
+		if q and q.item == "log" and (best == null or q.xf.origin.distance_to(back) < best.xf.origin.distance_to(back)):
+			best = q
+	G.build.remove(best.id)
 	_stand(G.vec(J.on.post) + Vector3(2, 0.3, 0))
 	await T.sec(0.1)
 	J.ward.survey(v)
 	G.folk.outcry.heal(v, 9.0)
+
+
+## Для снимка игрока выносили из запертой камеры и вернули: стража зовёт к столбу, видит его внутри и запирает снова.
+func _settle() -> void:
+	J.on.out = false
+	J.on.erase("nab")
+	_stand(J._bay())
+	G.player.set_physics_process(true)
+	T.ok(await T.till(func() -> bool: return not J.on.has("go") and not J.on.has("yard") and J.gate.is_empty(), 70.0), "после снимка снова заперт")
 
 
 ## Дойти ногами: стик вперёд, лицом к точке; упёрся - обойти сбоку. Возвращает, дошёл ли.
@@ -234,10 +244,7 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(is_instance_valid(J.guard), "стражник на посту")
 	print("    яма до копки: ", J.hole())
 	await Y._look(t, G.vec(J.on.at) + Vector3(0, 1.2, 0), Vector3(-6, 4.0, -8).rotated(Vector3.UP, float(J.on.yaw)), "ja_hut")
-	J.on.out = false
-	J.on.erase("nab")  # для снимка игрока выносили наружу, и стража успела поднять тревогу
-	_stand(G.vec(J.on.at) + Vector3(0, 0.5, 0))
-	P.set_physics_process(true)
+	await _settle()
 	await t.sec(1.0)
 	t.ok(not J.on.get("day", false) and not J.on.has("go"), "в первый день ещё не работают")
 	# Лёг сразу, как стемнело: к ужину разбудили.
@@ -389,11 +396,8 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(J._cell.filter(func(q: Variant) -> bool: return is_instance_valid(q) and J.inside(q.global_position)).size() == 2, "сидят в той же камере")
 	t.ok(J.need() == one + 10.0, "норма на троих: %.0f против %.0f на одного" % [J.need(), one])
 	await Y._look(t, G.vec(J.on.at) + Vector3(0, 1.2, 0), Vector3(-6, 4.0, -8).rotated(Vector3.UP, float(J.on.yaw)), "ja_men")
-	J.on.out = false
-	J.on.erase("nab")  # и здесь: иначе вместо работы ловили бы того, кого вынес снимок
+	await _settle()
 	J.on.work = 0.0
-	_stand(J._bay())
-	P.set_physics_process(true)
 	G.sky.time = floorf(G.sky.time) + 1.4
 	J.on.last = G.sky.time
 	if not await _called():
@@ -509,7 +513,10 @@ func run(t: Node, seed_v: int) -> void:
 	await t.till(func() -> bool: return F.squad.mates.size() == 1, 25.0)
 	t.ok(F.squad.mates.size() == 1 and F.squad.mates[-1].has("thief"), "сиделец вышел в дверь и пошёл в отряд")
 	await t.put(v.p + Vector3(5, 1.0, 5))
-	await t.sec(20.0)
+	# Идёт он оттуда, где его выкупили: из сруба или с дороги к нему, а то и через всю деревню.
+	await t.till(func() -> bool:
+		var o := F.squad.person(F.squad.mates[-1])
+		return o != null and G.flat(o.global_position).distance_to(G.flat(v.p)) > 41.0, 75.0)
 	var th := F.squad.person(F.squad.mates[-1])
 	t.ok(th != null and G.flat(th.global_position).distance_to(G.flat(v.p)) > 40.0, "ждёт на околице: %.0f м" % (G.flat(th.global_position).distance_to(G.flat(v.p)) if th else 0.0))
 	# Острог у деревни есть, старая кража не забыта: ищут, пока имя не отмыто; отсиженное не вспоминают.

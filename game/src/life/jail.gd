@@ -350,8 +350,12 @@ func _walk(v: Dictionary, dt: float) -> void:
 		_ask -= dt
 		if _ask <= 0.0:
 			_ask = 2.0
-			if not blaze.hot(v) and ward.chore.is_empty() and not _toil(v) and ward.state(true) == "":
-				_back_in(v)  # пока шёл к столбу, хлам уже вынесли: ждать там нечего
+			var toil := _toil(v)
+			if not blaze.hot(v) and ward.chore.is_empty() and (not toil or inside(p.global_position)) and ward.state(true) == "":
+				if toil:
+					_send("out")  # он в камере, а на дворе день: выпустят прямо на работу
+				else:
+					_back_in(v)  # пока шёл к столбу, хлам уже вынесли: ждать там нечего
 				return
 		there = G.flat(p.global_position - to).length() < 1.6
 		goad.point(to if not there else Vector3.INF, dt)
@@ -880,6 +884,7 @@ func tick(dt: float) -> void:
 	if p.dead:
 		_end(false)
 		return
+	_calm = _calm + dt if p.ground_speed() < 0.4 else 0.0  # считают и до погони: могли схватить в тот же миг, как хватились
 	var v: Dictionary = G.folk.villages[on.v]
 	_inmates(dt, d)
 	ward.pack()
@@ -999,7 +1004,6 @@ func nab(why: String) -> void:
 
 func _nabbing(v: Dictionary, d: float, dt: float) -> void:
 	on.nab.t = float(on.nab.t) + dt
-	_calm = _calm + dt if G.player.ground_speed() < 0.4 else 0.0
 	if on.nab.why == "flee" and _back():
 		_home()
 		return
@@ -2544,7 +2548,7 @@ class Watch extends Brain:
 				q.state = "walk"
 				return [Brain.to(q, side + Vector3(0.8, 0, 0.8)).normalized(), 1.8]
 			return [Vector3.ZERO, 0.0]
-		if on.go == "free" and not on.get("open", false) and jail.inside(me):
+		if on.go in ["free", "yard"] and not on.get("open", false) and jail.inside(me):  # велено выйти, а дверь закрыта
 			if Brain.to(q, side).length() < 1.2 or _near > 10.0:
 				_near = 0.0
 				jail._open(true)

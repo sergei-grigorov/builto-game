@@ -1,6 +1,6 @@
 extends RefCounted
 ## Острог по замечаниям с телефона: место без пней, а в стоящем срубе пень и бугры убирают на глазах (p), метка с первого кадра там, куда
-## идти (m), постоял у двери, отошёл и вернулся - не побег, а ушёл далеко - побег (o), вышел, пока дверь закрывают (w), в тесной камере стражник не лезет лицом в лицо (c),
+## идти (m), постоял у двери, отошёл и вернулся - не побег, а ушёл далеко - побег (o), вышел, пока дверь закрывают (w), велели выйти, а дверь закрыта (k), рухнувшее чинят до конца (h), в тесной камере стражник не лезет лицом в лицо (c),
 ## монеты в долге от этого не растут (d). Мир и люди - из run_rogue.
 
 var T: Node
@@ -14,7 +14,7 @@ func run(t: Node, seed_v: int) -> void:
 	T = t
 	R = load("res://tests/run_rogue.gd").new()
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "pmowcd"
+	var only: String = a[3] if a.size() > 3 else "pmowkhcd"
 	if not await R.ready(t, seed_v):
 		return
 	J = R.J
@@ -183,9 +183,9 @@ func _o() -> void:
 	_ok(not J.on.has("nab") and not J.on.out and not J.on.is_empty(), "вернулся сам - тревогу сняли")
 	_ok(P.health > 99.0 and int(v.rep) == rep and float(J.on.left) <= left, "без побоев, срока и худой славы: здоровье %.0f, имя %d, срок %.2f -> %.2f" % [P.health, int(v.rep), left, float(J.on.left)])
 	# Снова ушёл и стоит: взяли, срок вырос, но стоячего не били.
-	await _bolt()
 	P.health = 100.0
 	left = float(J.on.left)
+	await _bolt()
 	var t: float = await R._wait(func() -> bool: return J.on.has("go") and not J.on.has("nab"), 60.0)
 	_ok(t >= 0.0 and int(v.rep) < rep and float(J.on.left) > left, "настоящий побег: поймали за %.0f с, имя %d, срок %.2f -> %.2f" % [t, int(v.rep), left, float(J.on.left)])
 	_ok(P.health > 99.0, "стоял и не бежал - не били: здоровье %.0f" % P.health)
@@ -212,6 +212,50 @@ func _w() -> void:
 	_ok(not J.on.out and not J.on.has("nab") and P.health > 99.0 and J.on.has("go"), "вышел, пока дверь закрывали, - не побег: велено %s" % J.on.get("go", "-"))
 
 
+## Велели выйти к столбу, а он в камере, и дверь уже закрыли. Днём его выпускают на работу, а не держат так вечно.
+func _k() -> void:
+	_ok(await R._jailed(), "сидит")
+	if J.on.is_empty() or J.on.has("go"):
+		return
+	J._send("yard", "arrest")
+	J.on.from = G.sky.day() - 1
+	G.sky.time = floorf(G.sky.time) + 0.5
+	J.on.last = G.sky.time
+	J.on.fed = Jail._meal_no()
+	J.on.erase("due")
+	var t: float = await R._wait(func() -> bool: return J.on.get("go", "") == "out" and J.on.get("open", false), 45.0)
+	_ok(t >= 0.0, "отперли и зовут на работу: %.0f с, велено %s" % [t, J.on.get("go", "-")])
+	await R.W._leave()
+	await T.sec(1.0)
+	_ok(J.on.get("day", false), "вышел и работает")
+
+
+## Выбил бревно под окном, и решётка рухнула. Жители без запаса леса ставят всё заново, и сруб снова цел.
+func _h() -> void:
+	_ok(await R._jailed(), "сидит")
+	if J.on.is_empty() or J.on.has("go"):
+		return
+	var log: Build.Piece = R._piece(J._frame() * Vector3(Jail.HALF, 0.75, 0), 1.2, ["log", "log_clean", "log_birch"])
+	_ok(log != null, "бревно под окном нашли")
+	if log == null:
+		return
+	v.crew.pile = 0.0
+	G.build.remove(log.id)
+	await T.sec(2.0)
+	J.ward.survey(v)
+	var gone := (v.get("holes", []) as Array).size()
+	J.nab("breakout")
+	J.nabbed(J.guard)
+	_ok(J.on.get("go", "") == "yard" and gone > 0, "не хватает деталей: %d, ждать у столба" % gone)
+	await R.W._walk(J.hold_at(), 0.9, 30.0)
+	var t: float = await R._wait(func() -> bool: return Outcry.holes(v, true).is_empty() and J.ward.survey(v, false) == 0.0, 420.0)
+	_ok(t >= 0.0, "жители добыли лес и починили: %.0f с, осталось дыр %d" % [t, Outcry.holes(v, true).size()])
+	await R._until_in(120.0)
+	_ok(not J.on.has("go") and not J.on.has("yard") and J.inside(P.global_position), "завели и заперли")
+	var up := (J.on.ids as Array).filter(func(id: int) -> bool: return G.build.parts.has(id)).size()
+	_ok(up == (J.on.ids as Array).size() and J.ward.survey(v, false) == 0.0, "сруб цел: %d из %d" % [up, (J.on.ids as Array).size()])
+
+
 ## Уйти от столба далеко и подождать, пока хватятся.
 func _bolt() -> void:
 	var f := J._frame()
@@ -222,7 +266,8 @@ func _bolt() -> void:
 	await T.put(J.hold_at() + Vector3(0, 0.3, 0))
 	await T.sec(1.0)
 	await T.stand(T.open(J.hold_at() - f.basis.z * 24.0, 6.0))
-	await R._wait(func() -> bool: return J.on.has("nab"), 60.0)
+	var left := float(J.on.left)
+	await R._wait(func() -> bool: return J.on.has("nab") or float(J.on.left) > left + 0.1, 60.0)  # стражник бывает рядом: ловит сразу
 
 
 # --- в углу

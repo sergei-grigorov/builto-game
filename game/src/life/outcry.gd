@@ -483,6 +483,7 @@ func lay(v: Dictionary, h: Dictionary) -> void:
 		e[3].jail = true
 	var id := G.build.add(e[0], e[1], e[2], e[3], true)
 	if e[3].has("jail"):
+		G.folk.jail.on.ids = (G.folk.jail.on.ids as Array).filter(func(k: int) -> bool: return G.build.parts.has(k))  # выбитого и рухнувшего уже нет
 		(G.folk.jail.on.ids as Array).append(id)
 	G.snd.at("place_wood" if Items.get_def(e[0]).get("part", {}).get("stuff", "wood") == "wood" else "place_stone", (e[1] as Transform3D).origin, -4.0)
 	if (v.holes as Array).is_empty():
