@@ -23,6 +23,7 @@ var _rolled: Dictionary = {}  # трап -> его сетка: раскатыв�
 var v: Vehicle
 var pieces: Array[Build.Piece] = []  # то, по чему лезут: в осях судна, но не среди его деталей
 var _was := Vector3.INF
+var _way := Vector2.ZERO  # куда уносит в среднем, м/с
 var _calm := 0.0
 var _high := -1.0  # борт у середины над водой, в среднем: на волне он то выше, то ниже
 var _side := 0.0  # с какого борта ищем место
@@ -64,20 +65,23 @@ static func of(s: Vehicle) -> SideLadder:
 func _look(sec: float) -> void:
 	_feel(sec)
 	_age += sec
+	var off := Harbor.under_way(v)  # отходят: хоть и ползком, на шестах, а трап за бортом уже ни к чему
 	if not _sound():
 		furl()  # тонет, на стапеле или на колёсах: трапа уже нет
 	elif _side != 0.0:
-		if _calm == 0.0 or not _fit():
+		if _calm == 0.0 or not _fit() or off:
 			_side = 0.0
 			_lines.clear()
 			set_process(false)
 	elif _job != "":
-		if _job == "down" and (_calm == 0.0 or not _fit()):
+		if _job == "down" and (_calm == 0.0 or not _fit() or off):
 			_quit()
+		elif _job == "up" and _calm >= 1.0 and _fit() and v.folk != "" and not off:
+			_leave()  # пошли было и снова встали: трап оставляют, а не тянут наверх, чтобы тут же спускать
 	elif pieces.is_empty():
-		if _calm >= CALM and _fit() and not v._cols.is_empty() and not Climb.let_down(v):
+		if _calm >= CALM and not off and _fit() and not v._cols.is_empty() and not Climb.let_down(v):
 			_seek()
-	elif not _fit() or _calm == 0.0 and not _held():
+	elif not _fit() or (_calm == 0.0 or off) and not _held():
 		_job = "up"  # поднимет матрос; некому - так и висит за бортом
 
 
@@ -111,8 +115,11 @@ func _seek() -> void:
 ## Стоит ли судно и высоко ли борт над водой.
 func _feel(sec: float) -> void:
 	var at := v.global_position
-	var sp := 0.0 if _was == Vector3.INF else G.flat(at).distance_to(G.flat(_was)) / sec
+	# Волна водит судно взад и вперёд на одном месте: это не ход. Считают, куда его уносит в среднем.
+	var step := Vector2.ZERO if _was == Vector3.INF else (G.flat(at) - G.flat(_was)) / sec
 	_was = at
+	_way = _way.lerp(step, 1.0 - exp(-sec / 3.0))
+	var sp := _way.length()
 	# Место у судов в рейсе меняют напрямую, скорости у тела при этом нет: ход виден только по пройденному.
 	_calm = _calm + sec if sp < (STILL if pieces.is_empty() else GOES) else 0.0
 	if _calm < 1.0:
@@ -154,6 +161,14 @@ func _quit() -> void:
 	_man = null
 	_work = 0.0
 	_lines.clear()
+
+
+## Бросить подъём на полпути: трап снова висит до воды.
+func _leave() -> void:
+	var roll: Variant = _rolled.get(pieces[0]) if not pieces.is_empty() else null
+	if is_instance_valid(roll):
+		(roll as Node3D).scale.y = 1.0
+	_quit()
 
 
 ## Издали и у только что показавшегося судна трап уже висит: при ком спускали, того здесь не было.

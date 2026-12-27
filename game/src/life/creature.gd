@@ -261,17 +261,28 @@ func _face() -> void:
 
 
 ## Ход со столкновениями за время dt, а не за один шаг физики.
+## Рядом могла вырасти куча груза или встать стена, и он оказался внутри: движок вытолкнул бы его наружу одним рывком. Наружу он
+## выходит шагом, за несколько шагов физики.
 static func slide(n: CharacterBody3D, dt: float) -> void:
 	var k := maxf(1.0, dt / n.get_physics_process_delta_time())  # при ускоренном времени шаг физики и сам длиннее
+	var was := n.global_position
+	var most := maxf(Vector2(n.velocity.x, n.velocity.z).length(), 2.0) * dt * 1.2 + 0.01
 	n.velocity *= k
 	n.move_and_slide()
 	n.velocity /= k
+	var d := (n.global_position - was) * Vector3(1, 0, 1)
+	if d.length() > most:
+		var to := was + d.normalized() * most
+		n.global_position = Vector3(to.x, n.global_position.y, to.z)
 
 
 ## Ход, которым едут до следующего решения. Вверх и вниз - только по склону под ногами: в самом ходе есть ещё и прижим к полу, и
 ## рывок на кочку, продолжать их нельзя - человека трясло бы.
-static func coast(n: CharacterBody3D, moved: Vector3, dt: float) -> Vector3:
+## most - как быстро он сейчас идёт сам: стена или бревно могли вытолкнуть его за этот шаг куда дальше, и по толчку продолжать ход нельзя.
+static func coast(n: CharacterBody3D, moved: Vector3, dt: float, most: float) -> Vector3:
 	var v := moved / dt
+	if v.x * v.x + v.z * v.z > most * most * 1.44 + 0.04:
+		return Vector3.ZERO
 	var up := n.get_floor_normal()
 	return Vector3(v.x, -(up.x * v.x + up.z * v.z) / up.y if up.y > 0.5 else 0.0, v.z)
 
@@ -566,7 +577,7 @@ func _step(dir: Vector3, sp: float, dt: float) -> void:
 	slide(self, _span)
 	var gone := was.distance_to(global_position) + _ran
 	if is_on_floor() and not is_on_wall() and sp > 0.0:
-		_coast = coast(self, global_position - was, _span)
+		_coast = coast(self, global_position - was, _span, maxf(sp, G.flat(velocity).length()))
 	_face()
 	if is_on_wall() and sp > 0.0 and gone < sp * dt * 0.5 and (is_on_floor() or _afloat):  # задел боком, но идёт - прыгать незачем
 		# Перескочить порог или выбраться на берег, а камень под водой проплыть поверху.

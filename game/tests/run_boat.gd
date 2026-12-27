@@ -171,6 +171,14 @@ func _again(t: Node, Y: RefCounted) -> void:
 	await t.put(t.ground(c.x - 16, c.z - 10) + Vector3(0, 1, 0))
 	await t.sec(6.0)
 	G.sky.time = floorf(G.sky.time) + 0.40
+	if not (v.queue as Array).is_empty():
+		# Деревню застали посреди другого дома: его она сперва и доделает. Здесь смотрят погорельцев - пусть он уже стоит.
+		print("    достраивали %s, осталось %d деталей: доделан" % [v.done[-1], (v.queue as Array).size()])
+		v.flaw = false
+		G.folk._finish(v)
+		(v.crew as Crew).done()
+		await t.sec(1.0)
+	v.want = "field"  # и просьба об огороде не должна встать впереди погорельцев
 	for i in 8:
 		G.folk._ruins(v)
 	print("    ", v.name, " ", v.style, " ", v.done, " расстояние ", v.p.distance_to(G.player.global_position), " люди ", G.folk.people.size(), " живые ", G.folk._live)
