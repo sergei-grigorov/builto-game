@@ -229,13 +229,18 @@ func next(q: Person) -> Array:
 		return []  # в шахте кто-то есть: крышу над ним не ставят, ждут, пока вылезет
 	var want := minf(need(), ROOM)
 	# Куча почти полна - носить больше некуда: кладут все, кто свободен, а не только плотник, кузнец и охотник.
-	if able() and (q.role in ["builder", "smith", "hunter"] or gifts.have(Gifts.kin(queue[0][0])) > 0.0 or pile >= want - TRIP * 0.5):
+	if able() and (q.role in ["builder", "smith", "hunter"] or gifts.have(Gifts.kin(queue[0][0])) > 0.0 or pile >= want - TRIP * 0.5 or _masters() < 1):
 		return lay()
 	if queue.is_empty():
 		want = 9.0 if G.rng.randf() < 0.35 else 0.0  # запас впрок
 	if pile < want:
 		return _fetching(q)
 	return []
+
+
+## Сколько плотников и кузнецов сейчас дома. Ушли все в лес или в поход - кладут, кто остался, а не копят брёвна до полной кучи.
+func _masters() -> int:
+	return G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and is_same((q as Person).village, v) and not (q as Person).guest and (q as Person).brain == null and (q as Person).role in ["builder", "smith"]).size()
 
 
 ## Сперва развалины: пока на участке хлам, новый дом не поставить. Принесённым игроком заняты носильщики: см. Gifts.
