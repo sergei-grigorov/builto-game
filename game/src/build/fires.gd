@@ -11,7 +11,6 @@ const WILD := 26
 const SOAK := 45.0  # столько секунд облитое не займётся снова
 var _wet: Dictionary = {}  # облитые детали -> до каких пор
 var _age := 0.0
-var _soot := 0
 
 
 ## Огни на этом судне.
@@ -77,12 +76,6 @@ func _process(dt: float) -> void:
 	if _tick > 0.0:
 		return
 	_tick = 1.0
-	_soot -= 1
-	var hot: Array[Vector3] = []
-	for id: int in burning:
-		hot.append((burning[id].node as Node3D).global_position)
-	if not hot.is_empty() or not Plume.all.is_empty():
-		Plume.tick(hot, 1.0)
 	for id: int in burning.keys():
 		var q: Dictionary = burning[id]
 		var p: Build.Piece = G.build.parts.get(id)
@@ -95,8 +88,6 @@ func _process(dt: float) -> void:
 				part_gone(id)
 				continue
 		q.t -= 1.0
-		if _soot <= 0 and q.t < q.all * 0.75:
-			Paint.scorch(p)
 		if G.rng.randf() < 0.05:
 			for nb in G.build.structure.neighbors(id):
 				var np: Build.Piece = G.build.parts.get(nb)
@@ -110,8 +101,6 @@ func _process(dt: float) -> void:
 			Fx.dust(p.xf.origin, 0.9, Color("4a4644"))
 
 
-	if _soot <= 0:
-		_soot = 3  # чернеют разом, раз в три секунды: стену каждый раз собирают заново
 	for key: Variant in wild.keys():
 		_wild_step(key)
 
@@ -303,8 +292,7 @@ func ignite_part(p: Build.Piece) -> void:
 		f.scale = Vector3.ONE * 1.3
 	if burning.size() < 4:
 		Glow.make(n, Color(1.0, 0.68, 0.40), 8.0, 2.4)
-	var t := clampf(p.size.x * p.size.y * p.size.z * 160.0, 14.0, 60.0)
-	burning[p.id] = {"t": t, "all": t, "node": n}
+	burning[p.id] = {"t": clampf(p.size.x * p.size.y * p.size.z * 160.0, 14.0, 60.0), "node": n}
 	G.snd.at("ignite", p.xf.origin)
 	if burning.size() == 1:
 		G.say(Lang.t("Горит постройка! Лей воду"), "bad")
@@ -324,9 +312,8 @@ func splash(p: Vector3, r := 1.7, most := 3) -> int:
 		if d < r:
 			near.append([d, id])
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	Plume.soak(p)
 	for e: Array in near.slice(0, most):
-		_quench(e[1])
+		part_gone(e[1])
 	if _wet.size() > 500:
 		for id: int in _wet.keys():
 			if float(_wet[id]) < _age:
@@ -343,19 +330,11 @@ func splash(p: Vector3, r := 1.7, most := 3) -> int:
 	return n
 
 
-## Потушили водой: что успело погореть, остаётся чёрным.
-func _quench(id: int) -> void:
-	if burning.has(id) and float(burning[id].all) - float(burning[id].t) > 3.0:
-		Paint.scorch(G.build.parts.get(id))
-	part_gone(id)
-
-
 func douse(p: Vector3, r: float) -> bool:
 	var any := false
-	Plume.soak(p)
 	for id: int in burning.keys():
 		if (burning[id].node as Node3D).global_position.distance_to(p) < r + 1.0:
-			_quench(id)
+			part_gone(id)
 			any = true
 	for key: Variant in wild.keys():
 		var q: Dictionary = wild[key]

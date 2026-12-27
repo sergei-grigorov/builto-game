@@ -193,6 +193,7 @@ func _enter(t: Node, i: int) -> void:
 				print("      застрял: лезет %s за %s, на полу %s, под ногами %s на %.2f ниже, впереди %s, дверь открыта %s, люди рядом %s, вещи рядом %s" % [P.climbing, P._held.get("p", P._held), P.is_on_floor(), h_.get("collider", "пусто"), o.y - (h_.position as Vector3).y if not h_.is_empty() else -1.0, f_.get("collider", "свободно"), door.data.get("open", false) if door else "нет двери",
 					G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).global_position.distance_to(o) < 1.6).map(func(q: Person) -> String: return "%s %s" % [q.pname, (x.affine_inverse() * q.global_position).snappedf(0.1)]),
 					G.loose.get_children().filter(func(q: Node) -> bool: return q is LooseItem and (q as LooseItem).global_position.distance_to(o) < 1.6).map(func(q: LooseItem) -> String: return str(q.st.id))])
+				_land()
 				for id in G.build.structure.near(P.global_position + Vector3(0, 0.6, 0), 1.0):
 					var q: Build.Piece = G.build.parts.get(id)
 					if q:
@@ -202,6 +203,25 @@ func _enter(t: Node, i: int) -> void:
 		t.ok(stuck == "" and not G.folk.squad.cabins.room_at(P.global_position + Vector3(0, 0.1, 0)).is_empty(), "вошёл в комнату %d %s" % [no, stuck])
 	P.set_physics_process(false)
 	await t.put(x * Vector3(4.0, 1.0, -12.0))
+
+
+## Есть ли под игроком земля, а если нет - чего она ждёт.
+func _land() -> void:
+	var T := G.terrain
+	var o := G.player.global_position
+	var k := T.key_at(o)
+	print("      земля: место %s, кусок %s, встала %s, столб %s, рельеф %.2f, верх %.2f; ждут %d %s, строятся %s (сборок %d), не поставлено %d и %d" % [o.snappedf(0.01), k, T.loaded(o), T._column(Vector2i(k.x, k.z)), G.world.height(o.x, o.z), G.world.top(o.x, o.z), T._want.size(), T._want.get(k, "-"), T._flying, T._running, T._done.size(), T._ripe.size()])
+	print("      куски рядом: ", T._chunks.keys().filter(func(q: Vector3i) -> bool: return absi(q.x - k.x) < 2 and absi(q.z - k.z) < 2), ", тела ", T._chunks.get(k, {}).get("body"), " ", (T._chunks.get(k, {}).get("parts", {}) as Dictionary).size())
+	var need := {}
+	for q: Array in Mill._own:
+		need[q[0]] = int(need.get(q[0], 0)) + 1
+	print("      мельница: дел %d, у главного потока %s, в котле %s; физика игрока %s, отдых '%s', палуба %s, жив %s" % [Mill._left, need, Mill._pot.map(func(q: Array) -> int: return q.size()), G.player.is_physics_processing(), G.player.rest, G.player.deck, G.player.active])
+	if Mill.tally != null:
+		var t: Dictionary = (Mill.tally as Dictionary).duplicate(true)
+		var keys := t.keys()
+		keys.sort_custom(func(a: String, b: String) -> bool: return t[a][1] > t[b][1])
+		for q: String in keys.slice(0, 12):
+			print("        ", q, " раз ", t[q][0], ", мс ", t[q][1] / 1000, ", самое долгое ", t[q][2] / 1000, ", ждали ", t[q][3] / 1000)
 
 
 ## Избушка от старого приказа «дом здесь»: материал из запаса, потом обстановка и ночь.
@@ -402,6 +422,7 @@ func _nights(t: Node, only := "") -> void:
 		no += 1
 		if only.length() > 1 and not only.contains(str(no)):
 			continue
+		Mill.tally = {}
 		o = CabinPlan.tidy(o)
 		s.store = {"log": 9000, "plank": 9000, "stone": 9000, "clay": 9000, "fiber": 9000}
 		var row := _site(c, CabinPlan.make(o))
