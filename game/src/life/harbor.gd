@@ -216,10 +216,7 @@ func _answer() -> void:
 	if ok:
 		ok = set_out(q.a, q.b, q.s, q.way, q.get("deal", {}))
 	if q.has("deal"):
-		G.folk.elder.ties.found(q.deal, ok, not (q.way as Array).is_empty())
-
-
-const QUAY := 24.0  # ближе к причалу глубину не спрашивают
+		G.folk.elder.ties.found(q.deal, ok)
 
 
 ## Путь по воде клетками по 12 м, до полутора километров. Берега обходит, глубину берёт с запасом need. Годится для потока.
@@ -232,15 +229,11 @@ static func fairway(a: Vector3, b: Vector3, need: float) -> Array:
 	# «туда не подойти», смотрят внимательнее. Дело долгое: только в рабочем потоке.
 	if way.is_empty() and OS.get_thread_caller_id() != OS.get_main_thread_id() and G.flat(a).distance_to(G.flat(b)) < 700.0:
 		way = _lane(a, b, need, 7.0)
-		if way.is_empty():
-			# И от того берега к судну: там клетки лягут иначе.
-			way = _lane(b, a, need, 12.0)
-			way.reverse()
 	return way
 
 
 static func _lane(a: Vector3, b: Vector3, need: float, S: float) -> Array:
-	var most := 9000 if S >= 12.0 else 20000  # мелких клеток на ту же воду втрое больше
+	const MOST := 9000
 	var w := G.world
 	var goal := Vector2i(roundi((b.x - a.x) / S), roundi((b.z - a.z) / S))
 	if goal.length() > 130.0:
@@ -253,7 +246,7 @@ static func _lane(a: Vector3, b: Vector3, need: float, S: float) -> Array:
 	var at := int(goal.length())
 	bins[at] = [Vector2i.ZERO]
 	var n := 0
-	while at < bins.size() and n < most:
+	while at < bins.size() and n < MOST:
 		if bins[at] == null or (bins[at] as Array).is_empty():
 			at += 1
 			continue
@@ -279,7 +272,7 @@ static func _lane(a: Vector3, b: Vector3, need: float, S: float) -> Array:
 			var x := a.x + q.x * S
 			var z := a.z + q.y * S
 			var l := w.water_level(x, z)
-			var ends := q.length() * S < QUAY or (q - goal).length() * S < QUAY
+			var ends := q.length() * S < 24.0 or (q - goal).length() * S < 24.0
 			# Последняя клетка бывает на суше: сетка идёт от судна, а место у берега точное, к нему и ведём.
 			if q != goal and (l < -900.0 or not ends and l - w.height(x, z) < need):
 				continue
@@ -451,7 +444,6 @@ func _sail(t: Dictionary, dt: float) -> void:
 				if t.leg == "stay":
 					t.way = t.back
 				t.leg = "out" if t.leg == "load" else "home"
-			t.off = G.arr(s.global_position)
 			t.erase("late")
 			s.berth = Vector3.INF
 		"ashore":
@@ -551,9 +543,7 @@ func _go(t: Dictionary, s: Vehicle, dt: float) -> bool:
 				G.say(Lang.t("Команда столкнула судно с мели, идут дальше"), "ok")
 		return true
 	t.freed = maxf(0.0, float(t.get("freed", 0.0)) - dt)
-	# У причалов мелко с обоих концов, и фарватер это допускает: там не садятся на мель, а подходят и отходят.
-	var berthed: bool = t.has("off") and G.flat(G.vec(t.off) - p).length() < QUAY or G.flat(G.vec(way[-1]) - p).length() < QUAY
-	if float(t.freed) <= 0.0 and way.size() > 1 and not berthed and Seaway.depth(p) < float(t.need) * 0.72:
+	if float(t.freed) <= 0.0 and way.size() > 1 and Seaway.depth(p) < float(t.need) * 0.72:
 		# Срезали через отмель: сидят и ждут, пока столкнут.
 		t.stuck = G.rng.randf_range(0.04, 0.12)
 		var a: Dictionary = G.folk.villages[t.from]
@@ -574,8 +564,6 @@ func _go(t: Dictionary, s: Vehicle, dt: float) -> bool:
 	var d := to.normalized()
 	if not G.terrain.loaded(p) or s.freeze or s.global_position.distance_to(G.player.global_position) > 150.0:
 		# Вдали судно идёт сразу по нескольким отрезкам: пока игрок спит или спешит, проходят часы.
-		s.moored = false  # якорь выбран ещё у причала, а не когда игрок окажется рядом посреди моря
-		s.weigh = {}
 		var left := sp * dt
 		var q := p
 		while not way.is_empty():

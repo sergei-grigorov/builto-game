@@ -2728,18 +2728,18 @@ class Craft:
 # --- запись
 
 
-## Рейс, чьё судно пишут строкой: по чертежу и месту. Чертёж помнит сам рейс, метка "plan" на судне ничего не решает.
+## Рейс, чьё судно пишут строкой: по чертежу и месту.
 static func _by_row(t: Dictionary) -> bool:
 	if not t.get("tramp", false) or str(t.plan) == "" or t.get("wreck", false) or not is_instance_valid(t.ship):
 		return false
 	var s: Vehicle = t.ship
-	return not s.lost and s.has_meta("tramp")
+	return not s.lost and s.has_meta("plan") and s.has_meta("tramp")
 
 
 ## Это судно после загрузки соберут по чертежу, деталями его писать не надо: иначе их станет два. Одних меток мало: рейса может уже
 ## не быть, и тогда судно не записал бы никто.
 func by_plan(s: Vehicle) -> bool:
-	if not s.has_meta("tramp"):
+	if not s.has_meta("plan") or not s.has_meta("tramp"):
 		return false
 	return is_same(_laying.get("v"), s) or G.folk.harbor.trips.any(func(t: Dictionary) -> bool: return is_same(t.get("ship"), s) and _by_row(t))
 
