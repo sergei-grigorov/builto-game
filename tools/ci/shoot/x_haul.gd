@@ -35,7 +35,12 @@ func go(t: Node, _f: Vector3, Y: RefCounted) -> void:
 	for side: float in [1.0, -1.0]:
 		# На каждый разворот своё судно со своей командой.
 		for q: Dictionary in H.trips:
-			H._crew_off(q, true)  # команда уходит вместе с судном, а не остаётся в воде
+			H._crew_off(q, true)
+		# Судно убирают на глазах, и команду вместе с ним: иначе она осталась бы в воде.
+		for q: Variant in G.folk.people.duplicate():
+			if is_instance_valid(q) and (q as Person).global_position.distance_to(sea) < 100.0:
+				G.folk.people.erase(q)
+				(q as Person).queue_free()
 		for n: Node in G.game.vehicles.get_children():
 			if n is Vehicle and (n as Vehicle).global_position.distance_to(sea) < 90.0:
 				(n as Vehicle).lost = true
@@ -81,6 +86,10 @@ func go(t: Node, _f: Vector3, Y: RefCounted) -> void:
 					eye(ship.global_transform * Vector3(side_ * 8.5, 5.0, one.z + 5.0), ship.global_transform * Vector3(0, 2.4, one.z))
 			await t.sec(0.35)
 			var turns: Array = ship.rig.lines.filter(func(q: Build.Piece) -> bool: return q.data.role == "stay" and q.data.has("sail")).map(func(q: Build.Piece) -> float: return snappedf(float(q.data.get("turn", 0.0)), 0.01))
+			var boom: Array = ship.rig.spars.filter(func(q: Build.Piece) -> bool: return q.fix == "boom")
+			if not boom.is_empty() and not men.is_empty():
+				var g := Rig.now(boom[0])
+				print("ГИК над палубой %.2f м, люди от него вбок %s, стоят %s" % [g.origin.y - men[0].y, men.map(func(m: Vector3) -> float: return snappedf((g.affine_inverse() * m).z, 0.01)), men.map(func(m: Vector3) -> Vector3: return m.snappedf(0.1))])
 			print("КАДР x_haul_%d%d: в рейсе %s, на борту %d, у снасти %d, выбрали %.1f м, угол стакселей %s, шкот гика %s, повернули на %.2f рад, крутит %.3f" % [int(side < 0.0), i, tr in H.trips and tr.get("spin", false), H._hands_on(tr), l.count() if l else 0, l._run if l else 0.0, turns, ship.rig.spars.filter(func(q: Build.Piece) -> bool: return q.fix == "boom").map(func(q: Build.Piece) -> float: return snappedf(float(q.data.get("sheet", -1.0)), 0.01)), angle_difference(from, ship.global_rotation.y), ship.angular_velocity.y])
 			await t.shot("x_haul_%d%d" % [int(side < 0.0), i])
 			await t.sec(1.2)
