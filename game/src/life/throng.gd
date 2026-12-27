@@ -82,6 +82,9 @@ var _made := 0  # сколько первых узлов - места на ул�
 var _plan := 0  # по какой застройке размечены улицы, см. _layout
 var _back: Array[Transform3D] = []  # дома этой разметки: обратное место и половина размера с отступом
 var _half: Array[Vector2] = []
+var _mids := PackedVector2Array()  # их середины: далёкие отсекаем по ним
+var _wide := PackedFloat32Array()  # и сколько от середины до угла: ограда и причал длиннее любого дома
+var _at := PackedVector3Array()  # узлы улиц по номерам, без дверей
 var _tight := {}  # отрезки улиц вплотную к стенам: по ним идут посередине
 var _busy := false
 var _look := 0
@@ -135,6 +138,9 @@ func _survey() -> void:
 				_back = net.back
 				_half = net.half
 				_tight = net.tight
+				_at = net.at
+				_mids = net.mids
+				_wide = net.wide
 				_made = count
 				_stale = walkers.duplicate()).call_deferred(), false, Vector3.INF, false)
 
@@ -148,9 +154,10 @@ static func _layout(v: Dictionary) -> int:
 
 
 ## Улицы разметили заново: кому на прежней дороге теперь стоит дом, те ищут другую. Раньше они дохаживали по старой, сквозь стены.
-## По трое за кадр: у каждого впереди с десяток поворотов.
+## Понемногу за кадр: у каждого впереди с десяток поворотов.
 func _reroute() -> void:
-	for n in mini(3, _stale.size()):
+	var until := Time.get_ticks_usec() + 250
+	while not _stale.is_empty() and Time.get_ticks_usec() < until:
 		var w: Walker = _stale.pop_back()
 		if _doors.size() < 4 or w.state != "walk" or w.k >= w.way.size():
 			continue
@@ -175,10 +182,10 @@ func _within(i: int, p: Vector3) -> bool:
 
 ## Стоит ли между этими точками дом.
 func _walled(a: Vector3, b: Vector3) -> bool:
-	var mid := (a + b) * 0.5
+	var mid := Vector2(a.x + b.x, a.z + b.z) * 0.5
+	var far := Vector2(a.x - b.x, a.z - b.z).length() * 0.5
 	for i in _back.size():
-		var o := _back[i] * mid
-		if absf(o.x) + absf(o.z) < 30.0 and _cuts(_back[i] * a, _back[i] * b, _half[i] - Vector2(0.45, 0.45) if _half[i].x > 0.0 else _half[i]):
+		if mid.distance_to(_mids[i]) < far + _wide[i] and _cuts(_back[i] * a, _back[i] * b, _half[i] - Vector2(0.45, 0.45) if _half[i].x > 0.0 else _half[i]):
 			return true
 	return false
 
@@ -190,9 +197,9 @@ func _node(p: Vector3) -> int:
 		return by  # стоит на самой улице или в дверях
 	var best := -1
 	var bd := 24.0 * 24.0
-	for id in _star.get_point_ids():
-		var d := _star.get_point_position(id).distance_squared_to(p)
-		if d < bd and not _star.get_point_connections(id).is_empty() and not _walled(p, _star.get_point_position(id)):
+	for id in _at.size():
+		var d := _at[id].distance_squared_to(p)
+		if d < bd and not _star.get_point_connections(id).is_empty() and not _walled(p, _at[id]):
 			bd = d
 			best = id
 	return best if best >= 0 else by
@@ -278,6 +285,12 @@ static func chart(job: Dictionary) -> Dictionary:
 						if absf((at[i].x + at[j].x) * 0.5 - float(lots[k][0])) + absf((at[i].z + at[j].z) * 0.5 - float(lots[k][2])) < 28.0 and _cuts(back[k] * at[i], back[k] * at[j], half[k] + Vector2(0.75, 0.75)):
 							tight[Vector2i(i, j)] = true
 							break
+	var streets := at.duplicate()
+	var mids := PackedVector2Array()
+	var wide := PackedFloat32Array()
+	for i in lots.size():
+		mids.append(Vector2(lots[i][0], lots[i][2]))
+		wide.append(half[i].length())
 	# Двери: только там, где к ним не надо карабкаться на высокий цоколь.
 	for i in lots.size():
 		var l: Array = lots[i]
@@ -304,7 +317,7 @@ static func chart(job: Dictionary) -> Dictionary:
 		if part.size() > best.size():
 			best = part
 	var ours := func(i: int) -> bool: return best.has(i)
-	return {"star": star, "doors": PackedInt32Array(Array(doors).filter(ours)), "posts": PackedInt32Array(Array(posts).filter(ours)), "back": back, "half": half, "tight": tight}
+	return {"star": star, "doors": PackedInt32Array(Array(doors).filter(ours)), "posts": PackedInt32Array(Array(posts).filter(ours)), "back": back, "half": half, "tight": tight, "at": streets, "mids": mids, "wide": wide}
 
 
 ## Проходит ли отрезок через прямоугольник дома (в осях дома).
@@ -414,6 +427,9 @@ func clear() -> void:
 	_half.clear()
 	_stale.clear()
 	_tight.clear()
+	_at.clear()
+	_mids.clear()
+	_wide.clear()
 
 
 ## Дважды в секунду: выпустить недостающих, лишних отправить по домам.
