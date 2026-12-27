@@ -78,8 +78,9 @@ static func cook(q: Dictionary) -> Model:
 			m = build(o_)
 		var t1 := Time.get_ticks_msec()
 		var pics := coat(m, o_.paint)
-		spent = [t1 - t0, Time.get_ticks_msec() - t1]
+		var t2 := Time.get_ticks_msec()
 		(func() -> void:
+			spent = [t1 - t0, t2 - t1]
 			_cooking = ""
 			m.hull = pics[0]
 			m.sails = pics[1]
@@ -87,7 +88,7 @@ static func cook(q: Dictionary) -> Model:
 			if not _made.has(key):
 				while _made.size() >= KEEP:
 					_made.erase(_made.keys()[0])
-				_made[key] = m).call_deferred(), true)
+				_made[key] = m).call_deferred(), true, Vector3.INF, true)
 	return had
 
 
@@ -295,7 +296,7 @@ static func _soup_of(p: Build.Piece) -> Array:
 		uv.append_array(up.uv)
 	elif def.has("part") and p.size.x * p.size.y * p.size.z > 1e-6:
 		var mesh := Build.far_mesh(p.item, def.part.mesh)
-		if G.has_mesh(mesh) and Quarter._arrays.has(G.mesh(mesh)):
+		if G.has_mesh(mesh) and G.peek(Quarter._arrays, G.mesh(mesh)) != null:
 			var real: bool = def.part.get("real", false)
 			Quarter._add(v, n, c, uv, G.mesh(mesh), p.xf * Transform3D(Basis.IDENTITY if real else Basis.from_scale(p.size), Vector3(0, -p.size.y * 0.5, 0) if real else Vector3.ZERO), p.xf.basis, Color.WHITE)
 	return [v, n, c, uv]

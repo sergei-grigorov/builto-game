@@ -213,7 +213,7 @@ func _hire(s: Squad, n: int, at: Vector3) -> void:
 	for i in n:
 		var b := Mate.new()
 		b.s = s
-		var q := Brain.spawn(v, 40 + i, ["builder", "hunter", "farmer"][i % 3], at + Vector3(cos(i * 1.7), 0, sin(i * 1.7)) * 2.5, b)
+		var q := Brain.spawn(v, 40 + i, ["builder", "hunter", "farmer"][i % 3], at + Vector3(cos(i * 1.7), 0, sin(i * 1.7)) * 2.5, b, true)
 		var m := {"village": v.id, "index": q.index, "name": q.pname, "trade": "mine", "role": "", "job": "stone", "work": q.role, "fed": G.sky.time + 5.0, "use": G.sky.time, "tired": 0.0, "at": G.arr(q.global_position), "since": G.sky.time, "near": G.sky.time}
 		b.m = m
 		s.mates.append(m)

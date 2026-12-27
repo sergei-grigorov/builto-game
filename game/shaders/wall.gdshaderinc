@@ -15,7 +15,7 @@
 
 /// Тень на постройке. Дальше сорока метров теней нет вовсе, и карту не читаем. У каждой доски и бревна свой кусок рисунка.
 #define SUNNY \
-	if (kind >= 12.0 && kind < 25.5) spot += fract(dot(base, vec3(0.37, 0.71, 0.53))) * (kind >= 17.0 ? vec3(abs(NORMAL.x) > 0.8 ? 0.0 : 3.1, 0.0, 0.0) : vec3(3.1, 1.7, 2.3)); \
+	if (kind >= 12.0 && kind < 25.5) spot += fract(dot(base, vec3(0.37, 0.71, 0.53))) * (kind >= 17.0 ? vec3((kind == 17.0 || kind == 20.0) && abs(NORMAL.x) > 0.8 ? 0.0 : 3.1, 0.0, 0.0) : vec3(3.1, 1.7, 2.3)); \
 	sun.yz = vec2(dot(vec4(world, 1.0), shade_x), dot(vec4(world, 1.0), shade_y)); \
 	if (distance(world.xz, wide.xz) < 40.0) sun.x = sun_at(shade_map, sun.yz, world.y, 0.7);
 

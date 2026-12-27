@@ -50,26 +50,29 @@ static func birth(v: Dictionary) -> int:
 	return int(v.rank)
 
 
-## Как были рассеяны поселения: на округу в километр - один город, и только у глубокой воды, на полкилометра - одно село с рынком,
+## Как были рассеяны поселения: на округу в километр - один город, и только у глубокой воды, на ту же округу - не больше одного села с рынком,
 ## а вокруг деревни и хутора, их больше всего.
 static func _lot(v: Dictionary) -> int:
 	var id: String = v.id
-	var small := 0 if _roll(v, "rank") < 0.54 else 1
+	if id.ends_with("h"):
+		return 0
+	var small := 0 if _roll(v, "rank") < 0.62 else 1
 	if not id.contains(",") or id.ends_with("r"):
 		return small
 	var c := Vector2i(int(id.get_slice(",", 0)), int(id.get_slice(",", 1)))
 	var big := Vector2i(floori(c.x / 3.0), floori(c.y / 3.0))
-	var one := absi(hash([G.seed_value, "city", big.x, big.y])) % 9
-	if c - big * 3 == Vector2i(one % 3, one / 3):
+	# Город - только в четырёх клетках из девяти, с одного края: тогда от города до города не меньше пятисот метров.
+	var one := absi(hash([G.seed_value, "city", big.x, big.y])) % 4
+	if c - big * 3 == Vector2i(one % 2, one / 2):
 		return 3 if G.folk._shore(v) and Harbor.water(v, 14.0) > 1.8 else 2
-	var part := Vector2i(floori(c.x / 2.0), floori(c.y / 2.0))
-	var two := absi(hash([G.seed_value, "town", part.x, part.y])) % 4
-	return 2 if c - part * 2 == Vector2i(two % 2, two / 2) and _roll(v, "rank") < 0.7 else small
+	var two := absi(hash([G.seed_value, "town", big.x, big.y])) % 9
+	return 2 if c - big * 3 == Vector2i(two % 3, two / 3) else small
 
 
-## Ступень с учётом игрока: друг поднимает её на одну, для родной деревни - на две. Поднятое не отнимают.
+## Ступень с учётом игрока. Друг поднимает хутор до деревни, а село из деревни и город из села выходят только у того, кто там свой.
+## Поднятое не отнимают.
 static func rank(v: Dictionary) -> int:
-	var up := 2 if int(v.rep) >= 80 else 1 if int(v.rep) > 12 else 0
+	var up := (2 if birth(v) == 0 else 1) if int(v.rep) >= 80 else 1 if int(v.rep) > 12 and birth(v) == 0 else 0
 	var was := int(v.get("lift", 0))
 	if up > was:
 		v.lift = up
@@ -274,8 +277,7 @@ static func desert(v: Dictionary, t: float) -> void:
 static func hush(v: Dictionary) -> void:
 	for q: Variant in G.folk.people.duplicate():
 		if is_instance_valid(q) and (q as Person).village == v and (q as Person).brain == null:
-			G.folk.people.erase(q)
-			(q as Person).queue_free()
+			(q as Person).depart()
 	for f in G.fires.list:
 		if f.global_position.distance_to(v.fire) < 40.0 and f.kind != "campfire":
 			f.fuel = 0.0
@@ -560,8 +562,10 @@ static func _patch(v: Dictionary) -> bool:
 
 ## Новосёлы идут на глазах: пешком или, если место у воды, на судне соседей.
 func come(v: Dictionary) -> void:
-	v.called = G.sky.time
 	var from := donor(v)
+	if _abed(from):
+		return
+	v.called = G.sky.time
 	if from.is_empty():
 		return
 	# Уходят настоящие соседи: у них станет на столько же меньше.
@@ -608,9 +612,9 @@ func _embark(v: Dictionary, from: Dictionary, men: Array) -> bool:
 		return false
 	var q := {"v": v, "a": from, "men": men, "way": null, "s": mine[0] if not mine.is_empty() else null, "at": start}
 	_voyage = q
-	var to := Harbor.dock(v, 7.0)
+	var l: float = (mine[0] as Vehicle)._len if not mine.is_empty() else 7.0
 	var need := (mine[0] as Vehicle).draft() + 0.15 if not mine.is_empty() else float(Harbor.DRAFT.get("sloop", 1.0)) + 0.1
-	G.job(func() -> void: q.way = Harbor.fairway(start, to, need))
+	G.ask(q, "way", func() -> Array: return Harbor.route(start, v, l, need))
 	return true
 
 
@@ -642,17 +646,97 @@ func _sail() -> void:
 		G.say(Lang.t("В брошенное место %s снарядили судно с новосёлами") % v.name, "ok")
 
 
-## Судно с новосёлами дошло: сходят на берег и остаются.
+var _walks: Dictionary = {}  # рейс у причала -> кто из новосёлов уже сходит: [человек, запись]
+
+
+const ROWED := 170.0  # пока игрок ближе, начатую на глазах ходку довозят на глазах
+
+
+## Судно с новосёлами дошло: сходят на берег и остаются. С рейда их свозит шлюпка, см. Settlers, у причала идут по сходням. Без игрока
+## идёт то же самое, только по часам, ходка за ходкой: подплывёт посреди высадки - застанет тех, кого ещё не свезли. Пока сошли не
+## все, судно не уходит: см. Harbor._sail.
 func _landing() -> void:
 	for t: Dictionary in G.folk.harbor.trips:
-		if t.has("settlers") and t.leg in ["stay", "home"]:
-			var men: Array = t.settlers
+		if not t.has("settlers") or not t.leg in ["stay", "home"]:
+			continue
+		var v: Dictionary = G.folk.villages.get(t.to, {})
+		var s: Vehicle = t.ship if is_instance_valid(t.ship) else null
+		var boat := G.folk.dockside.tenders.filter(func(n: Variant) -> bool: return is_instance_valid(n) and n is Settlers and not (n as Tender).done and is_same((n as Tender).t, t))
+		if v.is_empty():
 			t.erase("settlers")
-			var v: Dictionary = G.folk.villages.get(t.to, {})
-			if not v.is_empty():
-				if near(v, 260.0):
-					G.say(Lang.t("%s: новосёлы сошли на берег") % v.name, "ok")
-				Exodus.join(v, men, "free")
+			continue
+		var busy: bool = not boat.is_empty() or _walks.has(t.id)
+		var far := s == null or s.global_position.distance_to(G.player.global_position) > (ROWED if busy else Harbor.SHOW)
+		if far or t.leg == "home":
+			_unseen(t, s, v, boat)
+			continue
+		t.erase("ferry")
+		var g := Boarding.gate(v, s)
+		if not g.is_empty() and boat.is_empty():
+			_by_gate(t, s, v, g)
+		elif boat.is_empty() and not _walks.has(t.id) and Freight.working():
+			var o := Settlers.new()
+			o.host = G.folk.dockside
+			o.t = t
+			o.ship = s
+			o.b = v
+			G.folk.add_child(o)
+			o.start()
+			G.folk.dockside.tenders.append(o)
+
+
+## Без игрока: очередная ходка занимает столько же, сколько на глазах. Кого он видел в шлюпке, те уже на берегу.
+func _unseen(t: Dictionary, s: Vehicle, v: Dictionary, boat: Array) -> void:
+	for n: Settlers in boat:
+		if n._step in ["row", "camp"]:
+			Settlers.settle(v, t, n.riders, false)
+		n.riders.map(func(r: Array) -> void: _dismiss(r[0]))
+		n.riders = []
+		n.done = true
+	if _walks.has(t.id):
+		var list: Array = _walks[t.id]
+		_walks.erase(t.id)
+		Settlers.settle(v, t, list, false)
+		list.map(func(r: Array) -> void: _dismiss(r[0]))
+	var left: Array = t.get("settlers", [])
+	if left.is_empty():
+		t.erase("settlers")
+		return
+	if s == null or t.leg == "home":
+		t.erase("settlers")  # судна нет или оно уже ушло: сойти успели все
+		Exodus.join(v, left, "free")
+		return
+	var one := (G.flat(s.global_position).distance_to(G.flat(Harbor.dock(v, s._len))) * 2.0 / Tender.ROW + 75.0) / Sky3D.DAY
+	if not t.has("ferry"):
+		t.ferry = G.sky.time
+	var runs := int(Freight.shift(float(t.ferry), G.sky.time) / one)  # ночью не возят
+	if runs > 0:
+		t.ferry = G.sky.time
+	for i in runs:
+		if not t.has("settlers"):
+			break
+		Settlers.settle(v, t, (t.settlers as Array).slice(0, Settlers.ABOARD).map(func(m: Dictionary) -> Array: return [null, m]), false)
+	if not t.has("settlers") and near(v, 260.0):
+		G.say(Lang.t("%s: новосёлы сошли на берег") % v.name, "ok")
+
+
+static func _dismiss(q: Variant) -> void:
+	if is_instance_valid(q) and (q as Person).brain:
+		(q as Person).brain.done = true
+
+
+## У причала: по одному из трюма на сходни. Сошли все - остались жить.
+func _by_gate(t: Dictionary, s: Vehicle, v: Dictionary, g: Dictionary) -> void:
+	var list: Array = _walks.get_or_add(t.id, [])
+	if list.size() < (t.settlers as Array).size():
+		var b := Settlers.Passenger.new()
+		b.ashore = true
+		var foot := Boarding.beside(g.foot, list.size() % 4)
+		var q := Settlers.person(t.settlers[list.size()], s, foot, b, null)
+		list.append([q, t.settlers[list.size()]])
+	elif not Settlers._climbing(list.map(func(r: Array) -> Variant: return r[0])):
+		_walks.erase(t.id)
+		Settlers.settle(v, t, list)
 
 
 # --- заботы поселения
@@ -665,7 +749,6 @@ static func trouble(v: Dictionary) -> void:
 	if holds(v) or v.get("wild", false) or int(v.pop) < 1:
 		return
 	v.starve = maxf(0.0, float(v.get("starve", 0.0)) + (day if Larder.hungry(v) else -day * 0.5))
-	v.poor = float(v.get("poor", 0.0)) + day if Larder.lean(v) else 0.0
 	if v.has("traffic"):
 		v.traffic = maxf(0.0, float(v.traffic) - day * 0.5)
 	if v.has("razed") and float(v.razed) != float(v.get("razed_was", -1.0)):
@@ -683,17 +766,29 @@ static func trouble(v: Dictionary) -> void:
 				v.beaten = 0
 				wane(v, "war")
 				return
-	if float(v.starve) > 3.0 or float(v.poor) > 7.0:
+	plough(v)
+	if float(v.starve) > 3.0:
 		v.starve = 0.0
-		v.poor = -20.0
 		if G.rng.randf() < 0.5:
 			wane(v, "hunger")
 
 
-## Не справляются с потоком: людей больше, чем мест, судов больше, чем причалов. Тогда нужное строят вне очереди и даже
+## Едоков больше, чем еды: прежде домов распахивают ещё один огород. И там, где игрока нет, тоже.
+static func plough(v: Dictionary, now := false) -> bool:
+	if holds(v) or v.get("want") is String or int(v.get("over", 0)) >= 6 or v.get("new", false) or (v.done as Array).size() < 7:
+		return false
+	if not now and float(v.get("starve", 0.0)) <= 0.8 or not fits(v, "field"):
+		return false
+	v.want = "field"
+	return true
+
+
+## Не справляются с потоком: людей больше, чем мест или еды, судов больше, чем причалов. Тогда нужное строят вне очереди и даже
 ## сверх потолка.
 static func press(v: Dictionary) -> void:
 	if holds(v) or v.get("want") is String or int(v.get("over", 0)) >= 6 or v.get("new", false) or (v.done as Array).size() < 7:
+		return
+	if plough(v):
 		return
 	var want := ""
 	if int(v.pop) >= F_homes(v) * 3 or (v.get("kids", []) as Array).size() + int(v.pop) > F_homes(v) * 3:
@@ -731,6 +826,8 @@ static func fits(v: Dictionary, k: String) -> bool:
 			return G.folk._shore(v) and done.has("pier") and not done.has("wharf") and not done.has("port")
 		"store":
 			return done.count("store") < 3
+		"field":
+			return done.count("field") < 1 + int(v.pop) / 8
 	return false
 
 
@@ -743,20 +840,25 @@ static func grant(v: Dictionary) -> String:
 	return k
 
 
+## Деревня на виду у игрока спит: в дорогу собираются утром, а не поднимаются с постели среди ночи.
+static func _abed(v: Dictionary) -> bool:
+	return not v.is_empty() and G.folk._live.has(v.id) and (G.sky.hour() > 17.0 or G.sky.hour() < 6.0)
+
+
 ## Из тесного города молодёжь уходит ставить свой хутор.
 func _swarm(v: Dictionary) -> void:
-	if G.sky.time < _hive or int(v.pop) < 14 or int(v.pop) < Folk.crowd(v) * 0.7 or holds(v) or G.folk.born.size() > 9 or v.get("wild", false):
+	if G.sky.time < _hive or int(v.pop) < 14 or int(v.pop) < Folk.crowd(v) * 0.7 or holds(v) or G.folk.born.size() > 9 or v.get("wild", false) or _abed(v):
 		return
-	_hive = G.sky.time + G.rng.randf_range(5.0, 11.0)
-	# Молодые: пара с другом или подругой.
+	# Молодые: пара с другом или подругой. Из тех, кто дома: лесорубов с полдороги уводило в эту ватагу, и артель шла прочь от леса.
 	var men := []
 	for w: bool in [false, true, G.rng.randf() < 0.5]:
 		for r: Dictionary in Kin.of(v):
-			if bool(r.w) == w and Kin.age(r) < 40.0 and int(r.i) != Elder.chief(v):
+			if bool(r.w) == w and Kin.age(r) < 40.0 and int(r.i) != Elder.chief(v) and Kin.idle(v, int(r.i)):
 				men.append(Kin.take(v, int(r.i)))
 				break
 	if men.is_empty():
-		return
+		return  # все при деле: соберутся в другой раз
+	_hive = G.sky.time + G.rng.randf_range(5.0, 11.0)
 	var b := G.folk.exodus.depart(men, v.fire + Vector3(4, 0, 4), "free")
 	b.t = 0.0
 	b.to = ""

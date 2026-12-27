@@ -312,7 +312,7 @@ func _look(eye: Vector3, lv: Array) -> void:
 	for m: String in ship._mm:
 		if m.contains("#"):
 			var n: MultiMeshInstance3D = ship._mm[m]
-			var at := n.get_aabb().get_center()
+			var at := (ship.boxes[m] as AABB).get_center()
 			n.visible = at.y > float(Berth.quarters(ship).get("above", 0.0)) or _seen(lv, bits, at)  # каюты видны и в окна
 	for p in ship.parts:
 		if p.node and (p.fix == "sling" or p.fix == "lashed"):
@@ -364,9 +364,10 @@ func _fresh(lv: Array) -> void:
 		return
 	_sign = now
 	_busy = true
-	var list := ship.parts.duplicate()
+	# Обставляет рабочий поток: детали, чьи данные он читает, - своими копиями, на судне они живут дальше.
+	var list := ship.parts.map(func(p: Build.Piece) -> Build.Piece: return Draft._copy(p, Transform3D.IDENTITY) if p.item == "table" or p.data.get("form", "") == "galley" else p)
 	var hull := Hull.new(s, keel.xf)
-	var home: Dictionary = keel.data.get("home", {})
+	var home: Dictionary = (keel.data.get("home", {}) as Dictionary).duplicate(true)
 	var q := Berth.quarters(ship)
 	var live := list.any(func(p: Build.Piece) -> bool: return p.data.has("berth"))
 	var tiers: Array = []
@@ -376,14 +377,15 @@ func _fresh(lv: Array) -> void:
 			how = "mess" if is_same(lv[i], q) else "hold" if i == 0 else "guns" if int(lv[i].guns) > 0 else "orlop" if i == 1 and lv.find(q) > 1 else ""
 		tiers.append({"l": lv[i], "s": Shaped.Soup.new(), "box": [], "busy": blocks(list, lv[i]), "how": how, "roof": lv.slice(i + 1).map(func(l: Dictionary) -> Dictionary: return l.wide)})
 	var goods := _goods(load, Hold.racks(ship) if not load.is_empty() else [], tiers[0].box)
-	var me := self
+	var me := get_instance_id()  # делу - номер, а не узел: см. G.rush
 	G.job(func() -> void:
 		for t: Dictionary in tiers:
 			AbodeKit.fill(t, hull, list, home)
 		var got := tiers.map(func(t: Dictionary) -> Array: return [Shaped.to_mesh(t.s), t.box, t.get("beds", [])])
 		(func() -> void:
-			if is_instance_valid(me):
-				me._done(got, goods)).call_deferred())
+			var o := instance_from_id(me) as Abode
+			if o != null:
+				o._done(got, goods)).call_deferred(), false, ship.global_position)
 
 
 func _done(got: Array, goods: Dictionary) -> void:
@@ -414,7 +416,7 @@ func _done(got: Array, goods: Dictionary) -> void:
 			c.position = b[0]
 			_body.add_child(c)
 	for k: String in goods:
-		var m := MultiMeshInstance3D.new()
+		var m := G.many()
 		m.multimesh = MultiMesh.new()
 		m.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		m.multimesh.mesh = Beach.mesh(k)

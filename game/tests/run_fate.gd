@@ -29,8 +29,10 @@ func run(t: Node, seed_v: int) -> void:
 			old += int(d < 0.0)
 			fall += int(d > 0.0 and d < 1e8)
 		print("    мест %d: хуторов %d, деревень %d, городов %d, портовых %d; у глубокой воды %s; брошено до игрока %d, опустеют потом %d" % [all.size(), n[0], n[1], n[2], n[3], deep, old, fall])
-		t.ok(n[0] > all.size() * 0.12 and n[1] > all.size() * 0.28 and n[2] > all.size() * 0.16 and n[3] > all.size() * 0.05, "все ступени встречаются")
-		t.ok(old > 2 and old < all.size() * 0.14 and fall > all.size() * 0.08 and fall < all.size() * 0.35, "пустеет меньшая часть")
+		t.ok(n[0] > n[1] and n[1] > n[2] and n[2] > 0 and n[3] > 0 and n[0] + n[1] > (n[2] + n[3]) * 5, "хутора чаще деревень, деревни чаще сёл, городов меньше всего")
+		# Хутора до игрока не бросают, см. Fate.doom: доля заброшенных - от деревень и сёл.
+		var big: int = all.size() - n[0]
+		t.ok(old > 0 and old < big * 0.3 and fall > all.size() * 0.08 and fall < all.size() * 0.35, "пустеет меньшая часть")
 		var h: Dictionary = all.filter(func(v: Dictionary) -> bool: return Fate.birth(v) == 0)[0]
 		var c0 := Fate.cap(h)
 		h.rep = 20
@@ -56,20 +58,29 @@ func run(t: Node, seed_v: int) -> void:
 		# Треть мест застают посреди стройки.
 		var got := 0
 		var some := 0
+		var late := 0
 		var last: Dictionary = {}
 		for q in F.around(P.global_position, 4).slice(1, 16):
 			if q.id == v.id or q.get("wild", false):
 				continue
 			q.rank = 2
-			for i in 4000:
-				if not Ages.pending(q):
-					break
-				Ages.work(q, 10)
+			# Дома чертит рабочий поток: ждём по часам, а не по числу попыток.
+			var end := Time.get_ticks_msec() + 40000
+			while Ages.pending(q) and Time.get_ticks_msec() < end:
+				for i in 20:
+					if Ages.pending(q):
+						Ages.work(q, 10)
+				await t.get_tree().process_frame
 			some += 1
+			print("      %s: жребий %d (до 36), построек %d из %d, тесно %s, пустеет %s, последняя %s, осталось деталей %d, уклад %s" % [q.name, absi(hash([q.id, int(G.sky.time / 2.0)])) % 100, Ages.count(q), Ages.limit(q), q.has("tight"), Fate.holds(q), q.done[-1] if not (q.done as Array).is_empty() else "-", (q.queue as Array).size(), "улицы" if q.has("hist") else "двор"])
+			if Ages.pending(q):
+				late += 1
 			if not (q.queue as Array).is_empty():
 				got += 1
 				if last.is_empty() and q.done[-1] in ["house", "rich", "barrack", "tall", "manor", "hall"]:
 					last = q
+		if late > 0:
+			print("    не доехали за срок: ", late)
 		t.ok(got > 0 and got < some, "посреди стройки %d из %d" % [got, some])
 		if not last.is_empty():
 			var full: int = (last.plan as Array).size()
@@ -170,6 +181,12 @@ func run(t: Node, seed_v: int) -> void:
 		var men := [{"village": from.id, "index": 801, "name": Person.name_of(from, 801), "role": "", "at": G.arr(v.p)}, {"village": from.id, "index": 802, "name": Person.name_of(from, 802), "role": "", "at": G.arr(v.p)}, {"village": from.id, "index": 803, "name": Person.name_of(from, 803), "role": "", "at": G.arr(v.p)}]
 		G.sky.time = floorf(G.sky.time) + 1.36
 		var r0: int = v.ruin.size()
+		# Свои новосёлы могли уже выйти: считаем только тех, кого привели сами.
+		v.called = G.sky.time
+		for o in F.exodus.bands.duplicate():
+			if str(o.get("to", "")) == str(v.id):
+				F.exodus.bands.erase(o)
+				F.exodus._hide(o)
 		var b: Dictionary = F.fate.walk(v, from, men)
 		t.ok(b.to == v.id and G.flat(G.vec(b.at)).distance_to(G.flat(v.p)) > 60.0, "идут: %.0f м" % G.flat(G.vec(b.at)).distance_to(G.flat(v.p)))
 		b.at = G.arr(v.p + Vector3(9, 0, 0))
@@ -179,17 +196,24 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(3.0)
 		print("    живут: ", Kin.of(v).map(func(r: Dictionary) -> String: return "%d %s %.0f" % [r.i, Kin.full(r), Kin.age(r)]), " гости ", v.get("folks", []))
 		t.ok(not v.has("empty") and int(v.pop) == 3 and int(v.rep) == 0, "снова живут: %d" % int(v.pop))
+		# Какие дома ещё считаются целыми и что от них осталось: место у костра значит, что дому не нашлось участка.
+		for i in v.done.size():
+			if Folk.UNITS.has(v.done[i]) and not (v.get("ruin", {}) as Dictionary).has(str(i)):
+				print("      целый: №%d %s, семей %d, деталей %d, до костра %.1f м, надстройка %s" % [i, v.done[i], Folk.UNITS[v.done[i]], Fate._rest_of(G.vec(v.plots[i]), v.done[i]).size(), G.flat(G.vec(v.plots[i])).distance_to(G.flat(v.fire)), (v.get("loft", {}) as Dictionary).has(str(i))])
 		t.ok(r0 > 0 and F.homes(v) < 3, "целых домов %d, развалин %d" % [F.homes(v), r0])
 		for i in 40:
 			await t.sec(1.0)
 			if F._lost(v) >= 0 and not v.has("tear"):
 				break
 		t.ok(F._lost(v) >= 0, "взялись за развалину")
-		v.work = 1.0
-		for i in 12:
+		# Развалину сперва разбирает бригада, и только потом закладывают новый дом.
+		Engine.time_scale = 3.0
+		for i in 90:
+			v.work = maxf(1.0, float(v.work))
 			await t.sec(1.0)
 			if not (v.queue as Array).is_empty():
 				break
+		Engine.time_scale = 1.0
 		t.ok(not (v.queue as Array).is_empty(), "ставят дом заново: деталей %d" % (v.queue as Array).size())
 		F._finish(v)
 		F.built(v)
@@ -260,6 +284,7 @@ func _town(t: Node, Y: RefCounted, only: String) -> void:
 	w.town = true
 	w.city = true
 	w.pop = 24
+	w.lift = maxi(int(w.get("lift", 0)), 2 - Fate.birth(w))  # хутор городом не был бы, а место, что доросло, остаётся большим и после упадка
 	if Q.towns.has(w.id):
 		for i: int in Q.towns[w.id].real.keys():
 			Q._fold(Q.towns[w.id], i, true)
@@ -352,11 +377,16 @@ func _town(t: Node, Y: RefCounted, only: String) -> void:
 		t.ok(kept < 3 and Quarter.want(w) > 0 and Ruins.alive(w) == kept, "хотят %d домов, целых нет" % Quarter.want(w))
 		for i in 30:
 			w.lot_at = 0.0
-			if Ruins.renew(Q, w) and not w.has("cast"):
-				break
+			if Ruins.renew(Q, w) and not w.has("cast") or w.has("next_lot") or w.has("tear"):
+				break  # взялись мы или сама деревня: она тоже живёт
 			await _near(t, Q, town, int(w.get("cast", -1)))
+		if not w.has("next_lot"):
+			var at := int(w.get("cast", -1))
+			print("      место %d, построено вблизи %s, готово %s, занято %s, деревня жива %s, дом %s, стадия «%s», очередь %d, день %.2f" % [at, town.real.has(at), town.real[at].done if town.real.has(at) else false, town.busy, not w.has("empty") and not w.has("ebb"), w.get("lot", "-"), w.get("stage", ""), (w.queue as Array).size(), G.sky.time])
 		t.ok(w.has("next_lot") and (w.has("tear") or true), "взялись за развалину, снять деталей %d" % (w.get("tear", []) as Array).size())
 		w.erase("tear")
+		if not w.has("next_lot"):
+			return
 		t.ok(Q.build_next(w), "ставят дом: %s, деталей %d" % [w.lots[int(w.lot)][4], w.queue.size()])
 		F._finish(w)
 		F.built(w)
@@ -431,8 +461,10 @@ func _near(t: Node, Q: Quarter, town: Quarter.Town, i: int) -> void:
 	for k in 60:
 		if town.real.has(i):
 			for j in 300:
-				if not town.real[i].done:
+				if town.real.has(i) and not town.real[i].done:
 					Q._work(town, G.player.global_position)
+				if j % 20 == 19:
+					await t.sec(0.05)  # детали дома кроит рабочий поток: ему нужно время
 			return
 		await t.sec(0.3)
 
@@ -444,6 +476,25 @@ func _flat(p: Vector3) -> bool:
 		if absf(h - p.y) > 7.0 or G.world.water_level(p.x + cos(a) * 50.0, p.z + sin(a) * 50.0) > h:
 			return false
 	return true
+
+
+## Кто идёт сквозь дом: настоящий он или фигурка, каким отрезком и проходит ли сквозь дом сама размеченная улица.
+func _through(w: Dictionary, q: Throng.Walker, m: Array, told: Dictionary) -> void:
+	var key := [q.i, q.k, w.lots.find(m)]
+	told[key] = int(told.get(key, 0)) + 1
+	if told[key] > 1:
+		return
+	var C := G.folk.throng
+	var inv := Quarter.xf(m).affine_inverse()
+	var h := Quarter.size_of(m[4]) * 0.5
+	var a: Vector3 = q.way[q.k - 1]
+	var b: Vector3 = q.way[q.k]
+	var a0 := C._star.get_point_position(C._star.get_closest_point(a))
+	var b0 := C._star.get_point_position(C._star.get_closest_point(b))
+	var out := {}
+	if q.q and is_instance_valid(q.q):
+		out = {"путь": Array(q.q._path).map(func(o: Vector3) -> Vector3: return (inv * o).snappedf(0.1)), "по": q.q._way.size(), "без тел": q.q._afar, "в стенах": q.q._indoors, "застрял": q.q._path_v, "разум": q.q.brain == q.mind}
+	print("      №%d %s, точка %d из %d, дом %d %s (%.1f x %.1f), построен деталями %s; стоит %s; отрезок %s - %s, по улице сквозь дом %s, со сдвигом %s, сдвиг %.2f и %.2f; размечали при %d домах, теперь %d; до игрока %.0f; %s" % [q.i, "настоящий" if q.q else "фигурка", q.k, q.way.size(), w.lots.find(m), m[4], h.x * 2.0, h.y * 2.0, G.folk.quarter.towns[w.id].real.has(w.lots.find(m)), (inv * q.at).snappedf(0.1), (inv * a).snappedf(0.1), (inv * b).snappedf(0.1), Throng._cuts(inv * a0, inv * b0, h), Throng._cuts(inv * a, inv * b, h), G.flat(a - a0).length(), G.flat(b - b0).length(), C._made, (w.lots as Array).size(), q.at.distance_to(G.player.global_position), out])
 
 
 func _crowd(t: Node, Y: RefCounted, w: Dictionary) -> void:
@@ -476,6 +527,7 @@ func _crowd(t: Node, Y: RefCounted, w: Dictionary) -> void:
 	for q in C.walkers:
 		a[q] = q.at
 	var inside := 0
+	var told := {}
 	for k in 20:
 		await t.sec(0.4)
 		for q in C.walkers:
@@ -483,7 +535,9 @@ func _crowd(t: Node, Y: RefCounted, w: Dictionary) -> void:
 				for m: Array in w.lots:
 					var o := Quarter.xf(m).affine_inverse() * q.at
 					var h := Quarter.size_of(m[4]) * 0.5
-					inside += int(int(m[6]) == 1 and absf(o.x) < h.x and absf(o.z) < h.y)
+					if int(m[6]) == 1 and absf(o.x) < h.x and absf(o.z) < h.y:
+						inside += 1
+						_through(w, q, m, told)
 	var moved := 0
 	for q in C.walkers:
 		moved += int(a.has(q) and q.at.distance_to(a[q]) > 2.0)
@@ -515,6 +569,25 @@ func _crowd(t: Node, Y: RefCounted, w: Dictionary) -> void:
 	for k in 100:
 		C.tick(0.016)
 	print("    такт толпы %.3f мс" % ((Time.get_ticks_usec() - us) * 0.00001))
+	# Построили дом: сверка дорог по кадрам и худшее, что бывает, - всем искать новую.
+	us = Time.get_ticks_usec()
+	Throng._layout(w)
+	var look := Time.get_ticks_usec() - us
+	C._stale = C.walkers.duplicate()
+	var beats := 0
+	var worst := 0
+	while not C._stale.is_empty() and beats < 500:
+		us = Time.get_ticks_usec()
+		C._reroute()
+		worst = maxi(worst, Time.get_ticks_usec() - us)
+		beats += 1
+	var ask := 0
+	for q in C.walkers:
+		if q.q == null and q.state == "walk":
+			us = Time.get_ticks_usec()
+			C.send(q)
+			ask = maxi(ask, Time.get_ticks_usec() - us)
+	print("    после нового дома: сличить застройку %d мкс, сверка дорог - кадров %d, худший %d мкс; новая дорога одному до %d мкс" % [look, beats, worst, ask])
 	G.sky.time = floorf(G.sky.time) + 0.99
 	await t.sec(20.0)
 	var night: int = C.walkers.filter(func(q: Throng.Walker) -> bool: return q.state != "in").size()

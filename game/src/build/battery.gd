@@ -229,8 +229,12 @@ func _in_way(p: Build.Piece, m: Dictionary) -> bool:
 
 ## Формы для столкновений меняем разом, когда всё встало: на каждую физика пересобирает судно целиком.
 func _settle() -> void:
-	for p in _stale:
-		if p.owner_id < 0 or not p in v.parts:
+	var own := {}  # искать каждую пушку по всему списку у стопушечного корабля - рывок
+	for p in v.parts:
+		own[p] = true
+	for i in mini(_stale.size(), 6):  # каждая заставляет физику пересобрать всё судно
+		var p: Build.Piece = _stale.pop_back()
+		if p.owner_id < 0 or not own.has(p):
 			continue
 		if p.item == "cannon":
 			v.shape_owner_set_transform(p.owner_id, p.xf)
@@ -238,7 +242,6 @@ func _settle() -> void:
 			v.shape_owner_clear_shapes(p.owner_id)
 			for s in G.build.solids(p):
 				v.shape_owner_add_shape(p.owner_id, s)
-	_stale.clear()
 
 
 # --- вид
@@ -253,7 +256,7 @@ func dress() -> void:
 			_lids = null
 		return
 	if _lids == null:
-		_lids = MultiMeshInstance3D.new()
+		_lids = G.many()
 		_lids.material_override = G.mat("multi")
 		Shade.cast(_lids, true)
 		v.add_child(_lids)
@@ -268,7 +271,6 @@ func dress() -> void:
 		mm.set_instance_color(i, Paint.over(Color(c), mm.mesh, "port_lid") if c != "" else Color.WHITE)
 		mm.set_instance_transform(i, hung(p, _ease(_now(p, 1.0 if p.data.get("open", false) else 0.0))))
 	_lids.multimesh = mm
-	mm.reset_instances_physics_interpolation()  # иначе крышки полсекунды летят на место из середины палубы
 	for p: Build.Piece in _moves:
 		if p.item == "cannon":
 			_draw_gun(p, at(_moves[p].flat, p, _ease(_moves[p].k)))

@@ -3,6 +3,7 @@ class_name Route
 ## Мелочь на дороге (жерди, пни, люди) обходят лучами сами жители, см. Person.
 
 const WIDE := 0.48  # сколько места житель оставляет до стены
+const HEAD := 1.8  # что ниже этого, в то упираются головой: край кровли над землёй - тоже стена
 const LOOK := 34.0  # дальше этого домами не интересуется
 const FRESH := 6.0  # секунд след дома считается прежним
 const OPEN: Array[String] = ["pen", "field", "pier", "wharf", "port", "wall", "ring", "cellar", "belfry", "block"]  # это не дома: насквозь или по своим правилам
@@ -51,6 +52,71 @@ static func yards(v: Dictionary, at: Vector3) -> Array:
 	return out
 
 
+## Пройдёт ли человек по прямой: ни стены, ни жерди, ни штабеля.
+static func clear(a: Vector3, b: Vector3) -> bool:
+	var d := (b - a) * Vector3(1, 0, 1)
+	if d.length() < 0.05:
+		return true
+	var side := d.normalized().cross(Vector3.UP) * 0.24
+	for e: Vector3 in [side, -side]:
+		for y: float in [0.6, 1.2]:
+			if not G.ray(a + e + Vector3(0, y, 0), Vector3(b.x, a.y, b.z) + e + Vector3(0, y, 0), G.LAYER_BUILD | G.LAYER_TREE | G.LAYER_VEHICLE).is_empty():
+				return false
+	return true
+
+
+## Видят ли друг друга стоя: поверх низкой изгороди видно, сквозь стену нет.
+static func sees(a: Vector3, b: Vector3) -> bool:
+	return absf(a.y - b.y) < 1.6 and G.ray(a + Vector3(0, 1.5, 0), b + Vector3(0, 1.4, 0), G.LAYER_TERRAIN | G.LAYER_BUILD | G.LAYER_VEHICLE).is_empty()
+
+
+## Где встать, чтобы встретить того, кто в p, лицом к лицу: в двух шагах перед ним, со стороны home. Занято - чуть сбоку или ближе.
+## INF - рядом с ним стать негде.
+static func meet(p: Vector3, v: Dictionary, from: Vector3) -> Vector3:
+	var home: Vector3 = v.p
+	for r: Array in yards(v, p) + Detour.near(p, p):
+		if gap(r, p) < -0.02 and gap(r, from) >= -0.02 and not clear(from, p):
+			var e := entry(r, p, from)
+			if not e.is_empty() and not e[1]:
+				return e[0]  # он за глухой стенкой: говорить будут поверх неё
+	var d := ((home - p) * Vector3(1, 0, 1)).normalized()
+	if d == Vector3.ZERO:
+		d = ((from - p) * Vector3(1, 0, 1)).normalized()
+	for far: float in [1.9, 1.4, 2.4]:
+		for a: float in [0.0, 0.45, -0.45, 0.9, -0.9, 1.5, -1.5, 2.2, -2.2, PI]:
+			var o := p + d.rotated(Vector3.UP, a) * far
+			o.y = G.world.top(o.x, o.z)
+			if G.world.water_level(o.x, o.z) < o.y + 0.5 and sees(o, p) and Person.fits(o):
+				return o
+	return Vector3.INF
+
+
+## Цель внутри чужого следа (стройка, остов, изгородь): откуда к ней зайти. Отдаёт [место снаружи, есть ли там проход]. Прохода нет -
+## ближнее место, откуда её видно поверх стенки. Пусто - ни того ни другого.
+static func entry(r: Array, inner: Vector3, from: Vector3) -> Array:
+	var p: Vector3 = (r[0] as Transform3D) * inner
+	var best := []
+	var bs := 1e9
+	for k in 16:
+		var a := k * TAU / 16.0
+		var d := Vector3(cos(a), 0, sin(a))
+		var tx := ((float(r[1]) if d.x > 0.0 else -float(r[1])) - p.x) / d.x if absf(d.x) > 0.01 else 1e9
+		var tz := ((float(r[2]) if d.z > 0.0 else -float(r[2])) - p.z) / d.z if absf(d.z) > 0.01 else 1e9
+		var t := maxf(minf(tx, tz), 0.0)
+		var o: Vector3 = (r[3] as Transform3D) * (p + d * (t + 0.65))
+		o.y = G.world.top(o.x, o.z)
+		if G.world.water_level(o.x, o.z) > o.y + 0.5:
+			continue
+		var cost := t + 0.6 * G.flat(o - from).length()
+		if cost < bs and clear(inner, o) and Person.fits(o):
+			bs = cost
+			best = [o, true]
+		elif cost + 30.0 < bs and t < 1.6 and G.ray(o + Vector3(0, 1.5, 0), inner + Vector3(0, 1.4, 0), G.LAYER_BUILD).is_empty() and Person.fits(o):
+			bs = cost + 30.0
+			best = [o, false]
+	return best
+
+
 ## Штабеля деревни: через них не ходят, но и берут, и кладут вплотную.
 static func stacks(v: Dictionary) -> Array:
 	var out := []
@@ -62,6 +128,56 @@ static func stacks(v: Dictionary) -> Array:
 	for g: Dictionary in v.get("given", []):
 		if float(g.n) > 0.5:
 			out.append(_rect(G.arr_xf(g.xf), SitePile.foot(g.id)))
+	return out
+
+
+static var _posts := {}  # место -> [до каких пор верно, следы]
+
+
+## Цель внутри чужого следа, но не в комнате: у прилавка, под навесом, у крыльца. След целиком тут не годится, поэтому нужны сами столбы и
+## стенки рядом с целью, а то поворот дороги придётся прямо на столб.
+static func posts(to: Vector3) -> Array:
+	var key := Vector3i((to * 2.0).round())
+	var m: Array = _posts.get(key, [])
+	if not m.is_empty() and float(m[0]) > _now():
+		return m[1]
+	var foot := []
+	for id in G.build.structure.near(to + Vector3(0, 0.9, 0), 4.0):
+		var p: Build.Piece = G.build.parts.get(id)
+		if p and p.folk > 0 and p.v == null and p.item != "door" and not p.data.has("gate"):
+			var e := Detour._foot(p)
+			if not e.is_empty() and gap(e, to) > 0.05:
+				foot.append(e)
+	if _posts.size() > 60:
+		_posts.clear()
+	var out: Array = _fuse(foot).filter(func(r: Array) -> bool: return gap(r, to) > 0.05)
+	_posts[key] = [_now() + FRESH, out]
+	return out
+
+
+## Детали встык - одна преграда, а два столба по краям прохода - две: слей их вместе, и проход закрылся бы, а с ним пропали бы и столбы.
+static func _fuse(foot: Array) -> Array:
+	foot.sort_custom(func(a: Array, b: Array) -> bool: return float(a[1]) * float(a[2]) > float(b[1]) * float(b[2]))
+	var out := []
+	for r: Array in foot:
+		var into := -1
+		var best := []
+		for i in out.size():
+			var o: Array = out[i]
+			var l := (o[0] as Transform3D) * (r[3] as Transform3D)
+			var h := Vector2(absf(l.basis.x.x) * float(r[1]) + absf(l.basis.z.x) * float(r[2]), absf(l.basis.x.z) * float(r[1]) + absf(l.basis.z.z) * float(r[2]))
+			var a := Vector2(minf(-float(o[1]), l.origin.x - h.x), minf(-float(o[2]), l.origin.z - h.y))
+			var z := Vector2(maxf(float(o[1]), l.origin.x + h.x), maxf(float(o[2]), l.origin.z + h.y))
+			if (z.x - a.x) * (z.y - a.y) > 4.0 * (float(o[1]) * float(o[2]) + float(r[1]) * float(r[2])) * 1.25 + 0.03:
+				continue
+			var c: Transform3D = (o[3] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3((a.x + z.x) * 0.5, 0, (a.y + z.y) * 0.5))
+			best = Detour._slab(c, (z.x - a.x) * 0.5, (z.y - a.y) * 0.5, r[5])
+			into = i
+			break
+		if into < 0:
+			out.append(r)
+		else:
+			out[into] = best
 	return out
 
 
@@ -145,7 +261,7 @@ static func _box(xf: Transform3D, list: Array) -> Array:
 		var h := Vector3(absf(l.basis.x.x) * s.x + absf(l.basis.y.x) * s.y + absf(l.basis.z.x) * s.z,
 			absf(l.basis.x.y) * s.x + absf(l.basis.y.y) * s.y + absf(l.basis.z.y) * s.z,
 			absf(l.basis.x.z) * s.x + absf(l.basis.y.z) * s.y + absf(l.basis.z.z) * s.z)
-		if l.origin.y + h.y < 0.30 or l.origin.y - h.y > 1.5 or absf(l.origin.x) > 7.0 or absf(l.origin.z) > 7.0:
+		if l.origin.y + h.y < 0.30 or l.origin.y - h.y > HEAD or absf(l.origin.x) > 7.0 or absf(l.origin.z) > 7.0:
 			continue
 		a = a.min(Vector2(l.origin.x - h.x, l.origin.z - h.z))
 		z = z.max(Vector2(l.origin.x + h.x, l.origin.z + h.z))
@@ -205,16 +321,54 @@ static func crosses(r: Array, a: Vector3, b: Vector3, m: float) -> bool:
 
 ## Точки пути от a до b в обход следов, кратчайшие. b в списке последняя.
 ## Берутся только те дома, которые правда мешают: задел новый по дороге - добавляется и он, и путь ищется заново.
-static func around(from: Vector3, to: Vector3, all: Array) -> PackedVector3Array:
+## deep - обходить и длинные составные стены: это дольше, и просит об этом только рабочий поток.
+static func around(from: Vector3, to: Vector3, all: Array, deep := true) -> PackedVector3Array:
 	# След берётся с запасом, по торцам брёвен: кто прижался к стене, тот формально уже в нём. Сперва отходит на шаг.
 	var a := _off(from, all)
 	var b := _off(to, all)
-	var out := _between(a, b, all)
+	var out := _between(a, b, all, deep)
 	if a != from:
 		out.insert(0, a)
 	if b != to:
 		out.append(to)
 	return out
+
+
+## То же, но выбранную дорогу держат, пока она свободна, а новая не короче на четверть: между двумя равными не мечутся.
+static func steady(was: PackedVector3Array, from: Vector3, to: Vector3, all: Array) -> PackedVector3Array:
+	var out := around(from, to, all)
+	if was.size() < 2 or G.flat(was[-1] - to).length() > 1.0:
+		return out
+	was[-1] = to
+	return was if _long(from, was) < _long(from, out) * 1.25 and fair(from, was, all) else out
+
+
+## Свободна ли эта дорога: ни одного следа на пути, кроме тех, внутри которых её начало или конец.
+static func fair(from: Vector3, way: PackedVector3Array, all: Array) -> bool:
+	var to := way[-1]
+	var p := from
+	for q in way:
+		for r: Array in all:
+			if gap(r, from) >= 0.0 and gap(r, to) >= 0.0 and _hits(r, p, q):
+				return false
+		p = q
+	return true
+
+
+static func _long(p: Vector3, way: PackedVector3Array) -> float:
+	var n := 0.0
+	for q in way:
+		n += G.flat(q - p).length()
+		p = q
+	return n
+
+
+## Упрётся ли человек в чей-то след за первые шаги по прямой. Тогда ждать дорогу некогда.
+static func tight(from: Vector3, to: Vector3, all: Array) -> bool:
+	var end := from + ((to - from) * Vector3(1, 0, 1)).limit_length(1.2)
+	return all.any(func(r: Array) -> bool:
+		var g := gap(r, from)
+		return crosses(r, from, end, 0.0) if g >= 0.0 else g > -0.45 and gap(r, end) < g)  # прижался к стене и идёт вглубь
 
 
 static func _off(p: Vector3, all: Array) -> Vector3:
@@ -226,7 +380,7 @@ static func _off(p: Vector3, all: Array) -> Vector3:
 	return p
 
 
-static func _between(a: Vector3, b: Vector3, all: Array) -> PackedVector3Array:
+static func _between(a: Vector3, b: Vector3, all: Array, deep: bool) -> PackedVector3Array:
 	var near := []
 	for r: Array in all:
 		if gap(r, a) >= 0.0 and gap(r, b) >= 0.0:
@@ -239,7 +393,7 @@ static func _between(a: Vector3, b: Vector3, all: Array) -> PackedVector3Array:
 	if on.is_empty():
 		return out
 	for n in 6:
-		out = _shortest(a, b, on, near)
+		out = _shortest(a, b, on, near, deep)
 		var more := false
 		var p := a
 		for q in out:
@@ -254,8 +408,8 @@ static func _between(a: Vector3, b: Vector3, all: Array) -> PackedVector3Array:
 
 
 ## Мешает ли дом идти от p к q. Кто стоит вплотную к стене, тому запас меньше: иначе от неё не отойти и к ней не подойти.
-static func _hits(r: Array, p: Vector3, q: Vector3) -> bool:
-	return crosses(r, p, q, clampf(minf(_side(r, p), _side(r, q)) - 0.03, 0.0, WIDE))
+static func _hits(r: Array, p: Vector3, q: Vector3, wide := WIDE) -> bool:
+	return crosses(r, p, q, clampf(minf(_side(r, p), _side(r, q)) - 0.03, 0.0, wide))
 
 
 ## Запас по прямым сторонам: раздутый след - прямоугольник, и у угла круглое расстояние соврало бы.
@@ -264,18 +418,45 @@ static func _side(r: Array, p: Vector3) -> float:
 	return maxf(absf(q.x) - float(r[1]), absf(q.z) - float(r[2]))
 
 
-## Кратчайший путь по углам домов on. Не нашёлся - напрямик.
-static func _shortest(a: Vector3, b: Vector3, on: Dictionary, near: Array) -> PackedVector3Array:
+## Кратчайший путь по углам домов on. Углы заняты соседями - пробуют подальше от стен, потом в узкий проход. Не нашёлся - напрямик.
+static func _shortest(a: Vector3, b: Vector3, on: Dictionary, near: Array, deep: bool) -> PackedVector3Array:
+	# Длинная стена бывает из нескольких следов встык, а к её концу примыкает дом: угол одного занят другим. Тогда обходят и того, кто мешает.
+	for n in 4:
+		var by := {}
+		for e: Array in [[WIDE, 0.0], [WIDE, 0.8], [0.30, 0.0]] if n == 0 else [[WIDE, 0.0], [0.30, 0.0]]:
+			var out := _by_corners(a, b, on, near, e[0], e[1], by)
+			if not out.is_empty():
+				return out
+		var was := on.size()
+		for i: int in by:
+			if on.size() < 12:
+				on[i] = true
+		if on.size() == was or not deep:
+			break
+	return PackedVector3Array([b])
+
+
+## wide - запас до стены, more - на сколько ещё дальше второй ряд углов, by - сюда складывает тех, кто занял углы. Пусто - дороги нет.
+static func _by_corners(a: Vector3, b: Vector3, on: Dictionary, near: Array, wide: float, more: float, by: Dictionary) -> PackedVector3Array:
 	var at: Array[Vector3] = [a, b]
+	var rows: Array[float] = [wide + 0.14]
+	if more > 0.0:
+		rows.append(wide + 0.14 + more)
 	for i: int in on:
 		var r: Array = near[i]
-		for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-			var p: Vector3 = (r[3] as Transform3D) * Vector3(s.x * (float(r[1]) + WIDE + 0.14), 0, s.y * (float(r[2]) + WIDE + 0.14))
-			if near.any(func(o: Array) -> bool: return gap(o, p) < 0.24):
-				continue  # угол упирается в соседа
-			p.y = G.world.top(p.x, p.z)
-			if G.world.water_level(p.x, p.z) < p.y + 0.5:
-				at.append(p)
+		for m in rows:
+			for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				var p: Vector3 = (r[3] as Transform3D) * Vector3(s.x * (float(r[1]) + m), 0, s.y * (float(r[2]) + m))
+				var taken := false
+				for k in near.size():
+					if k != i and gap(near[k], p) < minf(0.34, wide - 0.06):
+						by[k] = true  # угол упирается в соседа
+						taken = true
+				if taken:
+					continue
+				p.y = G.world.top(p.x, p.z)
+				if G.world.water_level(p.x, p.z) < p.y + 0.5:
+					at.append(p)
 	var far: Array[float] = []
 	far.resize(at.size())
 	far.fill(1e9)
@@ -292,7 +473,7 @@ static func _shortest(a: Vector3, b: Vector3, on: Dictionary, near: Array) -> Pa
 				least = far[i] + G.flat(b - at[i]).length()
 				c = i
 		if c < 0:
-			return PackedVector3Array([b])
+			return PackedVector3Array()
 		if c == 1:
 			break
 		shut[c] = true
@@ -300,7 +481,7 @@ static func _shortest(a: Vector3, b: Vector3, on: Dictionary, near: Array) -> Pa
 			if shut.has(i) or i == c:
 				continue
 			var d := far[c] + G.flat(at[i] - at[c]).length()
-			if d < far[i] and not on.keys().any(func(k: int) -> bool: return _hits(near[k], at[c], at[i])):
+			if d < far[i] and not on.keys().any(func(k: int) -> bool: return _hits(near[k], at[c], at[i], wide)):
 				far[i] = d
 				from[i] = c
 	var out := PackedVector3Array()

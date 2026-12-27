@@ -620,7 +620,7 @@ func _folk(o: Vector3) -> void:
 		c.queue_free()
 		await T.sec(0.1)
 	var v: Dictionary = G.folk.around(P.global_position, 3)[0]
-	var q := Brain.spawn(v, 903, "farmer", at + Vector3(0, 0.1, 0), Brain.new())
+	var q := Brain.spawn(v, 903, "farmer", at + Vector3(0, 0.1, 0), Brain.new(), true)
 	q.set_physics_process(false)
 	await T.sec(0.5)
 	await see("человек: житель", q.global_position + Vector3(0, 1.2, 0))

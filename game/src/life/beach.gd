@@ -215,7 +215,7 @@ func _survey(v: Dictionary) -> void:
 			_asked.erase(v.id)
 			if G.game == null or not G.folk.villages.has(v.id):
 				return
-			_settle(v, keep + got if keep.size() + got.size() > 2 else [], old, rank, port)).call_deferred())
+			_settle(v, keep + got if keep.size() + got.size() > 2 else [], old, rank, port)).call_deferred(), false, Vector3.INF, false)
 
 
 ## Берег разметили: переложить, что было, а новому дать первые запасы.
@@ -680,22 +680,25 @@ func _finish(v: Dictionary, s: Dictionary, up: Dictionary) -> void:
 			break
 	if own < 3 and spot != Vector3.INF:
 		var hull: Array[int] = []
+		var props := []
 		for i: int in up:
 			var p: Build.Piece = up[i]
+			if p.data.has("prop"):
+				if near:
+					props.append(p.id)
+				else:
+					G.build.remove(p.id)
+				continue
 			p.folk = 0
 			p.data.erase("folk")
 			p.data.erase("skiff")
-			if p.data.has("prop"):
-				G.build.remove(p.id)
-			else:
-				hull.append(p.id)
+			hull.append(p.id)
 		var ship := Vehicle.from_pieces(hull, null)
 		if ship:
 			ship.folk = str(v.id)
 			if near:
 				ship.berth = spot
-				ship.go_water(true)
-				G.snd.any("creak", 3, c, 2.0)
+				ship.go_water(true, props)
 				G.say(Lang.t("%s: новую лодку спустили с берега на воду") % v.name, "ok")
 			else:
 				ship.global_position = spot
@@ -1145,7 +1148,7 @@ class Strand extends Node3D:
 		for k: String in groups:
 			var n: MultiMeshInstance3D = mm.get(k)
 			if n == null:
-				n = MultiMeshInstance3D.new()
+				n = G.many()
 				n.multimesh = MultiMesh.new()
 				n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 				n.multimesh.mesh = Beach.mesh(k)
@@ -1214,7 +1217,8 @@ class Stack extends StaticBody3D:
 	func _given(v: Dictionary, id: String, n: int) -> void:
 		var mine: Dictionary = v.beach.mine
 		mine[id] = int(mine.get(id, 0)) + n
-		if Beach._alive(v):
+		n = int(G.folk.outcry.honest(v, id, n))
+		if Beach._alive(v) and n > 0:
 			G.folk.thanks(v, 0.06 * maxi(1, Folk.price(id)) * n, "stuff")
 		G.snd.at("place_wood", global_position, -4.0)
 		strand.host.touch(v)

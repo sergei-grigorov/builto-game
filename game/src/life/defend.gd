@@ -142,8 +142,28 @@ func on_watch(s: Squad, m: Dictionary) -> bool:
 	var k := s.get_instance_id()
 	var ms := Time.get_ticks_msec()
 	if not _shifts.has(k) or int(_shifts[k][0]) < ms:
-		_shifts[k] = [ms + 2000, _shift(s)]
+		_shifts[k] = [ms + 2000, _stay(s, _shifts[k][1] if _shifts.has(k) else [])]
 	return (_shifts[k][1] as Array).has(int(m.index) * 100 + hash(m.village) % 100)
+
+
+var _turns: Dictionary = {}  # отряд -> какая сейчас смена
+
+
+## Кто заступил, тот и стоит до конца смены. Сосед на миг занят, вылезает из шалаша - из-за этого весь караул заново не делят.
+func _stay(s: Squad, was: Array) -> Array:
+	var k := s.get_instance_id()
+	var turn := floori(fposmod(G.sky.hour() - DARK, 24.0) / 2.6) + floori(G.sky.time - DARK / 24.0) * 100
+	var same: bool = _turns.get(k, -1) == turn
+	_turns[k] = turn
+	var now_ := _shift(s)
+	if not same or was.size() != now_.size():
+		return now_
+	for id: int in was:
+		if not s.mates.any(func(m: Dictionary) -> bool:
+			var q := s.person(m)
+			return int(m.index) * 100 + hash(m.village) % 100 == id and q != null and not q.dead and not q.tied and q.hp >= 30.0 and not m.has("abed") and not m.get("away", false) and not m.get("wait", false)):
+			return now_
+	return was
 
 
 func _shift(s: Squad) -> Array:
@@ -475,7 +495,7 @@ func _hide(q: Person, a: Dictionary, c: Creature) -> Array:
 	q._goal = to
 	var v := (to - q.global_position) * Vector3(1, 0, 1)
 	if a.roof != Vector3.INF and v.length() < 2.2:
-		a.near = float(a.get("near", 0.0)) + q.get_physics_process_delta_time()  # место под крышей занято - замрёт рядом
+		a.near = float(a.get("near", 0.0)) + q.lived  # место под крышей занято - замрёт рядом
 	if v.length() < (0.6 if a.roof != Vector3.INF and float(a.get("near", 0.0)) < 4.0 else 1.3) or gone:
 		q.state = "idle"
 		return [Vector3.ZERO, 0.0]

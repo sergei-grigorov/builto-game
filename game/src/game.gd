@@ -165,14 +165,29 @@ func _loading() -> void:
 		board.reparent(self)  # та же дощечка, что встала под палец: шкала идёт дальше, а не с начала
 	else:
 		_load = Kit.loading(G.world_name)
-		var cl := CanvasLayer.new()
-		cl.layer = 20
+		var cl := G.sheet(20)
 		cl.add_child(_load)
 		add_child(cl)
 	_bar = _load.get_meta("bar")
 	# Мир за дощечкой всё равно не виден, а рисовать его дорого: шкала шла рывками. Включим, когда всё готово.
 	_mask = G.player.camera.cull_mask
 	G.player.camera.cull_mask = 0
+
+
+var _again := false  # дощечка легла посреди игры: краски уже показаны, игрок стоит где поставили
+
+
+## Игрока перенесло далеко: пока вокруг не поднялся новый мир, глаза закрывает та же дощечка, что при входе.
+func cover(from: Vector3) -> void:
+	if _load or auto or G.flat(from).distance_to(G.flat(G.player.global_position)) < 60.0:
+		return
+	_again = true
+	_shown = 0
+	_home = 0
+	_pull = 0.0
+	G.player.active = false
+	_loading()
+	refresh_all()
 
 
 func _process(dt: float) -> void:
@@ -185,29 +200,46 @@ func _process(dt: float) -> void:
 		G.terrain.update_around(p)
 		G.water.update_around(p)
 		G.flora.update_around(p)
+		Mill.look(p)
 	if _load:
 		var k := G.terrain.progress()
 		_bar.value = ART + _pull + (1.0 - ART - _pull) * (k * 0.75 + _warm.done() * 0.25 if _warm else k * 0.75)
-		if _warm == null:
+		if _warm == null and not _again:
 			_warm = Warm.new()
 			G.player.camera.add_child(_warm)
 			G.player.camera.cull_mask = Warm.LAYER
-		var ready_ := _warm.step(4000)
-		if Quarter.warm(6000) and ready_ and k >= 1.0 and G.flora.settled():
+		var ready_: bool = _again or _warm.step(4000)
+		if Quarter.warm(6000) and ready_ and k >= 1.0 and G.flora.settled() and _at_home(dt):
 			# Несколько кадров мир рисуется ещё под дощечкой: телефон готовит краски, и первый шаг выйдет без запинки.
 			G.player.camera.cull_mask = _mask
 			_shown += 1
+			if _shown == 1:
+				G.player.hands.refresh()  # одежда игрока складывается ещё под дощечкой
 			if _shown > 6:
 				_begin()
 		return
 	Options.tune(dt)
+	G.sweep()
 	_show_stats(dt)
 	if not G.player.active:
 		return
 	_save_t -= dt
-	if _save_t < 0.0 and not G.player.dead:
-		_save_t = 120.0
-		G.saver.save()
+	if not G.player.dead:
+		if _save_t < 0.0:
+			_save_t = 120.0
+			G.saver.soon()
+		G.saver.step()
+
+
+var _home := 0  # когда мир был готов, а дома рядом ещё нет
+
+
+## Дома вокруг игрока настоящие, а не модели. Дольше восьми секунд за дощечкой их не ждём.
+func _at_home(dt: float) -> bool:
+	if _home == 0:
+		_home = Time.get_ticks_msec()
+	var built := G.folk.settled(12000)
+	return G.folk.quarter.arrived(dt) and built or Time.get_ticks_msec() - _home > 8000
 
 
 ## Показатели прямо в игре: по ним видно, кто тормозит - видеочип или процессор.
@@ -218,8 +250,7 @@ func _show_stats(dt: float) -> void:
 			_figures = null
 		return
 	if _figures == null:
-		var cl := CanvasLayer.new()
-		cl.layer = 15
+		var cl := G.sheet(15)
 		_figures = Kit.label("", 13, Color(Kit.IV, 0.9))
 		_figures.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 		_figures.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -235,12 +266,13 @@ func _show_stats(dt: float) -> void:
 
 func _begin() -> void:
 	var p := G.player
-	if _data.is_empty() or p.vehicle == null and not _data.is_empty() and p.global_position.y < G.world.surface(p.global_position.x, p.global_position.z, p.global_position.y + 2.0):
+	if not _again and _data.is_empty() or p.vehicle == null and not _data.is_empty() and p.global_position.y < G.world.surface(p.global_position.x, p.global_position.z, p.global_position.y + 2.0):
 		p.global_position.y = G.world.surface(p.global_position.x, p.global_position.z, p.global_position.y + 2.5) + 0.3
 		p.reset_physics_interpolation()
 	if _warm:
 		_warm.queue_free()
 		_warm = null
+	_again = false
 	p.active = true
 	p.hands.refresh()
 	board = null
@@ -395,11 +427,51 @@ func _pack_seen() -> Array:
 	return out
 
 
-func save() -> Dictionary:
-	var v := []
+## Суда, что ложатся в запись деталями, по порядку. Номер в этом списке и есть номер судна в записи. Торговые бродяги здесь
+## не значатся: их пишет Dockside строкой рейса, и каждое судно должно попасть ровно в одно из двух мест.
+func hulls() -> Array[Vehicle]:
+	var out: Array[Vehicle] = []
 	for c: Node in vehicles.get_children():
-		if c is Vehicle and not (c.has_meta("plan") and c.has_meta("tramp")) and not (c as Vehicle).lost and not (c as Vehicle).parts.is_empty():
-			v.append((c as Vehicle).save())
+		if c is Vehicle and not (c as Vehicle).lost and not (c as Vehicle).parts.is_empty() and not G.folk.dockside.by_plan(c):
+			out.append(c)
+	return out
+
+
+## На каком судне стояло то, что лежит в точке p: i - номер из записи, at - место в осях судна. Раньше номер считали вместе с
+## торговыми судами, которых в записи нет, и он указывал на чужое судно: такое узнаём по месту.
+func host_of(i: int, at: Vector3, p: Vector3, but: Vehicle = null) -> Vehicle:
+	var best: Vehicle = null
+	var near := 3.0
+	for n: Node in vehicles.get_children():
+		if not n is Vehicle or n == but or (n as Vehicle).lost:
+			continue
+		var d := ((n as Vehicle).global_transform * at).distance_to(p)
+		if d < 3.0 and n.get_index() == i:
+			return n
+		if d < near:
+			near = d
+			best = n
+	return best
+
+
+## Лодки, что стояли на палубах, снова на своих местах.
+func _settle(rows: Array) -> void:
+	for i in rows.size():
+		var on: Array = rows[i].get("on", [])
+		if on.is_empty() or i >= vehicles.get_child_count():
+			continue
+		var v := vehicles.get_child(i) as Vehicle
+		if v == null or v.stowed != null:
+			continue
+		var at := G.arr_xf(on[1])
+		var host := host_of(int(on[0]), at.origin, v.global_position, v)
+		if host:
+			v.stow(host, true)
+			v._berth = at
+
+
+func save() -> Dictionary:
+	var v := hulls().map(func(c: Vehicle) -> Dictionary: return c.save())
 	var s := []
 	for q in sacks:
 		if is_instance_valid(q):
@@ -422,10 +494,11 @@ func _restore() -> void:
 	await _breathe()
 	G.folk.restore(d.folk)
 	await _breathe()
-	G.build.restore(d.build)
+	G.folk.retear(G.build.restore(d.build))
 	await _breathe()
 	G.fires.restore(d.fires)
 	Trek.clean()
+	Tents.clean()
 	await _breathe()
 	G.loose.restore(d.loose)
 	await _breathe()
@@ -434,15 +507,11 @@ func _restore() -> void:
 	for q: Dictionary in d.game.vehicles:
 		Vehicle.restore(q)
 		await _breathe()
-	for i in (d.game.vehicles as Array).size():
-		var on: Array = d.game.vehicles[i].get("on", [])
-		if not on.is_empty() and int(on[0]) < vehicles.get_child_count():
-			var v := vehicles.get_child(i) as Vehicle
-			v.stow(vehicles.get_child(int(on[0])))
-			v._berth = G.arr_xf(on[1])
+	_settle(d.game.vehicles)
 	await _breathe()
 	Dinghy.renew()
 	G.folk.harbor.reunite()
+	_settle(d.game.vehicles)  # и те, что стояли на торговых судах: эти в мире только теперь
 	await _breathe()
 	G.fires.reseat()
 	for q: Array in d.game.sacks:
@@ -479,12 +548,11 @@ func dispose() -> void:
 	G.terrain.set_process(false)  # иначе за оставшиеся кадры земля найдёт себе новую работу, и та доживёт до разобранного мира
 	# Готовая работа, вернувшись в кадр, может завести новую. Забираем всё до последней: каждая держит мир, а он должен
 	# уйти раньше, чем выгрузится ядро, иначе игра падает на выходе.
-	for i in 30:
-		G.finish_jobs()
+	var calm := 0
+	while calm < 2:
+		calm = 0 if G.finish_jobs() or Dress.busy() else calm + 1
 		await get_tree().process_frame
 		await get_tree().process_frame
-		if G._jobs.is_empty():
-			break
 	G.clear()
 	queue_free()
 

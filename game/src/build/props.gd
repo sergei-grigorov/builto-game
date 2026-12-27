@@ -21,15 +21,16 @@ static func size(id: String) -> Vector3:
 ## Кисть с краской: щетина нужного цвета.
 static func brush(c: String) -> ArrayMesh:
 	var key := "brush" + c
-	if not _all.has(key):
+	var had: Variant = G.peek(_all, key)
+	if had == null:
 		var s := Shaped.Soup.new()
 		var col := Color(c) if c != "" else Color(0.86, 0.78, 0.60)
 		# Черенок-сосиска, обойма и пухлый хвостик ворса.
 		_stub(s, [[-0.25, 0.014, 0.014], [-0.18, 0.017, 0.016], [-0.02, 0.012, 0.012], [0.09, 0.015, 0.014]], Shaped.SAPWOOD, 25.0)
 		_stub(s, [[0.080, 0.022, 0.018], [0.088, 0.026, 0.021], [0.126, 0.026, 0.021], [0.134, 0.022, 0.018]], IRON * 1.1, 16.0)
 		_stub(s, [[0.120, 0.022, 0.018], [0.155, 0.031, 0.026], [0.195, 0.032, 0.026], [0.232, 0.021, 0.017], [0.262, 0.008, 0.006]], col, 0.0)
-		_all[key] = Shaped.to_mesh(s)
-	return _all[key]
+		had = G.keep(_all, key, Shaped.to_mesh(s))
+	return had
 
 
 ## Стоячая колбаска: [высота, полуширина, полутолщина] снизу вверх.
@@ -48,7 +49,8 @@ static func _stub(s: Shaped.Soup, rows: Array, col: Color, kind: float) -> void:
 static func mesh(id: String) -> ArrayMesh:
 	if id == "brush":
 		return brush("")
-	if not _all.has(id):
+	var had: Variant = G.peek(_all, id)
+	if had == null:
 		var s := Shaped.Soup.new()
 		match id:
 			"pallet":
@@ -97,8 +99,8 @@ static func mesh(id: String) -> ArrayMesh:
 				_hook(s)
 			"hatchnet":
 				_hatchnet(s)
-		_all[id] = Shaped.stepped(s)
-	return _all[id]
+		had = G.keep(_all, id, Shaped.stepped(s))
+	return had
 
 
 ## Брус между двумя точками: полширины вбок и полвысоты вверх.

@@ -1428,7 +1428,7 @@ static func show(parent: Node3D, was: Dictionary, groups: Dictionary) -> Diction
 			if q.is_empty():
 				q = {"n": {}, "base": base}
 			# Лепим заново только те части, где что-то изменилось.
-			var by := _tiers(list, base)
+			var by := {} if (q.n as Dictionary).is_empty() else _tiers(list, base)
 			var had := {}
 			for g: float in q.n:
 				if q.base == base:
@@ -1564,15 +1564,10 @@ static func _tiers(list: Array, base: Transform3D) -> Dictionary:
 ## и не изменилось. weld - сразу срастить общие вершины: в потоке это можно, а посреди кадра нет, тогда в конце лежат заготовки. Простая и средняя - со ступенями для дали.
 static func _press(list: Array, base: Transform3D, ready := {}, had := {}, weld := true) -> Dictionary:
 	var by := _tiers(list, base)
-	# Под обшивкой и палубой шпангоутов издали не видно.
-	var skins := list.filter(func(p: Build.Piece) -> bool: return p.data.form == "skin").size()
-	var clad := skins > list.filter(func(p: Build.Piece) -> bool: return p.data.form == "rib").size() * 6
+	var clad := _clad(list)
 	var out := {}
 	for g: float in by:
-		var ids := []
-		for p: Build.Piece in by[g]:
-			ids.append([p.get_instance_id(), p.data.get("ver", 0)])
-		var sign_ := hash(ids)
+		var sign_ := _mark(by[g])
 		if had.get(g, 0) != sign_:
 			var near := _gather(by[g], base, 0, ready)
 			var mid: Soup = _gather(by[g], base, 2, ready) if g < SHELL else null
@@ -1660,7 +1655,8 @@ static func _cast(item: String, size: Vector3, data: Dictionary, afloat: bool) -
 
 ## Средняя сетка детали: нужна только большим судам, поэтому лепится отдельно.
 static func _half(p: Build.Piece) -> Soup:
-	var key := _stamp(p.item, p.size, p.data, p.v != null) ^ 0x5a5a5a
+	var key := _stamp(p.item, p.size, p.data, p.v != null)
+	key.append(true)
 	var had := _mould(key)
 	if had.is_empty():
 		had = [soup(p.item, p.size, p.data, p.v != null, false, true)]
@@ -1670,16 +1666,17 @@ static func _half(p: Build.Piece) -> Soup:
 	return had[0]
 
 
-static func _stamp(item: String, size: Vector3, data: Dictionary, afloat: bool) -> int:
+## Ключ целиком, а не одно число от него: на тысячах деталей линейного корабля числа совпадали, и доска получала чужую сетку.
+static func _stamp(item: String, size: Vector3, data: Dictionary, afloat: bool) -> Array:
 	var d := data.duplicate()
 	for k: String in ["keel", "rid", "ver", "hp", "rot", "sea", "scaf", "key", "lv", "n", "tie"] if data.form == "scaf" else ["keel", "rid", "ver", "hp", "rot", "sea"]:
 		d.erase(k)
 	if afloat and data.form == "port" and not data.has("pane"):
 		d.erase("open")
-	return hash([item, size, d.hash(), afloat and data.form in ["keel", "port"]])
+	return [item, size, d.hash(), str(data.form), d.size(), afloat and data.form in ["keel", "port"]]
 
 
-static func _mould(key: int) -> Array:
+static func _mould(key: Array) -> Array:
 	_lock.lock()
 	var had: Variant = _moulds.get(key)
 	_lock.unlock()
@@ -1708,55 +1705,123 @@ static func _knead(parent: Node3D, k: int, list: Array, base: Transform3D, sign_
 	if need.size() < MANY or G.player == null or not G.player.active:
 		return false
 	_kneading[key] = true
-	if parent is Vehicle and first and parent.visible:
+	if parent is Vehicle and first and parent.visible and (parent as Vehicle).guise == null:
 		# Голые мачты без корпуса не показываем: судно появится целиком.
 		parent.visible = false
 		parent.set_meta("raw", true)
 	var id := parent.get_instance_id()
-	var all := list.duplicate()
-	G.job(func() -> void:
-		var got := []
-		var ready := {}
-		for q: Array in need:
-			var two := _cast(q[1], q[2], q[3], q[4])
-			got.append(two)
-			ready[q[0]] = two
-		var pics := _press(all, base, ready)
-		(func() -> void:
-			_kneading.erase(key)
-			var n: Variant = instance_from_id(id)
-			if n == null:
-				return  # судна уже нет
-			_baked[key] = [sign_, pics]
-			for i in need.size():
-				var p: Build.Piece = need[i][0]
-				# Пока лепили, деталь могли перекрасить или подрубить.
-				if p.view == null and int(p.data.get("ver", 0)) == int(need[i][3].get("ver", 0)):
-					p.view = got[i][0]
-					p.away = got[i][1]
-			if n is Vehicle:
-				(n as Vehicle)._dirty = true
-			elif n is Build:
-				(n as Build).touch_region(need[0][0])).call_deferred())
+	# Лепим по снимку: деталь, которую тем временем перекрасят или подрубят, рабочему потоку читать нельзя.
+	var fresh := {}
+	for q: Array in need:
+		fresh[q[0]] = q[3]
+	var all := []
+	for p: Build.Piece in list:
+		var s := Build.Piece.new()
+		s.item = p.item
+		s.xf = p.xf
+		s.size = p.size
+		s.fix = p.fix
+		s.data = fresh[p] if fresh.has(p) else p.data.duplicate()
+		s.v = p.v
+		s.view = p.view
+		s.away = p.away
+		s.set_meta("of", p.get_instance_id())
+		if fresh.has(p):
+			fresh[p] = s
+		all.append(s)
+	var at := (parent as Node3D).to_global((all[0] as Build.Piece).xf.origin) if parent.is_inside_tree() else Vector3.INF
+	knead_all([[all, base]], func(got: Array) -> void:
+		_kneading.erase(key)
+		var n: Variant = instance_from_id(id)
+		if n == null:
+			return  # судна уже нет
+		_baked[key] = [sign_, got[0]]
+		for i in need.size():
+			var p: Build.Piece = need[i][0]
+			# Пока лепили, деталь могли перекрасить или подрубить.
+			if p.view == null and int(p.data.get("ver", 0)) == int(need[i][3].get("ver", 0)):
+				p.view = fresh[p].view
+				p.away = fresh[p].away
+		if n is Vehicle:
+			(n as Vehicle)._dirty = true
+		elif n is Build:
+			(n as Build).touch_region(need[0][0]), at)
 	return true
 
 
-## Слепить всё судно заранее, пока его нет в мире (в рабочем потоке): show возьмёт готовое. Возвращает, что положить в _baked.
-static func prepare(v: Vehicle) -> Dictionary:
+const CHUNK := 40  # столько деталей - один кусок работы, на телефоне это сотая доля секунды
+
+
+## Слепить сетки этих деталей по кускам, чтобы судно лепили все свободные потоки, а не один полминуты. groups: [[детали, оси киля]...], детали
+## никто больше не трогает. done в главном потоке получает по каждой: ярус -> [подробная, простая, метка, средняя], как _press.
+static func knead_all(groups: Array, done: Callable, at := Vector3.INF) -> void:
+	var chunks: Array[Callable] = []
+	for q: Array in groups:
+		for i in range(0, (q[0] as Array).size(), CHUNK):
+			var few: Array = q[0].slice(i, i + CHUNK)
+			chunks.append(func() -> void:
+				for p: Build.Piece in few:
+					var two := _cast(p.item, p.size, p.data, p.v != null)
+					p.view = two[0]
+					p.away = two[1])
+	G.batch(chunks, func(_got: Array) -> void:
+		G.job(func() -> void:
+			var tasks := []  # [какая группа, ярус, вид, дело]
+			var out: Array[Dictionary] = []
+			for i in groups.size():
+				var by := _tiers(groups[i][0], groups[i][1])
+				var clad := _clad(groups[i][0])
+				out.append({})
+				for g: float in by:
+					out[i][g] = [null, null, _mark(by[g]), null]
+					tasks.append([i, g, 0, func() -> ArrayMesh: return _welded(_gather(by[g], groups[i][1], 0, DONE))])
+					tasks.append([i, g, 1, func() -> ArrayMesh: return stepped(_gather(by[g], groups[i][1], 1, DONE, clad))])
+					if g < SHELL:
+						tasks.append([i, g, 3, func() -> ArrayMesh: return stepped(_gather(by[g], groups[i][1], 2, DONE))])
+			(func() -> void:
+				G.batch(tasks.map(func(t: Array) -> Callable: return t[3]), func(got: Array) -> void:
+					for j in tasks.size():
+						out[tasks[j][0]][tasks[j][1]][tasks[j][2]] = got[j]
+					done.call(out), at)).call_deferred(), false, at), at)
+
+
+const DONE: Dictionary = {0: 0}  # у всех деталей сетки уже есть: см. ready в _gather
+
+
+static func _mark(list: Array) -> int:
+	return hash(list.map(func(p: Build.Piece) -> Array: return [p.get_meta("of", 0) if p.has_meta("of") else p.get_instance_id(), p.data.get("ver", 0)]))
+
+
+## Обшито ли судно: под обшивкой и палубой шпангоутов издали не видно.
+static func _clad(list: Array) -> bool:
+	var skins := list.filter(func(p: Build.Piece) -> bool: return p.data.form == "skin").size()
+	return skins > list.filter(func(p: Build.Piece) -> bool: return p.data.form == "rib").size() * 6
+
+
+## Что лепить у судна, пока его нет в мире: [[ключ в _baked, метка], [детали, оси киля]] на каждый киль.
+static func hulls(v: Vehicle) -> Array:
 	var groups := {}
 	for p in v.parts:
 		if Rig.soft(p) or p.fix in ["lashed", "sling"] or not of(p.data) or p.data.form == "rudder":
 			continue
 		(groups.get_or_add(int(p.data.get("keel", p.data.get("rid", 0))), []) as Array).append(p)
-	var out := {}
+	var out := []
 	for k: int in groups:
-		var list: Array = groups[k]
+		var h := _head(groups[k])
+		out.append([[[v.get_instance_id(), k], h[1]], [groups[k], h[0]]])
+	return out
+
+
+## Слепить всё судно заранее, пока его нет в мире (в рабочем потоке): show возьмёт готовое. Возвращает, что положить в _baked.
+static func prepare(v: Vehicle) -> Dictionary:
+	var out := {}
+	for q: Array in hulls(v):
+		var list: Array = q[1][0]
 		for p: Build.Piece in list:
 			var two := _cast(p.item, p.size, p.data, true)
 			p.view = two[0]
 			p.away = two[1]
-		var h := _head(list)
-		out[[v.get_instance_id(), k]] = [h[1], _press(list, h[0])]
+		out[q[0][0]] = [q[0][1], _press(list, q[1][1])]
 	return out
 
 
@@ -1764,13 +1829,15 @@ static func prepare(v: Vehicle) -> Dictionary:
 static func _head(list: Array) -> Array:
 	var base: Transform3D = (list[0] as Build.Piece).xf
 	var rank := 0  # киль главнее, без него ведёт первый шпангоут
-	var ids := []
+	var ids := PackedInt64Array()
 	for p: Build.Piece in list:
-		var r: int = {"keel": 2, "rib": 1}.get(p.data.form, 0)
+		var form: String = p.data.form
+		var r := 2 if form == "keel" else 1 if form == "rib" else 0
 		if r > rank:
 			rank = r
 			base = p.xf
-		ids.append([p.get_instance_id(), p.data.get("ver", 0)])
+		ids.append(p.get_instance_id())
+		ids.append(int(p.data.get("ver", 0)))
 	return [base, hash(ids)]
 
 

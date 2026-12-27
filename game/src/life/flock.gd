@@ -65,7 +65,7 @@ func _send(k: String, list: Array) -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = Coarse.mesh(a[0], [0.0, NEAR, FAR][int(a[1])])
-		n = MultiMeshInstance3D.new()
+		n = G.many()
 		n.multimesh = mm
 		n.material_override = G.mat("solid:flip" if a[2] == "-" else "solid")
 		Shade.cast(n, false)

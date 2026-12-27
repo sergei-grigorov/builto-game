@@ -248,7 +248,7 @@ static func clear(v: Vehicle, vd: Vector3, _dt: float) -> Array:
 static func _deep(v: Vehicle, vd: Vector3) -> Vector3:
 	if vd.length() < 0.3:
 		return vd
-	var need := maxf(1.2, v.draft() + 0.5)
+	var need := maxf(1.2, v.draft() + 0.35)
 	for a: float in [0.0, 0.5, -0.5, 1.1, -1.1, 1.8, -1.8]:
 		var w := vd.rotated(Vector3.UP, a)
 		var ok := true
@@ -281,7 +281,7 @@ func command(what: String) -> String:
 				if s.vessel:
 					s.vessel.led = false
 			return Lang.t("Строй распущен, каждое судно само по себе") if not line else Lang.t("Строимся клином, ты на острие") if wedge else Lang.t("Строимся в колонну за тобой")
-		"go", "slow", "stop", "moor", "hold", "course", "long", "full", "half", "furl", "left", "right":
+		"go", "slow", "stop", "moor", "ladder", "boat_down", "boat_up", "hold", "course", "long", "full", "half", "furl", "left", "right":
 			if line or what == "long":
 				out = me.command(what)
 			else:

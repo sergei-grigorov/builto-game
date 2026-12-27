@@ -521,8 +521,9 @@ var rush := 0.0
 var _tick := 0.0
 
 
+## Из мира в оси картинки. Место берём то, где судно нарисовано: между шагами физики его ведут плавно, и вырез по шагу отставал бы от борта.
 func inverse(v: Vehicle) -> Transform3D:
-	return (v.global_transform * base).affine_inverse()
+	return (v.get_global_transform_interpolated() * base).affine_inverse()
 
 
 func show(v: Vehicle, dt: float) -> void:
@@ -536,6 +537,7 @@ func show(v: Vehicle, dt: float) -> void:
 			n.visible = false
 		_shut(v)
 		return
+	var spot := v.get_global_transform_interpolated().origin
 	var y := v.global_position.y
 	if _wait < 0.0:
 		_wait = 0.1
@@ -555,7 +557,8 @@ func show(v: Vehicle, dt: float) -> void:
 			if float(r.room) >= 0.05:
 				low = minf(low, y + float(r.get("lift", -1.0)) - sea)
 		_gap = lerpf(_gap, low, 1.0 - exp(-dt * 1.5))
-		full = _gap > (-0.12 if full else -0.03)
+		# Лужа в лодке, что сидит высоко, тоже бывает вровень с морем, но это не потоп: крышка и вырез остаются.
+		full = _gap > (-0.12 if full else -0.03) and v.water > v._room * (0.45 if full else 0.55)
 	else:
 		full = false
 	_shut(v)
@@ -565,6 +568,7 @@ func show(v: Vehicle, dt: float) -> void:
 		n.material_override = G.mat("bilge").duplicate()
 		n.material_override.render_priority = -2  # раньше крышки, а то скрылась бы под ней
 		n.top_level = true
+		n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # место ей ставят каждый кадр
 		Shade.cast(n, false)
 		v.add_child(n)
 		_nodes.append(n)
@@ -578,7 +582,7 @@ func show(v: Vehicle, dt: float) -> void:
 		var r := rooms[i]
 		if (n.mesh as PlaneMesh).size != wide:
 			(n.mesh as PlaneMesh).size = wide
-		n.global_position = Vector3(v.global_position.x, y + float(r.lift), v.global_position.z)
+		n.global_position = spot + Vector3(0, float(r.lift), 0)
 		var m := n.material_override as ShaderMaterial
 		m.set_shader_parameter("hull_inv", [inv, Projection(), Projection()])
 		m.set_shader_parameter("hull_box", [box, box, box])
@@ -603,12 +607,12 @@ func _shut(v: Vehicle) -> void:
 	_lid.visible = on
 
 
-## Нужен ли судну вырез в шейдере: 2 - глаза внутри ниже борта или в борту дыры, 1 - большое, море видно и в порты, 0 - хватит крышки.
+## Нужен ли судну вырез в шейдере: 3 - глаза внутри ниже борта, 2 - в борту дыры, 1 - большое, море видно и в порты, 0 - хватит крышки.
 func _needs(v: Vehicle, eye: Vector3) -> int:
-	if not holes.is_empty() or _cap == null:
-		return 2
-	var o := v.global_transform.affine_inverse() * eye
+	var o := v.get_global_transform_interpolated().affine_inverse() * eye
 	if o.y < _brim + 0.15 and absf(o.z) < v._len * 0.5 + 1.0 and absf(o.x) < v._wide * 0.5 + 0.3:
+		return 3
+	if not holes.is_empty() or _cap == null:
 		return 2
 	return 1 if v._len > Dinghy.SHORT else 0
 
@@ -620,26 +624,48 @@ static func sync() -> void:
 	var near := []
 	var eye := G.player.camera.global_position
 	_part(eye)
+	var lids: Array[Rect2] = []
+	var now := Time.get_ticks_msec()
+	var look: bool = now > _look or G.game.vehicles.get_child_count() != _many
 	for q: Node in G.game.vehicles.get_children():
 		var v := q as Vehicle
 		if v == null:
 			continue
 		var b := v.bilge
 		var d := v.global_position.distance_to(eye)
-		var k := b._needs(v, eye) if b.held and not v.sunk and not b.full and d < 80.0 else 0
+		var dry := b.held and not v.sunk and not b.full
+		if dry and look:
+			lids.append(_plot(v))
+		var k := b._needs(v, eye) if dry and d < 80.0 else 0
 		if k > 0:
-			near.append([(k - 2) * -1000.0 + d - (4.0 if b.slot else 0.0), v])
-		else:
+			near.append([k * -1000.0 + d - (4.0 if b.slot else 0.0), v])
+		elif b.slot:
 			b.slot = false
+			b._shut(v)  # крышка ложится в тот же кадр, а не на следующем шаге физики: иначе внутри мелькает море
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for i in near.size():
-		(near[i][1] as Vehicle).bilge.slot = i < SHIPS
-	var all := [G.mat("water:near"), G.mat("water:mid")]  # корма большого судна бывает уже на соседнем листе моря
+		var b := (near[i][1] as Vehicle).bilge
+		if b.slot != (i < SHIPS):
+			b.slot = i < SHIPS
+			b._shut(near[i][1])
 	var n := mini(near.size(), SHIPS)
-	if n > 0 or _cut > 0:
-		for m: ShaderMaterial in all:
-			m.set_shader_parameter("hulls", n)
-	_cut = n
+	var who: Array[int] = []
+	for i in n:
+		who.append((near[i][1] as Vehicle).get_instance_id())
+	if look or who != _who:
+		# Где стоят суда, меняется медленно: листы воды с вырезом и без перебираем три раза в секунду.
+		_look = now + 330
+		_many = G.game.vehicles.get_child_count()
+		_who = who
+		var cut: Array[Rect2] = []
+		for i in n:
+			cut.append(_plot(near[i][1]))
+		if not look:
+			lids = _lids
+		_lids = lids
+		G.water.spare(cut, lids)
+	if n != _sent.get("hulls", 0):
+		_send("hulls", n)
 	if n == 0:
 		return
 	var inv: Array[Projection] = []
@@ -651,14 +677,34 @@ static func sync() -> void:
 		inv.append(Projection(b.inverse(v)))
 		boxes.append(b.box)
 		kind[i] = 1.0 if b.keel else 0.0
-		for m: ShaderMaterial in all:
-			m.set_shader_parameter("hull%d" % i, b.picture())
-	for m: ShaderMaterial in all:
-		m.set_shader_parameter("hull_inv", inv)
-	for m: ShaderMaterial in all:
-		m.set_shader_parameter("hull_box", boxes)
-	for m: ShaderMaterial in all:
-		m.set_shader_parameter("hull_kind", kind)
+		_send("hull%d" % i, b.picture())
+	_send("hull_inv", inv)
+	_send("hull_box", boxes)
+	_send("hull_kind", kind)
+
+
+static var _sent: Dictionary = {}  # что уже стоит в шейдере: каждая замена картинки пересобирает материал заново
+static var _look := 0
+static var _many := -1
+static var _who: Array[int] = []
+static var _lids: Array[Rect2] = []
+
+
+static func _send(what: String, value: Variant) -> void:
+	if _sent.has(what) and _sent[what] == value:
+		return
+	_sent[what] = value
+	for m: String in ["water_hull", "water_mid_hull"]:  # корма большого судна бывает уже на соседнем листе моря
+		G.mat(m).set_shader_parameter(what, value)
+
+
+## Место судна на плане, с запасом на ход и качку.
+static func _plot(v: Vehicle) -> Rect2:
+	var t := v.global_transform
+	var r := Rect2(G.flat(t * v._lo), Vector2.ZERO)
+	for e: Vector3 in [Vector3(v._hi.x, v._lo.y, v._lo.z), Vector3(v._lo.x, v._lo.y, v._hi.z), Vector3(v._hi.x, v._lo.y, v._hi.z)]:
+		r = r.expand(G.flat(t * e))
+	return r.grow(4.0)
 
 
 static var _arks := 0
@@ -696,5 +742,3 @@ static func _part(eye: Vector3) -> void:
 		size[i * 2 + 1] = v._wide * 0.5 + 0.25
 	RenderingServer.global_shader_parameter_set("ark_c", size)
 
-
-static var _cut := 0  # сколько вырезов стоит в шейдере сейчас

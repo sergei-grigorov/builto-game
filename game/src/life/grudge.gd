@@ -163,6 +163,8 @@ func refusal(q: Person) -> String:
 
 ## Чем встретят в разговоре. Пусто - как всех.
 func word(v: Dictionary) -> String:
+	if outcast(v):
+		return Lang.t("Ты под стражей. Отсидишь, тогда и поговорим.") if not G.folk.jail.on.is_empty() else Lang.t("Тебя отсюда выгнали. Без даров разговора не будет.")
 	var m := mood(v)
 	if int(m.raw) >= ASK:
 		var pal: String = G.folk.villages[m.foe].name
@@ -174,8 +176,16 @@ func word(v: Dictionary) -> String:
 	return ""
 
 
+## Выгнан и ещё не прощён или сидит у них: какая уж тут торговля.
+static func outcast(v: Dictionary) -> bool:
+	var on := G.folk.jail.on
+	return v.has("banned") and G.sky.time >= float(v.get("pass", 0.0)) or not on.is_empty() and on.v == v.get("id", "")
+
+
 ## Не торгуют совсем.
 func shuns(v: Dictionary) -> bool:
+	if outcast(v):
+		return true
 	var m := mood(v)
 	return int(m.lvl) >= BEAT or int(m.lvl) >= ASK and v.has("spurn")
 
@@ -361,7 +371,7 @@ func _ambush(v: Dictionary, n: int) -> Array[Person]:
 	var at := Vector3.INF
 	for i in 11:
 		var p := me + way.rotated(Vector3.UP, (i + 1) / 2 * 0.5 * (1 if i % 2 else -1)) * 30.0
-		if G.world.water_level(p.x, p.z) < -900.0 and not Brain.seen(Vector3(p.x, G.world.top(p.x, p.z) + 1.2, p.z)):
+		if G.world.water_level(p.x, p.z) < -900.0 and (Comings.behind(p) or Rim.hidden(Vector3(p.x, G.world.top(p.x, p.z), p.z))):
 			at = p
 			break
 	if at == Vector3.INF:
@@ -1042,7 +1052,7 @@ class Bully extends Brain:
 
 	func _walk(q: Person, v: Vector3, sp: float, dt: float) -> Array:
 		q.state = "walk"
-		return [q._bypass(v, dt) if v.length() > 4.0 and not ghost else v, sp]
+		return [v, sp]  # обходит преграды Person, второй раз за кадр не надо
 
 	func drive(q: Person, dt: float) -> Array:
 		_t += dt

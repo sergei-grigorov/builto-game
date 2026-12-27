@@ -20,7 +20,7 @@ static func of(v: Dictionary, home: Vector3) -> Dictionary:
 	var stone := k in ["stone2", "stone3"]
 	var step := STONE if stone else Blueprint.storey(G.folk._mat(v, k), G.folk._tall(v, k))
 	var floor_ := roundi((home.y - 0.4 - G.vec(v.plots[i]).y) / step)
-	var door := _door(home - Vector3(0, step * floor_ if stone else 0.0, 0))
+	var door := _door(home - Vector3(0, step * floor_ if stone else 0.0, 0), k == "barrack")
 	if door == null:
 		return {}
 	var z := door.xf.basis.z.normalized()
@@ -101,13 +101,19 @@ static func _plot(v: Dictionary, home: Vector3) -> int:
 	return -1
 
 
-static func _door(at: Vector3) -> Build.Piece:
+## two - у барака две двери рядом, на высоте одной: берут ту, что ближе к этой половине.
+static func _door(at: Vector3, two := false) -> Build.Piece:
 	var best: Build.Piece = null
 	var least := 1.5
 	for id in G.build.structure.near(at + Vector3(0, 0.9, 0), 4.2):
 		var q: Build.Piece = G.build.parts.get(id)
-		if q and q.item == "door" and absf(q.xf.origin.y - at.y - 0.9) < least:
-			least = absf(q.xf.origin.y - at.y - 0.9)
+		if q == null or q.item != "door":
+			continue
+		var off := absf(q.xf.origin.y - at.y - 0.9)
+		if off < 1.5 and two:
+			off += G.flat(q.xf.origin - at).length() * 0.1
+		if off < least:
+			least = off
 			best = q
 	return best
 
@@ -147,5 +153,4 @@ static func swing(id: int, open: bool) -> bool:
 	var q: Build.Piece = G.build.parts.get(id)
 	if q == null or not q.node is Fitted or bool(q.data.get("open", false)) == open:
 		return false
-	(q.node as Fitted).toggle()
-	return true
+	return (q.node as Fitted).toggle()

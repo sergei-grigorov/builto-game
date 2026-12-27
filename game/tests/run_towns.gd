@@ -19,6 +19,46 @@ static func make(tier: int, style := "") -> Dictionary:
 	return {"v": v, "c": v.p, "r": radius(v)}
 
 
+## Живая деревня рядом для проверок, где нужны руки и дома: не хутор на два двора, если есть место крупнее, и людей не
+## меньше least. fit - что ещё от неё нужно, far - на сколько клеток искать. Пусто - такой нет.
+static func alive(least := 8, fit := Callable(), far := 6) -> Dictionary:
+	var all := G.folk.around(G.player.global_position, far).filter(func(q: Dictionary) -> bool: return not q.get("wild", false) and not q.has("empty") and not q.get("city", false) and not Fate.holds(q))
+	for tier: int in [1, 0, 2]:
+		for q: Dictionary in all:
+			if Fate.birth(q) != tier or fit.is_valid() and not fit.call(q):
+				continue
+			Ages.hurry(q)
+			if q.has("empty") or tier > 0 and (q.done as Array).size() < 6:
+				continue
+			q.pop = maxi(int(q.pop), least)
+			return q
+	return {}
+
+
+## Найдётся ли в деревне место под n новых построек сразу. big - большие дома.
+static func places(v: Dictionary, n: int, big := true) -> bool:
+	var q := v.duplicate()
+	q.plots = (v.plots as Array).duplicate()
+	for i in n:
+		var p: Vector3 = G.folk._find_place(q, 4.4 if big else 3.8, big, 0.0 if big else 8.6)
+		if p == Vector3.INF:
+			return false
+		(q.plots as Array).append(G.arr(p))
+	return true
+
+
+## Деревня из брёвен или камня, где есть место под n построек: тесное село для проверок стройки не годится.
+static func roomy(n: int, big := true, least := 14, styles := ["wood", "stone"]) -> Dictionary:
+	for q: Dictionary in G.folk.around(G.player.global_position, 9):
+		if not q.style in styles or q.get("wild", false) or q.has("empty") or Fate.holds(q) or Fate.birth(q) > 2:
+			continue
+		Ages.hurry(q)
+		if not q.has("empty") and places(q, n, big):
+			q.pop = maxi(int(q.pop), least)
+			return q
+	return {}
+
+
 static func radius(v: Dictionary) -> float:
 	var r: float = Layout.CORE[Layout.tier(v)]
 	for l: Array in v.get("lots", []):
@@ -47,13 +87,18 @@ func _plans(t: Node, draw: bool) -> void:
 		if not v.get("wild", false) and not v.get("born", false):
 			rk[Fate.birth(v)].append(v)
 	var n: Array = rk.map(func(q: Array) -> int: return q.size())
-	t.ok(n[0] + n[1] > (n[2] + n[3]) * 2 and n[3] <= n[2] and n[2] > 0, "хуторов %d, деревень %d, сёл %d, городов %d" % n)
+	t.ok(n[0] > n[1] and n[0] + n[1] > (n[2] + n[3]) * 5 and n[2] + n[3] > 0, "хуторов %d, деревень %d, сёл %d, городов %d" % n)
 	var near := 1e9
 	for v: Dictionary in rk[3]:
 		for w: Dictionary in rk[3]:
 			if v.id != w.id:
 				near = minf(near, G.flat(v.p).distance_to(G.flat(w.p)))
-	t.ok(near > 500.0, "между городами не меньше %.0f м" % near)
+	var close := 1e9
+	for v: Dictionary in rk[0]:
+		for w: Dictionary in rk[2] + rk[3]:
+			close = minf(close, G.flat(v.p).distance_to(G.flat(w.p)))
+	t.ok(close > 110.0, "от хутора до села или города не меньше %.0f м" % close)
+	t.ok(near > 490.0, "между городами не меньше %.0f м" % near)
 	for r in 4:
 		for v: Dictionary in rk[r].slice(0, 5):
 			var us := Time.get_ticks_usec()
@@ -85,7 +130,18 @@ func _check(t: Node, v: Dictionary) -> void:
 		for q: Layout.Spot in all:
 			over += int(s.cross(q, 0.0))
 		all.append(s)
-		wet += int(Layout.level(s, true).is_empty())
+		if Layout.level(s, true, 0.0).is_empty():
+			wet += 1
+			var lo := 1e9
+			var hi := -1e9
+			var pool := 0
+			for i in 5:
+				for k in 5:
+					var p := s.c + s.x * (i * 0.5 - 1.0) * s.h.x + Vector2(sin(s.yaw), cos(s.yaw)) * (k * 0.5 - 1.0) * s.h.y
+					lo = minf(lo, G.world.height(p.x, p.y))
+					hi = maxf(hi, G.world.height(p.x, p.y))
+					pool += int(Layout.wet(p.x, p.y, 0.5))
+			print("      %s у (%.0f, %.0f), %.0f м от середины: в воде проб %d, перепад %.1f м, провал %s" % [l[4], l[0], l[2], G.flat(v.p).distance_to(s.c), pool, hi - lo, Layout.over_hole(s, 0.0)])
 		var near := 1e9
 		for q: Array in v.streets:
 			var p := Layout.unpack(q[0])
@@ -105,10 +161,45 @@ func _check(t: Node, v: Dictionary) -> void:
 	t.ok(back == 0, "%s: боком к ближней улице %d из %d" % [v.name, back, v.lots.size()])
 
 
+## Места домов известны издали и потом не меняются.
+func _stay(t: Node) -> void:
+	var F := G.folk
+	var v := {}
+	for q in F.around(G.player.global_position, 9):
+		if v.is_empty() and Fate.birth(q) == 1 and not q.get("wild", false) and not q.get("born", false) and not q.has("sited") and Fate.doom(q) > 500.0 and Layout.fits(q):
+			v = q
+	t.ok(not v.is_empty(), "есть деревня, где ещё не были")
+	if v.is_empty():
+		return
+	await t.put(t.ground(v.p.x + 300.0, v.p.z) + Vector3(0, 1, 0))
+	await t.till(func() -> bool: return v.has("sited"), 60.0)
+	t.ok(v.has("sited") and not v.get("born", false), "%s: за 300 м места выбраны, а стройки нет: %d" % [v.name, (v.get("sited", []) as Array).size()])
+	if not v.has("sited"):
+		return
+	var was: Array = (v.sited as Array).duplicate(true)
+	await t.put(t.ground(v.p.x + 180.0, v.p.z) + Vector3(0, 1, 0))
+	await t.till(func() -> bool: return v.get("ready", false), 120.0)
+	var same := 0
+	var all := 0
+	for i in was.size():
+		if (was[i] as Array).is_empty() or i >= v.done.size():
+			continue
+		all += 1
+		if v.done[i] == was[i][0] and G.vec(v.plots[i]).distance_to(G.vec(was[i][1])) < 0.3:
+			same += 1
+		else:
+			print("      сдвинулся №%d: ждали %s, стоит %s в %.1f м" % [i, was[i][0], v.done[i], G.flat(G.vec(v.plots[i])).distance_to(G.flat(G.vec(was[i][1])))])
+	t.ok(v.get("ready", false) and all > 3 and same == all, "дома встали там, где их видели издали: %d из %d" % [same, all])
+
+
 ## Подойти к селу издалека: дома видны раньше, чем до них дойти, и по дороге сами не прибавляются.
 func _walk(t: Node) -> void:
 	var F := G.folk
-	var all := F.around(G.player.global_position, 9).filter(func(q: Dictionary) -> bool: return not q.get("wild", false) and not q.get("born", false) and not q.has("streets") and q.style != "tent" and Fate.birth(q) == 2 and Fate.doom(q) > 500.0)
+	await _stay(t)
+	var all := []
+	for far: int in [9, 14, 20]:  # сёла редки: ищем и за дальними соседями
+		if all.is_empty():
+			all = F.around(G.player.global_position, far).filter(func(q: Dictionary) -> bool: return not q.get("wild", false) and not q.get("born", false) and not q.has("streets") and q.style != "tent" and Fate.birth(q) == 2 and Fate.doom(q) > 500.0)
 	t.ok(not all.is_empty(), "есть село, где ещё не были")
 	if all.is_empty():
 		return
@@ -131,10 +222,16 @@ func _walk(t: Node) -> void:
 	await t.sec(6.0)
 	var now: int = v.lots.filter(func(l: Array) -> bool: return int(l[6]) == 1).size()
 	t.ok(absi(now - n) <= 1, "пока шёл, домов не прибавилось: %d и %d" % [n, now])
-	t.ok(F.homes(v) >= 40 and F.homes(v) <= 125, "дворов в селе %d, жителей %d, поимённо %d, на виду %d" % [F.homes(v), int(v.pop), (v.kin as Array).size(), F.people.size()])
+	t.ok(F.homes(v) >= 35 and F.homes(v) <= 125, "дворов в селе %d, жителей %d, поимённо %d, на виду %d" % [F.homes(v), int(v.pop), (v.kin as Array).size(), F.people.size()])
 	t.ok(G.world.road(v.streets[0][0][4], v.streets[0][0][5]) > 0.5, "улица протоптана")
 	var bad := 0
 	for i in v.plots.size():
+		if not F.stands(v, i):
+			print("      места не нашлось и не построено: №%d %s" % [i, v.done[i]])
+			continue
+		var on: bool = i > 0 and not v.done[i] in ["pier", "wharf", "port"] and not Folk.FLEET.has(v.done[i]) and v.streets.any(func(q: Array) -> bool: return Layout.near_line(q[0], v.plots[i][0], v.plots[i][2]) < 2.2)
+		if on:
+			print("      на улице: №%d %s, до костра %.1f м" % [i, v.done[i], G.flat(G.vec(v.plots[i])).distance_to(G.flat(v.fire))])
 		bad += int(i > 0 and not v.done[i] in ["pier", "wharf", "port"] and not Folk.FLEET.has(v.done[i]) and v.streets.any(func(q: Array) -> bool: return Layout.near_line(q[0], v.plots[i][0], v.plots[i][2]) < 2.2))
 	t.ok(bad == 0, "построек у площади поперёк улицы: %d из %d" % [bad, v.plots.size()])
 

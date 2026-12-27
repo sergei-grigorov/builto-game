@@ -474,15 +474,13 @@ static func _out(v: Dictionary, i: int, r: Dictionary) -> Dictionary:
 	return r
 
 
-## То же, но с записью для дороги: ватага, стража, отряд. Живого человека с этого места убираем.
+## То же, но с записью для дороги: ватага, стража, отряд. Сам человек ждёт, пока его заберут, см. Comings.parting.
 static func take(v: Dictionary, i: int) -> Dictionary:
 	var q := body(v, i)
 	var m := {"village": v.id, "index": i, "name": q.pname if q else name_of(v, i), "role": "", "at": G.arr(q.global_position if q else v.p)}
 	m.who = leave(v, i)
 	if q:
-		q._drop_steps()
-		G.folk.people.erase(q)
-		q.queue_free()
+		Comings.part(q)  # тело не пропадает: его заберёт ватага
 	return m
 
 
@@ -564,7 +562,15 @@ static func lose(v: Dictionary, n: int, floor_ := 4, why := "raid") -> int:
 	return k
 
 
-## Люди в дорогу: кто стоит рядом - тех и забираем, остальных по списку. Не меньше одного мужчины и одной женщины в ватаге, если есть.
+## Дома ли он и свободен: не в лесу с артелью и не занят на улице чужим делом. Кого не видно, тот в доме.
+static func idle(v: Dictionary, i: int) -> bool:
+	if v.has("cut") and i in G.folk.lumber.away(v):
+		return false
+	var q := body(v, i)
+	return q == null or q.brain == null and not q.guest
+
+
+## Люди в дорогу: кто стоит рядом - тех и забираем, остальных по списку, а кто в лесу или занят - последними. Не меньше одного мужчины и одной женщины в ватаге, если есть.
 static func crowd(v: Dictionary, n: int) -> Array:
 	var all := ids(v)
 	var near: Array[int] = []
@@ -572,7 +578,8 @@ static func crowd(v: Dictionary, n: int) -> Array:
 		if is_instance_valid(q) and is_same((q as Person).village, v) and not (q as Person).guest and not (q as Person).kid and (q as Person).brain == null and (q as Person).index in all:
 			near.append((q as Person).index)
 	var boss := Elder.chief(v)
-	all = near + all.filter(func(i: int) -> bool: return not i in near)
+	var rest := all.filter(func(i: int) -> bool: return not i in near)
+	all = near + rest.filter(func(i: int) -> bool: return idle(v, i)) + rest.filter(func(i: int) -> bool: return not idle(v, i))
 	if boss in all and all.size() > n:
 		all.erase(boss)
 	var out := []
@@ -640,6 +647,9 @@ static func _grow_up(v: Dictionary, here: bool) -> void:
 			if q and q.kid:
 				q.grow(stage(r))
 			continue
+		if q and not Rim.hidden(q.global_position):
+			q.grow(1.0)
+			continue  # на глазах из подростка взрослым не становятся: подождёт, пока отвернутся
 		(v.kids as Array).erase(r)
 		_tell("подрос", v, r)
 		if (v.kin as Array).size() >= NAMED:
@@ -676,11 +686,15 @@ static func _wither(v: Dictionary, dt: float, here: bool) -> void:
 		var q := body(v, i) if here else null
 		if q and (q.brain != null or q.state != "sleep" and not Creature.unseen(q)):
 			continue
+		G.folk.graves.fresh = {}
+		die(v, i, "age")
 		if q:
+			# Утром его вынесут и проводят, см. Farewell.
+			G.folk.farewell.fall(q, G.folk.graves.fresh, true)
+			q.dead = true
 			G.folk.people.erase(q)
 			q.queue_free()
-		die(v, i, "age")
-		if here and v.get("seen", false):
+		elif here and v.get("seen", false):
 			G.say((Lang.t("%s: %s дожила свой век, её проводили всей деревней") if r.w else Lang.t("%s: %s дожил свой век, его проводили всей деревней")) % [v.name, full(r)])
 	var mob: Dictionary = v.get("mob", {})
 	if not mob.is_empty():

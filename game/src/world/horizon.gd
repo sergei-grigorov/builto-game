@@ -4,6 +4,7 @@ extends Node3D
 
 const TILE := 256.0
 const FAR_VILLAGE := 900.0
+const SHAPE := 300.0  # ближе вместо картинки стоит модель того самого дома, что там построен
 const FLAT := 95.0  # ближе картинка дома стоит, только пока настоящий ещё не нарисован
 
 var _woods: Dictionary = {}  # Vector2i -> числа картинок
@@ -39,7 +40,7 @@ func _woods_around(p: Vector3) -> void:
 			if not _woods.has(k) and not _wait.has(k):
 				_wait[k] = true
 				var w := G.world
-				G.job(func() -> void: _done.call_deferred(k, w.groves(k.x, k.y, TILE)))
+				G.job(func() -> void: _done.call_deferred(k, w.groves(k.x, k.y, TILE)), false, Vector3((k.x + 0.5) * TILE, 0, (k.y + 0.5) * TILE))
 	# Там, где уже стоят настоящие деревья, силуэты не нужны.
 	if G.flora.field._late:
 		return
@@ -84,25 +85,29 @@ func _villages(p: Vector3) -> void:
 			_homes.erase(id)
 	for id: String in near:
 		var v: Dictionary = near[id]
-		if not _homes.has(id) or _homes[id].n != (v.plots as Array).size():
+		if not _homes.has(id) or _homes[id].n != _known(v):
 			if _homes.has(id):
 				_homes[id].node.queue_free()
 			_homes[id] = _settle(v)
 		var h: Dictionary = _homes[id]
 		# Как только рядом поднялись настоящие стены, картинка уступает им место.
 		var seen := PackedFloat32Array()
+		var solid := {}
 		for i in (h.spots as Array).size():
 			var at: Vector3 = h.spots[i]
 			var d := G.flat(at).distance_to(G.flat(p))
 			if not G.build.shown(at + Vector3(0, 1.0, 0)) and (d > FLAT or d > 20.0 and G.build.waits(at + Vector3(0, 1.0, 0))):
 				seen.append(i)
-		var key := hash([seen, G.sky.night > 0.45])
+				# Дом не должен меняться на другой: что стоит там на самом деле, то и видно издали.
+				if d < SHAPE and h.books[i] != "" and Quarter.cook(h.books[i]):
+					solid[i] = true
+		var key := hash([seen, solid.keys(), G.sky.night > 0.45])
 		if key != h.key:
 			h.key = key
-			_draw(v, h, seen)
+			_draw(v, h, seen, solid)
 
 
-func _draw(v: Dictionary, h: Dictionary, seen: PackedFloat32Array) -> void:
+func _draw(v: Dictionary, h: Dictionary, seen: PackedFloat32Array, solid: Dictionary) -> void:
 	for n: Node in h.node.get_children():
 		n.queue_free()
 	if seen.is_empty():
@@ -113,14 +118,25 @@ func _draw(v: Dictionary, h: Dictionary, seen: PackedFloat32Array) -> void:
 	for q in seen:
 		var i := int(q)
 		var at: Vector3 = h.spots[i]
-		Scape.push(b, pic, at - Vector3(0, 0.3, 0), 0.8 if v.style == "tent" else 1.0, fmod(i * 0.37, 1.0), Scape.HOME)
+		if solid.has(i):
+			var m := MeshInstance3D.new()
+			m.mesh = Quarter.model(h.books[i])[1]
+			m.material_override = Quarter._coat(m.mesh)
+			m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			Shade.cast(m, false)
+			h.node.add_child(m)
+			var s: Vector2 = G.folk._slope(at, 3.4)
+			m.global_transform = Transform3D(Basis(Vector3.UP, atan2(at.x - v.p.x, at.z - v.p.z)), Vector3(at.x, (s.x + s.y) * 0.5 if Quarter.bare(h.books[i]) else s.y + 0.16, at.z))
+		else:
+			Scape.push(b, pic, at - Vector3(0, 0.3, 0), 0.8 if v.style == "tent" else 1.0, fmod(i * 0.37, 1.0), Scape.HOME)
 		if i % 2 == 0 and v.style != "adobe" and not v.has("empty"):
 			Scape.push(b, "smoke", at + Vector3(0.5, 4.2, 0), 1.0, fmod(i * 0.37, 1.0), Scape.SMOKE)
 		for s: float in [-1.3, 1.5]:
 			lamps.append(Transform3D(Basis(), at + Vector3(s, 1.5, s)))
-	h.node.add_child(Scape.node(b, "homes"))
+	if not b.is_empty():
+		h.node.add_child(Scape.node(b, "homes"))
 	if G.sky.night > 0.45 and not v.has("empty"):
-		var lights := MultiMeshInstance3D.new()
+		var lights := G.many()
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		var box := BoxMesh.new()
@@ -135,11 +151,27 @@ func _draw(v: Dictionary, h: Dictionary, seen: PackedFloat32Array) -> void:
 		h.node.add_child(lights)
 
 
+static func _known(v: Dictionary) -> int:
+	return (v.plots as Array).size() * 1000 + (v.get("sited", []) as Array).size()
+
+
 func _settle(v: Dictionary) -> Dictionary:
 	var spots: Array = []
-	for i in mini((v.plots as Array).size(), (v.done as Array).size()):
-		if v.done[i] in ["house", "rich", "craft", "smith", "barrack", "tall", "tower3", "manor", "barn"] and v.plots[i] is Array:
-			spots.append(G.vec(v.plots[i]))
+	var books: Array[String] = []  # какой дом на этом месте, пусто - известен только уклад
+	# Что уже построено, а дальше - места, выбранные заранее (Folk._foresee): пока деревня поднимается, ни один дом не сдвинется.
+	var sited: Array = v.get("sited", [])
+	for i in maxi(mini((v.plots as Array).size(), (v.done as Array).size()), sited.size()):
+		var k := ""
+		var at := Vector3.INF
+		if i < (v.plots as Array).size() and i < (v.done as Array).size():
+			k = v.done[i]
+			at = G.vec(v.plots[i]) if v.plots[i] is Array else Vector3.INF
+		elif i < sited.size() and not (sited[i] as Array).is_empty():
+			k = sited[i][0]
+			at = G.vec(sited[i][1])
+		if k in ["house", "rich", "craft", "smith", "barrack", "tall", "tower3", "manor", "barn"] and at != Vector3.INF and G.flat(at - (v.p as Vector3)).length() > 1.0:
+			spots.append(at)
+			books.append(Houses.yard(v, k, i))
 	if spots.is_empty():
 		# Сюда ещё никто не доходил: дворы стоят вокруг костра.
 		for i in 5:
@@ -147,6 +179,7 @@ func _settle(v: Dictionary) -> Dictionary:
 			var q: Vector3 = v.p + Vector3(cos(a), 0, sin(a)) * (13.0 + 2.5 * (i % 3))
 			q.y = G.world.height(q.x, q.z)
 			spots.append(q)
+			books.append("")
 	var root := Node3D.new()
 	add_child(root)
-	return {"node": root, "spots": spots, "key": -1, "n": (v.plots as Array).size()}
+	return {"node": root, "spots": spots, "books": books, "key": -1, "n": _known(v)}

@@ -14,7 +14,7 @@ static func tend(t: Quarter.Town, me: Vector3) -> void:
 		var l: Array = lots[i]
 		if not Publics.is_key(l[4]):
 			continue
-		var on := Ruins.stage(l[4]) < 0 and (int(l[6]) == 1 and Quarter._mesh.has(l[4]) or int(l[6]) == 2 and _whole(l))
+		var on := Ruins.stage(l[4]) < 0 and (int(l[6]) == 1 and Quarter.cooked(l[4]) or int(l[6]) == 2 and _whole(l))
 		if on and not t.vanes.has(i):
 			var list := []
 			for q: Dictionary in Publics.vanes(l[4]):
@@ -62,7 +62,7 @@ static func _made(what: String, r: float) -> bool:
 			continue
 		if not Quarter._ready_for(q[1]):
 			return false
-		_mesh[q[0]] = Quarter.bake(q[1])
+		_mesh[q[0]] = Quarter._painted(Quarter.bake(q[1], false, Vector2.ZERO, false, true))
 	return true
 
 
@@ -78,14 +78,14 @@ static func _parts(what: String, r: float) -> Array:
 
 static func _hang(t: Quarter.Town, i: int, q: Dictionary, at: Transform3D) -> void:
 	for p: Array in _parts(q.what, q.r):
-		var n := MultiMeshInstance3D.new()
+		var n := G.many()
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = _mesh[p[0]]
 		mm.instance_count = 1
 		mm.set_instance_transform(0, Transform3D.IDENTITY)
 		n.multimesh = mm
-		n.material_override = G.mat("multi:built")
+		n.material_override = Quarter._coat(mm.mesh)
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.transform = at
 		t.node.add_child(n)

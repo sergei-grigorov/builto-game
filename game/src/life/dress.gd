@@ -47,9 +47,12 @@ static func ready() -> bool:
 	return not _parts.is_empty()
 
 
+## Складывает ли ещё что-нибудь рабочий поток: с миром не прощаются, пока он не закончит.
+static func busy() -> bool:
+	return not _busy.is_empty() or not Figures._asked.is_empty()
+
+
 static func bye() -> void:
-	for k: String in _busy:
-		WorkerThreadPool.wait_for_task_completion(_busy[k])
 	_busy.clear()
 	_parts = {}
 	_made.clear()
@@ -72,7 +75,7 @@ static func mesh(name: String) -> Mesh:
 	return out
 
 
-static var _busy: Dictionary = {}  # какие сетки складывают рабочие потоки: имя -> задача
+static var _busy: Dictionary = {}  # какие сетки складывают рабочие потоки
 
 
 ## Готова ли сетка; если нет - её складывают в стороне, а человек пока простой. Без запинки кадра, когда подходишь к толпе.
@@ -80,14 +83,14 @@ static func soon(name: String) -> bool:
 	if _made.has(name) or not name.begins_with("w:"):
 		return true  # прежние тела готовы всегда
 	if not _busy.has(name) and _busy.size() < 3:
-		_busy[name] = WorkerThreadPool.add_task(func() -> void: _put.call_deferred(name, _build(name)))
+		_busy[name] = true
+		G.job(func() -> void: _put.call_deferred(name, _build(name)))
 	return false
 
 
 static func _put(name: String, m: ArrayMesh) -> void:
 	if not _busy.has(name):
 		return
-	WorkerThreadPool.wait_for_task_completion(_busy[name])
 	_busy.erase(name)
 	_made[name] = m
 	_keep_few(name)
@@ -380,7 +383,7 @@ static func look(v: Dictionary, i: int, role: String, wear := "", suit_ := {}, k
 	var face: String = "girl" if kid and woman else "boy" if kid else ["woman0", "woman1", "woman0"][s / 23 % 3] if woman else "smith" if role == "smith" and wear == "" else ["man0", "man1", "man2", "sailor"][s / 23 % 4]
 	var locks := "wig" if o.get("wig", false) and not woman else "crown" if face == "smith" else "braid" if woman and s / 29 % 2 == 0 or kid and woman else "w" if woman else "m"
 	return {"name": key(o.set, woman, face, locks, o.hn, kid, o.get("cane", false)), "far": key(o.set, woman, "boy" if kid else "woman0" if woman else "man0" if face in ["man0", "man2"] else "man1", "wig" if locks == "wig" else "w" if woman else "m", o.hn, kid) + "_far",
-		"skin": skin, "hair": hair, "hat": Color(str(o.hat)), "shirt": Color(str(o.top)), "pants": Color(str(o.legs)), "sign": sign_of(o)}
+		"skin": skin, "hair": hair, "hat": Color(str(o.hat)), "shirt": Color(str(o.top)), "pants": Color(str(o.legs)), "sign": sign_of(o), "hn": o.hn}
 
 
 ## Прежнее тело: когда нарядов нет.
@@ -399,7 +402,7 @@ static func far(k: String) -> Mesh:
 
 static func paint(mi: MeshInstance3D, l: Dictionary) -> void:
 	for k: String in ["shirt", "pants", "skin", "hair", "hat"]:
-		mi.set_instance_shader_parameter(k, l[k])
+		G.dye(mi, k, l[k])
 
 
 ## Во что этот человек должен быть одет прямо сейчас.

@@ -1,0 +1,64 @@
+shader_type canvas_item;
+// Сглаживание готовой картинки мира, точка в точку, до растяжки, см. Lens. Приём - FXAA: по яркости соседей находим край, идём вдоль него
+// в обе стороны до его конца и сдвигаем пробу поперёк тем сильнее, чем конец ближе. Искать край в уже растянутой картинке нельзя:
+// между точками он размыт, и зубцы остаются. Четырёх шагов хватает: с двенадцатью, как у движка, края те же.
+render_mode unshaded, blend_disabled;
+
+#define bright(at) dot(textureLod(TEXTURE, at, 0.0).rgb, vec3(0.299, 0.587, 0.114))
+
+void fragment() {
+	vec2 px = TEXTURE_PIXEL_SIZE;
+	vec3 c = textureLod(TEXTURE, UV, 0.0).rgb;
+	float m = dot(c, vec3(0.299, 0.587, 0.114));
+	float u = bright(UV + vec2(0.0, px.y));
+	float d = bright(UV - vec2(0.0, px.y));
+	float l = bright(UV - vec2(px.x, 0.0));
+	float r = bright(UV + vec2(px.x, 0.0));
+	float hi = max(m, max(max(u, d), max(l, r)));
+	float span = hi - min(m, min(min(u, d), min(l, r)));
+	if (span >= max(0.0312, hi * 0.125)) {
+		float dl = bright(UV - px);
+		float ur = bright(UV + px);
+		float ul = bright(UV + vec2(-px.x, px.y));
+		float dr = bright(UV + vec2(px.x, -px.y));
+		float du = d + u;
+		float lr = l + r;
+		float across = abs(dl + ul - 2.0 * l) + abs(du - 2.0 * m) * 2.0 + abs(dr + ur - 2.0 * r);
+		float along = abs(ur + ul - 2.0 * u) + abs(lr - 2.0 * m) * 2.0 + abs(dl + dr - 2.0 * d);
+		bool flat_ = across >= along; // край лежит, а не стоит
+		float a = flat_ ? d : l;
+		float b = flat_ ? u : r;
+		bool first = abs(a - m) >= abs(b - m);
+		float enough = 0.25 * max(abs(a - m), abs(b - m));
+		float mean = 0.5 * ((first ? a : b) + m);
+		vec2 side = (flat_ ? vec2(0.0, px.y) : vec2(px.x, 0.0)) * (first ? -1.0 : 1.0);
+		vec2 way = flat_ ? vec2(px.x, 0.0) : vec2(0.0, px.y);
+		vec2 at = UV + side * 0.5;
+		float p = 1.0;
+		float q = 1.0;
+		float e = bright(at - way) - mean;
+		float f = bright(at + way) - mean;
+		const float STEP[3] = {1.5, 2.5, 5.0};
+		for (int i = 0; i < 3; i++) {
+			bool go_e = abs(e) < enough;
+			bool go_f = abs(f) < enough;
+			if (!go_e && !go_f) break;
+			if (go_e) {
+				p += STEP[i];
+				e = bright(at - way * p) - mean;
+			}
+			if (go_f) {
+				q += STEP[i];
+				f = bright(at + way * q) - mean;
+			}
+		}
+		// Конец ближе с той стороны, где край сменился в нашу сторону, - там и сдвигаем.
+		bool right = ((p < q ? e : f) < 0.0) != (m < mean);
+		float move = right ? 0.5 - min(p, q) / (p + q) : 0.0;
+		// Одинокие точки и тонкие линии приглушаем по всему окружению.
+		float lone = clamp(abs((2.0 * (du + lr) + dl + ul + dr + ur) / 12.0 - m) / span, 0.0, 1.0);
+		lone = (3.0 - 2.0 * lone) * lone * lone;
+		c = textureLod(TEXTURE, UV + side * max(move, lone * lone * 0.75), 0.0).rgb;
+	}
+	COLOR = vec4(c, 1.0);
+}
