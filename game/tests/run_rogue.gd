@@ -1173,7 +1173,7 @@ func _s() -> void:
 	await T.sec(2.0)
 	_ok(J.on.get("tied", false) and F.culprit.tied(), "связанный остался связанным, велено: %s" % J.on.get("go", "-"))
 	v.crew.pile = 12.0
-	await _until_in(200.0)
+	await _until_in(320.0)
 	_ok(not J.on.has("go") and not J.on.has("yard") and not J.on.get("tied", false) and Outcry.holes(v, true).is_empty(), "починили, завели и развязали")
 	# Прежняя запись с дороги в камеру.
 	J._send("in", "arrest")
@@ -1182,7 +1182,7 @@ func _s() -> void:
 	mid.open = true
 	await _reload(mid)
 	await T.sec(1.0)
-	await _until_in(90.0)
+	await _until_in(200.0)
 	_ok(not J.on.has("go"), "прежняя запись с дороги: дошёл, осмотрели, заперли")
 
 

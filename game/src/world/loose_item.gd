@@ -411,8 +411,14 @@ func held() -> bool:
 	var u := PhysicsShapeQueryParameters3D.new()
 	var a := along()
 	var l := a.length()
+	if l < 0.6:
+		# Мелочь, сдвинутая вниз, вся ушла бы под тонкую сетку земли и ничего не задела: ей хватает отвесной черты сквозь середину.
+		_aside = Vector3.ZERO
+		var low := absf(global_basis.x.normalized().y) * _size.x + absf(global_basis.y.normalized().y) * _size.y + absf(global_basis.z.normalized().y) * _size.z
+		var r := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.25, 0), global_position - Vector3(0, low * 0.5 + NEAR, 0), collision_mask & ~G.LAYER_BODY, [get_rid()])
+		return not get_world_3d().direct_space_state.intersect_ray(r).is_empty() or G.water.level(global_position) > global_position.y - _size.y
 	u.shape = cs.shape
-	u.transform = cs.global_transform.orthonormalized().translated(Vector3(0, -(FEEL if _trunk > 0.0 else 0.07 if l >= 0.6 else NEAR), 0))
+	u.transform = cs.global_transform.orthonormalized().translated(Vector3(0, -(FEEL if _trunk > 0.0 else minf(0.07, maxf(0.02, _size[_size.min_axis_index()] * 0.8))), 0))
 	u.collision_mask = collision_mask & ~G.LAYER_BODY
 	u.exclude = [get_rid()]
 	var all := get_world_3d().direct_space_state.collide_shape(u, 32)
@@ -420,14 +426,14 @@ func held() -> bool:
 	_aside = Vector3.ZERO
 	for i in range(0, all.size() - 1, 2):
 		var push := all[i + 1] - all[i]
-		if l < 0.6 or push.length() < 0.001 or absf(push.y) > push.length() * 0.5:
+		if push.length() < 0.001 or absf(push.y) > push.length() * 0.5:
 			pts.append(all[i])
 		else:
 			push.y = 0.0
 			_aside += push * signf(push.dot(global_position - all[i]))
 	if pts.is_empty():
 		return G.water.level(global_position) > global_position.y - _size.y
-	if l < 0.6 or absf(a.y) > l * 0.8:
+	if absf(a.y) > l * 0.8:
 		return true
 	a /= l
 	var lo := INF

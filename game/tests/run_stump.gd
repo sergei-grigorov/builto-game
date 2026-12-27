@@ -395,7 +395,8 @@ func _g() -> void:
 		await T.get_tree().physics_frame
 		woke += int(small.any(func(q: LooseItem) -> bool: return not q.freeze))
 	T.ok(woke == 0, "мелочь не просыпается: шагов %d" % woke)
-	T.ok(not solid or low.global_position.y > G.world.top(d.x, d.z) - 0.5, "провалившееся вышло наверх: %.1f ниже земли, порода %s" % [G.world.top(d.x, d.z) - low.global_position.y, solid])
+	var over := G.world.top(low.global_position.x, low.global_position.z)  # могло и откатиться
+	T.ok(not solid or low.global_position.y > over - 0.3, "провалившееся вышло наверх: %.1f ниже земли, порода %s" % [over - low.global_position.y, solid])
 	_wipe()
 
 

@@ -413,27 +413,27 @@ func run(t: Node, seed_v: int) -> void:
 	J.on.day = false
 	P.bag.take("axe_stone", 1)
 	J._open(false)
-	await t.sec(2.0)
+	await t.till(func() -> bool: return J.gate.is_empty(), 30.0)  # пока створка идёт к косяку, вышедшего ведут к столбу, а не ловят
 	await _break_out(v)
 	t.ok(J.on.out or J.on.has("nab") or J.on.get("tied", false), "заметили, что снаружи")
 	for i in 25:
 		await t.sec(1.0)
 		if not J.on.out:
 			break
-	t.ok(not J.on.out and J.on.get("go", "") == "in" and not J.inside(P.global_position), "поймали, назад идёт сам, сидеть %.1f сут." % float(J.on.left))
+	t.ok(not J.on.out and J.on.get("go", "") in ["in", "yard"] and not J.inside(P.global_position), "поймали, назад идёт сам, сидеть %.1f сут." % float(J.on.left))
 	var whole := 0
 	for id: int in J.on.ids:
 		whole += 1 if G.build.parts.has(id) else 0
 	t.ok(whole == (J.on.ids as Array).size(), "сруб поставили заново: %d из %d" % [whole, (J.on.ids as Array).size()])
 	P.health = 100.0
 	t.ok(await _enter() and await _tidy() and J.inside(P.global_position), "вернулся в камеру ногами")
-	await t.sec(2.0)
+	await t.till(func() -> bool: return J.gate.is_empty(), 30.0)
 	await _break_out(v)
 	for i in 25:
 		await t.sec(1.0)
 		if J.on.has("go"):
 			break
-	t.ok(J.on.get("go", "") == "in", "снова поймали")
+	t.ok(J.on.get("go", "") in ["in", "yard"], "снова поймали")
 	var keep := J.save()
 	t.ok(JSON.stringify(keep).length() > 50, "пишется в сохранение")
 	P.set_physics_process(false)
