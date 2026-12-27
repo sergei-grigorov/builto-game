@@ -114,14 +114,14 @@ static func plan(kind: String, l: float) -> String:
 	if absf(k - 1.0) < 0.03 or c.has("zones"):
 		return kind
 	var name := "%s~%.1f" % [kind, l]
-	if not Shipwright.drafts.has(name):
+	if G.peek(Shipwright.drafts, name) == null:
 		var d: Dictionary = c.duplicate(true)
 		d.l = snappedf(l, 0.1)
 		d.k = snappedf(float(c.k) * k, 0.1)
 		d.masts = (c.masts as Array).map(func(m: Array) -> Array: return [m[0], snappedf(float(m[1]) * k, 0.1), m[2]])
 		if c.has("sprit"):
 			d.sprit = snappedf(float(c.sprit) * k, 0.1)
-		Shipwright.drafts[name] = d
+		G.keep(Shipwright.drafts, name, d)
 	return name
 
 
@@ -204,7 +204,7 @@ func _ask(a: Dictionary, b: Dictionary, s: Vehicle) -> void:
 	var to := dock(b, s._len)
 	var q := {"a": a, "b": b, "s": s, "way": null}
 	_seek = q
-	G.job(func() -> void: q.way = fairway(from, to, need * (0.45 if bold else 1.0)), true)
+	G.ask(q, "way", func() -> Array: return fairway(from, to, need * (0.45 if bold else 1.0)))
 
 
 func _answer() -> void:

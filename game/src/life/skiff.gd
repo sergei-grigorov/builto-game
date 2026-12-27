@@ -35,11 +35,6 @@ var _wake := 0.0
 var _v := 0.0
 
 
-static var _dolls: ArrayMesh = null
-static var _sails: ArrayMesh = null
-static var _nets: ArrayMesh = null
-
-
 ## Слепить всё, из чего состоят лодки жителей, загодя в рабочем потоке: в главном это рывок на треть секунды.
 static func warm() -> void:
 	Dockside.trim_boat()
@@ -102,9 +97,7 @@ static func figure(s: Shaped.Soup, at: Vector3, yaw: float, stand: bool, i: int)
 
 
 static func _figures(seats: Array[Vector3]) -> ArrayMesh:
-	if _dolls == null:
-		_dolls = Baked.mesh("boat/dolls", _mold_figures.bind(seats))
-	return _dolls
+	return G.once("boat/dolls", Baked.mesh.bind("boat/dolls", _mold_figures.bind(seats)))
 
 
 static func _mold_figures(seats: Array[Vector3]) -> ArrayMesh:
@@ -115,9 +108,7 @@ static func _mold_figures(seats: Array[Vector3]) -> ArrayMesh:
 
 
 static func _mast() -> ArrayMesh:
-	if _sails == null:
-		_sails = Baked.mesh("boat/mast", _mold_mast)
-	return _sails
+	return G.once("boat/mast", Baked.mesh.bind("boat/mast", _mold_mast))
 
 
 static func _mold_mast() -> ArrayMesh:
@@ -138,9 +129,7 @@ static func _mold_mast() -> ArrayMesh:
 
 ## Поплавки сети полукругом от борта.
 static func _floats() -> ArrayMesh:
-	if _nets == null:
-		_nets = Baked.mesh("boat/floats", _mold_floats)
-	return _nets
+	return G.once("boat/floats", Baked.mesh.bind("boat/floats", _mold_floats))
 
 
 static func _mold_floats() -> ArrayMesh:
@@ -301,7 +290,7 @@ func _plan() -> void:
 	var b := _goal
 	var q := {"way": null}
 	_ask = q
-	G.job(func() -> void: q.way = Harbor.fairway(a, b, 0.7), true)
+	G.ask(q, "way", func() -> Array: return Harbor.fairway(a, b, 0.7))
 
 
 ## Отошли от стенки: отсюда уже можно идти куда угодно.

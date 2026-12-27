@@ -96,7 +96,7 @@ static var _lock := Mutex.new()
 
 ## Детали судна в осях киля, вперёд - x. stage: 0 - киль и шпангоуты, 1 - обшивка, 2 - палубы, 3 - всё с парусами.
 static func parts(name: String, stage := 3) -> Array:
-	var c: Dictionary = PLANS[name] if PLANS.has(name) else drafts[name]
+	var c: Dictionary = PLANS[name] if PLANS.has(name) else G.peek(drafts, name)
 	var key := "%s/%d/%d" % [name, stage, c.hash()]
 	_lock.lock()
 	var had: Array = _kept.get(key, [])
@@ -140,7 +140,7 @@ static func warm() -> void:
 
 
 static func _draw(name: String, stage: int) -> Array:
-	var c: Dictionary = PLANS[name] if PLANS.has(name) else drafts[name]
+	var c: Dictionary = PLANS[name] if PLANS.has(name) else G.peek(drafts, name)
 	var out := []
 	var w := Yard.rib_half(c.k)
 	var h := tall(c)
@@ -520,11 +520,9 @@ static func _add(out: Array, _s: Yard.Ship, r: Dictionary, list: Array[Build.Pie
 ## Скруглённая передняя стена бака с дверью, край палубы над ней и низкие перила вокруг площадки.
 static func _beak(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 	var i := Yard.beak(s)
-	Yard.beak_round = true
-	Yard.beak_door = true
 	var low := Yard.beak_low(s, i)
 	for k in 80:
-		var q := Yard._plan_beak(s, i, Vector3(0, low + 0.2, 1.0 if k % 2 else -1.0))
+		var q := Yard._plan_beak(s, i, Vector3(0, low + 0.2, 1.0 if k % 2 else -1.0), true, true)
 		if q.get("bad", "") != "":
 			break
 		_add(out, s, q, s.skins)

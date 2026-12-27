@@ -70,8 +70,10 @@ func _orders() -> void:
 		Engine.time_scale = 3.0
 		if q[1] == "boats":
 			# Материал уходит в саму стройку сразу: сверяем запас с тем, что лежит у шлюпки.
-			var got: bool = await T.till(func() -> bool: return not s.skiff.is_empty(), 25.0)
-			Engine.time_scale = 1.0
+			was = _all(s, false)
+			var no := BoatOrder.lay(s, w)
+			var got: bool = no == "" and not s.skiff.is_empty()
+			print("      приказ на шлюпку: ", no if no != "" else "взялись")
 			var spent: Array = BoatOrder.NEED.keys().filter(func(id: String) -> bool: return s.count(id) != int(was.get(id, 0)) - int(BoatOrder.NEED[id]))
 			T.ok(got and spent.is_empty(), "шлюпка: заложена, из запаса ушло ровно по чертежу %s" % [spent])
 			var part := float(s.skiff.get("on", 0)) / maxf(1.0, BoatOrder.parts(s.skiff).size()) if got else 1.0

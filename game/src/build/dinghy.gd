@@ -10,7 +10,6 @@ const TURN := Transform3D(Basis(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 
 
 static var _all := {}  # вид -> образец
 static var _coat := {}  # вид -> сетки лодки на воде: у всех целых лодок они одни
-static var _flat: ArrayMesh = null
 static var _lock := Mutex.new()
 
 
@@ -32,7 +31,7 @@ static var _busy := false
 ## Готовы ли чертёж и сетка. Нет - их лепит рабочий поток, спроси попозже.
 static func ready() -> bool:
 	_lock.lock()
-	var ok := _flat != null and KINDS.all(func(k: String) -> bool: return _coat.has(k))
+	var ok := G.peek(G._once, "boat/flipped") != null and KINDS.all(func(k: String) -> bool: return _coat.has(k))
 	_lock.unlock()
 	if not ok and not _busy:
 		_busy = true
@@ -320,11 +319,7 @@ static func post(v: Vehicle, i: int) -> Array:
 
 ## Перевёрнутая лодка одной сеткой: лежит бортами на песке. Вёсла кладут рядом отдельно.
 static func flipped(list := []) -> ArrayMesh:
-	if list.is_empty():
-		if _flat == null:
-			_flat = Baked.mesh("boat/flipped", _turned_up.bind([]))
-		return _flat
-	return _turned_up(list)
+	return G.once("boat/flipped", Baked.mesh.bind("boat/flipped", _turned_up.bind([]))) if list.is_empty() else _turned_up(list)
 
 
 static func _turned_up(list: Array) -> ArrayMesh:

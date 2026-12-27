@@ -3,7 +3,10 @@ extends RefCounted
 ## Без tools/bake.sh перед прогоном проверять нечего.
 
 
-func run(t: Node, _seed_v: int) -> void:
+func run(t: Node, seed_v: int) -> void:
+	await t.begin(seed_v)
+	for k: String in ["sloop", "k/schooner", "k/galliot"]:
+		await _kneaded(t, k)
 	t.ok(Baked.ok(), "запечённое на месте и от этого кода")
 	if not Baked.ok():
 		return
@@ -38,6 +41,32 @@ func run(t: Node, _seed_v: int) -> void:
 		var own := Dinghy.coat(k)
 		Baked.live = false
 		t.ok(got.keys() == own.keys() and own.keys().all(func(g: Variant) -> bool: return _like(got[g][0], own[g][0]) and _like(got[g][1], own[g][1])), "%s: сетки те же" % k)
+
+
+## Судно, слепленное по кускам всеми потоками, то же, что слепленное подряд.
+func _kneaded(t: Node, k: String) -> void:
+	var v := Vehicle.new()
+	v.assemble(Traders.parts(k), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO))
+	var hulls := Shaped.hulls(v)
+	Shaped._moulds.clear()
+	var u := Time.get_ticks_msec()
+	var got := []
+	Shaped.knead_all(hulls.map(func(h: Array) -> Array: return h[1]), func(pics: Array) -> void: got.append_array(pics))
+	await t.till(func() -> bool: return not got.is_empty(), 60.0)
+	var a := Time.get_ticks_msec() - u
+	Shaped._moulds.clear()
+	u = Time.get_ticks_msec()
+	var own: Array = Shaped.prepare(v).values()
+	var b := Time.get_ticks_msec() - u
+	var ok := got.size() == own.size()
+	for i in own.size() if ok else 0:
+		ok = ok and got[i].keys() == own[i][1].keys()
+		for g: float in own[i][1] if ok else {}:
+			var x: Array = got[i][g]
+			var y: Array = own[i][1][g]
+			ok = ok and x[2] == y[2] and _like(x[0], y[0]) and _like(x[1], y[1]) and (x[3] == null) == (y[3] == null) and (x[3] == null or _like(x[3], y[3]))
+	t.ok(ok, "%s: по кускам вышло то же, %d мс, подряд %d" % [k, a, b])
+	v.free()
 
 
 func _like(a: ArrayMesh, b: ArrayMesh) -> bool:
