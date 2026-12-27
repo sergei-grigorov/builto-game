@@ -269,74 +269,6 @@ Color BuiltoWorld::color(double x, double z) const {
 double BuiltoWorld::density(Vector3 p) const {
     return world_->density(p.x, p.y, p.z);
 }
-/// Заслон куска земли: самая редкая сетка каждого вида, утопленная в породу на sink. Треугольник
-/// берём, когда в породе и углы его, и середина, и середины сторон. land - ответ build_chunk,
-/// возвращает [точки, тройки], см. Cover.land.
-Array BuiltoWorld::land_cover(Vector3 org, const Array& land, double sink, double firm) const {
-    constexpr int64_t kinds = 5;
-    PackedVector3Array out;
-    PackedInt32Array idx;
-    // Короб с запасом: сетка куска на полметра заходит к соседям, а заслон ещё утоплен.
-    const Vector3 lo = org - Vector3(1, 1, 1), hi = org + Vector3(CHUNK + 1, CHUNK + 1, CHUNK + 1);
-    World::Probe probe(*world_, v3(lo), v3(hi));
-    const auto solid = [&](Vector3 p) {
-        const Vector3 q = org + p;
-        return static_cast<double>(probe.density(q.x, q.y, q.z)) > firm;
-    };
-    for (int64_t i = 0; i < std::min(land.size(), kinds); ++i) {
-        const Array part = land[i];
-        if (part.is_empty())
-            continue;
-        PackedInt32Array thin = part[4];
-        if (part.size() > 7) {
-            const Array far = part[7];
-            for (int64_t k = 0; k < far.size(); ++k) {
-                const PackedInt32Array q = far[k];
-                if (!q.is_empty() && q.size() < thin.size())
-                    thin = q;
-            }
-        }
-        const PackedVector3Array pos = part[0], nrm = part[1];
-        const Vector3 *pp = pos.ptr(), *pn = nrm.ptr();
-        const std::int32_t* pt = thin.ptr();
-        // Вершина ядра -> наша, -1 - в воздухе, -2 - ещё не смотрели.
-        std::vector<std::int32_t> at(static_cast<std::size_t>(pos.size()), -2);
-        std::vector<Vector3> v;
-        std::vector<std::int32_t> made;
-        const auto base = static_cast<std::int32_t>(out.size());
-        for (int64_t t = 0; t + 2 < thin.size(); t += 3) {
-            std::int32_t tri[3];
-            for (int e = 0; e < 3; ++e) {
-                const std::int32_t o = pt[t + e];
-                std::int32_t& to = at[static_cast<std::size_t>(o)];
-                if (to == -2) {
-                    const Vector3 q = pp[o] - pn[o] * f(sink);
-                    to = -1;
-                    if (solid(q)) {
-                        to = static_cast<std::int32_t>(v.size());
-                        v.push_back(q);
-                    }
-                }
-                tri[e] = to;
-            }
-            if (tri[0] < 0 || tri[1] < 0 || tri[2] < 0)
-                continue;
-            const Vector3 a = v[static_cast<std::size_t>(tri[0])];
-            const Vector3 b = v[static_cast<std::size_t>(tri[1])];
-            const Vector3 c = v[static_cast<std::size_t>(tri[2])];
-            if (solid((a + b + c) / 3.0F) && solid((a + b) * 0.5F) && solid((b + c) * 0.5F) &&
-                solid((c + a) * 0.5F))
-                for (const std::int32_t e : tri)
-                    made.push_back(base + e);
-        }
-        out.resize(base + static_cast<int64_t>(v.size()));
-        std::copy(v.begin(), v.end(), out.ptrw() + base);
-        const int64_t had = idx.size();
-        idx.resize(had + static_cast<int64_t>(made.size()));
-        std::copy(made.begin(), made.end(), idx.ptrw() + had);
-    }
-    return Array::make(idx.is_empty() ? PackedVector3Array() : out, idx);
-}
 int BuiltoWorld::material(Vector3 p) const {
     return world_->material(p.x, p.y, p.z);
 }
@@ -526,8 +458,6 @@ void BuiltoWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("biome", "x", "z"), &BuiltoWorld::biome);
     ClassDB::bind_method(D_METHOD("color", "x", "z"), &BuiltoWorld::color);
     ClassDB::bind_method(D_METHOD("density", "p"), &BuiltoWorld::density);
-    ClassDB::bind_method(D_METHOD("land_cover", "org", "land", "sink", "firm"),
-                         &BuiltoWorld::land_cover);
     ClassDB::bind_method(D_METHOD("material", "p"), &BuiltoWorld::material);
     ClassDB::bind_method(D_METHOD("surface", "x", "z", "from"), &BuiltoWorld::surface);
     ClassDB::bind_method(D_METHOD("top", "x", "z"), &BuiltoWorld::top);

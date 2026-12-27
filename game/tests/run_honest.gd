@@ -138,9 +138,7 @@ func _called(v: Dictionary) -> void:
 		b.done = true
 		var again := Brain.new()
 		await T.sec(1.0)
-		if is_instance_valid(q) and q.brain is Leaver and (q.brain as Leaver).away():
-			print("    уже на пороге: такого не окликают")
-		elif is_instance_valid(q) and q.brain is Leaver:
+		if is_instance_valid(q) and q.brain is Leaver:
 			var o := Brain.spawn(v, 961 + i, "farmer", p, again)
 			T.ok(o == q, "позвали снова - вернулся тот же")
 			again.done = true

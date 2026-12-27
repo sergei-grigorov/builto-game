@@ -279,17 +279,6 @@ func _init() -> void:
 	add_child(rig)
 
 
-var guise: Node3D = null  # временный вид целиком, пока корпус лепят
-
-
-## Корпус слеплен и стоит: его можно показывать и копировать.
-func formed() -> bool:
-	return not _dirty and not _moulding
-
-
-var _moulding := false  # хотя бы один корпус ещё в рабочем потоке
-
-
 ## Только что вошло в мир: пока корпус не слеплен и не поставлен, судна не видно, иначе на кадр показались бы одни снасти.
 func _ready() -> void:
 	if visible and not parts.is_empty():
@@ -1213,9 +1202,6 @@ func _process(dt: float) -> void:
 			_dirty = false
 			_redraw()
 			drawn = true
-	if guise and formed():
-		guise.queue_free()
-		guise = null
 	bilge.show(self, dt)
 	if not drawn or not battery._moves.is_empty():
 		battery.tick(dt)
@@ -1278,7 +1264,6 @@ func _redraw() -> void:
 		tints[key].append(Paint.tint(p, p.mesh))
 	_hewn = Build.show_hewn(self, _hewn, hewn)
 	_forms = Shaped.show(self, _forms, forms)
-	_moulding = forms.keys().any(func(k: int) -> bool: return not _forms.has(k))
 	if _tie:
 		_tie.queue_free()
 		_tie = null

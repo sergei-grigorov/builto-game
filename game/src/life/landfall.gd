@@ -548,7 +548,6 @@ class Hearse extends Lighter:
 		b.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		if b._own:
 			b._own.visible = false
-			b._own.remove_meta("raw")  # спрятана нарочно: сама не откроется
 		b._put(b._side(1.0), q.vessel.global_rotation.y)
 		return b
 

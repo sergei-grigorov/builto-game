@@ -236,22 +236,9 @@ static func make(p: Build.Piece) -> Boats:
 	var o := Boats.new()
 	o.piece = p
 	o.transform = p.xf
-	_look(o, p.data.kind)
-	return o
-
-
-## Вид такой шлюпки целиком, в осях её судна: им её показывают, пока её собственный корпус ещё лепится. См. Vehicle.guise.
-static func guise(kind: String) -> Node3D:
-	var o := Node3D.new()
-	o.transform = Dinghy.TURN
-	_look(o, kind)
-	return o
-
-
-static func _look(o: Node3D, kind: String) -> void:
 	for i in 3:
 		var m := MeshInstance3D.new()
-		m.mesh = mesh(kind, i == 0)
+		m.mesh = mesh(p.data.kind, i == 0)
 		m.material_override = G.mat("solid")
 		Shade.cast(m, i == 2, i == 2)
 		if i == 0:
@@ -259,6 +246,7 @@ static func _look(o: Node3D, kind: String) -> void:
 		elif i == 1:
 			Shaped.ranged(m, NEAR, 0.0)
 		o.add_child(m)
+	return o
 
 
 ## Ростры: поперечная балка на двух стойках у бортов и подушки под киль.
@@ -317,11 +305,6 @@ static func unship(v: Vehicle, p: Build.Piece) -> Vehicle:
 	b.moored = true
 	b.global_transform = at
 	b.stow(v, true)
-	# С палубы она не пропадает ни на кадр: до готового корпуса на ней прежний вид.
-	b.guise = guise(str(p.data.kind))
-	b.add_child(b.guise)
-	b.remove_meta("raw")
-	b.visible = true
 	b.reset_physics_interpolation()
 	return b
 

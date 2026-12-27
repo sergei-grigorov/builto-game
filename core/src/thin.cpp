@@ -4,7 +4,6 @@
 #include <array>
 #include <cmath>
 #include <queue>
-#include <span>
 
 namespace builto {
 namespace {
@@ -46,45 +45,6 @@ struct Quad {
                          q[7] * p.z * p.z + 2 * q[8] * p.z + q[9];
         return std::max(0.0, e) / std::max(w, 1e-9);
     }
-};
-
-/// Треугольники вокруг вершины: их почти всегда меньше дюжины, и лежат они тут же, без отдельного
-/// запроса памяти. Порядок прежний.
-class Few {
-public:
-    void push_back(std::int32_t v) {
-        if (!many_ && n_ < near_.size()) {
-            near_[n_++] = v;
-            return;
-        }
-        if (!many_)
-            more_.assign(near_.begin(), near_.end());
-        many_ = true;
-        more_.push_back(v);
-    }
-    void drop(std::int32_t v) {
-        if (many_)
-            std::erase(more_, v);
-        else
-            n_ = static_cast<std::size_t>(
-                std::remove(near_.begin(), near_.begin() + static_cast<std::ptrdiff_t>(n_), v) -
-                near_.begin());
-    }
-    void clear() {
-        more_.clear();
-        n_ = 0;
-        many_ = false;
-    }
-    [[nodiscard]] std::span<const std::int32_t> all() const {
-        return many_ ? std::span<const std::int32_t>(more_)
-                     : std::span<const std::int32_t>(near_.data(), n_);
-    }
-
-private:
-    std::array<std::int32_t, 12> near_{};
-    std::size_t n_ = 0;
-    bool many_ = false;
-    std::vector<std::int32_t> more_;
 };
 
 struct Step {
@@ -129,12 +89,11 @@ public:
         while (!heap.empty()) {
             const Step s = heap.top();
             heap.pop();
-            if (s.ver != ver_[id(s.from)] + ver_[id(s.to)] || around_[id(s.from)].all().empty() ||
+            if (s.ver != ver_[id(s.from)] + ver_[id(s.to)] || around_[id(s.from)].empty() ||
                 !collapse(s.from, s.to))
                 continue;
             push(heap, s.to);
-            ring(s.to, fresh_);
-            for (const std::int32_t u : fresh_)
+            for (const std::int32_t u : ring(s.to))
                 push(heap, u);
         }
     }
@@ -154,20 +113,19 @@ private:
         return {m_.pos[i], m_.pos[i + 1], m_.pos[i + 2]};
     }
 
-    /// Соседние вершины. Список отдаём в готовую память: таких вопросов десятки тысяч на кусок.
-    void ring(std::int32_t v, std::vector<std::int32_t>& out) const {
-        out.clear();
-        for (const std::int32_t t : around_[id(v)].all())
+    [[nodiscard]] std::vector<std::int32_t> ring(std::int32_t v) const {
+        std::vector<std::int32_t> out;
+        for (const std::int32_t t : around_[id(v)])
             for (const std::int32_t u : tri_[id(t)])
                 if (u != v && std::find(out.begin(), out.end(), u) == out.end())
                     out.push_back(u);
+        return out;
     }
 
     /// Не трогаем край куска (иначе щели между соседями) и границы травы, песка и камня.
-    [[nodiscard]] bool fixed(std::int32_t v) {
-        std::vector<std::int32_t>& r = near_;
-        ring(v, r);
-        if (r.size() != around_[id(v)].all().size() || r.size() < 3)
+    [[nodiscard]] bool fixed(std::int32_t v) const {
+        const std::vector<std::int32_t> r = ring(v);
+        if (r.size() != around_[id(v)].size() || r.size() < 3)
             return true;
         for (const std::int32_t u : r)
             if (std::fabs(m_.uv[id(u) * 2] - m_.uv[id(v) * 2]) > 0.02F ||
@@ -178,11 +136,10 @@ private:
         return false;
     }
 
-    void push(std::priority_queue<Step>& heap, std::int32_t v) {
+    void push(std::priority_queue<Step>& heap, std::int32_t v) const {
         if (lock_[id(v)])
             return;
-        ring(v, near_);
-        for (const std::int32_t u : near_) {
+        for (const std::int32_t u : ring(v)) {
             const V d = sub(at(u), at(v));
             const double far = dot(d, d);
             if (far > REACH * REACH || shade_gap(v, u) > 0.07F)
@@ -208,15 +165,14 @@ private:
     }
 
     bool collapse(std::int32_t v, std::int32_t u) {
-        ring(v, near_);
-        ring(u, fresh_);
+        const std::vector<std::int32_t> rv = ring(v), ru = ring(u);
         int common = 0;
-        for (const std::int32_t x : near_)
-            common += std::find(fresh_.begin(), fresh_.end(), x) != fresh_.end() ? 1 : 0;
+        for (const std::int32_t x : rv)
+            common += std::find(ru.begin(), ru.end(), x) != ru.end() ? 1 : 0;
         if (common != 2)
             return false;
         const V pu = at(u);
-        for (const std::int32_t t : around_[id(v)].all()) {
+        for (const std::int32_t t : around_[id(v)]) {
             const auto& q = tri_[id(t)];
             if (q[0] == u || q[1] == u || q[2] == u)
                 continue;
@@ -231,13 +187,13 @@ private:
             if (l1 < 1e-4 || dot(n0, n1) < 0.86 * l0 * l1)
                 return false;
         }
-        for (const std::int32_t t : around_[id(v)].all()) {
+        for (const std::int32_t t : around_[id(v)]) {
             auto& q = tri_[id(t)];
             if (q[0] == u || q[1] == u || q[2] == u) {
                 live_[id(t)] = false;
                 for (const std::int32_t x : q)
                     if (x != v)
-                        around_[id(x)].drop(t);
+                        std::erase(around_[id(x)], t);
                 continue;
             }
             for (std::int32_t& x : q)
@@ -258,8 +214,7 @@ private:
     double limit_ = 0;
     std::vector<std::array<std::int32_t, 3>> tri_;
     std::vector<bool> live_, lock_;
-    std::vector<Few> around_;
-    std::vector<std::int32_t> near_, fresh_; // черновики, см. ring
+    std::vector<std::vector<std::int32_t>> around_;
     std::vector<Quad> quad_;
     std::vector<std::uint32_t> ver_;
 };

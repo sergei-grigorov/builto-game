@@ -408,6 +408,21 @@ func _region_gap(k: Vector3i) -> float:
 	return p.distance_to(p.clamp(lo, lo + Vector3.ONE * REGION))
 
 
+## То же по земле, без высоты.
+func _flat_gap(k: Vector3i) -> float:
+	var lo := Vector2(k.x, k.z) * REGION
+	var p := G.flat(G.player.global_position)
+	return p.distance_to(p.clamp(lo, lo + Vector2.ONE * REGION))
+
+
+## Чья очередь рисоваться. Дом, что ещё стоит моделью, сменится только весь сразу: его верхние этажи ждать наравне с далёкими
+## домами не должны.
+func _queue_gap(k: Vector3i, want: bool) -> float:
+	if want:
+		return _flat_gap(k) + absf(k.y * REGION - G.player.global_position.y) * 0.05
+	return _region_dist(k) if _region_gap(k) > CLOSE else _region_gap(k)
+
+
 static var skins := true  # выключают только в замере, чтобы сравнить цену
 const CLOSE := 8.0  # до участка ближе - рисуется первым и своего кадра не ждёт
 const STEPS: Array[float] = [3.6, 7.2, 30.0]  # до скольких метров какая подробность
@@ -2092,7 +2107,7 @@ func _process(dt: float) -> void:
 		if r.get("calm", false):
 			# Из тех, что могут подождать, первым идёт ближний: под ногами подробность нужнее.
 			if _slow.is_empty() and not r.has("waking") and (r.get("want", false) or Engine.get_process_frames() - int(r.get("hot", -9)) > 2):
-				var d := _region_dist(k) if _region_gap(k) > CLOSE else _region_gap(k)
+				var d := _queue_gap(k, r.get("want", false))
 				if d < best:
 					best = d
 					next = k
@@ -2130,7 +2145,7 @@ func _process(dt: float) -> void:
 		if not (_regions.has(k) and _regions[k].live):
 			_drop_held(k)
 			continue
-		var d := _region_dist(k) if _region_gap(k) > CLOSE else _region_gap(k)
+		var d := _queue_gap(k, _held[k].want)
 		var carved := _carve(_held[k])  # спрашиваем каждого: так все резцы заняты сразу
 		if d < best and carved and not (_held[k].nodes as Array).any(func(n: Variant) -> bool: return is_instance_valid(n) and n is Fitted and (n as Fitted).raw):
 			best = d
@@ -2143,7 +2158,7 @@ func _process(dt: float) -> void:
 	if done != null:
 		began = Time.get_ticks_usec()
 		var j: Dictionary = _held[done]
-		var near: bool = best <= CLOSE or j.want and _region_gap(done) < CLOSE * 2.0  # здесь дом ещё стоит моделью
+		var near: bool = best <= CLOSE or j.want and _flat_gap(done) < CLOSE * 2.0  # здесь дом ещё стоит моделью
 		if _prepare(j, began + (G.spare(4000, 3000) if near else G.spare(2000, 1000))) and (near or G.room(&"участок", began)):
 			_held.erase(done)
 			j.now = false
