@@ -36,6 +36,7 @@ LANES = (os.cpu_count() or 2) + 1  # прогонов сразу: ядер у м
 AIM = 3  # минут на дорожку; дольше идут только неделимые прогоны. Вес в списке - минуты прогона на занятой машине
 MOST = 14  # машин: одновременно работ не больше двадцати, место нужно и подготовке
 LIMIT = 20 * 60  # секунд на прогон, если не сказано иное
+HEAP = ["env", "LD_PRELOAD=/lib/x86_64-linux-gnu/libc_malloc_debug.so.0", "GLIBC_TUNABLES=glibc.malloc.check=3"]  # строгая куча: «gang m +HEAP», «run split 7 t heap»
 AGAIN = 8 * 60  # провал дольше этого второй раз не гоняем: машине отпущено 50 минут
 QUIET = 240  # после ошибки в коде прогон часто замирает: столько ждём вывода и снимаем
 DUMB = 360  # и без ошибки столько молчат только зависшие
@@ -58,7 +59,7 @@ def wanted(full, text):
         return full
     out = []
     for p in asked:
-        env = [w[1:] for w in p if re.fullmatch(r"\+(BUILTO_\w+|TRACE)", w)] + [w for w in p if re.fullmatch(r"=\d{2,4}|@\d{1,6}\w?|!", w)]
+        env = [w[1:] for w in p if re.fullmatch(r"\+(BUILTO_\w+|TRACE|HEAP)", w)] + [w for w in p if re.fullmatch(r"=\d{2,4}|@\d{1,6}\w?|!", w)]
         p = [w for w in p if w[0] not in "+=@!"]
         was = len(out)
         same = [q for q in full if q[0] == p[0]]
@@ -141,10 +142,11 @@ def play(what, letters, flags, log):
         # Своя папка у каждого: миры и настройки соседей не мешают.
         env = os.environ | {k: "1" for k in flags if k.startswith(("BUILTO_", "TRACE"))} | {"BUILTO_LIGHT": "1", "XDG_DATA_HOME": f"{home}/data", "XDG_CONFIG_HOME": f"{home}/config", "XDG_CACHE_HOME": f"{home}/cache"}
         # Меню жмут пальцем, а без окна касания в кнопки не попадают.
-        face = ["xvfb-run", "-a", "-s", "-screen 0 1600x720x24", GODOT] if what == "menu" else [GODOT, "--headless"]
+        tight = HEAP if "HEAP" in flags else []
+        face = ["xvfb-run", "-a", "-s", "-screen 0 1600x720x24", *tight, GODOT] if what == "menu" else [*tight, GODOT, "--headless"]
         p = subprocess.Popen([*face, "--path", f"{ROOT}/game", "--audio-driver", "Dummy", "--resolution", "1600x720", "--", *args],
                              stdout=f, stderr=subprocess.STDOUT, env=env, start_new_session=True)
-        limit = min(3300, next((int(k[1:]) for k in flags if k[0] == "="), LIMIT))
+        limit = min(3300, max((int(k[1:]) for k in flags if k[0] == "="), default=LIMIT))
         dumb = limit if any(k[0] == "=" for k in flags) else DUMB  # кому дали свой предел, тот вправе и молчать дольше
         size, still, why = 0, t, ""
         while p.poll() is None and not why:
@@ -192,7 +194,7 @@ def check(job):
     what, letters, _, flags = job
     flags = flags.split()
     smoke = "дым" in flags
-    tag = " ".join([letters] * bool(letters) + [k for k in flags if k.startswith(("BUILTO_", "TRACE", "@"))])
+    tag = " ".join([letters] * bool(letters) + [k for k in flags if k.startswith(("BUILTO_", "TRACE", "HEAP", "@"))])
     if what != "menu" and not os.path.exists(f"{ROOT}/game/tests/run_{what}.gd"):
         return row(what, tag, 0, 0, 0, "пропуск: нет такого прогона", [], []), True, ""
     total = 0
@@ -338,18 +340,19 @@ def once(what, seed, nth, *more):
     import glob
     dumb = next((int(q[1:]) for q in more if q[0] == "!"), DUMB)
     head = "head" in more
+    tight = HEAP if "heap" in more else []
     more = [q for q in more if q[0] != "!"]
     extra = dict(q.split("=", 1) for q in more if "=" in q[1:])
     limit = next((int(q[1:]) for q in more if q[0] == "="), 55 * 60)
     keys = [w for q in more if q.startswith("rt-") for w in ("--render-thread", q[3:])]
-    letters = [q for q in more if "=" not in q and q[0] != "~" and q != "head" and not q.startswith("rt-")]
+    letters = [q for q in more if "=" not in q and q[0] != "~" and q not in ("head", "heap") and not q.startswith("rt-")]
     args = ["--menu"] if what == "menu" else ["--auto", what, seed, *letters]
     shots, name = "/tmp/shots", f"{what}_{seed}" + "".join("_" + q.replace(":", "-") for q in more if "=" not in q and q != "~") + nth
     os.makedirs(shots, exist_ok=True)
     log = f"{shots}/{name}.log"
     icd = sorted(glob.glob("/usr/share/vulkan/icd.d/lvp_icd*.json"))
     t = time.monotonic()
-    face = [GODOT, "--headless", "--fixed-fps", "60"] if head else ["xvfb-run", "-a", "-s", "-screen 0 1600x720x24", GODOT]
+    face = [*tight, GODOT, "--headless", "--fixed-fps", "60"] if head else ["xvfb-run", "-a", "-s", "-screen 0 1600x720x24", *tight, GODOT]
     with open(log, "wb") as f:
         p = subprocess.Popen([*face, *keys, "--path", f"{ROOT}/game", "--audio-driver", "Dummy", "--resolution", "1600x720", "--", *args],
                              stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=os.environ | extra | ({"VK_ICD_FILENAMES": icd[0]} if icd else {}), start_new_session=True)

@@ -791,10 +791,11 @@ static func cook(key: String) -> bool:
 	if _cooking != "":
 		return false
 	var whole := Ruins.plain(key)
-	if not _unbaked.has(key) and Baked.has(_pack_of(key), key):
+	var baked := Baked.find(_pack_of(key), key) if not _unbaked.has(key) else []
+	if not baked.is_empty():
 		_cooking = key
 		G.job(func() -> void:
-			var got: Variant = Baked.take(_pack_of(key), key)
+			var got: Variant = Baked.read(_pack_of(key), baked, key)
 			(func() -> void:
 				if got == null:
 					_unbaked[key] = true  # не прочлось - слепим сами, как без готового
@@ -819,7 +820,7 @@ static func cook(key: String) -> bool:
 			var list := pieces(whole)
 			(func() -> void:
 				_drafts[key] = {"list": list, "all": list + ([["ashlar"], ["block"], ["adobe"], ["log"], ["beam"]] if key != whole else []), "at": 0}
-				_cooking = "").call_deferred())
+				_cooking = "").call_deferred(), false, Vector3.INF, false)
 		return false
 	if not _ready_part(_drafts[key], 1200):
 		return false
@@ -906,7 +907,7 @@ static func warm(us: int) -> bool:
 				_cold.append([m + str(i), m + str(i)])
 			if d.part.has("alt"):
 				_cold.append([d.part.alt, d.part.alt])
-		for b: String in ["man0", "man1", "man2", "woman0", "woman1", "smith", "sailor", "captain", "guard", "boy", "girl"]:
+		for b: String in ["man0", "man1", "man2", "woman0", "woman1", "smith", "sailor", "captain", "guard"]:
 			_cold.append(["", b])
 		for k: String in Build.PEEL + ["p_awn0", "p_awn1", "p_awn2", "p_arc", "p_course", "p_cobble", "p_boards", "p_belt", "p_quoin", "p_plank2", "p_block_mid", "p_adobe_mid", "p_brick_mid"]:
 			for e: String in ["", "0", "1", "_l", "_r"]:
@@ -916,8 +917,6 @@ static func warm(us: int) -> bool:
 		if Time.get_ticks_usec() > until:
 			return false
 		var q: Array = _cold.pop_back()
-		if q[0] == "" and not G._people.has(q[1] + "_far"):
-			continue
 		if q[0] == "":
 			Figures.body_mesh(q[1])
 			Figures.body_mesh(q[1], true)
@@ -1181,7 +1180,7 @@ func lay_soon(v: Dictionary) -> bool:
 		var got := _drawn(job)
 		(func() -> void:
 			_marking.erase(job.id)
-			_settled(v, job, got)).call_deferred())
+			_settled(v, job, got)).call_deferred(), false, Vector3.INF, false)
 	return false
 
 
@@ -1199,7 +1198,7 @@ func _ask(v: Dictionary) -> void:
 	var job := _job(v)
 	G.job(func() -> void:
 		var got := _drawn(job)
-		(func() -> void: _settled(v, job, got)).call_deferred())
+		(func() -> void: _settled(v, job, got)).call_deferred(), false, Vector3.INF, false)
 
 
 func _survey(v: Dictionary) -> void:
@@ -1217,7 +1216,7 @@ func _survey(v: Dictionary) -> void:
 			(func() -> void:
 				t.busy = false
 				if towns.get(job.id) == t:
-					_settled(v, job, got)).call_deferred())
+					_settled(v, job, got)).call_deferred(), false, Vector3.INF, false)
 		return
 	t.busy = true
 	var used := _used(v)
@@ -1248,7 +1247,7 @@ func _survey(v: Dictionary) -> void:
 			_frame(t)
 			tread(v)
 			G.flora.cleared(t.box)
-			t.dirty = true).call_deferred())
+			t.dirty = true).call_deferred(), false, Vector3.INF, false)
 
 
 ## Что уже занято: [x, z, радиус].
