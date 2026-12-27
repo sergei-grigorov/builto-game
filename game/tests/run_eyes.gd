@@ -1,6 +1,7 @@
 extends RefCounted
 ## Обход глазами игрока перед отдачей: кадры, которые смотрит человек. Нужна картинка (xvfb).
-## Буквы: p - каждая общественная постройка (снаружи и две внутри), h - дома деревни, где стоят настоящие, b - берег с лодками.
+## Буквы: p - каждая общественная постройка (снаружи и две внутри), h - дома деревни, где стоят настоящие, b - берег с лодками,
+## m - устья пещер (с кромки, из ямы и с другой стороны), w - деревенские мостки, f - удар по жителю пустой рукой.
 ## Вторая половина построек - зерно на двоих: «p0» и «p1».
 
 var T: Node
@@ -24,6 +25,106 @@ func run(t: Node, seed_v: int) -> void:
 		await _houses()
 	if only.contains("b"):
 		await _beach()
+	if only.contains("m"):
+		await _mouths()
+	if only.contains("w"):
+		await _pier()
+	if only.contains("f"):
+		await _fist()
+
+
+## Яма, в которую игрок спрыгнул: стенки под самым дёрном со всех сторон.
+func _mouths() -> void:
+	var W := G.world
+	var c := P.global_position
+	var got: Array[Vector3] = []
+	for r in range(2, 120):
+		for i in r * 6:
+			var a := TAU * i / (r * 6.0)
+			var p := c + Vector3(cos(a), 0, sin(a)) * r * 5.0
+			var h := W.height(p.x, p.z)
+			if h > 4.0 and h - W.top(p.x, p.z) > 2.2 and got.all(func(q: Vector3) -> bool: return G.flat(q).distance_to(G.flat(p)) > 40.0):
+				got.append(Vector3(p.x, h, p.z))
+				if got.size() >= 3:
+					break
+		if got.size() >= 3:
+			break
+	T.ok(got.size() == 3, "устьев пещер: %d" % got.size())
+	for n in got.size():
+		var o := got[n]
+		await T.put(Vector3(o.x, W.top(o.x, o.z) + 1.0, o.z))
+		await T.sec(5.0)
+		for i in 4:
+			var d := Vector3(cos(i * PI * 0.5), 0, sin(i * PI * 0.5))
+			var eye := Vector3(o.x, o.y - 0.7, o.z) - d * 0.8
+			await _eye(eye, eye + d * 4.0 + Vector3(0, 0.25, 0), "mouth%d_in%d" % [n, i], 1.5)
+		await _eye(o + Vector3(6.5, 2.6, 2.0), o - Vector3(0, 0.6, 0), "mouth%d_out" % n, 1.5)
+
+
+func _pier() -> void:
+	var w := Vector3.INF
+	var side := Vector3.ZERO
+	for r in range(4, 200):
+		for i in 24:
+			var d := Vector3(cos(TAU * i / 24.0), 0, sin(TAU * i / 24.0))
+			var p := P.global_position + d * r * 5.0
+			var q := p + d * 8.0
+			if G.world.water_level(p.x, p.z) < -900.0 and G.world.water_level(q.x, q.z) > -900.0 and G.world.height(q.x, q.z) < G.world.water_level(q.x, q.z) - 1.2 and G.world.height(p.x, p.z) - G.world.water_level(q.x, q.z) < 0.9:
+				var e := p
+				while G.world.water_level(e.x, e.z) < -900.0:
+					e += d * 0.25
+				w = Vector3(e.x, G.world.water_level(e.x, e.z), e.z)
+				side = d
+				break
+		if side != Vector3.ZERO:
+			break
+	T.ok(side != Vector3.ZERO, "берег для мостков нашёлся")
+	if side == Vector3.ZERO:
+		return
+	await T.put(w - side * 8.0 + Vector3(0, 2.0, 0))
+	await T.sec(4.0)
+	var f := Transform3D(Basis(Vector3.UP, atan2(-side.x, -side.z)), w - side * 2.0)
+	var ids: Array[int] = []
+	for q: Array in Blueprint.pier(Folk.PIER):
+		ids.append(G.build.add(q[0], f * (q[1] as Transform3D), q[2], (q[3] as Dictionary).duplicate(), true))
+	await T.sec(6.0)
+	var lost := 0
+	for id in ids:
+		lost += 0 if G.build.parts.has(id) else 1
+	T.ok(lost == 0, "мостки стоят: деталей %d, упало %d" % [ids.size(), lost])
+	await _eye(f * Vector3(3.4, 1.9, 2.4), f * Vector3(0, 0.3, -4.0), "pier_side", 1.5)
+	await _eye(f * Vector3(0.3, 2.2, 1.0), f * Vector3(0, 0.5, -6.0), "pier_on", 1.5)
+	await _eye(f * Vector3(4.0, 0.9, -5.0), f * Vector3(0, 0.2, -5.0), "pier_low", 1.5)
+
+
+## Кнопка удара есть у любого взрослого, и удар доходит.
+func _fist() -> void:
+	var v: Dictionary = load("res://tests/run_towns.gd").alive(8)
+	await T.put(v.p + Vector3(9, 1.0, 12))
+	await T.sec(7.0)
+	var q: Person = null
+	for o: Person in G.folk.people:
+		if not o.kid and not o.dead and o.visible:
+			q = o
+			break
+	T.ok(q != null, "житель нашёлся")
+	if q == null:
+		return
+	P.bag.sel = 0
+	P.bag.slots[0] = {}
+	P.global_position = q.global_position + q.global_basis.z * 1.6 + Vector3(0, 0.2, 0)
+	var acts := P.acts
+	acts.list.clear()
+	acts._o_person(q)
+	var hit: Array = acts.list.filter(func(o: Dictionary) -> bool: return o.get("foe", false))
+	T.ok(hit.size() == 1, "кнопка удара пустой рукой: %s" % [acts.list.map(func(o: Dictionary) -> String: return o.n)])
+	if hit.is_empty():
+		return
+	var hp := q.hp
+	P.global_position = q.global_position + q.global_basis.z * 1.6
+	acts._blow(q, false)
+	T.ok(q.hp < hp, "удар дошёл: %.0f -> %.0f" % [hp, q.hp])
+	await _eye(q.global_position + q.global_basis.z * 2.2 + Vector3(0, 1.6, 0), q.global_position + Vector3(0, 1.2, 0), "fist", 1.0)
 
 
 func _eye(at: Vector3, to: Vector3, name: String, wait := 0.8) -> void:

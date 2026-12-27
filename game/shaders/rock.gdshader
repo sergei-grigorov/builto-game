@@ -10,6 +10,8 @@ varying vec4 shade; // xy - место на картинке теней, z - т�
 varying mediump vec3 glow; // свет огней
 varying mediump vec2 kind; // x - насколько валуны видны, y - складка у стены
 
+varying mediump vec3 spare; // готовый простой цвет, см. firmly
+
 void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	face = NORMAL;
@@ -20,6 +22,7 @@ void vertex() {
 	kind = vec2(clamp(1.55 - shade.w * 0.22, 0.0, 1.15) * mix(0.85, 1.0, st(0.0, 0.12, COLOR.a)), fine > 0.5 ? CUSTOM1.x : 0.0);
 	glow = amb_light.w > 0.5 ? fires_on(place, NORMAL, 1.0) : vec3(0.0);
 	VERTEX += NORMAL * bump(UV, NORMAL, CUSTOM0.a, COLOR.a, CUSTOM1.xy, dist);
+	spare = plainly(vec3(0.66, 0.63, 0.60) * COLOR.rgb * 2.0, NORMAL, shade.z);
 }
 
 void fragment() {
@@ -70,5 +73,5 @@ void fragment() {
 		key = sun_light.rgb;
 		key *= KEY * (h * h * wet);
 	}
-	ALBEDO = shine_wet(c, light, key, shade.z);
+	ALBEDO = firmly(shine_wet(c, light, key, shade.z), spare);
 }

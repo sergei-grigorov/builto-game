@@ -630,13 +630,20 @@ static func tower() -> Array:
 	return out
 
 
+## Мостки на сваях, -z в воду. Через каждые два метра пара свай с насадкой поперёк, по насадкам два прогона, на них настил впритык.
 static func pier(n: int) -> Array:
 	var out := []
-	for i in n:
-		out.append(_p("plank", Vector3(0, 0.55, -i * 1.0 - 0.5), Vector3(1.7, 0.07, 0.96)))
-		if i % 2 == 0:
-			for s: float in [-1.0, 1.0]:
-				out.append(["log", Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), Vector3(s * 0.7, -1.4, -i * 1.0 - 0.5)), Vector3(3.8, 0.2, 0.2), {}])
+	for i in range(0, n, 2):
+		var z := -i * 1.0 - 0.5
+		for s: float in [-1.0, 1.0]:
+			out.append(["log", Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), Vector3(s * 0.7, -1.62, z)), Vector3(3.8, 0.2, 0.2), {}])
+		out.append(_p("beam", Vector3(0, 0.325, z), Vector3(1.8, 0.13, 0.16)))
+		var from := z + 0.5 if i == 0 else z + 2.0  # прогон от прошлой насадки до этой, концы свисают на полметра
+		var to := z - 0.5 if i + 2 >= n else z
+		for s: float in [-1.0, 1.0]:
+			out.append(["beam", Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(s * 0.62, 0.4525, (from + to) * 0.5)), Vector3(from - to, 0.125, 0.12), {}])
+		for k in range(maxi(i - 1, 0), mini(i + 1, n)):
+			out.append(_p("plank", Vector3(0, 0.55, -k * 1.0 - 0.5), Vector3(1.7, 0.07, 1.0)))
 	return out
 
 

@@ -80,7 +80,7 @@ func _pose(k: float) -> void:
 	for e: float in [-1.0, 1.0]:
 		var n: Node3D = _l if e < 0.0 else _r
 		# Лопасть уходит назад под водой и возвращается над ней.
-		var sweep := cos(f) * 0.62 * k
+		var sweep := (0.37 + 0.53 * cos(f)) * k  # рукоять ходит от вытянутых рук до груди гребца, а не сквозь него
 		var dip := (0.22 + 0.20 * sin(f)) * k
 		if piece.data.has("lay"):
 			# Большая лодка: лопасть достаёт до воды с высокого борта, а убранное весло лежит вдоль него на банках.
@@ -90,7 +90,7 @@ func _pose(k: float) -> void:
 			dip = lerpf(float(a[4]) , low - 0.07 + 0.12 * sin(f), k)
 			var q := smoothstep(0.0, 1.0, k)
 			n.position = Vector3(a[0], a[1], float(a[2]) * e).lerp(Vector3(0, 0.06, float(piece.data.half) * e), q)
-			n.basis = Basis(Vector3.UP, (cos(f) * 0.50 * k + float(a[3]) * (1.0 - q)) * e) * Basis(Vector3.RIGHT, dip * e)
+			n.basis = Basis(Vector3.UP, ((0.30 + 0.42 * cos(f)) * k + float(a[3]) * (1.0 - q)) * e) * Basis(Vector3.RIGHT, dip * e)
 			continue
 		var rest := (1.0 - k) * (PI * 0.5 + 0.20)
 		n.position.z = (float(piece.data.half) - 0.24 * (1.0 - k)) * e
@@ -278,7 +278,12 @@ static func draft(parts: Array) -> float:
 	return clampf(h * 0.36, 0.16, 0.6) if h > 0.0 else 0.2
 
 
-## Места по деталям лодки: сперва гребцы по двое на банку с вёслами, потом пассажиры. [точка, гребёт].
+const SHOULDERS := 0.58  # уже двоим на банке тесно
+const KNEES := 1.35  # ближе лицом друг к другу не садятся: ноги упрутся в ноги
+
+
+## Места по деталям лодки: сперва гребцы по двое на банку с вёслами, потом пассажиры. [точка, гребёт, поворот]. На узкой банке
+## место одно. Гребцы сидят спиной к носу; кто сразу за ними, смотрит туда же, а дальше - вперёд.
 static func seats(parts: Array, turn: Transform3D) -> Array:
 	var out := []
 	var rest := []
@@ -292,19 +297,106 @@ static func seats(parts: Array, turn: Transform3D) -> Array:
 		if p.data.get("form", "") != "thwart":
 			continue
 		var row := parts.any(func(o: Build.Piece) -> bool: return o.data.get("form", "") == "oars" and absf(float(o.data.at) - float(p.data.x)) < 0.1)
-		for e: float in [-0.62, 0.62] if p.data.has("leg") else [-0.45, 0.45]:
+		var wide := 0.62 if p.data.has("leg") else 0.45
+		var sides := [-wide, wide]
+		if not p.data.has("leg") and float(p.data.half) * wide * 2.0 < SHOULDERS:
+			sides = [0.0]
+		for e: float in sides:
 			var at := turn * (p.xf * Vector3(0, 0.02, float(p.data.half) * e))
 			if row:
-				out.append([at, true])
+				out.append([at, true, PI])
 			else:
-				rest.append([at, false])
+				rest.append([at, false, 0.0])
 	# Без банок сидят на дне.
 	if out.is_empty() and rest.is_empty() and keel:
 		var n := clampi(int(len * 1.1), 2, 10)
 		for i in n:
 			var x := (0.5 - (i / 2 + 0.7) / (ceilf(n / 2.0) + 0.6)) * len * 0.8
-			out.append([turn * (keel.xf * Vector3(x, 0.42, 0.28 if i % 2 else -0.28)), i < 4])
+			out.append([turn * (keel.xf * Vector3(x, 0.42, 0.30 if i % 2 else -0.30)), i < 4, PI if i < 4 else 0.0])
+	# С носа к корме: сел близко за тем, кто смотрит назад, - сам смотришь туда же.
+	var all := out + rest
+	all.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Vector3).z < (b[0] as Vector3).z)
+	var back := -INF
+	for a: Array in all:
+		var z: float = (a[0] as Vector3).z
+		if not a[1] and z - back > 0.2 and z - back < KNEES:
+			a[2] = PI
+		if float(a[2]) > 1.0:
+			back = maxf(back, z)
 	return out + rest
+
+
+## Куда повёрнут сидящий на этом месте.
+static func face(a: Array) -> float:
+	return float(a[2]) if a.size() > 2 else PI if a[1] else 0.0
+
+
+## Где сидит тот, кто правит, когда на вёслах двое на первой банке: на самой дальней от них, боком к борту, чтобы ноги не лезли ни
+## к гребцам, ни в груз. Свободной банки нет - на дне за последней. [точка, поворот].
+static func helm(seats: Array) -> Array:
+	var row: float = (seats[0][0] as Vector3).z
+	var best: Array = []
+	for i in range(2, seats.size()):
+		var z: float = (seats[i][0] as Vector3).z
+		if z - row > KNEES and (best.is_empty() or z > (best[0] as Vector3).z + 0.05):
+			best = seats[i]
+	if best.is_empty():
+		var y: float = (seats[0][0] as Vector3).y
+		return [Vector3(-0.30, y, row + KNEES + 0.55), -PI * 0.5]
+	var at: Vector3 = best[0]
+	return [Vector3(-minf(0.32, maxf(absf(at.x), 0.15)), at.y, at.z), -PI * 0.5]
+
+
+## Корпус лодки, которая ходит не деталями, а картинкой: по нему ступают, в него упираются, и сквозь него не дотянуться до чужого борта.
+## Формы те же, что у настоящей обшивки. Вдали от игрока его нет: двигать полсотни форм у каждой лодки незачем.
+class Shell extends Node3D:
+	const NEAR := 16.0
+	const FAR := 22.0
+
+	var parts: Array
+	var turn: Transform3D
+	var key := ""  # общие формы для одинаковых лодок
+	var body: AnimatableBody3D = null
+	var _wait := 0
+
+	func _init(of: Array, at: Transform3D, name_ := "") -> void:
+		parts = of
+		turn = at
+		key = name_
+
+	func _physics_process(_dt: float) -> void:
+		_wait -= 1
+		if _wait > 0 or G.player == null:
+			return
+		_wait = 12
+		var d := global_position.distance_to(G.player.global_position)
+		if body == null and d < NEAR and is_visible_in_tree():
+			body = _made()
+			add_child(body)
+		elif body != null and (d > FAR or not is_visible_in_tree()):
+			body.queue_free()
+			body = null
+
+	func _made() -> AnimatableBody3D:
+		var b := AnimatableBody3D.new()
+		b.collision_layer = G.LAYER_VEHICLE
+		b.collision_mask = 0
+		b.sync_to_physics = false
+		b.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		var list: Array = G.once("shell/" + key, _solids) if key != "" else _solids()
+		for q: Array in list:
+			var o := b.create_shape_owner(b)
+			b.shape_owner_set_transform(o, q[1])
+			b.shape_owner_add_shape(o, q[0])
+		return b
+
+	func _solids() -> Array:
+		var out := []
+		for p: Build.Piece in parts:
+			if str(p.data.get("form", "")) in ["keel", "skin", "deck", "thwart"]:
+				for q: Shape3D in Shaped.shapes(p):
+					out.append([q, turn * p.xf])
+		return out
 
 
 ## Место гребца у этой пары вёсел, в осях судна. side - какой борт.
@@ -347,6 +439,7 @@ static func copy(v: Vehicle, parent: Node3D) -> void:
 	for n: Node in v.rig.get_children() if v.rig else []:
 		if n is Node3D:
 			_dup(n as Node3D, parent, (n as Node3D).transform)
+	parent.add_child(Shell.new(v.parts.duplicate(), Transform3D.IDENTITY))
 
 
 ## Корпус ещё лепится: пока лодка идёт в прежнем виде, а готовый встаёт на его место в тот же кадр.

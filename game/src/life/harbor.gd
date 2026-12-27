@@ -1898,6 +1898,8 @@ class Hand extends Brain:
 	func chore(q: Person, dt: float) -> bool:
 		if trip.get("foe", false) or trip.get("wreck", false) or trip.leg == "ashore" or ship._len < 6.5:
 			return false
+		if G.folk.hole.crewed(self, q, dt):
+			return true
 		if _serve(q, dt):
 			return true
 		if G.folk.seize.hand(self, q, dt) or Weigh.sailor(self, q, dt) or ship.side_ladder and ship.side_ladder.hand(self, q, dt) or DeckLine.sailor(self, q, dt):

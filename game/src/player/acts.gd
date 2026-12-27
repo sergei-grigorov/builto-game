@@ -2287,7 +2287,9 @@ func _o_piece(q: Build.Piece) -> void:
 		list.append(rough.call(act(Lang.t("Точно разобрать?") if key and _sure(q) else Lang.t("Разобрать"), id, "strike", 0.7, func() -> void:
 			_wrong(q)
 			G.snd.at("nail" if wood else "place_stone", at)
-			_dismantle(q), not key)))
+			if Hole.hull(q) and not _prised(q, float(t.power)):
+				return
+			_dismantle(q), not key or Hole.hull(q))))
 	if id == "nails" and q.stuff in ["wood", "metal"] and not q.nailed and q.data.get("poly") == null:
 		list.push_front(act(Lang.t("Прибить"), "nails", "strike", 0.6, func() -> void:
 			if b.tool_of("hammer").is_empty() and b.count("stone") == 0:
@@ -2305,7 +2307,9 @@ func _o_piece(q: Build.Piece) -> void:
 			q.data.tar = true
 			b.use_hand()
 			G.snd.at("step_mud1", at, -6.0)))
-	if id == "" and (plain or q.fix in ["sit", "sling", "ladder", "lamp", "scarecrow", "sign", "wheel"] or _moves(q)) and q.data.get("how", "") != "in" and not q.nailed and Items.weight(G.build.stack_of(q)) < 30.0:
+	if id == "" and Hole.hull(q) and not q.data.get("open", false):
+		label += "\n" + Lang.t("Обшивка прибита намертво: нужен молоток, топор или кайло")
+	elif id == "" and (plain or q.fix in ["sit", "sling", "ladder", "lamp", "scarecrow", "sign", "wheel"] or _moves(q)) and q.data.get("how", "") != "in" and not q.nailed and Items.weight(G.build.stack_of(q)) < 30.0:
 		# Голой рукой доску из своего дома снимают нарочно, а не касанием экрана; чужое и палубу под собой - тем более.
 		var off := act(Lang.t("Точно снять?") if q.data.get("form", "") in ["keel", "rib"] and _sure(q) else Lang.t("Снять"), "@hand", "take", 0.5, func() -> void: _dismantle(q))
 		var site: bool = q.v == null and (q.data.has("keel") or q.data.has("form") or q.data.has("scaf"))  # на стапеле и на лесах разбирают то и дело
@@ -2510,7 +2514,7 @@ func _smash(q: Build.Piece, power: float, wear := 1.0) -> void:
 	var at: Vector3 = hit.get("position", q.xf.origin)
 	G.snd.any("chop", 3, at)
 	Fx.burst(at, Color("e3b878"), 10, 2.2)
-	q.data.smash = float(q.data.get("smash", 0.0)) + 0.34 * power
+	q.data.smash = float(q.data.get("smash", 0.0)) + (0.34 if not Hole.hull(q) else 0.14) * power  # обшивка держится крепче прочего
 	bar = 1.0 - float(q.data.smash)
 	if float(q.data.smash) < 1.0:
 		return
@@ -2558,6 +2562,18 @@ func _on_deck(id: String) -> void:
 ## Мебель на своём судне переставляют руками: стол, кровать, пустой сундук, бочка и полка.
 static func _moves(q: Build.Piece) -> bool:
 	return q.v != null and q.v.folk == "" and (q.fix in ["table", "bed"] or q.fix in ["chest", "barrel"] and (q.data.get("items", []) as Array).is_empty())
+
+
+## Доску обшивки отрывают не с одного удара: нагель за нагелем. true - отошла. Копится на самой доске, но не в её приметах: по ним
+## каждый раз заново меряли бы весь корпус.
+func _prised(q: Build.Piece, power: float) -> bool:
+	_tire(1.2)
+	G.player.bag.wear_hand()
+	Fx.burst(hit.get("position", q.xf.origin), Color("e3b878"), 6, 1.4)
+	var k := float(q.get_meta("pry", 0.0)) + 0.11 * clampf(power, 0.6, 1.6)
+	q.set_meta("pry", k)
+	bar = maxf(0.0, 1.0 - k)
+	return k >= 1.0
 
 
 func _dismantle(q: Build.Piece) -> void:
@@ -3216,17 +3232,44 @@ func _o_person(q: Person) -> void:
 		var own := q.brain.label(q)
 		label = own if own != "" else label
 		if q.brain.options(self, q):
+			_o_blow(q)
 			return
 	G.folk.trial.options(self, q)
 	Fare.offer(self, q)
 	list.append(act(Lang.t("Поговорить"), "@talk", "", 0.0, func() -> void: G.hud.open("talk", q)))
-	if not q.kid and hand_tool().get("dmg", 0.0) > 8.0 and hand_kind() in ["axe", "spear", "knife"]:
-		var a := act(Lang.t("Ударить"), hand_id(), "chop", 0.7, func() -> void: q.hurt(float(hand_tool().dmg), G.player.global_position, G.player))
-		a.foe = true
-		if q._angry > 0.0:
-			list.push_front(a)
-		else:
-			list.append(Rank.small(a))
+	_o_blow(q)
+
+
+## Ударить можно любого взрослого: жителя, моряка, стражника, своего. Нет в руке ничего острого - кулаком.
+## Кнопка малая, чтобы не задеть вместо разговора; с тем, кто сам лезет в драку, - первая.
+func _o_blow(q: Person) -> void:
+	if q.kid or q.dead or list.any(func(o: Dictionary) -> bool: return o.get("foe", false)):
+		return
+	var armed: bool = hand_tool().get("dmg", 0.0) > 8.0 and hand_kind() in ["axe", "spear", "knife"]
+	var a := act(Lang.t("Ударить") if armed else Lang.t("Ударить кулаком"), hand_id() if armed else "@hand", "chop" if armed else "strike", 0.7 if armed else 0.55, func() -> void: _blow(q, armed))
+	a.foe = true
+	if q._angry > 0.0:
+		list.push_front(a)
+	else:
+		list.append(Rank.small(a))
+
+
+const FIST := 6.0
+
+
+## Пока рука летела, человек мог отойти: дальше вытянутой руки - мимо.
+func _blow(q: Person, armed: bool) -> void:
+	_tire(1.5)
+	if not is_instance_valid(q) or q.dead:
+		return
+	var p := G.player
+	var to := q.global_position - p.global_position
+	if Vector2(to.x, to.z).length() > REACH + 0.6:
+		G.snd.ui("swing", -9.0)
+		return
+	if armed:
+		p.bag.wear_hand()
+	q.hurt(float(hand_tool().get("dmg", FIST)) if armed else FIST, p.global_position, p)
 
 
 const HEAD := 1.6  # во сколько раз сильнее удар в голову

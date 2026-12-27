@@ -9,12 +9,13 @@ const FIX := 20.0  # столько дают, чтобы закрыть дыру
 const FOUND := 14.0  # через столько находят течь, если никто не видел
 const NEAR := 8.0  # так близко к свежей щепе - уже под подозрением
 const WET := 0.3  # такая доля трюма под водой - судно тонет
-const TOOLS: Array[String] = ["axe", "saw", "pick", "hoe", "shovel"]
+const TOOLS: Array[String] = ["axe", "saw", "pick", "hoe", "shovel", "hammer"]
 const HULL: Array[String] = ["skin", "inner", "port", "transom"]
 
 var list: Array = []  # {v, was - старые дыры, hull, open, t, at - место в осях судна, saw, no, heard, water, done}
 var dues: Array = []  # награды, что ждут дома: {home, n}
 var _t := 0.0
+var saves: Array[Stanch] = []  # чужие команды, что сейчас спасают своё судно
 var _later: Array = []  # из записи: ждут, пока судно появится
 
 
@@ -52,7 +53,65 @@ func touch(q: Build.Piece, at: Vector3) -> void:
 		if w:
 			r.saw = w.pname
 			r.no = w.index
-	r.heard = r.heard or men.any(func(q_: Person) -> bool: return q_.state != "sleep" and q_.global_position.distance_to(at) < Culprit.HEAR)
+	var near: Person = null
+	for q_: Person in men:
+		if q_.state != "sleep" and q_.global_position.distance_to(at) < Culprit.HEAR and (near == null or q_.global_position.distance_to(at) < near.global_position.distance_to(at)):
+			near = q_
+	r.heard = r.heard or near != null
+	if near == null and r.saw != "":
+		for q_: Person in men:
+			near = q_ if q_.index == int(r.no) else near
+	if near and judge(v) == "village":
+		var c := _rescue(v)
+		if c:
+			c.alarm(near, at, r.saw != "")
+
+
+## Рейс, чьи люди сейчас на этом судне.
+static func _voyage(v: Vehicle) -> Dictionary:
+	for t: Dictionary in G.folk.harbor.trips:
+		if is_same(t.get("ship"), v) and G.folk.harbor._men.has(t.id) and v._len >= 6.5 and not t.get("foe", false) and not t.get("wreck", false) and t.get("leg", "") != "ashore":
+			return t
+	return {}
+
+
+## Команда этого судна поднялась к помпам. null - на нём никого.
+func _rescue(v: Vehicle) -> Stanch:
+	for c in saves:
+		if c.s.vessel == v:
+			return c
+	var t := _voyage(v)
+	if t.is_empty() or v.bilge.keel_piece == null:
+		return null
+	var c := Stanch.new(t)
+	saves.append(c)
+	return c
+
+
+## Моряк чужого судна занят течью? Зовёт Harbor.Hand.
+func crewed(h: Harbor.Hand, q: Person, dt: float) -> bool:
+	for c in saves:
+		if c.s.vessel == h.ship:
+			return c.hand(h, q, dt)
+	return false
+
+
+## Перегнулся через борт и разглядел вора.
+func spotted(v: Vehicle, q: Person) -> void:
+	var r := _of(v)
+	if not r.is_empty() and r.saw == "":
+		r.saw = q.pname
+		r.no = q.index
+
+
+## Раз в секунду: кто спасает судно, и не течёт ли у кого само.
+func _watch_leaks() -> void:
+	for c: Stanch in saves.duplicate():
+		if not c.tick():
+			saves.erase(c)
+	for t: Dictionary in G.folk.harbor.trips:
+		if is_instance_valid(t.get("ship")) and (t.ship as Vehicle).water > Stanch.BAILS and not saves.any(func(c: Stanch) -> bool: return is_same(c.trip, t)):
+			_rescue(t.ship)
 
 
 ## Ядро с судна игрока или таран: это слышали все, кто рядом.
@@ -126,10 +185,12 @@ static func low(v: Vehicle, l: Dictionary) -> bool:
 func tick(dt: float) -> void:
 	if not _later.is_empty():
 		_wake()
-	if list.is_empty() and dues.is_empty():
-		return
 	_t += dt
 	if _t < 1.0:
+		return
+	_watch_leaks()
+	if list.is_empty() and dues.is_empty():
+		_t = 0.0
 		return
 	if not dues.is_empty():
 		_reward()
@@ -160,7 +221,9 @@ func tick(dt: float) -> void:
 					list.erase(r)
 					_crew(r, wet)
 			"village":
-				if float(r.t) >= (FIX if r.saw == "" or wet.is_empty() else FIX * 0.4):
+				# Видели - ждать, пока он доломает, не станут.
+				r.age = float(r.get("age", 0.0)) + _t
+				if float(r.t) >= (FIX if r.saw == "" or wet.is_empty() else FIX * 0.4) or r.saw != "" and not wet.is_empty() and float(r.age) > FIX * 0.7:
 					list.erase(r)
 					_village(r, open, wet)
 	_t = 0.0

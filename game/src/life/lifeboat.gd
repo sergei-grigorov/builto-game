@@ -400,7 +400,7 @@ func seat(m: Dictionary) -> Array:
 	var out: Array
 	if i < _seats.size():
 		var a: Array = _seats[i]
-		out = [global_transform * ((a[0] as Vector3) - Vector3(0, 0.10, 0)), global_rotation.y + (PI if a[1] else 0.0), a[1] and _step in ["row", "off", "home", "fetch"]]
+		out = [global_transform * ((a[0] as Vector3) - Vector3(0, 0.10, 0)), global_rotation.y + Rowing.face(a), a[1] and _step in ["row", "off", "home", "fetch"]]
 	else:
 		var k := i - _seats.size()
 		var e := 1.0 if k % 2 == 0 else -1.0

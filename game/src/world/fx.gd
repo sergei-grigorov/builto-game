@@ -95,19 +95,21 @@ static func _here(q: CPUParticles3D, p: Vector3) -> void:
 
 static var _puffs: Dictionary = {}  # клубы и их дневной цвет
 static var _day := 1.0
+static var _shut := 0.0  # насколько над игроком свод: под землёй клубу светить нечем
 
 
-## Клубы рисуются без света движка: ночью темнеют вместе с миром. k - 1 днём, 0 ночью.
-static func light(k: float) -> void:
-	if absf(k - _day) < 0.02:
+## Клубы рисуются без света движка: ночью и в пещере темнеют вместе с миром. k - 1 днём, 0 ночью, cave - 1 под сводом.
+static func light(k: float, cave := 0.0) -> void:
+	if absf(k - _day) < 0.02 and absf(cave - _shut) < 0.02:
 		return
 	_day = k
+	_shut = cave
 	for m: StandardMaterial3D in _puffs:
 		m.albedo_color = _dim(_puffs[m])
 
 
 static func _dim(c: Color) -> Color:
-	return c * Color(lerpf(0.26, 1.0, _day), lerpf(0.30, 1.0, _day), lerpf(0.42, 1.0, _day))
+	return c * Color(lerpf(0.26, 1.0, _day), lerpf(0.30, 1.0, _day), lerpf(0.42, 1.0, _day)) * Color(1, 1, 1).lerp(Color(0.16, 0.17, 0.20), _shut)
 
 
 static var _cloud: ImageTexture = null

@@ -1,7 +1,8 @@
 extends RefCounted
 ## Прорубил борт. m - матрос на глазах, f - то же, а вода уже в трюме, n - матрос без свидетелей, c - капитан: первый и второй раз, u - капитан, никто не видел,
 ## l - законное: дыра над водой, доска на замену, свой мешок, старая рана, стапель, «Пустить ко дну», e - староста и своё судно деревни,
-## x - чужая деревня, w - вражеское судно и награда дома, p - судно соседей: судят и дома, k - общее правило: кража, кровь, пожар, g - ядро, o - своё без людей, s - запись.
+## x - чужая деревня, w - вражеское судно и награда дома, p - судно соседей: судят и дома, k - общее правило: кража, кровь, пожар, g - ядро, o - своё без людей, s - запись,
+## h - чужая команда слышит, кричит, гонит вора багром, затыкает дыру мешком и откачивает воду; обшивку голыми руками не снять.
 
 var T: Node
 var O: RefCounted
@@ -33,7 +34,7 @@ func run(t: Node, seed_v: int) -> void:
 	M.K = K
 	G.fauna._t = 1e9
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "mfnculexwpkgos"
+	var only: String = a[3] if a.size() > 3 else "mfnculexwpkgosh"
 	for k: String in only:
 		print("--- ", k)
 		G.sky.time = floorf(G.sky.time) + 1.40
@@ -351,6 +352,71 @@ func _x() -> void:
 	_hack(v)
 	await T.sec(26.0)
 	T.ok(int(vil.rep) == 20 and G.folk.gossip.acts.is_empty(), "не видели и топора нет - имя цело")
+
+
+func _h() -> void:
+	var tr: Dictionary = await M.ship(T)
+	var v: Vehicle = tr.ship
+	tr.hired = false
+	tr.lift = false
+	K.clear()
+	if v.folk == "":
+		v.folk = str(tr.from)
+	T.ok(Hole.judge(v) == "village", "чужое судно со своей командой: %s" % Hole.judge(v))
+	var men: Array = G.folk.harbor._men.get(tr.id, []).filter(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).brain is Harbor.Hand)
+	T.ok(men.size() >= 2, "моряков на палубе %d" % men.size())
+	var home := {}
+	for q: Person in men:
+		home[q] = (q.brain as Harbor.Hand).at
+	# Доску голыми руками не снять, молотком - не с одного удара.
+	var at := _plank(v, true)
+	var best: Build.Piece = null
+	for p in v.parts:
+		if p.data.get("form", "") == "skin" and (best == null or (v.global_transform * p.xf.origin).distance_to(at) < (v.global_transform * best.xf.origin).distance_to(at)):
+			best = p
+	for i in P.bag.slots.size():
+		P.bag.slots[i] = {}
+	P.bag.left = {}
+	var A := P.acts
+	A.hit = {"position": at}
+	A.list.clear()
+	A._late.clear()
+	A.label = ""
+	A._o_piece(best)
+	T.ok(not (A.list + A._late).any(func(q: Dictionary) -> bool: return Lang.like(q.n, "Снять")), "голой рукой обшивку не снять: %s" % A.label.replace("\n", " / "))
+	var hits := 1
+	while not A._prised(best, 1.0) and hits < 50:
+		hits += 1
+	best.remove_meta("pry")
+	T.ok(hits >= 8, "молотком - за %d ударов" % hits)
+	A.hit = {}
+	# Вор в воде у борта, дыра ниже воды.
+	var out := (at - v.global_position) * Vector3(1, 0, 1)
+	out = (v.global_basis.x * (1.0 if out.dot(v.global_basis.x) > 0.0 else -1.0) * Vector3(1, 0, 1)).normalized()
+	P.set_physics_process(false)
+	P.global_position = Vector3(at.x, G.water.level(at) - 1.2, at.z) + out * 1.3
+	P.reset_physics_interpolation()
+	P.health = 100.0
+	vil = G.folk.villages[v.folk]
+	vil.rep = 20
+	G.told.clear()
+	(men[0] as Person).brain.at = Mate.on_deck(v, v.global_transform.affine_inverse() * at)  # один как раз над этим местом
+	await T.sec(0.5)
+	_hack(v, true, at)
+	await T.sec(1.5)
+	T.ok(H.saves.size() == 1 and Array(G.told).any(func(s: String) -> bool: return s.contains("К помпам")), "услышали и подняли крик: %s" % [Array(G.told).slice(-3)])
+	var got: bool = await T.till(func() -> bool: return P.health < 99.0, 40.0)
+	T.ok(got and Array(G.told).any(func(s: String) -> bool: return s.contains("Прочь от борта")), "гонят: крик и багор, здоровье %.0f" % P.health)
+	await T.shot("ho_poke")
+	T.ok(await T.till(func() -> bool: return int(vil.rep) < 20, 40.0), "вора запомнили: имя %d" % int(vil.rep))
+	P.global_position += out * 25.0
+	var c: Stanch = H.saves[0] if not H.saves.is_empty() else null
+	got = c != null and await T.till(func() -> bool: return not c.works.leaks.is_empty() and not c.works.leaks.any(func(l: Dictionary) -> bool: return l.low and Repair._gushes(l)), 150.0)
+	T.ok(got, "дыру заткнули мешком: %s, мешков осталось %d" % [c.works.leaks.map(func(l: Dictionary) -> Array: return [l.low, l.bag, snappedf(l.open, 0.001)]) if c else [], c.works.bags if c else -1])
+	var most := v.water
+	got = await T.till(func() -> bool: return v.water < most - 0.25, 240.0)
+	T.ok(got, "воду откачивают: %.3f -> %.3f" % [most, v.water])
+	P.set_physics_process(true)
 
 
 func _e() -> void:

@@ -374,7 +374,7 @@ func seat(m: Dictionary) -> Array:
 		return []
 	var a: Array = _seats[i % _seats.size()]
 	var row: bool = a[1] and _step in ["row", "home", "carry"]
-	return [global_transform * ((a[0] as Vector3) - Vector3(0, 0.10, 0)), global_rotation.y + (PI if a[1] else 0.0), row]
+	return [global_transform * ((a[0] as Vector3) - Vector3(0, 0.10, 0)), global_rotation.y + Rowing.face(a), row]
 
 
 ## Рядовые в шлюпке: простые фигуры на свободных банках.
@@ -389,7 +389,7 @@ func doll() -> void:
 	var from := men.size()
 	for i in n:
 		var a: Array = _seats[mini(from + i, _seats.size() - 1)]
-		Skiff.figure(u, (a[0] as Vector3) - Vector3(0, 0.10, 0) + Vector3(0, 0, 0.35 * maxi(0, from + i - _seats.size() + 1)), PI if a[1] else 0.0, false, i + slot)
+		Skiff.figure(u, (a[0] as Vector3) - Vector3(0, 0.10, 0) + Vector3(0, 0, 0.35 * maxi(0, from + i - _seats.size() + 1)), Rowing.face(a), false, i + slot)
 	_dolls = MeshInstance3D.new()
 	_dolls.mesh = Shaped.to_mesh(u)
 	_dolls.material_override = G.mat("solid")

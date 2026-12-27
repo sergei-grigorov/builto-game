@@ -482,10 +482,9 @@ func hand(q: Person, i: int, dt: float) -> Array:
 
 
 func seat(i: int) -> Array:
-	if i != 2:
-		return super(mini(i, _seats.size() - 1))
-	var at := Vector3(0, 0.26, 1.55) if craft.kind == "raft" else (_seats[2][0] as Vector3) - Vector3(0, 0.10, 0) if _seats.size() > 2 else Vector3(0, float((_seats[0][0] as Vector3).y) - 0.10, 2.1)
-	return [global_transform * at, global_rotation.y, false]
+	if i != 2 or craft.kind != "raft":
+		return super(mini(i, _seats.size() - 1) if i != 2 else 2)
+	return [global_transform * Vector3(0, 0.26, 1.55), global_rotation.y, false]
 
 
 ## Кто-то из гребцов ещё на берегу с ношей.

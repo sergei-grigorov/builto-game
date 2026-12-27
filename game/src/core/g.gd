@@ -708,11 +708,12 @@ const PAINTS: Dictionary = {
 	"house": {"ground": "ground", "lumps": "lumps"},
 	"melt": {"ground": "ground", "lumps": "lumps"},
 	"built": {"ground": "ground"},
+	"clean": {"ground": "ground"},
 	"leaf": {"ground": "ground"},
 	"leaf_near": {"ground": "ground"},
 }
 ## У каких материалов есть контур и какой.
-const INK: Dictionary = {"solid": "ink", "solid:skin": "ink:skin", "solid:flip": "ink", "multi": "ink", "person": "ink:skin", "person:hand": "ink:hand", "solid:hand": "ink:hand", "multi:built": "ink", "built": "ink", "house": "ink", "leaf": "ink", "leaf_near": "ink", "leaf:0": "ink:0", "leaf:1": "ink:1", "leaf:2": "ink:2", "leaf:3": "ink:3", "leaf:4": "ink:4", "multi:0": "ink:0", "multi:1": "ink:1", "multi:2": "ink:2", "multi:3": "ink:3", "multi:4": "ink:4"}
+const INK: Dictionary = {"solid": "ink", "solid:skin": "ink:skin", "solid:flip": "ink", "multi": "ink", "person": "ink:skin", "person:hand": "ink:hand", "solid:hand": "ink:hand", "multi:built": "ink", "built": "ink", "clean": "ink", "house": "ink", "leaf": "ink", "leaf_near": "ink", "leaf:0": "ink:0", "leaf:1": "ink:1", "leaf:2": "ink:2", "leaf:3": "ink:3", "leaf:4": "ink:4", "multi:0": "ink:0", "multi:1": "ink:1", "multi:2": "ink:2", "multi:3": "ink:3", "multi:4": "ink:4"}
 
 
 ## Материалы на весь мир одни и те же - меньше переключений у видеочипа. После двоеточия - разновидность:
@@ -752,6 +753,7 @@ static func mat(name: String) -> ShaderMaterial:
 
 
 const PLAIN_KINDS: Array[int] = [0, 12, 13, 16, 17, 18, 19, 20, 22, 23, 24, 25]  # виды, которым хватает лёгкого шейдера built
+const CLEAN_KINDS: Array[int] = [0, 13, 16, 22, 23, 24]  # а на этих нет и рисунка: им - clean
 const HOUSE_KINDS: Array[int] = [0, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]  # этим - house: всё, что не качается
 const LIVE_KINDS: Array[int] = [0, 1, 2, 3, 4, 10, 11, 14, 15, 21]  # а этим - leaf
 static var _simple: Dictionary = {}  # модель и список -> хватает ли
@@ -774,7 +776,18 @@ static func only(model: String, list: Array[int]) -> bool:
 
 ## Чем рисовать деталь постройки: дерево, камень и кирпич - лёгким built, черепицу и штукатурку - house, ветки и фонари - общим multi.
 static func built_mat(model: String) -> ShaderMaterial:
-	return mat("built" if only(model, PLAIN_KINDS) else "house" if only(model, HOUSE_KINDS) else "multi:built")
+	return mat("clean" if only(model, CLEAN_KINDS) else "built" if only(model, PLAIN_KINDS) else "house" if only(model, HOUSE_KINDS) else "multi:built")
+
+
+static var _snowy := false
+
+
+## Лёг снег или сошёл. Шапку на камне и кирпиче считает точка, а clean этого не умеет: пока лежит снег, его красит built.
+static func snow(on: bool) -> void:
+	if on == _snowy:
+		return
+	_snowy = on
+	mat("clean").shader = load("res://shaders/%s.gdshader" % ("built" if on else "clean"))
 
 
 ## Чем рисовать растение: дерево, куст и траву - лёгким leaf, камешки и палки на земле - общим multi.

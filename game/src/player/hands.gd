@@ -30,7 +30,7 @@ var _top: Node3D  # плечо
 var _both: Node3D  # то, что держат двумя руками перед собой
 var pull := 0.0  # натяжение лука 0..1
 var _bound := 0.0  # запястья связаны и сведены вместе: см. Culprit
-var _cord: Node3D = null
+var _cord: MeshInstance3D = null
 var turns := 0  # какой по счёту взмах
 var _rope := 0.0  # обе руки на верёвке, см. Hawser
 var _pole := 0.0  # обе руки на шесте, см. Poling
@@ -325,7 +325,7 @@ func _on_pole(p: Player, dt: float) -> void:
 		p.lean = lerpf(p.lean, -sin(clampf((ph - 0.30) / 0.60, 0.0, 1.0) * PI), 1.0 - exp(-dt * 9.0))
 
 
-## Верёвка на запястьях: три витка. Что было в руках, пока не видно.
+## Верёвка на запястьях, см. Cords. Что было в руках, пока не видно.
 func _tie(dt: float) -> void:
 	var on := G.folk != null and G.folk.culprit.tied()
 	_bound = move_toward(_bound, 1.0 if on else 0.0, dt * 2.5)
@@ -338,25 +338,17 @@ func _tie(dt: float) -> void:
 			_cord = null
 		return
 	if _cord == null:
-		_cord = Node3D.new()
-		add_child(_cord)
-		for i in 3:
-			var o := MeshInstance3D.new()
-			var t := TorusMesh.new()
-			t.inner_radius = 0.052
-			t.outer_radius = 0.070
-			t.rings = 20
-			t.ring_segments = 6
-			o.mesh = Convoy.Bonds.soft(t)
-			Convoy.Bonds.dye(o, Convoy.Bonds.ROPE)
-			o.layers = 2
-			Shade.cast(o, false)
-			o.position = Vector3(0, 0, i * 0.020 - 0.020)
-			o.rotation = Vector3(PI * 0.5 + 0.10 * (i - 1), 0, 0)
-			o.scale = Vector3(2.0, 1.0, 1.0)
-			_cord.add_child(o)
-	_cord.visible = _bound > 0.6
-	_cord.position = (_r.position + _l.position) * 0.5 + Vector3(0, 0.0, 0.10)
+		_cord = Cords.node(Cords.mine(), self)
+		_cord.layers = 2
+		Shade.cast(_cord, false)
+
+
+## Вязка сидит на правой руке: когда руки сведены, они стоят друг к другу всегда одинаково, на бегу и в приседе тоже.
+func _fit_cord() -> void:
+	if _cord == null:
+		return
+	_cord.visible = _bound > 0.97
+	_cord.transform = _r.transform * Transform3D(Basis.from_euler(Cords.MINE_TURN), Cords.MINE_AT).affine_inverse()
 
 
 ## Взмах: на середине движения вызывается fn.
@@ -524,10 +516,11 @@ func _process(dt: float) -> void:
 		rr = Vector3(0.75, 0.30, 0.55)
 	_tie(dt)
 	if _bound > 0.0:
-		rp = rp.lerp(Vector3(0.062, -0.215, -0.50) + b * 1.4, _bound)
-		lp = lp.lerp(Vector3(-0.062, -0.215, -0.50) + b * 1.4, _bound)
-		rr = rr.lerp(Vector3(0.22, 0.34, 0.10), _bound)
-		lr = lr.lerp(Vector3(0.22, -0.34, -0.10), _bound)
+		var u := smoothstep(0.0, 1.0, _bound)
+		rp = rp.lerp(Cords.MINE_AT + b * 1.4, u)
+		lp = lp.lerp(Cords.MINE_AT * Vector3(-1, 1, 1) + b * 1.4, u)
+		rr = rr.lerp(Cords.MINE_TURN, u)
+		lr = lr.lerp(Cords.MINE_TURN * Vector3(1, -1, -1), u)
 		join = 0.0
 	rp += Vector3(-_sway.x, _sway.y, 0)
 	lp += Vector3(-_sway.x, _sway.y, 0)
@@ -545,6 +538,7 @@ func _process(dt: float) -> void:
 		_l.transform = _l.transform.interpolate_with(_grab(_r.transform, -0.21, -1.0), smoothstep(0.0, 1.0, _join))
 	_on_rope(p, dt)
 	_on_pole(p, dt)
+	_fit_cord()
 	_light.position = lp + Vector3(0.1, 0.4, -0.3)
 	if _light.visible:
 		_light.power *= 1.0 + sin(Time.get_ticks_msec() * 0.021) * 0.004

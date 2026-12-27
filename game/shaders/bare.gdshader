@@ -14,6 +14,8 @@ varying mediump vec3 warm; // солнце на ней же
 varying mediump float murk; // сквозь толщу воды дно едва видно: бликов и вмятин на нём уже не разглядеть
 varying mediump vec3 glow; // свет огней: считается в вершинах, в точке он вдвое замедлял бы весь кадр и днём
 
+varying mediump vec3 spare; // готовый простой цвет, см. firmly
+
 void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	face = NORMAL;
@@ -29,6 +31,7 @@ void vertex() {
 	warm = beam_at(NORMAL);
 	glow = amb_light.w > 0.5 ? fires_on(place, NORMAL, 1.0) : vec3(0.0);
 	VERTEX += NORMAL * bump(UV, NORMAL, CUSTOM0.a, COLOR.a, CUSTOM1.xy, dist);
+	spare = plainly(mix(vec3(0.88, 0.60, 0.39), vec3(0.91, 0.81, 0.58), clamp(UV2.x, 0.0, 1.0)) * COLOR.rgb * 2.0, NORMAL, shade.z);
 }
 
 void fragment() {
@@ -48,5 +51,5 @@ void fragment() {
 		mediump vec4 clay = dented(lumps, place.xz * 1.15 + 3.7, normalize(face), shade.w - 8.45, mix(0.85, 0.60, lies));
 		light = fill_at(clay.xyz, clay.w) + beam_at(clay.xyz) * (mix(0.75, 1.0, clay.w) * sun) + glow * (0.35 + 0.75 * clay.w);
 	}
-	ALBEDO = shine(c, light, shade.z);
+	ALBEDO = firmly(shine(c, light, shade.z), spare);
 }

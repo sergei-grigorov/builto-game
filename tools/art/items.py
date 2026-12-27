@@ -1421,7 +1421,8 @@ def eave(m, W, D, out, c, kind):
 
 
 def coat_low(cols, pitch, step, thick, seed, across=4, rows=2, whole=False):
-    """Тот же лоскут кровли для дали: у дощечки только верх и торец, а при whole весь ряд - одна доска."""
+    """Тот же лоскут кровли для дали: у дощечки только верх и торец, а при whole весь ряд - одна доска.
+    Жребий тянем в том же порядке, что coat: при том же seed каждая дощечка того же цвета, и подмены не видно."""
     m = Soft(seed)
     g = m.rng
     W, D = pitch * across, step * rows
@@ -1429,6 +1430,8 @@ def coat_low(cols, pitch, step, thick, seed, across=4, rows=2, whole=False):
         cut = [-W / 2, W / 2] if whole else [-W / 2 + pitch * i for i in range(across + 1)] if r % 2 == 0 else [-W / 2] + [-W / 2 + pitch * (i + 0.5) for i in range(across)] + [W / 2]
         z0, z1 = -D / 2 + r * step - 0.01, -D / 2 + (r + 1) * step + 0.07
         for x0, x1 in zip(cut[:-1], cut[1:]):
+            if not whole:
+                g.uniform(-0.018, 0.018)  # у подробной здесь длина дощечки
             up, e = g.uniform(-0.006, 0.010), 0 if whole else -0.003  # встык: в зазоре издали блестит плита под кровлей
             a, b = x0 + e, x1 - e
             V = [[a, up - 0.03 + thick, z0], [b, up - 0.03 + thick, z0], [b, up + 0.03 + thick, z1], [a, up + 0.03 + thick, z1], [a, up + 0.03 + thick, z1], [b, up + 0.03 + thick, z1], [b, -0.02, z1 + 0.01], [a, -0.02, z1 + 0.01]]
@@ -1758,7 +1761,7 @@ def parts():
     o["p_tile"] = coat((0xD0603A, 0xDC7048, 0xC25432, 0xD5683F), 0.45, 0.45, 0.115, 0, 23)
     for k, c, a, b in (("p_shake", (0xD9A24A, 0xE8B95F, 0xC98F3C, 0xE0AC50, 0xD59A42), 0.42, 0.095), ("p_shake_brown", (0xC98A4B, 0xDA9C5C, 0xB5763B, 0xD09250), 0.42, 0.095), ("p_tile", (0xD0603A, 0xDC7048, 0xC25432, 0xD5683F), 0.45, 0.115)):
         w = 0.45 if k == "p_tile" else 0.43
-        o[k + "_l"], o[k + "_r"] = coat_low(c, w, a, b, 21), coat_low(c, w, a, b, 5, whole=True)
+        o[k + "_l"], o[k + "_r"] = coat_low(c, w, a, b, {"p_shake": 21, "p_shake_brown": 22, "p_tile": 23}[k]), coat_low(c, w, a, b, 5, whole=True)
     o["p_arc"] = arc()
     o["p_wares0"], o["p_wares1"], o["p_wares2"] = wares(0), wares(1), wares(2)
     o["p_wares3"], o["p_wares4"], o["p_wares5"] = wares(0, 1.75, 2), wares(1, 1.75, 2), wares(2, 1.75, 2)

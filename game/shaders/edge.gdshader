@@ -15,6 +15,8 @@ varying mediump vec3 glow; // свет огней
 varying mediump float spot; // пятна на земле
 varying vec4 kind; // x - сколько здесь песка, y - складка у стены, z - верить ли карте дёрна, w - сколько здесь травы
 
+varying mediump vec3 spare; // готовый простой цвет, см. firmly
+
 void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	face = NORMAL;
@@ -30,6 +32,7 @@ void vertex() {
 	warm = beam_at(NORMAL);
 	glow = amb_light.w > 0.5 ? fires_on(place, NORMAL, 1.0) : vec3(0.0);
 	VERTEX += NORMAL * bump(UV, NORMAL, CUSTOM0.a, COLOR.a, CUSTOM1.xy, dist);
+	spare = plainly(mix(vec3(0.88, 0.60, 0.39) * COLOR.rgb * 2.0, CUSTOM0.rgb * vec3(0.98, 1.38, 0.60), step(0.5, UV.x)), NORMAL, shade.z);
 }
 
 void fragment() {
@@ -85,5 +88,5 @@ void fragment() {
 		mediump vec4 clay = dented(lumps, lawn ? place.xz : place.xz * 1.15 + 3.7, normalize(face), shade.w - 8.45, lawn ? 0.55 : mix(0.85, 0.60, lies));
 		light = fill_at(clay.xyz, clay.w) + beam_at(clay.xyz) * (mix(0.72, 1.0, clay.w) * sun) + glow * (0.35 + 0.75 * clay.w);
 	}
-	ALBEDO = shine_wet(c, light, wet, shade.z);
+	ALBEDO = firmly(shine_wet(c, light, wet, shade.z), spare);
 }

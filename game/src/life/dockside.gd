@@ -1313,7 +1313,12 @@ func _enter(s: Vehicle, t: Dictionary) -> void:
 
 
 ## Ход судов по шагам физики: палуба под ногами не дёргается.
+var _rocked := -1  # в каком кадре стоящие суда уже качнулись
+
+
 func drift(dt: float) -> void:
+	var first := _rocked != Engine.get_process_frames()
+	_rocked = Engine.get_process_frames()
 	for t: Dictionary in G.folk.harbor.trips.duplicate():
 		if not t.get("tramp", false) or t.get("wreck", false) or not is_instance_valid(t.ship):
 			continue
@@ -1327,7 +1332,10 @@ func drift(dt: float) -> void:
 			"cast", "dock":
 				_slide(t, s, dt)
 			_:
-				if s.global_position.distance_to(G.player.global_position) < 170.0:
+				# Корпус тянет за собой сотню узлов, а качка медленная: вблизи хватает раза в кадр, хоть шагов физики в нём и три, а поодаль -
+				# каждого четвёртого шага: за это время мачта не сдвинется и на четверть точки.
+				var far := s.global_position.distance_to(G.player.global_position)
+				if far < 170.0 and (first if far < 40.0 + s._len else (Engine.get_physics_frames() + int(t.id)) % 4 == 0):
 					_seat(t, s, s.global_position, s.global_rotation.y, 0.0)
 
 

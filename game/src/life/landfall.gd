@@ -475,7 +475,7 @@ func seat(part: String) -> Array:
 	var i := 0 if part == "front" else 1 if part == "rear" else 2 + int(part.substr(1))
 	var v := d.crew.vessel
 	var a: Array = boat._seats[i % boat._seats.size()]
-	return [v.global_transform.affine_inverse() * (boat.global_transform * ((a[0] as Vector3) - Vector3(0, 0.10, 0))), boat.global_rotation.y - v.global_rotation.y + (PI if a[1] else 0.0)]
+	return [v.global_transform.affine_inverse() * (boat.global_transform * ((a[0] as Vector3) - Vector3(0, 0.10, 0))), boat.global_rotation.y - v.global_rotation.y + Rowing.face(a)]
 
 
 ## Дальше люди не на палубе: гребут или стоят на земле.

@@ -2917,6 +2917,34 @@ func _pail(on: bool) -> void:
 		_tool.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-80)), Vector3(0, -0.02, -0.06))
 
 
+var _cord: MeshInstance3D = null
+
+
+## Вязка держится за грудь, как и обе руки, и поднимается вместе с ними. Руки заняты другим или ещё не сошлись - её не видно.
+func _bind(dist: float) -> void:
+	if not tied:
+		if _cord:
+			_cord.get_parent().queue_free()
+			_cord = null
+		return
+	if _cord == null:
+		if dist > 30.0:
+			return
+		var at := BoneAttachment3D.new()
+		_sk.add_child(at)
+		at.bone_name = "chest"
+		_cord = Cords.node(Cords.theirs(), at)
+	var r := _sk.get_bone_pose_rotation(_sk.find_bone("armR")).get_euler()
+	var l := _sk.get_bone_pose_rotation(_sk.find_bone("armL")).get_euler()
+	_cord.visible = dist < 30.0 and absf(r.z + Cords.FOLD) < 0.05 and absf(l.z - Cords.FOLD) < 0.05 and absf(r.x - l.x) < 0.05 and absf(r.y) + absf(l.y) < 0.05
+	_cord.transform = Transform3D(Basis(Vector3.RIGHT, r.x), Vector3(0, Cords.SHOULDER.y * Cords.BIG, 0) - _sk.joint("chest"))
+
+
+## Где верёвка на связанных руках, в мире.
+func wrists() -> Vector3:
+	return _cord.global_transform * Cords.hold() if _cord else global_transform * Vector3(0, 0.88, -0.36)
+
+
 func _animate(dt: float, sp: float, dist: float) -> void:
 	# Кого ведут по палубе, тот живёт каждый шаг физики, а рисуют его раз в кадр: руки и ноги чаще не нужны.
 	_gait = sp
@@ -2927,6 +2955,8 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 	dt = clampf((Engine.get_physics_frames() - _posed_step) * tick, tick, 0.25)
 	_posed_step = Engine.get_physics_frames()
 	_sk.near(dist, 11.0)
+	if tied or _cord:
+		_bind(dist)
 	if dist > 60.0 or Creature.unseen(self):
 		return
 	var hews := _afloat and brain != null and brain.task == "hew" and sp < 0.2  # рубит борт, держась на воде
@@ -2990,7 +3020,7 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 				var up := smoothstep(0.35, 0.95, sin(tm * 1.9))
 				_pose("arm" + q, Vector3(1.20 + (0.85 * up if q == "R" else 0.0), 0, -0.22 * o - (0.12 * up if q == "R" else 0.0)), k)
 				continue
-			_pose("arm" + q, Vector3(0.95, 0, -0.42 * o) if tied else Vector3(0.85, 0, 0.05 * o), k)
+			_pose("arm" + q, Vector3(0.95, 0, -Cords.FOLD * o) if tied else Vector3(0.85, 0, 0.05 * o), k)
 		if _dine > 0.0:
 			# Наклоняется к куску, потом жуёт.
 			var bite := smoothstep(0.35, 0.95, sin(tm * 1.9))
@@ -3068,8 +3098,8 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 		return
 	if tied:
 		# Руки перед собой, запястья вместе, голова опущена.
-		_pose("armL", Vector3(0.62, 0, 0.40), k)
-		_pose("armR", Vector3(0.62, 0, -0.40), k)
+		_pose("armL", Vector3(0.62, 0, Cords.FOLD), k)
+		_pose("armR", Vector3(0.62, 0, -Cords.FOLD), k)
 		_pose("head", Vector3(-0.30, look * 0.4, 0), 1.0 - exp(-dt * 5.0))
 		return
 	var calm := sin(tm * 1.7)

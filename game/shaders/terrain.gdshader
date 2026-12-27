@@ -9,12 +9,14 @@ const vec3 LAWN = vec3(1.0);
 const vec3 BOUNCE = vec3(0.20, 0.17, 0.16); // отсвет в тени ямы, долей от света неба
 
 varying vec3 place;
-varying vec3 face;
-varying vec4 turf; // оттенок травы, w - земля нетронутая
-varying vec3 glow; // свет огней
+varying mediump vec3 face;
+varying mediump vec4 turf; // оттенок травы, w - земля нетронутая
+varying mediump vec3 glow; // свет огней
 varying vec4 shade; // xy - место на картинке теней, z - туман, w - к солнцу или от него
 varying float nook; // насколько близко складка у стены дома: в ней тень
 varying vec4 near; // x - уровень картинки, y - верить ли карте дёрна, z - насколько видна кромка дёрна, w - большие пятна
+
+varying mediump vec3 spare; // готовый простой цвет, см. firmly
 
 void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -27,11 +29,12 @@ void vertex() {
 	nook = fine > 0.5 ? CUSTOM1.x : 0.0;
 	glow = amb_light.w > 0.5 ? fires_on(place, NORMAL, 1.0) : vec3(0.0);
 	near = vec4(level_at(look, dist, NORMAL, PROJECTION_MATRIX[1][1], VIEWPORT_SIZE.y), clamp((44.0 - length(look.xz)) * 0.12, 0.0, 1.0), clamp(1.6 - dist * 0.025, 0.0, 1.0), textureLod(noise_map, place.xz * 0.013, 0.0).r - 0.5);
+	spare = plainly(mix(vec3(0.88, 0.60, 0.39) * COLOR.rgb * 2.0, CUSTOM0.rgb * vec3(0.98, 1.38, 0.60), step(0.5, UV.x)), NORMAL, shade.z);
 }
 
 void fragment() {
 	// На изломе свода нормали соседних вершин смотрят навстречу и гасят друг друга: без запаса здесь вышло бы деление на ноль.
-	vec3 firm = normalize(face + vec3(0.0, 0.0001, 0.0));
+	mediump vec3 firm = normalize(face + vec3(0.0, 0.002, 0.0)); // меньше нельзя: квадрат такой добавки половинная точность уже теряет
 	// Края пород и пятна - плавные волны, без зазубрин: всё будто вылеплено.
 	vec2 nz = textureLod(noise_map, place.xz * 0.055 + place.y * 0.035, 3.0).rg - 0.5;
 	float lod = max(near.x, 5.2); // от рисунка берём только мягкие пятна
@@ -42,7 +45,7 @@ void fragment() {
 	float px = max(fwidth(g), 0.0001);
 	// Дёрн - круглая подушка выше голой земли. Луч от глаз идёт сквозь слой, где она лежит, и мы ищем, где он в неё
 	// упрётся: сверху, в круглый бок или мимо, в землю. Сетку земли для этого не ломаем.
-	vec3 out_n = face;
+	mediump vec3 out_n = face;
 	vec2 top_at = place.xz;
 	float puff = 0.0; // насколько близко круглый край
 	float knob = 0.0; // каменная стена из валунов
@@ -53,7 +56,13 @@ void fragment() {
 	if (round_in > 0.0 && !melt && face.y > (COLOR.a < 0.02 ? 0.25 : 0.55)) {
 		vec2 here = textureLod(lawn_map, place.xz / 128.0, 0.0).rg;
 		round_in *= clamp(here.y * 4.0 - 1.0, 0.0, 1.0) * step(COLOR.a, 0.16); // под землёй своя трава не растёт
-		if (round_in > 0.02) {
+		if (round_in > 0.02 && (here.x < 0.004 || here.x > 0.996)) {
+			// До края дёрна больше полуметра: ни круглого бока, ни тени от него здесь нет, см. edge.
+			if (round_in > 0.5) {
+				g = step(0.5, here.x);
+				px = 0.0001;
+			}
+		} else if (round_in > 0.02) {
 			vec3 bend = vec3(0.0);
 			vec3 q = turf_edge(place, CAMERA_POSITION_WORLD, here, round_in, top_at, low, bend);
 			puff = bend.z;
@@ -66,9 +75,9 @@ void fragment() {
 	float grass = clamp((g - 0.5) / px + 0.5, 0.0, 1.0);
 	float snowy = snow_lies(max(season_b.x, -UV2.y), nz.y * 0.7 + near.w * 0.6 + min(face.y * 2.0 - 1.45 + nz.x * 0.4, 0.0) * 3.0 * (1.0 - clamp(-UV2.y * 12.0, 0.0, 1.0)), max(fwidth(nz.y) * 1.4, 0.03));
 	bool cap = UV.y < 1.01 && UV.y + UV2.x > 1.06; // снег на скале
-	vec3 white = snowy > 0.0 || melt || cap || UV2.x > 1.3 ? snow_look(ground, place.xz * TILE, lod, near.w, shade.w) : vec3(1.0);
-	vec3 c = vec3(0.0);
-	vec3 emit = vec3(0.0);
+	mediump vec3 white = snowy > 0.0 || melt || cap || UV2.x > 1.3 ? snow_look(ground, place.xz * TILE, lod, near.w, shade.w) : vec3(1.0);
+	mediump vec3 c = vec3(0.0);
+	mediump vec3 emit = vec3(0.0);
 	if (grass > 0.0) {
 		c = textureLod(ground, vec3(top_at * TILE, 0.0), lod).rgb * turf.rgb * LAWN * (1.0 + near.w * vec3(0.62, 0.45, 0.10) + nz.y * vec3(0.36, 0.26, 0.05));
 		if (season_a.w > 0.01) c = mix(c, vec3(1.10, 0.88, 0.42) * dot(c, vec3(0.38, 0.55, 0.17)), season_a.w * 0.70);
@@ -84,7 +93,7 @@ void fragment() {
 		float strata = rock || sand ? 0.0 : st(0.78, 0.46, face.y + nz.y * 0.16) * st(0.01, 0.06, COLOR.a) * st(0.64, 0.36, turf.w) * (1.0 - heap);
 		vec2 uv = place.xz;
 		if (face.y < 0.62) uv = abs(face.x) + nz.x * 0.35 > abs(face.z) ? vec2(place.z, -place.y) : vec2(place.x, -place.y);
-		vec3 q = textureLod(ground, vec3(uv * TILE, rock ? 4.0 : sand ? 5.0 : 1.0), lod).rgb;
+		mediump vec3 q = textureLod(ground, vec3(uv * TILE, rock ? 4.0 : sand ? 5.0 : 1.0), lod).rgb;
 		if (strata > 0.01) q = mix(q, textureLod(ground, vec3(uv * TILE, 2.0), max(near.x, 2.5)).rgb, strata);
 		if (heap > 0.01) q = mix(q, textureLod(ground, vec3(uv * TILE, 3.0), lod).rgb, heap);
 		// Лепное: скала - стена из пухлых валунов с темнотой в щелях, крутой склон земли - такие же наплывы, но крупнее и мягче.
@@ -93,15 +102,15 @@ void fragment() {
 		if (!rock && !sand) bank = max(bank, 0.75 * st(0.6, 0.3, turf.w) * st(0.0, 0.03, COLOR.a) * (1.0 - grass));
 		if (rock || bank > 0.02) {
 			// Три проекции сходятся плавно, иначе на поворотах стены видны швы.
-			vec3 w = firm * firm;
+			mediump vec3 w = firm * firm;
 			w *= w * abs(firm);
 			w /= w.x + w.y + w.z;
 			bool clod = !rock && turf.w < 0.5;
 			float size = rock ? STONE : clod ? 3.6 : 5.2;
 			float l = max(near.x - (rock ? 1.2 : clod ? 1.6 : 2.2), clod ? 2.6 : 0.0);
-			vec3 kx = w.x > 0.02 ? textureLod(lumps, vec2(place.z, -place.y) / size, l).rgb : vec3(0.5);
-			vec3 ky = w.y > 0.02 ? textureLod(lumps, place.xz / size, l).rgb : vec3(0.5);
-			vec3 kz = w.z > 0.02 ? textureLod(lumps, vec2(place.x, -place.y) / size + 0.37, l).rgb : vec3(0.5);
+			mediump vec3 kx = w.x > 0.02 ? textureLod(lumps, vec2(place.z, -place.y) / size, l).rgb : vec3(0.5);
+			mediump vec3 ky = w.y > 0.02 ? textureLod(lumps, place.xz / size, l).rgb : vec3(0.5);
+			mediump vec3 kz = w.z > 0.02 ? textureLod(lumps, vec2(place.x, -place.y) / size + 0.37, l).rgb : vec3(0.5);
 			knob = clamp(1.55 - near.x * 0.22, 0.0, 1.15) * (rock ? mix(0.85, 1.0, st(0.0, 0.12, COLOR.a)) : 0.62 * bank);
 			knob_ao = clamp(mix(1.0, dot(vec3(kx.z, ky.z, kz.z), w), knob), 0.0, 1.0);
 			kx = kx * 2.0 - 1.0;
@@ -109,7 +118,7 @@ void fragment() {
 			kz = kz * 2.0 - 1.0;
 			out_n = normalize(firm * 0.75 + (vec3(0.0, -kx.y, kx.x) * w.x + vec3(ky.x, 0.0, ky.y) * w.y + vec3(kz.x, -kz.y, 0.0) * w.z) * knob);
 		}
-		vec3 tint = (melt || cap) && !rock ? vec3(1.0) : mix(COLOR.rgb * 2.0, vec3(1.0), heap);
+		mediump vec3 tint = (melt || cap) && !rock ? vec3(1.0) : mix(COLOR.rgb * 2.0, vec3(1.0), heap);
 		if (rock && UV.y > 1.01) {
 			// Жила: от сглаженного цвета вершин отнимаем камень - остаётся чистая краска с ясным краем.
 			float vein = clamp((UV.y - 1.0) * 2.5, 0.0, 1.0) * step(UV.y, 1.5);
@@ -139,35 +148,37 @@ void fragment() {
 	}
 	if (place.y < -0.15 && COLOR.a < 0.02) c += veins(place, TIME);
 	float sun = sun_on(shade.xy, place.y);
-	vec3 light = fill_at(face, 1.0);
-	vec3 lit = beam_at(face);
-	vec3 wet = vec3(0.0);
-	if (grass > 0.5 && puff <= 0.0) {
-		vec4 clay = dented(lumps, place.xz, normalize(face), near.x - 8.45, mix(0.55, 0.75, clamp(max(season_b.x, -UV2.y), 0.0, 1.0)));
-		light = fill_at(clay.xyz, clay.w);
-		lit = beam_at(clay.xyz);
-	}
-	if (grass <= 0.5 && knob <= 0.0 && face.y > 0.45) {
-		// Утоптанная земля и песок тоже не плита: пологие бугры и вмятины.
-		vec4 clay = dented(lumps, place.xz * 1.15 + 3.7, normalize(face), near.x - 8.45, UV2.x > 0.5 ? 0.60 : 0.85);
-		light = fill_at(clay.xyz, clay.w);
-		lit = beam_at(clay.xyz) * mix(0.75, 1.0, clay.w);
-	}
-	if (puff > 0.0) {
-		float ao = mix(0.72, 1.0, st(0.0, 0.8, low));
-		light = fill_at(out_n, ao);
-		lit = beam_at(out_n) * mix(0.6, 1.0, ao);
-		wet = gleam_at(out_n, normalize(CAMERA_POSITION_WORLD - place), ao, 0.30) * sun * puff;
-	}
+	// Свет считаем один раз, для того, что в этой точке видно: валуны и комья, круглый край дёрна, трава, утоптанная земля, стенка.
+	mediump vec3 light;
+	mediump vec3 lit;
+	mediump vec3 wet = vec3(0.0);
 	if (knob > 0.0) {
 		light = fill_at(out_n, knob_ao);
 		lit = beam_at(out_n) * mix(0.4, 1.0, knob_ao);
-		wet = gleam_at(out_n, normalize(CAMERA_POSITION_WORLD - place), knob_ao, 0.5) * sun * clamp(knob * 1.6 - 0.3, 0.0, 1.0);
+		mediump float shiny = sun * clamp(knob * 1.6 - 0.3, 0.0, 1.0);
+		if (shiny > 0.0) wet = gleam_at(out_n, normalize(CAMERA_POSITION_WORLD - place), knob_ao, 0.5) * shiny;
+	} else if (puff > 0.0) {
+		mediump float ao = mix(0.72, 1.0, st(0.0, 0.8, low));
+		light = fill_at(out_n, ao);
+		lit = beam_at(out_n) * mix(0.6, 1.0, ao);
+		wet = gleam_at(out_n, normalize(CAMERA_POSITION_WORLD - place), ao, 0.30) * sun * puff;
+	} else if (grass > 0.5) {
+		mediump vec4 clay = dented(lumps, place.xz, firm, near.x - 8.45, mix(0.55, 0.75, clamp(max(season_b.x, -UV2.y), 0.0, 1.0)));
+		light = fill_at(clay.xyz, clay.w);
+		lit = beam_at(clay.xyz);
+	} else if (face.y > 0.45) {
+		// Утоптанная земля и песок тоже не плита: пологие бугры и вмятины.
+		mediump vec4 clay = dented(lumps, place.xz * 1.15 + 3.7, firm, near.x - 8.45, UV2.x > 0.5 ? 0.60 : 0.85);
+		light = fill_at(clay.xyz, clay.w);
+		lit = beam_at(clay.xyz) * mix(0.75, 1.0, clay.w);
+	} else {
+		light = fill_at(face, 1.0);
+		lit = beam_at(face);
 	}
 	if (nook > 0.0) c *= mix(vec3(1.0), vec3(0.42, 0.30, 0.34), nook);
 	light += glow * (0.35 + 0.75 * knob_ao);
 	// Стенки ямы светят друг на друга: в щелях и под козырьком не чернее этого. Заодно кривой цвета не достанется ни минуса, ни
 	// испорченного числа - на телефоне они выходили чистой синевой и чернотой вместо земли.
 	light = max(light + lit * sun, amb_light.rgb * BOUNCE);
-	ALBEDO = shine_wet(max(c, vec3(0.0)), light, max(wet, vec3(0.0)), shade.z) + emit;
+	ALBEDO = firmly(shine_wet(max(c, vec3(0.0)), light, max(wet, vec3(0.0)), shade.z) + emit, spare);
 }

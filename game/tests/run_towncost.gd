@@ -1,7 +1,7 @@
 extends RefCounted
 ## Куда уходит кадр в маленьком городке и в лесу. Буквы: p - процессор по функциям, без экрана, движку нужен ключ -d (к вводу подать «yes c»);
 ## c - сколько всего считает главный поток, стоя и на бегу; e - сколько из этого уходит без каждой части игры и сколько чего движок ведёт;
-## d - вызовы и треугольники по видам и подготовка кадра, в окне. Разбирает tests/towncost.py.
+## d - вызовы и треугольники по видам и подготовка кадра, в окне; s - один застывший кадр краской clean и прежней built, в окне. Разбирает tests/towncost.py.
 
 var T: Node
 
@@ -190,6 +190,31 @@ func _p(where: String) -> void:
 		EngineDebugger.profiler_enable("scripts", false)
 		print("КОНЕЦ ПРОФИЛЯ")
 	_run_on(false)
+
+
+## Кирпич, камень и черепица без рисунка: clean обязан дать ту же картинку, что built.
+func _s(where: String) -> void:
+	var D: RefCounted = load("res://tests/run_drawcount.gd").new()
+	D.T = T
+	T.process_mode = Node.PROCESS_MODE_ALWAYS
+	G.game.process_mode = Node.PROCESS_MODE_PAUSABLE
+	T.get_tree().paused = true
+	Engine.time_scale = 0.0
+	var m := G.mat("clean")
+	var own := m.shader
+	var a: Array = await D._pic()
+	m.shader = G.mat("built").shader
+	for i in 20:
+		await RenderingServer.frame_post_draw  # новая краска собирается не сразу
+	var b: Array = await D._pic()
+	m.shader = own
+	for i in 20:
+		await RenderingServer.frame_post_draw
+	var c: Array = await D._pic()
+	D._diff(where + " clean и built", a[0], b[0])
+	D._diff(where + " сам с собой", a[0], c[0])
+	Engine.time_scale = 1.0
+	T.get_tree().paused = false
 
 
 func _d(where: String) -> void:

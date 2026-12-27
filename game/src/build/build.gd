@@ -300,6 +300,8 @@ func place(p: Piece, calm := false) -> int:
 		keels.append(p.id)
 	if data.has("lot"):
 		r.solo = true
+	if PATCH.has(item):
+		r.roof = true
 	if Rig.soft(p):
 		p.known = []
 		rig.dirty = true
@@ -429,6 +431,7 @@ static var skins := true  # выключают только в замере, ч�
 const CLOSE := 8.0  # до участка ближе - рисуется первым и своего кадра не ждёт
 const STEPS: Array[float] = [3.6, 7.2, 30.0]  # до скольких метров какая подробность
 const CLAD := 19.0
+const PUFF := 12.0  # дальше круглый край дощечки кровли тоньше трёх точек экрана: вместо 164 граней на лоскут - 42, цвета те же
 const LAG := 1.15  # назад, к простому виду, участок уходит дальше, чем подошёл: на границе ничего не мигает
 
 
@@ -448,9 +451,11 @@ func _refine(k: Vector3i, r: Dictionary) -> bool:
 		# Дом города встаёт на место своей модели, а она в кирпиче и дранке: голая штукатурка вместо них бросалась бы в глаза.
 		lod = mini(lod, 2)
 		clad = true
-	if r.lod == lod and r.get("clad", true) == clad:
+	var puff: bool = not r.get("roof", false) or gap < PUFF * (LAG if r.get("puff", true) and not fresh else 1.0)
+	if r.lod == lod and r.get("clad", true) == clad and r.get("puff", true) == puff:
 		return false
 	r.lod = lod
+	r.puff = puff
 	r.clad = clad
 	return true
 
@@ -654,7 +659,9 @@ static func coat(p: Piece) -> Array:
 
 
 ## Какой сеткой одеть деталь отсюда: вблизи каждая дощечка и камень пухлые, дальше те же гранёные, совсем вдали - рядами.
-static func wear(kind: String, full: bool, lod: int) -> String:
+static func wear(kind: String, full: bool, lod: int, puff := true) -> String:
+	if full and not puff and lod < 3 and kind in ROOF and G.has_mesh(kind + "_l"):
+		return kind + "_l"  # из таких же дощечек слеплена и модель дома, на месте которой он раскрыт
 	if kind.begins_with("p_tr_"):
 		return "" if (kind.begins_with("p_tr_brick") or kind == "p_tr_siding") and lod > 2 else kind + "_far" if lod > 1 and not kind.ends_with("_far") else kind
 	if kind == "p_arc":
@@ -676,6 +683,7 @@ static func wear(kind: String, full: bool, lod: int) -> String:
 
 
 const PEEL: Array[String] = ["p_shake", "p_shake_brown", "p_tile", "p_curb"]
+const ROOF: Array[String] = ["p_shake", "p_shake_brown", "p_tile"]
 const FINE: Array[String] = ["p_cobble", "p_flag", "p_quoin", "p_belt"]
 
 
@@ -919,7 +927,7 @@ func _begin(k: Vector3i) -> Dictionary:
 		if (parts[id] as Piece).data.has("paint") or (parts[id] as Piece).data.has("back"):
 			painted = true
 			break
-	return {"k": k, "ids": (r.ids as Array).duplicate(), "i": 0, "groups": {}, "hewn": {}, "forms": {}, "rooms": [], "cover": PackedFloat32Array(), "nodes": [], "painted": painted, "lod": r.lod, "clad": r.get("clad", true), "want": want}
+	return {"k": k, "ids": (r.ids as Array).duplicate(), "i": 0, "groups": {}, "hewn": {}, "forms": {}, "rooms": [], "cover": PackedFloat32Array(), "nodes": [], "painted": painted, "lod": r.lod, "clad": r.get("clad", true), "puff": r.get("puff", true), "want": want}
 
 
 ## Собрать детали в кучи по моделям, пока не вышло время. Правда - собраны все.
@@ -927,7 +935,7 @@ func _gather(j: Dictionary, until: float) -> bool:
 	var groups: Dictionary = j.groups
 	var ids: Array = j.ids
 	var painted: bool = j.painted
-	var kind := int(j.lod) * 4 + (2 if j.clad else 0) + (1 if painted else 0)
+	var kind := int(j.lod) * 8 + (4 if j.puff else 0) + (2 if j.clad else 0) + (1 if painted else 0)
 	var i: int = j.i
 	while i < ids.size():
 		if i % 4 == 3 and Time.get_ticks_usec() > until:
@@ -973,7 +981,7 @@ func _gather(j: Dictionary, until: float) -> bool:
 			continue
 		var look: Array = p.looks.get(kind, [])
 		if look.is_empty():
-			look = _look(p, j.lod, j.clad, painted)
+			look = _look(p, j.lod, j.clad, painted, j.puff)
 			p.looks[kind] = look
 		if Cover.fits(p.item, p.size, p.data):
 			j.cover.append_array(Cover.pack(p.xf, p.size))
@@ -1039,7 +1047,7 @@ static func _sided(out: Array, p: Piece, m: String, at: Transform3D, painted: bo
 
 
 ## Из каких моделей складывается вид детали: [имя, числа для MultiMesh]. С «~» - то, что рисует только тень.
-func _look(p: Piece, lod: int, clad: bool, painted: bool) -> Array:
+func _look(p: Piece, lod: int, clad: bool, painted: bool, puff := true) -> Array:
 	var out := []
 	var m := p.mesh
 	if lod > 1 or lod == 1 and p.stuff != "wood" and p.stuff != "thatch":
@@ -1082,7 +1090,7 @@ func _look(p: Piece, lod: int, clad: bool, painted: bool) -> Array:
 		else:
 			at.basis = at.basis * over
 	var skin := Build.coat(p)
-	var sm := "" if skin.is_empty() else Build.wear(skin[0], clad, lod)
+	var sm := "" if skin.is_empty() else Build.wear(skin[0], clad, lod, puff)
 	if not sm.begins_with("p_belt") and sm != "p_ring" and not sm.begins_with("p_sign") and not p.data.has("trim"):
 		_sided(out, p, m, at, painted)
 	if sm == "p_course" and lod > 1:
@@ -1169,7 +1177,7 @@ func _finish(j: Dictionary) -> void:
 	else:
 		_later.append(j)  # тени, заслоны и утварь - следующим кадром: их всё равно лепит рабочий поток
 	# Сменилась только подробность, а не постройка: прежний вид тает в новый.
-	var look := int(j.lod) * 2 + int(j.clad)
+	var look := int(j.lod) * 4 + int(j.clad) * 2 + int(j.puff)
 	var soft: bool = r.get("seen", false) and r.get("look", look) != look
 	r.look = look
 	for n: Variant in r.get("ghosts", []):

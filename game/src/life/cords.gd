@@ -1,0 +1,178 @@
+class_name Cords
+## Верёвка на связанных запястьях: витки по коже вокруг обеих рук, перехват между ними и узел с двумя концами. Одно правило и для рук
+## игрока, и для жителей. Рука здесь - ось: точка и направление от пальцев к локтю.
+
+const ROPE := Color("c8a878")
+const STEPS := 28  # точек на виток
+const SIDES := 7
+
+
+## Середина верёвки, точка за точкой. a и b - руки, r - толщина запястья, from - откуда по руке начинать, n - сколько витков, rope - полутолщина верёвки.
+static func winds(a: Vector3, da: Vector3, b: Vector3, db: Vector3, r: float, from: float, n: int, rope: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var m := (da + db).normalized()
+	for i in n * STEPS + 1:
+		var s := from + rope * 2.0 * float(i) / STEPS
+		var p := a + da * s
+		var q := b + db * s
+		var x := (p - q) - m * (p - q).dot(m)
+		var half := x.length() * 0.5
+		x = x.normalized()
+		var y := m.cross(x)
+		var big := r + rope * 0.92  # чуть вдавлена в кожу
+		# Обход по двум дугам и двум прямым: у каждой руки верёвка лежит на коже, между руками натянута.
+		var arc := PI * big
+		var u := fposmod(float(i) / STEPS, 1.0) * (arc * 2.0 + half * 4.0)
+		var o := (p + q) * 0.5
+		if u < arc:
+			var t := PI * 0.5 - u / big
+			o += x * (half + cos(t) * big) + y * sin(t) * big
+		elif u < arc + half * 2.0:
+			o += x * (half - (u - arc)) - y * big
+		elif u < arc * 2.0 + half * 2.0:
+			var t := -PI * 0.5 - (u - arc - half * 2.0) / big
+			o += x * (cos(t) * big - half) + y * sin(t) * big
+		else:
+			o += x * (u - arc * 2.0 - half * 3.0) + y * big
+		out.append(o)
+	return out
+
+
+## Вся вязка одной сеткой. top - с какой стороны узел.
+static func bind(a: Vector3, da: Vector3, b: Vector3, db: Vector3, r: float, from: float, n: int, rope: float, top: Vector3) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var nn := PackedVector3Array()
+	var c := PackedColorArray()
+	var f := PackedInt32Array()
+	_tube(v, nn, c, f, winds(a, da, b, db, r, from, n, rope), rope)
+	var m := (da + db).normalized()
+	var mid := from + rope * n
+	var o := (a + da * mid + b + db * mid) * 0.5
+	var x := ((a + da * mid) - (b + db * mid)).normalized()
+	var y := m.cross(x).normalized()
+	y *= 1.0 if y.dot(top) >= 0.0 else -1.0
+	var tall := r + rope * 2.7
+	var long := rope * (n + 1.7)
+	# Перехват: два витка поперёк, в просвет между руками.
+	var lash := PackedVector3Array()
+	for i in 41:
+		var t := i / 20.0 * TAU
+		var k := pow(pow(absf(cos(t)), 4.0) + pow(absf(sin(t)), 4.0), -0.25)
+		lash.append(o + y * cos(t) * k * tall + m * sin(t) * k * long + x * rope * (i / 20.0 - 1.0))
+	_tube(v, nn, c, f, lash, rope * 0.9)
+	# Узел и два конца.
+	var knot := PackedVector3Array()
+	var at := o + y * (tall + rope * 0.9)
+	for i in 25:
+		var t := i / 24.0 * TAU
+		knot.append(at + x * (sin(t) + 2.0 * sin(2.0 * t)) * rope * 0.72 + m * (cos(t) - 2.0 * cos(2.0 * t)) * rope * 0.72 - y * sin(3.0 * t) * rope * 0.7)
+	_tube(v, nn, c, f, knot, rope * 0.85)
+	for e: float in [-1.0, 1.0]:
+		var tail := PackedVector3Array()
+		for i in 7:
+			var t := i / 6.0
+			tail.append(at + x * e * rope * (1.0 + 5.5 * t) - m * rope * 3.0 * t * t + y * rope * (0.5 + 1.2 * sin(t * PI) - 0.8 * t))
+		_tube(v, nn, c, f, tail, rope * 0.8)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = nn
+	arr[Mesh.ARRAY_COLOR] = c
+	var uv := PackedVector2Array()
+	uv.resize(v.size())  # 0 - простая поверхность, см. Convoy.Bonds.soft
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_INDEX] = f
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return out
+
+
+## Круглая верёвка по точкам: пряди косо, по цвету их и видно.
+static func _tube(v: PackedVector3Array, nn: PackedVector3Array, c: PackedColorArray, f: PackedInt32Array, path: PackedVector3Array, r: float) -> void:
+	var first := v.size()
+	var up := Vector3.ZERO
+	for i in path.size():
+		var d := (path[mini(i + 1, path.size() - 1)] - path[maxi(i - 1, 0)]).normalized()
+		if up == Vector3.ZERO:
+			up = d.cross(Vector3.RIGHT if absf(d.x) < 0.8 else Vector3.UP).normalized()
+		up = (up - d * up.dot(d)).normalized()  # ведём без перекрута
+		var side := d.cross(up)
+		for k in SIDES:
+			var t := k * TAU / SIDES
+			var out := up * cos(t) + side * sin(t)
+			v.append(path[i] + out * r)
+			nn.append(out)
+			c.append(Color.WHITE * (0.80 if (k * 2 + i * 3) % SIDES < 2 else 1.0))
+	for i in path.size() - 1:
+		for k in SIDES:
+			var p := first + i * SIDES + k
+			var q := first + i * SIDES + (k + 1) % SIDES
+			f.append_array([p, p + SIDES, q, q, p + SIDES, q + SIDES])
+	for e: int in [0, 1]:
+		var ring := first + e * (path.size() - 1) * SIDES
+		for k in range(1, SIDES - 1):
+			f.append_array([ring, ring + k, ring + k + 1] if e == 0 else [ring, ring + k + 1, ring + k])
+
+
+# --- руки игрока
+
+
+## Как стоят связанные руки: ладони рядом, предплечья почти вместе. Левая - в зеркале.
+const MINE_AT := Vector3(0.062, -0.160, -0.600)
+const MINE_TURN := Vector3(-0.334, -0.314, -0.063)
+const MINE := [0.0635, 0.150, 4, 0.0110]  # толщина запястья, откуда мотать, витков, полутолщина верёвки
+
+
+## Ось руки игрока в осях рук: ноль модели и куда уходит локоть, см. player_arm в human.py.
+static func my_arm(side: float) -> Array:
+	var turn := Basis.from_euler(MINE_TURN * Vector3(1, side, side))
+	return [MINE_AT * Vector3(side, 1, 1), turn * Vector3(0.40 * side, -0.62, 0.62).normalized()]
+
+
+static func mine() -> ArrayMesh:
+	return G.once("cords/mine", func() -> ArrayMesh:
+		var a := my_arm(1.0)
+		var b := my_arm(-1.0)
+		return bind(a[0], a[1], b[0], b[1], MINE[0], MINE[1], MINE[2], MINE[3], Vector3(0, 1, 0.3)))
+
+
+# --- жители
+
+
+const FOLD := 0.49  # на сколько руки сведены к середине: запястья почти касаются
+const THEIR := [0.0665, 0.020, 3, 0.0105]
+const BIG := 1.10  # см. S в human.py
+const SHOULDER := Vector3(0.165, 0.985, 0.0)
+const WRIST := Vector3(0.268, 0.628, -0.030)  # край рукава
+const ELBOW := Vector3(0.246, 0.810, 0.012)
+
+
+## Ось руки жителя: руки сведены, но не подняты; ноль - на высоте плеча. От рукава к пальцам.
+static func their_arm(side: float) -> Array:
+	var k := Vector3(side, 1, 1)
+	var turn := Basis(Vector3.BACK, -FOLD * side)
+	var s := SHOULDER * k
+	var at := s + turn * ((WRIST - SHOULDER) * k)
+	return [(at - Vector3(0, SHOULDER.y, 0)) * BIG, (turn * ((WRIST - ELBOW) * k)).normalized()]
+
+
+static func theirs() -> ArrayMesh:
+	return G.once("cords/theirs", func() -> ArrayMesh:
+		var a := their_arm(1.0)
+		var b := their_arm(-1.0)
+		return bind(a[0], a[1], b[0], b[1], THEIR[0], THEIR[1], THEIR[2], THEIR[3], Vector3.FORWARD))
+
+
+## Середина вязки в тех же осях: сюда приходит верёвка от того, кто ведёт.
+static func hold() -> Vector3:
+	var a := their_arm(1.0)
+	var p: Vector3 = (a[0] as Vector3) + (a[1] as Vector3) * (float(THEIR[1]) + float(THEIR[3]) * int(THEIR[2]))
+	return Vector3(0, p.y, p.z)
+
+
+static func node(m: Mesh, parent: Node3D) -> MeshInstance3D:
+	var o := MeshInstance3D.new()
+	o.mesh = m
+	Convoy.Bonds.dye(o, ROPE)
+	parent.add_child(o)
+	return o

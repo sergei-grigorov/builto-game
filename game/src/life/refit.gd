@@ -1927,7 +1927,7 @@ class Barge extends Lighter:
 	func chair(i: int) -> Array:
 		var a: Array = _seats[i % _seats.size()]
 		var row: bool = a[1] and _step in ["row", "home"]
-		return [global_transform * ((a[0] as Vector3) - Vector3(0, 0.10, 0)), global_rotation.y + (PI if a[1] else 0.0), row]
+		return [global_transform * ((a[0] as Vector3) - Vector3(0, 0.10, 0)), global_rotation.y + Rowing.face(a), row]
 
 	func load_up(t: Dictionary, sling := false) -> void:
 		t.w = "boat"

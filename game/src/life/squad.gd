@@ -2251,6 +2251,7 @@ static func boat_node() -> Node3D:
 		elif i == 1:
 			Shaped.ranged(m, BOAT, 0.0)
 		out.add_child(m)
+	out.add_child(Rowing.Shell.new(Rowing.base(), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO), "dinghy"))
 	return out
 
 
@@ -2365,7 +2366,7 @@ func seat(m: Dictionary, dt: float) -> Array:
 			if w != Vector3.INF:
 				b.global_position = w
 	var o := Vector3((-0.36 if i % 2 else 0.36), 0.30, [0.0, 0.0, 0.95, 0.95][i % 4])
-	return [b.global_transform * o, b.global_rotation.y + (PI if i % 4 < 2 else 0.0)]
+	return [b.global_transform * o, b.global_rotation.y + PI]  # все лицом к корме: иначе ноги задних упрутся в гребцов
 
 
 ## Ближайшая вода, где пройдёт шлюпка.

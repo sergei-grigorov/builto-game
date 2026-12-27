@@ -67,7 +67,7 @@ func _ready() -> void:
 	_cam.make_current()
 	_eye.make_current()
 	G.mat("shade_base").set_shader_parameter("base", _still.get_texture())
-	for m: String in Terrain.PAINTED + ["multi:built", "house", "melt", "built"]:
+	for m: String in Terrain.PAINTED + ["multi:built", "house", "melt", "built", "clean"]:
 		G.mat(m).set_shader_parameter("shade_map", get_texture())
 
 

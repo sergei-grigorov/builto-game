@@ -17,9 +17,15 @@ func what() -> String:
 func seat(i: int) -> Array:
 	if i < 3:
 		return super.seat(i)
-	var y := float((_seats[0][0] as Vector3).y) - 0.10
+	# Двое на второй банке, лицом к корме, как гребцы; один на решётке в носу, один на дне за тем, кто правит.
 	var k := i - 3
-	return [global_transform * Vector3(-0.36 if k % 2 == 0 else 0.36, y, -1.5 if k < 2 else 1.0), global_rotation.y + (PI if k < 2 else 0.0), false]
+	var y := float((_seats[0][0] as Vector3).y) - 0.10
+	if k < 2:
+		var p: Vector3 = _seats[2 + k][0] if _seats.size() > 3 else Vector3(-0.38 if k == 0 else 0.38, y + 0.10, float((_seats[0][0] as Vector3).z) + 0.95)
+		return [global_transform * (p - Vector3(0, 0.10, 0)), global_rotation.y + PI, false]
+	if k == 2:
+		return [global_transform * Vector3(0, y, float((_seats[0][0] as Vector3).z) - 1.05), global_rotation.y + PI, false]
+	return [global_transform * Vector3(0, y - 0.30, float((Rowing.helm(_seats)[0] as Vector3).z) + 1.05), global_rotation.y, false]
 
 
 func _left() -> Array:

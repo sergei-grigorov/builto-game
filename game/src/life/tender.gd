@@ -122,7 +122,8 @@ func _put(p: Vector3, yaw: float) -> void:
 
 func seat(i: int) -> Array:
 	if i == 2:
-		return [global_transform * Vector3(0, float((_seats[0][0] as Vector3).y) - 0.10, 5.6 * 0.38), global_rotation.y, false]
+		var h := Rowing.helm(_seats)
+		return [global_transform * ((h[0] as Vector3) - Vector3(0, 0.10, 0)), global_rotation.y + float(h[1]), false]
 	var a: Array = _seats[i]
 	return [global_transform * ((a[0] as Vector3) - Vector3(0, 0.10, 0)), global_rotation.y + PI, _step in ["row", "home"]]
 
@@ -153,7 +154,7 @@ func _show() -> void:
 	if left <= 0 or freight.is_empty():
 		return
 	_pile = Node3D.new()
-	_pile.position = Vector3(0, 0, 0.35)
+	_pile.position = Vector3(0, 0, 0.15)  # между гребцами и тем, кто правит
 	add_child(_pile)
 	Cargo.tied(_pile, freight, clampi(left, 1, 4))
 
@@ -193,7 +194,7 @@ func _physics_process(dt: float) -> void:
 	work(dt)
 	if me:
 		var p := G.player
-		var to := Vector3(0, 0.30, -0.4)
+		var to := _berth()
 		_me_at = _me_at.move_toward(to, dt * maxf(2.0, _me_at.distance_to(to)))
 		p.global_position = global_transform * _me_at
 		p.velocity = Vector3.ZERO
@@ -366,6 +367,12 @@ func board() -> void:
 	me = true
 	_me_at = global_transform.affine_inverse() * p.global_position
 	p.carried()
+
+
+## Место игрока-пассажира: напротив того, кто правит, на той же банке.
+func _berth() -> Vector3:
+	var h: Vector3 = Rowing.helm(_seats)[0]
+	return Vector3(0.36, h.y - 0.10, h.z)
 
 
 var _me_at := Vector3.ZERO  # где в шлюпке игрок: садится, а не прыгает на место

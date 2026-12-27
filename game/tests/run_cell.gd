@@ -176,7 +176,9 @@ func _o() -> void:
 	_ok(not J.on.has("nab") and not J.on.out and P.health > 99.0 and int(v.rep) == rep and float(J.on.left) <= left, "вернулся сам: здоровье %.0f, имя %d, срок прежний" % [P.health, int(v.rep)])
 	# Ушёл далеко - ловят, а вернулся сам - тревога снята.
 	await _bolt()
-	_ok(J.on.has("nab"), "ушёл далеко и не послушался - побег, ловят")
+	_ok(J.on.has("nab") or float(J.on.left) > left, "ушёл далеко и не послушался - побег, ловят")
+	if not J.on.has("nab"):
+		return  # схватили в тот же миг: вернуться самому было уже нельзя
 	P.health = 100.0
 	await T.put(J.hold_at() + Vector3(0, 0.3, 0))
 	await T.sec(1.0)
@@ -267,7 +269,12 @@ func _bolt() -> void:
 	await T.sec(1.0)
 	await T.stand(T.open(J.hold_at() - f.basis.z * 24.0, 6.0))
 	var left := float(J.on.left)
-	await R._wait(func() -> bool: return J.on.has("nab") or float(J.on.left) > left + 0.1, 60.0)  # стражник бывает рядом: ловит сразу
+	for i in 240:
+		if J.on.has("nab") or float(J.on.left) > left + 0.1:
+			break  # стражник бывает рядом: ловит сразу
+		if J.ward.junk().is_empty():
+			_junk(f)  # приберётся - позовёт внутрь, и это уже другой случай
+		await T.sec(0.25)
 
 
 # --- в углу

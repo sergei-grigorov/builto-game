@@ -1863,14 +1863,13 @@ func _look(r: Run) -> void:
 		r.bonds = null
 
 
-## Верёвка на руках и от рук к тому, кто ведёт, петли вокруг мачты, решётка в углу трюма.
+## Верёвка от связанных рук к тому, кто ведёт, петли вокруг мачты, решётка в углу трюма.
 class Bonds extends Node3D:
 	const ROPE := Color("c8a878")
 	const IRON := Color("5a5f6b")
 
 	var r: Run
 	var c: Court
-	var _loop: MeshInstance3D
 	var _line: MultiMeshInstance3D
 	var _wrap: Node3D
 	var _cage: Node3D
@@ -1878,15 +1877,6 @@ class Bonds extends Node3D:
 	var _gang: MeshInstance3D  # сходни
 
 	func _ready() -> void:
-		_loop = MeshInstance3D.new()
-		var t := TorusMesh.new()
-		t.inner_radius = 0.055
-		t.outer_radius = 0.105
-		t.rings = 14
-		t.ring_segments = 8
-		_loop.mesh = soft(t)
-		dye(_loop, ROPE)
-		add_child(_loop)
 		_line = G.many()
 		_line.multimesh = MultiMesh.new()
 		_line.multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -1934,7 +1924,6 @@ class Bonds extends Node3D:
 		var v: Vehicle = c.s.vessel if c.s.sea and is_instance_valid(c.s.vessel) and h.get("how", "rope") != "rope" else null
 		_show_cage(v if v and h.how == "hold" else null)
 		_show_wrap(v if v and h.how == "mast" and h.step == "in" and not h.get("loose", false) else null)
-		_loop.visible = false
 		var f: Person = c.s.person(r.men[0]) if not r.men.is_empty() else null
 		_line.visible = f != null and G.folk.culprit.tied() and h.step in ["lead", "march"] and f.global_position.distance_to(G.player.global_position) < 7.0
 		if _line.visible:
@@ -1956,7 +1945,6 @@ class Bonds extends Node3D:
 			return
 		var q := c.s.person(r.m)
 		if q == null or not r.m.has("held"):
-			_loop.visible = false
 			_line.visible = false
 			_show_cage(null)
 			_show_wrap(null)
@@ -1966,9 +1954,7 @@ class Bonds extends Node3D:
 		var v: Vehicle = b.ship if is_instance_valid(b.ship) and not b.shore else null
 		_show_cage(v if v and h.how == "hold" else null)
 		_show_wrap(v if v and h.how == "mast" and h.step == "in" else null)
-		_loop.visible = q.tied
-		var hand := hands(q)
-		_loop.global_transform = Transform3D(Basis(Vector3.UP, q.rotation.y).scaled(Vector3(1.5, 1.7, 1.0)), hand)
+		var hand := q.wrists()
 		# Верёвка в руке у того, кто ведёт.
 		var f: Person = c.s.person(r.men[0]) if not r.men.is_empty() else null
 		_line.visible = q.tied and f != null and h.step in ["lead", "walk", "bring", "march", "trial"] and f.global_position.distance_to(q.global_position) < 6.0
@@ -1989,9 +1975,6 @@ class Bonds extends Node3D:
 		var x := d.normalized()
 		var z := x.cross(Vector3.UP).normalized()
 		_gang.global_transform = Transform3D(Basis(x * (d.length() + 0.5), z.cross(x) * 0.07, z * 0.62), a + d * 0.5 - Vector3(0, 0.03, 0))
-
-	static func hands(q: Person) -> Vector3:
-		return q.global_transform * (Vector3(0, 0.52, -0.46) if q.state == "sit" else Vector3(0, 0.88, -0.36))
 
 	static func _bar(a: Vector3, b: Vector3) -> Transform3D:
 		var y := b - a
