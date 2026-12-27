@@ -294,7 +294,7 @@ func place(p: Piece, calm := false) -> int:
 	r.ids.append(p.id)
 	if p.folk == 0 or data.has("trek") or data.has("tent"):
 		r.free.append(p.id)  # не деревенское: такое люди обходят, см. Detour
-	r.rev += 1  # и деревенское тоже: по этому числу Detour узнаёт, что стены на участке уже другие
+		r.rev += 1
 	if data.get("form", "") == "keel":
 		keels.append(p.id)
 	if data.has("lot"):
@@ -1528,7 +1528,7 @@ func remove(id: int, burnt := false) -> void:
 	keels.erase(id)
 	if r.free.has(id):
 		r.free.erase(id)
-	r.rev += 1
+		r.rev += 1
 	if r.live:
 		if p.owner_id >= 0:
 			p.body.remove_shape_owner(p.owner_id)
