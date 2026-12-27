@@ -925,7 +925,7 @@ func roam(a: Dictionary, s: Vehicle) -> bool:
 	var line := s.global_position.y - G.world.water_level(s.global_position.x, s.global_position.z)
 	var t := _trip(a, a, s, "", {})
 	t.line = clampf(line, -3.5, 2.0)
-	t.need = s.draft() + 0.2
+	t.need = s.draft() + 0.4
 	t.leg = "wait"
 	t.own = true
 	G.folk.harbor._lade(t, a, s)
