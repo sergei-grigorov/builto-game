@@ -360,7 +360,7 @@ static func lone(item: String, data: Dictionary) -> ArrayMesh:
 	if v.size() < 600:
 		return G.sewn(a)
 	var m := _done(v, n, c, uv)
-	G._note(m, a)
+	G._note(m, [a])
 	return m
 
 
@@ -637,14 +637,14 @@ static func _parted(v: PackedVector3Array, n: PackedVector3Array, c: PackedColor
 		plain.append(simple)
 	im.generate_lods(60.0, -1.0, [])
 	var m := im.get_mesh()
-	m.set_meta("plain", plain)
+	G.note(m, "plain", plain)
 	return m
 
 
 ## Раздать краски частям модели: в рабочем потоке, где её лепят, материалов не трогаем.
 static func _painted(m: ArrayMesh) -> ArrayMesh:
-	if m != null and m.has_meta("plain"):
-		var plain: Array[bool] = m.get_meta("plain")
+	var plain: Variant = G.noted(m, "plain")
+	if plain != null:
 		for i in plain.size():
 			m.surface_set_material(i, G.mat("built" if plain[i] else "house"))
 	return m
@@ -652,7 +652,7 @@ static func _painted(m: ArrayMesh) -> ArrayMesh:
 
 ## Чем красить узел с этой сеткой: null - у частей краски свои.
 static func _coat(m: Mesh) -> Material:
-	return null if m != null and m.has_meta("plain") else G.mat("house")
+	return null if G.noted(m, "plain") != null else G.mat("house")
 
 
 static func _quad(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, t: Transform3D, w: float, h: float, col: Color, kind: float) -> void:
@@ -952,7 +952,7 @@ static func warm(us: int) -> bool:
 			Figures.poses()
 		elif G.has_mesh(q[0]):
 			_prime(G.mesh(q[0]), q[1])
-	return true
+	return Sight.warm(until)
 
 
 static func _dye(paint: Variant, m: Mesh, key: String) -> Color:
