@@ -8,24 +8,10 @@ uniform vec4 edge; // x - высота воды у глаз, y - густота 
 uniform vec3 deep : source_color = vec3(0.30, 0.74, 0.75);
 varying vec3 ray;
 
-vec3 through(mat4 inv, mat4 view, vec2 at) {
-	vec4 v = inv * vec4(at, 1.0, 1.0);
-	return mat3(view) * (v.xyz / -v.z);
-}
-
 void vertex() {
-	vec2 at = VERTEX.xy;
-	ray = through(INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, at);
-	if (edge.z <= 0.01) {
-		// Капель нет - выше кромки рисовать нечего: край листа опускаем до неё, с запасом на рябь.
-		float top = (edge.x + 0.02 - CAMERA_POSITION_WORLD.y) * 4.0;
-		float low = through(INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, vec2(at.x, -at.y)).y;
-		if (ray.y > top && ray.y > low) {
-			at.y *= clamp((top - low) / (ray.y - low), 0.0, 1.0) * 2.0 - 1.0;
-			ray = through(INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, at);
-		}
-	}
-	POSITION = vec4(at, 1.0, 1.0);
+	vec4 v = INV_PROJECTION_MATRIX * vec4(VERTEX.xy, 1.0, 1.0);
+	ray = mat3(INV_VIEW_MATRIX) * (v.xyz / -v.z);
+	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
 }
 
 void fragment() {

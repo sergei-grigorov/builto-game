@@ -316,7 +316,8 @@ func _bespoke(t: Node) -> void:
 	t.ok(B.place(v, shop, "cannon") != "" and not shop.has("order"), "без денег не берутся")
 	t.give("coin", 500)
 	var had := bag.count("coin")
-	t.ok(B.place(v, shop, "cannon") == "" and bag.count("coin") == had - int(q.down) and int(v.coins) == 100 + int(q.down), "задаток взяли: %d" % int(q.down))
+	var rich := int(v.coins)
+	t.ok(B.place(v, shop, "cannon") == "" and bag.count("coin") == had - int(q.down) and int(v.coins) == rich + int(q.down), "задаток взяли: %d" % int(q.down))
 	t.ok(B.place(v, shop, "anvil") != "", "второй заказ сразу не берут")
 	shop.order.tie = {"k": "none"}
 	# Игрок в стороне: кузнец у наковальни.

@@ -51,71 +51,6 @@ static func yards(v: Dictionary, at: Vector3) -> Array:
 	return out
 
 
-## Пройдёт ли человек по прямой: ни стены, ни жерди, ни штабеля.
-static func clear(a: Vector3, b: Vector3) -> bool:
-	var d := (b - a) * Vector3(1, 0, 1)
-	if d.length() < 0.05:
-		return true
-	var side := d.normalized().cross(Vector3.UP) * 0.24
-	for e: Vector3 in [side, -side]:
-		for y: float in [0.6, 1.2]:
-			if not G.ray(a + e + Vector3(0, y, 0), Vector3(b.x, a.y, b.z) + e + Vector3(0, y, 0), G.LAYER_BUILD | G.LAYER_TREE | G.LAYER_VEHICLE).is_empty():
-				return false
-	return true
-
-
-## Видят ли друг друга стоя: поверх низкой изгороди видно, сквозь стену нет.
-static func sees(a: Vector3, b: Vector3) -> bool:
-	return absf(a.y - b.y) < 1.6 and G.ray(a + Vector3(0, 1.5, 0), b + Vector3(0, 1.4, 0), G.LAYER_TERRAIN | G.LAYER_BUILD | G.LAYER_VEHICLE).is_empty()
-
-
-## Где встать, чтобы встретить того, кто в p, лицом к лицу: в двух шагах перед ним, со стороны home. Занято - чуть сбоку или ближе.
-## INF - рядом с ним стать негде.
-static func meet(p: Vector3, v: Dictionary, from: Vector3) -> Vector3:
-	var home: Vector3 = v.p
-	for r: Array in yards(v, p) + Detour.near(p, p):
-		if gap(r, p) < -0.02 and gap(r, from) >= -0.02 and not clear(from, p):
-			var e := entry(r, p, from)
-			if not e.is_empty() and not e[1]:
-				return e[0]  # он за глухой стенкой: говорить будут поверх неё
-	var d := ((home - p) * Vector3(1, 0, 1)).normalized()
-	if d == Vector3.ZERO:
-		d = ((from - p) * Vector3(1, 0, 1)).normalized()
-	for far: float in [1.9, 1.4, 2.4]:
-		for a: float in [0.0, 0.45, -0.45, 0.9, -0.9, 1.5, -1.5, 2.2, -2.2, PI]:
-			var o := p + d.rotated(Vector3.UP, a) * far
-			o.y = G.world.top(o.x, o.z)
-			if G.world.water_level(o.x, o.z) < o.y + 0.5 and sees(o, p) and Person.fits(o):
-				return o
-	return Vector3.INF
-
-
-## Цель внутри чужого следа (стройка, остов, изгородь): откуда к ней зайти. Отдаёт [место снаружи, есть ли там проход]. Прохода нет -
-## ближнее место, откуда её видно поверх стенки. Пусто - ни того ни другого.
-static func entry(r: Array, inner: Vector3, from: Vector3) -> Array:
-	var p: Vector3 = (r[0] as Transform3D) * inner
-	var best := []
-	var bs := 1e9
-	for k in 16:
-		var a := k * TAU / 16.0
-		var d := Vector3(cos(a), 0, sin(a))
-		var tx := ((float(r[1]) if d.x > 0.0 else -float(r[1])) - p.x) / d.x if absf(d.x) > 0.01 else 1e9
-		var tz := ((float(r[2]) if d.z > 0.0 else -float(r[2])) - p.z) / d.z if absf(d.z) > 0.01 else 1e9
-		var t := maxf(minf(tx, tz), 0.0)
-		var o: Vector3 = (r[3] as Transform3D) * (p + d * (t + 0.65))
-		o.y = G.world.top(o.x, o.z)
-		if G.world.water_level(o.x, o.z) > o.y + 0.5:
-			continue
-		var cost := t + 0.6 * G.flat(o - from).length()
-		if cost < bs and clear(inner, o) and Person.fits(o):
-			bs = cost
-			best = [o, true]
-		elif cost + 30.0 < bs and t < 1.6 and G.ray(o + Vector3(0, 1.5, 0), inner + Vector3(0, 1.4, 0), G.LAYER_BUILD).is_empty() and Person.fits(o):
-			bs = cost + 30.0
-			best = [o, false]
-	return best
-
-
 ## Штабеля деревни: через них не ходят, но и берут, и кладут вплотную.
 static func stacks(v: Dictionary) -> Array:
 	var out := []
@@ -280,35 +215,6 @@ static func around(from: Vector3, to: Vector3, all: Array) -> PackedVector3Array
 	if b != to:
 		out.append(to)
 	return out
-
-
-## То же, но выбранную дорогу держат, пока она свободна, а новая не короче на четверть: между двумя равными не мечутся.
-static func steady(was: PackedVector3Array, from: Vector3, to: Vector3, all: Array) -> PackedVector3Array:
-	var out := around(from, to, all)
-	if was.size() < 2 or G.flat(was[-1] - to).length() > 1.0:
-		return out
-	was[-1] = to
-	var near := all.filter(func(r: Array) -> bool: return gap(r, from) >= 0.0 and gap(r, to) >= 0.0)
-	var p := from
-	for q in was:
-		if near.any(func(r: Array) -> bool: return _hits(r, p, q)):
-			return out
-		p = q
-	return was if _long(from, was) < _long(from, out) * 1.25 else out
-
-
-static func _long(p: Vector3, way: PackedVector3Array) -> float:
-	var n := 0.0
-	for q in way:
-		n += G.flat(q - p).length()
-		p = q
-	return n
-
-
-## Упрётся ли человек в чей-то след за первые шаги по прямой. Тогда ждать дорогу некогда.
-static func tight(from: Vector3, to: Vector3, all: Array) -> bool:
-	var end := from + ((to - from) * Vector3(1, 0, 1)).limit_length(1.2)
-	return all.any(func(r: Array) -> bool: return gap(r, from) >= 0.0 and crosses(r, from, end, 0.0))
 
 
 static func _off(p: Vector3, all: Array) -> Vector3:

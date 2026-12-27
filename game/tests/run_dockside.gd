@@ -582,12 +582,10 @@ func _ruins(w: Dictionary) -> void:
 	D._arrive(t, t.ship)
 	T.ok(t.leg == "spoil" and D.news.has(w.id), "капитан увидел развалины, лагерь %s" % t.get("camp", "-"))
 	Engine.time_scale = 3.0
-	for i in 150:
+	for i in 60:
 		await T.sec(2.0)
 		if int(t.got) >= 3:
 			break
-		if i % 15 == 0:
-			print("      принесли ", t.got, ", шлюпки ", D.tenders.filter(func(q: Variant) -> bool: return is_instance_valid(q)).map(func(q: Tender) -> String: return "%s %.0f с %s" % [q._step, q._t, q.men.filter(func(h: Variant) -> bool: return is_instance_valid(h)).map(func(h: Person) -> String: return "%s%s %s" % [h.brain.get_script().get_global_name() if h.brain and not h.brain is Dockside.Wrecker else "разбирает", " лезет" if h.boarding else "", h.state])]))
 	Engine.time_scale = 1.0
 	for q: Variant in D._parties.get(t.id, []):
 		if is_instance_valid(q):

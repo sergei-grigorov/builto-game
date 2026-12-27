@@ -125,9 +125,9 @@ func _dissolve(was: Mesh) -> void:
 	_old.skeleton = mi.skeleton
 	_old.extra_cull_margin = mi.extra_cull_margin
 	for k: String in ["shirt", "pants", "skin", "hair", "hat"]:
-		var c: Variant = G.dyed(mi, k)
+		var c: Variant = mi.get_instance_shader_parameter(k)
 		if c != null:
-			G.dye(_old, k, c)
+			_old.set_instance_shader_parameter(k, c)
 	mi.material_override = melts()[0]
 	var set_ := func(x: float) -> void:
 		mi.set_instance_shader_parameter("melt", x)

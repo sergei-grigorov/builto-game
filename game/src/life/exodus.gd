@@ -417,7 +417,7 @@ func _step(b: Dictionary, dt: float) -> void:
 
 
 func _arrive(b: Dictionary, p: Vector3) -> void:
-	if b.get("nap", "") != "":
+	if b.nap != "":
 		_quench(b)  # не оставлять за собой вечно живую стоянку
 	bands.erase(b)
 	if b.to == "":
@@ -1132,7 +1132,7 @@ class Nomad extends Brain:
 
 	func _go(q: Person, to_: Vector3, how: String, sp: float) -> Array:
 		var v := Brain.to(q, to_)
-		_late = _late + q.lived if how == "sleep" else 0.0
+		_late = _late + 1.0 / 60.0 if how == "sleep" else 0.0
 		if v.length() > (1.3 if how == "sleep" else 0.8) and q.state != "sleep" and _late < 25.0:
 			q.state = "walk"
 			return [v.normalized(), sp]

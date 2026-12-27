@@ -31,20 +31,7 @@ func _walk(to: Vector3, near := 0.7, limit := 60.0) -> bool:
 		# Дома на дороге обходит, как обошёл бы человек.
 		if way.is_empty() or fmod(t, 2.0) < 0.1:
 			var v := G.folk.at(P.global_position, 160.0)
-			var all := Detour.near(P.global_position, to) + (Route.yards(v, P.global_position) if not v.is_empty() else [])
-			if not v.is_empty():
-				all.append_array(Detour.folk(v, all, P.global_position, to))
-			var from := P.global_position
-			way = []
-			for r: Array in all:
-				# Под навесом или внутри стройки: сперва выходит в проход, а не ломится сквозь стенку.
-				if Route.gap(r, from) < -0.02 and Route.gap(r, to) >= -0.02 and not Route.clear(from, to):
-					var e := Route.entry(r, from, to)
-					if not e.is_empty() and e[1]:
-						way = [e[0]]
-						from = e[0]
-						break
-			way.append_array(Array(Route.around(from, to, all)))
+			way = Array(Route.around(P.global_position, to, Detour.near(P.global_position, to) + (Route.yards(v, P.global_position) if not v.is_empty() else [])))
 		while way.size() > 1 and G.flat(P.global_position - (way[0] as Vector3)).length() < 0.6:
 			way.pop_front()
 		d = ((way[0] as Vector3) - P.global_position) * Vector3(1, 0, 1)
@@ -97,20 +84,6 @@ func _enter() -> bool:
 	return ok and not J.on.has("yard")
 
 
-## Нашли в камере лишнее - ждёт у столба, пока вынесут, и заходит снова.
-func _tidy() -> bool:
-	for k in 3:
-		if J.on.get("go", "") != "yard" and not J.on.has("yard"):
-			return not J.on.has("go")
-		await _walk(J._frame() * Jail.YARD, 1.2, 25.0)
-		for i in 90:
-			if J.on.get("go", "") == "in":
-				break
-			await T.sec(1.0)
-		await _enter()
-	return not J.on.has("go") and not J.on.has("yard")
-
-
 ## Дождаться, пока стражник откроет дверь.
 func _called() -> bool:
 	for i in 100:  # сперва дают поесть
@@ -118,21 +91,6 @@ func _called() -> bool:
 		if J.on.get("go", "") == "out" and J.on.get("open", false):
 			return true
 	return false
-
-
-## Чем занят острог: печатают, когда шаг не удался.
-func _why(what: String) -> void:
-	var g := J.guard
-	var f := J._frame().affine_inverse()
-	var near := []
-	for q: Person in G.folk.people:
-		if is_instance_valid(q) and (f * q.global_position).length() < 6.0:
-			near.append("%s %s %s %s" % [q.pname, q.brain.get_script().get_global_name() if q.brain and q.brain.get_script().get_global_name() != "" else str(q.brain), q.state, (f * q.global_position).snapped(Vector3.ONE * 0.1)])
-	var on := {}
-	for k: String in ["go", "why", "open", "day", "out", "nab", "yard", "hold", "due", "bare", "fed", "from", "scan", "axe", "tied", "work", "look"]:
-		if J.on.has(k):
-			on[k] = J.on[k]
-	print("    %s: час %.1f, %s, дело старосты %s, пауза %.1f, створка %s, изба «%s», игрок %s, стражник %s, рядом %s" % [what, G.sky.hour(), on, G.folk.villages[J.on.v].has("case") if J.on.has("v") else "-", J._pause, [J.gate.get("k"), J.gate.get("want"), J.gate.get("jam")], J.ward.state(true) if J.on.has("v") else "-", (f * G.player.global_position).snapped(Vector3.ONE * 0.1), [g.state, (f * g.global_position).snapped(Vector3.ONE * 0.1), g._way.size()] if is_instance_valid(g) else null, near])
 
 
 func _leave() -> bool:
@@ -209,7 +167,6 @@ func run(t: Node, seed_v: int) -> void:
 	print("    яма до копки: ", J.hole())
 	await Y._look(t, G.vec(J.on.at) + Vector3(0, 1.2, 0), Vector3(-6, 4.0, -8).rotated(Vector3.UP, float(J.on.yaw)), "ja_hut")
 	J.on.out = false
-	J.on.erase("nab")  # для снимка игрока выносили наружу, и стража успела поднять тревогу
 	_stand(G.vec(J.on.at) + Vector3(0, 0.5, 0))
 	P.set_physics_process(true)
 	await t.sec(1.0)
@@ -227,11 +184,6 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(1.0)
 		if J.on.has("bowl"):
 			break
-	if not J.on.has("bowl"):
-		var w: Person = J.ward.meal.get("q") if is_instance_valid(J.ward.meal.get("q")) else null
-		var on := J.on.duplicate()
-		on.erase("ids")
-		print("    без миски: игрок ", (J._frame().affine_inverse() * P.global_position).snappedf(0.1), " острог ", on, " неудач ", J.ward._fails, " несёт ", [w.pname, J.ward.meal.stage, J.ward.meal.t, (J._frame().affine_inverse() * w.global_position).snappedf(0.1), w.state, w.alarm, w.inbound] if w else [], " говорили ", Array(G.told).slice(-8))
 	t.ok(J.on.has("bowl") and P.food < 50.0, "миску принесли и поставили, а сытость прежняя: %.0f" % P.food)
 	await _walk(G.vec(J.on.get("bowl", {"at": J.on.at}).at), 0.9, 8.0)
 	J.ward.eat()
@@ -348,25 +300,20 @@ func run(t: Node, seed_v: int) -> void:
 	J.lock(v)
 	await t.sec(1.0)
 	t.ok(J._cell.size() == 2 and is_same(J._cell[0], men[0]) and (men[0] as Person).global_position.distance_to(at0[0]) < 4.0, "люди те же и на том же месте")
-	t.ok(await _enter() and await _tidy(), "пришёл с ними")
+	t.ok(await _enter(), "пришёл с ними")
 	t.ok((J.on.mates as Array).size() == 2 and F.squad.mates.is_empty(), "людей посадили тоже: %d" % (J.on.mates as Array).size())
 	t.ok(J._cell.filter(func(q: Variant) -> bool: return is_instance_valid(q) and J.inside(q.global_position)).size() == 2, "сидят в той же камере")
 	t.ok(J.need() == 22.0, "норма на троих: %.0f" % J.need())
 	await Y._look(t, G.vec(J.on.at) + Vector3(0, 1.2, 0), Vector3(-6, 4.0, -8).rotated(Vector3.UP, float(J.on.yaw)), "ja_men")
 	J.on.out = false
-	J.on.erase("nab")  # и здесь: иначе вместо работы ловили бы того, кого вынес снимок
 	J.on.work = 0.0
 	_stand(J._bay())
 	P.set_physics_process(true)
 	G.sky.time = floorf(G.sky.time) + 1.4
 	J.on.last = G.sky.time
-	if not await _called():
-		_why("не позвали")
-	if not await _leave():
-		_why("не вышел")
+	await _called()
+	await _leave()
 	await t.sec(14.0)
-	if float(J.on.get("work", 0.0)) <= 0.2:
-		_why("не носят")
 	t.ok(float(J.on.work) > 0.2, "сами носят: %.2f" % float(J.on.get("work", 0.0)))
 	t.ok(J._cell.filter(func(q: Variant) -> bool: return is_instance_valid(q) and not J.inside(q.global_position)).size() == 2, "и сами вышли")
 	J.on.erase("work")
@@ -412,17 +359,12 @@ func run(t: Node, seed_v: int) -> void:
 	F.gossip._calm.clear()
 	F.gossip.bad(v, "steal", 3)
 	t.ok(v.has("banned"), "выгнали за воровство")
-	v.queue = []  # стройки нет: раньше выгнанного тут же объявляли в розыск, и встречал его не человек с окриком, а стражник
 	await t.put(v.p + Vector3(8, 1.0, 8))
 	await t.sec(5.0)
 	for i in 60:
 		if is_instance_valid(J._seek) and J._seek.brain is Jail.Usher and J._seek.brain._said:
 			break
 		await t.sec(1.0)
-	t.ok(not v.has("wanted"), "выгнанного следом не ловят")
-	if not (is_instance_valid(J._seek) and J._seek.brain is Jail.Usher and J._seek.brain._said):
-		var u: Person = J._seek if is_instance_valid(J._seek) else null
-		print("    не встретили: час %.1f, в розыске %s, старое %s, выгнан %s, слава %d, стройка %d, жителей %d, пропуск %s, игрок %s, в %.1f м от огня, шёл %s" % [G.sky.hour(), v.get("wanted"), v.get("petty"), v.get("banned"), int(v.rep), (v.queue as Array).size(), int(v.pop), v.get("pass"), P.global_position, G.flat(P.global_position - v.p).length(), [u.pname, str(u.brain), u.state, u.global_position, u.global_position.distance_to(P.global_position), u.brain.get("_t")] if u else "никто"])
 	t.ok(is_instance_valid(J._seek) and J._seek.brain is Jail.Usher and J._seek.brain._said, "встретили и не пускают")
 	P.bag.gain({"id": "coin", "n": 40})
 	P.acts.list.clear()

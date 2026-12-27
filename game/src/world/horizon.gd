@@ -120,7 +120,7 @@ func _draw(v: Dictionary, h: Dictionary, seen: PackedFloat32Array) -> void:
 			lamps.append(Transform3D(Basis(), at + Vector3(s, 1.5, s)))
 	h.node.add_child(Scape.node(b, "homes"))
 	if G.sky.night > 0.45 and not v.has("empty"):
-		var lights := G.many()
+		var lights := MultiMeshInstance3D.new()
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		var box := BoxMesh.new()

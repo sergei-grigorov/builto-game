@@ -197,7 +197,7 @@ func _land() -> void:
 	v.global_transform = home
 
 
-## Игрок у себя за дверью: стучит, входит и говорит рядом, потом выходит и закрывает. На засове - просит отпереть и ждёт.
+## Игрок у себя за дверью: стучит, входит и говорит рядом, потом выходит и закрывает. На засове - говорит через дверь.
 func _cabin() -> void:
 	var c: Dictionary = load("res://tests/run_breaker.gd").new()._cabin(v)
 	T.ok(not c.is_empty(), "каюта с дверью есть")
@@ -232,21 +232,13 @@ func _cabin() -> void:
 		if not sent:
 			_men()
 		var shut := not Knock.door_to(v, c.out).is_empty()
-		if bar and sent:
-			await T.till(func() -> bool: return R.now.is_empty() or R.now.has("asked") or R.now.step == "say", 60.0)
-			await T.sec(3.0)
-			var d := Knock.door_to(v, c.out)
-			var o: Person = s.person(R.now.m) if not R.now.is_empty() else null
-			T.ok(R.now.get("step", "") == "go" and R.now.has("asked"), "на засове - просит отпереть, сквозь дверь не докладывает: шаг «%s», стоит %s, игрок %s, дверь %s" % [R.now.get("step", "-"), (o.brain as Mate).post.at if o else "-", Knock.spot(v), Knock.leaf(v, d).data.get("bolt", {}) if not d.is_empty() else "открыта"])
-			if not d.is_empty():
-				Knock.lock(Knock.leaf(v, d), v, d.i, 0)
 		var r := await _wait(90.0)
 		var q: Person = s.person(R.now.m) if not R.now.is_empty() else null
 		T.ok(shut and r.said and r.knock and q != null, "постучал и доложил за %.0f с" % float(r.t))
 		if q == null:
 			return
 		if bar:
-			T.ok(Knock.door_to(v, (q.brain as Mate).post.at).is_empty() and float(r.gap) < 2.4, "отпер - вошёл и сказал рядом: %.1f м" % float(r.gap))
+			T.ok(not Knock.door_to(v, (q.brain as Mate).post.at).is_empty(), "на засове - сказал через дверь, до игрока %.1f м" % float(r.gap))
 		else:
 			T.ok(Knock.door_to(v, (q.brain as Mate).post.at).is_empty() and float(r.gap) < 2.4, "вошёл и стал рядом: %.1f м" % float(r.gap))
 			var vis: Knock.Visit = R.now.visit
