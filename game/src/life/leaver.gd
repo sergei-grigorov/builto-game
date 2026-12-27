@@ -131,6 +131,8 @@ func drive(q: Person, dt: float) -> Array:
 		bound = Vector3.INF
 		q.state = "sit" if _t > 4.0 else "idle"
 		return [Vector3.ZERO, 0.0]
+	if goal == Vector3.INF:
+		_aim(q)  # стоял на судне, а его больше нет: идти некуда, пока не выбрал дорогу
 	var v := Brain.to(q, goal)
 	if door and v.length() < 0.8:
 		_in = true
