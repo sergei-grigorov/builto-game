@@ -295,7 +295,6 @@ func place(p: Piece, calm := false) -> int:
 	if p.folk == 0 or data.has("trek") or data.has("tent"):
 		r.free.append(p.id)  # не деревенское: такое люди обходят, см. Detour
 		r.rev += 1
-	r.walls += 1  # по этим числам Detour узнаёт, что стены на участке уже другие: rev - не деревенские, walls - любые
 	if data.get("form", "") == "keel":
 		keels.append(p.id)
 	if data.has("lot"):
@@ -391,7 +390,7 @@ func waits(p: Vector3) -> bool:
 
 func _region(k: Vector3i) -> Dictionary:
 	if not _regions.has(k):
-		_regions[k] = {"k": k, "ids": [], "live": false, "body": null, "bodies": [], "mm": {}, "sums": {}, "dirty": false, "lod": 0, "free": [], "rev": 0, "walls": 0}
+		_regions[k] = {"k": k, "ids": [], "live": false, "body": null, "bodies": [], "mm": {}, "sums": {}, "dirty": false, "lod": 0, "free": [], "rev": 0}
 		if G.player and _region_dist(k) < 5.0 * REGION:
 			_wake_region(k)
 	return _regions[k]
@@ -1530,7 +1529,6 @@ func remove(id: int, burnt := false) -> void:
 	if r.free.has(id):
 		r.free.erase(id)
 		r.rev += 1
-	r.walls += 1
 	if r.live:
 		if p.owner_id >= 0:
 			p.body.remove_shape_owner(p.owner_id)
