@@ -10,7 +10,7 @@ const MANY := 48  # мелкого больше не рисуем: дальше 
 
 var crew: Object  # артель деревни или лесоповал: raw(), store(), gift(), v
 var id := ""  # что лежит
-var _view := G.many()
+var _view := MultiMeshInstance3D.new()
 var _box := CollisionShape3D.new()
 var _n := -1
 var _at := Transform3D.IDENTITY

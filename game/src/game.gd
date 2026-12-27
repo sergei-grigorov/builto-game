@@ -165,7 +165,8 @@ func _loading() -> void:
 		board.reparent(self)  # та же дощечка, что встала под палец: шкала идёт дальше, а не с начала
 	else:
 		_load = Kit.loading(G.world_name)
-		var cl := G.sheet(20)
+		var cl := CanvasLayer.new()
+		cl.layer = 20
 		cl.add_child(_load)
 		add_child(cl)
 	_bar = _load.get_meta("bar")
@@ -230,7 +231,8 @@ func _show_stats(dt: float) -> void:
 			_figures = null
 		return
 	if _figures == null:
-		var cl := G.sheet(15)
+		var cl := CanvasLayer.new()
+		cl.layer = 15
 		_figures = Kit.label("", 13, Color(Kit.IV, 0.9))
 		_figures.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 		_figures.grow_horizontal = Control.GROW_DIRECTION_BOTH

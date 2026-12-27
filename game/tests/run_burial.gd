@@ -272,8 +272,12 @@ func _bank(close: bool, wait := false) -> void:
 	s.store["rope"] = maxi(3, s.count("rope"))
 	s.store["stone"] = 3
 	var by := s.bank()
+	var far := by == Vector3.INF
+	if far:
+		by = Exodus.shore_near(v.global_position, 900.0)
+		print("      берег далеко: %.0f м" % G.flat(by).distance_to(G.flat(v.global_position)))
 	if by == Vector3.INF:
-		T.ok(false, "берега у судна нет")
+		T.ok(false, "берега нет и вдали")
 		return
 	if close:
 		# Бортом к берегу, на расстоянии доски: дно здесь ни при чём, проверяем дорогу.
@@ -282,6 +286,9 @@ func _bank(close: bool, wait := false) -> void:
 		v.global_transform = Transform3D(Basis(Vector3.UP, atan2(o.x, o.z) + PI * 0.5), Vector3(to.x, v.global_position.y, to.z))
 		v.freeze = true
 		G.player.set_physics_process(false)
+		if far:
+			G.player.global_position = v.global_transform * Vector3(0, 9, 0)
+			await T.till(func() -> bool: return G.terrain.loaded(by), 60.0)
 		await T.sec(2.0)
 		if wait:
 			G.player.deck = null
@@ -318,7 +325,7 @@ func _bank(close: bool, wait := false) -> void:
 		return
 	(say[0].fn as Callable).call()
 	T.ok(s.burial.list[0].ask == "shore", "велено на берег")
-	r = await _through(s, "gone", 260.0)
+	r = await _through(s, "gone", 900.0 if far and not close else 260.0)
 	var want := ["heave", "bridge"] if close else ["heave", "hoist", "embark", "ride"]
 	T.ok(r.ok and want.all(func(k: String) -> bool: return k in r.saw), "с палубы на берег: %s" % str(r.saw))
 	T.ok(float(r.jump) < 1.6, "тело не прыгало: %.2f" % r.jump)

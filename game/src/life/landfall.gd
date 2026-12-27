@@ -383,8 +383,8 @@ func _along(s: float) -> Vector3:
 
 ## Идут по сходням друг за другом. true - все на суше.
 func step(dt: float) -> bool:
-	_walked = minf(_miles[-1], _walked + dt * 0.9)
-	return _walked >= _miles[-1]
+	_walked += dt * 0.9
+	return _walked + GAP + 0.2 >= _miles[-1]  # передний в конце дороги, остальные за ним и тоже на суше
 
 
 ## Где на этой дороге идёт человек: первый, второй и те, кто за ними.

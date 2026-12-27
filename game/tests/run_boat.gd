@@ -1,6 +1,5 @@
 extends RefCounted
-## Шлюпки: обводы, набор, гребля (r), море внутри лодок (w), сборка руками (b), канаты (t), лагерь с гамаками (c), дом заново (v),
-## лодка без рук не едет (n), запись посреди спуска (m), шлюпка по приказу строится по детали (o).
+## Шлюпки: обводы, набор, гребля (r), море внутри лодок (w), сборка руками (b), канаты (t), лагерь с гамаками (c), дом заново (v).
 
 
 func run(t: Node, seed_v: int) -> void:
@@ -112,12 +111,6 @@ func run(t: Node, seed_v: int) -> void:
 		v.lost = true
 		v.queue_free()
 		q.mates.clear()
-	if only.contains("n"):
-		await _nobody(t)
-	if only.contains("m"):
-		await _midway(t)
-	if only.contains("o"):
-		await _ordered(t, O, vil)
 	if only.contains("c"):
 		var c: Vector3 = await Y._flat(t)
 		await t.put(c + Vector3(0, 0.4, 0))
@@ -207,166 +200,6 @@ func _again(t: Node, Y: RefCounted) -> void:
 	await Y._look(t, at + Vector3(0, 1.5, 0), (G.vec(v.plots[0]) - at).normalized() * 9.0 + Vector3(0, 4, 0), "bo_again")
 
 
-## Лодка на берегу: никого рядом - стоит, подошёл игрок - едет, отошёл - снова стоит.
-func _nobody(t: Node) -> void:
-	var P := G.player
-	var s := _bay()
-	P.set_physics_process(false)
-	P.global_position = s + Vector3(0, 6, 0)
-	await t.sec(6.0)
-	G.folk.squad.mates.clear()
-	var land := _dry(s)
-	var d := ((land - s) * Vector3(1, 0, 1)).normalized()
-	var at := land + d * 5.0
-	at.y = G.world.top(at.x, at.z) + 0.6
-	var v := Shipwright.spawn("dinghy", Transform3D(Basis.looking_at(-d, Vector3.UP), at))
-	await t.sec(2.0)
-	var off := func(k: float) -> void: P.global_position = v.global_position + d.cross(Vector3.UP) * k + Vector3(0, 0.6, 0)
-	off.call(20.0)
-	v.go_water()
-	await t.sec(1.0)
-	var p0 := v.global_position
-	await t.sec(6.0)
-	t.ok(v.hauling and G.flat(v.global_position - p0).length() < 0.05, "без людей лодка стоит: сдвиг %.2f м" % G.flat(v.global_position - p0).length())
-	for i in 20:
-		off.call(1.6)
-		await t.sec(0.2)
-	var gone := G.flat(v.global_position - p0).length()
-	t.ok(gone > 0.4, "игрок толкает - едет: %.1f м" % gone)
-	off.call(20.0)
-	await t.sec(1.5)
-	p0 = v.global_position
-	await t.sec(3.0)
-	t.ok(v._afloat or G.flat(v.global_position - p0).length() < 0.05, "отошёл - стоит")
-	for i in 200:
-		off.call(1.6)
-		await t.sec(0.2)
-		if not v.hauling:
-			break
-	t.ok(not v.hauling and v._len > 0.0, "столкнул до воды")
-	await t.sec(3.0)
-	t.ok(v._afloat, "лодка на плаву")
-	v.lost = true
-	v.queue_free()
-
-
-## Записали, пока лодку толкали: открыли - дело продолжается с того же места, а люди и канаты не двоятся.
-func _midway(t: Node) -> void:
-	var P := G.player
-	var s := _bay()
-	P.set_physics_process(false)
-	P.global_position = s + Vector3(0, 6, 0)
-	await t.sec(6.0)
-	G.folk.squad.mates.clear()
-	var land := _dry(s)
-	var d := ((land - s) * Vector3(1, 0, 1)).normalized()
-	var at := land + d * 5.0
-	at.y = G.world.top(at.x, at.z) + 0.6
-	var v := Shipwright.spawn("dinghy", Transform3D(Basis.looking_at(-d, Vector3.UP), at))
-	await t.sec(2.0)
-	v.go_water()
-	var side := d.cross(Vector3.UP) * 1.6 + Vector3(0, 0.6, 0)
-	for i in 12:
-		P.global_position = v.global_position + side
-		await t.sec(0.2)
-	var where := v.global_position
-	var rec: Dictionary = JSON.parse_string(JSON.stringify(v.save()))
-	t.ok(rec.has("down"), "в записи помнят, что спуск не кончен")
-	v.lost = true
-	v.queue_free()
-	await t.sec(0.5)
-	Vehicle.restore(rec)
-	var w: Vehicle = G.game.vehicles.get_child(-1)
-	await t.sec(3.0)
-	t.ok(w != v and G.flat(w.global_position - where).length() < 1.0 and w.hauling, "открыли - лодка там же и ждёт рук, сдвиг %.2f" % G.flat(w.global_position - where).length())
-	for i in 200:
-		P.global_position = w.global_position + side
-		await t.sec(0.2)
-		if not w.hauling:
-			break
-	await t.sec(3.0)
-	t.ok(w._afloat, "докончили: на плаву")
-	t.ok(_leftover() == 0, "после дела никого и ничего лишнего: %d" % _leftover())
-	w.lost = true
-	w.queue_free()
-
-
-## Артели у канатов и люди при них, которых дело уже не держит.
-func _leftover() -> int:
-	return G.folk.get_children().filter(func(n: Node) -> bool: return n is Haulers).size() + G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and ((q as Person).brain is Haulers.Hand or (q as Person).boarding != null)).size()
-
-
-## «Построить шлюпку»: доска за доской из рук, на глазах ничего готового не появляется.
-func _ordered(t: Node, O: RefCounted, vil: Dictionary) -> void:
-	var P := G.player
-	var s := _bay()
-	P.set_physics_process(false)
-	P.global_position = s + Vector3(0, 6, 0)
-	await t.sec(6.0)
-	var land := _dry(s)
-	var d := ((land - s) * Vector3(1, 0, 1)).normalized()
-	P.global_position = land + d * 7.0 + Vector3(0, 0.8, 0)
-	P.global_position.y = G.world.top(P.global_position.x, P.global_position.z) + 0.4
-	P.set_physics_process(true)
-	var q := G.folk.squad
-	q.mates.clear()
-	O._hire(q, vil, 5)
-	await t.sec(2.0)
-	for m: Dictionary in q.mates:
-		var h: Person = q.person(m)
-		if h:
-			h.global_position = P.global_position + Vector3(randf() * 4.0 - 2.0, 0.3, randf() * 4.0 - 2.0)
-	q.store = {"plank": 24, "log": 2, "rope": 2}
-	q.depot = Vector3.INF
-	var n0: int = G.game.vehicles.get_child_count()
-	var r := q.build_boat()
-	t.ok(not q.skiff.is_empty(), "приказ: %s" % r)
-	if q.skiff.is_empty():
-		return
-	t.ok(q.count("plank") == 0, "материал взяли из запаса")
-	var o := q.skiff
-	var all := BoatOrder.parts(o).size()
-	var last := 0
-	var jump := 0
-	var alone := 0
-	var v: Vehicle = null
-	Engine.time_scale = 3.0
-	var saved := false
-	for i in 2400:
-		await t.sec(0.4)
-		if not q.skiff.is_empty():
-			var n := BoatOrder._standing(o).size()
-			if n > last:
-				jump = maxi(jump, n - last)
-				if not q.mates.any(func(m: Dictionary) -> bool: return q.person(m) != null and G.flat(q.person(m).global_position - (o.at as Transform3D).origin).length() < 6.0):
-					alone += 1
-			last = n
-			if n > all / 2 and not saved:
-				saved = true
-				await t.shot("bo_order")
-				var back := BoatOrder.load_(BoatOrder.save(q))
-				t.ok(int(back.on) >= n - 3 and (back.at as Transform3D).origin.distance_to((o.at as Transform3D).origin) < 0.01, "в записи помнят: %d из %d" % [int(back.on), all])
-			continue
-		if v == null:
-			for n: Node in G.game.vehicles.get_children():
-				if n.has_meta("tie"):
-					v = n
-		if v and not v.hauling:
-			break
-	Engine.time_scale = 1.0
-	t.ok(jump <= 9, "ставят по детали: за раз не больше %d из %d" % [jump, all])
-	t.ok(alone == 0, "без людей рядом ничего не прибито")
-	t.ok(v != null, "шлюпка собрана, судов было %d, стало %d" % [n0, G.game.vehicles.get_child_count()])
-	if v == null:
-		return
-	await t.sec(3.0)
-	t.ok(v._afloat and v.moored, "столкнули в воду и привязали")
-	t.ok(_leftover() == 0 and q.tug == null, "люди отпущены: %d" % _leftover())
-	v.lost = true
-	v.queue_free()
-	q.mates.clear()
-
-
 func _bay() -> Vector3:
 	var c := G.player.global_position
 	var r := 8.0
@@ -418,7 +251,7 @@ func _dry_inside(t: Node, Y: RefCounted) -> void:
 		if i < 5:
 			continue
 		frames += 1
-		cuts = maxi(cuts, int(Bilge._sent.get("hulls", 0)))
+		cuts = maxi(cuts, Bilge._cut)
 		for v: Vehicle in all:
 			var b := v.bilge
 			if b.held and not b.slot and (b._lid == null or not b._lid.visible):

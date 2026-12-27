@@ -190,7 +190,7 @@ func saddle() -> Vector3:
 
 ## Если зверя засыпало или он провалился - наверх.
 static func _unstick(b: CharacterBody3D) -> void:
-	if Engine.get_physics_frames() / 3 % 7 != b.get_instance_id() % 7:  # тройками шагов: живут и через два на третий
+	if Engine.get_physics_frames() % 20 != b.get_instance_id() % 20:
 		return
 	var p := b.global_position + Vector3(0, 0.5, 0)
 	if G.world.density(p) > 0.25:
@@ -216,13 +216,7 @@ const FAR_OFF := 22.0  # дальше зверь идёт без столкно�
 const LAZY := 45.0  # дальше этого ноги переставляет вдвое реже: оттуда не разобрать
 const SPARE := 3  # через сколько шагов живёт тот, кого не видно и с кем ничего не происходит
 
-var _acc := randf() * 0.05
-var _lived := -1  # в каком кадре жил
-var _coast := Vector3.ZERO  # между своими шагами едет с той же скоростью, чтобы движение было ровным
-var _ahead := 0.0  # сколько времени уже проехал так
-var _span := STEP  # сколько из нынешнего шага осталось пройти
-var _ran := 0.0  # сколько метров уже проехал
-var _rest := 0.0  # когда снова проверить опору под стоящим
+var _acc := 0.0
 var _turn_t := 0.0
 var _shut := false  # закрыт холмом, домом или стеной
 var _shut_t := 0.0
@@ -231,28 +225,14 @@ var _half := false
 var _lain := 0.0
 
 
-## Пора ли жить: acc - сколько накопилось, was - в каком кадре жил, every - через сколько шагов. Кадр долгий, и шагов физики в нём
-## два-три - живёт раз в кадр: увидеть остальные нельзя, а каждый удлиняет следующий кадр.
-static func due(acc: float, was: int, every: int) -> bool:
-	if every > 1:
-		return acc > every * STEP - 0.004
-	return was != Engine.get_process_frames() or acc > 3.0 * STEP - 0.004
+## Копит время дальним: возвращает, сколько пора прожить, или 0 - рано. Очередь у каждого своя.
+static func ration(n: Node3D, acc: float) -> bool:
+	return acc > 0.0 and (Engine.get_physics_frames() + n.get_instance_id()) % 3 != 0
 
 
-const STEP := 1.0 / 60.0
-
-
-## Ход со столкновениями за время dt, а не за один шаг физики.
-static func slide(n: CharacterBody3D, dt: float) -> void:
-	var k := maxf(1.0, dt / STEP)
-	n.velocity *= k
-	n.move_and_slide()
-	n.velocity /= k
-
-
-## Стоит на месте и ничего не происходит: проверять опору каждый шаг незачем, хватит нескольких раз в секунду. left - сколько до проверки.
-static func rests(n: CharacterBody3D, sp: float, left: float) -> bool:
-	return sp <= 0.0 and n.is_on_floor() and n.velocity.length_squared() < 0.01 and left > 0.0
+## Стоит на месте и ничего не происходит: проверять опору каждый шаг незачем, хватит нескольких раз в секунду.
+static func rests(n: CharacterBody3D, sp: float) -> bool:
+	return sp <= 0.0 and n.is_on_floor() and n.velocity.length_squared() < 0.01 and (Engine.get_physics_frames() + n.get_instance_id()) % 12 != 0
 
 
 ## Не в кадре: за спиной или далеко сбоку. Кости можно не двигать.
@@ -270,9 +250,6 @@ func voice(db: float, cry := false, pitch := 0.0) -> void:
 
 
 ## Дальний ход: по прямой, по верху земли, без лучей и тел. draft - осадка: по воде глубже этого плывёт, а не бредёт по дну.
-const CLIMB := 1.3  # м/с по сваям и лестнице из воды
-
-
 static func glide(n: CharacterBody3D, dir: Vector3, sp: float, yaw: float, dt: float, draft := 1e9) -> float:
 	if sp <= 0.0:
 		return yaw
@@ -285,8 +262,7 @@ static func glide(n: CharacterBody3D, dir: Vector3, sp: float, yaw: float, dt: f
 	if p.y > n.global_position.y + 0.7:
 		# Крутой уступ: сперва забирается, потом идёт дальше.
 		n.rotation.y = yaw
-		var wet := G.water.level(n.global_position)
-		n.global_position.y += minf((CLIMB if wet > -900.0 and wet > G.world.top(n.global_position.x, n.global_position.z) + 0.6 else 4.0) * dt, p.y - n.global_position.y)
+		n.global_position.y += minf(4.0 * dt, p.y - n.global_position.y)
 		n.velocity = Vector3.ZERO
 		return yaw
 	if p.y < n.global_position.y - 0.6:
@@ -294,14 +270,7 @@ static func glide(n: CharacterBody3D, dir: Vector3, sp: float, yaw: float, dt: f
 	var l := G.water.level(p)
 	if l > -900.0 and l - p.y > draft:
 		var deck := G.ray(Vector3(p.x, l + 3.0, p.z), Vector3(p.x, l - 0.5, p.z), G.LAYER_BUILD)
-		var top := (deck.position as Vector3).y if not deck.is_empty() else -INF
-		if top > n.global_position.y + 0.7:
-			# Доплыл до пирса: лезет по сваям, а не взлетает на настил.
-			n.rotation.y = yaw
-			n.global_position.y += CLIMB * dt
-			n.velocity = Vector3.ZERO
-			return yaw
-		p.y = top if top > -INF else move_toward(clampf(n.global_position.y, p.y, l), l - draft, 1.2 * dt)
+		p.y = (deck.position as Vector3).y if not deck.is_empty() else move_toward(clampf(n.global_position.y, p.y, l), l - draft, 1.2 * dt)
 	n.rotation.y = yaw
 	n.global_position = p
 	n.velocity = Vector3.ZERO
@@ -333,19 +302,12 @@ func _look_out(dt: float, dist: float) -> void:
 
 func _physics_process(dt: float) -> void:
 	var off := global_position.distance_squared_to(G.player.global_position) > FAR_OFF * FAR_OFF and not dead and rider == false
-	_acc += dt
-	if not rider and not yoke and not due(_acc, _lived, (SPARE * 3 if _idles() else 3) if off else 2 if unseen(self) and state != "hunt" else 1):
-		if _coast != Vector3.ZERO:
-			global_position += _coast * dt
-			_ahead += dt
-		return
-	dt = _acc
-	_acc = 0.0
-	_span = maxf(dt - _ahead, 0.001)
-	_ran = _coast.length() * _ahead
-	_ahead = 0.0
-	_coast = Vector3.ZERO
-	_lived = Engine.get_process_frames()
+	if off:
+		_acc += dt
+		if ration(self, _acc) or _idles() and (Engine.get_physics_frames() + get_instance_id()) % SPARE != 0 and _acc < 0.25:
+			return
+		dt = _acc
+		_acc = 0.0
 	if _bleed > 0.0 and not dead and _ooze(dt):
 		return
 	if not G.terrain.loaded(global_position):
@@ -502,8 +464,7 @@ func _step(dir: Vector3, sp: float, dt: float) -> void:
 			_animate(dt, 0.0)
 			rotation.y = _yaw
 			return
-	_rest -= dt
-	if rests(self, sp, _rest):
+	if rests(self, sp):
 		_animate(dt, 0.0)
 		return
 	if sp > 0.0:
@@ -522,16 +483,12 @@ func _step(dir: Vector3, sp: float, dt: float) -> void:
 	elif d.get("hop", false) and sp > 2.0 and is_on_floor():
 		velocity.y = 2.6
 	rotation.y = _yaw
-	_rest = 0.2
 	var was := global_position
-	slide(self, _span)
-	var gone := was.distance_to(global_position) + _ran
-	if is_on_floor() and not is_on_wall() and sp > 0.0:
-		_coast = (global_position - was) / _span
+	move_and_slide()
 	if is_on_wall() and sp > 0.0 and (is_on_floor() or _afloat):
 		# Перескочить порог или выбраться на берег, а камень под водой проплыть поверху.
 		velocity.y = (4.4 if state != "hunt" or _hop() else velocity.y) if not _afloat or bank(global_position, Vector3(-sin(_yaw), 0, -cos(_yaw)), _wet) else 1.1
-	if sp > 0.0 and gone < sp * dt * 0.25:
+	if sp > 0.0 and was.distance_to(global_position) < sp * dt * 0.25:
 		_stuck += dt
 		if _stuck > 1.2:
 			_stuck = 0.0
@@ -539,7 +496,7 @@ func _step(dir: Vector3, sp: float, dt: float) -> void:
 			if state == "walk":
 				state = "idle"
 				_t = 1.0
-	_animate(dt, gone / dt)
+	_animate(dt, was.distance_to(global_position) / dt)
 
 
 ## Впереди порог, а не стена и не закрытая дверь: в погоне на стену не прыгают.
@@ -1091,7 +1048,7 @@ func _lie(dt: float) -> void:
 	_sk.pose("head", Vector3(-0.15, 0, 0), soft)
 	velocity = Vector3(velocity.x * 0.9, velocity.y - 13.0 * dt, velocity.z * 0.9)
 	if not is_on_floor() or _t < 2.0:
-		slide(self, dt)
+		move_and_slide()
 	# Туша портится: через сутки мясо пропадает.
 	if _t > Sky3D.DAY * 1.2 and Rim.hidden(global_position):  # на глазах туша не тает
 		queue_free()
