@@ -66,6 +66,11 @@ def wanted(full, text):
             out += same or [(p[0], "", 3.0, "")]
         for part in ["" if q == "-" else q for q in p[1:]]:
             out += [q for q in same if q[1] == part] or [(p[0], part, max(2.0, 1.2 * len(part)), "")]
+        if any(w[0] == "@" for w in env):  # названное зерно заменяет зёрна из списка, а не прибавляется к ним
+            seen = {}
+            for q in out[was:]:
+                seen.setdefault((q[0], q[1]), (q[0], q[1], q[2], " ".join(w for w in q[3].split() if w[0] != "@")))
+            out[was:] = list(seen.values())
         least = max([int(w[1:]) / 120 for w in env if w[0] == "="], default=0.0)  # просят долгий предел - значит, долгий
         out[was:] = [(a, b, max(t, least), " ".join([d] * bool(d) + env)) for a, b, t, d in out[was:]]
     return out
@@ -200,7 +205,7 @@ def check(job):
         good = len(re.findall(r"^ +ok ", text, re.M))
         errs = errors(text)
         if rc and not why:
-            why = "упал движок"
+            why = f"упал движок, код {rc}"
         elif not why and what != "menu" and f"итог {what}" not in text:
             why = "не дошёл до конца"
         elif not why and not good and not fails and not smoke:

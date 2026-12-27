@@ -2145,7 +2145,7 @@ func _framed(o: Order) -> void:
 	o.frame = Rafting.craft(st)
 	G.folk.add_child(o.frame)
 	var p := _slip(o)
-	o.frame.global_transform = Transform3D(Basis(Vector3.UP, float(o.docks[mini(o.docks.size() - 1, 2 if o.docks.size() > 3 else 0)][1])), Vector3(p.x, G.world.water_level(p.x, p.z) - 0.12, p.z))
+	o.frame.global_transform = Transform3D(Basis(Vector3.UP, float(o.docks[mini(o.docks.size() - 1, 2 if o.docks.size() > 3 else 0)][1])), Vector3(p.x, Dockside.mirror(p) - 0.12, p.z))
 
 
 # --- подъём через борт

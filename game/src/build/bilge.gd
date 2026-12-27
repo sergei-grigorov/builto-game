@@ -635,11 +635,15 @@ static func sync() -> void:
 		var k := b._needs(v, eye) if dry and d < 80.0 else 0
 		if k > 0:
 			near.append([(k - 2) * -1000.0 + d - (4.0 if b.slot else 0.0), v])
-		else:
+		elif b.slot:
 			b.slot = false
+			b._shut(v)  # крышка ложится в тот же кадр, а не на следующем шаге физики: иначе внутри мелькает море
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for i in near.size():
-		(near[i][1] as Vehicle).bilge.slot = i < SHIPS
+		var b := (near[i][1] as Vehicle).bilge
+		if b.slot != (i < SHIPS):
+			b.slot = i < SHIPS
+			b._shut(near[i][1])
 	var n := mini(near.size(), SHIPS)
 	var who: Array[int] = []
 	for i in n:

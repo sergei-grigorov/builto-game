@@ -327,6 +327,7 @@ func _scan() -> void:
 		HouseGhost.now.options(self)
 		return
 	G.folk.harbor.hail(self)
+	Landfall.hail(self)
 	G.folk.parcel.hail(self)
 	for q in list:
 		Rank.low(q)  # вопрос с борта или от старшего приходит сам: под палец, занятый делом, он не встаёт

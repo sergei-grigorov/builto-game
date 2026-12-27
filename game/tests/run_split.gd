@@ -169,12 +169,17 @@ static func _piece(k: float) -> ArrayMesh:
 
 
 func _trap(give: Callable) -> void:
+	if DisplayServer.get_name() == "headless":
+		T.ok(false, "ловушке нужен экран: запасной рисовальщик движка падает от сеток из разных потоков")
+		return
 	var done := [0]
 	var lock := Mutex.new()
 	var pic := Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)
 	var tex := ImageTexture.create_from_image(pic)
 	var root := Node3D.new()
 	T.game.add_child(root)
+	var word := Kit.label("", 18 + 6 * (randi() % 4), Kit.IV)
+	G.hud.add_child(word)
 	var sent := 0
 	var frames := 0
 	var from := Time.get_ticks_msec()
@@ -200,6 +205,7 @@ func _trap(give: Callable) -> void:
 		n.position = G.player.global_position + Vector3(sin(frames), 1.0, cos(frames)) * 4.0
 		if root.get_child_count() > 30:
 			root.get_child(0).free()
+		word.text = String.chr(0x4E00 + frames * 7 % 3000) + String.chr(0x430 + frames % 32) + str(frames)  # новая буква каждый кадр
 		pic.set_pixel(frames % 256, 7, Color.RED)
 		tex.update(pic.duplicate())
 		if frames % 20 == 0:
@@ -207,6 +213,7 @@ func _trap(give: Callable) -> void:
 		await T.get_tree().process_frame
 	await T.till(func() -> bool: return done[0] == sent, 20.0)
 	root.queue_free()
+	word.queue_free()
 	T.ok(frames > 30 and done[0] == sent, "ловушка: кадров %d, дел отдано %d, вернулось %d" % [frames, sent, done[0]])
 
 

@@ -244,6 +244,7 @@ func hire(q: Person, out := {}) -> void:
 	var b := Mate.new()
 	b.m = m
 	b.s = self
+	b.afoot = true
 	q.brain = b
 	if depot == Vector3.INF:
 		depot = q.global_position

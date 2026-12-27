@@ -61,6 +61,19 @@ func rite(get_r: Callable, tag: String, limit: int) -> void:
 		if r == null or r.stage == "left":
 			break
 		P.health = 100.0
+		if r.stage in ["lie", "fetch", "rest", "aloft"] and r.stage == last and n >= 2 and (r.stage != "aloft" or n >= 5):
+			# Ждать долго, а рисовать нечего: без картинки игра идёт куда быстрее.
+			RenderingServer.render_loop_enabled = false
+			Engine.time_scale = 4.0
+			var was := last
+			while Time.get_ticks_msec() < end:
+				await T.get_tree().physics_frame
+				r = get_r.call()
+				if r == null or r.stage != was:
+					break
+			Engine.time_scale = 1.0
+			RenderingServer.render_loop_enabled = true
+			continue
 		var c := r._spot.origin if r.stage in ["lower", "fill", "cross", "stand"] and not r is Burial.Deck and not r is Shipmates else r.global_position
 		look(c, 6.0 if r.stage in ["hoist", "embark", "rail", "word", "tip", "stow", "ride", "bridge"] else 4.6)
 		if r.stage != last:
@@ -69,7 +82,7 @@ func rite(get_r: Callable, tag: String, limit: int) -> void:
 			print("ЭТАП ", tag, " ", last, " ", r.broke)
 		await T.sec(0.7 if last in ["lay", "lower", "cross", "tip", "word", "sew", "hoist", "embark", "rail", "heave", "bridge"] else 1.6)
 		r = get_r.call()
-		if r and r.stage == last and n < (5 if last in ["hoist", "embark", "bridge", "tip"] else 3):
+		if r and r.stage == last and n < (5 if last in ["hoist", "embark", "bridge", "tip", "aloft"] else 3):
 			await T.shot("x_%s_%s_%d" % [tag, last, n])
 			n += 1
 	stop()

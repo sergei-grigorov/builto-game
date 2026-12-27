@@ -1728,6 +1728,7 @@ func alarm(m: Dictionary) -> void:
 	var sea := c.how(m) != "rope"
 	_let_go(r)
 	_step(r, "run")
+	r.pace.clear()
 	r.from = c.s.vessel.global_position if sea else from
 	var q := body(m)
 	if q is Person:
@@ -1774,7 +1775,8 @@ func _pursue(r: Run, dt: float) -> void:
 		return
 	for o: Dictionary in r.hunters:
 		var q := c.s.person(o)
-		if q and q.global_position.distance_to(p.global_position) < 1.5:
+		# Связанный сидит среди лежанок: вплотную не подойти, а рукой достать можно.
+		if q and r.there("hunt%d" % r.hunters.find(o), q, q.global_position.distance_to(p.global_position), 1.5, dt) and (q.global_position.distance_to(p.global_position) < 1.5 or Vector3(p.get("velocity")).length() < 1.0 and Chase.open(q, p.global_position)):
 			_retaken(r)
 			return
 	if r.t > 70.0:
@@ -1799,11 +1801,11 @@ func _retaken(r: Run) -> void:
 	c.retaken(m, by)
 
 
-func _gone(r: Run) -> void:
+func _gone(r: Run, at := Vector3.INF) -> void:
 	if _me_over(r, "gone"):
 		return
 	var m := r.m
-	var p := c.at(m)
+	var p := c.at(m) if at == Vector3.INF else at
 	stop(m)
 	m.erase("held")
 	m.at = G.arr(p)
@@ -1823,19 +1825,14 @@ func _ship_run(r: Run, b: Mate, q: Person, dt: float) -> void:
 	q.state = "idle"
 	r.ready += dt
 	if r.ready > 1.2:
-		# Перевалился через борт и плывёт к берегу.
-		Fx.splash(q.global_position - Vector3(0, 1.0, 0), 1.2)
-		G.snd.any("splash", 3, q.global_position, -2.0)
-		var land_ := Exodus.shore_near(b.ship.global_position, SHORE)
-		if land_ != Vector3.INF:
-			r.m.at = G.arr(land_)
-			q.global_position = land_ + Vector3(0, 0.3, 0)
-			q.reset_physics_interpolation()
-			q.collision_layer = G.LAYER_BODY
-			b.ship = null
-			b.post = {}
-			b.shore = true
-		_gone(r)
+		# Переваливается через борт и плывёт к берегу сам, на глазах.
+		var s := b.ship
+		var land_ := Exodus.shore_near(s.global_position, SHORE)
+		b.ship = null
+		b.post = {}
+		b.shore = true
+		_gone(r, land_)
+		Boarding.dive(q, s, signf(to.x))
 
 
 func _ship_hunt(r: Run, b: Mate, q: Person, dt: float) -> bool:
