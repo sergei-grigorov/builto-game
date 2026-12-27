@@ -96,7 +96,6 @@ static func dress(w: Walker, v: Dictionary, i: int) -> void:
 	w.i = i
 	w.role = TRADE[i % TRADE.size()]
 	w.fig.look = Figures.look(v, i, w.role)
-	Figures.soon(w.fig.look.body)  # лепят заранее, пока он не на виду
 	w.fig.phase = w.fig.look.phase
 	w.size = w.fig.look.size
 
@@ -531,10 +530,7 @@ func _draw(me: Vector3) -> void:
 	var figs: Array = []
 	for w in walkers:
 		var f := w.fig
-		var far := w.at.distance_squared_to(me)
-		var on := w.q == null and w.state != "in" and far < SEE * SEE
-		if on == f.shown and not all and far > EASY * EASY and (_beat + w.i / 7) % 4 != 0:
-			continue  # дальние шагают через три кадра на четвёртый, см. tick
+		var on := w.q == null and w.state != "in" and w.at.distance_squared_to(me) < SEE * SEE
 		if on != f.shown:
 			f.shown = on
 			all = true

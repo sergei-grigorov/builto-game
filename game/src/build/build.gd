@@ -2062,10 +2062,8 @@ func _patrol() -> void:
 		var up: Dictionary = _regions[asleep[i][1]]
 		# Дома города до поры стоят моделями: рисовать их участок одним махом, на весь кадр, незачем.
 		var town := _towns_only(up)
-		# Остальное в игре тоже встаёт по частям, ближнее первым: сразу целиком - только то, до чего рукой подать.
-		var near: bool = town or G.player.active and _region_gap(asleep[i][1]) > CLOSE
-		up.calm = near or float(asleep[i][0]) > 2.5 * REGION
-		if near and float(asleep[i][0]) <= 2.5 * REGION:
+		up.calm = town or float(asleep[i][0]) > 2.5 * REGION
+		if town:
 			up.want = true
 		if i > 0 and Time.get_ticks_usec() > until + 5000:
 			break
