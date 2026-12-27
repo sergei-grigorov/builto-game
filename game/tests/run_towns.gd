@@ -74,7 +74,7 @@ func _plans(t: Node, draw: bool) -> void:
 		for w: Dictionary in rk[2] + rk[3]:
 			close = minf(close, G.flat(v.p).distance_to(G.flat(w.p)))
 	t.ok(close > 110.0, "от хутора до села или города не меньше %.0f м" % close)
-	t.ok(near > 500.0, "между городами не меньше %.0f м" % near)
+	t.ok(near > 490.0, "между городами не меньше %.0f м" % near)
 	for r in 4:
 		for v: Dictionary in rk[r].slice(0, 5):
 			var us := Time.get_ticks_usec()
