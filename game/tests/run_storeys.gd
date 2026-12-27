@@ -10,17 +10,15 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.set_weather("clear", 90.0)
 	G.sky.time = 3.5
 	var F := G.folk
-	var v: Dictionary = {}
 	for q in F.around(G.player.global_position, 3):
-		if q.style in ["wood", "stone"] and v.is_empty():
-			v = q
-	await t.put(v.p + Vector3(40, 1, 0))
-	await t.sec(5.0)
-	v.pop = 14
-	(v.queue as Array).clear()
+		if q.style in ["wood", "stone"]:
+			_near.append(q)
+	_near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.has("hist")) < int(b.has("hist")))
+	var v := await _roomy(t, false)
 	F.era = {"brick": true, "iron": true, "tiles": true}
 	var flats := []
 	await _ways(t, H, v)
+	v = await _roomy(t, true)
 	for k: String in ["house", "tall", "tower3", "stone2"]:
 		v.erase("next")
 		H._start(F, v, k)
@@ -30,6 +28,7 @@ func run(t: Node, seed_v: int) -> void:
 		for p: Vector3 in n:
 			flats.append([k, p])
 	print("    квартир: ", flats.size())
+	t.ok(flats.size() >= 6, "домам хватило места: квартир %d" % flats.size())
 	var c := G.vec(v.plots[-3]).lerp(G.vec(v.plots[-1]), 0.5)
 	await t.put(c + Vector3(0, 14.0, 0))
 	G.player.set_physics_process(false)
@@ -120,6 +119,23 @@ func _open(c: Vector3) -> int:
 	return n
 
 
+var _near: Array = []  # деревни вокруг: хутор мал, всем видам домов на одном тесно
+
+
+## Деревня, где ещё есть место под большой дом. fresh - та, где проверка пока не строила.
+func _roomy(t: Node, fresh: bool) -> Dictionary:
+	if fresh:
+		_near.pop_front()
+	while _near.size() > 1 and G.folk._find_place(_near[0], 4.4, true) == Vector3.INF:
+		_near.pop_front()
+	var v: Dictionary = _near[0]
+	await t.put(v.p + Vector3(40, 1, 0))
+	await t.sec(5.0)
+	v.pop = 14
+	(v.queue as Array).clear()
+	return v
+
+
 ## Дорожка у каждого вида домов: под ногами опора, а на пути ни столбов, ни стен.
 func _ways(t: Node, H: RefCounted, v: Dictionary) -> void:
 	var trace := OS.get_cmdline_user_args().size() > 3
@@ -130,6 +146,10 @@ func _ways(t: Node, H: RefCounted, v: Dictionary) -> void:
 		if trace and not m in ["house", "loft"]:
 			continue
 		var k := m.get_slice("/", 0)
+		if k != "loft" and F._find_place(v, 4.4, true) == Vector3.INF:
+			v = await _roomy(t, false)
+			was = v.style
+			knows = v.knows
 		v.knows = knows.duplicate()
 		if m.ends_with("log"):
 			(v.knows as Dictionary).erase("brick")

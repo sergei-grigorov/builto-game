@@ -2227,24 +2227,15 @@ func _refuge() -> Dictionary:
 	return {}
 
 
-var _slot := -1  # которое место в доме моё
-var _slot_at := Vector3.INF  # и в каком доме
-
-
-## Которое по счёту место в доме занимает: кровать, лежанка, стул. Занял - держит, пока живёт здесь: придёт ночевать сосед - хозяева
-## и те, кто уже лёг, не сдвигаются.
+## Кто ложится в этом же доме раньше меня.
 func _before(at: Vector3) -> int:
-	if _slot_at == at and _slot >= 0 and _slot < _beds():
-		return _slot
-	var taken := {}
+	var n := 0
 	for q in G.folk.people:
-		if q != self and is_instance_valid(q) and q.village == village and q.home == at and q._slot_at == at:
-			taken[q._slot] = true
-	_slot = 0
-	while taken.has(_slot):
-		_slot += 1
-	_slot_at = at
-	return _slot
+		if q == self:
+			break
+		if is_instance_valid(q) and q.village == village and q.home == at:
+			n += 1
+	return n
 
 
 ## Куда идти спать: к себе, а если дом ещё строят или его нет - к соседям, пока у них есть место на полу. Иначе - к общему огню.
@@ -2626,7 +2617,7 @@ func _pail(on: bool) -> void:
 func _animate(dt: float, sp: float, dist: float) -> void:
 	# Кого ведут по палубе, тот живёт каждый шаг физики, а рисуют его раз в кадр: руки и ноги чаще не нужны.
 	_gait = sp
-	if Engine.get_process_frames() - _posed < (2 if dist > 30.0 else 1):  # издали руки и ноги - через кадр
+	if _posed == Engine.get_process_frames():
 		return
 	_posed = Engine.get_process_frames()
 	var tick := get_physics_process_delta_time()

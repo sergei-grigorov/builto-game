@@ -159,19 +159,8 @@ func _lane(t: Node, v: Dictionary, long: float) -> Array:
 
 
 ## Послать жителя из a в b и смотреть за ним каждый шаг. see(житель) зовётся, пока он не дойдёт. Возвращает, дошёл ли.
-## Деревня живёт своей жизнью и может посреди дороги позвать его по делу: тогда идёт заново, а кто и куда позвал - в журнал.
 func _send(t: Node, q: Person, a: Vector3, b: Vector3, see: Callable, limit := 30.0) -> bool:
-	for turn in 3:
-		var got: String = await _walked(t, q, a, b, see, limit)
-		if got != "позвали":
-			return got == "дошёл"
-	return false
-
-
-func _walked(t: Node, q: Person, a: Vector3, b: Vector3, see: Callable, limit: float) -> String:
 	q._drop_steps()
-	q._way.clear()
-	q._path.clear()
 	q._get_up()
 	q.global_position = a + Vector3(0, 0.1, 0)
 	q.velocity = Vector3.ZERO
@@ -180,24 +169,15 @@ func _walked(t: Node, q: Person, a: Vector3, b: Vector3, see: Callable, limit: f
 	q._go(b)
 	q._t = 200.0
 	var t0 := Time.get_ticks_msec()
-	var trace := []
 	while Time.get_ticks_msec() - t0 < limit * 1000.0:
 		await t.get_tree().physics_frame
-		if q.brain != null or not q._steps.is_empty():
-			print("    %s позвали: разум %s, дело %s" % [q.pname, q.brain.get_script().resource_path.get_file() if q.brain else "-", q._steps.map(func(s: Dictionary) -> String: return str(s.get("do", "")))])
-			if q.brain != null:
-				return "занят"
-			return "позвали"
 		see.call(q)
 		if G.flat(q.global_position - b).length() < 1.0:
-			return "дошёл"
-		if Time.get_ticks_msec() - t0 > trace.size() * 2000:
-			trace.append("%.1f м %s %s%s%s путь %s дорожка %d упирался %d говорит %.1f испуг %.1f" % [G.flat(q.global_position - b).length(), str(q.global_position.snappedf(0.1)), q.state, " стена" if q.is_on_wall() else "", "" if q.is_on_floor() else " в воздухе", str(Array(q._path).slice(0, 2).map(func(e: Vector3) -> Vector3: return e.snappedf(0.1))), q._way.size(), q._path_v, q._talk, q._scare])
+			return true
 		q._goal = b
 		q.state = "walk"
 		q._t = 200.0
-	print("    не дошёл ", q.pname, ": ", " | ".join(trace))
-	return "не дошёл"
+	return false
 
 
 func _log(t: Node, v: Dictionary) -> void:

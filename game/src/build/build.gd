@@ -295,7 +295,6 @@ func place(p: Piece, calm := false) -> int:
 	if p.folk == 0 or data.has("trek") or data.has("tent"):
 		r.free.append(p.id)  # не деревенское: такое люди обходят, см. Detour
 		r.rev += 1
-	r.walls += 1  # по этим числам Detour узнаёт, что стены на участке уже другие: rev - не деревенские, walls - любые
 	if data.get("form", "") == "keel":
 		keels.append(p.id)
 	if data.has("lot"):
@@ -391,7 +390,7 @@ func waits(p: Vector3) -> bool:
 
 func _region(k: Vector3i) -> Dictionary:
 	if not _regions.has(k):
-		_regions[k] = {"k": k, "ids": [], "live": false, "body": null, "bodies": [], "mm": {}, "sums": {}, "dirty": false, "lod": 0, "free": [], "rev": 0, "walls": 0}
+		_regions[k] = {"k": k, "ids": [], "live": false, "body": null, "bodies": [], "mm": {}, "sums": {}, "dirty": false, "lod": 0, "free": [], "rev": 0}
 		if G.player and _region_dist(k) < 5.0 * REGION:
 			_wake_region(k)
 	return _regions[k]
@@ -406,21 +405,6 @@ func _region_gap(k: Vector3i) -> float:
 	var lo := Vector3(k) * REGION
 	var p := G.player.global_position
 	return p.distance_to(p.clamp(lo, lo + Vector3.ONE * REGION))
-
-
-## То же по земле, без высоты.
-func _flat_gap(k: Vector3i) -> float:
-	var lo := Vector2(k.x, k.z) * REGION
-	var p := G.flat(G.player.global_position)
-	return p.distance_to(p.clamp(lo, lo + Vector2.ONE * REGION))
-
-
-## Чья очередь рисоваться. Дом, что ещё стоит моделью, сменится только весь сразу: его верхние этажи ждать наравне с далёкими
-## домами не должны.
-func _queue_gap(k: Vector3i, want: bool) -> float:
-	if want:
-		return _flat_gap(k) + absf(k.y * REGION - G.player.global_position.y) * 0.05
-	return _region_dist(k) if _region_gap(k) > CLOSE else _region_gap(k)
 
 
 static var skins := true  # выключают только в замере, чтобы сравнить цену
@@ -1545,7 +1529,6 @@ func remove(id: int, burnt := false) -> void:
 	if r.free.has(id):
 		r.free.erase(id)
 		r.rev += 1
-	r.walls += 1
 	if r.live:
 		if p.owner_id >= 0:
 			p.body.remove_shape_owner(p.owner_id)
@@ -2107,7 +2090,7 @@ func _process(dt: float) -> void:
 		if r.get("calm", false):
 			# Из тех, что могут подождать, первым идёт ближний: под ногами подробность нужнее.
 			if _slow.is_empty() and not r.has("waking") and (r.get("want", false) or Engine.get_process_frames() - int(r.get("hot", -9)) > 2):
-				var d := _queue_gap(k, r.get("want", false))
+				var d := _region_dist(k) if _region_gap(k) > CLOSE else _region_gap(k)
 				if d < best:
 					best = d
 					next = k
@@ -2145,7 +2128,7 @@ func _process(dt: float) -> void:
 		if not (_regions.has(k) and _regions[k].live):
 			_drop_held(k)
 			continue
-		var d := _queue_gap(k, _held[k].want)
+		var d := _region_dist(k) if _region_gap(k) > CLOSE else _region_gap(k)
 		var carved := _carve(_held[k])  # спрашиваем каждого: так все резцы заняты сразу
 		if d < best and carved and not (_held[k].nodes as Array).any(func(n: Variant) -> bool: return is_instance_valid(n) and n is Fitted and (n as Fitted).raw):
 			best = d
@@ -2158,7 +2141,7 @@ func _process(dt: float) -> void:
 	if done != null:
 		began = Time.get_ticks_usec()
 		var j: Dictionary = _held[done]
-		var near: bool = best <= CLOSE or j.want and _flat_gap(done) < CLOSE * 2.0  # здесь дом ещё стоит моделью
+		var near: bool = best <= CLOSE or j.want and _region_gap(done) < CLOSE * 2.0  # здесь дом ещё стоит моделью
 		if _prepare(j, began + (G.spare(4000, 3000) if near else G.spare(2000, 1000))) and (near or G.room(&"участок", began)):
 			_held.erase(done)
 			j.now = false
