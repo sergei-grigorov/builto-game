@@ -1769,7 +1769,7 @@ class Inmate extends Brain:
 				task = "chop" if by else ""
 				if by:
 					var d := Brain.to(q, _tree)
-					q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), q.lag(0.2))
+					q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), 0.2)
 				if _t < 0.0:
 					_t = 7.0 if _leg % 2 == 1 else 1.0
 					_leg += 1

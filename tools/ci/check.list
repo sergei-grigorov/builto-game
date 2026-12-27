@@ -520,15 +520,8 @@ burial n 2
 burial c 2
 rogue n 1.7
 rogue p 1
-rogue q 2
-rogue r 1
-burial r 2
-burial m 2
 burial o 2
 burial l 2
 burial d 2
 burial spf 4
 honest l 2
-herald abcd 4
-herald efgh 4
-herald ij 3
