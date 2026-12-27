@@ -11,18 +11,6 @@ func run(t: Node, seed_v: int) -> void:
 	await t.put(t.ground(v.p.x - 6, v.p.z + 5) + Vector3(0, 1, 0))
 	await t.sec(6.0)
 	await _m(t, "деревня, людей %d, зверей %d, деталей %d" % [G.folk.people.size(), G.fauna.list.size(), G.build.parts.size()])
-	# Тот же двор, но дом заложен и материал лежит: люди спрашивают, кому класть и кому носить.
-	if (v.queue as Array).is_empty() and v.get("crew"):
-		G.folk.force = "house"
-		G.folk._start_next(v)
-		G.folk.force = ""
-	if not (v.queue as Array).is_empty() and v.get("crew"):
-		(v.crew as Crew).begin(v.done[-1], true)
-		(v.crew as Crew).pile = 26.0
-		await t.sec(3.0)
-		await _m(t, "стройка, осталось деталей %d" % (v.queue as Array).size())
-	else:
-		print("стройку начать не вышло")
 	G.player.stick = Vector2(0, -1)
 	G.player.want_run = true
 	await _m(t, "бег")
