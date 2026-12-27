@@ -184,6 +184,14 @@ func _enter(t: Node, i: int) -> void:
 			P.stick = Vector2.ZERO
 			if not ok:
 				var by := PackedStringArray()
+				# На чём стоит, за что держится и открыта ли дверь.
+				var o := P.global_position
+				var h_ := G.ray(o + Vector3(0, 0.3, 0), o - Vector3(0, 1.6, 0), P.collision_mask, [P.get_rid()])
+				var way_ := (to - o) * Vector3(1, 0, 1)
+				var f_ := G.ray(o + Vector3(0, 0.9, 0), o + Vector3(0, 0.9, 0) + way_, P.collision_mask, [P.get_rid()])
+				print("      застрял: лезет %s за %s, на полу %s, под ногами %s на %.2f ниже, впереди %s, дверь открыта %s, люди рядом %s, вещи рядом %s" % [P.climbing, P._held.get("p", P._held), P.is_on_floor(), h_.get("collider", "пусто"), o.y - (h_.position as Vector3).y if not h_.is_empty() else -1.0, f_.get("collider", "свободно"), door.data.get("open", false) if door else "нет двери",
+					G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).global_position.distance_to(o) < 1.6).map(func(q: Person) -> String: return "%s %s" % [q.pname, (x.affine_inverse() * q.global_position).snappedf(0.1)]),
+					G.loose.get_children().filter(func(q: Node) -> bool: return q is LooseItem and (q as LooseItem).global_position.distance_to(o) < 1.6).map(func(q: LooseItem) -> String: return str(q.st.id))])
 				for id in G.build.structure.near(P.global_position + Vector3(0, 0.6, 0), 1.0):
 					var q: Build.Piece = G.build.parts.get(id)
 					if q:

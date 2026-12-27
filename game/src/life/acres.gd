@@ -89,7 +89,7 @@ static func _fits(o: Layout.Spot, streets: Array[Layout.Street], taken: Array[La
 	for i in 5:
 		for k in 5:
 			var p := o.c + o.x * (i - 2) * 0.5 * o.h.x + Vector2(sin(o.yaw), cos(o.yaw)) * (k - 2) * 0.5 * o.h.y
-			if Layout.wet(p.x, p.y, 0.35):
+			if Layout.wet(p.x, p.y, 0.35) or Layout.hole(p.x, p.y):
 				return false
 			var h := G.world.height(p.x, p.y)
 			lo = minf(lo, h)

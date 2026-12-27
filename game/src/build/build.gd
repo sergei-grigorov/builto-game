@@ -2055,12 +2055,7 @@ func _patrol() -> void:
 		if i > 0 and float(asleep[i][0]) > 2.5 * REGION and Time.get_ticks_usec() > until:
 			break
 		_wake_region(asleep[i][1])
-		var up: Dictionary = _regions[asleep[i][1]]
-		# Дома города до поры стоят моделями: рисовать их участок одним махом, на весь кадр, незачем.
-		var town := _towns_only(up)
-		up.calm = town or float(asleep[i][0]) > 2.5 * REGION
-		if town:
-			up.want = true
+		_regions[asleep[i][1]].calm = float(asleep[i][0]) > 2.5 * REGION
 		if i > 0 and Time.get_ticks_usec() > until + 5000:
 			break
 

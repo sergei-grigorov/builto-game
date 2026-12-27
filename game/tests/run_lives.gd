@@ -78,6 +78,10 @@ func run(t: Node, seed_v: int) -> void:
 			_line(list)
 	print("    на глазах в %s было не меньше %d" % [home.name, seen_low])
 	print("    самое малое %s, голодных суток %s, построек %s -> %s" % [low, hungry, built, list.map(func(v: Dictionary) -> int: return (v.done as Array).size())])
+	for i in list.size():
+		var d: Array = list[i].done
+		if hungry[i] >= DAYS / 3:
+			print("    голодает %s: людей %d, огородов %d, загонов %d, причал %s, сверх потолка %d, просят %s" % [list[i].name, int(list[i].pop), d.count("field"), d.count("pen"), d.has("pier"), int(list[i].get("over", 0)), list[i].get("want", "-")])
 	for v: Dictionary in list:
 		var why := {}
 		for e: Dictionary in Graves.book(v).get("list", []) if not v.has("empty") else []:

@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstring>
 #include <deque>
+#include <limits>
 #include <map>
 
 namespace builto {
@@ -419,6 +420,49 @@ float World::density(float x, float y, float z) const {
     }
     return s;
 }
+
+World::Probe::Probe(const World& w, Vec3 lo, Vec3 hi) : w_(w) {
+    const std::array<float, 3> a{lo.x, lo.y, lo.z}, b{hi.x, hi.y, hi.z};
+    for (std::size_t i = 0; i < 3; ++i) {
+        lo_[i] = cell(a[i] / VOX);
+        n_[i] = cell(b[i] / VOX) - lo_[i] + 2;
+    }
+    const auto flat = static_cast<std::size_t>(n_[0]) * static_cast<std::size_t>(n_[2]);
+    columns_.resize(flat);
+    known_.resize(flat);
+    points_.resize(flat * static_cast<std::size_t>(n_[1]), std::numeric_limits<float>::quiet_NaN());
+}
+
+float World::Probe::point(std::int32_t ix, std::int32_t iy, std::int32_t iz) {
+    const std::int32_t x = ix - lo_[0], y = iy - lo_[1], z = iz - lo_[2];
+    if (x < 0 || y < 0 || z < 0 || x >= n_[0] || y >= n_[1] || z >= n_[2])
+        return w_.point_d(ix, iy, iz);
+    const std::size_t flat =
+        static_cast<std::size_t>(z) * static_cast<std::size_t>(n_[0]) + static_cast<std::size_t>(x);
+    float& d = points_[static_cast<std::size_t>(y) * known_.size() + flat];
+    if (std::isnan(d)) {
+        if (known_[flat] == 0) {
+            known_[flat] = 1;
+            columns_[flat] = w_.gen_.column(fl(ix) * VOX, fl(iz) * VOX);
+        }
+        d = w_.point_d(ix, iy, iz, &columns_[flat]);
+    }
+    return d;
+}
+
+float World::Probe::density(float x, float y, float z) {
+    const std::shared_lock lock(w_.mutex_);
+    const float fx = x / VOX, fy = y / VOX, fz = z / VOX;
+    const std::int32_t ix = cell(fx), iy = cell(fy), iz = cell(fz);
+    const float u = fx - fl(ix), v = fy - fl(iy), w = fz - fl(iz);
+    float s = 0;
+    for (int k = 0; k < 8; ++k) {
+        const int a = k & 1, b = (k >> 1) & 1, c = k >> 2;
+        s += point(ix + a, iy + b, iz + c) * (a ? u : 1 - u) * (b ? v : 1 - v) * (c ? w : 1 - w);
+    }
+    return s;
+}
+
 Mat World::material(float x, float y, float z) const {
     const std::shared_lock lock(mutex_);
     return plain(point_m(near_point(x), near_point(y), near_point(z)));
@@ -716,16 +760,16 @@ void World::mesh_fine(MeshData& out, ChunkKey part) const {
     }
     bool pos = false, neg = false;
     for (int z = 0; z < P; ++z)
-        for (int x = 0; x < P; ++x)
+        for (int x = 0; x < P; ++x) {
+            Generator::Shaft shaft(gen_, fl(bx + x) * VOX, fl(bz + z) * VOX,
+                                   cols[static_cast<std::size_t>(z * P + x)]);
             for (int y = 0; y < P; ++y) {
                 float& d = den[id(x, y, z)];
                 if (mat[id(x, y, z)] == NATURAL)
-                    d = std::clamp(gen_.density(fl(bx + x) * VOX, fl(by + y) * VOX,
-                                                fl(bz + z) * VOX,
-                                                cols[static_cast<std::size_t>(z * P + x)]),
-                                   -127 / QD, 127 / QD);
+                    d = std::clamp(shaft.density(fl(by + y) * VOX), -127 / QD, 127 / QD);
                 (d > 0 ? pos : neg) = true;
             }
+        }
     if (!pos || !neg)
         return;
     // Мелкая точка i стоит в (i + 3) / 2 крупных. Веса квадратичного сплайна: на целой точке
@@ -958,13 +1002,15 @@ MeshData World::mesh_plain(ChunkKey corner, int n) const {
     auto id = [P](int x, int y, int z) { return static_cast<std::size_t>((y * P + z) * P + x); };
     bool pos = false, neg = false;
     for (int z = 0; z < P; ++z)
-        for (int x = 0; x < P; ++x)
+        for (int x = 0; x < P; ++x) {
+            Generator::Shaft shaft(gen_, fl(bx + x) * VOX, fl(bz + z) * VOX,
+                                   cols[static_cast<std::size_t>(z * P + x)]);
             for (int y = 0; y < P; ++y) {
-                const float d = gen_.density(fl(bx + x) * VOX, fl(by + y) * VOX, fl(bz + z) * VOX,
-                                             cols[static_cast<std::size_t>(z * P + x)]);
+                const float d = shaft.density(fl(by + y) * VOX);
                 den[id(x, y, z)] = d;
                 (d > 0 ? pos : neg) = true;
             }
+        }
     if (!pos || !neg)
         return out;
     const int C = n + 1;

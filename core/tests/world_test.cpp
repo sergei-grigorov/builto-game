@@ -390,6 +390,20 @@ TEST_CASE("Дорога ложится на землю отрезками, кр�
     CHECK(w.road(100, 118) > 0.6F);
 }
 
+TEST_CASE("Проба с памятью отвечает то же, что сам мир: и внутри короба, и снаружи, и в яме") {
+    World w(7);
+    const float top = w.top(40, 40);
+    w.dig({40, top - 1, 40}, 2.5F, 0.98F, 1);
+    World::Probe probe(w, {32, top - 8, 32}, {48, top + 8, 48});
+    int bad = 0;
+    for (int i = 0; i < 4000; ++i) {
+        const auto k = [i](int step, int n) { return static_cast<float>(i * step % n) / 97.0F; };
+        const float x = 31 + k(37, 1800), y = top - 9 + k(53, 1800), z = 31 + k(71, 1800);
+        bad += probe.density(x, y, z) == w.density(x, y, z) ? 0 : 1;
+    }
+    CHECK(bad == 0);
+}
+
 TEST_CASE("Копка в пещере не открывает щель у нетронутого соседа: крайние вершины у них общие") {
     World w(288684910U, 6);
     // Природная пещера: порода вокруг неё негладкая, и мелкая сетка расходится с крупной сильнее
