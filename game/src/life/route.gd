@@ -149,34 +149,8 @@ static func posts(to: Vector3) -> Array:
 				foot.append(e)
 	if _posts.size() > 60:
 		_posts.clear()
-	var out: Array = _fuse(foot).filter(func(r: Array) -> bool: return gap(r, to) > 0.05)
+	var out: Array = Detour._lump(foot).filter(func(r: Array) -> bool: return gap(r, to) > 0.05)
 	_posts[key] = [_now() + FRESH, out]
-	return out
-
-
-## Детали встык - одна преграда, а два столба по краям прохода - две: слей их вместе, и проход закрылся бы, а с ним пропали бы и столбы.
-static func _fuse(foot: Array) -> Array:
-	foot.sort_custom(func(a: Array, b: Array) -> bool: return float(a[1]) * float(a[2]) > float(b[1]) * float(b[2]))
-	var out := []
-	for r: Array in foot:
-		var into := -1
-		var best := []
-		for i in out.size():
-			var o: Array = out[i]
-			var l := (o[0] as Transform3D) * (r[3] as Transform3D)
-			var h := Vector2(absf(l.basis.x.x) * float(r[1]) + absf(l.basis.z.x) * float(r[2]), absf(l.basis.x.z) * float(r[1]) + absf(l.basis.z.z) * float(r[2]))
-			var a := Vector2(minf(-float(o[1]), l.origin.x - h.x), minf(-float(o[2]), l.origin.z - h.y))
-			var z := Vector2(maxf(float(o[1]), l.origin.x + h.x), maxf(float(o[2]), l.origin.z + h.y))
-			if (z.x - a.x) * (z.y - a.y) > 4.0 * (float(o[1]) * float(o[2]) + float(r[1]) * float(r[2])) * 1.25 + 0.03:
-				continue
-			var c: Transform3D = (o[3] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3((a.x + z.x) * 0.5, 0, (a.y + z.y) * 0.5))
-			best = Detour._slab(c, (z.x - a.x) * 0.5, (z.y - a.y) * 0.5, r[5])
-			into = i
-			break
-		if into < 0:
-			out.append(r)
-		else:
-			out[into] = best
 	return out
 
 

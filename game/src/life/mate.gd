@@ -697,8 +697,7 @@ func _to_bed(q: Person, b: Build.Piece, how: String) -> Array:
 	if far < _near_bed - 0.5:
 		_near_bed = far
 		_toss = 0.0  # идёт, а не топчется: время считают только без толку
-	# В шалаше садятся и ложатся на свою лежанку: кто сел в полутора шагах от неё, тот загородил вход остальным.
-	if v.length() > (2.6 if came.distance_to(b.xf.origin) < 0.1 else 0.5 if b.data.has("tent") and b.fix != "sling" and _toss < 30.0 else 1.55) or absf(q.global_position.y - b.xf.origin.y) > 1.6:
+	if v.length() > (2.6 if came.distance_to(b.xf.origin) < 0.1 else 1.55) or absf(q.global_position.y - b.xf.origin.y) > 1.6:
 		q.state = "walk"
 		_bed_at = b.xf.origin
 		return [v.normalized(), 1.8]
