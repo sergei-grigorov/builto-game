@@ -483,16 +483,14 @@ func _aboard() -> void:
 	elif men.all(func(m: Dictionary) -> bool: return s.person(m) == null):
 		s.stock.ferried(land)
 	s.passage.empty(self, false)
-	for i in men.size():
-		var q := s.person(men[i])
+	for m: Dictionary in men:
+		var q := s.person(m)
 		if q and q.brain is Mate:
 			var b := q.brain as Mate
 			b.shore = false
-			b._served = true  # постоял у борта - и на свой пост
 			# Ступил на палубу у того борта, где подняли шлюпку, и дальше идёт сам.
 			var o := s.vessel.global_transform.affine_inverse() * global_position
-			var z := o.z + (i - (men.size() - 1) * 0.5) * 0.8  # через планширь лезут рядом, а не все в одном месте
-			b.post = {"at": Mate.on_deck(s.vessel, Vector3(signf(o.x) * s.vessel._wide * 0.3, 0, clampf(z, -s.vessel._len * 0.35, s.vessel._len * 0.35))), "yaw": q._yaw - s.vessel.global_rotation.y}
+			b.post = {"at": Mate.on_deck(s.vessel, Vector3(signf(o.x) * s.vessel._wide * 0.3, 0, clampf(o.z, -s.vessel._len * 0.35, s.vessel._len * 0.35))), "yaw": q._yaw - s.vessel.global_rotation.y}
 			b.ship = s.vessel
 			Boarding.send(q, s.vessel.global_transform * (b.post.at as Vector3), s.vessel, s.vessel)
 	if me:

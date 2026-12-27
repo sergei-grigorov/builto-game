@@ -185,8 +185,8 @@ func _to_fire(limit := 90.0) -> bool:
 
 ## Что решил староста. Не дошло до ответа - проверка так и скажет, а не упадёт.
 func _sent() -> Dictionary:
-	if not K.last.has("sent"):
-		T.ok(false, "до решения не дошло: стадия «%s», игрок %s, к старосте %s" % [K.now.get("stage", "-"), G.player.global_position.snappedf(0.1), K.now.get("spot", "-")])
+	if (K.last.get("sent", {}) as Dictionary).is_empty():
+		T.ok(false, "до решения не дошло: стадия «%s», суд кончился «%s», говорили %s, игрок %s, к старосте %s" % [K.now.get("stage", "-"), K.last.get("how", "-"), Array(G.told).slice(-4), G.player.global_position.snappedf(0.1), K.now.get("spot", "-")])
 		return {"what": "", "guilty": false, "text": "-", "coins": 0, "goods": {Debt.ANY: 0}, "days": 0.0, "level": 0}
 	return K.last.sent
 
