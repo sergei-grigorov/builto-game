@@ -134,15 +134,9 @@ func _physics_process(dt: float) -> void:
 var _idle := 0.0
 
 
-## Ведёт ли ещё рулевой судно этим канатом. Остановился и меряет дорогу заново - канат не бросают: верп лежит, где лежал.
+## Ведёт ли ещё рулевой судно этим канатом.
 func pulls() -> bool:
-	return v.pilot != null and v.pilot.held()
-
-
-## Годится ли завезённое для дороги в эту сторону: шлюпка ещё в пути или канат тянет туда же, и до верпа есть куда подтягиваться.
-func serves(d: Vector3) -> bool:
-	var to := (spot - v.global_position) * Vector3(1, 0, 1)
-	return step != "heave" or to.length() > v._len * 0.5 + 8.0 and to.normalized().dot(d) > 0.75
+	return v.pilot != null and v.pilot.leads()
 
 
 func _draw(dt: float) -> void:
