@@ -1299,6 +1299,8 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 					continue
 				if e[1]:
 					tail.append(to)
+				elif G.flat(to - G.player.global_position).length() > 3.0:
+					continue  # издали смотрят только на игрока, а к лежанке, делу и костру подходят вплотную
 				to = e[0]
 				break
 			if not home_v.is_empty():
