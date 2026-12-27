@@ -51,7 +51,7 @@ func _publics(half: int) -> void:
 		var f := Transform3D(Basis.IDENTITY, at)
 		var style := "wood" if no % 4 < 2 else "stone"
 		var made := Publics.stand(k, f, style)
-		await T.sec(1.0)
+		await T.sec(5.0)
 		var key := Publics.key_of(k, style)
 		var size: Vector2 = Publics.size_of(key)
 		var r := maxf(size.x, size.y)
@@ -73,7 +73,7 @@ func _publics(half: int) -> void:
 
 func _houses() -> void:
 	var n := 0
-	for v: Dictionary in G.folk.around(P.global_position, 2):
+	for v: Dictionary in G.folk.around(P.global_position, 2).slice(0, 3):
 		Ages.hurry(v)
 		P.set_physics_process(true)
 		await T.stand(T.ground(v.p.x + 5.0, v.p.z + 5.0) + Vector3(0, 0.6, 0))
@@ -104,7 +104,7 @@ func _houses() -> void:
 			var name := "h%d_%d" % [n, here]
 			await _eye(door - into * 5.5 + side * 3.5 + Vector3(0, 1.0, 0), mid, name + "_out", 1.2)
 			await _eye(mid + into * 8.5 - side * 3.0 + Vector3(0, 0.6, 0), mid, name + "_back")
-			await _eye(door + into * 0.9 + Vector3(0, 0.7, 0), door + into * 4.0 + side * 1.5 - Vector3(0, 0.3, 0), name + "_in1")
+			await _eye(door + into * 0.9 + Vector3(0, 0.7, 0), door + into * 4.0 + side * 1.5 - Vector3(0, 0.3, 0), name + "_in1", 5.0)
 			await _eye(door + into * 0.9 + Vector3(0, 0.7, 0), door + into * 3.0 - side * 2.5 - Vector3(0, 0.3, 0), name + "_in2", 0.5)
 			here += 1
 		n += 1

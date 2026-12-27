@@ -2,6 +2,7 @@ extends RefCounted
 ## Косяки деревни со снимков. m - мельница: мешки на полу и в стене нет просветов, g - гряды сходят в землю и растения на них
 ## стоят, t - туша зверя: убитого жителем убирают, убитого игроком ждут, j - дом у острога: брёвен столько, сколько в чертеже,
 ## и нарисованы все: после подхода, постройки и починки острога и после загрузки.
+## r - крыши: сквозь скат не видно неба.
 
 var T: Node
 var P: Player
@@ -15,7 +16,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.set_weather("clear", 9.0)
 	G.sky.time = 3.42
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "mgtj"
+	var only: String = a[3] if a.size() > 3 else "mgtjr"
 	for c: String in only:
 		await call("_" + c, seed_v)
 
@@ -402,3 +403,27 @@ func _count(id: String, when: String) -> void:
 			if n == null or not n.visible or n.multimesh.instance_count < int(want[m]):
 				blind.append("%s %s: надо %d, нарисовано %d" % [k, m, want[m], n.multimesh.instance_count if n else 0])
 	T.ok(seen > 0 and blind.is_empty(), "%s: нарисованы все %d%s" % [when, seen, "" if blind.is_empty() else ", " + "; ".join(blind.slice(0, 6))])
+
+
+## Вальмовые крыши: сквозь скат нигде не видно неба, ни у рёбер, ни у конька.
+func _r(_s: int) -> void:
+	for q: Array in [[13.6, 7.6, 3.4, 0.6], [12.0, 7.6, 4.4, 0.6], [3.4, 3.4, 2.1, 0.4], [6.4, 6.0, 2.3, 0.4], [15.9, 6.9, 3.0, 0.45]]:
+		var k := Publics.Kit_.new("wood")
+		k.hip(Vector3.ZERO, q[0], q[1], q[2], "roof", q[3])
+		var cover := k.out.filter(func(p: Array) -> bool: return p[0] == k.mat("roof"))
+		var bad := 0
+		var all := 0
+		var at := Vector3.ZERO
+		for i in 60:
+			for j in 60:
+				var x: float = ((i + 0.5) / 60.0 - 0.5) * q[0]
+				var z: float = ((j + 0.5) / 60.0 - 0.5) * q[1]
+				all += 1
+				# Отвесная черта снизу вверх: хоть одна полоса кровли должна её пересечь.
+				var hit := cover.any(func(p: Array) -> bool:
+					var inv := (p[1] as Transform3D).affine_inverse()
+					return AABB(-(p[2] as Vector3) * 0.5, p[2]).intersects_segment(inv * Vector3(x, -1.0, z), inv * Vector3(x, 9.0, z)) != null)
+				if not hit:
+					bad += 1
+					at = Vector3(x, 0, z)
+		T.ok(bad == 0, "крыша %.1f x %.1f: точек без кровли %d из %d, например %s" % [q[0], q[1], bad, all, at.snappedf(0.1)])

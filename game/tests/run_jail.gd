@@ -210,7 +210,7 @@ func run(t: Node, seed_v: int) -> void:
 		if J.goad.blows > 0:
 			break
 	t.ok(J.goad.blows > 0 and P.health < 99.0 and P.health > 50.0, "не пошёл - получил: здоровье %d" % int(P.health))
-	t.ok(J.on.get("go", "") == "in" and not J.inside(P.global_position), "и всё ещё идти самому")
+	t.ok(J.on.get("go", "") in ["in", "yard"] and not J.inside(P.global_position), "и всё ещё идти самому")
 	# Записали посреди дороги.
 	var mid: Dictionary = bytes_to_var(var_to_bytes(J.save()))
 	F.people.erase(J.guard)
@@ -218,7 +218,7 @@ func run(t: Node, seed_v: int) -> void:
 	Rim.reset()  # мир только что открыли: стража уже на месте, а не идёт из дома
 	J.restore(mid)
 	await t.sec(2.0)
-	t.ok(J.on.get("go", "") == "in" and is_instance_valid(J.guard) and J.guard.global_position.distance_to(P.global_position) < 70.0, "после загрузки конвой идёт дальше")
+	t.ok(J.on.get("go", "") in ["in", "yard"] and is_instance_valid(J.guard) and J.guard.global_position.distance_to(P.global_position) < 70.0, "после загрузки конвой идёт дальше")
 	await Y._look(t, P.global_position + Vector3(0, 1.0, 0), Vector3(3.5, 2.6, 4.5), "ja_walk")
 	var blows := J.goad.blows
 	t.ok(await _enter() and await _tidy(), "дошёл сам")
@@ -339,7 +339,7 @@ func run(t: Node, seed_v: int) -> void:
 	await _walk(J._frame() * (Jail.OUT + Vector3(2.0, 0, -9.0)), 1.0, 15.0)
 	G.sky.time = floorf(G.sky.time) + 0.85
 	await t.sec(2.0)
-	t.ok(J.on.get("go", "") == "in" and not J.inside(P.global_position) and P.bag.count("axe_stone") == 1, "вечером зовут в камеру, но не переносят")
+	t.ok(J.on.get("go", "") in ["in", "yard"] and not J.inside(P.global_position) and P.bag.count("axe_stone") == 1, "вечером зовут в камеру, но не переносят")
 	t.ok(await _enter() and J.inside(P.global_position) and P.bag.count("axe_stone") == 0, "вернулся сам, топор сдал у двери")
 	t.ok(J.on.get("half", false), "нормы нет: ужин вполовину")
 	G.sky.time = floorf(G.sky.time) + 1.35

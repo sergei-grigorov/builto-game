@@ -914,6 +914,17 @@ class Kit_:
 			for i in ribs:
 				var x := ((i + 0.5) / ribs - 0.5) * half * 2.0
 				bar(b * Vector3(x, rise - 0.08, set_), b * Vector3(x, -0.06, set_ + wide * 0.5), 0.17, {"nail": true})
+			# Ряды прямые, а край ската косой: у каждого ряда по углу остаётся треугольник неба. Вдоль ребра под ряды ложится своя полоса.
+			var up := Vector3(0, cos(ang), sin(ang))
+			for e: float in [-1.0, 1.0]:
+				var top := Vector3(e * half, rise, set_)
+				var low := Vector3(e * (half + wide * 0.5 * full), rise * (1.0 - full), set_ + wide * 0.5 * full)
+				var u := (low - top).normalized()
+				var into := u.cross(up) * e
+				var gap := Vector2(wide * 0.25 * full / n, len_ * 0.5 * full / n)
+				var fat := gap.x * gap.y / gap.length() + 0.10
+				var l := top.distance_to(low) - fat * gap.x / gap.y
+				out.append([cover, b * Transform3D(Basis(u, up, u.cross(up)), top + u * l * 0.5 + into * fat * 0.5 + up * 0.005), Vector3(l, 0.07, fat), {"nail": true}])
 			# Ребро: гребень черепицы или жердь по стыку скатов, под ним стропило.
 			bar(b * Vector3(half, rise + 0.10, set_), b * Vector3(half + wide * 0.5 * full, rise * (1.0 - full) + 0.10, set_ + wide * 0.5 * full), 0.17, edge)
 			bar(b * Vector3(half, rise - 0.10, set_), b * Vector3(half + wide * 0.5, -0.08, set_ + wide * 0.5), 0.18, {"nail": true})
