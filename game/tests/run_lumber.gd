@@ -58,7 +58,7 @@ func run(t: Node, seed_v: int) -> void:
 			break
 	for q: Variant in men:
 		if is_instance_valid(q):
-			print("    ", q.state, " шагов ", q._steps.size(), " ", q._steps[0].get("do", "") if not q._steps.is_empty() else "", " до огня %.1f" % q.global_position.distance_to(at), " час %.1f" % G.sky.hour(), " late %.1f" % (float(q.brain._late) if q.brain != null and "_late" in q.brain else -1.0), " лежанок ", (F.exodus._seen.get(c.stop, {}).get("ids", []) as Array).filter(func(k: int) -> bool: return G.build.parts.has(k) and G.build.parts[k].item == "bedroll").size(), " ", c.stage)
+			print("    ", q.state, " шагов ", q._steps.size(), " ", q._steps[0].get("do", "") if not q._steps.is_empty() else "", " до огня %.1f" % q.global_position.distance_to(at), " час %.1f" % G.sky.hour(), " late %.1f" % q.brain._late, " лежанок ", (q.brain.host_stops().get("ids", []) as Array).filter(func(k: int) -> bool: return G.build.parts.has(k) and G.build.parts[k].item == "bedroll").size(), " ", c.stage)
 	print("    ночью: ", men.map(func(q: Variant) -> String: return (q as Person).state if is_instance_valid(q) else "-"))
 	t.ok(men.any(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).state == "sleep"), "ночуют в лагере")
 	G.sky.time = floorf(G.sky.time) + 1.4

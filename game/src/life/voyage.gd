@@ -382,14 +382,11 @@ func sail_to(c: Squad, to: Vector3, name: String, id := "") -> void:
 	if not is_instance_valid(c.vessel):
 		return
 	var from := c.vessel.global_position
-	# Рулевой у мели отворачивает раньше, чем коснётся дна: и дорогу ищут с тем же запасом, а нет такой - впритык.
 	var need := c.vessel.draft() + 0.2
 	var job := {"way": null, "crew": c, "to": id, "name": name}
 	_path = job
 	stopped = null
-	G.ask(job, "way", func() -> Array:
-		var way := Harbor.fairway(from, to, need + 0.4)
-		return way if not way.is_empty() else Harbor.fairway(from, to, need))
+	G.ask(job, "way", func() -> Array: return Harbor.fairway(from, to, need))
 
 
 var stopped: Squad = null  # кому старший отменил этот путь своим приказом
