@@ -1173,7 +1173,8 @@ func _meet(t: Dictionary, s: Vehicle, v: Dictionary, dt: float) -> bool:
 			_aboard(t, false)
 		return true
 	# Волна или бортик плота на миг прячут воду: уходят, только если человек и правда выбрался.
-	t.dry = 0.0 if _adrift() else float(t.get("dry", 0.0)) + dt
+	# Лезет по трапу - уже не в воде, но и не на суше: его ждут.
+	t.dry = 0.0 if _adrift() or G.player.climbing and d < s._len * 0.5 + 6.0 else float(t.get("dry", 0.0)) + dt
 	if float(t.hail) <= 0.0 or d > 110.0 or float(t.dry) > 4.0:
 		t.hail = 0.0
 		t.look = 400.0
@@ -1190,6 +1191,7 @@ func _meet(t: Dictionary, s: Vehicle, v: Dictionary, dt: float) -> bool:
 		s.linear_velocity = s.linear_velocity.move_toward(Vector3(0, s.linear_velocity.y, 0), dt * 2.0)
 		if not t.told:
 			t.told = true
+			t.off = G.arr(s.global_position)  # свернули с фарватера за человеком и промерили: отходя отсюда, на мель не садятся
 			t.hail = maxf(float(t.hail), 60.0)  # до трапа ещё надо доплыть
 			G.say(Lang.t("Эй, на воде! Поднимайся, довезём до берега"))
 	return true

@@ -110,13 +110,7 @@ func _depart(v: Dictionary, f: Dictionary) -> Dictionary:
 		v.cut_at = -99.0
 		v.bare = true
 		return {}
-	var who := Kin.pick(v, 99, true)
-	if not (v.queue as Array).is_empty():
-		# Дома стройка: один плотник остаётся класть, а не уходят все разом.
-		var keep := who.filter(func(i: int) -> bool: return Kin.of(v).any(func(r: Dictionary) -> bool: return int(r.i) == i and str(r.get("r", "")) in ["builder", "smith"]))
-		if not keep.is_empty() and who.size() > 1:
-			who.erase(keep[0])
-	who = who.slice(0, clampi(int(v.pop) / 4 + 1, 1 if int(v.pop) < 5 else 2, 3))
+	var who := Kin.pick(v, clampi(int(v.pop) / 4 + 1, 1 if int(v.pop) < 5 else 2, 3), true)
 	var n := who.size()
 	if n < 1:
 		return {}
