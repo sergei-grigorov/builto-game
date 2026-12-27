@@ -274,6 +274,7 @@ func _begin() -> void:
 		_warm = null
 	_again = false
 	p.active = true
+	Sight.warm()
 	p.hands.refresh()
 	board = null
 	var l := _load.get_parent()
@@ -427,51 +428,11 @@ func _pack_seen() -> Array:
 	return out
 
 
-## Суда, что ложатся в запись деталями, по порядку. Номер в этом списке и есть номер судна в записи. Торговые бродяги здесь
-## не значатся: их пишет Dockside строкой рейса, и каждое судно должно попасть ровно в одно из двух мест.
-func hulls() -> Array[Vehicle]:
-	var out: Array[Vehicle] = []
-	for c: Node in vehicles.get_children():
-		if c is Vehicle and not (c as Vehicle).lost and not (c as Vehicle).parts.is_empty() and not G.folk.dockside.by_plan(c):
-			out.append(c)
-	return out
-
-
-## На каком судне стояло то, что лежит в точке p: i - номер из записи, at - место в осях судна. Раньше номер считали вместе с
-## торговыми судами, которых в записи нет, и он указывал на чужое судно: такое узнаём по месту.
-func host_of(i: int, at: Vector3, p: Vector3, but: Vehicle = null) -> Vehicle:
-	var best: Vehicle = null
-	var near := 3.0
-	for n: Node in vehicles.get_children():
-		if not n is Vehicle or n == but or (n as Vehicle).lost:
-			continue
-		var d := ((n as Vehicle).global_transform * at).distance_to(p)
-		if d < 3.0 and n.get_index() == i:
-			return n
-		if d < near:
-			near = d
-			best = n
-	return best
-
-
-## Лодки, что стояли на палубах, снова на своих местах.
-func _settle(rows: Array) -> void:
-	for i in rows.size():
-		var on: Array = rows[i].get("on", [])
-		if on.is_empty() or i >= vehicles.get_child_count():
-			continue
-		var v := vehicles.get_child(i) as Vehicle
-		if v == null or v.stowed != null:
-			continue
-		var at := G.arr_xf(on[1])
-		var host := host_of(int(on[0]), at.origin, v.global_position, v)
-		if host:
-			v.stow(host, true)
-			v._berth = at
-
-
 func save() -> Dictionary:
-	var v := hulls().map(func(c: Vehicle) -> Dictionary: return c.save())
+	var v := []
+	for c: Node in vehicles.get_children():
+		if c is Vehicle and not (c.has_meta("plan") and c.has_meta("tramp")) and not (c as Vehicle).lost and not (c as Vehicle).parts.is_empty():
+			v.append((c as Vehicle).save())
 	var s := []
 	for q in sacks:
 		if is_instance_valid(q):
@@ -507,11 +468,15 @@ func _restore() -> void:
 	for q: Dictionary in d.game.vehicles:
 		Vehicle.restore(q)
 		await _breathe()
-	_settle(d.game.vehicles)
+	for i in (d.game.vehicles as Array).size():
+		var on: Array = d.game.vehicles[i].get("on", [])
+		if not on.is_empty() and int(on[0]) < vehicles.get_child_count():
+			var v := vehicles.get_child(i) as Vehicle
+			v.stow(vehicles.get_child(int(on[0])))
+			v._berth = G.arr_xf(on[1])
 	await _breathe()
 	Dinghy.renew()
 	G.folk.harbor.reunite()
-	_settle(d.game.vehicles)  # и те, что стояли на торговых судах: эти в мире только теперь
 	await _breathe()
 	G.fires.reseat()
 	for q: Array in d.game.sacks:

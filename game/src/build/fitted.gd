@@ -249,7 +249,7 @@ static func _mold(item: String, data: Dictionary, poly: PackedVector2Array, door
 		_planks(pane, poly, off, t)
 	var frame := _stepped(st)
 	if plain:
-		G.note(frame, "husk", [[0.0, _blocks(frame.get_faces())]])
+		frame.set_meta("husk", [[0.0, _blocks(frame.get_faces())]])
 	return [frame, _stepped(pane)]
 
 

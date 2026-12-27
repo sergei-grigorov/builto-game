@@ -374,17 +374,7 @@ func _climb_up(t: Node, v: Dictionary, w: Dictionary) -> void:
 	tr.told = false
 	await t.till(func() -> bool: return tr.told, 40.0)
 	t.ok(tr.told, "подошли и окликнули")
-	# Ждём по часам игры: на медленной машине полминуты настоящих - это считаные секунды у матросов.
-	var calm := 0.0
-	var fast := 0.0
-	for i in 90:
-		await t.sec(0.5)
-		if ship.side_ladder:
-			calm = maxf(calm, ship.side_ladder._calm)
-			if not ship.side_ladder.pieces.is_empty():
-				break
-		fast = maxf(fast, G.flat(ship.linear_velocity).length())
-	print("    спокойно стояло до %.1f с, ход до %.2f м/с, дело у трапа «%s»" % [calm, fast, ship.side_ladder._job if ship.side_ladder else "-"])
+	await t.till(func() -> bool: return ship.side_ladder != null and not ship.side_ladder.pieces.is_empty(), 30.0)
 	var got: Array = ship.side_ladder.pieces if ship.side_ladder else []
 	await t.sec(2.0)
 	t.ok(not got.is_empty(), "легли в дрейф и спустили трапов: %d, скорость %.2f" % [got.size(), ship.linear_velocity.length()])
@@ -398,16 +388,9 @@ func _climb_up(t: Node, v: Dictionary, w: Dictionary) -> void:
 			p = q
 	# Судно подходит носом: трап у середины, к нему огибают скулу.
 	var by := ship.global_transform * (p.xf.origin + Vector3(5.0 * float(p.data.side), 0, 0))
-	# Трап бывает один и с другого борта: сквозь корпус не проплыть, огибают нос.
-	var round_ := signf(ship.to_local(P.global_position).x) != signf(float(p.data.side))
 	for i in 500:
 		var d := ship.global_transform * p.xf.origin - P.global_position
-		if round_:
-			var o := ship.to_local(P.global_position)
-			var bow := Vector3(signf(o.x) * (ship._wide * 0.5 + 3.0), 0, -ship._len * 0.5 - 3.0) if o.z > -ship._len * 0.5 - 2.0 else Vector3(float(p.data.side) * (ship._wide * 0.5 + 3.0), 0, -ship._len * 0.5 - 3.0)
-			d = ship.global_transform * bow - P.global_position
-			round_ = signf(o.x) != signf(float(p.data.side)) or absf(o.x) < ship._wide * 0.5 + 1.0
-		elif by != Vector3.INF:
+		if by != Vector3.INF:
 			d = by - P.global_position
 			if G.flat(d).length() < 1.5:
 				by = Vector3.INF
@@ -416,15 +399,13 @@ func _climb_up(t: Node, v: Dictionary, w: Dictionary) -> void:
 			d = ship.global_position - P.global_position  # с привального бруса и планширя - внутрь, а не стоять на краю
 		if P.deck != ship or not P.climbing:
 			P.yaw = atan2(-d.x, -d.z)
-		P.pitch = 0.2 if on.y > -1.8 else 1.2  # затянуло под днище - сперва наверх
+		P.pitch = 0.2
 		P.stick = Vector2(0, -1)
 		await t.sec(0.1)
 		if P.deck == ship and P.is_on_floor() and not P.climbing and absf(on.x) < ship._wide * 0.5 - 0.5 and on.y > Mate.on_deck(ship, Vector3(0, 0, on.z)).y - 0.6:
 			break
 	P.stick = Vector2.ZERO
 	t.ok(P.deck == ship and P.is_on_floor(), "доплыл и влез по трапу сам, ждать ещё %.0f с" % float(tr.hail))
-	if P.deck != ship:
-		print("    застрял: в осях судна ", ship.to_local(P.global_position).snappedf(0.1), " трап ", p.xf.origin.snappedf(0.1), " борт ", p.data.side, " лезет ", P.climbing, " в воде ", P.in_water, " трапов ", ship.side_ladder.pieces.size() if ship.side_ladder else -1)
 	t.ok(tr.told and float(tr.hail) > 0.0, "судно ждёт, что скажет человек")
 	# Судно дрейфует и качается, поэтому место человека смотрим в осях судна.
 	var was := ship.to_local(P.global_position)

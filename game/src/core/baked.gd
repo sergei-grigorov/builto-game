@@ -100,7 +100,7 @@ static func key() -> String:
 ## Сетки внутри словарей и списков - их поверхностями, как они лежат у движка.
 static func pack(v: Variant) -> Variant:
 	if v is ArrayMesh:
-		return {"~mesh": v.get("_surfaces"), "tone": G.noted(v, "tone")}
+		return {"~mesh": v.get("_surfaces"), "tone": v.get_meta("tone") if v.has_meta("tone") else null}
 	if v is Array:
 		return (v as Array).map(pack)
 	if v is Dictionary:
@@ -116,7 +116,7 @@ static func unpack(v: Variant) -> Variant:
 		var m := ArrayMesh.new()
 		m.set("_surfaces", v["~mesh"])
 		if v.tone != null:
-			G.note(m, "tone", v.tone)
+			m.set_meta("tone", v.tone)
 		return m
 	if v is Array:
 		for i in v.size():
