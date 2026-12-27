@@ -441,10 +441,6 @@ func _fight(q: Person, a: Dictionary, c: Creature, dt: float) -> Array:
 		q.state = "walk"
 		return [go, 4.9 if d > 4.0 else 3.2]
 	_face(q, v, dt)
-	if a.w.spot and d > c.length() * 0.5 + float(c.d.rad) + 1.4:
-		q.state = "idle"
-		q._wave = 0.3  # гонит издали: трясёт поднятым над головой, а не рубит воздух
-		return [Vector3.ZERO, 0.0]
 	q.state = "work"
 	a.task = "stab" if str(a.tool).begins_with("spear") or a.tool == "torch" else "hew"
 	if a.t < 0.0:

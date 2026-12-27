@@ -548,14 +548,11 @@ func _physics_process(dt: float) -> void:
 	if _talk <= 0.0:
 		_stand = Vector3.INF
 	_wave = maxf(0.0, _wave - dt)
-	if _meet > 0.0:
-		_meet -= dt  # здороваются раз: пока игрок рядом, второй раз не машут
+	_meet -= dt
 	var dir := Vector3.ZERO
 	var sp := 0.0
 	var p := G.player
 	var d := global_position.distance_to(p.global_position)
-	if d < 14.0 and _meet > 5.0:
-		_meet = maxf(_meet, 25.0)
 	if d < 1.2 and state != "sleep":
 		_off_eyes(dt)
 	if not _held or not _way.is_empty():
@@ -659,9 +656,7 @@ func _physics_process(dt: float) -> void:
 			sp = 1.45 if not kid else 3.2
 		elif state == "walk":
 			_arrive()
-		if d < 6.0 and _meet <= 0.0 and int(village.rep) > -20 and state in ["idle", "walk"] and not Chase.open(self, p.global_position):
-			_meet = 2.0  # за стеной его не видно: махать некому
-		if d < 6.0 and _meet <= 0.0 and int(village.rep) > -20 and state in ["idle", "walk"]:
+		if d < 6.0 and _meet < 0.0 and int(village.rep) > -20 and state != "sleep":
 			_meet = 60.0
 			if not G.folk.grudge.scowl(self):
 				_wave = 1.6

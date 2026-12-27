@@ -950,7 +950,6 @@ class Rite extends Node3D:
 		var c := _nodes[3]
 		if _t < 0.05:
 			_from = c.global_transform
-		if not c.is_in_group("bench"):
 			c.add_to_group("bench")  # его и вколачивают, см. Toil.vain
 		c.global_transform = _from.interpolate_with(Graves.post(v, e, _spot, slot), smoothstep(0.2, 1.6, _t))
 		if _t > 4.0:

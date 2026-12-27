@@ -48,12 +48,6 @@ func tick(eye: Vector3) -> void:
 	list = out
 
 
-## Пня или валуна больше нет: земля вокруг него сразу лепится ровной. Список новый - прежний ещё читают рабочие потоки.
-func forget(p: Vector3) -> void:
-	list = list.filter(func(q: Array) -> bool: return q[1][8] <= 0.0 or absf(q[1][0] - p.x) > 0.02 or absf(q[1][1] - p.z) > 0.02)
-	_grown.erase(Flora.cell(p))
-
-
 static func _pieces(ids: Array) -> Array:
 	var out := []
 	for id: int in ids:
@@ -81,8 +75,6 @@ static func _plants(items: Array, k: Vector2i) -> Array:
 	for id: String in G.flora._stump_cells.get(k, []):
 		all.append(G.flora.stumps[id].it)
 	for it: Dictionary in all:
-		if G.flora.gone.has(it.id) and not G.flora.stumps.has(it.id):
-			continue  # уже убрали, а клетку перерисуют вместе с ямой
 		var d: Dictionary = FloraDefs.LIST[it.k]
 		var r := 0.0
 		if d.t == "tree":

@@ -339,7 +339,6 @@ static func _dig(p: Vector3, r: float, got: Dictionary, want := 0) -> void:
 	G.terrain.refresh(d)
 	G.build.ground_changed(p, r + 1.0)
 	G.flora.ground_changed(p, r)
-	G.loose.undercut(p, r + 0.6)
 	var rem: PackedFloat32Array = d.removed
 	for m in rem.size():
 		if rem[m] <= 0.0:

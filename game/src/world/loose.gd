@@ -80,89 +80,6 @@ func stir(at: Vector3, r: float) -> void:
 			q.wake()
 
 
-var _under: Array = []  # [место, радиус, сколько ещё ждать]: здесь ушла опора
-
-
-## Под этим местом опоры больше нет: пень выкорчевали, землю выкопали, дерево спилили. Кто на ней лежал, проснётся, когда новая земля
-## встанет: раньше он провалился бы сквозь старую или так и остался висеть.
-func undercut(p: Vector3, r: float) -> void:
-	_under.append([p, r, 6])
-
-
-func _undercut() -> void:
-	for i in range(_under.size() - 1, -1, -1):
-		var u: Array = _under[i]
-		u[2] = int(u[2]) - 1
-		if G.terrain.digging(Flora.cell(u[0])) and int(u[2]) > 0:
-			continue
-		_under.remove_at(i)
-		for c: Node in get_children():
-			var b := c as LooseItem
-			if b and b.freeze and not b.is_queued_for_deletion() and absf(b.global_position.y - (u[0] as Vector3).y) < 6.0:
-				var h := b.along() * 0.5
-				if G.flat(Geometry3D.get_closest_point_to_segment(u[0], b.global_position - h, b.global_position + h) - (u[0] as Vector3)).length() < float(u[1]):
-					b.wake()
-
-
-var _turn := 0
-
-
-## Раз в полсекунды - одна лежащая вещь: держит ли её ещё что-нибудь. Опору могли убрать вдали или без нас: в записи, пока игрока не было,
-## отъехавшей телегой, отошедшим человеком.
-func _tend(here: Array[LooseItem]) -> void:
-	for i in mini(here.size(), 24):
-		_turn += 1
-		var b := here[_turn % here.size()]
-		if b.freeze and not b.sure() and b.settled_ground():
-			b.tend()
-			return
-
-
-## Куда положить длинную вещь, чтобы она не вошла в постройку: чуть выше, повёрнута вокруг base или сдвинута. Свободна и так - туда же.
-static func clear_of(st: Dictionary, xf: Transform3D, base: Vector3) -> Transform3D:
-	var size := G.loose.size_of(st)
-	var tries := [xf]
-	for up: float in [0.35, 0.7]:
-		var y := xf.basis.x.normalized() * size.x * 0.5
-		var a := xf.origin - y
-		var b := xf.origin + y + Vector3(0, up * 2.0, 0)
-		var x := (b - a).normalized()
-		var z := x.cross(Vector3.UP).normalized()
-		tries.append(Transform3D(Basis(x, z.cross(x), z), (a + b) * 0.5))
-	for turn: float in [0.15, -0.15, 0.3, -0.3, 0.5, -0.5, 0.8, -0.8, 1.2, -1.2, 1.8, -1.8]:
-		var q := Transform3D(Basis(Vector3.UP, turn) * xf.basis, base + (xf.origin - base).rotated(Vector3.UP, turn))
-		var h := q.basis.x.normalized() * size.x * 0.5
-		var a := q.origin - h
-		var b := q.origin + h
-		a.y = maxf(a.y, G.world.surface(a.x, a.z, a.y + 2.0) + size.y * 0.5 + 0.05)
-		b.y = maxf(b.y, G.world.surface(b.x, b.z, b.y + 2.0) + size.y * 0.5 + 0.05)
-		var x := (b - a).normalized()
-		var z := x.cross(Vector3.UP).normalized()
-		tries.append(Transform3D(Basis(x, z.cross(x), z), (a + b) * 0.5))
-	for far: float in [0.6, 1.2, 2.0, 3.0]:
-		for k in 8:
-			tries.append(xf.translated(Vector3(cos(k * TAU / 8.0), 0.15, sin(k * TAU / 8.0)) * far))
-	for q: Transform3D in tries:
-		if depth_in(size, q) < 0.03:
-			return q
-	return xf
-
-
-## Насколько глубоко лежачий кругляк или брус вошёл в постройку, м.
-static func depth_in(size: Vector3, xf: Transform3D) -> float:
-	var b := BoxShape3D.new()
-	b.size = Vector3(size.x * 0.98, size.y * 0.72, size.z * 0.72)  # чуть меньше самого бревна: касаться можно
-	var u := PhysicsShapeQueryParameters3D.new()
-	u.shape = b
-	u.transform = xf.orthonormalized()
-	u.collision_mask = G.LAYER_BUILD
-	var pts := G.loose.get_world_3d().direct_space_state.collide_shape(u, 16)
-	var most := 0.0
-	for i in range(0, pts.size(), 2):
-		most = maxf(most, pts[i].distance_to(pts[i + 1]) + 0.03)
-	return most
-
-
 func drop(st: Dictionary, p: Vector3, vel := Vector3.ZERO) -> LooseItem:
 	if vel == Vector3.ZERO:
 		vel = Vector3(G.rng.randf_range(-0.8, 0.8), 1.2, G.rng.randf_range(-0.8, 0.8))
@@ -195,9 +112,6 @@ func _process(dt: float) -> void:
 				if want != b._mi.layers & (Shade.LAYER | Shade.LIVE):
 					Shade.cast(b._mi, cast, false, live)
 	litter.gather(here)
-	if not _under.is_empty():
-		_undercut()
-	_tend(here)
 	var n := 0
 	for i in range(_far.size() - 1, -1, -1):
 		if get_child_count() > LIMIT - 12:
