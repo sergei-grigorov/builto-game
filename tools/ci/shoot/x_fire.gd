@@ -11,13 +11,6 @@ func eye(at: Vector3, to: Vector3) -> void:
 	var d := to - at
 	P.yaw = atan2(-d.x, -d.z)
 	P.pitch = asin(clampf(d.normalized().y, -1.0, 1.0))
-## Ничего не загораживает: ни дом, ни дерево, ни сноп под навесом.
-func clear(to: Vector3, p: Vector3) -> bool:
-	var w := (p - to).cross(Vector3.UP).normalized() * 0.5
-	for e: Vector3 in [Vector3.ZERO, w, -w]:
-		if not G.ray(to.lerp(p, 0.12) + Vector3(0, 0.2, 0), p + e, G.LAYER_TERRAIN | G.LAYER_BUILD | G.LAYER_TREE | G.LAYER_VEHICLE).is_empty():
-			return false
-	return true
 ## Встать в far метрах от места, откуда его видно: сперва со стороны side.
 func look(to: Vector3, side: Vector3, far: float, up: float) -> void:
 	var s := (side * Vector3(1, 0, 1)).normalized()
@@ -26,8 +19,7 @@ func look(to: Vector3, side: Vector3, far: float, up: float) -> void:
 	for a: float in [0.0, 0.5, -0.5, PI, PI - 0.5, PI + 0.5, 1.1, -1.1, 1.6, -1.6]:
 		var p := to + s.rotated(Vector3.UP, a) * far
 		p.y = maxf(G.world.top(p.x, p.z) + 1.5, to.y + up)
-		var shut := G.folk.people.any(func(q: Variant) -> bool: return is_instance_valid(q) and (q.global_position + Vector3(0, 1.2, 0)).distance_to(p) < 2.4)
-		if not shut and clear(to, p):
+		if G.ray(to + Vector3(0, 0.3, 0), p, G.LAYER_TERRAIN | G.LAYER_BUILD | G.LAYER_TREE).is_empty():
 			eye(p, to)
 			return
 	eye(to + s * far + Vector3(0, up + 2.0, 0), to)
@@ -67,55 +59,38 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 	G.fires.ignite_part(l.edge)
 	R._burn(l.a, 2)
 	await till(t, func() -> bool: return o.seen and o.fires.size() > 3, 30.0, "крика")
-	look((l.edge as Build.Piece).xf.origin + side * 1.0 + Vector3(0, 1.0, 0), side, 9.0, 1.5)
-	await t.sec(0.4)
 	await snap(t, "crik")
-	# Что случится раньше, то и снимает.
+	# Цепочка с четырёх метров, сбоку: передают ведро.
+	if await till(t, func() -> bool: return o.passed > 1 and o.spots.size() > 1 and hand(func(h: Brigade.Hand, _q: Person) -> bool: return h.hands == "full") != null, 60.0, "цепочки"):
+		for k in 2:
+			var q := hand(func(h: Brigade.Hand, _q: Person) -> bool: return h.hands == "full" and h.i < o.men.size() - 1)
+			if q == null:
+				q = o.men[o.men.size() / 2]
+			look(q.global_position + Vector3(0, 1.0, 0), (o.spots[-1] - o.spots[0]).cross(Vector3.UP) if o.spots.size() > 1 else Vector3.RIGHT, 4.0, 0.7)
+			await t.sec(0.6)
+			await snap(t, "chain")
+	if await till(t, func() -> bool: return not o.spots.is_empty() and not o.water.is_empty() and hand(func(h: Brigade.Hand, q: Person) -> bool: return h.hands == "empty" and h.task == "lift" and G.flat(q.global_position - o.spots[0]).length() < 1.5) != null, 25.0, "у колодца"):
+		look((o.water.at as Vector3) + Vector3(0, 0.4, 0), (o.spots[0] - (o.water.at as Vector3)).cross(Vector3.UP), 4.0, 0.9)
+		await t.sec(0.3)
+		await snap(t, "well")
+	if not o.over and await till(t, func() -> bool: return hand(func(h: Brigade.Hand, _q: Person) -> bool: return h.task == "quench") != null, 25.0, "вылили"):
+		var q := hand(func(h: Brigade.Hand, _q: Person) -> bool: return h.task == "quench")
+		look(q.global_position + Vector3(0, 1.2, 0), (o.front - q.global_position).cross(Vector3.UP), 4.0, 0.7)
+		await t.sec(0.35)
+		await snap(t, "pour")
 	var hook := func() -> Array: return G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).brain is Brigade.Hook and ((q as Person).brain as Brigade.Hook).task == "haul")
-	var want := ["roof", "pour", "well", "chain", "line"]
-	var u := Time.get_ticks_msec()
-	while not want.is_empty() and not o.over and Time.get_ticks_msec() - u < 150000:
-		await t.get_tree().physics_frame
-		if o.spots.size() < 2 or o.water.is_empty():
-			continue
-		var across := (o.spots[-1] - o.spots[0]).cross(Vector3.UP)
-		for k: String in want:
-			var q: Person = null
-			match k:
-				"roof":
-					q = hook.call()[0] if not hook.call().is_empty() else null
-					if q:
-						look((q.global_position + (l.roof as Vector3)) * 0.5 + Vector3(0, 1.6, 0), side, 6.0, 0.6)
-				"pour":
-					q = hand(func(h: Brigade.Hand, _q: Person) -> bool: return h.task == "quench")
-					if q:
-						look(q.global_position + Vector3(0, 1.2, 0), (o.front - q.global_position).cross(Vector3.UP), 4.0, 0.7)
-				"well":
-					q = hand(func(h: Brigade.Hand, m: Person) -> bool: return h.hands == "empty" and h.task == "lift" and G.flat(m.global_position - o.spots[0]).length() < 1.5)
-					if q:
-						look((o.water.at as Vector3) + Vector3(0, 0.4, 0), (o.spots[0] - (o.water.at as Vector3)).cross(Vector3.UP), 4.0, 0.9)
-				"chain":
-					q = hand(func(h: Brigade.Hand, _q: Person) -> bool: return h.hands == "full" and h.i > 0 and h.i < o.men.size() - 1)
-					if q:
-						look(q.global_position + Vector3(0, 1.0, 0), across, 4.0, 0.7)
-				"line":
-					q = o.men[o.men.size() / 2] if o.passed > 12 and o.men.size() > 4 and is_instance_valid(o.men[o.men.size() / 2]) else null
-					if q:
-						look((o.spots[0] + o.spots[-1]) * 0.5 + Vector3(0, 1.0, 0), across, 10.0, 2.2)
-			if q:
-				want.erase(k)
-				await t.sec(0.3)
-				await snap(t, k)
-				break
-	for k: String in want:
-		print("НЕ ДОЖДАЛСЯ ", k)
-	look((x + (o.water.at if not o.water.is_empty() else x)) * 0.5 + Vector3(0, 1.5, 0), side, 18.0, 9.0)
+	if not o.over and await till(t, func() -> bool: return not hook.call().is_empty(), 40.0, "багров"):
+		var q: Person = hook.call()[0]
+		look((q.global_position + (l.roof as Vector3)) * 0.5 + Vector3(0, 1.8, 0), side, 6.0, 0.6)
+		await t.sec(0.8)
+		await snap(t, "roof")
+	eye(x + side * 18.0 + Vector3(0, 9.0, 0), (x + (o.water.at if not o.water.is_empty() else x)) * 0.5 + Vector3(0, 0.5, 0))
 	await t.sec(0.5)
 	await snap(t, "all")
 	await till(t, func() -> bool: return o.over, 150.0, "конца")
-	look(x + Vector3(0, 3.0, 0), side, 14.0, 3.0)
+	eye(x + side * 14.0 + Vector3(0, 5.0, 0), x + Vector3(0, 1.5, 0))
 	await t.sec(2.0)
 	await snap(t, "end")
-	print("ДЕТАЛЕЙ у соседа ", Brigade.parts(R.v, l.b).size(), ", у горевшего ", Brigade.parts(R.v, l.a).size(), ", в колодце ", Brigade.left(R.v, o.water.well) if o.water.has("well") else -1)
+	print("СОСЕД ЦЕЛ ", G.folk.stands(R.v, l.b), ", дом ", G.folk.stands(R.v, l.a), ", в колодце ", Brigade.left(R.v, o.water.well) if o.water.has("well") else -1)
 	P.set_physics_process(true)
 	print("ГОТОВО x_fire")
