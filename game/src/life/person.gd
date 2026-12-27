@@ -1199,7 +1199,7 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 			var no := _asked
 			var from := global_position
 			var id := get_instance_id()
-			Mill.add(func() -> void: Person._routed.call_deferred(id, no, Route.around(from, to, all)), Mill.QUICK)
+			Person._routed(id, no, Route.around(from, to, all))
 	elif _path.size() == 1 and brain != null:
 		_path[0] = to  # путь свободен, а цель идёт: смотрит на неё саму
 	while _path.size() > 1 and G.flat(_path[0] - global_position).length() < 0.55:
