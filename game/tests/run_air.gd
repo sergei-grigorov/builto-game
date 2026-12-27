@@ -6,7 +6,6 @@ const HARD: Array[String] = ["chop", "cut", "dig", "ore", "saw", "build", "forge
 
 var bad := {}  # чем и кто -> [раз, где впервые]
 var good := {}
-var held := {}  # где движение пришлось удержать
 var _at := {}  # житель -> сколько подряд бил пустоту
 
 
@@ -19,15 +18,12 @@ func run(t: Node, seed_v: int) -> void:
 	for c: String in only:
 		bad.clear()
 		good.clear()
-		held.clear()
 		_at.clear()
 		await call("_" + c, t)
 		var n := 0
 		for k: String in good:
 			n += int(good[k])
 		print("    ударов во что-то: ", good)
-		if not held.is_empty():
-			print("    удержано: ", held)
 		for k: String in bad:
 			print("    в воздух: ", k, " ", bad[k])
 		t.ok(n > 10, "%s: работа шла, замеров %d" % [c, n])
@@ -88,27 +84,11 @@ func _thing(q: Person, what: String) -> String:
 	return ""
 
 
-## Откуда взялось движение, если поручения нет.
-func _whose(q: Person) -> String:
-	if not q._steps.is_empty():
-		return ""
-	var b := q.brain as Mate
-	return "без поручения (воля %s, дорожка %s, хоронит %s, тревога %s, говорит %.1f), " % [q.brain.task if q.brain else "-", b != null and b.trip != null, (b.mourn.part + " " + str(b.mourn.rite.stage) if is_instance_valid(b.mourn.rite) else "да") if b != null and b.mourn != null else "нет", q.alarm.get("task", "-"), q._talk]
-
-
 func _look() -> void:
 	for q in G.folk.people:
 		if not is_instance_valid(q) or not q.is_inside_tree() or q.state != "work" or not G.terrain.loaded(q.global_position):
 			continue
 		var what := q.toil()
-		if what == "wait":
-			# Рука удержана: бить было не по чему. Держат часто - значит, причина жива, и её видно здесь.
-			var raw: String = q.brain.task if q.brain and q._steps.is_empty() else str(q._steps[0].do) if not q._steps.is_empty() else ""
-			if raw != "wait":
-				var k_ := "%s %s" % [raw if raw != "" else "ремесло", q.role if q.brain == null else str((q.brain.get_script() as GDScript).get_global_name())]
-				held[k_] = held.get(k_, [0, _whose(q)])
-				held[k_][0] += 1
-			continue
 		if what == "" and q.role in ["farmer", "smith", "builder", "hunter", "child"]:
 			what = {"farmer": "hoe", "smith": "forge"}.get(q.role, "strike")
 		if not what in HARD and what != "hoe" or q._steps.size() > 0 and (not q._on or q._left <= 0.0):
@@ -122,7 +102,7 @@ func _look() -> void:
 				var k := "%s, %s" % [what, who]
 				if not bad.has(k):
 					var s: Dictionary = q._steps[0] if not q._steps.is_empty() else {}
-					bad[k] = [0, _whose(q) + "у игры: %s, козлы %s, t %s, до цели %.1f, цель %s" % [Toil.something(q, s.get("face", q.global_position), what == "saw"), Toil._own(q) != null, s.get("t", "-"), G.flat((s.get("face", q.global_position) as Vector3) - q.global_position).length(), G.flat((s.get("face", q.global_position) as Vector3) - (q.village.fire as Vector3)).snapped(Vector2.ONE)]]
+					bad[k] = [0, "у игры: %s, козлы %s, t %s, до цели %.1f, цель %s" % [Toil.something(q, s.get("face", q.global_position), what == "saw"), Toil._own(q) != null, s.get("t", "-"), G.flat((s.get("face", q.global_position) as Vector3) - q.global_position).length(), G.flat((s.get("face", q.global_position) as Vector3) - (q.village.fire as Vector3)).snapped(Vector2.ONE)]]
 				bad[k][0] += 1
 		else:
 			_at[i] = 0

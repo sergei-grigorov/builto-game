@@ -81,29 +81,6 @@ static func something(q: Person, face: Vector3, tall := false, wood := true) -> 
 	return false
 
 
-## Бьёт ли он впустую. С поручением предмет сторожат begin и beat, а тут всё остальное: заговорил и отвернулся от работы, дело сняли, а
-## рука ещё машет, своё ремесло или чужая воля велят стучать, а стучать не по чему.
-static func vain(q: Person, what: String) -> bool:
-	if what == "dig" or what != "" and not what in HARD:
-		return false
-	if what == "" and q.brain == null and not q.role in ["builder", "smith", "hunter"]:
-		return q._talk > 0.0 and q.role == "farmer"  # мотыгой бьют по земле, удят и ткут без замаха
-	if q._talk > 0.0:
-		return true
-	if not q._steps.is_empty():
-		return not q._on or what == ""
-	if what == "" and q.brain != null:
-		return true
-	if q.brain is Mate and (q.brain as Mate).trip != null:
-		return false  # на лесах и в доме место работы указано в самой дорожке
-	var now := Time.get_ticks_msec()
-	if now > q._blank_t:
-		q._blank_t = now + 500
-		var f := Vector3(-sin(q._yaw), 0, -cos(q._yaw))
-		q._blank = not something(q, q.global_position + f, false, what != "build") and not G.tree.get_nodes_in_group("bench").any(func(n: Node) -> bool: return (n as Node3D).global_position.distance_to(q.global_position) < 1.7)
-	return q._blank
-
-
 ## Дерево, пень или камень у этой точки: вдали от игрока у них нет тел, а ещё дальше их и не рисуют, но они есть.
 static func _alive(p: Vector3, me: Vector3) -> bool:
 	for dx in range(-1, 2):

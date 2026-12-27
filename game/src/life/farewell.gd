@@ -950,15 +950,12 @@ class Rite extends Node3D:
 		var c := _nodes[3]
 		if _t < 0.05:
 			_from = c.global_transform
-			c.add_to_group("bench")  # его и вколачивают, см. Toil.vain
 		c.global_transform = _from.interpolate_with(Graves.post(v, e, _spot, slot), smoothstep(0.2, 1.6, _t))
 		if _t > 4.0:
 			_finish()
 
 	## Могила готова: дальше она на общей сетке кладбища.
 	func _finish() -> void:
-		if _nodes.size() > 3 and _nodes[3].is_in_group("bench"):
-			_nodes[3].remove_from_group("bench")
 		if crew or mine:
 			_spot.origin.y = G.world.top(_spot.origin.x, _spot.origin.z)
 			G.folk.graves.add_lone(e, _spot)
