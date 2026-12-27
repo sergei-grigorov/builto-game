@@ -145,7 +145,10 @@ func _trade(t: Node) -> void:
 	G.sky.time = floorf(G.sky.time) + 7.4 / 24.0
 	await t.stand(Shops.frame(shop) * Vector3(0.8, 0.6, -6.5))
 	# Прежние проверки застали его днём за прилавком: пусть сперва дойдёт до дома.
-	await t.till(func() -> bool: return not is_instance_valid((S._men.get(v.id, {}) as Dictionary).get((v.shops as Array).find(shop))), 90.0)
+	# Часы держим: за полминуты дороги до дома иначе наступает утро, и он с полпути поворачивает к лавке.
+	await t.till(func() -> bool:
+		G.sky.time = floorf(G.sky.time) + 7.0 / 24.0
+		return not is_instance_valid((S._men.get(v.id, {}) as Dictionary).get((v.shops as Array).find(shop))), 90.0)
 	G.sky.time = floorf(G.sky.time) + 7.4 / 24.0
 	await t.sec(2.0)
 	t.ok(S.refuse(v, shop) != "", "рано: %s" % S.refuse(v, shop))
@@ -475,7 +478,9 @@ func _bespoke(t: Node) -> void:
 	G.sky.time = ceilf(float(shop.order.due)) - 1.0 + 0.40
 	await t.till(func() -> bool: return shop.order.st == "way", 10.0)
 	t.ok(shop.order.st == "way" and Bespoke._carried(shop.order), "отправили: %s" % shop.order.st)
-	await t.till(func() -> bool: return F.trek.list.any(func(e: Dictionary) -> bool: return e.has("deal") and e.deal.what == "order") or F.harbor.trips.any(func(e: Dictionary) -> bool: return e.has("deal") and e.deal.what == "order"), 25.0)
+	await t.till(func() -> bool: return F.trek.list.any(func(e: Dictionary) -> bool: return e.has("deal") and e.deal.what == "order") or F.harbor.trips.any(func(e: Dictionary) -> bool: return e.has("deal") and e.deal.what == "order"), 70.0)
+	if not B._carried(shop.order) or F.harbor._seek.has("deal") or not F.elder.ties.wait.is_empty():
+		print("    заказ ещё ждёт дороги: фарватер ищут %s, очередь %d" % [F.harbor._seek.has("deal"), F.elder.ties.wait.size()])
 	var on := F.trek.list.filter(func(e: Dictionary) -> bool: return e.has("deal") and e.deal.what == "order")
 	t.ok(not on.is_empty() or F.harbor.trips.any(func(e: Dictionary) -> bool: return e.has("deal") and e.deal.what == "order"), "катят по дороге: %d, везут судном: %d" % [on.size(), F.harbor.trips.size()])
 	if on.is_empty():

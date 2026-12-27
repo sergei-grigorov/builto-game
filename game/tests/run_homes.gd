@@ -107,6 +107,7 @@ static func climb(t: Node, f: Transform3D, w: float, d: float, step: float, floo
 	P.stick = Vector2.ZERO
 	await t.sec(0.3)
 	if (P.global_position.y - low) / ((floors - 1) * step) < 0.9:
+		print("    игрок: жив %s, управляют %s, шагает %s, отдых «%s», экран %s, руки заняты %s, сидит в %s" % [not P.dead, P.active, P.is_physics_processing(), P.rest, G.hud.screen, P.hands.busy, P.vehicle])
 		print("    дорога по лестнице, низ её в %.1f, земля под ним на %.2f: %s" % [foot, G.world.top((f * Vector3(foot, 0, mid)).x, (f * Vector3(foot, 0, mid)).z) - f.origin.y, " | ".join(trace)])
 	return (P.global_position.y - low) / ((floors - 1) * step)
 

@@ -495,14 +495,12 @@ func _shore_boat(w: Dictionary, t: Dictionary, s: Vehicle) -> void:
 		await T.sec(1.0)
 	G.sky.time = floorf(G.sky.time) + 1.38
 	await T.sec(1.0)
-	var rest := func() -> void:
-		for q: Person in G.folk.people:
-			if is_instance_valid(q) and q.village == w and q.brain == null and not q.kid:
-				q._drop_steps()
-				if q.state == "sleep":
-					q._get_up()
-				q.state = "idle"
-	rest.call()
+	for q: Person in G.folk.people:
+		if is_instance_valid(q) and q.village == w and q.brain == null and not q.kid:
+			q._drop_steps()
+			if q.state == "sleep":
+				q._get_up()
+			q.state = "idle"
 	var free := Freight.idlers(w).size()
 	t.leg = "stay"
 	t.t = 0.9
@@ -510,11 +508,8 @@ func _shore_boat(w: Dictionary, t: Dictionary, s: Vehicle) -> void:
 	G.folk.harbor._cargo(s, t.load)
 	var o := D._goods(t, s)
 	var kinds := []
-	# Пока лодку не вывели, люди и правда свободны: без присмотра они за полсекунды расходятся по своим делам.
-	var till := Time.get_ticks_msec() + 20000
-	while Time.get_ticks_msec() < till:
-		await T.get_tree().process_frame
-		rest.call()
+	for i in 40:
+		await T.sec(0.5)
 		kinds = o.ferries.filter(func(f: Variant) -> bool: return is_instance_valid(f)).map(func(f: Ferry) -> String: return f.craft.kind)
 		if not kinds.is_empty():
 			break
