@@ -615,6 +615,9 @@ static func mat(name: String) -> ShaderMaterial:
 		m.render_priority = -10 if name.ends_with(":hand") else 20 if base in ["turf", "bare", "edge", "rock", "terrain"] else 30 if base.ends_with("_thick") else 40 if base == "terrain_far" else 0
 		if name.ends_with(":fine"):
 			m.render_priority = 19  # мелкая сетка у ног лежит на той же земле, см. Bumps: сперва она, и закрытое под ней не красится второй раз
+		elif m.render_priority == 0:
+			# Среди вещей первыми дешёвые краски - листва, люди: всё, что они закроют, дорогая уже не посчитает. Дом целиком стоит поодаль, он последний.
+			m.render_priority = {"built": 3, "solid": 5, "multi": 5, "house": 8}.get(base, 0)
 		_mats[name] = m
 		if INK.has(name) and opt.get("ink", false):
 			m.next_pass = mat(INK[name])

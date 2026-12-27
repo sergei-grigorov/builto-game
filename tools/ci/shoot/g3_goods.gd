@@ -1,7 +1,7 @@
 extends RefCounted
 ## Краска земли прежняя и новая на одном застывшем кадре: время кадра и разница картинок. Прежние шейдеры - /tmp/g3_old/.
 var T: Node
-const LAND := ["turf", "bare", "edge", "rock", "terrain"]
+const FAR := 15
 var was := {}
 var old := {}
 func whole(dir: String, f: String, seen: Dictionary) -> String:
@@ -16,16 +16,12 @@ func whole(dir: String, f: String, seen: Dictionary) -> String:
 			out += l + "\n"
 	return out
 func paint(new: bool) -> void:
-	for b: String in LAND:
-		for n: String in [b, b + ":fine"]:
-			var m := G.mat(n)
+	for n: String in G._mats:
+		var m: ShaderMaterial = G._mats[n]
+		if n.get_slice(":", 0) in ["built", "solid", "multi", "house"] and not n.ends_with(":hand"):
 			if not was.has(n):
-				was[n] = [m.shader, m.render_priority]
-			if not old.has(b):
-				old[b] = Shader.new()
-				old[b].code = whole("/tmp/g3_old/", b + ".gdshader", {})
-			m.shader = was[n][0] if new else old[b]
-			m.render_priority = was[n][1] if new else 20
+				was[n] = m.render_priority
+			m.render_priority = was[n] if new else 0
 func look(p: Vector3, to: Vector3) -> void:
 	var P := G.player
 	P.set_physics_process(false)
@@ -35,6 +31,7 @@ func look(p: Vector3, to: Vector3) -> void:
 	var d := to - p
 	P.yaw = atan2(-d.x, -d.z)
 	P.pitch = asin(d.normalized().y)
+	P.deep = maxf(0.0, G.world.top(P.global_position.x, P.global_position.z) - (P.global_position.y + 1.6))
 func up(p: Vector3) -> Vector3:
 	return Vector3(p.x, maxf(p.y, G.world.top(p.x, p.z) + 1.65), p.z)
 func ready_() -> void:
@@ -83,9 +80,9 @@ func pair(what: String) -> void:
 		await cost(4)
 		im.append(await pic())
 		ms.append(await cost())
-	print("ЗЕМЛЯ %s: кадр прежний %.1f %.1f %.1f, новый %.1f %.1f %.1f мс; прежняя-новая больше 2 из 255 %s, прежняя-прежняя %s" % [what, ms[0], ms[2], ms[4], ms[1], ms[3], ms[5], differ(im[2], im[3]), differ(im[0], im[2])])
-	im[2].save_jpg("/tmp/shots/g3_land_%s_old.jpg" % what, 0.9)
-	im[3].save_jpg("/tmp/shots/g3_land_%s_new.jpg" % what, 0.9)
+	print("ВЕЩИ %s: кадр прежний %.1f %.1f %.1f, новый %.1f %.1f %.1f мс; прежняя-новая больше 2 из 255 %s, прежняя-прежняя %s" % [what, ms[0], ms[2], ms[4], ms[1], ms[3], ms[5], differ(im[2], im[3]), differ(im[0], im[2])])
+	im[2].save_jpg("/tmp/shots/g3_goods_%s_old.jpg" % what, 0.9)
+	im[3].save_jpg("/tmp/shots/g3_goods_%s_new.jpg" % what, 0.9)
 	paint(true)
 	Engine.time_scale = 1.0
 	T.get_tree().paused = false
@@ -100,30 +97,7 @@ func go(t: Node, _f: Vector3, _y: RefCounted) -> void:
 	G.sky.set_weather("clear", 9.0)
 	G.sky.wind = 0.0
 	G.sky.time = 3.42
-	print("МЕЛКАЯ раньше базовой: ", G.mat("rock:fine").render_priority, " < ", G.mat("rock").render_priority)
-	# Пещера.
-	var c := G.player.global_position
-	var seen := 0
-	for i in 60000:
-		var q := c + Vector3(G.rng.randf_range(-260, 260), 0, G.rng.randf_range(-260, 260))
-		q.y = G.world.top(q.x, q.z) - G.rng.randf_range(6.0, 26.0)
-		if G.world.density(q) < -0.8 and G.world.density(q + Vector3(0, 0.8, 0)) < -0.3 and G.world.density(q - Vector3(0, 1.8, 0)) > 0.0 and G.world.water_level(q.x, q.z) < q.y - 1.0:
-			var far := Vector3(1, 0, 0)
-			var best := 0.0
-			for a in 16:
-				var d := Vector3(cos(a * TAU / 16), -0.12, sin(a * TAU / 16))
-				var l := 0.0
-				while l < 24.0 and G.world.density(q + d * l) < 0.0:
-					l += 0.4
-				if l > best:
-					best = l
-					far = d
-			look(q, q + far)
-			await ready_()
-			await pair("cave%d" % seen)
-			seen += 1
-			if seen >= 2:
-				break
+	print("ПОРЯДОК вещей: ", G.mat("built").render_priority, G.mat("solid").render_priority, G.mat("house").render_priority)
 	var R: RefCounted = load("res://tests/run_towns.gd").new()
 	if "T" in R:
 		R.T = t
@@ -131,8 +105,17 @@ func go(t: Node, _f: Vector3, _y: RefCounted) -> void:
 	var v: Vector3 = got.c
 	v.y = G.world.top(v.x, v.z)
 	G.sky.time = 3.42
-	for q: Array in [["street", Vector3(24, 0, 3), Vector3(60, 0, 10), 0.0], ["feet", Vector3(24, 0, 3), Vector3(26, 0, 5), -1.4], ["lawn", Vector3(90, 0, 60), Vector3(120, 0, 90), -2.0], ["edge", Vector3(70, 0, 10), Vector3(40, 0, 0), -2.0]]:
+	for q: Array in [["street", Vector3(24, 0, 3), Vector3(60, 0, 10), 0.0], ["back", Vector3(24, 0, 3), Vector3(-30, 0, 0), 0.0], ["square", Vector3(9, 0, 9), Vector3(0, 0, 0), 0.0], ["far", Vector3(110, 0, 40), Vector3(0, 0, 0), 0.0], ["low", Vector3(20, 0, -20), Vector3(-10, 0, 5), -0.4]]:
 		look(up(v + q[1]), up(v + q[2]) + Vector3(0, q[3], 0))
 		await ready_()
+		await T.sec(6.0)
 		await pair(q[0])
+	var best: Array = []
+	for l: Array in got.v.lots:
+		if int(l[6]) == 1 and (best.is_empty() or G.flat(v).distance_to(Vector2(l[0], l[2])) < G.flat(v).distance_to(Vector2(best[0], best[2]))):
+			best = l
+	var h := Quarter.xf(best)
+	look(h * Vector3(0.6, 1.9, -1.2), h * Vector3(-1.0, 1.0, 1.5))
+	await T.sec(12.0)
+	await pair("inside")
 	print("ГОТОВО")

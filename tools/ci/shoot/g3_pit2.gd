@@ -11,6 +11,8 @@ func look(p: Vector3, to: Vector3) -> void:
 	var d := to - p
 	P.yaw = atan2(-d.x, -d.z)
 	P.pitch = asin(clampf(d.normalized().y, -1, 1))
+	P.deep = maxf(0.0, G.world.top(P.global_position.x, P.global_position.z) - (P.global_position.y + 1.6))
+	P.closed_in = P._enclosed() if P.deep > 2.0 else 0.0
 func pic() -> Image:
 	for i in 3:
 		await RenderingServer.frame_post_draw
