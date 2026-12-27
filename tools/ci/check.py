@@ -125,8 +125,6 @@ def plan():
         f.write("engines=" + json.dumps([] if not eng else ["asan", "tsan"] if eng[1].strip() == "да" else eng[1].split()) + "\n")
         mine = re.search(r"^годот: +(\d+ +[\w.-]+)$", text, re.M)
         f.write("mine=" + (mine[1] if mine else "") + "\n")
-        pack = re.search(r"^пакет: +(-|\d+ +[\w.-]+(?: +[0-9a-f]{128})?)$", text, re.M)
-        f.write("package=" + (pack[1] if pack else "") + "\n")
 
 
 def threads(pid):
@@ -358,7 +356,8 @@ def sheets(script, listing):
 def window(what, seed=SEED, *more):
     """Прогон с окном: «run drawcount 7 pmtv TAG=x =1200 ~»; ~ - к именам кадров впереди добавить имя прогона и зерно;
     rt-safe - ключ движка --render-thread safe; ~2 - второй такой же прогон, отличается только именем;
-    x10 - десять раз подряд на этой машине; !150 - столько секунд молчания считать зависанием; head - без окна."""
+    x10 - десять раз подряд на этой машине; !150 - столько секунд молчания считать зависанием; head - без окна;
+    debug - без окна и под отладчиком (без него движок не считает время по функциям), на каждую его остановку отвечаем «c»."""
     times = next((int(q[1:]) for q in more if re.fullmatch(r"x\d+", q)), 0)
     more = [q for q in more if not re.fullmatch(r"x\d+", q)]
     return max([once(what, seed, f"_{i + 1}" if times else "", *more) for i in range(max(1, times))])
@@ -450,13 +449,14 @@ def once(what, seed, nth, *more):
         heap_works()
         cores_on()
     dumb = next((int(q[1:]) for q in more if q[0] == "!"), DUMB)
-    head = "head" in more
+    debug = "debug" in more
+    head = "head" in more or debug
     tight = HEAP if "heap" in more else []
     more = [q for q in more if q[0] != "!"]
     extra = dict(q.split("=", 1) for q in more if "=" in q[1:])
     limit = next((int(q[1:]) for q in more if q[0] == "="), 55 * 60)
     keys = [w for q in more if q.startswith("rt-") for w in ("--render-thread", q[3:])]
-    letters = [q for q in more if "=" not in q and q[0] != "~" and q not in ("head", "heap") and not q.startswith("rt-")]
+    letters = [q for q in more if "=" not in q and q[0] != "~" and q not in ("head", "heap", "debug") and not q.startswith("rt-")]
     args = ["--menu"] if what == "menu" else ["--auto", what, seed, *letters]
     shots, name = "/tmp/shots", f"{what}_{seed}" + "".join("_" + q.replace(":", "-") for q in more if "=" not in q and q != "~") + nth
     os.makedirs(shots, exist_ok=True)
@@ -464,9 +464,12 @@ def once(what, seed, nth, *more):
     icd = sorted(glob.glob("/usr/share/vulkan/icd.d/lvp_icd*.json"))
     t = time.monotonic()
     face = [*tight, GODOT, "--headless", "--fixed-fps", "60"] if head else ["xvfb-run", "-a", "-s", "-screen 0 1600x720x24", *tight, GODOT]
+    if debug:
+        face = [*tight, GODOT, "--headless", "-d"]
+    yes = subprocess.Popen(["yes", "c"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) if debug else None
     with open(log, "wb") as f:
         p = subprocess.Popen([*face, *keys, "--path", f"{ROOT}/game", "--audio-driver", "Dummy", "--resolution", "1600x720", "--", *args],
-                             stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=os.environ | extra | ({"VK_ICD_FILENAMES": icd[0]} if icd else {}), start_new_session=True)
+                             stdout=f, stderr=subprocess.STDOUT, stdin=yes.stdout if yes else subprocess.DEVNULL, env=os.environ | extra | ({"VK_ICD_FILENAMES": icd[0]} if icd else {}), start_new_session=True)
         size, still, why = 0, t, ""
         while p.poll() is None and not why:
             time.sleep(0.5)
@@ -485,6 +488,8 @@ def once(what, seed, nth, *more):
             os.killpg(p.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
+        if yes:
+            yes.kill()
     pics = glob.glob(f"{shots}/*.jpg")
     for q in pics if "~" in more else []:
         os.rename(q, f"{shots}/{name}_{os.path.basename(q)}")

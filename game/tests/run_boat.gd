@@ -16,6 +16,7 @@ func run(t: Node, seed_v: int) -> void:
 	var only: String = a[3] if a.size() > 3 else "rbtcv"
 	var vil: Dictionary = G.folk.around(P.global_position, 3)[0]
 	if only.contains("s"):
+		_solid(t)
 		var c: Vector3 = await Y._flat(t)
 		var v := Shipwright.spawn("dinghy", Transform3D(Basis.IDENTITY, c + Vector3(0, 0.9, 0)))
 		v.freeze = true
@@ -27,6 +28,11 @@ func run(t: Node, seed_v: int) -> void:
 		await Y._look(t, o + Vector3(0, -0.1, -2.4), Vector3(2.6, 0.5, -0.2), "bs_nose")
 		await Y._look(t, o + Vector3(0, 0, -2.2), Vector3(0.3, 1.0, -3.0), "bs_front")
 		await Y._look(t, o, Vector3(-3.4, 3.4, 3.4), "bs_photo")
+		v.global_transform = Transform3D(Basis(Vector3(0, 0, 1), PI), v.global_position + Vector3(0, 0.6, 0))
+		await t.sec(0.3)
+		o = v.global_position
+		await Y._look(t, o, Vector3(3.4, 1.0, 1.6), "bs_over")
+		await Y._look(t, o + Vector3(0, 0, 2.0), Vector3(2.0, 0.7, 1.6), "bs_heel")
 		v.lost = true
 		v.queue_free()
 	if only.contains("r"):
@@ -469,3 +475,43 @@ func _dry_inside(t: Node, Y: RefCounted) -> void:
 	for v: Vehicle in all:
 		v.lost = true
 		v.queue_free()
+
+
+## Киль и фальшкиль под ним - одно целое: отвесная черта снизу вверх не выходит между ними на воздух ни вблизи, ни издали.
+func _solid(t: Node) -> void:
+	for name: String in Dinghy.KINDS + Dinghy.SHIPS + (["sloop", "galleon"] as Array[String]):
+		var k: Build.Piece = null
+		for p: Build.Piece in Shipwright.parts(name):
+			if p.data.get("form", "") == "keel":
+				k = p
+		for step in 3:
+			var v := Shaped.soup("keel", k.size, k.data, true, step == 2, step == 1).v
+			var worst := 0.0
+			var where := 0.0
+			var seen := 0
+			for i in 41:
+				var x := lerpf(-k.size.x * 0.5, k.size.x * 0.5, i / 40.0) + 0.003
+				for z: float in [-0.031, 0.007, 0.043]:
+					var hits := []
+					for j in range(0, v.size() - 2, 3):
+						var a := v[j]
+						var b := v[j + 1]
+						var c := v[j + 2]
+						var d := (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z)
+						if absf(d) < 1e-9:
+							continue
+						var m := ((x - a.x) * (c.z - a.z) - (c.x - a.x) * (z - a.z)) / d
+						var n := ((b.x - a.x) * (z - a.z) - (x - a.x) * (b.z - a.z)) / d
+						if m >= 0.0 and n >= 0.0 and m + n < 1.0:
+							hits.append([a.y + (b.y - a.y) * m + (c.y - a.y) * n, signf(d)])
+					hits.sort_custom(func(p: Array, q: Array) -> bool: return p[0] < q[0])
+					var depth := 0.0
+					for j in hits.size() - 1:
+						depth += float(hits[j][1]) * float(hits[0][1])
+						if absf(depth) < 0.5 and float(hits[j][0]) < 0.0:
+							var g := float(hits[j + 1][0]) - float(hits[j][0])
+							if g > worst:
+								worst = g
+								where = x
+					seen += int(hits.size() >= 2)
+			t.ok(seen > 100 and worst < 0.003, "%s, %s: киль без щели снизу, самая большая %.0f мм у x %.2f из %.1f, лучей %d" % [name, ["вблизи", "подальше", "издали"][step], worst * 1000.0, where, k.size.x, seen])

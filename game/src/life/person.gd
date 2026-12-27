@@ -1901,6 +1901,8 @@ var _in_for: Brain = null  # чьё это дело: сменилась воля
 
 ## Своя воля этого шага. Кого позвали издали, тот сперва доходит до места.
 func _will(dt: float) -> Array:
+	if state == "work" and brain is Mate and not (brain as Mate).riding():
+		state = "idle"  # работает ли он сейчас, скажет само дело: от снятого или перебитого оставалась рука с молотком
 	if inbound != Vector3.INF and _in_for != brain:
 		inbound = Vector3.INF
 	if inbound == Vector3.INF or brain.done:
@@ -3091,11 +3093,16 @@ func _hew_afloat(k: float, tm: float) -> void:
 var _deed := ""  # чем занят без поручения: cook - стряпает у своей печи
 
 
-## Каким движением сейчас работает. Пусто - своим ремеслом: мотыга, молот, удочка.
+## Каким движением сейчас работает. Пусто - своим ремеслом: мотыга, молот, удочка. Бить не по чему - стоит, а не машет.
 func toil() -> String:
 	if not alarm.is_empty():
 		return str(alarm.task)
-	return brain.task if brain and _steps.is_empty() else str(_steps[0].do) if not _steps.is_empty() else _deed
+	var what: String = brain.task if brain and _steps.is_empty() else str(_steps[0].do) if not _steps.is_empty() else _deed
+	return "wait" if state == "work" and Toil.vain(self, what) else what
+
+
+var _blank := false  # перед ним пусто, см. Toil.vain
+var _blank_t := 0
 
 
 ## Работа: замах медленный, удар быстрый, отдача короткая. У каждого ремесла свой ход.

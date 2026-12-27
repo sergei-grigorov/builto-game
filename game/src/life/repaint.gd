@@ -272,6 +272,8 @@ func _go_fetch(lack: Dictionary) -> String:
 		if not s.ashore:
 			return said + Lang.t(". За краской нужно на берег")
 	gather = true
+	_enough = false
+	_aim = ""
 	_wait = 4.0
 	return Lang.t("Сходим на берег за краской: %s. Наберём, сварим и вернёмся красить") % _names(lack)
 
@@ -323,6 +325,12 @@ func tick(dt: float) -> void:
 			_show()
 			G.say(Lang.t("%s: судно перекрашено") % s.word() + (Lang.t(". Ниже воды докрасим на стапеле") if wet > 0 else ""), "ok")
 			return
+		if pack.is_empty() and not _can():
+			# Красить нечем: не ждут молча с кистью в руках, а говорят, чего не хватило.
+			on = false
+			_show()
+			G.say(Lang.t("%s: краски не хватило: %s. Покрашено %d из %d") % [s.word(), _names(short()), clampi(total - left, 0, total), total], "bad")
+			return
 		if s.mates.all(func(m: Dictionary) -> bool: return s.person(m) == null):
 			_unseen()
 
@@ -338,11 +346,26 @@ func _fetching() -> void:
 	if not s.goal.is_empty():
 		if not str(s.goal.id).begins_with("paint_"):
 			gather = false
-		return
-	var lack := short()
+			return
+		if _aim == str(s.goal.id):
+			if not _stuck():
+				return
+			G.say(Lang.t("%s: больше краски не сварить, рядом не из чего. Красим тем, что есть") % s.word(), "bad")
+			_enough = true
+		# Наварили, сколько вышло, или запись открыли посреди варки: считают заново.
+		s.goal = {}
+		s._advance("make", s._after())
+		for m: Dictionary in s.mates:
+			var q := s.person(m)
+			if q and not s._aboard(q):
+				s._free(q)
+	_aim = ""
+	var lack := {} if _enough else _lack_here()
 	if not lack.is_empty():
 		var c: String = lack.keys()[0]
 		var id := "paint_" + c
+		_aim = id
+		_best = -1
 		s.prepare({"id": id, "n": s.count(id) + int(lack[c])}, s.depot)
 		return
 	for c: String in bill():
@@ -350,9 +373,64 @@ func _fetching() -> void:
 		if s.count(id) > 0:
 			pack[id] = int(pack.get(id, 0)) + s.count(id)
 			s.store.erase(id)
-	gather = false
-	G.say(Lang.t("%s: краска готова, возвращаемся красить") % s.word(), "ok")
-	s._go_aboard(true)
+	var no := s._go_aboard(true)
+	gather = s.ashore
+	if gather:
+		# Шторм или шлюпок не хватает: пробуют снова, а игрок знает, чего ждут.
+		_wait = 10.0
+		if Time.get_ticks_msec() > int(_said.get("back", 0)):
+			_said.back = Time.get_ticks_msec() + 60000
+			G.say("%s: %s" % [s.word(), no], "bad")
+	elif not _enough:
+		G.say(Lang.t("%s: краска готова, возвращаемся красить") % s.word(), "ok")
+
+
+var _aim := ""  # что варят по этому приказу
+var _enough := false  # больше взять негде: возвращаются с тем, что есть
+var _best := -1  # сколько краски и сырья на неё уже набиралось
+var _still := 0.0  # сколько секунд все стоят без дела
+var _vain := 0.0  # сколько запас не растёт
+const PATIENCE := 90.0
+const HOPE := 600.0
+
+
+## Чего не хватает, если счесть и сваренное: судно могло отойти от склада, и трюмный счёт берега не видит.
+func _lack_here() -> Dictionary:
+	var out := short()
+	if s.mend._camp():
+		return out
+	for c: String in out.keys():
+		out[c] = int(out[c]) - s.count("paint_" + c)
+		if int(out[c]) <= 0:
+			out.erase(c)
+	return out
+
+
+## Сырьё кончилось: запас не растёт, а люди стоят или ходят впустую. Ночь, гроза и отдых не в счёт.
+func _stuck() -> bool:
+	var h := G.sky.hour()
+	if h < 6.0 or h > 20.0 or Folk.storm():
+		return false
+	var n := s.count(_aim) * 100
+	for d: Dictionary in s.recipe(_aim).slice(0, 1):
+		for id: String in d:
+			n += s.count(id)
+	var men := s.mates.filter(func(m: Dictionary) -> bool: return m.job == "make" and s.person(m) != null and not s._aboard(s.person(m))).map(func(m: Dictionary) -> Person: return s.person(m))
+	if n > _best:
+		_best = n
+		_still = 0.0
+		_vain = 0.0
+	if men.is_empty():
+		return false  # их не видно: ждут на берегу, пока игрок рядом не окажется
+	_vain += 1.0
+	if men.all(func(q: Person) -> bool: return q._steps.is_empty() and not q.state in ["sit", "sleep"]):
+		_still += 1.0
+	return _still > PATIENCE or _vain > HOPE
+
+
+## Осталось ли что красить тем, что есть.
+func _can() -> bool:
+	return want.has("sail") and _has(str(want.sail)) and sails(s.mend.yard()).any(func(p: Build.Piece) -> bool: return str(p.data.sail.get("c", "")) != str(want.sail)) or lots.any(func(l: Dictionary) -> bool: return (l.items as Array).any(func(e: Dictionary) -> bool: return _has(e.c)))
 
 
 ## Игрок далеко, людей не видно: то же по часам.
