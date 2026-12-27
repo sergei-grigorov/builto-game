@@ -93,6 +93,21 @@ func _called() -> bool:
 	return false
 
 
+## Чем занят острог: печатают, когда шаг не удался.
+func _why(what: String) -> void:
+	var g := J.guard
+	var f := J._frame().affine_inverse()
+	var near := []
+	for q: Person in G.folk.people:
+		if is_instance_valid(q) and (f * q.global_position).length() < 6.0:
+			near.append("%s %s %s %s" % [q.pname, q.brain.get_script().get_global_name() if q.brain and q.brain.get_script().get_global_name() != "" else str(q.brain), q.state, (f * q.global_position).snapped(Vector3.ONE * 0.1)])
+	var on := {}
+	for k: String in ["go", "why", "open", "day", "out", "nab", "yard", "hold", "due", "bare", "fed", "from", "scan", "axe", "tied", "work", "look"]:
+		if J.on.has(k):
+			on[k] = J.on[k]
+	print("    %s: час %.1f, %s, дело старосты %s, пауза %.1f, створка %s, изба «%s», игрок %s, стражник %s, рядом %s" % [what, G.sky.hour(), on, G.folk.villages[J.on.v].has("case") if J.on.has("v") else "-", J._pause, [J.gate.get("k"), J.gate.get("want"), J.gate.get("jam")], J.ward.state(true) if J.on.has("v") else "-", (f * G.player.global_position).snapped(Vector3.ONE * 0.1), [g.state, (f * g.global_position).snapped(Vector3.ONE * 0.1), g._way.size()] if is_instance_valid(g) else null, near])
+
+
 func _leave() -> bool:
 	var f := J._frame()
 	await _walk(f * Jail.IN, 0.35, 12.0)
@@ -167,6 +182,7 @@ func run(t: Node, seed_v: int) -> void:
 	print("    яма до копки: ", J.hole())
 	await Y._look(t, G.vec(J.on.at) + Vector3(0, 1.2, 0), Vector3(-6, 4.0, -8).rotated(Vector3.UP, float(J.on.yaw)), "ja_hut")
 	J.on.out = false
+	J.on.erase("nab")  # для снимка игрока выносили наружу, и стража успела поднять тревогу
 	_stand(G.vec(J.on.at) + Vector3(0, 0.5, 0))
 	P.set_physics_process(true)
 	await t.sec(1.0)
@@ -184,6 +200,11 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(1.0)
 		if J.on.has("bowl"):
 			break
+	if not J.on.has("bowl"):
+		var w: Person = J.ward.meal.get("q") if is_instance_valid(J.ward.meal.get("q")) else null
+		var on := J.on.duplicate()
+		on.erase("ids")
+		print("    без миски: игрок ", (J._frame().affine_inverse() * P.global_position).snappedf(0.1), " острог ", on, " неудач ", J.ward._fails, " несёт ", [w.pname, J.ward.meal.stage, J.ward.meal.t, (J._frame().affine_inverse() * w.global_position).snappedf(0.1), w.state, w.alarm, w.inbound] if w else [], " говорили ", Array(G.told).slice(-8))
 	t.ok(J.on.has("bowl") and P.food < 50.0, "миску принесли и поставили, а сытость прежняя: %.0f" % P.food)
 	await _walk(G.vec(J.on.get("bowl", {"at": J.on.at}).at), 0.9, 8.0)
 	J.ward.eat()
@@ -306,14 +327,19 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(J.need() == 22.0, "норма на троих: %.0f" % J.need())
 	await Y._look(t, G.vec(J.on.at) + Vector3(0, 1.2, 0), Vector3(-6, 4.0, -8).rotated(Vector3.UP, float(J.on.yaw)), "ja_men")
 	J.on.out = false
+	J.on.erase("nab")  # и здесь: иначе вместо работы ловили бы того, кого вынес снимок
 	J.on.work = 0.0
 	_stand(J._bay())
 	P.set_physics_process(true)
 	G.sky.time = floorf(G.sky.time) + 1.4
 	J.on.last = G.sky.time
-	await _called()
-	await _leave()
+	if not await _called():
+		_why("не позвали")
+	if not await _leave():
+		_why("не вышел")
 	await t.sec(14.0)
+	if float(J.on.get("work", 0.0)) <= 0.2:
+		_why("не носят")
 	t.ok(float(J.on.work) > 0.2, "сами носят: %.2f" % float(J.on.get("work", 0.0)))
 	t.ok(J._cell.filter(func(q: Variant) -> bool: return is_instance_valid(q) and not J.inside(q.global_position)).size() == 2, "и сами вышли")
 	J.on.erase("work")
@@ -365,6 +391,9 @@ func run(t: Node, seed_v: int) -> void:
 		if is_instance_valid(J._seek) and J._seek.brain is Jail.Usher and J._seek.brain._said:
 			break
 		await t.sec(1.0)
+	if not (is_instance_valid(J._seek) and J._seek.brain is Jail.Usher and J._seek.brain._said):
+		var u: Person = J._seek if is_instance_valid(J._seek) else null
+		print("    не встретили: час %.1f, в розыске %s, старое %s, выгнан %s, слава %d, стройка %d, жителей %d, пропуск %s, игрок %s, в %.1f м от огня, шёл %s" % [G.sky.hour(), v.get("wanted"), v.get("petty"), v.get("banned"), int(v.rep), (v.queue as Array).size(), int(v.pop), v.get("pass"), P.global_position, G.flat(P.global_position - v.p).length(), [u.pname, str(u.brain), u.state, u.global_position, u.global_position.distance_to(P.global_position), u.brain.get("_t")] if u else "никто"])
 	t.ok(is_instance_valid(J._seek) and J._seek.brain is Jail.Usher and J._seek.brain._said, "встретили и не пускают")
 	P.bag.gain({"id": "coin", "n": 40})
 	P.acts.list.clear()

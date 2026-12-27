@@ -1,7 +1,7 @@
 extends RefCounted
 ## Бег по городу с портом без остановок: подход, улицы, причал, судно, дома, запись, полночь, прочь и обратно. Каждый кадр дольше порога
 ## печатается с местом. Телефон в 4-6 раз медленнее: 40 мс здесь - пятая часть секунды там.
-## Буквы: a - подход, s - улицы, p - причал и суда, h - дома, w - запись, n - полночь, b - прочь и обратно.
+## Буквы: t - высокие дома, f - у костра, a - подход, s - улицы, p - причал и суда, h - дома, w - запись, n - полночь, b - прочь и обратно.
 ## m - дома вблизи: на бегу и после прыжка через полмира; ближе CLOSE до стены дом обязан быть настоящим и нарисованным.
 ## Запускать без картинки и без других игр рядом, часы настоящие: рабочим потокам нужно их время.
 
@@ -25,13 +25,17 @@ class Tick:
 	var _cpu := 0
 	var _wall := 0
 	var steps := 0  # сколько шагов физики легло в кадр
+	var _first := 0  # когда начался первый из них
 
 	func _physics_process(_dt: float) -> void:
+		if steps == 0:
+			_first = BuiltoStructure.cpu_time()
 		steps += 1
 
 	func _ready() -> void:
 		process_mode = Node.PROCESS_MODE_ALWAYS
 		process_priority = -100000
+		process_physics_priority = -100000
 		_cpu = BuiltoStructure.cpu_time()
 		_wall = Time.get_ticks_usec()
 
@@ -39,6 +43,8 @@ class Tick:
 		var c := BuiltoStructure.cpu_time()
 		var w := Time.get_ticks_usec()
 		host.frame((c - _cpu) / 1000.0, (w - _wall) / 1000.0, steps)
+		host.step_us += c - _first if steps > 0 else 0
+		host.step_n += steps
 		steps = 0
 		host.watch_homes()
 		host.watch_parts()
@@ -48,6 +54,8 @@ class Tick:
 
 var _nodes := 0
 var _objects := 0
+var step_us := 0  # счёт всех шагов физики вместе с движком
+var step_n := 0
 
 
 func frame(cpu: float, wall: float, steps: int) -> void:
@@ -356,3 +364,61 @@ func _m(v: Dictionary, out: Vector3) -> void:
 	for i in range(1, 5):
 		var l: Array = lots[(i * 13 + 5) % lots.size()]
 		await _go("бег", Quarter.xf(l) * Vector3(0, 0, -Quarter.size_of(l[4]).y * 0.5 - 2.5))
+
+
+## Бег по кварталу высоких домов: три-четыре этажа, у каждого по три-четыре сотни деталей.
+func _t(v: Dictionary, out: Vector3) -> void:
+	now = ""
+	_at(out + Vector3(600, 0, 600))
+	await T.sec(4.0)
+	var tall := ["burgher", "guild", "dutch", "brick", "rent", "trade"]
+	var lots: Array = (v.lots as Array).filter(func(l: Array) -> bool: return int(l[6]) == 1 and Houses.has(l[4]) and Ruins.stage(l[4]) < 0)
+	for i in lots.size():
+		lots[i][4] = Houses.key_of(tall[i % tall.size()], i / tall.size())
+	_at(Quarter.xf(lots[5 % lots.size()]) * Vector3(0, 0, -9))
+	await T.sec(12.0)
+	for i in range(1, 8):
+		var l: Array = lots[(i * 13 + 5) % lots.size()]
+		await _go("высокие дома", Quarter.xf(l) * Vector3(0, 0, -Quarter.size_of(l[4]).y * 0.5 - 2.5))
+
+
+## Во что обходится шаг физики, мкс: скрипты и движок вместе, считал только главный поток.
+func _steps_of(what: String, sec: float) -> float:
+	step_us = 0
+	step_n = 0
+	await _stay(what, sec)
+	return float(step_us) / maxi(1, step_n)
+
+
+## Стоим у костра, вокруг жители: во что обходится сама деревня и кто в ней дороже всех.
+func _f(v: Dictionary, _out: Vector3) -> void:
+	now = ""
+	var at: Vector3 = v.fire if v.fire is Vector3 else G.vec(v.fire)
+	_at(at + Vector3(3, 0, 0))
+	G.sky.time = floorf(G.sky.time) + 0.5
+	await T.sec(15.0)
+	var whole := await _steps_of("у костра", 15.0)
+	var F := G.folk
+	var near := F.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.global_position.distance_to(P.global_position) < 22.0).size()
+	var kinds := {}
+	for n: Node in T.get_tree().root.find_children("*", "", true, false):
+		if n.is_physics_processing() and n.get_script():
+			var k: String = (n.get_script() as Script).resource_path.get_file()
+			kinds[k] = int(kinds.get(k, 0)) + 1
+	var bodies := T.get_tree().root.find_children("*", "RigidBody3D", true, false)
+	print("ФИЗИКА у костра: шаг %.0f мкс; людей %d, ближе 22 м %d; считают шаг: %s; твёрдых тел %d, не спят %d, активных %d, пар %d" % [whole, F.people.size(), near, kinds, bodies.size(), bodies.filter(func(b: RigidBody3D) -> bool: return not b.sleeping and not b.freeze).size(), int(Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)), int(Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS))])
+	var off := func(list: Array, on: bool) -> void:
+		for n: Variant in list:
+			if is_instance_valid(n):
+				(n as Node).set_physics_process(on)
+	for q: Array in [["люди", F.people], ["звери", G.fauna.list], ["вещи", G.loose.get_children()], ["суда", G.game.vehicles.get_children()], ["складывает folk", [F]], ["игрок", [P]]]:
+		var list: Array = (q[1] as Array).filter(func(n: Variant) -> bool: return is_instance_valid(n) and (n as Node).is_physics_processing())
+		off.call(list, false)
+		var got := await _steps_of("без: " + str(q[0]), 5.0)
+		off.call(list, true)
+		var back := await _steps_of("снова все", 3.0)
+		print("ФИЗИКА без «%s» (%d): шаг %.0f мкс, со всеми рядом по времени %.0f" % [q[0], list.size(), got, back])
+	var all_: Array = T.get_tree().root.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n.is_physics_processing() and n.get_script() != null and not n is Tick)
+	off.call(all_, false)
+	print("ФИЗИКА без всех скриптов: шаг %.0f мкс - столько берёт сам движок" % (await _steps_of("один движок", 5.0)))
+	off.call(all_, true)

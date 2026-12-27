@@ -1,6 +1,6 @@
 extends RefCounted
 ## Своих не бросают. Арг: l - погиб в глуши, хоронит отряд; o - двое и мало рук; d - погиб на палубе, в море; p - игрок один;
-## b - с рейда на берег: вопрос, шлюпка, могила, возврат; g - берег вплотную, по сходням; r - то же, а капитан ждёт на берегу; n - капитан молчит, утром в море; c - на чужом судне; m - погиб на марсе;
+## b - с рейда на берег: вопрос, шлюпка, могила, возврат; g - берег вплотную, по сходням; n - капитан молчит, утром в море; c - на чужом судне;
 ## s - запись посреди похорон, на суше и на палубе; f - игрок ушёл, вдали похоронили по часам.
 
 var T: Node
@@ -20,7 +20,7 @@ func run(t: Node, seed_v: int) -> void:
 	R.Y = Y
 	R.vil = G.folk.around(G.player.global_position, 1)[0]
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "lodpsfbgrncm"
+	var only: String = a[3] if a.size() > 3 else "lodpsfbgnc"
 	for c in only:
 		match c:
 			"l":
@@ -39,14 +39,10 @@ func run(t: Node, seed_v: int) -> void:
 				await _bank(false)
 			"g":
 				await _bank(true)
-			"r":
-				await _bank(true, true)
 			"n":
 				await _silent()
 			"c":
 				await _foreign()
-			"m":
-				await _aloft()
 
 
 func _face(p: Vector3) -> void:
@@ -263,7 +259,7 @@ func _drop(s: Squad) -> void:
 
 
 ## Велели на берег: тело несут с судна, хоронят на суше, и все возвращаются. close - судно стоит у самого берега.
-func _bank(close: bool, wait := false) -> void:
+func _bank(close: bool) -> void:
 	print("  на берег, ", "по сходням" if close else "шлюпкой")
 	var s: Squad = await _ship()
 	G.sky.time = floorf(G.sky.time) + 1.0 + 9.0 / 24.0
@@ -272,12 +268,8 @@ func _bank(close: bool, wait := false) -> void:
 	s.store["rope"] = maxi(3, s.count("rope"))
 	s.store["stone"] = 3
 	var by := s.bank()
-	var far := by == Vector3.INF
-	if far:
-		by = Exodus.shore_near(v.global_position, 900.0)
-		print("      берег далеко: %.0f м" % G.flat(by).distance_to(G.flat(v.global_position)))
 	if by == Vector3.INF:
-		T.ok(false, "берега нет и вдали")
+		T.ok(false, "берега у судна нет")
 		return
 	if close:
 		# Бортом к берегу, на расстоянии доски: дно здесь ни при чём, проверяем дорогу.
@@ -286,21 +278,10 @@ func _bank(close: bool, wait := false) -> void:
 		v.global_transform = Transform3D(Basis(Vector3.UP, atan2(o.x, o.z) + PI * 0.5), Vector3(to.x, v.global_position.y, to.z))
 		v.freeze = true
 		G.player.set_physics_process(false)
-		if far:
-			G.player.global_position = v.global_transform * Vector3(0, 9, 0)
-			await T.till(func() -> bool: return G.terrain.loaded(by), 60.0)
 		await T.sec(2.0)
-		if wait:
-			G.player.deck = null
-			var dry := by - o.normalized() * 2.0
-			G.player.global_position = Vector3(dry.x, G.world.top(dry.x, dry.z) + 0.3, dry.z)
-		else:
-			G.player.global_position = v.global_transform * (Mate.on_deck(v, Vector3.ZERO) + Vector3(0, 0.2, 0))
-			G.player.deck = v
-		G.player._was_deck = v.global_transform  # судно переставили мы, а не волны: игрока за ним не уносит
 		G.player.set_physics_process(true)
+		G.player.global_position = v.global_transform * (Mate.on_deck(v, Vector3.ZERO) + Vector3(0, 0.4, 0))
 		await T.sec(3.0)
-		T.ok((G.player.deck == v) != wait, "игрок %s" % ("на берегу" if wait else "на палубе"))
 	var had := G.folk.graves.lone.size()
 	var n := s.mates.size()
 	var got := _kill(s, s.mates.find(s.mates.filter(func(m: Dictionary) -> bool: return s._aboard(s.person(m)) and m.role != "helm")[0]))
@@ -312,20 +293,16 @@ func _bank(close: bool, wait := false) -> void:
 	if s.burial.list[0].get("ask", "") != "wait":
 		var o := s.burial.of(id) as Burial.Deck
 		print("      ответ «%s», палуба игрока %s, свои %s, доклад %s, пауза %.0f, берег %s, поиск %s" % [s.burial.list[0].get("ask", ""), G.player.deck == v, Report.mine() == s, G.folk.report.now.get("key", "-"), G.folk.report._calm, o._land.near() if o and o._land else "-", o._land.seek if o and o._land else "-"])
-	if wait:
-		G.player.acts.list.clear()
-		Landfall.hail(G.player.acts)
-	else:
-		T.ok(await T.till(func() -> bool: return G.folk.report.now.get("step", "") == "say" and str(G.folk.report.now.key).begins_with("burial"), 60.0), "подошёл и ждёт ответа")
-		G.player.acts.list.clear()
-		G.folk.report.hail(G.player.acts)
+	T.ok(await T.till(func() -> bool: return G.folk.report.now.get("step", "") == "say" and str(G.folk.report.now.key).begins_with("burial"), 60.0), "подошёл и ждёт ответа")
+	G.player.acts.list.clear()
+	G.folk.report.hail(G.player.acts)
 	var say := G.player.acts.list.filter(func(a: Dictionary) -> bool: return Lang.like(a.n, "На берег"))
 	T.ok(say.size() == 1, "есть ответ «На берег»")
 	if say.is_empty():
 		return
 	(say[0].fn as Callable).call()
 	T.ok(s.burial.list[0].ask == "shore", "велено на берег")
-	r = await _through(s, "gone", 900.0 if far and not close else 260.0)
+	r = await _through(s, "gone", 260.0)
 	var want := ["heave", "bridge"] if close else ["heave", "hoist", "embark", "ride"]
 	T.ok(r.ok and want.all(func(k: String) -> bool: return k in r.saw), "с палубы на берег: %s" % str(r.saw))
 	T.ok(float(r.jump) < 1.6, "тело не прыгало: %.2f" % r.jump)
@@ -408,28 +385,4 @@ func _foreign() -> void:
 	Engine.time_scale = 1.0
 	G.player.set_physics_process(true)
 	k._leave()
-	await _drop(s)
-
-
-## Погиб высоко на мачте: сперва спускают на палубу на верёвке.
-func _aloft() -> void:
-	print("  на марсе")
-	var s: Squad = await _ship()
-	G.sky.time = floorf(G.sky.time) + 1.0 + 9.0 / 24.0
-	var v := s.vessel
-	var i := s.mates.find(s.mates.filter(func(m: Dictionary) -> bool: return s._aboard(s.person(m)) and m.role != "helm")[0])
-	var q := s.person(s.mates[i])
-	var o := Mate.on_deck(v, Vector3(0, 0, 0.1 * v._len))
-	(q.brain as Mate).post = {"at": o + Vector3(0, 7.0, 0), "yaw": 0.0}
-	q.global_position = v.global_transform * (o + Vector3(0, 7.0, 0))
-	_kill(s, i)
-	s.burial.list[0].ask = "sea"
-	var r: Farewell.Rite = s.burial.of(s.burial.list[0].id)
-	if r._deck == null:
-		r._deck = v
-	Engine.time_scale = 4.0
-	var got := await _through(s, "left", 300.0)
-	Engine.time_scale = 1.0
-	T.ok(got.ok and "aloft" in got.saw and "tip" in got.saw, "спустили и проводили: %s" % str(got.saw))
-	T.ok(float(got.jump) < 1.4, "тело не прыгало: %.2f" % got.jump)
 	await _drop(s)

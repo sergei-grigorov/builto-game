@@ -1624,6 +1624,9 @@ func _ruins(t: Dictionary, s: Vehicle, b: Dictionary, say: bool) -> void:
 		(t.seen as Array).append(b.id)
 	if not news.has(b.id):
 		news[b.id] = {"t": snappedf(G.sky.time, 0.01), "x": roundf(b.p.x), "z": roundf(b.p.z)}
+	var deal := G.folk.freight.of_trip(t)
+	if deal:
+		G.folk.freight.cancel(deal)  # торговать не с кем: лодки не ждут груза, которого не принесут
 	t.leg = "spoil"
 	t.t = G.rng.randf_range(0.45, 0.8)
 	t.got = 0
@@ -1741,8 +1744,9 @@ func land(q: Person, t: Dictionary, b: Dictionary, boat: Tender, at: Vector3, i:
 	q.brain = w
 	q.state = "idle"
 	q.collision_layer = G.LAYER_BODY
-	q.global_position = at + Vector3((i % 3 - 1) * 0.9, 0.4, (i / 3) * 0.9)
-	q.reset_physics_interpolation()
+	var s: Vehicle = w.was.get("ship") if boat == null and w.was else null
+	if s == null or not Boarding.off(q, s, Boarding.gate(b, s)):
+		Boarding.send(q, Boarding.beside(at, i) + Vector3(0, 0.1, 0), null, s)
 
 
 ## Все назад: сели в шлюпку или поднялись на борт.
@@ -2029,6 +2033,17 @@ class Wrecker extends Brain:
 		if was:
 			was.done = false
 		q.brain = was
+		if q.dead or was == null:
+			return
+		if is_instance_valid(boat):
+			Boarding.send(q, boat.seat(boat.men.find(q) if q in boat.men else i)[0], boat)
+		elif was is Harbor.Hand and is_instance_valid((was as Harbor.Hand).ship):
+			var h := was as Harbor.Hand
+			var g := Boarding.gate(b, h.ship)
+			if g.is_empty():
+				Boarding.send(q, h.ship.global_transform * h.at, h.ship, h.ship)
+			else:
+				Boarding.walk(q, (g.root as Array).slice(1) + [g.foot, h.ship.global_transform * (g.rail as Vector3), h.ship.global_transform * h.at], h.ship)
 
 	func _walk(q: Person, to: Vector3, r: float, sp: float, dt: float) -> Array:
 		var v := Brain.to(q, to)
@@ -2038,7 +2053,7 @@ class Wrecker extends Brain:
 		_late += dt
 		if _late > 30.0:
 			_late = 0.0
-			if q.global_position.distance_to(G.player.global_position) > 20.0:
+			if Boarding.hidden(q.global_position) and Boarding.hidden(to):
 				q.global_position = to + Vector3(0, 0.5, 0)
 				q.reset_physics_interpolation()
 		return [v.normalized(), sp]
@@ -2542,7 +2557,7 @@ class Craft:
 		_draw()
 
 	func _row(m: ArrayMesh, shade: bool) -> MultiMeshInstance3D:
-		var n := MultiMeshInstance3D.new()
+		var n := G.many()
 		n.multimesh = MultiMesh.new()
 		n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		n.multimesh.mesh = m

@@ -425,7 +425,7 @@ func _drop_anchor(dt: float) -> void:
 	_arms.basis = global_basis.inverse() * Basis(Vector3.UP, global_rotation.y) if _low > 0.6 else Basis.IDENTITY
 	if _ropes.mesh == null:
 		_ropes.mesh = Rig._mesh_of("tube")
-		_ropes.set_instance_shader_parameter("tint", Color("b99a63"))
+		G.dye(_ropes, "tint", Color("b99a63"))
 	Rig._stretch(_ropes, tip, _arms.position, 0.045 * g)
 
 
@@ -920,9 +920,14 @@ func _reel() -> void:
 	if to.length() < 2.2:
 		return
 	var r := _load as RigidBody3D
+	if r is Vehicle and (r as Vehicle).hauling:
+		if is_instance_valid((r as Vehicle).hands_on):
+			(r as Vehicle).hands_on.pulse(4.0, 1.2)  # ворот тянет за четверых
+			G.player.acts._tire(1.0)
+			G.snd.any("rope", 2, global_position, -8.0)
+		return
 	if r is Vehicle and (r as Vehicle).near_slip() and (r as Vehicle)._afloat:
 		(r as Vehicle).haul_out()
-		_load = null
 		return
 	if r is LooseItem:
 		(r as LooseItem).wake()

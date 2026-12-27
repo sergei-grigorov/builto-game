@@ -461,9 +461,9 @@ static func cowl() -> ArrayMesh:
 
 static func _hood(q: Person) -> void:
 	var mi := q._sk.mi
-	mi.set_instance_shader_parameter("shirt", Color("3a343e"))
-	mi.set_instance_shader_parameter("pants", Color("2a262c"))
-	mi.set_instance_shader_parameter("hair", Color("241f26"))
+	G.dye(mi, "shirt", Color("3a343e"))
+	G.dye(mi, "pants", Color("2a262c"))
+	G.dye(mi, "hair", Color("241f26"))
 	var b := BoneAttachment3D.new()
 	q._sk.add_child(b)
 	b.bone_name = "head"
@@ -634,7 +634,7 @@ class Host extends Inmate:
 		var near := q.global_position.distance_to(G.player.global_position) < 5.0
 		var to := G.player.global_position if near else t * Vector3(0, 0, -3.0)
 		var d := Brain.to(q, to)
-		q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), 0.1)
+		q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), q.lag(0.1))
 		task = "" if near else "cook"
 		return [Vector3.ZERO, 0.0]
 
@@ -795,7 +795,7 @@ class Nurse extends Inmate:
 		if serve(q, dt):
 			return [Vector3.ZERO, 0.0]
 		var d := Brain.to(q, G.player.global_position)
-		q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z) if d.length() < 5.0 else yaw, 0.1)
+		q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z) if d.length() < 5.0 else yaw, q.lag(0.1))
 		return [Vector3.ZERO, 0.0]
 
 
@@ -876,5 +876,5 @@ class Onlooker extends Brain:
 		if v.length() > 0.9 and _late < 40.0:
 			return [v.normalized(), 2.2]
 		var d := Brain.to(q, face)
-		q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), 0.1)
+		q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), q.lag(0.1))
 		return [Vector3.ZERO, 0.0]

@@ -26,7 +26,7 @@ var going := false  # идёт: гребут и толкаются
 var title := ""
 var stake := Vector3.INF  # к чему привязан на берегу
 var fire: Fire = null
-var _logs := MultiMeshInstance3D.new()
+var _logs := G.many()
 var _lash := MeshInstance3D.new()
 var _sweep := MeshInstance3D.new()
 var _pole := MeshInstance3D.new()
@@ -229,7 +229,7 @@ func fresh() -> void:
 	for q: Array in _stow():
 		(g.get_or_add(q[0], []) as Array).append(q[1])
 	for m: Mesh in g:
-		var n := MultiMeshInstance3D.new()
+		var n := G.many()
 		n.multimesh = MultiMesh.new()
 		n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		n.multimesh.mesh = m
