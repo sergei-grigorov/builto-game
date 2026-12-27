@@ -1052,7 +1052,7 @@ class Bully extends Brain:
 
 	func _walk(q: Person, v: Vector3, sp: float, dt: float) -> Array:
 		q.state = "walk"
-		return [q._bypass(v, dt) if v.length() > 4.0 and not ghost else v, sp]
+		return [v, sp]  # обходит преграды Person, второй раз за кадр не надо
 
 	func drive(q: Person, dt: float) -> Array:
 		_t += dt
