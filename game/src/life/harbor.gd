@@ -225,10 +225,6 @@ static func fairway(a: Vector3, b: Vector3, need: float) -> Array:
 	# Лодка пройдёт и узкой протокой, которую крупные клетки перешагнули: ищем ещё раз помельче.
 	if way.is_empty() and need <= 0.7 and G.flat(a).distance_to(G.flat(b)) < 260.0:
 		way = _lane(a, b, need, 5.0)
-	# Клетки кладут от самого судна: стоит оно на пару метров иначе - и проход, по которому пришли, попадает между ними. Прежде чем сказать
-	# «туда не подойти», смотрят внимательнее. Дело долгое: только в рабочем потоке.
-	if way.is_empty() and OS.get_thread_caller_id() != OS.get_main_thread_id() and G.flat(a).distance_to(G.flat(b)) < 700.0:
-		way = _lane(a, b, need, 7.0)
 	return way
 
 
@@ -1142,7 +1138,6 @@ func _meet(t: Dictionary, s: Vehicle, v: Dictionary, dt: float) -> bool:
 	if t.told and G.player.deck == s:
 		# Влез сам по трапу: ждут, что скажет, а промолчит - везут попутчиком.
 		t.board = float(t.get("board", 0.0)) + dt
-		t.hail = maxf(float(t.hail), 12.5 - float(t.board))  # сколько ни лез, а отдышаться и ответить дадут
 		s.linear_velocity = s.linear_velocity.move_toward(Vector3(0, s.linear_velocity.y, 0), dt * 2.0)
 		if float(t.board) > 12.0 or float(t.hail) <= 0.0:
 			_aboard(t, false)
