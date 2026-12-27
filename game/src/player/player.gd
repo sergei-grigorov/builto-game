@@ -1028,7 +1028,7 @@ func _boulders(at: Vector3, rr: float, vol: float) -> void:
 	var rock := G.mesh(Items.get_def("boulder").get("m", "boulder"))
 	G.job(func() -> void: G.ripen(sizes.map(func(s: float) -> Shape3D: return LooseItem.hull(rock, s))), false, at)
 	for i in clampi(int(vol * 2.0), 2, 8):
-		G.loose.later({"id": "stone", "n": 1}, at + Vector3(G.rng.randf_range(-0.5, 0.5) * rr, 0, G.rng.randf_range(-0.5, 0.5) * rr), Vector3(0, -1, 0))
+		G.loose.later({"id": "stone", "n": 1}, at + Vector3(G.rng.randf_range(-0.5, 0.5) * rr, 0, G.rng.randf_range(-0.5, 0.5) * rr), Vector3(0, -1, 0), false, true)
 
 
 var _crush_t := 0

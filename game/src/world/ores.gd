@@ -265,7 +265,10 @@ static func drop(q: Dictionary, from: Vector3) -> void:
 		G.snd.at("thud", p)
 	else:
 		for i in worth(q.s):
-			G.loose.spawn({"id": id, "n": 1}, Transform3D(Basis(Vector3.UP, G.rng.randf() * TAU), p + to * 0.1 * i), v)
+			if from.distance_to(p) > Spill.CLEAR:
+				G.loose.later({"id": id, "n": 1}, p + to * 0.1 * i, v, false, true)
+			else:
+				G.loose.spawn({"id": id, "n": 1}, Transform3D(Basis(Vector3.UP, G.rng.randf() * TAU), p + to * 0.1 * i), v)
 	G.game.learn_item(id)
 
 

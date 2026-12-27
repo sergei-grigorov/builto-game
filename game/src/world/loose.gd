@@ -9,10 +9,12 @@ const FAR := 52.0
 var _far: Array[Dictionary] = []
 var _tick := 0.0
 var litter := Litter.new()
+var spill := Spill.new()
 
 
 func _ready() -> void:
 	add_child(litter, false, Node.INTERNAL_MODE_BACK)  # среди вещей его не видно
+	add_child(spill, false, Node.INTERNAL_MODE_BACK)
 	var rock := G.mesh(Items.get_def("boulder").get("m", "boulder"))
 	if rock != null:
 		G.job(func() -> void: G.ripen([LooseItem.hull(rock, 1.0)]))  # к первому обвалу форма уже есть
@@ -21,8 +23,16 @@ func _ready() -> void:
 var _soon: Array[Array] = []  # [что, где, скорость, деревенское ли]
 
 
-## Бросить на землю, но не всё в одном кадре: ветки упавшего дерева и камни обвала ложатся по одной вещи за кадр.
-func later(st: Dictionary, p: Vector3, vel := Vector3.ZERO, own := false) -> void:
+## Бросить на землю мелочь, которой сразу много: ветки упавшего дерева, камни обвала. Поодаль она летит россыпью, см. Spill, у ног игрока -
+## настоящими вещами, по одной за кадр. lazy - никто, кроме игрока, её здесь не ищет.
+func later(st: Dictionary, p: Vector3, vel := Vector3.ZERO, own := false, lazy := false) -> void:
+	if vel == Vector3.ZERO:
+		vel = Vector3(G.rng.randf_range(-0.8, 0.8), 1.2, G.rng.randf_range(-0.8, 0.8))
+	if not spill.take(st, p, vel, own, lazy):
+		real(st, p, vel, own)
+
+
+func real(st: Dictionary, p: Vector3, vel: Vector3, own: bool) -> void:
 	_soon.append([st, p, vel, own])
 
 
@@ -191,6 +201,8 @@ func drop(st: Dictionary, p: Vector3, vel := Vector3.ZERO) -> LooseItem:
 
 func _process(dt: float) -> void:
 	_shed()
+	if G.player != null:
+		spill.step(dt)
 	_tick -= dt
 	if _tick > 0.0 or G.player == null:
 		return
@@ -254,6 +266,9 @@ func save() -> Array:
 		var b := c as LooseItem
 		if b and not b.is_queued_for_deletion():
 			out.append([b.st, G.xf_arr(b.global_transform), b.freeze, b.has_meta("own")])
+	out.append_array(spill.save())
+	for q in _soon:
+		out.append([q[0], G.xf_arr(Transform3D(Basis.IDENTITY, q[1])), false, q[3]])
 	for q in _far:
 		out.append([q.st, G.xf_arr(q.xf), q.get("still", false), q.get("own", false)])
 	return out

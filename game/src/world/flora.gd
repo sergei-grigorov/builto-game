@@ -1230,7 +1230,7 @@ func rubble(p: Vector3, give: Dictionary) -> void:
 	Fx.dust(p + Vector3(0, 0.5, 0), 1.6)
 	for id: String in give:
 		for i in int(give[id]):
-			G.loose.later({"id": id, "n": 1}, p + Vector3(G.rng.randf_range(-0.6, 0.6), 0.5 + i * 0.15, G.rng.randf_range(-0.6, 0.6)))
+			G.loose.later({"id": id, "n": 1}, p + Vector3(G.rng.randf_range(-0.6, 0.6), 0.5 + i * 0.15, G.rng.randf_range(-0.6, 0.6)), Vector3.ZERO, false, true)
 
 
 ## Пни остаются там, где рубили: id дерева -> {it, cut, y}.

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Рывки от падений: дерево рубят и валят, свод рушится на глыбы в 10, 25 и 50 м от игрока. Против покоя на том же месте: средний кадр, девять
-## из десяти, худшие, и сколько в них долгих. Буквы: t - дерево, c - свод; с ключом -d (к вводу «yes c») ещё и кто сколько съел, по
+## из десяти, худшие, и сколько в них долгих. Буквы: t - дерево, c - свод, h - россыпь (Spill): каждая вещь легла на землю, не в неё и не над ней, попала в запись, а подошли - стала настоящей на том же месте; с ключом -d (к вводу «yes c») ещё и кто сколько съел, по
 ## функциям: разбирает tests/towncost.py. Мерить без экрана: считаем время самого главного потока, без работы за рабочих, см. Mill._step.
 ## Телефон медленнее в 3-5 раз, поэтому порог здесь - 3 мс сверх обычного кадра.
 
@@ -13,7 +13,7 @@ var T: Node
 func run(t: Node, seed_v: int) -> void:
 	T = t
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "tc"
+	var only: String = a[3] if a.size() > 3 else "tch"
 	await t.begin(seed_v)
 	G.opt.tips = false
 	G.sky.set_weather("clear", 90.0)
@@ -147,6 +147,45 @@ func _c() -> void:
 		_judge(name + ", рушится", calm, got)
 
 
+func _h() -> void:
+	var S: Spill = G.loose.spill
+	var o := G.player.global_position
+	var p: Vector3 = T.ground(o.x + 20.0, o.z)
+	var ids := ["stone", "stick", "bark", "firewood"]
+	for i in 60:
+		G.loose.later({"id": ids[i % 4], "n": 1}, p + Vector3(G.rng.randf_range(-1.2, 1.2), 2.0 + i * 0.03, G.rng.randf_range(-1.2, 1.2)), Vector3.ZERO, i % 4 == 1, true)
+	var taken := S.count()
+	print("    взято в россыпь %d из 60" % (taken.x + taken.y))
+	T.ok(taken.x + taken.y >= 45, "мелочь поодаль летит россыпью: %d" % (taken.x + taken.y))
+	var most := 0.0
+	var was := {}
+	for i in 240:
+		await T.get_tree().process_frame
+		for b: Spill.Bit in S._bits:
+			var at := S._pose(b).origin
+			if was.has(b):
+				most = maxf(most, at.distance_to(was[b]))
+			was[b] = at
+	was.clear()
+	T.ok(S.count().x == 0, "все легли: летит ещё %d" % S.count().x)
+	T.ok(most < 0.6, "без скачков: за кадр не дальше %.2f м" % most)
+	var sunk := 0
+	var hung := 0
+	var spots := []
+	for b: Spill.Bit in S._bits:
+		var q := b.rest.origin
+		var y := G.world.surface(q.x, q.z, q.y + 1.0)
+		sunk += int(q.y < y - 0.12)
+		hung += int(q.y > y + 1.2)
+		spots.append(q)
+	T.ok(sunk == 0 and hung == 0, "в земле %d, висит %d" % [sunk, hung])
+	T.ok(S.save().size() == spots.size() and not spots.is_empty(), "в записи %d из %d" % [S.save().size(), spots.size()])
+	await T.put(p + Vector3(0, 0.5, 4.0))
+	await T.sec(3.0)
+	var real := G.loose.get_children().filter(func(b: Node) -> bool: return b is LooseItem and spots.any(func(q: Vector3) -> bool: return q.distance_to((b as LooseItem).global_position) < 0.35))
+	T.ok(S.count() == Vector2i.ZERO and real.size() >= spots.size() * 0.9, "подошли - настоящие и на том же месте: %d из %d" % [real.size(), spots.size()])
+
+
 func _rocks() -> Array:
 	return G.loose.get_children().filter(func(b: Node) -> bool: return b is LooseItem and b.st.id == "boulder")
 
@@ -156,4 +195,5 @@ func _state(s: int) -> void:
 	var awake := G.loose.get_children().filter(func(b: Node) -> bool: return b is LooseItem and not (b as LooseItem).freeze)
 	var lost := awake.filter(func(b: LooseItem) -> bool: return not G.terrain.loaded(b.global_position))
 	var wet := awake.filter(func(b: LooseItem) -> bool: return b._wet)
-	print("    %.1f с: вещей не лежит %d (без земли %d, в воде %d), касаний %d, тел в движении %d; земля: в работе %d, ждут %d, копают %d, заслонов %d; лес: ждут %d" % [(s + 1) * 0.5, awake.size(), lost.size(), wet.size(), Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS), Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS), G.terrain._running, G.terrain._want.size(), G.terrain._digs.size(), G.terrain._bare.size(), G.flora._held.size()])
+	var bits: Vector2i = G.loose.spill.count()
+	print("    %.1f с: россыпь летит %d, лежит %d; вещей %d, не лежит %d (без земли %d, в воде %d), касаний %d, тел в движении %d; земля: в работе %d, ждут %d, копают %d, заслонов %d; лес: ждут %d" % [(s + 1) * 0.5, bits.x, bits.y, G.loose.get_child_count(), awake.size(), lost.size(), wet.size(), Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS), Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS), G.terrain._running, G.terrain._want.size(), G.terrain._digs.size(), G.terrain._bare.size(), G.flora._held.size()])
