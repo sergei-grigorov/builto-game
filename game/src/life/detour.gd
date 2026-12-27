@@ -182,7 +182,7 @@ static func _part(key: Vector4i, k: Vector3i, t0: int) -> bool:
 	if foot.is_empty():
 		_ready_(key, rev, [])
 	else:
-		Mill.add(func() -> void: Detour._ready_.call_deferred(key, rev, Detour._joined(foot)), Mill.QUICK, Vector3.INF, false)
+		Mill.add(func() -> void: Detour._ready_.call_deferred(key, rev, Detour._joined(foot)), Mill.QUICK)
 	return true
 
 

@@ -1591,7 +1591,12 @@ func _kedge_out() -> bool:
 		if d.length() > 70.0 or d.length() > ship._len * 0.5 and d.normalized().dot(G.flat(to - c).normalized()) < 0.8:
 			break
 		to = q[0]
-	var no := Kedge.start(s, ((to - c) * Vector3(1, 0, 1)).normalized())
+	var there := ((to - c) * Vector3(1, 0, 1)).normalized()
+	if is_instance_valid(ship.kedge):
+		if ship.kedge.serves(there):
+			return true
+		ship.kedge._end("")
+	var no := Kedge.start(s, there)
 	if no == "":
 		if ship.kedge.fast and G.player.deck == ship:
 			G.say(Lang.t("%s: заводим канат туда, где есть за что взяться, и вытягиваемся") % m.name)
@@ -1605,6 +1610,7 @@ func _kedge_out() -> bool:
 ## Держат ли судно руки: у борта с шестами или на палубе у каната верпа. Пока люди идут к месту, а шлюпка завозит верп, оно стоит.
 func _hauled(_dt: float) -> bool:
 	if ship._len >= 24.0:
+		ship.rig.slack()
 		if not is_instance_valid(ship.kedge) and not _kedge_out():
 			ship.pilot._fail("верп не завезти", 45.0)  # подтянулись к верпу, а завезти его дальше нечем
 			return false
