@@ -234,6 +234,8 @@ var _lain := 0.0
 ## Пора ли жить: acc - сколько накопилось, was - в каком кадре жил, every - через сколько шагов. Кадр долгий, и шагов физики в нём
 ## два-три - живёт раз в кадр: увидеть остальные нельзя, а каждый удлиняет следующий кадр.
 static func due(acc: float, was: int, every: int) -> bool:
+	if acc >= 0.0:
+		return true  # замер: живут каждый шаг
 	if every > 1:
 		return acc > every * STEP - 0.004
 	return was != Engine.get_process_frames() or acc > 3.0 * STEP - 0.004
@@ -244,7 +246,7 @@ const STEP := 1.0 / 60.0
 
 ## Ход со столкновениями за время dt, а не за один шаг физики.
 static func slide(n: CharacterBody3D, dt: float) -> void:
-	var k := maxf(1.0, dt / STEP)
+	var k := 1.0  # замер: шаг всегда один
 	n.velocity *= k
 	n.move_and_slide()
 	n.velocity /= k
