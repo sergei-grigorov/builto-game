@@ -261,7 +261,7 @@ static func _lean(s: Ship, rise: float) -> void:
 		p.away = null
 		if p.v:
 			p.v._dirty = true
-		elif G.build and G.build.parts.get(p.id) == p:
+		elif OS.get_thread_caller_id() == OS.get_main_thread_id() and G.build and G.build.parts.get(p.id) == p:  # чертёж в потоке мира не касается
 			G.build.touch_region(p)
 
 
