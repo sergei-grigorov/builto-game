@@ -1226,7 +1226,6 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 	if _path.is_empty() or G.flat(to - _path_to).length() > 0.6 and _path_t < _path_long - 0.35 or _path_t <= 0.0:
 		if G.flat(to - _path_to).length() > 1.5:
 			_path_v = 0
-			_snags.clear()
 		_path_to = to
 		_path_t = 4.0 + float(seed_v % 10) * 0.1
 		_path_long = _path_t
@@ -1427,24 +1426,7 @@ func _rounded() -> bool:
 	return (G.flat(a - global_position).length() < 0.9 or left < G.flat(_path[1] - a).length()) and Route.clear(global_position, _path[1])
 
 
-var _snags: Array = []  # где упирался по дороге к этой цели: [место, сколько раз]
-
-
-## Который раз упёрся на этом самом месте. Дорога бывает и в сорок шагов: зацепился в начале, обошёл, зацепился в конце - это не тупик.
-## Но кто цепляется без конца, тому всё равно не дойти.
-func _snag() -> int:
-	var n := 0
-	for e: Array in _snags:
-		n += int(e[1])
-	for e: Array in _snags:
-		if G.flat((e[0] as Vector3) - global_position).length() < 2.5:
-			e[1] = int(e[1]) + 1
-			return maxi(int(e[1]), 3 if n >= 7 else 0)
-	_snags.append([global_position, 1])
-	return 3 if n >= 7 else 1
-
-
-## Упёрся и стоит: сперва ищет другую дорогу, в третий раз на том же месте кладёт ношу и отходит.
+## Упёрся и стоит: сперва ищет другую дорогу, в третий раз кладёт ношу и отходит.
 func _baffled() -> void:
 	if not _bank.is_empty():
 		_bank.clear()
@@ -1452,13 +1434,12 @@ func _baffled() -> void:
 	_path.clear()
 	_told = _asked  # дорога, которую ещё ищут, ведёт туда же, где упёрся
 	_path_t = 0.0
-	_path_v = _snag()
+	_path_v += 1
 	if _path_v >= 2 and (_climb_out() or _squeeze_out()):
 		return
 	var f := Vector3(-sin(_yaw), 0, -cos(_yaw))
 	if _path_v >= 3 and not _steps.is_empty():
 		_path_v = 0
-		_snags.clear()
 		_block.clear()
 		_drop_steps()
 		_goal = global_position - f * 3.5
