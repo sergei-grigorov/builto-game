@@ -413,7 +413,10 @@ def shoot(name):
     live, shots = "/tmp/live_ci", "/tmp/shots"
     log = f"{shots}/{'_'.join([name, *extra]).replace('=', '')}.log"
     keys = [w for q in extra if q.startswith("rt-") for w in ("--render-thread", q[3:])]  # «x_bury rt-separate» - с ключом движка
-    extra = [q for q in extra if not q.startswith("rt-")]
+    tight = HEAP if "heap" in extra else []  # «x_leap rt-separate heap ~3» - строгая куча; ~3 отличает заход только именем журнала
+    if tight:
+        heap_works()
+    extra = [q for q in extra if not q.startswith("rt-") and q != "heap" and q[0] != "~"]
     os.makedirs(live, exist_ok=True)
     os.makedirs(shots, exist_ok=True)
     icd = sorted(glob.glob("/usr/share/vulkan/icd.d/lvp_icd*.json"))
@@ -432,7 +435,7 @@ def shoot(name):
         return False
 
     with open(log, "wb") as f:
-        p = subprocess.Popen(["xvfb-run", "-a", "-s", "-screen 0 1600x720x24", GODOT, *keys, "--path", f"{ROOT}/game", "--audio-driver", "Dummy", "--resolution", "1600x720", "--", "--auto", "live", SEED],
+        p = subprocess.Popen(["xvfb-run", "-a", "-s", "-screen 0 1600x720x24", *tight, GODOT, *keys, "--path", f"{ROOT}/game", "--audio-driver", "Dummy", "--resolution", "1600x720", "--", "--auto", "live", SEED],
                              stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env, start_new_session=True)
         ready = wait(600)
         t1 = time.monotonic() - t
@@ -443,9 +446,10 @@ def shoot(name):
                 os.rename(f"{live}/cmd.new", f"{live}/cmd")
                 fine = wait(LIMIT + 300) if text != "quit" else fine
             try:
-                p.wait(30)
+                p.wait(120 if tight else 30)
             except subprocess.TimeoutExpired:
                 pass
+        code = p.poll()
         try:
             os.killpg(p.pid, signal.SIGKILL)
         except ProcessLookupError:
@@ -461,7 +465,7 @@ def shoot(name):
                 os.remove(q)
     n = len(glob.glob(f"{shots}/*.jpg"))
     errs = errors(text)
-    print(f"СНЯТО|{' '.join([name, *extra])}|кадров {n}|{'сценарий дошёл' if fine else 'сценарий не дошёл' if ready else 'игра не поднялась'}|загрузка {int(t1)} с|всего {int(time.monotonic() - t)} с|{'; '.join(errs)[:400]}", flush=True)
+    print(f"СНЯТО|{' '.join([name, *extra])}|кадров {n}|{'сценарий дошёл' if fine else 'сценарий не дошёл' if ready else 'игра не поднялась'}|код {code}|rid_owner.h {text.count('rid_owner.h')}|загрузка {int(t1)} с|всего {int(time.monotonic() - t)} с|{'; '.join(errs)[:400]}", flush=True)
     print("\n".join(q[:220] for q in text.splitlines()[-40:]))
     return 0 if fine and n else 1
 
