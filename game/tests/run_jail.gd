@@ -195,7 +195,7 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(J.on.get("go", "") == "in" and is_instance_valid(J.guard) and J.guard.global_position.distance_to(P.global_position) < 70.0, "после загрузки конвой идёт дальше")
 	await Y._look(t, P.global_position + Vector3(0, 1.0, 0), Vector3(3.5, 2.6, 4.5), "ja_walk")
 	var blows := J.goad.blows
-	t.ok(await _enter(), "дошёл сам")
+	t.ok(await _enter() and await _tidy(), "дошёл сам")
 	t.ok(J.goad.blows == blows, "идущего не бьют")
 	t.ok(J.inside(P.global_position) and P.global_position.y > G.vec(J.on.at).y - 0.6 and not J.on.has("go"), "сидит внутри: %s" % str(P.global_position - G.vec(J.on.at)))
 	await t.sec(2.0)
@@ -321,22 +321,32 @@ func run(t: Node, seed_v: int) -> void:
 	await _called()
 	await _leave()
 	await t.sec(1.0)
-	J.on.work = 11.5
+	var one := J.need()  # в городке строже: норма там больше
+	J.on.work = one - 0.5
 	v.erase("robbed")  # то бревно, что он выбил раньше, в норму бы не пошло
 	P.bag.gain({"id": "plank", "n": 4})
 	t.ok(not J._haul().is_empty(), "есть что сдать")
 	J.deliver()
 	await t.sec(1.0)
 	t.ok(J.on.get("go", "") == "free" and P.bag.count("coin") == 0 and P.bag.count("axe_stone") == 0, "отработал: топор сдан, вещи ждут у поста")
+	# Стражник может встретить ещё по дороге к посту, поэтому смотрят с первого шага.
+	var give := {"near": 99.0, "load": false, "early": false, "run": true}
+	var watch := func() -> void:
+		while give.run and is_instance_valid(P):
+			if not J.on.is_empty() and is_instance_valid(J.guard):
+				give.near = J.guard.global_position.distance_to(P.global_position)
+				give.load = give.load or J.on.has("hand") and J.guard._load.visible
+				give.early = give.early or P.bag.count("coin") > 0
+			await t.get_tree().physics_frame
+	watch.call()
 	await _walk(G.vec(J.on.post), 1.8, 30.0)
-	t.ok(P.bag.count("coin") == 0, "вещи не сами в рюкзаке: ждут стражника")
-	var near := 99.0
 	for i in 220:
 		if J.on.is_empty():
 			break
-		near = J.guard.global_position.distance_to(P.global_position) if is_instance_valid(J.guard) else 99.0
 		await t.sec(0.1)
-	t.ok(near < 2.2, "отдал из рук в руки: %.1f м" % near)
+	give.run = false
+	t.ok(give.load and not give.early, "мешок поднял стражник, сами вещи в рюкзак не прыгнули")
+	t.ok(float(give.near) < 2.2, "отдал из рук в руки: %.1f м" % float(give.near))
 	t.ok(J.on.is_empty() and P.bag.count("coin") == coins, "отпустили с вещами, монет %d" % P.bag.count("coin"))
 	t.ok(int(v.rep) == -15 and not v.has("wanted"), "простили в меру: %d" % int(v.rep))
 	# Побег с людьми: поймали и вернули, потом ушёл далеко.
@@ -358,7 +368,7 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(await _enter() and await _tidy(), "пришёл с ними")
 	t.ok((J.on.mates as Array).size() == 2 and F.squad.mates.is_empty(), "людей посадили тоже: %d" % (J.on.mates as Array).size())
 	t.ok(J._cell.filter(func(q: Variant) -> bool: return is_instance_valid(q) and J.inside(q.global_position)).size() == 2, "сидят в той же камере")
-	t.ok(J.need() == 22.0, "норма на троих: %.0f" % J.need())
+	t.ok(J.need() == one + 10.0, "норма на троих: %.0f против %.0f на одного" % [J.need(), one])
 	await Y._look(t, G.vec(J.on.at) + Vector3(0, 1.2, 0), Vector3(-6, 4.0, -8).rotated(Vector3.UP, float(J.on.yaw)), "ja_men")
 	J.on.out = false
 	J.on.erase("nab")  # и здесь: иначе вместо работы ловили бы того, кого вынес снимок
