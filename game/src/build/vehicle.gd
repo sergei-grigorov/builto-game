@@ -783,18 +783,43 @@ var hauling := false
 ## Осадка: сколько воды нужно под килем, чтобы судно всплыло.
 func draft() -> float:
 	var d := clampf(mass / 1000.0 / maxf(1.0, _len * _wide * 0.55), 0.25, 5.5) + 0.25
-	return maxf(d, float(bilge.keel_piece.data.draw) + 0.35) if bilge.keel_piece and bilge.keel_piece.data.has("draw") else d
+	d = maxf(d, float(bilge.keel_piece.data.draw) + 0.35) if bilge.keel_piece and bilge.keel_piece.data.has("draw") else d
+	return maxf(d, _keel_down())  # остродонное сидит глубже, чем выходит по весу
 
 
-## Сколько воды занимает судно на плаву на самом деле: от тихой глади до низа киля. draft() считает по весу, и у остродонного выходит
-## мельче, чем оно сидит. Не на плаву - мерить нечего, верим весу.
-func sits() -> float:
-	var d := draft()
+var _sits := 0.0
+var _sits_for := Vector2.INF
+
+
+## Насколько низ киля глубже воды у судна этих обводов с этим весом: ищут уровень, при котором корпус вытесняет столько же, сколько весит
+## вместе с водой в трюме. Считает и для того, что ещё стоит на берегу. 0 - судно без киля. Меряют заново, когда вес заметно другой.
+func _keel_down() -> float:
 	var k := bilge.keel_piece
-	if k == null or not _afloat:
-		return d
-	var l := G.world.water_level(global_position.x, global_position.z)
-	return d if l < -900.0 else maxf(d, l - (global_transform * k.xf * Vector3(0, -Shaped.KEEL.x * 0.5 - Shaped.deep(k.data, k.size.x), 0)).y)
+	if k == null or _cols.is_empty():
+		return 0.0
+	var key := Vector2(roundf(log(maxf(mass, 1.0)) * 40.0), snappedf(water, 0.5))
+	if key == _sits_for:
+		return _sits
+	_sits_for = key
+	var want := mass / 1000.0 + water
+	var lo := INF
+	var hi := -INF
+	for i in _cols.size() / 5:
+		lo = minf(lo, _cols[i * 5 + 2])
+		hi = maxf(hi, _cols[i * 5 + 3])
+	for n in 12:
+		var mid := (lo + hi) * 0.5
+		var out := 0.0
+		for i in _cols.size() / 5:
+			out += clampf(mid - _cols[i * 5 + 2], 0.0, _cols[i * 5 + 3] - _cols[i * 5 + 2]) * _cols[i * 5 + 4]
+		for q in _solid:  # само дерево тоже держит, см. _buoy
+			out += q.w * clampf((mid - q.y) / 0.34 + 0.5, 0.0, 1.0)
+		if out < want:
+			lo = mid
+		else:
+			hi = mid
+	_sits = maxf(0.0, lo - (k.xf * Vector3(0, -Shaped.KEEL.x * 0.5 - Shaped.deep(k.data, k.size.x), 0)).y)
+	return _sits
 
 
 ## Ближайшая вода, где судно всплывёт: {d - направление, r - метров, clear - путь свободен}. Пусто - воды рядом нет.
@@ -1136,6 +1161,7 @@ func _measure() -> void:
 	_len = maxf(1.5, _hi.z - _lo.z)
 	_wide = maxf(1.0, _hi.x - _lo.x)
 	_cols = bilge.columns(self)
+	_sits_for = Vector2.INF
 	_by_keel = not _cols.is_empty()
 	if _cols.is_empty():
 		for p in parts:
