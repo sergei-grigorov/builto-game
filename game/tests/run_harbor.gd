@@ -381,7 +381,8 @@ func _climb_up(t: Node, v: Dictionary, w: Dictionary) -> void:
 		await t.sec(0.5)
 		if ship.side_ladder:
 			calm = maxf(calm, ship.side_ladder._calm)
-			if not ship.side_ladder.pieces.is_empty():
+			# Ещё висит прежний, причальный, и его как раз тянут наверх: это не в счёт.
+			if not ship.side_ladder.pieces.is_empty() and ship.side_ladder._job != "up":
 				break
 		fast = maxf(fast, G.flat(ship.linear_velocity).length())
 	print("    спокойно стояло до %.1f с, ход до %.2f м/с, дело у трапа «%s»" % [calm, fast, ship.side_ladder._job if ship.side_ladder else "-"])
@@ -418,6 +419,9 @@ func _climb_up(t: Node, v: Dictionary, w: Dictionary) -> void:
 			P.yaw = atan2(-d.x, -d.z)
 		P.pitch = 0.2 if on.y > -1.8 else 1.2  # затянуло под днище - сперва наверх
 		P.stick = Vector2(0, -1)
+		if on.y < -3.0 and i % 10 == 0:
+			var g := P.global_position
+			print("      под днищем: в осях судна %s, дно на %.1f, сам на %.1f, порода %.2f, палуба %s, в воде %s, умер %s, силы %.0f, ход %s, земля %s" % [on.snappedf(0.1), G.world.top(g.x, g.z), g.y, G.world.density(g + Vector3(0, 0.55, 0)), P.deck, P.in_water, P.dead, P.energy, P.velocity.snappedf(0.1), G.terrain.loaded(g)])
 		await t.sec(0.1)
 		if P.deck == ship and P.is_on_floor() and not P.climbing and absf(on.x) < ship._wide * 0.5 - 0.5 and on.y > Mate.on_deck(ship, Vector3(0, 0, on.z)).y - 0.6:
 			break
@@ -426,12 +430,19 @@ func _climb_up(t: Node, v: Dictionary, w: Dictionary) -> void:
 	if P.deck != ship:
 		print("    застрял: в осях судна ", ship.to_local(P.global_position).snappedf(0.1), " трап ", p.xf.origin.snappedf(0.1), " борт ", p.data.side, " лезет ", P.climbing, " в воде ", P.in_water, " трапов ", ship.side_ladder.pieces.size() if ship.side_ladder else -1)
 	t.ok(tr.told and float(tr.hail) > 0.0, "судно ждёт, что скажет человек")
+	print("    рейс: в деле %s, нога %s, на мели %.3f, садилось %d, на сухом %.1f с, сколько уже на борту %.1f с, глубина %.1f при нужной %.1f, точек пути %d" % [tr in H.trips, tr.leg, float(tr.stuck), int(tr.get("hits", 0)), float(tr.get("dry", 0.0)), float(tr.get("board", 0.0)), Seaway.depth(ship.global_position), float(tr.need), (tr.way as Array).size()])
 	# Судно дрейфует и качается, поэтому место человека смотрим в осях судна.
 	var was := ship.to_local(P.global_position)
 	await t.till(func() -> bool: return tr.get("lift", false), 16.0)
 	t.ok(tr.get("lift", false) and ship.to_local(P.global_position).distance_to(was) < 1.5, "промолчал - взяли попутчиком и с места не сдёрнули: %.1f м" % ship.to_local(P.global_position).distance_to(was))
 	var from := ship.global_position
-	await t.till(func() -> bool: return ship.side_ladder.pieces.is_empty() and ship.global_position.distance_to(from) > 4.0, 40.0)
+	var tick := [0]
+	await t.till(func() -> bool:
+		if Time.get_ticks_msec() - int(tick[0]) > 2000:
+			tick[0] = Time.get_ticks_msec()
+			var c1: Vector3 = G.vec(tr.way[0]) if not (tr.way as Array).is_empty() else ship.global_position
+			print("      отход: прошли %.1f, ход %.2f, нога %s, точек %d, до первой %.0f м, нос %.1f к ней, глубина %.1f, на мели %.3f, садилось %d, упёрлось %d, промер %s, якорь %s, шлюпка %s, касаний %d, трапов %d «%s» спокойно %.1f" % [ship.global_position.distance_to(from), ship.linear_velocity.length(), tr.leg, (tr.way as Array).size(), G.flat(c1 - ship.global_position).length(), (-ship.global_basis.z * Vector3(1, 0, 1)).signed_angle_to((c1 - ship.global_position) * Vector3(1, 0, 1), Vector3.UP), Seaway.depth(ship.global_position), float(tr.stuck), int(tr.get("hits", 0)), int(tr.get("balk", 0)), H._anew.has(tr.id), ship.moored, tr.get("stop", false), PhysicsServer3D.body_get_direct_state(ship.get_rid()).get_contact_count(), ship.side_ladder.pieces.size(), ship.side_ladder._job, ship.side_ladder._calm])
+		return ship.side_ladder.pieces.is_empty() and ship.global_position.distance_to(from) > 4.0, 40.0)
 	t.ok(ship.side_ladder.pieces.is_empty(), "пошли дальше и подняли трап: прошли %.0f м, ход %.1f м/с" % [ship.global_position.distance_to(from), ship.linear_velocity.length()])
 	t.ok(P.deck == ship and not P.in_water, "человек на палубе: %s" % (ship.global_transform.affine_inverse() * P.global_position).snappedf(0.1))
 	P.deck = null
