@@ -550,18 +550,13 @@ func _r() -> void:
 	_ok(t >= 0.0, "принёс и отдал: %.0f с" % t)
 	F.squad.dismiss(q)
 	# Отнятое по дороге на суд возвращают из рук в руки, и из прежних записей тоже.
-	F.trial.small.clear()
-	F.gossip.acts.clear()  # за хлеб здесь не судят: пока есть дело, инструмент не отдают
 	v.erase("case")
-	v.erase("wanted")
 	v.kept = [{"id": "axe_stone", "n": 1}]
 	var axes := P.bag.count("axe_stone")
 	t = await _wait(func() -> bool: return is_instance_valid(F.trial._giver) and (F.trial._giver.brain is Trial.Returner or P.bag.count("axe_stone") > axes), 10.0)
 	_ok(t >= 0.0, "инструмент несут")
 	var o: Person = F.trial._giver
 	t = await _wait(func() -> bool: return P.bag.count("axe_stone") > axes, 70.0)
-	if t < 0.0:
-		print("      дело %s, инструмент %s, несёт %s" % [v.get("case", {}).get("k", "-"), v.get("tools"), [o.pname, o.state, o.global_position.distance_to(P.global_position), o.brain is Trial.Returner, o._path] if is_instance_valid(o) else "-"])
 	_ok(t >= 0.0 and is_instance_valid(o) and o.global_position.distance_to(P.global_position) < 3.0 and not v.has("tools"), "отдали в руки: %.0f с" % t)
 
 

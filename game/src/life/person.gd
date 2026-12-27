@@ -1312,14 +1312,10 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 		if all.is_empty():
 			_told = _asked
 			_path = PackedVector3Array([to]) + tail
+		elif _path.is_empty() and Route.tight(global_position, to, all):
+			_told = _asked
+			_path = Route.around(global_position, to, all) + tail
 		else:
-			# Преграда у самых ног: простую дорогу ищет сразу, а не нашлась - ждёт ответа потока, тот ищет дольше.
-			if _path.is_empty() and Route.tight(global_position, to, all):
-				_path = Route.around(global_position, to, all, false)
-				if Route.fair(global_position, _path, all):
-					_told = _asked
-				_path += tail
-		if _told != _asked:
 			# Дорогу ищет рабочий поток, а человек пока идёт прежней. Следы домов в списке больше никто не меняет.
 			if _path.is_empty():
 				_path = PackedVector3Array([to]) + tail
