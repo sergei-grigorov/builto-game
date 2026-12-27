@@ -284,27 +284,18 @@ static func work(v: Dictionary, most := 100000) -> void:
 		_part(v)
 
 
-## Треть поселений застаёшь посреди стройки: дом уже поднят на треть или на две, люди работают. Очередь может дойти до пашни, колодца
-## или прилавка: недостроенными их не видно, поэтому такое доделывают и берутся за следующее, пока не дойдёт до дома.
+## Треть поселений застаёшь посреди стройки: дом уже поднят на треть или на две, люди работают.
 static func _part(v: Dictionary) -> void:
-	var turn := int(v.get("parts", 0))
-	if turn == 0:
-		Fate.live(v)
+	Fate.live(v)
 	v.parted = true
-	v.erase("parts")
-	if v.get("wild", false) or not room(v) or not (v.queue as Array).is_empty() or turn == 0 and absi(hash([v.id, int(G.sky.time / 2.0)])) % 100 > 36:
+	if v.get("wild", false) or not room(v) or not (v.queue as Array).is_empty() or absi(hash([v.id, int(G.sky.time / 2.0)])) % 100 > 36:
 		return
 	var F := G.folk
-	var was := (v.done as Array).size()
 	F._start_next(v)
-	if (v.done as Array).size() <= was:
-		return  # строить нечего или негде, см. Folk._no_room
 	var n := (v.queue as Array).size()
 	if n < 14 or Folk.FLEET.has(v.done[-1]):
-		v.laying = "step"
-		if turn < MINOR:
-			v.parts = turn + 1
-			v.erase("parted")  # ещё не всё: за следующее - когда доложат это
+		if n > 0:
+			v.laying = "step"
 		return
 	v.plan = (v.queue as Array).duplicate()
 	v.stage = "build"
@@ -312,9 +303,6 @@ static func _part(v: Dictionary) -> void:
 	v.keep = int(n * (0.3 + 0.5 * float(absi(hash([v.id, v.done.size()])) % 100) / 100.0))
 	v.laying = "part"
 	v.pile = maxf(float(v.get("pile", 0.0)), 14.0)  # и материал у стройки уже лежит
-
-
-const MINOR := 4  # сколько мелочей подряд доделывают, прежде чем дойдёт до дома
 
 
 static func _work(v: Dictionary, most: int) -> void:
