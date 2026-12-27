@@ -1419,6 +1419,9 @@ static func _ballast(s: Soup, data: Dictionary) -> void:
 		var r := 0.17 * sqrt(i + 0.4)
 		var z := 0.10 + 0.03 * (i % 3)
 		var p := Vector3(cos(a) * r, 0.02 + (0.10 if i < 3 else 0.0), sin(a) * r)
+		if data.has("hull"):
+			var o := Basis(Vector3.UP, fmod(float(data.x) * 3.7 + float(data.z), TAU)) * p
+			p.y = maxf(p.y, rise_at(data.hull, absf(o.z + float(data.z)) + maxf(z, 0.12)) + KEEL.x * 0.5 + 0.09 - float(data.y))
 		var c := Color(0.58, 0.53, 0.54) * (0.88 + 0.2 * fmod(i * 0.37, 1.0))
 		c.a = 1.0
 		_beam(s, PackedVector3Array([p - Vector3(0.12, 0, 0.02), p + Vector3(0.12, 0.01, 0.02)]), [Vector3(0, 0, z), Vector3(0, 0, z * 0.8)], [Vector3(0, 0.09, 0), Vector3(0, 0.08, 0)], c, 13.0)

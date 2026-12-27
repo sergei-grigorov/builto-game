@@ -1002,7 +1002,11 @@ static func _plan_ballast(s: Ship, q: Vector3) -> Dictionary:
 	for p in s.other:
 		if p.data.form == "ballast" and absf(float(p.data.x) - x) < 0.4 and absf(float(p.data.z) - z) < 0.4 and absf(float(p.data.get("y", y)) - y) < 0.3:
 			return _no(s, Lang.t("Здесь балласт уже лежит"))
-	return {"xf": s.xf * Transform3D(Basis(Vector3.UP, fmod(x * 3.7 + z, TAU)), Vector3(x, y, z)), "size": Vector3(0.7, 0.3, 0.7), "data": {"form": "ballast", "keel": s.rid, "x": x, "z": z, "y": y, "k": 5}, "cost": 5, "why": Lang.t("Балласт у киля: судно сядет глубже и станет устойчивее") if absf(z) < 0.5 else Lang.t("Балласт с краю: судно накренится сюда")}
+	# По чему лежат камни: у кормы днище уже, и крайние поднимаются по нему, а не уходят сквозь доски.
+	var a := s.stations[_segment(s, x - 0.4)]
+	var b := s.stations[mini(_segment(s, x + 0.4) + 1, s.stations.size() - 1)]
+	var hull := a if float(a.w) < float(b.w) else b
+	return {"xf": s.xf * Transform3D(Basis(Vector3.UP, fmod(x * 3.7 + z, TAU)), Vector3(x, y, z)), "size": Vector3(0.7, 0.3, 0.7), "data": {"form": "ballast", "keel": s.rid, "hull": {"w": hull.w, "h": hull.h, "m": hull.m}, "x": x, "z": z, "y": y, "k": 5}, "cost": 5, "why": Lang.t("Балласт у киля: судно сядет глубже и станет устойчивее") if absf(z) < 0.5 else Lang.t("Балласт с краю: судно накренится сюда")}
 
 
 ## Мешок с песком в пробоину: закрывает почти всю дыру. Быстро, но доска надёжнее.

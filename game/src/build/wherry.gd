@@ -24,6 +24,14 @@ static func oars(s: Yard.Ship, xs: Array, bare: Array = []) -> Array[Build.Piece
 
 
 ## Мелочь малого судна одной деталью: [вид, x, y, z, поворот, размер]. Лежит в корпусе одной сеткой с ним и ничего не стоит кадру.
+## Сколько от середины до борта на этом отрезке у самого пола (y - в осях киля).
+static func _side(s: Yard.Ship, a: float, b: float, y: float) -> float:
+	var out := INF
+	for i in 5:
+		out = minf(out, Rowing.reach(s, lerpf(a, b, i / 4.0), y - Shaped.KEEL.x * 0.5))
+	return out
+
+
 ## Где у борта лежит багор: сразу за убранными вёслами, не на лопастях.
 static func _clear(s: Yard.Ship, z: float) -> float:
 	for p in Rowing.of(s, "oars"):
@@ -89,8 +97,11 @@ static func kit(s: Yard.Ship) -> Dictionary:
 		if not bench.is_empty():
 			o = Rowing.spot(s, float(bench[-1]))
 			if not o.is_empty():
-				put.call("hook", (float(bench[0]) + float(bench[-1])) * 0.5, floor_.call(0.0) + 0.05, float(o["in"]) - 0.16, 0.0, 1.2)
-				put.call("scoop", float(bench[0]) + 0.45, floor_.call(float(bench[0])) + 0.05, 0.4 - float(o["in"]), 0.7)
+				# У борта, но целиком внутри: в корме он сходится, и дальний конец крюка выглядывал сквозь обшивку.
+				var mid := (float(bench[0]) + float(bench[-1])) * 0.5
+				put.call("hook", mid, floor_.call(0.0) + 0.05, _side(s, mid - 1.45, mid + 1.45, floor_.call(0.0)) - 0.12, 0.0, 1.2)
+				x = float(bench[0]) + 0.45
+				put.call("scoop", x, floor_.call(x) + 0.05, 0.34 - _side(s, x - 0.4, x + 0.4, floor_.call(x)), 0.7)
 	if list.is_empty():
 		return {}
 	return {"xf": s.xf, "size": Vector3(0.6, 0.3, 0.6), "data": {"form": "kit", "keel": s.rid, "list": list}, "cost": 1, "bad": ""}

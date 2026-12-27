@@ -592,11 +592,16 @@ TEST_CASE("Рыхлая ямка от пня: ни козырька, ни ров
     World w(7);
     w.set_soft(true);
     const Vec3 p = meadow(w);
-    w.dent(p, 0.7F, 0.32F);
     const auto cx = static_cast<std::int32_t>(std::floor(p.x / CHUNK)),
                cz = static_cast<std::int32_t>(std::floor(p.z / CHUNK));
+    // Неподалёку может быть вход в пещеру со своими валиками: сравниваем с тем, что было до ямки.
+    std::array<std::size_t, 9> was{};
     for (int k = 0; k < 9; ++k)
-        CHECK(w.rims(cx + k % 3 - 1, cz + k / 3 - 1).idx.empty());
+        was[static_cast<std::size_t>(k)] = w.rims(cx + k % 3 - 1, cz + k / 3 - 1).idx.size();
+    w.dent(p, 0.7F, 0.32F);
+    for (int k = 0; k < 9; ++k)
+        CHECK(w.rims(cx + k % 3 - 1, cz + k / 3 - 1).idx.size() ==
+              was[static_cast<std::size_t>(k)]);
     // Столбцы земли стоят через полметра: крутизна - между соседними.
     float steep = 0;
     for (int j = -4; j <= 4; ++j)
@@ -607,6 +612,64 @@ TEST_CASE("Рыхлая ямка от пня: ни козырька, ни ров
                  std::fabs(w.top(p.x + b, p.z + a + VOX) - w.top(p.x + b, p.z + a)) / VOX});
         }
     CHECK(steep < 0.85F);
+}
+
+TEST_CASE("Рыхлая ямка где угодно: валика нет ни у неё, ни на нетронутой круче поодаль") {
+    // 441,8 478,2 - под дёрном глина; 82,5 -865 - в двадцати шагах скала; остальные - горные
+    // склоны.
+    struct Spot {
+        std::uint32_t seed;
+        float x, z, r;
+    };
+    for (const Spot q :
+         {Spot{7, 441.83F, 478.25F, 0.7F}, Spot{7, -711.46F, 457.41F, 1.0F},
+          Spot{7, -781.68F, 538.37F, 1.0F}, Spot{42, 82.52F, -865.06F, 0.7F},
+          Spot{1001, -98.23F, 683.58F, 0.7F}, Spot{1001, -597.27F, -587.72F, 1.0F}}) {
+        CAPTURE(q.seed);
+        CAPTURE(q.x);
+        World w(q.seed);
+        w.set_soft(true);
+        const auto cx = static_cast<std::int32_t>(std::floor(q.x / CHUNK)),
+                   cz = static_cast<std::int32_t>(std::floor(q.z / CHUNK));
+        w.dent({q.x, w.top(q.x, q.z), q.z}, q.r, 0.32F);
+        for (int k = 0; k < 9; ++k)
+            CHECK(w.rims(cx + k % 3 - 1, cz + k / 3 - 1).idx.empty());
+    }
+}
+
+TEST_CASE("Вход в пещеру: дёрн держится до обрыва, а в новых мирах тонкой корки над сводом нет") {
+    std::array<int, 2> thin{};
+    for (int v = 0; v < 2; ++v) {
+        World w(7, 6 + v);
+        w.set_soft(true);
+        int bald = 0;
+        for (std::int32_t cz = -60; cz < -40; ++cz)
+            for (std::int32_t cx = -20; cx < 10; ++cx) {
+                const float x0 = static_cast<float>(cx) * CHUNK,
+                            z0 = static_cast<float>(cz) * CHUNK;
+                if (!w.gen().mouths(x0 - 1, z0 - 1, CHUNK + 4))
+                    continue;
+                std::vector<std::uint8_t> m;
+                for (int k = 0; k < CN * CN; ++k) {
+                    const int i = k % CN, j = k / CN;
+                    const float x = x0 + static_cast<float>(i) * VOX,
+                                z = z0 + static_cast<float>(j) * VOX, y = w.top(x, z);
+                    const Column c = w.gen().column(x, z);
+                    if (c.height < 4 || c.rock >= 0.2F || y < c.height - 0.3F ||
+                        w.gen().density(x, y - 0.45F, z, c) >= 0)
+                        continue;
+                    ++thin[static_cast<std::size_t>(v)];
+                    if (m.empty())
+                        m = w.lawn(cx, cz);
+                    const auto a = static_cast<std::size_t>(i * LAWN / CN),
+                               b = static_cast<std::size_t>(j * LAWN / CN);
+                    bald += w.material(x, y - 0.1F, z) == M_TURF && m[(b * LAWN + a) * 4] < 100;
+                }
+            }
+        CHECK(bald * 50 <= thin[static_cast<std::size_t>(v)]);
+    }
+    CHECK(thin[0] > 50);
+    CHECK(thin[1] * 5 < thin[0]);
 }
 
 TEST_CASE("Карта дёрна: на лугу трава, на дороге её нет, у ямы край и свисающий валик") {
@@ -797,6 +860,7 @@ TEST_CASE("У стены дома земля поднимается валико
     REQUIRE(!got.mesh.idx.empty());
     REQUIRE(got.made.size() == got.mesh.pos.size() / 3 * 4);
     float top = 0, seam = 0, away = 0;
+    int dark = 0;
     for (std::size_t v = 0; v < got.mesh.pos.size() / 3; ++v) {
         const float x = got.mesh.pos[v * 3], y = got.mesh.pos[v * 3 + 1] - 1;
         CHECK(y > -0.001F);
@@ -807,7 +871,15 @@ TEST_CASE("У стены дома земля поднимается валико
             seam = std::max(seam, y);
         if (x > 3.6F)
             away = std::max(away, y);
+        // Складка темна у самой стены, а к краю сетки под домом сходит на нет: иначе у дома,
+        // которого не видно, край читался чёрными зубцами.
+        const int fold = got.made[v * 4];
+        if (x < 1.80F)
+            CHECK(fold < 20);
+        if (x > 2.03F && x < 2.09F)
+            dark = std::max(dark, fold);
     }
+    CHECK(dark > 200);
     CHECK(top > 0.09F);
     CHECK(seam < 0.01F);
     CHECK(away < 0.01F);

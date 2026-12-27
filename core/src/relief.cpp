@@ -247,7 +247,11 @@ Relief relief(const MeshData& m, Vec3 lo, Vec3 hi, Fine fine, Vec3 origin,
                         q[0] /= l;
                         q[1] /= l;
                         q[2] /= l;
-                        const float k = clamp01(1 - e.d / (0.10F + 0.10F * e.k));
+                        // Под стеной складка светлеет к краю мелкой сетки: где стены не видно, он
+                        // не должен читаться чёрными зубцами. У ствола и пня в неё смотрят до самой
+                        // середины.
+                        const float k = clamp01(1 - e.d / (0.10F + 0.10F * e.k)) *
+                                        (e.round ? 1.0F : clamp01(1 + (e.d + 0.06F) / 0.18F));
                         fold = static_cast<std::uint8_t>(k * k * 255.0F);
                     }
                 }

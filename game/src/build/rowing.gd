@@ -176,10 +176,12 @@ static func plan_thwart(s: Yard.Ship, q: Vector3) -> Dictionary:
 		data.leg = snappedf(float(o.seat) - float(o.floor), 0.01)  # по палубе ходят: банки у бортов, посередине проход
 		data.aisle = AISLE if float(o["in"]) < 1.32 else 0.56
 		# Куда приходит пятка кницы: в корме борт под сиденьем уже подобран.
-		var low := INF
-		for e: float in [-SPAN + 0.09, SPAN - 0.09]:
-			low = minf(low, reach(s, x + e, float(o.seat) - knee(data.leg)))
-		data.foot = snappedf(low, 0.01)
+		# Обе кницы и концы досок меряем каждый на своём месте: иначе в корме они выходили сквозь обшивку.
+		var tips := []
+		for e: float in [-1.0, 1.0]:
+			tips.append(snappedf(minf(reach(s, x + e * SPAN, float(o.seat) - 0.05), reach(s, x + e * (SPAN - 0.12), float(o.seat) - 0.08)), 0.01))
+			tips.append(snappedf(minf(reach(s, x + e * (SPAN - 0.12), float(o.seat) - knee(data.leg) - 0.05), reach(s, x + e * (SPAN - 0.06), float(o.seat) - knee(data.leg) - 0.05)), 0.01))
+		data.tips = tips
 	return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(x, Shaped.KEEL.x * 0.5 + float(o.seat), 0)), "size": Vector3(0.24, 0.045, float(o["in"]) * 2.0), "data": data, "cost": 1, "why": Lang.t("Банка: сиденье поперёк шлюпки, держит борта")}
 
 
@@ -278,8 +280,8 @@ static func soup(s: Shaped.Soup, data: Dictionary) -> void:
 		"thwart" when data.has("leg"):
 			# Бортовое сиденье: доски вдоль борта на двух кницах от него. Посередине судна свободный проход.
 			var in_ := brink(data)
-			var out := half - 0.02
-			var foot := float(data.get("foot", half)) - 0.03
+			var tips: Array = data.get("tips", [half, half - 0.28, half, half - 0.28])  # [борт у доски, борт у пятки] у кормового и носового конца
+			var out := minf(half, minf(tips[0], tips[2])) - 0.02
 			var n := maxi(2, roundi((out - in_) / 0.17))
 			var w := (out - in_) / n
 			for e: float in [-1.0, 1.0]:
@@ -287,9 +289,11 @@ static func soup(s: Shaped.Soup, data: Dictionary) -> void:
 					var z := (in_ + w * (i + 0.5)) * e
 					Props.bar(s, Vector3(-SPAN, 0, z), Vector3(SPAN, 0, z), w * 0.5 - 0.004, 0.022, Shaped.SAPWOOD * (0.93 + 0.05 * (i % 2)), 12.0)
 				for x: float in [-SPAN + 0.09, SPAN - 0.09]:
+					var side := minf(half + 0.03, float(tips[0 if x < 0.0 else 2]) - 0.01)
+					var foot := float(tips[1 if x < 0.0 else 3]) - 0.02
 					# Кница: полка под досками и подкос к борту.
-					Props.bar(s, Vector3(x, -0.045, (in_ + 0.04) * e), Vector3(x, -0.045, (half + 0.03) * e), 0.030, 0.024, Shaped.DARK, 12.0)
-					Shaped._beam(s, PackedVector3Array([Vector3(x, -0.06, (in_ + 0.10) * e), Vector3(x, -0.13, lerpf(in_, minf(half, foot + 0.12), 0.62) * e), Vector3(x, -knee(data.leg), foot * e)]), [Vector3(0.028, 0, 0), Vector3(0.030, 0, 0), Vector3(0.030, 0, 0)], [Vector3(0, 0.025, 0), Vector3(0, 0.03, 0.015 * e), Vector3(0, 0.035, 0.02 * e)], Shaped.DARK, 19.0)
+					Props.bar(s, Vector3(x, -0.045, (in_ + 0.04) * e), Vector3(x, -0.045, side * e), 0.030, 0.024, Shaped.DARK, 12.0)
+					Shaped._beam(s, PackedVector3Array([Vector3(x, -0.06, (in_ + 0.10) * e), Vector3(x, -0.13, lerpf(in_, minf(side, foot + 0.12), 0.62) * e), Vector3(x, -knee(data.leg), foot * e)]), [Vector3(0.028, 0, 0), Vector3(0.030, 0, 0), Vector3(0.030, 0, 0)], [Vector3(0, 0.025, 0), Vector3(0, 0.03, 0.015 * e), Vector3(0, 0.035, 0.02 * e)], Shaped.DARK, 19.0)
 		"thwart":
 			for e: float in [-0.062, 0.062]:
 				Props.bar(s, Vector3(e, 0, -half), Vector3(e, 0, half), 0.058, 0.022, Shaped.SAPWOOD * (0.96 + e), 12.0)

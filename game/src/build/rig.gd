@@ -975,6 +975,7 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 	var c := PackedColorArray()
 	var uv := PackedVector2Array()
 	var idx := PackedInt32Array()
+	var thin := PackedInt32Array()  # полотно пореже, для взгляда поодаль
 	if kind == "tube":
 		for e in 2:
 			for i in 7:
@@ -1091,6 +1092,15 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 					if (side < 0.0) != (kind in ["slant", "gaff", "lateen", "lug"]):
 						quad.reverse()
 					idx.append_array(quad)
+					if j % 2 == 0:
+						# Поодаль строк вдвое меньше. Лицо и изнанка лежат в одних точках, и общий упрощатель их путал: грань вставала
+						# наизнанку, и на светлом парусе темнел лоскут с резким краем.
+						var b := a + (M + 1) * 2
+						var two := [a, a + 1, b + 1, a, b + 1, b]
+						if (side < 0.0) != (kind in ["slant", "gaff", "lateen", "lug"]):
+							two.reverse()
+						thin.append_array(two)
+		var cloth_ := idx.size()
 		# Ликтрос: по кромкам толстый канат.
 		var hem := []
 		for j in N + 1:
@@ -1143,6 +1153,7 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 			for g in 5:
 				var a := from + i * 6 + g
 				idx.append_array([a, a + 1, a + 6, a + 1, a + 7, a + 6])
+		thin.append_array(idx.slice(cloth_))
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = v
@@ -1150,11 +1161,8 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 	arr[Mesh.ARRAY_COLOR] = c
 	arr[Mesh.ARRAY_TEX_UV] = uv
 	arr[Mesh.ARRAY_INDEX] = idx
-	var im := ImporterMesh.new()
-	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr)
-	if kind in ["square", "course", "topsail", "slant", "gaff", "lateen", "lug"]:
-		im.generate_lods(60.0, -1.0, [])
-	var m := im.get_mesh()
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {0.7: thin} if not thin.is_empty() else {})
 	return G.keep(_meshes, kind, m)
 
 

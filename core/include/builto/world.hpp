@@ -186,6 +186,10 @@ private:
     [[nodiscard]] const Edit* find(ChunkKey k) const;
     [[nodiscard]] float point_d(std::int32_t ix, std::int32_t iy, std::int32_t iz,
                                 const Column* c = nullptr) const;
+    /// Насколько нетронутая земля выше расчётной высоты: у гор её ломает шум.
+    [[nodiscard]] float rough(std::int32_t ix, std::int32_t iz, const Column& c) const;
+    /// Меняли ли землю в этом столбике у поверхности h.
+    [[nodiscard]] bool edited(std::int32_t ix, std::int32_t iz, float h) const;
     [[nodiscard]] Mat point_m(std::int32_t ix, std::int32_t iy, std::int32_t iz,
                               const Column* c = nullptr) const;
     void set_point(std::int32_t ix, std::int32_t iy, std::int32_t iz, float d, Mat m,
@@ -207,7 +211,7 @@ private:
     void pebbles(std::int32_t cx, std::int32_t cz, std::vector<float>& out) const;
     bool pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept, std::vector<float>& drop,
               std::vector<float>* grit = nullptr, std::vector<float>* fresh = nullptr,
-              std::vector<float>* mold = nullptr) const;
+              std::vector<float>* mold = nullptr, std::vector<float>* rest = nullptr) const;
     [[nodiscard]] float road_share(float x, float z) const;
     /// Лежит ли здесь дёрн или снег на нетронутой земле: 0,5 - край, у скал, пляжей и круч -
     /// меньше.

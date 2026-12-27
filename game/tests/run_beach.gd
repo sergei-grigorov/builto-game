@@ -287,7 +287,7 @@ func _row(t: Node, b: Vehicle) -> void:
 		await t.put(b.global_transform * Vector3(0, 0.6, 0.55))
 		await t.sec(1.0)
 		var q: Build.Piece = b.parts.filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == form)[-1]
-		await t.aim(b.global_transform * (q.xf * (Vector3.ZERO if form == "thwart" else Vector3(0.6, q.size.y * 0.57, 0))))
+		await t.aim(b.global_transform * (q.xf * (Vector3.ZERO if form == "thwart" else Vector3(0.6, Shaped.tiller_at(q.size, q.data), 0))))
 		print("    кнопки: ", t.names(), ", в осях лодки ", b.to_local(P.global_position), ", деталь ", q.xf.origin, " ", q.size, ", палуба ", P.deck == b, ", за вёслами ", P.vehicle != null, ", луч ", P.acts.hit.get("collider"))
 		var act: String = "За вёсла" if form == "thwart" else "За румпель"
 		if not await t.do(act):

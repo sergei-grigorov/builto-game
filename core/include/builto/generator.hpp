@@ -2,6 +2,7 @@
 #include "builto/noise.hpp"
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -106,7 +107,11 @@ public:
         [[nodiscard]] float cave(float y);
 
     private:
-        float height_, rock_, roof_, floor_;
+        static constexpr float CRUST = 1.0F; // тоньше этого корка над сводом не держится
+        [[nodiscard]] float hollow(float y);
+        float height_, rock_, roof_;
+        bool crumbly_;
+        float floor_, under_ = NAN;
         NoiseLine rough_, tube_, bend_, hall_;
     };
     [[nodiscard]] Mat material(float x, float y, float z, const Column& c) const;

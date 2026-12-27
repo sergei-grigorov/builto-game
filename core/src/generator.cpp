@@ -428,12 +428,25 @@ float Generator::density(float x, float y, float z, const Column& c) const {
 Generator::Shaft::Shaft(const Generator& g, float x, float z, const Column& c)
     : height_(c.height), rock_(c.rock),
       // Вход на поверхность только местами и никогда под водой.
-      roof_(lerp(7.0F, -3.0F, g.gate(x, z))),
+      roof_(lerp(7.0F, -3.0F, g.gate(x, z))), crumbly_(g.version_ > 6),
       floor_(WORLD_BOTTOM + 3 + 2 * noise2(x / 15, z / 15, g.seed_ + 35)),
       rough_(x / 9, z / 9, g.seed_ + 34), tube_(x / 34, z / 34, g.seed_ + 31),
       bend_(x / 37 + 9, z / 37, g.seed_ + 32), hall_(x / 58, z / 58, g.seed_ + 33) {}
 
 float Generator::Shaft::cave(float y) {
+    const float depth = height_ - y;
+    const float s = hollow(y);
+    // Корка тоньше метра над сводом не держится: она осыпалась ещё при рождении мира, и край у
+    // входа толстый. Спрашиваем один раз на столбик и только там, где своды подходят к самой траве.
+    if (crumbly_ && depth < CRUST && roof_ < CRUST) {
+        if (std::isnan(under_))
+            under_ = hollow(height_ - CRUST);
+        return std::min(s, under_);
+    }
+    return s;
+}
+
+float Generator::Shaft::hollow(float y) {
     const float depth = height_ - y;
     if (depth < roof_ || (height_ < 4.0F && depth < 12))
         return 100;

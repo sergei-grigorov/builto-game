@@ -19,7 +19,10 @@ func tick(eye: Vector3) -> void:
 			if absf((k.x + 0.5) * Build.REGION - eye.x) > AROUND + 8.0 or absf((k.z + 0.5) * Build.REGION - eye.z) > AROUND + 8.0:
 				_built.erase(k)
 				continue
-			var ids: Array = G.build._regions[k].ids
+			var r: Dictionary = G.build._regions[k]
+			if not r.live or not r.get("seen", false):
+				continue  # дома ещё не видно: валик вокруг пустого места торчал бы тёмным рваным краем
+			var ids: Array = r.ids
 			var was: Array = _built.get(k, [0, []])
 			if was[0] != hash(ids):
 				was = [hash(ids), _pieces(ids)]

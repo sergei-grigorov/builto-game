@@ -468,6 +468,35 @@ Mat World::material(float x, float y, float z) const {
     return plain(point_m(near_point(x), near_point(y), near_point(z)));
 }
 
+float World::rough(std::int32_t ix, std::int32_t iz, const Column& c) const {
+    if (c.rock <= 0.2F)
+        return 0;
+    Generator::Shaft shaft(gen_, fl(ix) * VOX, fl(iz) * VOX, c);
+    float prev = -1;
+    for (std::int32_t iy = near_point(c.height + 3); fl(iy) * VOX > c.height - 3; --iy) {
+        const float d = shaft.density(fl(iy) * VOX);
+        if (d > 0)
+            return (fl(iy) + (prev < 0 ? d / (d - prev) : 0.0F)) * VOX - c.height;
+        prev = std::min(d, -0.001F);
+    }
+    return 0;
+}
+
+bool World::edited(std::int32_t ix, std::int32_t iz, float h) const {
+    for (std::int32_t iy = near_point(h + 4); fl(iy) * VOX > h - 3;) {
+        const ChunkKey k = chunk_of(ix, iy, iz);
+        const Edit* e = find(k);
+        if (e == nullptr) {
+            iy = k.y * CN - 1; // весь кусок не тронут
+            continue;
+        }
+        if (e->m[at(ix - k.x * CN, iy - k.y * CN, iz - k.z * CN)] != NATURAL)
+            return true;
+        --iy;
+    }
+    return false;
+}
+
 float World::surface_nl(float x, float z, float from) const {
     const std::int32_t ix = near_point(x), iz = near_point(z);
     const Column c = gen_.column(fl(ix) * VOX, fl(iz) * VOX);
@@ -1221,6 +1250,11 @@ EditResult World::dig(Vec3 p, float r, float max_hard, float squash) {
     return out;
 }
 
+/// Мягкая почва под травой: у воды это глина, местами галька. Вырванный пень рыхлит любую.
+static bool earthy(Mat m) {
+    return m == M_TURF || m == M_DIRT || m == M_CLAY || m == M_GRAVEL;
+}
+
 EditResult World::dent(Vec3 p, float r, float deep) {
     EditResult out;
     const std::unique_lock lock(mutex_);
@@ -1242,7 +1276,7 @@ EditResult World::dent(Vec3 p, float r, float deep) {
             for (std::int32_t y = cell(now / VOX) - 1; y <= top; ++y) {
                 const Mat m = point_m(x, y, z, &c);
                 set_point(x, y, z, std::min(point_d(x, y, z, &c), now - fl(y) * VOX),
-                          low > deep * 0.35F && (m == M_TURF || m == M_DIRT) ? M_LOOSE : m, out);
+                          low > deep * 0.35F && earthy(m) ? M_LOOSE : m, out);
             }
         }
     return out;
@@ -1605,7 +1639,7 @@ void blur(std::vector<float>& g) {
 /// ушла вниз. grit - песок ли сверху там, где земля не прежняя, fresh - насколько она не прежняя.
 bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
                  std::vector<float>& drop, std::vector<float>* grit, std::vector<float>* fresh,
-                 std::vector<float>* mold) const {
+                 std::vector<float>* mold, std::vector<float>* rest) const {
     const std::shared_lock lock(mutex_);
     bool touched = false;
     for (const auto& [k, e] : edits_)
@@ -1617,17 +1651,25 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
     constexpr int V = CN + 7; // столбики породы с запасом
     const std::int32_t bx = near_point(x0) - 2, bz = near_point(z0) - 2;
     std::vector<Column> cols(V * V);
-    std::vector<float> live(V * V, 1.0F), sunk(V * V), sand(V * V), soil(V * V);
-    std::vector<bool> hit(V * V);
+    std::vector<float> live(V * V, 1.0F), sunk(V * V), sand(V * V), soil(V * V), base(V * V);
+    std::vector<bool> hit(V * V), clay(V * V), born(V * V);
     const auto vid = [](int i, int j) { return static_cast<std::size_t>(j * V + i); };
     bool any = false;
     for (int j = 0; j < V; ++j)
         for (int i = 0; i < V; ++i) {
             const float x = fl(bx + i) * VOX, z = fl(bz + j) * VOX;
             cols[vid(i, j)] = gen_.column(x, z);
-            if (!touched && !gen_.mouth(x, z, cols[vid(i, j)], VOX))
-                continue; // нетронутая земля проваливается только в пещеры
-            const float h = cols[vid(i, j)].height, y = surface_nl(x, z, h + 4);
+            // Прежняя земля: на склонах гор она то выше, то ниже расчётной высоты, и ямка мерилась
+            // бы не от неё.
+            const float h = cols[vid(i, j)].height + rough(bx + i, bz + j, cols[vid(i, j)]);
+            base[vid(i, j)] = h;
+            // Нетронутая земля проваливается только в пещеры. Рядом могли копать, но круча и скала
+            // в двадцати шагах от лопаты от этого ямой не стали.
+            const bool ours = touched && edited(bx + i, bz + j, h);
+            if (!ours && !gen_.mouth(x, z, cols[vid(i, j)], VOX))
+                continue;
+            const float y = surface_nl(x, z, h + 4);
+            born[vid(i, j)] = !ours;
             const Mat top = point_m(bx + i, near_point(y - 0.15F), bz + j, &cols[vid(i, j)]);
             if (std::fabs(y - h) < 0.12F &&
                 (top == M_TURF ||
@@ -1636,12 +1678,20 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
             hit[vid(i, j)] = any = true;
             sand[vid(i, j)] = top == M_SAND ? 1.0F : 0.0F;
             soil[vid(i, j)] = top == M_LOOSE && y < h + 0.05F ? 1.0F : 0.0F;
+            clay[vid(i, j)] = (top == M_CLAY || top == M_GRAVEL) && ours && h - y < 0.45F;
             sunk[vid(i, j)] = h - y;
             if (top != M_TURF || h - y > 0.25F)
                 live[vid(i, j)] = 0;
         }
     if (!any)
         return false;
+    // В прежних мирах дно ямки от пня осталось глиной, рыхлая только кайма: это та же рыхлая ямка.
+    for (int j = 1; j + 1 < V; ++j)
+        for (int i = 1; i + 1 < V; ++i)
+            for (int k = 0; clay[vid(i, j)] && k < 9; ++k)
+                if (soil[vid(i + k % 3 - 1, j + k / 3 - 1)] >= 1.0F)
+                    soil[vid(i, j)] = 0.99F;
+    std::vector<bool> lip(LN * LN); // здесь земля провалилась сама: край у входа в пещеру
     const auto spline = [](float v) {
         v = std::fabs(v);
         return v < 0.5F ? 0.75F - v * v : v < 1.5F ? 0.5F * (1.5F - v) * (1.5F - v) : 0.0F;
@@ -1653,7 +1703,7 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
             const int iu = std::clamp(static_cast<int>(std::lround(u)), 1, V - 2),
                       iv = std::clamp(static_cast<int>(std::lround(v)), 1, V - 2);
             float w = 0, most = 0, dug = 0, gold = 0, crumbs = 0;
-            bool near = false;
+            bool near = false, wild = true;
             for (int q = iv - 1; q <= iv + 1; ++q)
                 for (int r = iu - 1; r <= iu + 1; ++r) {
                     const float one = spline(fl(r) - u) * spline(fl(q) - v);
@@ -1664,6 +1714,7 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
                         crumbs += one * soil[vid(r, q)];
                     }
                     near = near || hit[vid(r, q)];
+                    wild = wild && (!hit[vid(r, q)] || born[vid(r, q)]);
                     // Чуть осевший дёрн рядом с ямой цел: режем его только там, где земля и правда
                     // ушла.
                     if (live[vid(r, q)] < 0.5F)
@@ -1677,13 +1728,15 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
             }
             if (mold != nullptr)
                 (*mold)[lid(i, j)] = clamp01(crumbs);
+            if (rest != nullptr)
+                (*rest)[lid(i, j)] = base[vid(iu, iv)] - cols[vid(iu, iv)].height;
             // Насколько поверхность здесь ниже прежней: край ямы там, где земля пошла вниз.
             const int a = std::clamp(static_cast<int>(u), 0, V - 2),
                       c = std::clamp(static_cast<int>(v), 0, V - 2);
             const float fu = clamp01(u - fl(a)), fv = clamp01(v - fl(c));
             float h = 0;
             for (int k = 0; k < 4; ++k)
-                h += cols[vid(a + (k & 1), c + (k >> 1))].height * ((k & 1) != 0 ? fu : 1 - fu) *
+                h += base[vid(a + (k & 1), c + (k >> 1))] * ((k & 1) != 0 ? fu : 1 - fu) *
                      ((k >> 1) != 0 ? fv : 1 - fv);
             float prev = -1, down = 1.5F;
             for (std::int32_t iy = near_point(h) + 2; fl(iy) * VOX > h - 1.5F; --iy) {
@@ -1699,9 +1752,12 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
                 prev = std::min(d, -0.001F);
             }
             drop[lid(i, j)] = down;
+            lip[lid(i, j)] = wild;
             // У глубокой ямы край там, где земля сорвалась вниз, у мелкого среза - посередине между
             // столбиками.
-            const float edge = std::clamp(most * 0.35F, 0.03F, 0.13F);
+            // У входа в пещеру земля сперва прогибается, а рвётся дальше: дёрн держится до самого
+            // обрыва.
+            const float edge = std::clamp(most * 0.35F, 0.03F, wild ? 0.42F : 0.13F);
             kept[lid(i, j)] =
                 most > 0.05F ? clamp01(0.5F + (edge - down) / std::clamp(most * 1.2F, 0.12F, 0.5F))
                              : w;
@@ -1716,6 +1772,13 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
             if (down < -0.05F)
                 kept[lid(i, j)] = std::min(kept[lid(i, j)], clamp01(0.5F + (0.13F + down) / 0.16F));
         }
+    // Размытие отнимет у края клетку, и тонкая кромка над входом осталась бы голой плитой: отдаём
+    // клетку заранее.
+    const std::vector<float> was = kept;
+    for (int j = 1; j + 1 < LN; ++j)
+        for (int i = 1; i + 1 < LN; ++i)
+            for (int k = 0; lip[lid(i, j)] && k < 9; ++k)
+                kept[lid(i, j)] = std::max(kept[lid(i, j)], was[lid(i + k % 3 - 1, j + k / 3 - 1)]);
     return true;
 }
 
@@ -1790,8 +1853,8 @@ std::vector<std::uint8_t> World::lawn(std::int32_t cx, std::int32_t cz) const {
 
 MeshData World::rims(std::int32_t cx, std::int32_t cz) const {
     MeshData m;
-    std::vector<float> kept(LN * LN, 1.0F), drop(LN * LN), mold(LN * LN);
-    if (!pits(cx, cz, kept, drop, nullptr, nullptr, &mold))
+    std::vector<float> kept(LN * LN, 1.0F), drop(LN * LN), mold(LN * LN), rest(LN * LN);
+    if (!pits(cx, cz, kept, drop, nullptr, nullptr, &mold, &rest))
         return m;
     blur(kept);
     const float x0 = fl(cx) * CHUNK, z0 = fl(cz) * CHUNK;
@@ -1843,18 +1906,23 @@ MeshData World::rims(std::int32_t cx, std::int32_t cz) const {
             return ring[key] = -1;
         const float lump = 1 + 0.22F * noise2(x / 0.55F, z / 0.55F, gen_.seed() + 135);
         const float wide = 0.25F * fat * lump, tall = 0.165F * (0.35F + 0.65F * fat) * lump;
-        const float y = c.height + 0.015F + 0.05F * fat - tall;
+        const float sag = std::clamp(at(drop, u - ox * 1.5F, v - oz * 1.5F) - 0.13F, 0.0F,
+                                     0.30F); // край прогнулся вместе с землёй
+        const float lift =
+            at(rest, u - ox * 0.5F, v - oz * 0.5F); // горный склон выше или ниже расчётного
+        const float y = c.height + 0.015F + 0.05F * fat - tall - sag + lift;
         const float back = 0.25F + 0.33F * fat,
                     inner = gen_.height(x - ox * back, z - oz * back) - c.height;
         const auto base = static_cast<std::int32_t>(m.pos.size() / 3);
         for (int k = 0; k < R; ++k) {
             const float cs = std::cos(TURN[k]), sn = std::sin(TURN[k]);
             const float off = k == 0 ? -back : k == 1 ? -back * 0.5F : cs * wide + 0.02F;
-            m.pos.insert(m.pos.end(), {x - x0 + ox * off,
-                                       k == 0   ? c.height + inner - 0.03F
-                                       : k == 1 ? c.height + inner * 0.5F + 0.008F
-                                                : y + sn * tall,
-                                       z - z0 + oz * off});
+            m.pos.insert(m.pos.end(),
+                         {x - x0 + ox * off,
+                          k == 0   ? c.height + lift + inner - 0.03F
+                          : k == 1 ? c.height + lift + inner * 0.5F + 0.008F - sag * 0.5F
+                                   : y + sn * tall,
+                          z - z0 + oz * off});
             const float nx = k < 2 ? 0.0F : cs / std::max(wide, 0.02F),
                         ny = k < 2 ? 1.0F : sn / tall, up = std::max(ny, 0.0F),
                         tx = ox * nx - gx * up, tz = oz * nx - gz * up,

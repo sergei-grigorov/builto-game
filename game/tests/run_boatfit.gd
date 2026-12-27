@@ -1,6 +1,7 @@
 extends RefCounted
 ## Лодки и корпус вблизи. Чертёж: слань закрывает флоры (r), вёсла лежат на банках и не торчат в борт, сиденья на кницах (o), румпель
-## над планширем и старнпост от киля (h), рыбина лёгкая (g), свет доски одинаков у всех подробностей (c), обрастание сидит на досках (f).
+## над планширем и старнпост от киля (h), рыбина лёгкая (g), ничто внутреннее не выходит сквозь обшивку (i),
+## полотно паруса нигде не вывернуто (m), свет доски одинаков у всех подробностей (c), обрастание сидит на досках (f).
 ## В игре: сходня поверх планширя (p), сняли доски - судно оседает, кренится к пробоине и тонет (w),
 ## издали и вблизи лодка стоит одинаково и не подскакивает (j), по сходням ходят шагом и бегом (x), снимки (s).
 
@@ -18,7 +19,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.wind = 0.1
 	G.sky.time = 3.42
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "rohgcfpwjx"
+	var only: String = a[3] if a.size() > 3 else "rohgimcfpwjx"
 	still(only)
 	var Y: RefCounted = load("res://tests/run_yard.gd").new()
 	if only.contains("p"):
@@ -47,6 +48,13 @@ func still(only: String) -> void:
 			_helm(k, list, s)
 		if only.contains("g") and k in BOATS:
 			_grate(k, list, s)
+	if only.contains("i"):
+		for k: String in BOATS + LEGGED + ["ketch", "brig", "fluyt", "galleon"]:
+			_inside(k, Shipwright.parts(k))
+		for k: String in ["sloop", "cutter", "ketch", "schooner", "brig", "fluyt"]:
+			_inside(k + " (торговый)", Traders.parts(Traders.MARK + k))
+	if only.contains("m"):
+		_cloth()
 	if only.contains("c"):
 		_light()
 	if only.contains("f"):
@@ -149,6 +157,19 @@ func _helm(k: String, list: Array, s: Yard.Ship) -> void:
 		for v in _verts(s, p):
 			if v.x > (inv * p.xf.origin).x + 0.12 and absf(v.z) < 0.06 and v.y > cap - 0.3:
 				low = minf(low, v.y)
+		# За румпель берутся, глядя на него: тело там же, где рисунок.
+		var hold := INF
+		var grip := Vector3(0.6, Shaped.tiller_at(p.size, p.data), 0)
+		for q in Shaped.shapes(p):
+			if q is ConvexPolygonShape3D:
+				var box := AABB((q as ConvexPolygonShape3D).points[0], Vector3.ZERO)
+				for v in (q as ConvexPolygonShape3D).points:
+					box = box.expand(v)
+				hold = minf(hold, grip.distance_to(grip.clamp(box.position, box.end)))
+		var seen := INF
+		for v in Shaped.soup(p.item, p.size, p.data, true).v:
+			seen = minf(seen, absf(v.y - grip.y) if absf(v.x - 0.6) < 0.45 and v.y > grip.y - 0.2 else INF)
+		T.ok(hold < 0.01 and seen < 0.06, "%s: тело румпеля там же, где рисунок (%.2f, %.2f)" % [k, hold, seen])
 		T.ok(low > cap and low < cap + 0.35, "%s: румпель проходит над планширем на %.2f м" % [k, low - cap])
 	if float(s.keel.data.h) > Shaped.LOW:
 		return
@@ -158,6 +179,76 @@ func _helm(k: String, list: Array, s: Yard.Ship) -> void:
 		if absf(v.z) < 0.13 and v.x > face + 0.02 and v.x < face + 0.75:  # только то, что видно изнутри
 			a = Vector2(minf(a.x, v.y), maxf(a.y, v.y))
 	T.ok(a.x < UP + 0.08 and a.y > cap - 0.25, "%s: старнпост от киля (%.2f) до планширя (%.2f из %.2f)" % [k, a.x, a.y, cap])
+
+
+## Ничто внутреннее не выходит за наружную грань обшивки.
+func _inside(k: String, list: Array) -> void:
+	var s := _ship(list)
+	var inv := s.keel.xf.affine_inverse()
+	var worst := {}
+	var far := {}  # что по обводу снаружи: форма -> [[насколько, точка, чья]]
+	for p: Build.Piece in list:
+		var f := str(p.data.get("form", ""))
+		if not f in ["rib", "deck", "thwart", "grate", "bulk", "inner", "ballast", "joinery", "galley", "coam", "steps", "kit"]:
+			continue
+		for v in inv * p.xf * Shaped.soup(p.item, p.size, p.data, true).v:
+			var i := Yard._segment(s, v.x)
+			var y := v.y - UP
+			if y < 0.05 or v.x < float(s.stations[0].x) + 0.05 or v.x > float(s.stations[-1].x) - 0.6 or y > minf(minf(float(s.stations[i].top[0]), float(s.stations[i].top[1])), minf(float(s.stations[i + 1].top[0]), float(s.stations[i + 1].top[1]))) - 0.05:
+				continue
+			var side := (_wide(s, v.x, y + 0.04) - _wide(s, v.x, y - 0.04)) / 0.08
+			var out := (absf(v.z) - _wide(s, v.x, y)) / sqrt(1.0 + side * side)
+			if out > 0.02:
+				(far.get_or_add(f, []) as Array).append([out, v, p.item])
+	# По шпангоутам обвод известен грубо, поэтому дальние точки меряем до самих досок обшивки.
+	var tri := PackedVector3Array()
+	for p: Build.Piece in _of(list, "skin") if not far.is_empty() else []:
+		var u := inv * p.xf * Shaped.soup(p.item, p.size, p.data, true, true).v
+		for i in range(0, u.size(), 3):
+			# Только наружные грани: точка в толще доски ещё не торчит.
+			var n := (u[i + 2] - u[i]).cross(u[i + 1] - u[i])
+			if n.z * signf(u[i].z) - n.y * 0.3 > 0.0:
+				tri.append_array([u[i], u[i + 1], u[i + 2]])
+	for f: String in far:
+		var all: Array = far[f]
+		all.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+		for q: Array in all.slice(0, 60):
+			var v: Vector3 = q[1]
+			var near := INF
+			var out := 0.0
+			for i in range(0, tri.size(), 3):
+				if absf(tri[i].x - v.x) > 3.0 or tri[i].z * v.z < -0.1:
+					continue
+				var d := _gap(v, tri[i], tri[i + 1], tri[i + 2])
+				if d < near:
+					near = d
+					out = (tri[i + 2] - tri[i]).cross(tri[i + 1] - tri[i]).normalized().dot(v - tri[i])
+			if near < 0.6 and out > float(worst.get(f, [-INF])[0]):
+				worst[f] = [snappedf(out, 0.001), (v - Vector3(0, UP, 0)).snapped(Vector3.ONE * 0.01), q[2]]
+	var bad := worst.keys().filter(func(f: String) -> bool: return float(worst[f][0]) > 0.008)
+	T.ok(bad.is_empty(), "%s: внутреннее не торчит сквозь обшивку%s" % [k, "" if bad.is_empty() else ": " + str(bad.map(func(f: String) -> Array: return [f] + (worst[f] as Array)))])
+
+
+## Каждая грань паруса на любой ступени смотрит туда же, куда её нормали.
+func _cloth() -> void:
+	for k: String in ["square", "course", "topsail", "slant", "gaff", "lateen", "lug"]:
+		var m := Rig._mesh_of(k) as ArrayMesh
+		var a := m.surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var sets: Array = [a[Mesh.ARRAY_INDEX]]
+		for l: Dictionary in RenderingServer.mesh_get_surface(m.get_rid(), 0).get("lods", []):
+			var ix := PackedInt32Array()
+			for i in range(0, (l.index_data as PackedByteArray).size(), 2):
+				ix.append((l.index_data as PackedByteArray).decode_u16(i))
+			sets.append(ix)
+		var big := 0.0
+		for ix: PackedInt32Array in sets:
+			for i in range(0, ix.size(), 3):
+				var f := (v[ix[i + 2]] - v[ix[i]]).cross(v[ix[i + 1]] - v[ix[i]]) * Vector3(1.0 / 6.0, 1.0 / 4.0, 1.0 / 1.1)
+				if f.dot(n[ix[i]] + n[ix[i + 1]] + n[ix[i + 2]]) < 0.0:
+					big = maxf(big, f.length())
+		T.ok(sets.size() > 1 and big < 0.002, "парус %s: ступеней %d, вывернутых граней нет (%.4f)" % [k, sets.size(), big])
 
 
 func _grate(k: String, list: Array, s: Yard.Ship) -> void:
