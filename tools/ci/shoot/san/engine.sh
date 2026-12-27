@@ -33,16 +33,11 @@ extern "C" __attribute__((visibility("default"), used, no_sanitize("address"))) 
 }
 CPP
 fi
-# Заслонам не хватает четырёх байт запаса за последней вершиной: библиотека лучей пробует их прочесть, и проверка обрывает заход там,
-# не дойдя до игры. Число вершин от лишнего числа не меняется.
-sed -i 's/xformed_vertices\.resize(3 \* vertices_size + 3);/xformed_vertices.resize(3 * vertices_size + 4);/' modules/raycast/raycast_occlusion_cull.cpp
-grep -q 'vertices_size + 4);' modules/raycast/raycast_occlusion_cull.cpp || { echo "запас заслонов не нашёлся"; exit 1; }
 pip install -q scons
-recover=""; [[ "$kind" == asan ]] && recover=" -fsanitize-recover=address" # не обрывать заход на первой находке
 # Не редактор, а отладочный шаблон: ему хватает готового проекта, а собирать вдвое меньше.
 scons -j"$(nproc)" platform=linuxbsd arch=x86_64 target=template_debug use_llvm=yes linker=lld use_static_cpp=no \
     "use_$kind=yes" debug_symbols=yes optimize=speed lto=none disable_path_overrides=no engine_update_check=no \
-    "ccflags=-fno-omit-frame-pointer$recover" progress=no
+    ccflags=-fno-omit-frame-pointer progress=no
 mkdir -p "$to"
 mv bin/godot.linuxbsd.template_debug.x86_64.llvm.san "$to/godot"
 cd /; rm -rf "$work"
