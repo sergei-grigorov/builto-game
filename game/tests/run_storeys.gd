@@ -86,6 +86,12 @@ func run(t: Node, seed_v: int) -> void:
 	for s in 900:
 		G.sky.time = 4.0 + 23.2 / 24.0
 		await t.sec(0.1)
+		for i in range(who.size() - 1, -1, -1):
+			if not is_instance_valid(who[i]):
+				print("    за день ушёл из деревни: ", flats[i][0])  # собрался в дорогу или в лес: ночь смотрим по остальным
+				who.remove_at(i)
+				flats.remove_at(i)
+				up.clear()
 		for i in who.size():
 			var q: Person = who[i]
 			if s == 0:
@@ -107,7 +113,7 @@ func run(t: Node, seed_v: int) -> void:
 				if b:
 					near[b.item] = (b.xf.origin - q.global_position).snappedf(0.1)
 			print("    не дошёл ", flats[i][0], ": ", q.state, " ", (q.global_position - q.home).snappedf(0.1), " рядом ", near, " ", q._dodge, " ", G.ray(q.global_position + Vector3(0, 0.6, 0), q.global_position + Vector3(0, 0.6, 0) + ((q._goal - q.global_position) * Vector3(1, 0, 1)).normalized() * 1.5, q.collision_mask, [q.get_rid()]))
-	t.ok(up.size() == who.size(), "к ночи поднялись и легли %d из %d" % [up.size(), who.size()])
+	t.ok(up.size() == who.size() and who.size() >= 3, "к ночи поднялись и легли %d из %d" % [up.size(), who.size()])
 
 
 func _open(c: Vector3) -> int:
