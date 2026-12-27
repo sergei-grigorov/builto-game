@@ -547,9 +547,6 @@ func _errand(v: Dictionary, shop: Dictionary) -> void:
 	var t := frame(shop)
 	var S := ShopPlan.spots(int(shop.size))
 	var free := G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == v and not q.guest and not q.kid and not q.dead and q.brain == null and q._steps.is_empty() and q._talk <= 0.0 and q.state != "sleep")
-	var crew: Variant = v.get("crew")
-	if is_instance_valid(crew):
-		free = free.filter(func(q: Person) -> bool: return not (crew as Crew).lays(q))  # кто строит, за покупками пойдёт после
 	if free.is_empty():
 		return
 	var q: Person = free[G.rng.randi() % free.size()]

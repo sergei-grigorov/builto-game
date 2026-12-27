@@ -962,7 +962,7 @@ func _examined() -> void:
 	if st == "":
 		return
 	if G.game.auto:
-		print("    осмотр: ", st, ", дыр ", Outcry.holes(v, true).map(func(h: Dictionary) -> Array: return [h.i, h.s]).slice(0, 4), ", лишнее ", ward.junk().slice(0, 3).map(func(e: Array) -> String: return "%s %s %s" % [(e[0] as LooseItem).st if e[0] is LooseItem else (e[0] as Build.Piece).item if e[0] is Build.Piece else e[0], (e[1] as Vector3).snappedf(0.1), "чужое" if e[0] is Node and (e[0] as Node).has_meta("own") else ""]), ", рыто ", v.get("dug", []), " яма ", hole(), ", расшатано ", broken(), " из ", (on.ids as Array).size())
+		print("    осмотр: ", st, ", дыр ", Outcry.holes(v, true).map(func(h: Dictionary) -> Array: return [h.i, h.s]).slice(0, 4), ", лишнее ", ward.junk().slice(0, 3), ", рыто ", v.get("dug", []), " яма ", hole(), ", расшатано ", broken(), " из ", (on.ids as Array).size())
 	if his and st != "junk":
 		on.blamed = true
 		more(0.3)

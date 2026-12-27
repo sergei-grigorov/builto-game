@@ -417,17 +417,8 @@ func _inside(t: Node, v: Dictionary) -> void:
 		q.state = "walk"
 		q._goal = v.fire
 		q._t = 60.0
-		# Четырнадцать секунд игры, а не по часам на стене: на занятой машине после кладки кадры стоят, и человек не успевает и шагнуть.
-		var ms := Time.get_ticks_msec()
-		var out := false
-		for i in 140:
-			await t.sec(0.1)
-			out = Route.gap(site, q.global_position) > 0.1
-			if out:
-				break
+		var out: bool = await t.till(func() -> bool: return Route.gap(site, q.global_position) > 0.1, 14.0)
 		t.ok(out or (v.queue as Array).is_empty(), "стены вокруг, положено %d%%: вышел" % int(100.0 - part * 100.0))
-		if not out:
-			print("    по часам на стене прошло %.0f с, разум %s, говорит %.1f, тревога %s, лежит %s" % [(Time.get_ticks_msec() - ms) * 0.001, q.brain.label(q).split("\n")[0] if q.brain else "-", q._talk, not q.alarm.is_empty(), q._lying])
 		if not out:
 			print("    от стены ", Route.gap(site, q.global_position), " место ", site[0] * q.global_position, " путь ", Array(q._way).map(func(e: Vector3) -> Vector3: return site[0] * e), " состояние ", q.state, " шаги ", q._steps.size(), " выход ", Array(Route.leave(site, q.global_position)).map(func(e: Vector3) -> Vector3: return site[0] * e), " дверь ", site[4])
 

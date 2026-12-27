@@ -145,10 +145,7 @@ func _trade(t: Node) -> void:
 	G.sky.time = floorf(G.sky.time) + 7.4 / 24.0
 	await t.stand(Shops.frame(shop) * Vector3(0.8, 0.6, -6.5))
 	# Прежние проверки застали его днём за прилавком: пусть сперва дойдёт до дома.
-	# Часы держим: за полминуты дороги до дома иначе наступает утро, и он с полпути поворачивает к лавке.
-	await t.till(func() -> bool:
-		G.sky.time = floorf(G.sky.time) + 7.0 / 24.0
-		return not is_instance_valid((S._men.get(v.id, {}) as Dictionary).get((v.shops as Array).find(shop))), 90.0)
+	await t.till(func() -> bool: return not is_instance_valid((S._men.get(v.id, {}) as Dictionary).get((v.shops as Array).find(shop))), 90.0)
 	G.sky.time = floorf(G.sky.time) + 7.4 / 24.0
 	await t.sec(2.0)
 	t.ok(S.refuse(v, shop) != "", "рано: %s" % S.refuse(v, shop))
@@ -302,9 +299,6 @@ func _work(t: Node) -> void:
 		if n > int(seen.get("snag", 0)) and m._load.visible:
 			trace.append("УПЁРСЯ с ношей: %s, вплотную %s" % [_bearer(m), _touch(m)])
 		seen.snag = n
-		if m and m._steps.is_empty() and not seen.has("lost") and Shops.on_shelf(shop, "cheese") == 0:
-			seen.lost = true
-			trace.append("ДЕЛО БРОШЕНО: тревога %s, воля %s, состояние %s, цель %s, рядом звери %s, набег %s, последние слова %s" % [m.alarm, m.brain, m.state, m._goal.snappedf(0.1), G.fauna.get_children().filter(func(c: Node) -> bool: return c is Creature and (c as Creature).global_position.distance_to(m.global_position) < 25.0).map(func(c: Creature) -> String: return "%s %s" % [c.kind, c.state]), not F.war.raid.is_empty(), Array(G.told).slice(-5)])
 		if Time.get_ticks_msec() - t0 > int(seen.get("said", 0)) * 4000:
 			seen.said = int(seen.get("said", 0)) + 1
 			trace.append(_bearer(bear[0]) if not bear.is_empty() else "никто не несёт")
@@ -452,10 +446,8 @@ func _bespoke(t: Node) -> void:
 	t.ok(first.contains("задат") and B.warn(null, F.squad) == "" and B._void(shop.order) == "", "предупреждают один раз: %s" % first)
 	F.squad.camp = was
 	var purse := int(v.coins)
-	var mine := bag.count("coin")
 	await t.till(func() -> bool: return not shop.has("order"), 8.0)
-	# Задаток не вернули: у игрока монет не прибавилось. Казна деревни сама меняется, пока жители ходят за покупками.
-	t.ok(not shop.has("order") and bag.count("coin") == mine, "ушёл раньше срока: заказ и задаток пропали: заказ %s, монет у игрока %d -> %d, в казне %d -> %d" % [shop.has("order"), mine, bag.count("coin"), purse, int(v.coins)])
+	t.ok(not shop.has("order") and int(v.coins) == purse, "ушёл раньше срока: заказ и задаток пропали")
 	# Железа не умеют: везут из города.
 	v.knows.erase("iron")
 	v.tier = 2
@@ -483,9 +475,7 @@ func _bespoke(t: Node) -> void:
 	G.sky.time = ceilf(float(shop.order.due)) - 1.0 + 0.40
 	await t.till(func() -> bool: return shop.order.st == "way", 10.0)
 	t.ok(shop.order.st == "way" and Bespoke._carried(shop.order), "отправили: %s" % shop.order.st)
-	await t.till(func() -> bool: return F.trek.list.any(func(e: Dictionary) -> bool: return e.has("deal") and e.deal.what == "order") or F.harbor.trips.any(func(e: Dictionary) -> bool: return e.has("deal") and e.deal.what == "order"), 70.0)
-	if not B._carried(shop.order) or F.harbor._seek.has("deal") or not F.elder.ties.wait.is_empty():
-		print("    заказ ещё ждёт дороги: фарватер ищут %s, очередь %d" % [F.harbor._seek.has("deal"), F.elder.ties.wait.size()])
+	await t.till(func() -> bool: return F.trek.list.any(func(e: Dictionary) -> bool: return e.has("deal") and e.deal.what == "order") or F.harbor.trips.any(func(e: Dictionary) -> bool: return e.has("deal") and e.deal.what == "order"), 25.0)
 	var on := F.trek.list.filter(func(e: Dictionary) -> bool: return e.has("deal") and e.deal.what == "order")
 	t.ok(not on.is_empty() or F.harbor.trips.any(func(e: Dictionary) -> bool: return e.has("deal") and e.deal.what == "order"), "катят по дороге: %d, везут судном: %d" % [on.size(), F.harbor.trips.size()])
 	if on.is_empty():
