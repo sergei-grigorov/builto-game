@@ -496,14 +496,8 @@ func _c() -> void:
 	T.ok(S.foray.order("boats", prey, S.mates)[0], "ушли к судам")
 	var men: Array[Person] = []
 	Engine.time_scale = 2.0
-	var steps := PackedStringArray()
-	var t0 := Time.get_ticks_msec()
-	G.told.clear()
 	var fight: bool = await T.till(func() -> bool:
 		G.sky.time = floorf(G.sky.time) + minf(fposmod(G.sky.time, 1.0), 0.99)
-		if Time.get_ticks_msec() - t0 > steps.size() * 3000:
-			var who: Array = S.mates.map(func(m: Dictionary) -> Person: return S.person(m)).filter(func(q: Variant) -> bool: return q != null)
-			steps.append("%s, до судов %.0f м, наших на виду %d%s, дадут отпор %d, судов %d, прорублено %.0f, видели %s, поставленных %s" % [S.foray.now.get("stage", "-"), G.flat((who[0].global_position if not who.is_empty() else S.foray.where()) - G.vec(S.foray.now.get("at", [0, 0, 0]))).length() if S.foray.on() else -1.0, who.size(), " у %s" % who[0].global_position.snappedf(0.1) if not who.is_empty() else "", S.foray._guard(prey, who[0].global_position).size() if not who.is_empty() else -1, Foray._ships(prey).size(), float(S.foray.now.get("cut", 0.0)), S.foray.now.get("saw", "-"), men.map(func(q: Variant) -> String: return "%s %s" % [(q as Person).state, (q as Person).global_position.snappedf(0.1)] if is_instance_valid(q) else "пропал")])
 		if S.foray.now.get("stage", "") == "do" and men.is_empty():
 			for i in 2:
 				var q := Brain.spawn(prey, 700 + i, "hunter", G.vec(S.foray.now.at) + Vector3(3 + i, 0.3, 2), Brain.new())
@@ -513,8 +507,6 @@ func _c() -> void:
 				men.append(q)
 		return not W.raid.is_empty(), 90.0)
 	T.ok(fight, "заметили и сцепились: наших %d, их %d" % [W.raid.get("men", []).size(), W.raid.get("foes", []).size()])
-	if not fight:
-		print("      по шагам:\n        ", "\n        ".join(steps), "\n      говорили: ", G.told)
 	var over: bool = await T.till(func() -> bool: return W.raid.is_empty() and S.foray._men.is_empty(), 240.0)
 	Engine.time_scale = 1.0
 	T.ok(over and S.mates.all(func(m: Dictionary) -> bool: return S.person(m) == null or S.person(m).brain is Mate), "бой кончился, наших %d: %s" % [S.mates.size(), S.foray.note()])
