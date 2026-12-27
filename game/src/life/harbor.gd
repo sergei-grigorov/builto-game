@@ -198,7 +198,7 @@ var _seek: Dictionary = {}
 ## Фарватер на километр ищут рабочие потоки: в главном это рывок.
 func _ask(a: Dictionary, b: Dictionary, s: Vehicle) -> void:
 	a.sailed = G.sky.time
-	var need := s.sits() + 0.15
+	var need := s.draft() + 0.15
 	var bold: bool = G.rng.randf() < 0.22 - 0.05 * float(a.get("sea", 0))
 	var from := s.global_position
 	var to := dock(b, s._len)
@@ -314,7 +314,7 @@ func set_out(a: Dictionary, b: Dictionary, s: Vehicle, way := [], deal := {}) ->
 		return false  # рейс начинают и кончают у воды: деревне в глубине суши грузить судно негде
 	a.sailed = G.sky.time
 	var from := s.global_position
-	var need := s.sits() + 0.15
+	var need := s.draft() + 0.15
 	if way.is_empty():
 		way = fairway(from, dock(b, s._len), need)
 	if way.is_empty():
@@ -508,7 +508,7 @@ func _sail(t: Dictionary, dt: float) -> void:
 			if near and _meet(t, s, a, dt):
 				return
 			if t.get("stop", false):
-				_rest(s)  # в дрейфе: спускают шлюпку
+				s.linear_velocity = s.linear_velocity.move_toward(Vector3(0, s.linear_velocity.y, 0), dt * 2.0)  # в дрейфе: спускают шлюпку
 				return
 			if _go(t, s, maxf(dt, gone * Sky3D.DAY)):
 				return
@@ -572,7 +572,7 @@ func _go(t: Dictionary, s: Vehicle, dt: float) -> bool:
 	if _anew.has(t.id) and float(t.get("hail", 0.0)) <= 0.0:
 		var got: Variant = _anew[t.id].way
 		if got == null:
-			_rest(s)
+			s.linear_velocity = s.linear_velocity.move_toward(Vector3(0, s.linear_velocity.y, 0), dt * 2.0)
 			return true  # пока промеряют, стоят на месте
 		_anew.erase(t.id)
 		if not (got as Array).is_empty():
@@ -587,7 +587,7 @@ func _go(t: Dictionary, s: Vehicle, dt: float) -> bool:
 		return not way.is_empty()
 	if float(t.stuck) > 0.0:
 		t.stuck = float(t.stuck) - dt / Sky3D.DAY
-		_rest(s)
+		s.linear_velocity = Vector3.ZERO
 		if float(t.stuck) <= 0.0:
 			t.freed = 6.0
 			if _men.has(t.id):
@@ -639,29 +639,11 @@ func _go(t: Dictionary, s: Vehicle, dt: float) -> bool:
 		s.reset_physics_interpolation()
 		return true
 	var fw := (-s.global_basis.z * Vector3(1, 0, 1)).normalized()
-	var off := fw.signed_angle_to(d, Vector3.UP)
-	if absf(off) > 2.6 and float(t.get("side", 0.0)) != 0.0:
-		off = absf(off) * float(t.side)  # дорога точно за кормой: начали в одну сторону - в ту и доворачивают
-	t.side = signf(off)
-	var turn := clampf(off, -1.0, 1.0)
+	var turn := clampf(fw.signed_angle_to(d, Vector3.UP), -1.0, 1.0)
 	if Weigh.holds(s, _men.get(t.id, [])):
 		return true  # сперва выбирают якорь
 	# Правят, а судно ни с места: уткнулось. Не давят в берег, а ищут дорогу отсюда; и это не помогло - сели, будут сталкивать.
-	var go := _headway(t, s, fw, turn, sp)
-	# Начали разворот на месте - доводят его до конца, а не бросают шесты на каждой яме.
-	var spin := float(t.get("astern", 0.0)) <= 0.0 and (go <= 0.0 or bool(t.get("spin", false)) and absf(turn) >= 0.3)
-	t.spin = spin
-	go = minf(go, 0.0) if spin else go
-	var hands := _shift(t, s, "spin", s.global_basis.x * -signf(turn)) if spin else 0.0
-	var still := absf(turn) < 0.5
-	if spin:
-		# Поворот виден по курсу, а не по скорости: волна водит нос и у того, кто упёрся.
-		still = hands > 0.0 and absf(angle_difference(float(t.get("from_yaw", s.global_rotation.y + 1.0)), s.global_rotation.y)) < 0.15
-		if not still and hands > 0.0:
-			t.from_yaw = s.global_rotation.y
-	else:
-		t.erase("from_yaw")
-	var idle: bool = still and G.flat(s.linear_velocity).length() < 0.25 and float(t.get("hail", 0.0)) <= 0.0
+	var idle: bool = G.flat(s.linear_velocity).length() < 0.25 and absf(turn) < 0.5 and float(t.get("hail", 0.0)) <= 0.0
 	t.slow = float(t.get("slow", 0.0)) + dt if idle else maxf(0.0, float(t.get("slow", 0.0)) - dt)
 	if float(t.slow) > 8.0:
 		t.slow = 0.0
@@ -670,65 +652,28 @@ func _go(t: Dictionary, s: Vehicle, dt: float) -> bool:
 			t.erase("off")
 			t.stuck = 0.02
 		else:
-			t.astern = 10.0
+			t.astern = 6.0
 	if float(t.get("astern", 0.0)) > 0.0:
-		# Сползают с мели кормой вперёд, как пришли, и уже оттуда меряют дорогу: упираются шестами с носа.
-		var by := _shift(t, s, "pole", -fw)
-		if by > 0.0:
-			t.astern = float(t.astern) - dt
-		s.lead(-fw * 0.8 * by, 6.0 if s.stuck else 0.8, 0.0, 1.5)  # сидит - упираются изо всех сил
+		# Сползают с мели кормой вперёд, как пришли, и уже оттуда меряют дорогу.
+		t.astern = float(t.astern) - dt
+		s.apply_central_force((-fw * 1.2 - s.linear_velocity * Vector3(1, 0, 1)) * s.mass * 0.8)
 		if float(t.astern) <= 0.0:
 			_afresh(t, s)
 		return true
-	if spin:
-		s.lead(fw * go * hands, 0.8, clampf(off / 0.4, -1.0, 1.0) * minf(0.42, 2.2 / s._len) * hands, 5.0)
-	else:
-		# На ходу правит руль: длинное судно описывает дугу шире, но не шире, чем нужно, чтобы попасть в точку пути.
-		s.lead(fw * go, 0.8, turn * minf(0.42, 4.0 / s._len), 1.5)
+	s.angular_velocity.y = lerpf(s.angular_velocity.y, turn * 0.42, minf(1.0, dt * 1.5))
+	s.apply_central_force((fw * _headway(t, s, fw, turn, sp) - s.linear_velocity * Vector3(1, 0, 1)) * s.mass * 0.8)
 	return true
 
 
-const POLE := 4.5  # глубже этого шестом до дна не достать
-const TARRY := 20000  # мс: не дошёл никто - дальше не ждут, рулевой справляется сам, кое-как
-
-
-## Судно без хода двигает команда: шестами с борта, а где до дна не достать - выбирают шкот вынесенного на ветер стакселя. Лодку
-## разворачивают вёслами, а судно, на котором издали одни фигурки, - по счёту полной команды. Возвращает, во сколько силы это идёт:
-## 0 - люди ещё не дошли до мест, 1 - все руки при деле.
-func _shift(t: Dictionary, s: Vehicle, how: String, to: Vector3) -> float:
-	if s._len < 6.5 or not _men.has(t.id):
-		return 1.0
-	var deep := Seaway.depth(s.global_position) > POLE
-	var l := DeckLine.hold(s, "line" if deep else how, s.global_position - s.global_basis.z * s._len if deep else to)
-	if not deep:
-		l.draw()
-	var n := l.count()
-	if n == 0:
-		return 0.0 if Time.get_ticks_msec() - l.since < TARRY else 0.25
-	return clampf(float(n) / l.most(), 0.3, 1.0) * (0.6 if deep else 1.0)
-
-
-## Сколько на борту свободных рук, не считая рулевого.
-static func free_hands(t: Dictionary) -> int:
-	return (G.folk.harbor._men.get(t.get("id", -1), []) as Array).filter(func(q: Variant) -> bool: return is_instance_valid(q) and not (q as Person).dead and (q as Person).brain is Hand and not ((q as Person).brain as Hand).helm).size()
-
-
-## Стоят на месте: гасят ход, а качает и держит судно вода.
-static func _rest(s: Vehicle) -> void:
-	s.lead(Vector3.ZERO, 3.0, 0.0, 1.0)
-
-
 ## Каким ходом идти. Нос ещё не на дороге - судно описывает дугу, а промерена только дорога: мелко впереди - разворачиваются на месте,
-## см. _shift, а нос уже над мелью - ещё и отходят назад.
+## табаня, а нос уже над мелью - отходят назад.
 func _headway(t: Dictionary, s: Vehicle, fw: Vector3, turn: float, sp: float) -> float:
 	var go := sp * (1.0 - 0.6 * absf(turn))
-	var p := s.global_position
-	var least := float(t.need) + 0.5
-	var nose := s._len * 0.5 + 2.0
 	if absf(turn) < 0.3:
-		# И прямо по курсу в мель не лезут, кроме как у самого причала: там мелко всегда.
-		var port: bool = G.flat(G.vec(t.way[-1]) - p).length() < QUAY + s._len * 0.5
-		return go if port or Seaway.depth(p + fw * nose) > float(t.need) - 0.15 else 0.0
+		return go
+	var p := s.global_position
+	var least := float(t.need) + 0.8
+	var nose := s._len * 0.5 + 2.0
 	if Seaway.depth(p + fw * nose) < least:
 		return -0.7 if Seaway.depth(p - fw * (nose + 1.0)) > least else 0.0
 	return go if Seaway.depth(p + fw * (nose + 7.0)) > least else 0.0
@@ -1285,7 +1230,7 @@ func _meet(t: Dictionary, s: Vehicle, v: Dictionary, dt: float) -> bool:
 		# Влез сам по трапу: ждут, что скажет, а промолчит - везут попутчиком.
 		t.board = float(t.get("board", 0.0)) + dt
 		t.hail = maxf(float(t.hail), 12.5 - float(t.board))  # сколько ни лез, а отдышаться и ответить дадут
-		_rest(s)
+		s.linear_velocity = s.linear_velocity.move_toward(Vector3(0, s.linear_velocity.y, 0), dt * 2.0)
 		if float(t.board) > 12.0 or float(t.hail) <= 0.0:
 			_aboard(t, false)
 		return true
@@ -1306,7 +1251,7 @@ func _meet(t: Dictionary, s: Vehicle, v: Dictionary, dt: float) -> bool:
 		_go(t, s, dt)
 		t.way = way
 	else:
-		_rest(s)
+		s.linear_velocity = s.linear_velocity.move_toward(Vector3(0, s.linear_velocity.y, 0), dt * 2.0)
 		if not t.told:
 			t.told = true
 			t.off = G.arr(s.global_position)  # свернули с фарватера за человеком и промерили: отходя отсюда, на мель не садятся
@@ -1554,7 +1499,6 @@ class Hand extends Brain:
 	var turn := 0.0  # куда повёрнут на палубе
 	var doing := ""  # каким движением занят
 	var rest := ""  # сидит или спит
-	var post := Vector3.INF  # откуда ушёл к шестам: туда и вернётся
 	var _beat := 0.0
 
 	func label(q: Person) -> String:
@@ -1684,7 +1628,7 @@ class Hand extends Brain:
 			return false
 		if _serve(q, dt):
 			return true
-		if G.folk.seize.hand(self, q, dt) or Weigh.sailor(self, q, dt) or ship.side_ladder and ship.side_ladder.hand(self, q, dt) or DeckLine.sailor(self, q, dt):
+		if G.folk.seize.hand(self, q, dt) or Weigh.sailor(self, q, dt) or ship.side_ladder and ship.side_ladder.hand(self, q, dt):
 			tool = ""
 			q.collision_layer = G.LAYER_BODY
 			return true
