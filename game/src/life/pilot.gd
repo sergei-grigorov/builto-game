@@ -714,7 +714,7 @@ func _reach(yaw: float) -> float:
 		for side: float in [0.0, -0.2, 0.2]:
 			var p := _goal + Vector3(-sin(yaw + side), 0, -cos(yaw + side)) * (v._len * 0.5 + n * 6.0)
 			_dot.transform = Transform3D(Basis.IDENTITY, Vector3(p.x, _y + 0.5, p.z))
-			if depth(p) < v.draft() + 0.7 or not _space.intersect_shape(_dot, 1).is_empty():
+			if depth(p) < v.draft() + 0.9 or not _space.intersect_shape(_dot, 1).is_empty():
 				return n * 6.0
 	return 96.0
 
