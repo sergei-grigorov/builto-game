@@ -130,9 +130,29 @@ static func wet(x: float, z: float, dry: float) -> bool:
 	return l > -900.0 and l > G.world.height(x, z) - dry
 
 
-## Открыт ли здесь вход в пещеру или вырыта яма: земли нет, под ногами дно метрах в двух или глубже.
+## Открыт ли здесь вход в пещеру или вырыта яма. Тонкая корка над пустотой - тот же вход: в полуметре земли сетка уже дырявая, и рядом
+## со входом свод всегда такой.
 static func hole(x: float, z: float) -> bool:
-	return G.world.top(x, z) < G.world.height(x, z) - 1.6
+	var h: float = G.world.height(x, z)
+	if G.world.top(x, z) < h - 1.6:
+		return true
+	for deep: float in [1.0, 1.75, 2.5]:
+		if G.world.density(Vector3(x, h - deep, z)) <= 0.0:
+			return true
+	return false
+
+
+## То же под всей постройкой: пробы не реже чем через два метра, вход в пещеру бывает уже дома.
+static func over_hole(o: Spot) -> bool:
+	var f := Vector2(sin(o.yaw), cos(o.yaw))
+	var n := maxi(2, ceili(o.h.x))
+	var m := maxi(2, ceili(o.h.y))
+	for i in n + 1:
+		for k in m + 1:
+			var p := o.c + o.x * (2.0 * i / n - 1.0) * (o.h.x + 0.5) + f * (2.0 * k / m - 1.0) * (o.h.y + 0.5)
+			if hole(p.x, p.y):
+				return true
+	return false
 
 
 ## Нет ли провала ближе r: пробы через четыре метра, вход уже четырёх метров почти не бывает.
@@ -431,11 +451,11 @@ static func _link(ring: Street, d: float, kind: String, job: Dictionary, taken: 
 	for i in 3:
 		for k in 3:
 			var q := o.c + o.x * (i - 1) * o.h.x + Vector2(sin(o.yaw), cos(o.yaw)) * (k - 1) * o.h.y
-			if wet(q.x, q.y, 0.3) or hole(q.x, q.y):
+			if wet(q.x, q.y, 0.3):
 				return
 			lo = minf(lo, G.world.height(q.x, q.y))
 			hi = maxf(hi, G.world.height(q.x, q.y))
-	if hi - lo > 3.4:
+	if hi - lo > 3.4 or over_hole(o):
 		return
 	taken.append(o)
 	# Звенья идут за склоном: каждое стоит на средней высоте, а не на верхней.
@@ -604,11 +624,11 @@ static func level(o: Spot, big := false) -> Array:
 		for k in 3:
 			var p := o.c + o.x * (i - 1) * o.h.x + Vector2(sin(o.yaw), cos(o.yaw)) * (k - 1) * o.h.y
 			var h := G.world.height(p.x, p.y)
-			if wet(p.x, p.y, 0.5) or hole(p.x, p.y):
+			if wet(p.x, p.y, 0.5):
 				return []
 			lo = minf(lo, h)
 			hi = maxf(hi, h)
-	if hi - lo > (2.8 if big else 1.5):
+	if hi - lo > (2.8 if big else 1.5) or over_hole(o):
 		return []
 	return [snappedf(hi + 0.10, 0.01), snappedf(hi - lo + 0.7, 0.1)]
 

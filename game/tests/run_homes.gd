@@ -44,8 +44,8 @@ func run(t: Node, seed_v: int) -> void:
 			t.ok(up > 0.9, "%s: по лестницам поднялся на %.0f%% высоты" % [k, up * 100.0])
 	# Порт у прибрежной деревни.
 	var w: Dictionary = {}
-	for q in F.around(v.p, 4):
-		if w.is_empty() and F._shore(q) and Harbor.water(q, 14.0) > 1.2:
+	for q in F.around(v.p, 9):
+		if w.is_empty() and F._shore(q) and Harbor.water(q, 14.0) > 1.2 and not Port.scout(F._port_job(q)).is_empty():  # порт бывает только у большой воды
 			w = q
 	Ages.hurry(w)
 	await t.put(w.p + Vector3(5, 1.0, 5))

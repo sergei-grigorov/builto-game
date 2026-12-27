@@ -15,10 +15,9 @@ func run(t: Node, seed_v: int) -> void:
 	var P := G.player
 	var a := OS.get_cmdline_user_args()
 	var only: String = a[3] if a.size() > 3 else "kabspfhdcl"
-	for q in G.folk.around(P.global_position, 2):
-		if v.is_empty():
-			v = q
-		elif pal.is_empty():
+	v = load("res://tests/run_towns.gd").alive(10)
+	for q in G.folk.around(v.p, 4):
+		if pal.is_empty() and not is_same(q, v):
 			pal = q
 	Ages.hurry(pal)
 	pal.born = true
@@ -493,7 +492,10 @@ func _road(t: Node) -> void:
 		return
 	t.ok(r.men.all(func(q: Person) -> bool: return q.guest and not q.woman), "взрослые мужики: %d" % r.men.size())
 	Engine.time_scale = 2.0
-	t.ok(await t.till(func() -> bool: return r.step == "demand", 50.0), "обступили на дороге")
+	var met: bool = await t.till(func() -> bool: return r.step == "demand", 50.0)
+	if not met:
+		print("      шаг %s, конец %s, %s" % [r.step, r.end, r.men.filter(func(q: Variant) -> bool: return is_instance_valid(q)).map(func(q: Person) -> String: return "%s в %.0f м, путь %d, выше на %.1f" % [q.state, q.global_position.distance_to(P.global_position), q._way.size(), q.global_position.y - P.global_position.y])])
+	t.ok(met, "обступили на дороге")
 	r.refuse()
 	# Не отбился: из мешка забирают самое ценное, остальное лежит.
 	for q: Array in [["ingot_steel", 2], ["rope", 5], ["stick", 9], ["cloth", 4]]:

@@ -172,8 +172,8 @@ func _enter(t: Node, i: int) -> void:
 				var up := to.y - P.global_position.y
 				P.energy = 100.0
 				P.pitch = 0.0
-				if P.climbing and up < 0.15:
-					P.want_jump = true  # на свой этаж с лестницы сходят прыжком: шаг вперёд ведёт выше
+				# Кнопку отпускают сразу: с зажатым прыжком в дверь не войти, голова бьётся о притолоку.
+				P.want_jump = P.climbing and up < 0.15  # на свой этаж с лестницы сходят прыжком: шаг вперёд ведёт выше
 				if h.o.kind == "stone" and (absf(up) > 1.0 or P.climbing and up > 0.1):
 					P.yaw = x.basis.get_euler().y + PI  # лицом к приставной лестнице у задней стены
 					P.stick = Vector2(0, -1)
@@ -182,6 +182,7 @@ func _enter(t: Node, i: int) -> void:
 					P.stick = Vector2(0, -0.7)
 				return v.length() < 0.32 and absf(up) < 0.8, 12.0)
 			P.stick = Vector2.ZERO
+			P.want_jump = false
 			if not ok:
 				var by := PackedStringArray()
 				# На чём стоит, за что держится и открыта ли дверь.

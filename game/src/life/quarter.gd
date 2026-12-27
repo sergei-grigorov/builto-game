@@ -777,6 +777,7 @@ static func _sides(key: String, list: Array) -> Array:
 	return [bake(list, false, _foot(key) if (key[0] != "s" or Houses.has(key)) and not bare(key) and not Publics.is_key(key) else Vector2.ZERO, true, true), shell(key, list), bake(list, true), shell(key, list, true)] if n < 0 else [bake(list), _heap(list), _nothing(), _heap(list)]
 
 
+static var _unbaked: Dictionary = {}  # готовое есть в перечне, но не прочлось
 static var _cooking := ""  # какую модель сейчас лепит рабочий поток
 
 
@@ -790,11 +791,15 @@ static func cook(key: String) -> bool:
 	if _cooking != "":
 		return false
 	var whole := Ruins.plain(key)
-	if Baked.has(_pack_of(key), key):
+	if not _unbaked.has(key) and Baked.has(_pack_of(key), key):
 		_cooking = key
 		G.job(func() -> void:
-			var got: Array = Baked.take(_pack_of(key), key)
+			var got: Variant = Baked.take(_pack_of(key), key)
 			(func() -> void:
+				if got == null:
+					_unbaked[key] = true  # не прочлось - слепим сами, как без готового
+					_cooking = ""
+					return
 				for m: ArrayMesh in got[0]:
 					_painted(m)
 				G.keep(_leaves, key, got[1])

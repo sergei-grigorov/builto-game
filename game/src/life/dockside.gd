@@ -1821,7 +1821,7 @@ func guide(k: Skipper, plan: String) -> void:
 		for q: Array in tries:
 			var way := Harbor.fairway(at, q[2], need)
 			if way.size() > 1:
-				out.merge.call_deferred({"to": q[0], "spot": q[1], "way": way})
+				(func() -> void: out.merge({"to": q[0], "spot": q[1], "way": way})).call_deferred()
 				return, true)
 
 

@@ -168,10 +168,14 @@ func walk(t: Node, p: Vector3) -> bool:
 	return await go(t, kx(p))
 
 
-## Идти к точке мира ногами: true - дошёл и стоит на той же высоте.
-func go(t: Node, to: Vector3, limit := 6.0, tilt := 0.0) -> bool:
-	var from := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - from < limit * 1000.0:
+## Идти к точке мира ногами: true - дошёл и стоит на той же высоте. Судно на воде ходит, и место на нём - вместе с ним. Время
+## считают шагами игры: на занятой машине за те же секунды их проходит меньше.
+func go(t: Node, there: Vector3, limit := 6.0, tilt := 0.0) -> bool:
+	var spot := v.global_transform.affine_inverse() * there
+	var to := there
+	var from := Engine.get_physics_frames()
+	while Engine.get_physics_frames() - from < limit * Engine.physics_ticks_per_second:
+		to = v.global_transform * spot
 		var d := to - P.global_position
 		if Vector2(d.x, d.z).length() < 0.22 and absf(d.y) < 0.5:
 			break
@@ -182,9 +186,10 @@ func go(t: Node, to: Vector3, limit := 6.0, tilt := 0.0) -> bool:
 		P.energy = 100.0
 		P.health = 100.0
 		await t.get_tree().physics_frame
+		stop = _touches()
 	P.stick = Vector2.ZERO
 	await t.sec(0.25)
-	var e := to - P.global_position
+	var e := v.global_transform * spot - P.global_position
 	return Vector2(e.x, e.z).length() < 0.5 and absf(e.y) < 0.45
 
 
@@ -192,12 +197,26 @@ func go(t: Node, to: Vector3, limit := 6.0, tilt := 0.0) -> bool:
 func climb(t: Node, p: Vector3, tilt: float) -> bool:
 	if await go(t, kx(p), 9.0, tilt):
 		return true
-	# Что мешает: на чём стоит и во что упёрся.
+	var at_ := v.global_transform.affine_inverse() * P.global_position
+	var by := []
+	for q in v.parts:
+		var c := q.xf.affine_inverse() * (at_ + Vector3(0, 0.9, 0))
+		var o := Vector3(maxf(0.0, absf(c.x) - q.size.x * 0.5), maxf(0.0, absf(c.y) - q.size.y * 0.5), maxf(0.0, absf(c.z) - q.size.z * 0.5))
+		if o.length() < 1.2 and not q.data.get("form", "") in ["skin", "rib", "beam"]:
+			by.append("%s %s %s %s в %.2f" % [q.item, q.data.get("form", ""), q.xf.origin.snappedf(0.01), q.size.snappedf(0.01), o.length()])
+	print("      не дошёл до %s на %s, лезет %s, пока шёл, касался %s, рядом %s" % [p.snappedf(0.01), (kx(p) - P.global_position).snappedf(0.01), P.climbing, stop, by])
+	return false
+
+
+var stop := []  # чего касался на последнем шаге
+
+
+## На чём стоит и во что упёрся.
+func _touches() -> Array:
 	var on := []
 	for i in P.get_slide_collision_count():
 		var c := P.get_slide_collision(i)
 		var s: Variant = c.get_collider()
 		var p_: Build.Piece = (s as Vehicle)._owner.get((s as Vehicle).shape_find_owner(c.get_collider_shape_index())) if s is Vehicle else null
 		on.append("%s %s, нормаль %s" % [p_.item if p_ else str(s), p_.data.get("form", "") if p_ else "", c.get_normal().snappedf(0.1)])
-	print("      не дошёл до %s на %s, лезет %s, касается %s" % [p.snappedf(0.01), (kx(p) - P.global_position).snappedf(0.01), P.climbing, on])
-	return false
+	return on

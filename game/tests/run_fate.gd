@@ -277,6 +277,7 @@ func _town(t: Node, Y: RefCounted, only: String) -> void:
 	w.town = true
 	w.city = true
 	w.pop = 24
+	w.lift = maxi(int(w.get("lift", 0)), 2 - Fate.birth(w))  # хутор городом не был бы, а место, что доросло, остаётся большим и после упадка
 	if Q.towns.has(w.id):
 		for i: int in Q.towns[w.id].real.keys():
 			Q._fold(Q.towns[w.id], i, true)

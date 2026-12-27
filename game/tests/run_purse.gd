@@ -38,9 +38,7 @@ func run(t: Node, seed_v: int) -> void:
 
 func _land(only: String) -> void:
 	var v: Dictionary = {}
-	for q: Dictionary in G.folk.around(P.global_position, 6):
-		if v.is_empty() and q.born and not q.get("town", false) and int(q.pop) > 3:
-			v = q
+	v = load("res://tests/run_towns.gd").alive(9, func(q: Dictionary) -> bool: return q.born and not q.get("town", false))
 	await T.put(v.p + Vector3(6, 1.0, 6))
 	G.sky.time = floorf(G.sky.time) + 1.36
 	await T.sec(6.0)

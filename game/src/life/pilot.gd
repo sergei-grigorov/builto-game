@@ -58,10 +58,12 @@ func steer(b: Mate, dt: float) -> bool:
 		if _rest > 0.0:
 			return false
 		_still = _still + dt if G.flat(v.linear_velocity).length() < 0.35 else maxf(0.0, _still - dt * 2.0)
-		if not (fresh and _barred() or _still > 7.0):
+		_route = _way_of(b)
+		if not (fresh and _barred() or _still > 7.0 or _circles(dt)):
 			return false
 		_still = 0.0
-		if _roomy():
+		_slack = 0.0
+		if _route.is_empty() and _roomy():
 			return false
 		_begin()
 	match stage:
@@ -78,6 +80,35 @@ func steer(b: Mate, dt: float) -> bool:
 		"go":
 			_lead(b, dt)
 	return stage != ""
+
+
+var _route: Array = []  # капитан ведёт в порт или к берегу: по каким точкам
+var _aim := -1  # клетка, куда вывести по этой дороге, -1 - просто на простор
+var _near := 1e9  # как близко уже подходили к концу дороги
+var _slack := 0.0  # и сколько с тех пор топчутся
+
+
+## Точки, по которым капитан ведёт судно к месту. Пусто - идут, куда велел игрок. См. Voyage._steer.
+static func _way_of(b: Mate) -> Array:
+	var p: Dictionary = G.folk.elder.voyage.pilot
+	return p.way if not p.is_empty() and is_same(p.crew, b.s) else []
+
+
+## Идёт к месту, а ближе не становится: в узком месте под парусами кружит от берега к берегу.
+func _circles(dt: float) -> bool:
+	if _route.is_empty():
+		_near = 1e9
+		_slack = 0.0
+		return false
+	var left := G.flat((_route[0] as Vector3) - v.global_position).length()
+	for i in _route.size() - 1:
+		left += G.flat((_route[i + 1] as Vector3) - (_route[i] as Vector3)).length()
+	if left < _near - 6.0 or left > _near + 200.0:
+		_near = left
+		_slack = 0.0
+	else:
+		_slack += dt
+	return _slack > 60.0 and depth(v.global_position) < 8.0
 
 
 func _fail(why: String, wait := 30.0) -> void:
@@ -145,6 +176,39 @@ func _begin() -> void:
 	_dot = _query(Vector3(1.15, 0.8, 1.15), G.LAYER_BUILD)
 	_disc = PhysicsShapeQueryParameters3D.new()
 	_disc.collision_mask = G.LAYER_BUILD
+	# Ведут туда, куда идёт судно, а не обратно в море: по дороге капитана за ближнее узкое место, дальше опять под парусами.
+	_aim = -1 if _route.is_empty() else _index(_ahead(LEG + v._len))
+
+
+## Дошли ли до той клетки или вплотную к ней: сама точка бывает у сваи.
+func _there(k: int) -> bool:
+	return absi(k % SIDE - _aim % SIDE) <= 1 and absi(k / SIDE - _aim / SIDE) <= 1
+
+
+const LEG := 40.0  # на столько выводят по дороге капитана за раз, м, и ещё на длину судна
+
+
+## Место на дороге капитана в стольких метрах впереди.
+func _ahead(far: float) -> Vector3:
+	var from := _o
+	for p: Vector3 in _route:
+		var d := G.flat(p - from).length()
+		if d >= far:
+			return from.lerp(p, far / d)
+		far -= d
+		from = p
+	return from
+
+
+## Самая дальняя точка этого куска дороги, до которой вода дошла.
+func _farthest() -> int:
+	var far := LEG + v._len
+	while far > v._len:
+		var k := _index(_ahead(far))
+		if k >= 0 and _far[k] * CELL > v._len * 0.7:
+			return k
+		far -= CELL
+	return -1
 
 
 func _query(half: Vector3, mask: int) -> PhysicsShapeQueryParameters3D:
@@ -157,12 +221,23 @@ func _query(half: Vector3, mask: int) -> PhysicsShapeQueryParameters3D:
 	return q
 
 
+const HEAVE := 0.6  # на столько судно поднимает волной: под стрелой, что едва выше мачты, оно не пройдёт
+
+
+## До какой высоты над местом меры достаёт борт: на бак ложится груз под стрелой, хоть у воды и чисто.
+func _rail_top(m: float) -> float:
+	var y := 0.0
+	for e: float in [-0.4, 0.0, 0.4]:
+		y = maxf(y, Freight.brim(v, v._len * e))
+	return clampf(y + v.global_position.y - _y - 0.55 + (HEAVE * 0.5 if m > -0.2 else 0.0), 0.9, 12.0)
+
+
 ## Корпус в плане: посередине во всю ширину, к носу и корме сужается. m - запас со всех сторон.
 func _hull(m: float) -> PhysicsShapeQueryParameters3D:
 	var q := _query(Vector3.ONE, G.LAYER_BUILD | G.LAYER_VEHICLE)
 	var s := ConvexPolygonShape3D.new()
 	var pts := PackedVector3Array()
-	for y: float in [-0.9, 0.9]:
+	for y: float in [-0.9, _rail_top(m)]:
 		for x: float in [-1.0, 1.0]:
 			for z: float in [-1.0, 1.0]:
 				pts.append(Vector3(x * (v._wide * 0.5 + m), y, z * v._len * 0.24))
@@ -216,6 +291,7 @@ func _masts(m: float) -> Array:
 		var top := c.y + q.size.x * 0.5 + v.global_position.y - _y - 0.55
 		if top < 2.0:
 			continue
+		top += HEAVE if m > -0.2 else 0.0
 		var r := maxf(0.08, maxf(q.size.y, q.size.z) * 0.5 + m)
 		var pts := PackedVector3Array()
 		for y: float in [1.2, top]:
@@ -286,12 +362,20 @@ func _room(p: Vector3) -> int:
 func _flood(b: Mate) -> void:
 	var t0 := Time.get_ticks_usec()
 	while Time.get_ticks_usec() - t0 < SPARE:
-		if _i >= _turn.size() or _wide[0] >= 0:
-			var goal := -1
+		var there := _aim >= 0 and _i > 0 and _there(_turn[_i - 1])
+		if there or _i >= _turn.size() or _wide[0] >= 0 and _aim < 0:
+			var goal := _turn[_i - 1] if there else -1
+			if _aim >= 0 and not there:
+				goal = _farthest()
+				if goal < 0:
+					# Ни к одной точке по воде не пройти: хотя бы на простор.
+					_route = []
+					_begin()
+					return
 			for w in _wide:
 				if goal < 0:
 					goal = w
-			if _wide[0] < 0 and _wide[1] < 0 and not _edge:
+			if _aim < 0 and _wide[0] < 0 and _wide[1] < 0 and not _edge:
 				# Вода кругом замкнута: пруд или озерцо.
 				if _log:
 					print("      РУЛЬ воды клеток ", _turn.size(), ", выхода нет, место ", _at.snappedf(0.1))
@@ -316,7 +400,7 @@ func _flood(b: Mate) -> void:
 			return
 		var k := _turn[_i]
 		_i += 1
-		if _i > 1 and (k % SIDE + k / SIDE) % 2 == 0:
+		if _aim < 0 and _i > 1 and (k % SIDE + k / SIDE) % 2 == 0:
 			var r := _room(_cell(k))
 			for t in range(r, 3):
 				# В реке просторнее не станет: берут место подальше от причала, где уже можно ставить паруса.
@@ -605,13 +689,13 @@ func _reach(yaw: float) -> float:
 ## Куда смотреть носом, чтобы сразу поставить паруса: на заданный курс, а ведёт он обратно в берег или на сваи - туда, где дальше
 ## всего чисто и куда пускает ветер.
 func _outward(b: Mate) -> float:
-	if _reach(b.s.course) > 90.0:
+	if _reach(b.s.course) > 90.0 and b._sails_to(b.s.course):
 		return b.s.course
 	var best: float = b.s.course
 	var most := -1e9
 	for i in 24:
 		var a: float = b.s.course + i * TAU / 24.0
-		var score := _reach(a) - absf(angle_difference(b.s.course, a)) * 4.0 - (0.0 if b._sails_to(a) else 45.0)
+		var score := _reach(a) - absf(angle_difference(b.s.course, a)) * 4.0 - (0.0 if b._sails_to(a) else 90.0)  # носом к ветру на канате оставить - паруса не возьмут
 		if score > most:
 			most = score
 			best = a
@@ -626,7 +710,8 @@ func _set_off(b: Mate) -> void:
 		_fail("дорога пуста", 5.0)
 		return
 	# На просторе разворачивают носом в открытую воду: оттуда уходят уже под парусами.
-	lane.append([_goal, _outward(b), true])
+	if _aim < 0:
+		lane.append([_goal, _outward(b), true])
 	stage = "go"
 	_from = _at
 	_best = 1e9
