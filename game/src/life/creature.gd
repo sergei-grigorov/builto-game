@@ -1095,6 +1095,9 @@ func hurt(dmg: float, from: Vector3, who: Node3D, at := Vector3.INF) -> void:
 	if who == G.player and not tame and Gossip.theirs(global_position, "pen"):
 		G.folk.gossip.spoil(global_position, "steal", 8, {"beast": true, "cost": float(Folk.price("meat")) * 8.0})
 	if hp <= 0.0:
+		# Добыча игрока и его людей ждёт хозяина, а убитого жителями или хищником деревня вправе прибрать.
+		if who is Person and not (who as Person).brain is Mate or who is Creature and not (who as Creature).tame:
+			set_meta("free", true)
 		_die()
 		return
 	if who == G.player and tame:

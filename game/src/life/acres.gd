@@ -243,11 +243,12 @@ static func close(a: Array, at: Vector3, winter: bool) -> ArrayMesh:
 		var inside := w - (0.9 if kind == 1 else 1.3)
 		var rows := maxi(1, int(inside / pitch))
 		for j in rows:
-			var crop: Array = CROP[absi(hash([a[0], i if kind == 1 else j + 7])) % CROP.size()]
+			var sort := absi(hash([a[0], i if kind == 1 else j + 7])) % CROP.size()
+			var crop: Array = CROP[sort]
 			var x := -float(a[3]) * 0.5 + i * w + (w - inside) * 0.5 + (j + 0.5) * inside / rows
 			_ridge(k, f, a, x, long - (0.8 if kind == 1 else 1.4) - _short(x, kind), inside / rows * 0.46, 0.30, SOIL, 0.14)
 			if not winter and float(crop[1]) > 0.0:
-				_ridge(k, f, a, x, long - 1.8 - _short(x, kind), inside / rows * (0.27 if kind == 1 else 0.24), 0.2 + float(crop[1]) * (0.62 if kind == 1 else 0.5), crop[0] * LEAF, 0.10)
+				_ridge(k, f, a, x, long - 1.8 - _short(x, kind), inside / rows * (0.27 if kind == 1 else 0.24), 0.35 if sort == 1 else 0.2 + float(crop[1]) * (0.62 if kind == 1 else 0.5), crop[0] * LEAF, 0.10)
 	if kind == 0:
 		_rails(k, a, true)
 	return k.done()
@@ -281,6 +282,8 @@ static func plants(a: Array, at: Vector3) -> ArrayMesh:
 				var tall := (0.2 + float(crop[1])) * (0.88 + 0.26 * r)
 				if sort in [0, 3]:
 					_ears(k, o, tall, crop[0], r)
+				elif sort == 1:
+					_cabbage(k, o + Vector3(0, 0.10, 0), tall * 0.60, crop[0], r)
 				else:
 					_bush(k, o, tall * 0.62, crop[0], r)
 	return k.done()
@@ -309,22 +312,80 @@ static func _ears(k: Ink, o: Vector3, tall: float, col: Color, r: float) -> void
 			k.soft(mid + u, mid + v, tip, tip, col * Color(1.08, 1.06, 1.0), nu, nv)
 
 
-## Пухлый кустик: капуста, горох, лён.
+## Грань с мягким светом: у каждого угла своя нормаль и свой цвет.
+static func _face(k: Ink, p: Array[Vector3], n: Array[Vector3], c: Array[Color]) -> void:
+	var flip := (p[1] - p[0]).cross(p[2] - p[0]).dot(n[0] + n[1] + n[2]) > 0.0
+	for i: int in ([0, 2, 1] if flip else [0, 1, 2]):
+		k.v.append(p[i] - k.at)
+		k.n.append(n[i].normalized())
+		k.c.append(c[i])
+		k.uv.append(Vector2.ZERO)
+
+
+## Кочан: светлая круглая головка, вокруг раскрытые листья с отогнутыми краями. Граней столько же, сколько у куста.
+static func _cabbage(k: Ink, o: Vector3, s: float, col: Color, r: float) -> void:
+	const N := 7
+	var tone := 0.92 + 0.16 * r
+	var pale := col.lerp(Color(0.86, 0.93, 0.62), 0.55) * tone
+	var leaf := col.lerp(Color(0.36, 0.60, 0.30), 0.45) * tone
+	var deep := leaf * 0.62
+	var tip := leaf.lerp(Color(0.80, 0.90, 0.60), 0.35)
+	pale.a = 1.0
+	leaf.a = 1.0
+	deep.a = 1.0
+	tip.a = 1.0
+	var c := o + Vector3(0, s * 0.44, 0)
+	var turn := r * TAU
+	var top := c + Vector3(0, s * 0.46, 0)
+	for i in N:
+		var a := turn + i * TAU / N
+		var b := turn + (i + 1) * TAU / N
+		var u := Vector3(cos(a), 0, sin(a))
+		var v := Vector3(cos(b), 0, sin(b))
+		var lo_u := c + u * s * 0.50 + Vector3(0, -s * 0.06, 0)
+		var lo_v := c + v * s * 0.50 + Vector3(0, -s * 0.06, 0)
+		var hi_u := c + u * s * 0.34 + Vector3(0, s * 0.33, 0)
+		var hi_v := c + v * s * 0.34 + Vector3(0, s * 0.33, 0)
+		var up := Vector3(0, 0.9, 0)
+		_face(k, [lo_u, lo_v, hi_u], [u, v, u + up], [leaf, leaf, pale])
+		_face(k, [lo_v, hi_v, hi_u], [v, v + up, u + up], [leaf, pale, pale])
+		_face(k, [hi_u, hi_v, top], [u + up, v + up, Vector3.UP], [pale, pale, pale])
+		# Лист: от корня вверх, край отогнут наружу и вниз.
+		var m := a + 0.45 + 0.25 * sin(i * 2.7 + r * 9.0)
+		var d := Vector3(cos(m), 0, sin(m))
+		var side := Vector3(-d.z, 0, d.x)
+		var root := o + d * s * 0.22
+		var l := o + d * s * 0.74 + side * s * 0.40 + Vector3(0, s * 0.40, 0)
+		var g := o + d * s * 0.74 - side * s * 0.40 + Vector3(0, s * 0.40, 0)
+		var end := o + d * s * (1.02 + 0.14 * sin(i * 1.9 + r * 5.0)) + Vector3(0, s * 0.10, 0)
+		_face(k, [root, l, g], [Vector3.UP, up - d * 0.3 + side * 0.4, up - d * 0.3 - side * 0.4], [deep, leaf, leaf])
+		_face(k, [l, g, end], [d * 0.5 + up + side * 0.4, d * 0.5 + up - side * 0.4, d + up * 0.6], [leaf, leaf, tip])
+
+
+## Пухлый кустик: горох, лён.
 static func _bush(k: Ink, o: Vector3, tall: float, col: Color, r: float) -> void:
 	var fat := tall * 0.62
 	var shade := col * (0.90 + 0.22 * r)
 	shade.a = 1.0
-	var rings: Array = [[0.0, 0.62], [0.42, 1.0], [0.82, 0.68], [1.0, 0.0]]
-	for i in 3:
-		for e in 6:
-			var c0 := Vector3(cos(e * PI / 3.0 + r * 6.0), 0, sin(e * PI / 3.0 + r * 6.0))
-			var c1 := Vector3(cos((e + 1) * PI / 3.0 + r * 6.0), 0, sin((e + 1) * PI / 3.0 + r * 6.0))
-			var lo: Array = rings[i]
-			var hi: Array = rings[i + 1]
-			var up := Vector3(0, float(lo[0]) * 1.1, 0)
-			k.soft(o + c0 * fat * float(lo[1]) + Vector3(0, tall * float(lo[0]), 0), o + c1 * fat * float(lo[1]) + Vector3(0, tall * float(lo[0]), 0),
-				o + c0 * fat * float(hi[1]) + Vector3(0, tall * float(hi[0]), 0), o + c1 * fat * float(hi[1]) + Vector3(0, tall * float(hi[0]), 0),
-				shade * (Color(0.84, 0.84, 0.84) if i == 0 else Color.WHITE), (c0 + up).normalized(), (c1 + up).normalized())
+	var low := shade * 0.84
+	low.a = 1.0
+	var rings: Array = [[0.0, 0.62], [0.42, 1.0], [0.82, 0.68]]
+	var tip := o + Vector3(0, tall, 0)
+	for e in 6:
+		var u := Vector3(cos(e * PI / 3.0 + r * 6.0), 0, sin(e * PI / 3.0 + r * 6.0))
+		var v := Vector3(cos((e + 1) * PI / 3.0 + r * 6.0), 0, sin((e + 1) * PI / 3.0 + r * 6.0))
+		var p: Array[Vector3] = []
+		var q: Array[Vector3] = []
+		for g: Array in rings:
+			p.append(o + u * fat * float(g[1]) + Vector3(0, tall * float(g[0]), 0))
+			q.append(o + v * fat * float(g[1]) + Vector3(0, tall * float(g[0]), 0))
+		for i in 2:
+			var a := Vector3(0, -0.3 + 1.5 * float(rings[i][0]), 0)
+			var b := Vector3(0, -0.3 + 1.5 * float(rings[i + 1][0]), 0)
+			var c0 := low if i == 0 else shade
+			_face(k, [p[i], q[i], p[i + 1]], [u + a, v + a, u + b], [c0, c0, shade])
+			_face(k, [q[i], q[i + 1], p[i + 1]], [v + a, v + b, u + b], [c0, shade, shade])
+		_face(k, [p[2], q[2], tip], [u + Vector3(0, 0.95, 0), v + Vector3(0, 0.95, 0), Vector3.UP], [shade, shade, shade])
 
 
 ## Гряда или ряд всходов: пухлый валик вдоль рельефа с круглым верхом. bump - на сколько он бугрится: земля
@@ -333,24 +394,29 @@ static func _short(x: float, kind: int) -> float:
 	return float(absi(hash(snappedf(x, 0.01))) % 100) / 100.0 * (1.3 if kind == 1 else 0.3)  # ряды кончаются не по нитке
 
 
+const FOOT := 0.34  # голая земля у ног нарисована ниже своей высоты на полторы ладони: подошва гряды глубже
+const SLOPE := 0.55  # длина ската на конце
+
+
 static func _ridge(k: Ink, f: Transform3D, a: Array, x: float, long: float, half: float, tall: float, col: Color, bump: float) -> void:
 	var step := 0.62 if bump > 0.2 else 1.1
 	var n := maxi(4, ceili(long / step))
 	var last: Array[Vector3] = []
 	var lean: Array[Vector3] = []
 	for i in n + 1:
-		var z := (float(i) / n - 0.5) * long
+		# Конец гряды - короткий скат, который уходит в землю целиком: ни торца, ни пустого низа.
+		var z := (float(i) / n - 0.5) * long if i == 0 or i == n else lerpf(-long * 0.5 + SLOPE, long * 0.5 - SLOPE, float(i - 1) / (n - 2))
 		var r := float(absi(hash([i, x])) % 100) / 100.0
 		var o := f * Vector3(x + sway(z, a) + (r - 0.5) * half * 0.25, 0, z)
 		var h := G.world.height(o.x, o.z)
-		var end := 0.0 if i == 0 or i == n else 1.0  # к концам гряда сходит на нет
-		var up := tall * (1.0 - bump * (0.75 if i % 2 == 1 else 0.0) - bump * 0.35 * r) * lerpf(0.12, 1.0, end)
-		var fat := half * (1.0 - bump * (0.40 if i % 2 == 1 else 0.0)) * lerpf(0.55, 1.0, end)
+		var end := i == 0 or i == n
+		var up := -FOOT if end else tall * (1.0 - bump * (0.75 if i % 2 == 1 else 0.0) - bump * 0.35 * r)
+		var fat := half * (1.0 - bump * (0.40 if i % 2 == 1 else 0.0)) * (0.7 if end else 1.0)
 		var row: Array[Vector3] = []
 		var out: Array[Vector3] = []
 		for e in 5:
 			var t := PI * (1.0 - e / 4.0)
-			row.append(o + f.basis.x * cos(t) * fat + Vector3(0, h - 0.12 + sin(t) * (up + 0.12), 0))
+			row.append(o + f.basis.x * cos(t) * fat + Vector3(0, h + (sin(t) * up if e in [1, 2, 3] else -FOOT), 0))
 			out.append((f.basis.x * cos(t) * 0.8 + Vector3(0, 0.35 + sin(t), 0)).normalized())
 		if not last.is_empty():
 			var shade := col * (0.90 + 0.18 * r)

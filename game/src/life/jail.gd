@@ -648,7 +648,8 @@ func _raise() -> void:
 	G.build.lifting = true
 	for id in G.build.structure.near(at + Vector3(0, 1.0, 0), 4.2):
 		var q: Build.Piece = G.build.parts.get(id)
-		if q and q.folk > 0 and (q.data.has("jail") or G.folk.villages[on.v].has("prison")):
+		# Только сам сруб: near отдаёт и длинные брёвна соседнего дома, что дотягиваются сюда концом.
+		if q and q.folk > 0 and (q.data.has("jail") or by(home, q.xf.origin, 0.4)):
 			G.build.remove(id)
 	G.build.lifting = false
 	var t := Transform3D(Basis(Vector3.UP, float(on.yaw)), at)

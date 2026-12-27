@@ -650,14 +650,31 @@ class Kit_:
 		return list
 
 	## Дощатая стена: полосы досок по брусьям каркаса, с проёмами.
+	const LAP := Vector2(0.012, 0.075)  # нахлёст в долях доски: столько срезает круглый угол, с запасом
 	func _planks(w: float, h: float, cut: Array, paint: String) -> Array:
 		var list := []
+		# Углы у доски круглые, и где сходятся четыре, светился бы просвет: доски заходят друг за друга, а чтобы грани не
+		# спорили, соседние чуть разной толщины. К проёмам и краям стены не тянутся.
+		var solid := func(x: float, y: float) -> bool:
+			return absf(x) < w * 0.5 and y > 0.0 and y < h and not cut.any(func(o: Array) -> bool: return x > float(o[0]) and x < float(o[1]) and y > float(o[2]) and y < float(o[3]))
+		var no := 0
+		var last := INF
 		for q: Array in Port.wall("plank", w, h, 0.07, cut, paint):
 			var s: Vector3 = q[2]
 			var o: Vector3 = (q[1] as Transform3D).origin
+			if o.x != last:
+				last = o.x
+				no += 1
 			var n := maxi(1, roundi(s.y / 0.55))
+			var tall := s.y / n
 			for i in n:
-				list.append(["plank", Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(o.x, o.y + ((i + 0.5) / n - 0.5) * s.y, 0)), Vector3(s.x, 0.07, s.y / n), tint(paint, {"nail": true})])
+				var y := o.y + ((i + 0.5) / n - 0.5) * s.y
+				var lap := Vector2(s.x * LAP.x, tall * LAP.y)
+				var a := o.x - s.x * 0.5 - (lap.x if solid.call(o.x - s.x * 0.5 - 0.01, y) else 0.0)
+				var b := o.x + s.x * 0.5 + (lap.x if solid.call(o.x + s.x * 0.5 + 0.01, y) else 0.0)
+				var c := y - tall * 0.5 - (lap.y if solid.call(o.x, y - tall * 0.5 - 0.01) else 0.0)
+				var d := y + tall * 0.5 + (lap.y if solid.call(o.x, y + tall * 0.5 + 0.01) else 0.0)
+				list.append(["plank", Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3((a + b) * 0.5, (c + d) * 0.5, 0)), Vector3(b - a, 0.07 + 0.006 * (i % 2 + 2 * (no % 2)), d - c), tint(paint, {"nail": true})])
 		for x: float in [-w * 0.5 + 0.06, w * 0.5 - 0.06]:
 			list.append(["beam", Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(x, h * 0.5, 0)), Vector3(h, 0.17, 0.17), {"nail": true}])
 		return list
@@ -1320,9 +1337,10 @@ class Kit_:
 				var b := Basis(Vector3.UP, e * PI * 0.5) * Basis(Vector3.RIGHT, PI * 0.5 + s * 0.35)
 				out.append(["plank", Transform3D(b, at + Vector3(0, 0.98, 0) + Basis(Vector3.UP, e * PI * 0.5) * Vector3(0, 0, s * 0.24)), Vector3(0.6, 0.05, 0.5), {"nail": true}])
 
+	## Мешки с зерном и мукой, как в домах: стоят на полу кучкой.
 	func sacks(at: Vector3) -> void:
-		for i in 3:
-			put("sandbag", at + Vector3((i % 2) * 0.5, 0.17 + 0.33 * (i / 2), 0.1 * (i % 2)), Vector3(0.75, 0.34, 0.4), 1.2 + i * 0.3, {"paint": "e2cfa6"})
+		var s := Nooks.size("sacks")
+		put(Nooks.item("sacks"), at + Vector3(0.2, s.y * 0.5, 0), s, 0.3, {"nook": "sacks", "room": 1})
 
 	# --- мастерские и склады
 

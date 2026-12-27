@@ -8,6 +8,7 @@ extends Node3D
 ## v.feast = [[вещь, штук, когда], ...], место стола - v.board.
 
 const REACH := 34.0  # дальше от огня чужого не подбирают
+const YARD := 60.0  # а зверя, которого сами убили, уносят отовсюду в деревне
 const GRAB := 1.7  # с одного места забирают всё, что лежит так близко
 const WEIGHT := 28.0  # кг за одну ходку
 const RUNNERS := 3  # больше сразу за едой не бегут
@@ -130,8 +131,8 @@ func _due() -> Array[Node3D]:
 			continue
 		out.append(b)
 	for c in G.fauna.list:
-		# Только туша, которую игрок принёс и положил: убитый рядом зверь - ещё его добыча.
-		if c.dead and c.has_meta("laid") and c.meat_left > 0 and not crew.taken(c.get_instance_id()) and c.global_position.distance_to(v.fire) < REACH and not his(c.global_position):
+		# Туша, которую игрок принёс и положил, или зверь, убитый не им: своя добыча ждёт хозяина, где упала.
+		if c.dead and (c.has_meta("laid") or c.has_meta("free")) and not c.has_meta("hunted") and c.meat_left > 0 and not crew.taken(c.get_instance_id()) and c.global_position.distance_to(v.fire) < (YARD if c.has_meta("free") else REACH) and not his(c.global_position):
 			var i := c.get_instance_id()
 			if not _seen.has(i):
 				_seen[i] = now
@@ -308,6 +309,15 @@ func butcher(q: Person, c: Creature) -> Array:
 	var i := c.get_instance_id()
 	var p := c.global_position
 	crew.take(i)
+	if c.has_meta("free"):
+		# Игрок тут ни при чём: ни спасибо, ни доброго имени, мясо просто идёт в общий запас.
+		return cut(q, c, needy(v), crew.drop.bind(i), func(n: int, poultry: bool, hide: int) -> void:
+			v.stock["hide"] = int(v.stock.get("hide", 0)) + hide
+			if n <= 0:
+				return
+			Larder.add(v, n)
+			var id := "poultry" if poultry else "meat"
+			q._steps.assign([{"go": side(q.global_position), "r": 0.9, "fare": true, "late": true, "wait": 60.0, "do": "drop", "t": 0.6, "face": place(), "carry": "carcass" if n > 2 else id, "fn": func() -> void: _put({"list": [[id, n, 1.0]]})}]), p)
 	var f := Kitchen.village_spit(v) if Kitchen.fits(c.kind) and c.meat_left > 2 and G.sky.hour() < 19.3 else null
 	if f:
 		# Небольшую тушу жарят целиком на общем вертеле, и каждый кусок идёт в счёт, когда его срезали.
