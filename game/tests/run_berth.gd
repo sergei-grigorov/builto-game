@@ -301,7 +301,9 @@ func _by_hand(t: Node, Y: RefCounted, O: RefCounted, vil: Dictionary) -> void:
 			await t.put(v.global_transform * Vector3(p.xf.origin.x + d.x, float(lv[0].y) + 0.1, p.xf.origin.z + d.y))
 			await t.sec(0.5)
 			await t.aim(v.global_transform * (p.xf.origin + Vector3(0, p.size.y * 0.35 if p.fix != "sling" else -0.1, 0)))
-			if t.has_act("Снять") >= 0:
+			# «Снять» предлагают и соседней вещи: нужна именно эта.
+			var h: Dictionary = P.acts.hit
+			if t.has_act("Снять") >= 0 and h.get("collider") == v and is_same(v.piece_at(h.shape), p):
 				break
 		var was := v.parts.size()
 		var off: bool = await t.do("Снять")
@@ -309,6 +311,9 @@ func _by_hand(t: Node, Y: RefCounted, O: RefCounted, vil: Dictionary) -> void:
 			if v.parts.size() < was:
 				break
 			await t.sec(0.2)
+		if P.bag.count(p.item) != 1 or p in v.parts:
+			var h: Dictionary = P.acts.hit
+			print("    ", q[0], ": нажато ", off, ", деталей ", was, " -> ", v.parts.size(), ", ещё на судне ", p in v.parts, ", в прицеле ", v.piece_at(h.shape).item if h.get("collider") == v and v.piece_at(h.shape) else str(h.get("collider")), ", действия ", t.names().replace("\n", " / "), ", в сумке ", P.bag.slots.filter(func(e: Dictionary) -> bool: return not e.is_empty()).map(func(e: Dictionary) -> String: return "%s %d" % [e.id, int(e.n)]))
 		t.ok(off and v.parts.size() == was - 1 and P.bag.count(p.item) == 1, "%s: снимается в руки" % q[0])
 		P.bag.take(p.item, 9)
 		if not off:
