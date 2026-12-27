@@ -1,0 +1,149 @@
+extends RefCounted
+## Куда уходит кадр в маленьком городке и в лесу. Буквы: p - процессор по функциям, без экрана, движку нужен ключ -d (к вводу подать «yes c»);
+## c - сколько всего считает главный поток, стоя и на бегу; d - вызовы и треугольники по видам, в окне. Разбирает tests/towncost.py.
+
+var T: Node
+
+
+func run(t: Node, seed_v: int) -> void:
+	T = t
+	var a := OS.get_cmdline_user_args()
+	var only: String = a[3] if a.size() > 3 else "c"
+	seed(seed_v)
+	await t.begin(seed_v)
+	G.opt.tips = false
+	G.sky.set_weather("clear", 90.0)
+	G.sky.wind = 0.3
+	G.sky.time = floorf(G.sky.time) + 1.42
+	Engine.max_fps = 60  # как на телефоне: один шаг физики на кадр
+	Engine.max_physics_steps_per_frame = 8
+	for k: String in only:
+		G.player.stick = Vector2.ZERO
+		await t.put(_wood())
+		await t.sec(12.0)
+		await call("_" + k, "лес")
+	var w := small()
+	t.ok(not w.is_empty(), "маленький город есть: %s" % w.get("name", ""))
+	if w.is_empty():
+		return
+	for k: String in only:
+		var at := street(w)
+		await t.put(at[0] + Vector3(0, 1.0, 0))
+		await t.sec(40.0)  # дома, люди и толпа на местах, рабочие потоки кончили
+		face(at[1])
+		print("городок %s: дворов %d, построек %d, людей рядом %d, прохожих %d, деталей %d" % [w.name, (w.get("lots", []) as Array).size(), (w.done as Array).size(), G.folk.people.size(), G.folk.throng.walkers.size(), G.build.parts.size()])
+		await call("_" + k, "городок")
+
+
+## Не хутор и не портовый город: дворов от десяти до сорока, ближайший.
+static func small() -> Dictionary:
+	for v: Dictionary in G.folk.around(G.player.global_position, 14):
+		if v.get("wild", false) or v.has("empty") or v.has("port") or not Layout.tier(v) in [1, 2] or not v.style in ["wood", "stone"]:
+			continue
+		Ages.hurry(v)
+		if (v.get("lots", []) as Array).size() + (v.done as Array).size() >= 14:
+			return v
+	return {}
+
+
+## Место на улице, откуда видно больше всего домов, и куда оттуда смотреть.
+static func street(v: Dictionary) -> Array:
+	var c: Vector3 = v.get("fire", v.p)
+	var homes: Array = (v.get("lots", []) as Array).map(func(l: Array) -> Vector3: return Vector3(l[0], l[1], l[2])) + (v.plots as Array).map(func(q: Array) -> Vector3: return G.vec(q))
+	var best := [c, c + Vector3(10, 0, 0)]
+	var most := -1
+	for i in 48:
+		var p := c + Vector3(cos(i * TAU / 16.0), 0, sin(i * TAU / 16.0)) * (12.0 + 10.0 * (i / 16))
+		if G.world.water_level(p.x, p.z) > -900.0 or homes.any(func(h: Vector3) -> bool: return G.flat(h).distance_to(G.flat(p)) < 7.0):
+			continue
+		p.y = G.world.top(p.x, p.z)
+		var to := (c - p).normalized()
+		var n := homes.filter(func(h: Vector3) -> bool: return G.flat(h).distance_to(G.flat(p)) < 60.0 and (h - p).normalized().dot(to) > 0.6).size()
+		if n > most:
+			most = n
+			best = [p, c]
+	return best
+
+
+## Лес рядом с началом: без воды и подальше от деревень.
+func _wood() -> Vector3:
+	var o := G.player.global_position
+	for r: float in [0.0, 120.0, 200.0, 300.0, 420.0]:
+		for i in 12:
+			var p := o + Vector3(cos(i * TAU / 12.0), 0, sin(i * TAU / 12.0)) * r
+			if G.world.water_level(p.x, p.z) < -900.0 and int(G.world.biome(p.x, p.z)) in [2, 3, 4] and G.folk.villages.values().all(func(v: Dictionary) -> bool: return G.flat(v.p).distance_to(G.flat(p)) > 170.0):
+				return T.ground(p.x, p.z) + Vector3(0, 1.0, 0)
+	return o
+
+
+func face(to: Vector3) -> void:
+	var d := to - G.player.global_position
+	G.player.yaw = atan2(-d.x, -d.z)
+	G.player.pitch = -0.05
+
+
+func _run_on(on: bool) -> void:
+	G.player.stick = Vector2(0, -1) if on else Vector2.ZERO
+	G.player.want_run = on
+
+
+## Главный поток: работа кадра и шаг физики порознь, без ожидания.
+func _c(where: String) -> void:
+	for on: bool in [false, true]:
+		_run_on(on)
+		await T.sec(0.6)
+		var c := {"n": 0, "at": 0}
+		var beat := func() -> void:
+			if c.at == 0:
+				c.at = BuiltoStructure.cpu_time()
+			c.n += 1
+		T.get_tree().physics_frame.connect(beat)
+		var own: Array[float] = []
+		var step: Array[float] = []
+		await T.get_tree().process_frame
+		var was := BuiltoStructure.cpu_time()
+		for i in 300:
+			c.n = 0
+			c.at = 0
+			await T.get_tree().process_frame
+			var now := BuiltoStructure.cpu_time()
+			var ph: float = (now - int(c.at)) / 1000.0 if c.n > 0 else 0.0
+			own.append((now - was) / 1000.0 - ph)
+			if c.n > 0:
+				step.append(ph / int(c.n))
+			was = now
+		T.get_tree().physics_frame.disconnect(beat)
+		own.sort()
+		step.sort()
+		print("КАДР %s %s: работа %.2f, шаг %.2f, вместе %.2f; девять из десяти: %.2f и %.2f" % [where, "бег" if on else "стоя", _mean(own), _mean(step), _mean(own) + _mean(step), own[270], step[int(step.size() * 0.9)]])
+	_run_on(false)
+
+
+func _mean(a: Array[float]) -> float:
+	return a.reduce(func(x: float, y: float) -> float: return x + y, 0.0) / maxi(1, a.size())
+
+
+func _p(where: String) -> void:
+	if not EngineDebugger.is_active():
+		T.ok(false, "движок запущен без ключа -d")
+		return
+	for on: bool in [false, true]:
+		_run_on(on)
+		await T.sec(0.6)
+		var from := [Engine.get_process_frames(), Engine.get_physics_frames(), BuiltoStructure.cpu_time(), Mill.lone]
+		EngineDebugger.profiler_enable("scripts", true)
+		await T.sec(8.0)
+		print("ПРОФИЛЬ %s %s: кадров %d, шагов %d, главный поток %.0f мс, из них за рабочих %.0f мс" % [where, "бег" if on else "стоя", Engine.get_process_frames() - int(from[0]), Engine.get_physics_frames() - int(from[1]), (BuiltoStructure.cpu_time() - int(from[2])) / 1000.0, (Mill.lone - int(from[3])) / 1000.0])
+		EngineDebugger.profiler_enable("scripts", false)
+		print("КОНЕЦ ПРОФИЛЯ")
+	_run_on(false)
+
+
+func _d(where: String) -> void:
+	var D: RefCounted = load("res://tests/run_drawcount.gd").new()
+	D.T = T
+	D._letters = "vf"
+	for i in 3:
+		G.player.yaw += 0.0 if i == 0 else TAU / 3.0
+		await T.sec(2.0)
+		await D._still("%s %d" % [where, i], i == 0)
