@@ -1349,7 +1349,7 @@ func step_over(dt: float) -> void:
 		return
 	var h := G.ray(p + Vector3(0, 0.75, 0), p + Vector3(0, 0.02, 0), G.LAYER_VEHICLE)
 	var up := (h.position as Vector3).y - p.y if not h.is_empty() else 0.0
-	_raise(move_toward(_hop, up if up > 0.05 and up < 0.6 else 0.0, dt * 2.2))
+	_raise(move_toward(_hop, up if up > 0.05 and up < 0.6 else 0.0, dt * 4.0))
 
 
 func _raise(h: float) -> void:

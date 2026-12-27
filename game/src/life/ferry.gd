@@ -284,7 +284,10 @@ func work(dt: float) -> void:
 				_at_ship("take")
 		"give":
 			_moor_by(dt)
-			if off:
+			if off and craft.kind == "ship" and is_instance_valid(ship) and not ship.lost:
+				_home_from_deck()
+				_at_ship("take")  # своё судно рядом: шлюпку поднимают, а не гонят к берегу
+			elif off:
 				_home_from_deck()
 				_go("row", _quay())
 			elif not _busy_sling:

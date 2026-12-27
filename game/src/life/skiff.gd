@@ -14,6 +14,9 @@ var v: Dictionary
 var spot: Array = []  # [место у берега, поворот]
 var _aside := Vector3.ZERO  # на сколько отошла от него: место занял корпус судна
 var _lie := false  # ночует не у себя, а там, где вышли люди
+var _vain := 0.0  # с: гребут, а ближе не становится
+var _near := 0.0
+var _legs := 0
 var _look := 0  # когда снова искать, где выйти, мс
 var no := 0
 var done := false
@@ -389,6 +392,8 @@ func _physics_process(dt: float) -> void:
 				_way = _back
 				step = "back"
 		"back":
+			if not _way.is_empty():
+				_way[-1] = place()  # место могло сдвинуться: встало судно
 			if not _move(dt):
 				step = "unload" if _load != "" else "wait"
 				_t = 9.0
@@ -415,7 +420,19 @@ func _move(dt: float) -> bool:
 	if to.length() < (0.9 if _way.size() == 1 else 3.0):
 		_way.pop_front()
 		return not _way.is_empty()
-	var d := to.normalized() + host.shun(global_position, null) * (clampf(to.length() / 9.0, 0.25, 1.0) if _way.size() == 1 else 1.0)
+	# Чужой корпус на пути огибают с конца. Отталкиваться от него одного мало: у судна, что стоит перед самым местом, лодка вставала
+	# там, где тяга к месту и прочь от борта равны, и гребла так до ночи.
+	if _way.size() != _legs or to.length() < _near - 0.3:
+		_vain = maxf(0.0, _vain - dt * 0.3) if _way.size() == _legs else 0.0
+		_legs = _way.size()
+		_near = to.length()
+	else:
+		_vain += dt
+	if _vain > 25.0 and _way.size() > 1:
+		_way.pop_front()  # к этому повороту не подойти: дальше
+		return true
+	var by := ((Tender.skirt(global_position, _way[0], null) - global_position) * Vector3(1, 0, 1)).normalized()
+	var d := by + host.shun(global_position, null) * (clampf(to.length() / 9.0, 0.25, 1.0) if _way.size() == 1 else 1.0) * clampf(2.0 - _vain * 0.25, 0.0, 1.0)
 	d = d.normalized()
 	var want := atan2(-d.x, -d.z)
 	var off := absf(angle_difference(global_rotation.y, want))
@@ -486,7 +503,7 @@ class Boatman extends Brain:
 			_pts = Dockside.road(boat.v, q.global_position, Dockside.step_out(boat.v, boat.place()))
 		var to := Brain.to(q, _pts[0])
 		_late += dt
-		if to.length() < (1.3 if _pts.size() == 1 else 1.8) or _late > 40.0 and _pts.size() == 1:
+		if to.length() < (1.3 if _pts.size() == 1 else 0.9) or _late > 40.0 and _pts.size() == 1:
 			_pts.pop_front()
 			_late = 0.0
 			if _pts.is_empty():

@@ -1846,7 +1846,7 @@ static func _step(go: Vector3, do: String, t: float, carry: String, fn := Callab
 
 ## Дорога по порту идёт через корень пирса, в деревне житель найдёт её сам.
 static func _road(o: Order, from: Vector3, to: Vector3, carry: String) -> Array:
-	return Dockside.road(o.v, from, to).slice(0, -1).map(func(p: Vector3) -> Dictionary: return _step(p, "", 0.0, carry))
+	return Dockside.road(o.v, from, to).slice(0, -1).map(func(p: Vector3) -> Dictionary: return _step(p, "", 0.0, carry, Callable(), Callable(), 0.9))
 
 
 ## С какой стороны подходят к штабелю: со стороны берега, и не все в одну точку.
@@ -1940,10 +1940,10 @@ func _to_side(o: Order, l: Dictionary, from: Vector3, q: Person, look: String, g
 	var g: Vector3 = o.root[0] if not o.root.is_empty() else o.foot
 	var at := _side_spot(o, l)
 	l.pos = G.arr(at)
-	var there: Array = o.root.slice(1).map(func(p: Vector3) -> Dictionary: return {"p": p})
+	var there: Array = o.root.map(func(p: Vector3) -> Dictionary: return {"p": p})  # с самого корня: сбоку на мостки лезли из воды
 	var back := there.duplicate()
 	back.reverse()
-	return _road(o, q.global_position, from, "") + [_step(from, "lift", 1.0, "", grab, undo)] + _road(o, from, g, look) + [_step(g, "", 0.0, look), ride(there + [{"p": at, "do": "drop", "t": 0.8, "carry": "", "fn": put.bind("side")}] + back + [{"p": g, "do": "", "t": 0.1, "carry": "", "fn": more}], look, undo)]
+	return _road(o, q.global_position, from, "") + [_step(from, "lift", 1.0, "", grab, undo)] + _road(o, from, g, look) + [_step(g, "", 0.0, look, Callable(), Callable(), 0.9), ride(there + [{"p": at, "do": "drop", "t": 0.8, "carry": "", "fn": put.bind("side")}] + back + [{"p": g, "do": "", "t": 0.1, "carry": "", "fn": more}], look, undo)]
 
 
 ## Через борт по сходням. Есть на палубе свои - кладут у люка, нет - несут сами до места в трюме.
@@ -1951,14 +1951,15 @@ func _by_gang(o: Order, l: Dictionary, kind: String, q: Person, look: String, pi
 	var s := o.ship
 	var g: Vector3 = o.root[0] if not o.root.is_empty() else o.foot
 	var up := []
-	for p: Vector3 in o.root.slice(1):
+	for p: Vector3 in o.root:  # с самого корня: сбоку на мостки лезли из воды
 		up.append({"p": p})
 	up.append({"p": o.foot})
 	up.append({"on": s, "p": o.rail})
 	up.append({"on": s, "p": o.step_in})
 	var down := up.duplicate()
 	down.reverse()
-	down.append({"p": g})
+	if o.root.is_empty():
+		down.append({"p": g})
 	var deck: Vector3 = o.hatch.deck
 	var hold: Vector3 = o.hatch.hold if not l.has("spot") else G.vec(l.spot)
 	var last_do := {"do": "drop", "t": 0.7} if not l.has("parcel") else {"do": "tie", "t": 3.4}  # заказ на палубе ещё и крепят
@@ -1969,12 +1970,12 @@ func _by_gang(o: Order, l: Dictionary, kind: String, q: Person, look: String, pi
 			var pts: Array = up + way.call(o.step_in, at)
 			pts[-1].merge(last_do if at == hold else {"do": "drop", "t": 0.7})
 			pts[-1].merge({"carry": "", "fn": put.bind("deck" if o.hands > 0 and not o.hatch.flat else "hold")})
-			return _road(o, q.global_position, pile, "") + [_step(pile, "lift", 1.0, "", grab, undo)] + _road(o, pile, g, look) + [_step(g, "", 0.0, look), ride(pts + way.call(at, o.step_in) + down.slice(1), look, undo)]
+			return _road(o, q.global_position, pile, "") + [_step(pile, "lift", 1.0, "", grab, undo)] + _road(o, pile, g, look) + [_step(g, "", 0.0, look, Callable(), Callable(), 0.9), ride(pts + way.call(at, o.step_in) + down.slice(1), look, undo)]
 		"down":
 			var at := deck if l.at == "deck" else hold
 			var pts: Array = up + way.call(o.step_in, at)
 			pts[-1].merge({"do": "lift", "t": 0.9, "carry": look, "fn": grab})
-			return _road(o, q.global_position, g, "") + [_step(g, "", 0.0, ""), ride(pts + way.call(at, o.step_in) + down.slice(1), "", undo)] + _road(o, g, pile, look) + [_step(pile, "drop", 0.7, look, func() -> void:
+			return _road(o, q.global_position, g, "") + [_step(g, "", 0.0, "", Callable(), Callable(), 0.9), ride(pts + way.call(at, o.step_in) + down.slice(1), "", undo)] + _road(o, g, pile, look) + [_step(pile, "drop", 0.7, look, func() -> void:
 				put.call("shore")
 				more.call(), undo)]
 	var first: Array = up + way.call(o.step_in, deck)
@@ -1982,14 +1983,14 @@ func _by_gang(o: Order, l: Dictionary, kind: String, q: Person, look: String, pi
 	var last: Array = way.call(deck, hold)
 	last[-1].merge(last_do)
 	last[-1].merge({"carry": "", "fn": put.bind("hold")})
-	return _road(o, q.global_position, g, "") + [_step(g, "", 0.0, ""), ride(first + last + way.call(hold, o.step_in) + down.slice(1), "", undo)]
+	return _road(o, q.global_position, g, "") + [_step(g, "", 0.0, "", Callable(), Callable(), 0.9), ride(first + last + way.call(hold, o.step_in) + down.slice(1), "", undo)]
 
 
 ## Тяжёлое у причала: до сходней несут, а там стропят и поднимают. Тянет тот же, кто принёс.
 func _by_tackle(o: Order, l: Dictionary, up: bool, q: Person, look: String, pile: Vector3, grab: Callable, put: Callable, more: Callable, undo: Callable) -> Array:
 	var id := q.get_instance_id()
 	var g: Vector3 = o.root[0] if not o.root.is_empty() else o.foot
-	var there: Array = o.root.slice(1).map(func(p: Vector3) -> Dictionary: return {"p": p})
+	var there: Array = o.root.map(func(p: Vector3) -> Dictionary: return {"p": p})  # с самого корня: сбоку на мостки лезли из воды
 	var side := (o.foot - o.ship.global_position) * Vector3(1, 0, 1)
 	var stand := o.foot + side.normalized().cross(Vector3.UP) * 0.9
 	var hook := o.foot + Vector3(0, 0.05, 0)
@@ -1998,7 +1999,7 @@ func _by_tackle(o: Order, l: Dictionary, up: bool, q: Person, look: String, pile
 	back = back.map(func(p: Vector3) -> Dictionary: return {"p": p}) + [{"p": g}]
 	if up:
 		var pull := {"p": stand, "do": "haul", "t": HOIST + 1.4, "carry": "", "fn": Callable()}
-		return _road(o, q.global_position, pile, "") + [_step(pile, "lift", 1.0, "", grab, undo)] + _road(o, pile, g, look) + [_step(g, "", 0.0, look), ride(there + [{"p": hook, "do": "drop", "t": 0.7, "carry": "", "fn": func() -> void:
+		return _road(o, q.global_position, pile, "") + [_step(pile, "lift", 1.0, "", grab, undo)] + _road(o, pile, g, look) + [_step(g, "", 0.0, look, Callable(), Callable(), 0.9), ride(there + [{"p": hook, "do": "drop", "t": 0.7, "carry": "", "fn": func() -> void:
 			if int(l.get("busy", 0)) != id:
 				return
 			_jobs.erase(id)
@@ -2011,7 +2012,7 @@ func _by_tackle(o: Order, l: Dictionary, up: bool, q: Person, look: String, pile
 	var pick := {"p": hook, "do": "lift", "t": 0.8, "carry": look, "fn": func() -> void:
 		l.erase("wait")
 		grab.call()}
-	return _road(o, q.global_position, g, "") + [_step(g, "", 0.0, ""), ride(there + [wait, pick] + back, "", undo)] + _road(o, g, pile, look) + [_step(pile, "drop", 0.7, look, func() -> void:
+	return _road(o, q.global_position, g, "") + [_step(g, "", 0.0, "", Callable(), Callable(), 0.9), ride(there + [wait, pick] + back, "", undo)] + _road(o, g, pile, look) + [_step(pile, "drop", 0.7, look, func() -> void:
 		put.call("shore")
 		more.call(), undo)]
 

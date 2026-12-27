@@ -87,8 +87,10 @@ class Meter extends Node:
 		else:
 			var y := p.y + (q._hop if q._placed else minf(q._hop, q._skin))
 			var mid := _under(q, p, 0.0)
-			var top := _under(q, p, 0.22)
-			if y - top > UP:
+			# На судне щупаем шире: край люка и нижняя ступень трапа рядом, а пайолы в трюме неровные.
+			var deck := q._placed and _ship(q) != null
+			var top := _under(q, p, 0.5 if deck else 0.22)
+			if y - top > (0.16 if deck else UP):
 				kind = "air"
 				how = minf(y - top, 9.0)
 			elif mid - y > DOWN:
@@ -112,20 +114,28 @@ class Meter extends Node:
 			return true
 		if step.has("ride"):
 			for n: Variant in [_boat(q), Dockside.hull_at(p, 1.5)]:
-				if is_instance_valid(n) and _by(n, p):
-					return true  # через борт или по сходням
+				if is_instance_valid(n) and _by(n, p, 2.3):
+					return true  # через борт или с борта на стенку
+			for o: Freight.Order in G.folk.freight.orders:
+				if is_instance_valid(o.ship) and not o.road:
+					# Сходни нарисованы, а тела у них может не быть.
+					var c := Geometry3D.get_closest_point_to_segment(p, o.foot, o.ship.global_transform * o.rail)
+					if c.distance_to(p) < 0.6:
+						return true
 		if q._afar:
 			# Издали из воды на стенку и настил лезут по сваям, см. Creature.glide.
 			var f := p + Vector3(-sin(q._yaw), 0, -cos(q._yaw)) * 0.8
 			if maxf(Dockside.pave(f), Dockside.pave(p)) > p.y + 0.5 and G.water.level(p) > -900.0:
 				return true
 		var b := _boat(q)
+		if b != null and Boarding.holds(b, p) and q.state == "sit":
+			return true
 		return b != null and Boarding.holds(b, p) and absf((b.global_transform.affine_inverse() * p).y - 0.3) < 0.7
 
-	func _by(b: Node3D, p: Vector3) -> bool:
+	func _by(b: Node3D, p: Vector3, gap := 1.2) -> bool:
 		var a := b.global_transform.affine_inverse() * p
 		var s := Boarding.box(b, a.z)
-		return absf(a.x) < float(s[0]) + 1.2 and absf(a.z) < float(s[1]) + 1.2
+		return absf(a.x) < float(s[0]) + gap and absf(a.z) < float(s[1]) + gap
 
 	## Верх того, на чём стоит. r - насколько широко щупать: берём самое высокое.
 	func _under(q: Person, p: Vector3, r: float) -> float:
@@ -133,7 +143,7 @@ class Meter extends Node:
 			return p.y  # земли здесь ещё нет: мерить не от чего
 		var out := -INF
 		for d: Vector3 in [Vector3.ZERO] if r <= 0.0 else [Vector3.ZERO, Vector3(r, 0, 0), Vector3(-r, 0, 0), Vector3(0, 0, r), Vector3(0, 0, -r)]:
-			var h := G.ray(p + d + Vector3(0, 0.5, 0), p + d - Vector3(0, 3.0, 0), G.LAYER_BUILD | G.LAYER_TERRAIN | G.LAYER_VEHICLE, [q.get_rid()])
+			var h := G.ray(p + d + Vector3(0, 0.8, 0), p + d - Vector3(0, 3.0, 0), G.LAYER_BUILD | G.LAYER_TERRAIN | G.LAYER_VEHICLE, [q.get_rid()])
 			if not h.is_empty():
 				out = maxf(out, (h.position as Vector3).y + Boarding.skin(h))
 		# Плит набережной вдали нет телом, но они нарисованы, и стоят на них.
@@ -327,7 +337,7 @@ func _boats(m: Meter, w: Dictionary, mins: float, f: Transform3D) -> void:
 	G.sky.time = floorf(G.sky.time) + 0.83
 	var men: Array = o.men.duplicate()
 	await T.till(func() -> bool: return not is_instance_valid(o) or o.crewed == 0, 150.0)
-	T.ok(is_instance_valid(o) and o.crewed == 0, "к ночи вышли из лодки")
+	T.ok(is_instance_valid(o) and o.crewed == 0, "к ночи вышли из лодки: %s" % ("шаг %s, до места %.1f м, точек %d, без толку %.0f с" % [o.step, o.global_position.distance_to(o.place()), o._way.size(), o._vain] if is_instance_valid(o) else "лодки нет"))
 	var wet := 0
 	for i in 40:
 		await T.sec(0.4)

@@ -439,7 +439,7 @@ static func road(b: Dictionary, from: Vector3, to: Vector3) -> Array:
 			if i < 0:
 				return at
 			var q: Dictionary = _piers(p)[i]
-			return G.vec(q.root) + (G.vec(q.root) - G.vec(q.tip)).normalized() * 1.2
+			return G.vec(q.root) + (G.vec(q.root) - G.vec(q.tip)).normalized() * 2.2  # поглубже на мостовую: с самого края срезали бы угол по воде
 		var one: Vector3 = root.call(a, from)
 		var two: Vector3 = root.call(c, to)
 		if a >= 0:
@@ -496,7 +496,7 @@ static func toward(b: Dictionary, q: Person, to: Vector3, memo: Dictionary) -> V
 		memo.to = to
 		memo.way = road(b, q.global_position, to)
 	var way: Array = memo.way
-	while way.size() > 1 and Brain.to(q, way[0]).length() < 1.6:
+	while way.size() > 1 and Brain.to(q, way[0]).length() < 0.9:
 		way.pop_front()
 	return Brain.to(q, way[0]).normalized()
 
