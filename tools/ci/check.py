@@ -353,65 +353,6 @@ def keep_core(to):
         shutil.copy(q, to)
 
 
-CORES = "/tmp/cores"
-# Кадр, в котором упало, лежит под обработчиком падения: ищем его за «signal handler called» и смотрим регистры и команды там.
-GDB = """
-set pagination off
-set confirm off
-thread apply all bt 25
-python
-f = gdb.newest_frame()
-while f is not None and f.type() != gdb.SIGTRAMP_FRAME:
-    f = f.older()
-if f is not None and f.older() is not None:
-    f = f.older()
-    f.select()
-    print("УПАЛО ЗДЕСЬ: 0x%x %s" % (f.pc(), f.name()))
-else:
-    print("сигнального кадра нет, показан верхний")
-end
-info registers
-x/12i $pc-24
-x/6i $pc
-info sharedlibrary
-quit
-"""
-
-
-def cores_on():
-    """Упавшая игра оставляет слепок памяти: по нему снимут следы всех потоков."""
-    os.makedirs(CORES, exist_ok=True)
-    os.chmod(CORES, 0o777)
-    subprocess.run(["sudo", "sysctl", "-qw", f"kernel.core_pattern={CORES}/core.%e.%p"], check=False)
-    subprocess.run(["sudo", "prlimit", "--pid", str(os.getpid()), "--core=unlimited:unlimited"], check=False)
-    r = subprocess.run("dpkg-query -W -f='${Package} ${Version}; ' mesa-vulkan-drivers 'libllvm*' 2>/dev/null; nproc; grep -m1 'model name' /proc/cpuinfo", shell=True, capture_output=True, text=True)
-    print("МАШИНА", " ".join(r.stdout.split()), flush=True)
-
-
-def read_cores(to, tag):
-    """Следы всех потоков из слепков - текстом рядом с журналом; сами слепки не храним."""
-    import glob
-    found = sorted(glob.glob(f"{CORES}/core.*"))
-    if not found:
-        print("СЛЕПКА НЕТ", flush=True)
-        return
-    subprocess.run("(sudo apt-get install -y -q gdb || (sudo apt-get update -q; sudo apt-get install -y -q gdb)) > /tmp/gdb.log 2>&1", shell=True, check=False)
-    open("/tmp/core.gdb", "w", encoding="utf-8").write(GDB)
-    for i, q in enumerate(found):
-        out = f"{to}/{tag}_gdb{i or ''}.txt"
-        with open(out, "wb") as f:
-            f.write(f"{os.path.basename(q)}, {os.path.getsize(q) >> 20} МБ\n".encode())
-            f.flush()
-            try:
-                subprocess.run(["gdb", "-q", "-batch", "-iex", "set debuginfod enabled on", "-x", "/tmp/core.gdb", GODOT, q], stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=900, check=False,
-                               env=os.environ | {"DEBUGINFOD_URLS": "https://debuginfod.ubuntu.com"})
-            except (subprocess.TimeoutExpired, OSError) as e:
-                f.write(f"gdb: {e}\n".encode())
-        os.remove(q)
-        t = open(out, encoding="utf-8", errors="replace").read()
-        print(f"СЛЕПОК {os.path.basename(out)}: знаков {len(t)}, потоков {len(re.findall(r'^Thread ', t, re.M))}\n" + t[max(0, t.find('УПАЛО ЗДЕСЬ')):][:1500], flush=True)
-
-
 def heap_works():
     """Ловит ли строгая куча порчу на этой машине: запись за край блока обязана кончиться «free(): invalid pointer» и кодом -6."""
     bad = ("import ctypes; c = ctypes.CDLL(None); c.malloc.restype = ctypes.c_void_p; c.malloc.argtypes = [ctypes.c_size_t]; c.free.argtypes = [ctypes.c_void_p]; "
@@ -425,7 +366,6 @@ def once(what, seed, nth, *more):
     import glob
     if "heap" in more:
         heap_works()
-        cores_on()
     dumb = next((int(q[1:]) for q in more if q[0] == "!"), DUMB)
     head = "head" in more
     tight = HEAP if "heap" in more else []
@@ -471,8 +411,6 @@ def once(what, seed, nth, *more):
         with open(log, "ab") as g:
             g.write(f"\nКОД ВЫХОДА {code}\n".encode())
         keep_core(shots)
-        if tight:
-            read_cores(shots, name)
     fails = re.findall(r"^ +FAIL.*$", text, re.M)
     errs = errors(text)
     print(f"СНЯТО|{name}|кадров {len(pics)}|{'дошёл' if end else 'не дошёл до конца'}{', ' + why if why else ''}, код {code}|провалов {len(fails)}|всего {int(time.monotonic() - t)} с|{'; '.join(errs)[:400]}", flush=True)
@@ -494,10 +432,8 @@ def shoot(name):
     log = f"{shots}/{'_'.join([name, *extra]).replace('=', '')}.log"
     keys = [w for q in extra if q.startswith("rt-") for w in ("--render-thread", q[3:])]  # «x_bury rt-separate» - с ключом движка
     tight = HEAP if "heap" in extra else []  # «x_leap rt-separate heap ~3» - строгая куча; ~3 отличает заход только именем журнала
-    tag = "_".join([name, *extra]).replace("=", "")
     if tight:
         heap_works()
-        cores_on()
     extra = [q for q in extra if not q.startswith("rt-") and q != "heap" and q[0] != "~"]
     os.makedirs(live, exist_ok=True)
     os.makedirs(shots, exist_ok=True)
@@ -534,8 +470,6 @@ def shoot(name):
         code = p.poll()
         if code not in (0, None):
             keep_core(shots)
-            if tight:
-                read_cores(shots, tag)
         try:
             os.killpg(p.pid, signal.SIGKILL)
         except ProcessLookupError:
