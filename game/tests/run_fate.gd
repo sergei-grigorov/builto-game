@@ -569,25 +569,6 @@ func _crowd(t: Node, Y: RefCounted, w: Dictionary) -> void:
 	for k in 100:
 		C.tick(0.016)
 	print("    такт толпы %.3f мс" % ((Time.get_ticks_usec() - us) * 0.00001))
-	# Построили дом: сверка дорог по кадрам и худшее, что бывает, - всем искать новую.
-	us = Time.get_ticks_usec()
-	Throng._layout(w)
-	var look := Time.get_ticks_usec() - us
-	C._stale = C.walkers.duplicate()
-	var beats := 0
-	var worst := 0
-	while not C._stale.is_empty() and beats < 500:
-		us = Time.get_ticks_usec()
-		C._reroute()
-		worst = maxi(worst, Time.get_ticks_usec() - us)
-		beats += 1
-	var ask := 0
-	for q in C.walkers:
-		if q.q == null and q.state == "walk":
-			us = Time.get_ticks_usec()
-			C.send(q)
-			ask = maxi(ask, Time.get_ticks_usec() - us)
-	print("    после нового дома: сличить застройку %d мкс, сверка дорог - кадров %d, худший %d мкс; новая дорога одному до %d мкс" % [look, beats, worst, ask])
 	G.sky.time = floorf(G.sky.time) + 0.99
 	await t.sec(20.0)
 	var night: int = C.walkers.filter(func(q: Throng.Walker) -> bool: return q.state != "in").size()
