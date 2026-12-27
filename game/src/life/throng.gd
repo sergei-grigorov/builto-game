@@ -231,6 +231,8 @@ static func chart(job: Dictionary) -> Dictionary:
 
 ## Проходит ли отрезок через прямоугольник дома (в осях дома).
 static func _cuts(a: Vector3, b: Vector3, h: Vector2) -> bool:
+	if h.x < 0.0:
+		return false  # ворота
 	return AABB(Vector3(-h.x, -50.0, -h.y), Vector3(h.x * 2.0, 100.0, h.y * 2.0)).intersects_segment(Vector3(a.x, 0, a.z), Vector3(b.x, 0, b.z)) != null
 
 

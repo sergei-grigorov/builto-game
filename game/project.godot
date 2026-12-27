@@ -15,12 +15,15 @@ config/icon="res://icon.png"
 
 [debug]
 
+file_logging/enable_file_logging=true
+file_logging/max_log_files=4
 gdscript/warnings/untyped_declaration=1
 
 [display]
 
 window/size/viewport_width=1600
 window/size/viewport_height=720
+window/size/resizable.android=false
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=4
@@ -61,6 +64,7 @@ occlusion_culling/bvh_build_quality=0
 occlusion_culling/occlusion_rays_per_thread=1024
 occlusion_culling/jitter_projection=true
 shader_compiler/shader_cache/enabled=true
+driver/threads/thread_model.android=2
 
 [shader_globals]
 

@@ -12,6 +12,7 @@ var _root: Control
 
 func _ready() -> void:
 	layer = 5
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	pad = Pad.new()
 	add_child(pad)
 	_root = Control.new()

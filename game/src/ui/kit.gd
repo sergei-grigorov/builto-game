@@ -22,13 +22,11 @@ static func font(bold := true) -> Font:
 	if _font == null:
 		var both: Array[FontFile] = []
 		for n: String in ["Regular", "Bold"]:
-			var f: FontFile = load("res://assets/fonts/BuiltoPixel-%s.ttf" % n)
-			f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
-			f.hinting = TextServer.HINTING_NONE
-			f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
-			both.append(f)
+			both.append(_face(load("res://assets/fonts/BuiltoPixel-%s.ttf" % n)))
 		_font = both[0]
 		_bold = both[1]
+		if ThemeDB.fallback_font is FontFile:
+			(ThemeDB.fallback_font as FontFile).generate_mipmaps = true  # см. _face
 		refont()
 	return _bold if bold else _font
 
@@ -39,12 +37,21 @@ static func refont() -> void:
 	if _font == null:
 		return
 	var k := Lang.code if Lang.code in ["zh", "ja", "ko"] else "zh"
-	var far: FontFile = load("res://assets/fonts/BuiltoCJK-%s.ttf" % k)
-	far.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
-	far.hinting = TextServer.HINTING_NONE
-	far.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+	var far := _face(load("res://assets/fonts/BuiltoCJK-%s.ttf" % k))
+	var plain: FontFile = load("res://assets/fonts/Montserrat.ttf")
+	plain.generate_mipmaps = true
 	for f: Font in [_font, _bold]:
-		f.fallbacks = [far, load("res://assets/fonts/Montserrat.ttf")]
+		f.fallbacks = [far, plain]
+
+
+## Точки букв без сглаживания подгонкой. Уменьшенные ступени нам не нужны, но только с ними движок отдаёт отрисовке копию картинки с
+## буквами. Без них он дописывал бы новые буквы в ту же, пока её читает отдельный поток отрисовки, и буквы на экране пропадали бы.
+static func _face(f: FontFile) -> FontFile:
+	f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+	f.hinting = TextServer.HINTING_NONE
+	f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+	f.generate_mipmaps = true
+	return f
 
 
 ## Размер, при котором точки буквы ложатся на точки экрана: в букве их девять по высоте.

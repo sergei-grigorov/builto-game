@@ -266,8 +266,8 @@ static func pick_job(v: Dictionary, shop: Dictionary) -> Dictionary:
 		var id := k + metal if k.ends_with("_") else k
 		if not Items.has(id) or on_shelf(shop, id) + Market.have(v, id) >= int(KEEP[shop.k][k]) or id in ["gunpowder", "bullet"] and not Bespoke.smith(v):
 			continue
-		for r: Dictionary in Recipes.list:
-			if r.out == id and (r.need as Dictionary).keys().all(func(e: String) -> bool: return int(raw.get(e, 0)) >= int(r.need[e])):
+		for r: Dictionary in Recipes.of(id):
+			if (r.need as Dictionary).keys().all(func(e: String) -> bool: return int(raw.get(e, 0)) >= int(r.need[e])):
 				return {"need": r.need, "out": id, "n": int(r.n), "how": "forge" if id.begins_with("ingot") or id.contains("_") and metal != "stone" else "build"}
 	# В городе пушки стоят готовые: льют их не чаще раза в двое суток и больше двух не держат.
 	if v.get("city", false) and int(shop.size) > 0 and on_shelf(shop, "cannon") < 2 and G.sky.time - float(shop.get("cast", -9.0)) > 2.0:
@@ -658,18 +658,24 @@ class Good extends StaticBody3D:
 	var shelf: Shelf
 	var id := ""
 
+	func _model(to: Node3D) -> MeshInstance3D:
+		var m := G.item_model({"id": id, "n": 1}, to)
+		m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		m.visibility_range_end = 30.0  # мелочь на полке издали не видна, а рисовать её стоит столько же
+		for c in m.get_children():
+			if c is MeshInstance3D:
+				(c as MeshInstance3D).visibility_range_end = 30.0
+		return m
+
 	func build(k: int) -> void:
 		collision_layer = G.LAYER_LOOSE
 		collision_mask = 0
 		var hold := Node3D.new()
 		add_child(hold)
-		var m := G.item_model({"id": id, "n": 1}, hold)
-		m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		m.visibility_range_end = 30.0  # мелочь на полке издали не видна, а рисовать её стоит столько же
+		var m := _model(hold)
 		var box := m.transform * m.get_aabb()
 		for c in m.get_children():
 			if c is MeshInstance3D:
-				(c as MeshInstance3D).visibility_range_end = 30.0
 				box = box.merge(m.transform * ((c as MeshInstance3D).transform * (c as MeshInstance3D).get_aabb()))
 		# Длинное кладут вдоль прилавка, крупное показывают уменьшенным: образец.
 		if box.size.y > maxf(box.size.x, box.size.z) * 1.6:
@@ -687,7 +693,10 @@ class Good extends StaticBody3D:
 		var n := mini(3, Shops.on_shelf(shelf.v.shops[shelf.i], id))
 		if n > 1 and wide < 0.26 and box.size.z * z < 0.30:
 			for e in n - 1:
-				var twin := hold.duplicate() as Node3D
+				# Лепим заново: копируя узел, движок спрашивает видеосервер о каждой настройке и всякий раз ждёт конца кадра.
+				var twin := Node3D.new()
+				twin.transform = hold.transform
+				_model(twin)
 				var side := 1.0 if e == 0 else -1.0
 				twin.position += Vector3(side * (wide + 0.03), 0, 0.03 * (e - 0.5))
 				add_child(twin)
@@ -736,6 +745,7 @@ class Vendor extends Brain:
 	var _work := 0.0
 	var _busy := false
 	var _hello := 0.0
+	var _seek := 0.0  # когда снова искать дело
 	var _give := 0.0
 	var _out := false
 	var _late := 0.0
@@ -887,7 +897,9 @@ class Vendor extends Brain:
 				return [Vector3.INF, 0.0]
 		else:
 			_look_at(q, t * (s.front as Vector3), dt)
-			if not shop.has("job"):
+			_seek -= dt
+			if not shop.has("job") and _seek <= 0.0:
+				_seek = 1.0  # не из чего - склад за кадр не пополнится
 				var j := Shops.pick_job(v, shop)
 				if not j.is_empty():
 					Shops._begin(shop, j)

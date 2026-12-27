@@ -238,12 +238,16 @@ func _walk(v: Dictionary, dt: float) -> void:
 			return
 		if _pause > 0.6 and (_pause > 40.0 or _all_in()) and not (is_instance_valid(guard) and inside(guard.global_position)) and (_pause > 25.0 or by_door()):
 			if on.get("open", false):
+				if _oust():
+					return
 				if ward.state(true) != "":
 					_examined()
 					return
 				_open(false)
 			elif gate.is_empty():
 				_locked()  # только когда створка встала на место
+			else:
+				_shutting(dt)
 		return
 	_pause = 0.0
 	if p.asleep or on.go == "in" and not on.get("open", false) and G.flat(p.global_position - _frame() * OUT).length() < 3.0:
@@ -389,6 +393,46 @@ func _swing(dt: float) -> void:
 	(gate.node as Node3D).global_transform = t * Transform3D(Basis(Vector3.UP, 1.8 * smoothstep(0.0, 1.0, float(gate.k))), Vector3(-0.5, -0.6, -HALF))
 	if float(gate.k) <= 0.0 and float(gate.want) <= 0.0:
 		_shut_gate()
+
+
+var _stay := 0.0  # сколько дверь не закрывается
+
+
+## Дверь закрывают, а она не идёт. Посторонних из камеры и с порога выводят, а мешает вещь - открывают снова и убирают её.
+func _shutting(dt: float) -> void:
+	_oust()
+	_stay = _stay + dt if gate.get("jam", false) else 0.0
+	if _stay > 3.0:
+		_stay = 0.0
+		_open(true)
+
+
+## Сосед, что помогал ловить, остался в камере или на пороге: выходит на улицу. true - кто-то ещё там.
+func _oust() -> bool:
+	var t := _frame()
+	var back := t.affine_inverse()
+	var any := false
+	for q in G.folk.people:
+		if not is_instance_valid(q) or q.dead or q.brain is Inmate or q.brain is Convict or q.brain is Watch or q.brain is Freed:
+			any = any or is_instance_valid(q) and q.brain is Freed and inside(q.global_position)
+			continue
+		var p := back * q.global_position
+		if absf(p.x) > HALF or p.z < -HALF - 0.6 or p.z > HALF or absf(p.y) > 1.8:
+			continue
+		any = true
+		var b := Freed.new()
+		b.home = true
+		b.ghost = q.guest
+		var side := t * (OUT + Vector3(-1.9, 0, -1.2))
+		side.y = G.world.top(side.x, side.z)
+		var way := PackedVector3Array([t * OUT, side])
+		if p.z > -HALF + 0.3:
+			way.insert(0, t * IN)
+		b.way = Trip.walk(way)
+		q._drop_steps()
+		q._get_up()
+		q.brain = b
+	return any
 
 
 ## Не даёт ли что закрыть дверь: вещь, деталь или человек в проёме.
@@ -678,6 +722,7 @@ func tick(dt: float) -> void:
 		return
 	var v: Dictionary = G.folk.villages[on.v]
 	_inmates(dt, d)
+	ward.pack()
 	if on.get("open", false) and gate.is_empty():
 		_open(true)  # загрузились посреди дороги
 	if (guard == null or not is_instance_valid(guard)) and (d < 80.0 or on.has("go") or on.has("nab")):
@@ -900,7 +945,7 @@ func _yard(v: Dictionary, dt: float) -> void:
 			_free()
 		return
 	var h := G.sky.hour()
-	if on.has("work") and not on.has("hold") and not v.has("case") and h > TOIL.x and h < TOIL.y - 1.0 and G.sky.day() > int(on.get("from", -1)) and not p.asleep and not on.has("due"):
+	if on.has("work") and not on.has("hold") and not v.has("case") and h > TOIL.x and h < TOIL.y - 1.0 and G.sky.day() > int(on.get("from", -1)) and not p.asleep and (not on.has("due") or on.has("bare")):
 		_at_work()
 		return
 	_ask -= dt
@@ -1182,10 +1227,43 @@ func _thieves() -> void:
 		var q := G.folk.squad.person(m)
 		if q == null or q.global_position.distance_to(v.p) > 60.0 or Larder.food(v) < 3.0 or G.rng.randf() < 0.4:
 			continue
+		_filch(v, m, q)
+
+
+## Идёт к котлу деревни, берёт хлеб и несёт игроку. Спросят, если кто-то из местных это видел.
+func _filch(v: Dictionary, m: Dictionary, q: Person) -> bool:
+	var s := G.folk.squad
+	if str(m.job) != "follow" or not q._steps.is_empty() or q._lying or q.state == "sleep" or not q.brain is Mate or s.sea and not (q.brain as Mate).shore:
+		return false
+	var pot: Vector3 = v.fire
+	q._steps.assign([{"gift": true, "go": pot, "r": 2.2, "do": "drop", "t": 1.4, "face": pot, "carry": "", "wait": 40.0, "fn": func() -> void:
+		if q.global_position.distance_to(pot) > 4.0 or Larder.food(v) < 2.0:
+			return  # не дошёл или брать уже нечего
 		Larder.add(v, -2.0)
-		G.player.bag.gain({"id": "bread", "n": 2}, q.global_position)
-		G.say(Lang.t("%s стащил припасы в деревне %s. Спросят с тебя") % [m.name, v.name], "bad")
-		G.folk.gossip.bad(v, "steal", 5)
+		s.gifts.append({"who": m.name, "st": {"id": "bread", "n": 2}})
+		if _spotted(v, q):
+			G.say(Lang.t("%s стащил припасы в деревне %s. Спросят с тебя") % [m.name, v.name], "bad")
+			G.folk.gossip.bad(v, "steal", 5)
+		else:
+			G.say(Lang.t("%s стащил припасы в деревне %s, и никто не видел") % [m.name, v.name])}])
+	q._on = false
+	q._left = 0.0
+	return true
+
+
+## Видит ли кто-то из местных этого человека: не спит, рядом, лицом к нему и не через стену.
+static func _spotted(v: Dictionary, q: Person) -> bool:
+	for o in G.folk.people:
+		if not is_instance_valid(o) or o == q or o.dead or not is_same(o.village, v) or o.brain is Mate or o.state == "sleep" or o._lying:
+			continue
+		var d := (q.global_position - o.global_position) * Vector3(1, 0, 1)
+		if d.length() > (7.0 if G.sky.is_night() else 15.0):
+			continue
+		if d.length() > 2.2 and Vector3(-sin(o._yaw), 0, -cos(o._yaw)).dot(d.normalized()) < 0.05:
+			continue
+		if G.ray(o.global_position + Vector3(0, 1.5, 0), q.global_position + Vector3(0, 1.2, 0), G.LAYER_TERRAIN | G.LAYER_BUILD).is_empty():
+			return true
+	return false
 
 
 ## Чем заплатить за сидельца: брёвна, доски, камень.
@@ -1242,7 +1320,8 @@ func _recall(v: Dictionary) -> void:
 		v.erase("petty")
 		v.erase("wanted")
 		G.say(Lang.t("%s: старое забыто, тебя больше не ищут") % v.name, "ok")
-	if v.has("wanted") or not v.has("prison") or not (v.queue as Array).is_empty() or int(v.rep) >= (0 if v.get("city", false) else -6):
+	# Выгнан - уже наказан: за то же самое следом не ловят, у околицы встречает человек, см. _bar.
+	if v.has("wanted") or v.has("banned") or not v.has("prison") or not (v.queue as Array).is_empty() or int(v.rep) >= (0 if v.get("city", false) else -6):
 		return
 	if G.folk.gossip.sins(v).is_empty():
 		return
@@ -1320,8 +1399,8 @@ static func _meal_no() -> int:
 
 ## Сколько часов до ближайшей миски: спящего к ней разбудят. Не в остроге - без предела.
 func till_meal() -> float:
-	if on.is_empty() or on.out or on.has("go"):
-		return 999.0
+	if on.is_empty() or on.out or on.has("go") or Larder.food(G.folk.villages[on.v]) < ward.dish():
+		return 999.0  # нести нечего - и будить незачем
 	var h := G.sky.hour()
 	return minf(fposmod(MEALS[0] - h, 24.0), fposmod(MEALS[1] - h, 24.0)) + 0.05
 
@@ -1333,7 +1412,7 @@ func _shift(v: Dictionary, d: float, dt: float) -> bool:
 	if day and not on.get("day", false):
 		if d < 60.0 and guard and is_instance_valid(guard):
 			# Сперва завтрак: миску донесут, и дадут поесть.
-			if on.has("due") and h < TOIL.x + 2.0 or on.has("bowl") and not on.bowl.has("ate") and G.sky.time - float(on.bowl.t) < 0.03:
+			if on.has("due") and not on.has("bare") and h < TOIL.x + 2.0 or on.has("bowl") and not on.bowl.has("ate") and G.sky.time - float(on.bowl.t) < 0.03:
 				return false
 			_send("out")
 			return true
@@ -1858,6 +1937,8 @@ class Watch extends Brain:
 			return _lead(q, dt)
 		if not second and jail.ward.meal.get("q") == q:
 			return jail.ward.carry(q, dt)
+		if not second and jail.ward._news and on.has("due"):
+			return jail.ward.tell(q, dt)
 		if on.has("yard"):
 			return _tend(q, dt)
 		if on.get("day", false):
@@ -1980,7 +2061,7 @@ class Watch extends Brain:
 			return []
 		if not is_instance_valid(_found) or _found.is_queued_for_deletion():
 			_found = null
-			if (Engine.get_physics_frames() + q.get_instance_id()) % 30 == 0:
+			if Engine.get_physics_frames() / 3 % 10 == q.get_instance_id() % 10:  # живёт он не каждый шаг физики
 				_found = Ward.axe(q)
 			if _found == null:
 				return []
@@ -2210,6 +2291,7 @@ class Usher extends Brain:
 	var _wait := 14.0
 	var _said := false
 	var _beat := 0.0
+	var _by := 0.0  # сколько он уже рядом, а вплотную не подойти: между ними брёвна или забор
 	var chase := Chase.new()
 
 	func label(q: Person) -> String:
@@ -2243,10 +2325,12 @@ class Usher extends Brain:
 			return [Vector3.ZERO, 0.0]
 		var to := Brain.to(q, me)
 		var room := G.folk.trespass.where(me) if to.length() < 6.0 else {}
-		if to.length() < 2.4 and chase.reach(q, 2.6):
-			if not _said:
-				_said = true
-				G.say(Lang.t("%s: тебе здесь не рады. С дарами пущу, а нет - ступай прочь") % q.pname, "bad")
+		var near := to.length() < 2.4 and chase.reach(q, 2.6)
+		_by = _by + dt if to.length() < 5.0 else 0.0
+		if not _said and (near or _by > 3.0):
+			_said = true
+			G.say(Lang.t("%s: тебе здесь не рады. С дарами пущу, а нет - ступай прочь") % q.pname, "bad")
+		if near:
 			q._yaw = atan2(-to.x, -to.z)
 			_wait -= dt
 			if _wait < 0.0 and _beat < 0.0:
@@ -2323,11 +2407,12 @@ class Convict extends Brain:
 
 ## Отпущенный: выходит за дверь и дальше живёт сам.
 class Freed extends Brain:
+	var home := false  # не сиделец, а сосед: его только вывели
 	var way: Trip = null
 	var fn := Callable()
 
 	func label(q: Person) -> String:
-		return "%s, %s" % [q.pname, Lang.t("отпущен")]
+		return "%s, %s" % [q.pname, Lang.t("отпущен")] if not home else q.title()
 
 	func drive(q: Person, dt: float) -> Array:
 		if way:

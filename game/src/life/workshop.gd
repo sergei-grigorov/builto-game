@@ -39,9 +39,8 @@ static func ways(id: String) -> Array:
 			out.append({"how": "make", "need": Squad.CRAFT[id][0], "n": Squad.CRAFT[id][1], "at": "", "t": 5.0})
 		elif Squad.MORE.has(id):
 			out.append({"how": "make", "need": Squad.MORE[id][0], "n": Squad.MORE[id][1], "at": "", "t": 6.0})
-		for r: Dictionary in Recipes.list:
-			if r.out == id:
-				out.append({"how": "make", "need": r.need, "n": r.n, "at": r.at, "t": float(r.t) * 2.5 + 3.0})
+		for r: Dictionary in Recipes.of(id):
+			out.append({"how": "make", "need": r.need, "n": r.n, "at": r.at, "t": float(r.t) * 2.5 + 3.0})
 		for d: Dictionary in FloraDefs.LIST:
 			if (d.get("give", {}) as Dictionary).has(id) and d.t in ["pick", "berry"]:
 				out.append({"how": "pick", "need": {}, "n": 1})

@@ -22,7 +22,7 @@ func _ready() -> void:
 	Shade.cast(_sk.mi, false)
 	for b: String in ["head", "armL", "armR"]:
 		_sk.set_bone_pose_scale(_sk._idx[b], Vector3.ONE * 0.001)
-	_sk.mi.set_instance_shader_parameter("pants", Color("5d4a3a"))
+	G.dye(_sk.mi, "pants", Color("5d4a3a"))
 	visible = false
 
 
@@ -31,13 +31,13 @@ func don(s: Dictionary) -> void:
 	if not Dress.ready():
 		return
 	_sk.become(Dress.key(s.set, false, "-", "m"))
-	_sk.mi.set_instance_shader_parameter("pants", Color(str(s.legs)))
-	_sk.mi.set_instance_shader_parameter("hat", Color(str(s.hat)))
-	_sk.mi.set_instance_shader_parameter("shirt", Color(str(s.top)))
+	G.dye(_sk.mi, "pants", Color(str(s.legs)))
+	G.dye(_sk.mi, "hat", Color(str(s.hat)))
+	G.dye(_sk.mi, "shirt", Color(str(s.top)))
 
 
 func shirt(c: Color) -> void:
-	_sk.mi.set_instance_shader_parameter("shirt", c)
+	G.dye(_sk.mi, "shirt", c)
 
 
 ## Повернуть тело вдоль лежанки сразу, без плавного разворота.

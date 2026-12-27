@@ -272,12 +272,8 @@ func _bank(close: bool, wait := false) -> void:
 	s.store["rope"] = maxi(3, s.count("rope"))
 	s.store["stone"] = 3
 	var by := s.bank()
-	var far := by == Vector3.INF
-	if far:
-		by = Exodus.shore_near(v.global_position, 900.0)
-		print("      берег далеко: %.0f м" % G.flat(by).distance_to(G.flat(v.global_position)))
 	if by == Vector3.INF:
-		T.ok(false, "берега нет и вдали")
+		T.ok(false, "берега у судна нет")
 		return
 	if close:
 		# Бортом к берегу, на расстоянии доски: дно здесь ни при чём, проверяем дорогу.
@@ -286,9 +282,6 @@ func _bank(close: bool, wait := false) -> void:
 		v.global_transform = Transform3D(Basis(Vector3.UP, atan2(o.x, o.z) + PI * 0.5), Vector3(to.x, v.global_position.y, to.z))
 		v.freeze = true
 		G.player.set_physics_process(false)
-		if far:
-			G.player.global_position = v.global_transform * Vector3(0, 9, 0)
-			await T.till(func() -> bool: return G.terrain.loaded(by), 60.0)
 		await T.sec(2.0)
 		if wait:
 			G.player.deck = null
@@ -316,18 +309,16 @@ func _bank(close: bool, wait := false) -> void:
 		G.player.acts.list.clear()
 		Landfall.hail(G.player.acts)
 	else:
-		T.ok(await T.till(func() -> bool: return not Landfall._call.is_empty() or G.folk.report.now.get("step", "") == "say" and str(G.folk.report.now.key).begins_with("burial"), 90.0), "подошёл и ждёт ответа")
-		print("      палуба игрока %s, окликнул %s, доклад %s" % [G.player.deck == v, not Landfall._call.is_empty(), G.folk.report.now.get("step", "-")])
+		T.ok(await T.till(func() -> bool: return G.folk.report.now.get("step", "") == "say" and str(G.folk.report.now.key).begins_with("burial"), 60.0), "подошёл и ждёт ответа")
 		G.player.acts.list.clear()
 		G.folk.report.hail(G.player.acts)
-		Landfall.hail(G.player.acts)
 	var say := G.player.acts.list.filter(func(a: Dictionary) -> bool: return Lang.like(a.n, "На берег"))
 	T.ok(say.size() == 1, "есть ответ «На берег»")
 	if say.is_empty():
 		return
 	(say[0].fn as Callable).call()
 	T.ok(s.burial.list[0].ask == "shore", "велено на берег")
-	r = await _through(s, "gone", 900.0 if far and not close else 260.0)
+	r = await _through(s, "gone", 260.0)
 	var want := ["heave", "bridge"] if close else ["heave", "hoist", "embark", "ride"]
 	T.ok(r.ok and want.all(func(k: String) -> bool: return k in r.saw), "с палубы на берег: %s" % str(r.saw))
 	T.ok(float(r.jump) < 1.6, "тело не прыгало: %.2f" % r.jump)
@@ -338,15 +329,7 @@ func _bank(close: bool, wait := false) -> void:
 	r = await _through(s, "left", 400.0)
 	T.ok(r.ok and ["carry", "lower", "fill", "cross", "stand"].all(func(k: String) -> bool: return k in r.saw), "могила: %s" % str(r.saw))
 	T.ok(G.folk.graves.lone.size() == had + 1 and str(G.folk.graves.lone[-1].n) == str(got[0].name), "крест с именем на берегу")
-	var back: bool = await T.till(func() -> bool: return not s.ashore and s.boats.is_empty() and s.mates.all(func(m: Dictionary) -> bool: return s.person(m) == null or s._aboard(s.person(m))), 260.0)
-	T.ok(back, "все вернулись на судно")
-	if not back:
-		print("      на берегу %s, шлюпок %d, возврат %s, доска %s, судно %s" % [s.ashore, s.boats.size(), s.burial._home, s.burial._foot, v.global_position])
-		for m: Dictionary in s.mates:
-			var q := s.person(m)
-			if q and not s._aboard(q):
-				var b := q.brain as Mate
-				print("        %s: стоит %s, %s, дело %s, доска %s, берег %s, обряд %s, шаги %d, путь %d, в воде %s" % [m.name, q.global_position, q.state, m.job, b.gang, b.shore, b.mourn != null, q._steps.size(), q._way.size(), q._afloat])
+	T.ok(await T.till(func() -> bool: return not s.ashore and s.boats.is_empty() and s.mates.all(func(m: Dictionary) -> bool: return s.person(m) == null or s._aboard(s.person(m))), 260.0), "все вернулись на судно")
 	T.ok(s.mates.size() == n - 1, "никто не потерялся: %d" % s.mates.size())
 	Engine.time_scale = 1.0
 	await _drop(s)

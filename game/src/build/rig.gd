@@ -58,6 +58,7 @@ func _pieces() -> Array:
 
 
 func refresh() -> void:
+	_ball = -1.0
 	dirty = false
 	_tall_of = -1
 	_by.clear()
@@ -356,7 +357,7 @@ func _view_spar(p: Build.Piece) -> void:
 		_views[p].append(g)
 	var tint := Color(str(p.data.sail.get("c", LINEN))) if p.data.has("sail") else Color.WHITE
 	for n: MeshInstance3D in [_views[p][1], _views[p][2]]:
-		n.set_instance_shader_parameter("tint", tint)
+		G.dye(n, "tint", tint)
 	_pose_spar(p, 0.0)
 
 
@@ -372,7 +373,7 @@ func _view_line(p: Build.Piece) -> void:
 		n.mesh = _mesh_of("slant")
 		Shade.cast(n, true)
 		_views[p] = [n]
-	(_views[p][0] as MeshInstance3D).set_instance_shader_parameter("tint", Color(str(p.data.get("sail", {}).get("c", LINEN))))
+	G.dye(_views[p][0], "tint", Color(str(p.data.get("sail", {}).get("c", LINEN))))
 
 
 const HEMP := Color("c9a876")
@@ -597,7 +598,7 @@ var _live := []  # [главных ходовых ниток, всего, сто
 
 func _nodes() -> void:
 	for id in MOUNTS:
-		var n := MultiMeshInstance3D.new()
+		var n := G.many()
 		n.multimesh = MultiMesh.new()
 		n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		n.multimesh.mesh = _mount(id)
@@ -608,7 +609,7 @@ func _nodes() -> void:
 		_holds.append(n)
 	# Стоячие нитки, блоки, бухты, ходовые нитки.
 	for i in 4:
-		var n := MultiMeshInstance3D.new()
+		var n := G.many()
 		n.multimesh = MultiMesh.new()
 		n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		n.multimesh.use_colors = true
@@ -1270,6 +1271,19 @@ func drive(deg: float, wind := 8.0) -> float:
 # --- руками
 
 
+var _ball := -1.0
+
+
+## Дальше стольких метров от середины судна снастей точно нет, с запасом на поднятые реи.
+func _girth() -> float:
+	if _ball < 0.0:
+		var most := 0.0
+		for p: Build.Piece in lines + spars + crane.pulleys:
+			most = maxf(most, p.xf.origin.length() + p.size.length() * 0.5)
+		_ball = most * 1.5 + 8.0
+	return _ball
+
+
 ## Ближайшая снасть под взглядом: {rig, p, at, d}.
 static func look_at_rig(from: Vector3, dir: Vector3, reach: float) -> Dictionary:
 	var best := {}
@@ -1279,6 +1293,8 @@ static func look_at_rig(from: Vector3, dir: Vector3, reach: float) -> Dictionary
 			continue
 		var inv := (r.get_parent() as Node3D).global_transform.affine_inverse()
 		var o := inv * from
+		if o.length() > r._girth() + reach:
+			continue  # чужое судно на рейде: рукой не достать ни до одной снасти
 		var v := inv.basis * dir
 		for p: Build.Piece in r.lines + r.spars + r.crane.pulleys:
 			var a: Vector3

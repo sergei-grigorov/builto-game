@@ -514,7 +514,7 @@ static func _bit(a: Vector3, b: Vector3) -> Transform3D:
 
 
 func _make_line() -> void:
-	_line = MultiMeshInstance3D.new()
+	_line = G.many()
 	_line.top_level = true
 	_line.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_line.multimesh = MultiMesh.new()

@@ -475,7 +475,7 @@ func _hide(q: Person, a: Dictionary, c: Creature) -> Array:
 	q._goal = to
 	var v := (to - q.global_position) * Vector3(1, 0, 1)
 	if a.roof != Vector3.INF and v.length() < 2.2:
-		a.near = float(a.get("near", 0.0)) + q.get_physics_process_delta_time()  # место под крышей занято - замрёт рядом
+		a.near = float(a.get("near", 0.0)) + q.lived  # место под крышей занято - замрёт рядом
 	if v.length() < (0.6 if a.roof != Vector3.INF and float(a.get("near", 0.0)) < 4.0 else 1.3) or gone:
 		q.state = "idle"
 		return [Vector3.ZERO, 0.0]
