@@ -58,18 +58,37 @@ static func dear(v: Dictionary) -> float:
 
 ## Прожить dt суток. При игроке охотники добывают сами, поэтому в счёт идёт только малая часть их доли.
 static func live(v: Dictionary, dt: float, seen: bool) -> void:
-	var done: Array = v.done
-	var now := Ages.now()  # дни разлуки проходят по порядку: у каждого своё время года, а не то, в которое игрок вернулся
-	var got: float = done.count("field") * 3.0 * HARVEST[(int(now) / Sky3D.SEASON_DAYS) % 4] + done.count("pen") * 1.4 + done.count("pier") * 2.2 + done.count("port") * 9.0 + done.count("market") * 5.0 + done.count("store") * 3.0  # в порт и на рынок еду везут со стороны
-	got += _land(v) * HARVEST[(int(now) / Sky3D.SEASON_DAYS) % 4]
-	got += Ruins.alive(v) * 0.9  # у каждого дома свои грядки, а в город везут со всей округи
-	# Проспали ночь или отлучились - охотники за это время сходили без игрока: доля считается целиком.
-	got += ceilf(int(v.pop) / 4.0) * 2.0 * (0.4 if seen and dt < 0.1 else 1.0)
-	got += int(v.pop) * 0.35  # ягоды, грибы, коренья
-	if lean(v):
+	var from := income(v, seen and dt < 0.1)
+	var got := 0.0
+	for n in from:
+		got += n
+	var bad := lean(v)
+	if bad:
 		got *= 0.12
 	got *= G.folk.elder.steward.yields(v)
 	add(v, (got - eaters(v)) * dt)
+	if book.has(v.id):
+		(book[v.id] as Array).append([Ages.now(), dt, from, got, eaters(v), bad, food(v)])
+
+
+const FROM: Array[String] = ["огороды", "загоны", "берег", "привоз", "пашня", "дворы", "охота", "лес"]
+static var book := {}  # проверкам: место -> приход и расход по дням. Пишется, только если место сюда занесли
+
+
+## Сколько порций в сутки и откуда, см. FROM.
+static func income(v: Dictionary, seen: bool) -> PackedFloat32Array:
+	var done: Array = v.done
+	var crop := HARVEST[(int(Ages.now()) / Sky3D.SEASON_DAYS) % 4]  # дни разлуки проходят по порядку: у каждого своё время года, а не то, в которое игрок вернулся
+	return PackedFloat32Array([
+		done.count("field") * 3.0 * crop,
+		done.count("pen") * 1.4,
+		done.count("pier") * 2.2 + done.count("port") * 9.0,
+		done.count("market") * 5.0 + done.count("store") * 3.0,  # в порт и на рынок еду везут со стороны
+		_land(v) * crop,
+		Ruins.alive(v) * 0.9,  # у каждого дома свои грядки, а в город везут со всей округи
+		# Проспали ночь или отлучились - охотники за это время сходили без игрока: доля считается целиком.
+		ceilf(int(v.pop) / 4.0) * 2.0 * (0.4 if seen else 1.0),
+		int(v.pop) * 0.35])  # ягоды, грибы, коренья
 
 
 const RYE := 145.0  # столько квадратных метров пашни за околицей дают порцию в сутки: не огород, её не поливают

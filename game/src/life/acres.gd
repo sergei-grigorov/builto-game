@@ -8,6 +8,7 @@ const KINDS: Array[String] = ["garden", "field", "pasture"]
 const CROP: Array = [[Color("d9b64f"), 0.62], [Color("8fae4a"), 0.36], [Color("6f8f3e"), 0.44], [Color("c9a94e"), 0.55], [Color("7a5636"), 0.0], [Color("9db75c"), 0.30]]  # рожь, капуста, лён, ячмень, пар, горох
 const SOIL := Color("6e4d31")
 const WOOD := Color("a07447")
+const LEAF := Color(0.86, 0.86, 0.80)  # всходы темнее колоса
 const FURLONGS: Array[int] = [1, 4, 6, 6]  # клиньев пашни по ступеням
 
 
@@ -188,9 +189,21 @@ static func flat(list: Array, at: Vector3, winter: bool) -> ArrayMesh:
 		var n := maxi(1, roundi(float(a[3]) / 7.0)) if kind == 1 else 1
 		var w := float(a[3]) / n
 		for i in n:
-			var crop: Array = CROP[(absi(hash([a[0], i])) if kind == 1 else 1) % CROP.size()]
-			_sheet(k, a, -float(a[3]) * 0.5 + i * w + (0.35 if n > 1 else 0.0), w - (0.7 if n > 1 else 0.0), SOIL.lerp(crop[0], 0.0 if winter else 0.30), 0.05)
+			_sheet(k, a, -float(a[3]) * 0.5 + i * w + (0.35 if n > 1 else 0.0), w - (0.7 if n > 1 else 0.0), SOIL if winter else _tone(a, i, w), 0.05)
 	return k.done()
+
+
+## Цвет лоскута - тот, что глаз собирает с настоящих гряд: иначе на подходе поле разом светлеет. Пашню засевают полосой, огород - по грядке.
+static func _tone(a: Array, strip: int, w: float) -> Color:
+	var field := int(a[5]) == 1
+	var rows := 1 if field else maxi(1, int((w - 1.3) / 1.35))
+	var sum := Color(0, 0, 0)
+	for j in rows:
+		var crop: Array = CROP[absi(hash([a[0], strip if field else j + 7])) % CROP.size()]
+		sum += SOIL.lerp(crop[0] * LEAF, (0.65 if field else 0.55) if float(crop[1]) > 0.0 else 0.0)
+	sum /= rows
+	sum.a = 1.0
+	return sum
 
 
 static func _sheet(k: Ink, a: Array, x: float, w: float, col: Color, up: float) -> void:
@@ -227,7 +240,7 @@ static func close(a: Array, at: Vector3, winter: bool) -> ArrayMesh:
 			var x := -float(a[3]) * 0.5 + i * w + (w - inside) * 0.5 + (j + 0.5) * inside / rows
 			_ridge(k, f, a, x, long - (0.8 if kind == 1 else 1.4) - _short(x, kind), inside / rows * 0.46, 0.30, SOIL, 0.14)
 			if not winter and float(crop[1]) > 0.0:
-				_ridge(k, f, a, x, long - 1.8 - _short(x, kind), inside / rows * (0.27 if kind == 1 else 0.24), 0.2 + float(crop[1]) * (0.62 if kind == 1 else 0.5), crop[0] * Color(0.86, 0.86, 0.80), 0.10)
+				_ridge(k, f, a, x, long - 1.8 - _short(x, kind), inside / rows * (0.27 if kind == 1 else 0.24), 0.2 + float(crop[1]) * (0.62 if kind == 1 else 0.5), crop[0] * LEAF, 0.10)
 	if kind == 0:
 		_rails(k, a, true)
 	return k.done()
