@@ -73,7 +73,7 @@ func survey(v: Dictionary) -> float:
 		no += 1
 		var d: Dictionary = (q[3] as Dictionary).duplicate()
 		d.folk = 1
-		Outcry.lose(v, [q[0], xf, q[2], d], true, not v.has("haven"))  # сгоревшее никто не крал
+		Outcry.lose(v, [q[0], xf, q[2], d], true)
 	return float(no) / maxi(all, 1)
 
 
@@ -194,8 +194,6 @@ func _put(q: Person) -> void:
 func _next(q: Person) -> bool:
 	var t := j._frame()
 	var v := village()
-	if j.blaze.hot(v):
-		return false  # в огонь за хламом не лезут
 	if _shaken():
 		return true
 	if j.gate.is_empty() and not j.on.get("open", false):

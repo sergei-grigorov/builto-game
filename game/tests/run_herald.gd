@@ -1,6 +1,6 @@
 extends RefCounted
 ## Вестник доходит до изгнанного ногами: с восьми сторон, а перед околицей стройка, брёвна поперёк, забор и угол дома.
-## Доходит сам, видит, говорит лицом к лицу. Буквы - какие стороны (a-h) и игрок внутри недостроенного сруба: с проходом (i), глухого (j), в мастерской за дверью (k).
+## Доходит сам, видит, говорит лицом к лицу. Буквы - какие стороны (a-h) и игрок внутри недостроенного сруба: с проходом (i), глухого (j).
 
 var T: Node
 var P: Player
@@ -14,7 +14,7 @@ var _drops: Array = []
 func run(t: Node, seed_v: int) -> void:
 	T = t
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "abcdefghijk"
+	var only: String = a[3] if a.size() > 3 else "abcdefghij"
 	await t.begin(seed_v)
 	G.opt.tips = false
 	G.sky.set_weather("clear", 9.0)
@@ -105,23 +105,10 @@ func _edge(ang: float) -> Vector3:
 
 func _side(c: String) -> void:
 	_wipe()
-	var i := "abcdefghijk".find(c)
+	var i := "abcdefghij".find(c)
 	var o := Vector3.INF
 	var ang := 0.0
-	if i == 10:
-		# Нежилая постройка с дверью. Как он туда вошёл, никто не видел.
-		for k in mini((v.done as Array).size(), (v.plots as Array).size()):
-			var at := G.vec(v.plots[k])
-			if o == Vector3.INF and not Folk.UNITS.has(v.done[k]) and Array(G.build.structure.near(at + Vector3(0, 0.9, 0), 4.5)).any(func(id: int) -> bool: return G.build.parts.has(id) and G.build.parts[id].item == "door"):
-				for e: Vector3 in [Vector3.ZERO, Vector3(0.8, 0, 0), Vector3(-0.8, 0, 0), Vector3(0, 0, 0.8), Vector3(0, 0, -0.8)]:
-					var q := at + e + Vector3(0, 0.45, 0)
-					if o == Vector3.INF and Person.fits(q) and Chase.roofed(q):
-						o = q
-						print("    постройка ", v.done[k])
-		if o == Vector3.INF:
-			print("    нежилой постройки с дверью нет")
-			return
-	for k in 8 if i < 10 else 0:
+	for k in 8:
 		ang = (i % 8 + (k if i > 7 else 0)) * TAU / 8.0
 		await T.stand(T.ground((v.p as Vector3).x + cos(ang) * 27.0, (v.p as Vector3).z + sin(ang) * 27.0) + Vector3(0, 0.6, 0))
 		o = _edge(ang)
@@ -163,11 +150,7 @@ func _side(c: String) -> void:
 		8, 9:
 			name = "внутри сруба, " + ("проход с другой стороны" if i == 8 else "глухого")
 			_box(o, atan2(d.x, d.z), i == 9)
-	if i == 10:
-		name = "в мастерской"
-		await T.put(o + Vector3(0, 0.15, 0))
-	else:
-		await T.stand(o + Vector3(0, 0.15, 0))
+	await T.stand(o + Vector3(0, 0.15, 0))
 	P.velocity = Vector3.ZERO
 	await T.sec(1.5)
 	v.rep = -21

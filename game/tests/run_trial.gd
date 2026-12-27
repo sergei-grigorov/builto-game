@@ -264,7 +264,7 @@ func _fight() -> void:
 	P.set_physics_process(true)
 	T.ok(K.now.is_empty() and v.has("case") and v.case.get("ran", false) and int(v.rep) < rep, "сбежал: дело осталось, имя упало")
 	T.ok(G.folk.gossip.acts.any(func(a: Dictionary) -> bool: return a.what == "fled" and a.open), "о побеге пойдёт слух")
-	await T.put(T.open(v.p + Vector3(16, 1.0, 14)))  # у самой середины сплошь дома: ставило внутрь чужой мастерской
+	await T.put(T.open(v.p + Vector3(6, 1.0, 6)))
 	v.catch = 0.0
 	for i in 20:
 		if i % 5 == 0:
