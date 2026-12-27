@@ -14,6 +14,7 @@ var first := Callable()  # как только пошёл
 var after := Callable()  # когда всё кончено
 var task := "build"
 var pace := 1.5
+var hurry := false  # бегом и с ношей
 var tool := ""  # чем работает на месте
 var haul := ""  # что несёт обратно
 var _i := 0
@@ -114,7 +115,7 @@ func _step(q: Person, dt: float) -> void:
 		return
 	_swing(q.global_position)
 	var steep := absf(to.y) > flat.length() * 1.2 and absf(to.y) > 0.1
-	var sp := (0.95 if steep else 1.0 if carry != "" else pace) * dt
+	var sp := (0.95 if steep else 1.0 if carry != "" and not hurry else pace) * dt
 	if flat.length() > 0.10:
 		q._yaw = lerp_angle(q._yaw, atan2(-to.x, -to.z), 1.0 - exp(-dt * 9.0))
 	q.stroll = sp / maxf(dt, 0.001)
