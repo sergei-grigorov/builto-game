@@ -537,7 +537,6 @@ static func bye() -> void:
 	Fx._puffs.clear()
 	Fx._cloud = null
 	Quarter._mesh.clear()
-	Cover._pool.clear()
 	Vanes._mesh.clear()
 	Fitted._made.clear()
 	Fitted._wait.clear()
