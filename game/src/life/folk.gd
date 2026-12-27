@@ -577,7 +577,7 @@ func _grow(v: Dictionary) -> void:
 		_ruins(v)
 		if v.has("tear"):
 			return
-	if (v.queue as Array).is_empty() and v.get("stage", "") == "" and _live.has(v.id) and (v.has("cast") or v.has("next_lot") or v.work > 1.2 and G.rng.randf() < 0.5):
+	if (v.queue as Array).is_empty() and v.get("stage", "") == "" and _live.has(v.id) and _lost(v) < 0 and (v.has("cast") or v.has("next_lot") or v.work > 1.2 and G.rng.randf() < 0.5):
 		if v.has("next_lot") and quarter.build_next(v):
 			if v.get("crew"):
 				(v.crew as Crew).begin("lot")
@@ -587,7 +587,8 @@ func _grow(v: Dictionary) -> void:
 			return
 	if (v.queue as Array).is_empty() and v.get("stage", "") == "" and (Ages.room(v) or not v.has("ebb") and Ruins.alive(v) < Quarter.want(v)) and (v.work > 1.2 or v.work > 0.15 and _lost(v) >= 0):
 		v.work = 0.0
-		if G.rng.randf() < 0.6 and _live.has(v.id) and quarter.build_next(v):
+		# Сперва крыша взамен порушенной, а потом улица: иначе трое новосёлов ночуют у костра и кладут церковь.
+		if _lost(v) < 0 and G.rng.randf() < 0.6 and _live.has(v.id) and quarter.build_next(v):
 			if v.get("crew"):
 				(v.crew as Crew).begin("lot")
 			G.say(Lang.t("%s: строят новый дом") % v.name, "ok")
@@ -1225,6 +1226,8 @@ func _find_place(v: Dictionary, half: float, big: bool, gap := 0.0, deep := 0.0,
 			if busy or G.world.water_level(p.x, p.z) > -900.0 or Graves.taken(v, p.x, p.z, half) or v.has("hist") and (Layout.onto(v, p.x, p.z, half - 0.6) or v.get("acres", []).any(func(e: Array) -> bool: return Acres.spot(e).near(G.flat(p), half))):
 				continue
 			var s := _slope(p, half)
+			if steep < 2.0 and absf(_porch_top(v, p) - (s.x + s.y) * 0.5) > 0.45:
+				continue  # сойти с крыльца некуда: склон поднимается к самой двери или уходит из-под лестницы
 			if s.y - s.x > steep or Layout.holed(G.flat(p), half) or deep > 0.0 and not firm(p, 1.3, deep):
 				continue
 			var score := (s.y - s.x) * 5.0 + ring * 0.5
@@ -1234,6 +1237,16 @@ func _find_place(v: Dictionary, half: float, big: bool, gap := 0.0, deep := 0.0,
 		if best != Vector3.INF:
 			break
 	return best
+
+
+## Какова земля там, где кончается лестница свайного дома: он стоит лицом к огню.
+func _porch_top(v: Dictionary, p: Vector3) -> float:
+	var to := (((v.p as Vector3) - p) * Vector3(1, 0, 1)).normalized()
+	var top := -INF
+	for r: float in [5.6, 6.8]:
+		var o := p + to * r
+		top = maxf(top, G.world.top(o.x, o.z))
+	return top
 
 
 ## Цельная ли земля под местом на deep вглубь: над пещерой колодец и погреб не копают.
@@ -1394,6 +1407,8 @@ func _start_next(v: Dictionary) -> void:
 		y = (s.x + s.y) * 0.5
 	if k == "tower":
 		y = s.x + 0.4
+	if piled:
+		y = clampf(_porch_top(v, best) - 0.1, y, maxf(y, minf(y + 0.6, s.x + 0.85)))  # сваи повыше, чтобы нижняя ступень не ушла в склон, но до земли с низкой стороны достают
 	var t := Transform3D(Basis(Vector3.UP, yaw), Vector3(best.x, y, best.z))
 	if plinth:
 		var h := s.y - s.x + 0.7
