@@ -156,11 +156,8 @@ func run(t: Node, seed_v: int) -> void:
 	# Круто к ветру прямые паруса убраны и работают косые: смотрим на тот, что поднят выше всех.
 	var up := func() -> float: return ship.rig.spars.map(func(q: Build.Piece) -> float: return float(q.data.get("up", 0.0))).max()
 	Engine.time_scale = 4.0
-	var dry := 0
-	for i in 360:  # трюм глубже и вмещает больше: с ведром ходят по двум лестницам, черпают дольше
-		# Пока воды больше этого, паруса не их забота. Отлегло - на паруса две минуты.
-		dry += 1 if ship.water < 0.12 else 0
-		if ship.rig.spars.is_empty() or up.call() > 0.8 or dry > 60:
+	for i in 220:  # трюм глубже и вмещает больше: с ведром ходят по двум лестницам, черпают дольше
+		if ship.rig.spars.is_empty() or up.call() > 0.8:
 			break
 		await t.sec(2.0)
 		day.call()
