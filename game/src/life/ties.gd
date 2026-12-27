@@ -65,11 +65,6 @@ static func heft(goods: Dictionary) -> float:
 # --- приказы
 
 
-## Обещано ли это судно приказу, который ещё не отправлен.
-func claims(s: Vehicle) -> bool:
-	return wait.any(func(q: Dictionary) -> bool: return is_same(q.get("ship"), s))
-
-
 ## Почему к ним сейчас не послать.
 func why_not(v: Dictionary, w: Dictionary) -> String:
 	if not _E().heads(v):
@@ -266,8 +261,7 @@ func tick(dt: float) -> void:
 
 
 ## Нашёлся ли путь по воде: см. Harbor._answer. Нет - пойдут пешком, если унесут.
-## open - путь-то есть, а судно в ту минуту было занято: порт из-за этого не пропускают, спросят ещё.
-func found(deal: Dictionary, ok: bool, open := false) -> void:
+func found(deal: Dictionary, ok: bool) -> void:
 	for q: Dictionary in wait.duplicate():
 		if is_same(q.deal, deal):
 			if ok:
@@ -275,10 +269,6 @@ func found(deal: Dictionary, ok: bool, open := false) -> void:
 			elif deal.what == "tour":
 				# В первый порт не подойти - пробуют следующий, а кончились порты, остаются дома.
 				q.erase("asked")
-				q.again = int(q.get("again", 0)) + 1
-				if open and int(q.again) < 6:
-					continue
-				q.again = 0
 				if (deal.ports as Array).is_empty():
 					wait.erase(q)
 					_return(deal, G.folk.villages.get(deal.from, {}))

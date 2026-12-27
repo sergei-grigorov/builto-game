@@ -43,21 +43,6 @@ func leads() -> bool:
 	return stage == "go" and Time.get_ticks_msec() - _seen < 1500
 
 
-var _asked := false  # рулевой просит провести: под парусами дороги нет
-var _begs := 0  # сколько раз уже просил, пока правит
-
-
-## Под парусами по дороге капитана не пройти: дальше ведут шестами и верпом. false - просили уже не раз, и всё без толку.
-func beg() -> bool:
-	if _rest > 0.0 or stage != "" or _asked:
-		return true
-	if _begs >= 4:
-		return false
-	_begs += 1
-	_asked = true
-	return true
-
-
 ## Рулевой на вахте, велено идти. true - судном занят лоцман, а не паруса.
 func steer(b: Mate, dt: float) -> bool:
 	var now := Time.get_ticks_msec()
@@ -69,19 +54,13 @@ func steer(b: Mate, dt: float) -> bool:
 		_still = 0.0
 		_rest = 0.0
 		tries = 0
-		_asked = false
-		_begs = 0
 	if stage == "":
 		if _rest > 0.0:
 			return false
 		_still = _still + dt if G.flat(v.linear_velocity).length() < 0.35 else maxf(0.0, _still - dt * 2.0)
-		_due = _due + dt if _rigging(b) else 0.0
-		if _due > 0.0 and _due < (240.0 if v.water > 0.12 else 45.0):
-			_still = minf(_still, 3.0)
 		_route = _way_of(b)
-		if not (_asked or fresh and _barred() or _still > 7.0 or _circles(dt)):
+		if not (fresh and _barred() or _still > 7.0 or _circles(dt)):
 			return false
-		_asked = false
 		_still = 0.0
 		_slack = 0.0
 		if _route.is_empty() and _roomy():
@@ -101,16 +80,6 @@ func steer(b: Mate, dt: float) -> bool:
 		"go":
 			_lead(b, dt)
 	return stage != ""
-
-
-var _due := 0.0  # сколько уже стоят из-за своих же дел
-
-
-## Стоят не потому, что некуда: ещё откачивают воду или только поднимают паруса. За шесты тогда не берутся, иначе паруса так и не встанут.
-func _rigging(b: Mate) -> bool:
-	if v.rig.spars.is_empty() or not v.rows.is_empty() or b.s.canvas < 0.05:
-		return false
-	return v.water > 0.12 or v.rig.spars.all(func(p: Build.Piece) -> bool: return not p.data.has("sail") or float(p.data.get("up", 0.0)) < 0.4)
 
 
 var _route: Array = []  # капитан ведёт в порт или к берегу: по каким точкам

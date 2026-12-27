@@ -414,7 +414,7 @@ func _burst(p: Build.Piece) -> void:
 	Fx.burst(at, Color("b98a58"), 14, 3.0)
 	_free_part(p)
 	if G.rng.randf() < 0.7:
-		G.loose.spawn({"id": p.item, "n": 1} if p.fix != "" and not p.fix in ["lamp", "lashed"] else G.build.stack_of(p), global_transform * p.xf, linear_velocity + Vector3(0, 1, 0))
+		G.loose.spawn({"id": p.item, "n": 1} if p.fix != "" and p.fix != "lamp" else G.build.stack_of(p), global_transform * p.xf, linear_velocity + Vector3(0, 1, 0))
 
 
 ## keep - деталь тут же вернут в другом виде, судно не пропадёт.

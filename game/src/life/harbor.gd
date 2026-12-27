@@ -213,12 +213,10 @@ func _answer() -> void:
 	var q := _seek
 	_seek = {}
 	var ok: bool = is_instance_valid(q.s) and _idle(q.s) and not (q.way as Array).is_empty()
-	if ok and not q.has("deal") and (G.folk.elder.ties.claims(q.s) or q.a.get("stay_home", false) and G.folk.elder.heads(q.a)):
-		return  # пока искали дорогу, староста распорядился судном сам
 	if ok:
 		ok = set_out(q.a, q.b, q.s, q.way, q.get("deal", {}))
 	if q.has("deal"):
-		G.folk.elder.ties.found(q.deal, ok, not (q.way as Array).is_empty())
+		G.folk.elder.ties.found(q.deal, ok)
 
 
 const QUAY := 24.0  # ближе к причалу глубину не спрашивают
@@ -226,11 +224,6 @@ const QUAY := 24.0  # ближе к причалу глубину не спра�
 
 ## Путь по воде клетками по 12 м, до полутора километров. Берега обходит, глубину берёт с запасом need. Годится для потока.
 static func fairway(a: Vector3, b: Vector3, need: float) -> Array:
-	if OS.get_thread_caller_id() != OS.get_main_thread_id():
-		# Есть время - смотрят и между клетками: там прячется камень или коса.
-		var clean := _lane(a, b, need, 12.0, true)
-		if not clean.is_empty():
-			return clean
 	var way := _lane(a, b, need, 12.0)
 	# Лодка пройдёт и узкой протокой, которую крупные клетки перешагнули: ищем ещё раз помельче.
 	if way.is_empty() and need <= 0.7 and G.flat(a).distance_to(G.flat(b)) < 260.0:
@@ -239,15 +232,11 @@ static func fairway(a: Vector3, b: Vector3, need: float) -> Array:
 	# «туда не подойти», смотрят внимательнее. Дело долгое: только в рабочем потоке.
 	if way.is_empty() and OS.get_thread_caller_id() != OS.get_main_thread_id() and G.flat(a).distance_to(G.flat(b)) < 700.0:
 		way = _lane(a, b, need, 7.0)
-		if way.is_empty():
-			# И от того берега к судну: там клетки лягут иначе.
-			way = _lane(b, a, need, 12.0)
-			way.reverse()
 	return way
 
 
-static func _lane(a: Vector3, b: Vector3, need: float, S: float, strict := false) -> Array:
-	var most := 9000 if S >= 12.0 else 20000  # мелких клеток на ту же воду втрое больше
+static func _lane(a: Vector3, b: Vector3, need: float, S: float) -> Array:
+	const MOST := 9000
 	var w := G.world
 	var goal := Vector2i(roundi((b.x - a.x) / S), roundi((b.z - a.z) / S))
 	if goal.length() > 130.0:
@@ -260,7 +249,7 @@ static func _lane(a: Vector3, b: Vector3, need: float, S: float, strict := false
 	var at := int(goal.length())
 	bins[at] = [Vector2i.ZERO]
 	var n := 0
-	while at < bins.size() and n < most:
+	while at < bins.size() and n < MOST:
 		if bins[at] == null or (bins[at] as Array).is_empty():
 			at += 1
 			continue
@@ -290,12 +279,6 @@ static func _lane(a: Vector3, b: Vector3, need: float, S: float, strict := false
 			# Последняя клетка бывает на суше: сетка идёт от судна, а место у берега точное, к нему и ведём.
 			if q != goal and (l < -900.0 or not ends and l - w.height(x, z) < need):
 				continue
-			if strict and not ends:
-				var mx := x - d.x * S * 0.5
-				var mz := z - d.y * S * 0.5
-				var ml := w.water_level(mx, mz)
-				if ml < -900.0 or ml - w.height(mx, mz) < need:
-					continue
 			cost[q] = g
 			from[q] = c
 			var f := mini(bins.size() - 1, int(g + (goal - q).length()))

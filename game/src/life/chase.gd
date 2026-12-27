@@ -344,14 +344,12 @@ static func _blocked(door: Build.Piece, d: Vector3) -> bool:
 func _rooms(q: Person) -> Array:
 	var out := []
 	var v := G.folk.at(spot, 90.0)
-	if v.is_empty():
+	if v.is_empty() or not roofed(spot):
 		return out
-	var in_ := roofed(spot)
 	for d: Vector3 in G.folk.dwellings(v):
 		if G.flat(d - spot).length() < 6.5 and absf(d.y - spot.y) < 7.0:
 			var g := Doorway.of(v, d + Vector3(0, 0.4, 0))
-			# Пропал у самого порога - значит, скорее всего, вошёл.
-			if not g.is_empty() and not Doorway.inside(g, q.global_position) and (in_ or G.flat((g.way as PackedVector3Array)[-1] - spot).length() < 3.0):
+			if not g.is_empty() and not Doorway.inside(g, q.global_position):
 				out.append({"room": g})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return ((a.room.f as Transform3D).origin).distance_to(spot) < ((b.room.f as Transform3D).origin).distance_to(spot))
 	return out.slice(0, 3)
