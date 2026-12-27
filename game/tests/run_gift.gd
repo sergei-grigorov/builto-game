@@ -164,6 +164,7 @@ func _mine(t: Node, v: Dictionary) -> void:
 func _used(t: Node, v: Dictionary, c: Crew) -> void:
 	var was := _lots(v, "log")
 	var n: int = v.queue.size()
+	var plan: Array = (v.queue as Array).duplicate()
 	# Основное деревня добывает сама, для проверки даём сразу.
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 90000 and not (v.queue as Array).is_empty() and n - v.queue.size() < 60:
@@ -174,6 +175,17 @@ func _used(t: Node, v: Dictionary, c: Crew) -> void:
 		print("    стоит: деталь ", v.queue[0].slice(0, 3), ", цена ", Crew.cost(v.queue[0]), ", хватает ", c.able(), ", час ", G.sky.hour(), ", дыр ", v.get("holes", []).size(), ", сносят ", v.has("tear"), ", люди ", G.folk.people.filter(func(q: Person) -> bool: return is_instance_valid(q) and q.village == v and not q.kid).map(func(q: Person) -> Array: return [q.role, q.state, q.brain != null, q._steps.map(func(o: Dictionary) -> String: return str(o.get("do", "ride")))]))
 	t.ok(v.queue.size() < n, "дом кладут: %d деталей" % (n - v.queue.size()))
 	if v.style != "wood":
+		# Подаренное ушло только на дерево: не больше, чем его в уложенных деталях.
+		var wood := 0.0
+		for q: Array in plan.slice(0, n - v.queue.size()):
+			wood += Crew.cost(q) if Gifts.kin(q[0]) == "wood" else 0.0
+		var used := maxf(0.0, was - _lots(v, "log")) * Gifts.unit("log")
+		var held := 0.0
+		for h: Dictionary in v.get("hands", []):
+			held += float(h.n) * Gifts.unit(h.id) if h.id == "log" else 0.0
+		t.ok(used <= wood + held + 0.02, "брёвна ушли в деревянные детали: взяли %.2f, в деталях дерева %.2f, в руках %.2f" % [used, wood, held])
+		if _lots(v, "log") < 1.0:
+			c.gifts.store("log", 3.0)  # прежние уже в доме: на балки кладём ещё
 		# Дерево нужно не с первой детали: досмотрим до балок, а промежуток сложим разом.
 		while not (v.queue as Array).is_empty() and Gifts.kin(v.queue[0][0]) != "wood":
 			G.folk._put(v, v.queue.pop_front())

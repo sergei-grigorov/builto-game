@@ -263,6 +263,8 @@ func tick() -> void:
 	if v.is_empty():
 		turn_back()
 	var here := who.filter(func(m: Dictionary) -> bool: return s.person(m) != null)
+	if now.st in ["out", "home"] and s.person(who[0]) != null:
+		now.at = G.arr(s.person(who[0]).global_position)  # старшего отвлекли - место всё равно его
 	match str(now.st):
 		"pack":
 			now.t = float(now.t) + sec
