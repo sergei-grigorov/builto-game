@@ -1066,19 +1066,23 @@ func _elbow(dt: float, every := 0.18, go := false) -> Vector3:
 	if collision_layer == 0 or _afloat or _lying:
 		return _crowd
 	var fwd := Vector3(-sin(_yaw), 0, -cos(_yaw))
+	var me := global_position
 	for q in G.folk.people:
 		if q == self or not is_instance_valid(q) or q._lying or q.collision_layer == 0 or not q.is_inside_tree():
 			continue
-		var d := (global_position - q.global_position) * Vector3(1, 0, 1)
+		var d := me - q.global_position
+		if absf(d.x) >= ROUND or absf(d.z) >= ROUND or absf(d.y) > 1.2:
+			continue  # почти все: каждого проверяет каждый, и расспрашивать дальних незачем
+		d.y = 0.0
 		var still := go and not q._goes()
-		if still and absf(d.x) < ROUND and absf(d.z) < ROUND and absf(global_position.y - q.global_position.y) < 1.2 and G.flat(_path_to - q.global_position).length() > 0.9:
+		if still and G.flat(_path_to - q.global_position).length() > 0.9:
 			# Впереди стоят, сидят или работают: обходит заранее. Кто идёт к этому самому человеку, тот не сворачивает.
 			var far := -d.dot(fwd)
 			var by := d + fwd * far
 			if far > 0.0 and far < ROUND and by.length() < SHOULDER:
 				_crowd += (by.normalized() if by.length() > 0.05 else fwd.cross(Vector3.UP)) * (1.0 - far / ROUND) * 1.1
 				continue
-		if absf(d.x) > SHOULDER or absf(d.z) > SHOULDER or absf(global_position.y - q.global_position.y) > 1.2:
+		if absf(d.x) > SHOULDER or absf(d.z) > SHOULDER:
 			continue
 		var l := d.length()
 		var need := SHOULDER * (0.8 if kid or q.kid else 1.0)
@@ -1459,7 +1463,7 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 			var from := global_position
 			var id := get_instance_id()
 			var was := _path.slice(0, maxi(0, _path.size() - tail.size()))
-			Mill.add(func() -> void: Person._routed.call_deferred(id, no, Route.steady(was, from, to, all) + tail), Mill.QUICK)
+			Mill.add(func() -> void: Person._routed.call_deferred(id, no, Route.steady(was, from, to, all) + tail), Mill.QUICK, Vector3.INF, false)
 	elif _path.size() == 1 and brain != null:
 		if _path_free:
 			_path[0] = to  # путь свободен, а цель идёт: смотрит на неё саму

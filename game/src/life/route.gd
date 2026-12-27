@@ -3,7 +3,6 @@ class_name Route
 ## Мелочь на дороге (жерди, пни, люди) обходят лучами сами жители, см. Person.
 
 const WIDE := 0.48  # сколько места житель оставляет до стены
-const HEAD := 1.8  # что ниже этого, в то упираются головой: край кровли над землёй - тоже стена
 const LOOK := 34.0  # дальше этого домами не интересуется
 const FRESH := 6.0  # секунд след дома считается прежним
 const OPEN: Array[String] = ["pen", "field", "pier", "wharf", "port", "wall", "ring", "cellar", "belfry", "block"]  # это не дома: насквозь или по своим правилам
@@ -261,7 +260,7 @@ static func _box(xf: Transform3D, list: Array) -> Array:
 		var h := Vector3(absf(l.basis.x.x) * s.x + absf(l.basis.y.x) * s.y + absf(l.basis.z.x) * s.z,
 			absf(l.basis.x.y) * s.x + absf(l.basis.y.y) * s.y + absf(l.basis.z.y) * s.z,
 			absf(l.basis.x.z) * s.x + absf(l.basis.y.z) * s.y + absf(l.basis.z.z) * s.z)
-		if l.origin.y + h.y < 0.30 or l.origin.y - h.y > HEAD or absf(l.origin.x) > 7.0 or absf(l.origin.z) > 7.0:
+		if l.origin.y + h.y < 0.30 or l.origin.y - h.y > 1.5 or absf(l.origin.x) > 7.0 or absf(l.origin.z) > 7.0:
 			continue
 		a = a.min(Vector2(l.origin.x - h.x, l.origin.z - h.z))
 		z = z.max(Vector2(l.origin.x + h.x, l.origin.z + h.z))
@@ -449,7 +448,7 @@ static func _by_corners(a: Vector3, b: Vector3, on: Dictionary, near: Array, wid
 				var p: Vector3 = (r[3] as Transform3D) * Vector3(s.x * (float(r[1]) + m), 0, s.y * (float(r[2]) + m))
 				var taken := false
 				for k in near.size():
-					if k != i and gap(near[k], p) < minf(0.34, wide - 0.06):
+					if k != i and gap(near[k], p) < minf(0.24, wide - 0.06):
 						by[k] = true  # угол упирается в соседа
 						taken = true
 				if taken:

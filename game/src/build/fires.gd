@@ -84,6 +84,8 @@ func _process(dt: float) -> void:
 	if not hot.is_empty() or not Plume.all.is_empty():
 		Plume.tick(hot, 1.0)
 	for id: int in burning.keys():
+		if not burning.has(id):
+			continue  # прогорела опора, и эта деталь рухнула вместе с ней
 		var q: Dictionary = burning[id]
 		var p: Build.Piece = G.build.parts.get(id)
 		if p == null:
