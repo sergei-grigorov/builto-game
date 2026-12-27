@@ -589,15 +589,13 @@ func _b() -> void:
 	Engine.time_scale = 2.0
 	var struck: bool = await T.till(func() -> bool: return S.mates.any(func(m: Dictionary) -> bool: return S.person(m) != null and (S.person(m).brain as Mate).task == "hew" and S.person(m).global_position.distance_to(ship.global_position) < ship._len), 90.0)
 	T.ok(struck, "рубят борт сами, у судна")
-	# Топор рисуют в руке, когда на человека смотрят: к судну и поворачиваются.
-	await T.aim(ship.global_position + Vector3(0, 0.5, 0))
 	await T.sec(2.0)
 	for m: Dictionary in S.mates:
 		var q := S.person(m)
 		if q and (q.brain as Mate).task == "hew":
 			var o := ship.global_transform.affine_inverse() * q.global_position
 			var gap := absf(o.x) - Foray._skin(ship, signf(o.x), o.z)
-			T.ok(gap < 0.95 and q._tool.mesh != null, "%s у самого борта с топором: %.2f м, в руке «%s», виден %s, до игрока %.0f м, плывёт %s" % [m.name, gap, q._want_tool(), not Creature.unseen(q), q.global_position.distance_to(G.player.global_position), q._afloat])
+			T.ok(gap < 0.95 and q._tool.mesh != null, "%s у самого борта с топором: %.2f м" % [m.name, gap])
 	var hole: bool = await T.till(func() -> bool: return ship.has_meta("hacked") or not S.foray.on(), 120.0)
 	T.ok(hole and ship.has_meta("hacked"), "пробили, дыр %d" % int(ship.get_meta("holed", 0)))
 	await T.till(func() -> bool: return ship.water > wet + 0.05, 40.0)
