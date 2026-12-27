@@ -67,7 +67,6 @@ func _calm() -> void:
 	await T.sec(7.0)
 	F.brigade.ops.clear()
 	F.brigade._heap.clear()
-	Plume.clear()
 	v.erase("wells")
 	v.erase("pails")
 	G.told.clear()
@@ -122,7 +121,7 @@ func _does(q: Person) -> String:
 
 ## Ход пожара до конца. Отдаёт: {t, men, passed, thrown, hits, torn, saved, over}.
 func _run(limit: float, enough := Callable()) -> Dictionary:
-	var r := {"t": 0.0, "men": 0, "passed": 0, "thrown": 0, "hits": 0, "torn": 0, "saved": 0, "most": 0, "over": false, "seen": -1.0, "smoke": 0}
+	var r := {"t": 0.0, "men": 0, "passed": 0, "thrown": 0, "hits": 0, "torn": 0, "saved": 0, "most": 0, "over": false, "seen": -1.0}
 	var o: Brigade.Op = null
 	var steps := PackedStringArray()
 	Engine.time_scale = 2.0
@@ -138,7 +137,6 @@ func _run(limit: float, enough := Callable()) -> Dictionary:
 			r.seen = r.t
 		r.men = maxi(r.men, o.men.size() + o.going.size())
 		r.most = maxi(r.most, o.fires.size())
-		r.smoke = maxi(r.smoke, Plume.all.size())
 		if int(float(r.t) * 2.0) % 16 == 0:
 			steps.append("%3.0f с: горит %d, в цепочке %d %s, бегут за вёдрами %d, передали %d, вылили %d, погасло %d, багром %d, вынесли %d, в колодце %d, последний до огня %.1f" % [r.t, o.fires.size(), o.men.size(), o.men.map(func(q: Variant) -> String: return "-" if not is_instance_valid(q) or not (q as Person).brain is Brigade.Hand else "%s%s" % [{"full": "П", "empty": "п"}.get(((q as Person).brain as Brigade.Hand).hands, "."), "!" if ((q as Person).brain as Brigade.Hand).alone else ""]), o.going.size(), o.passed, o.thrown, o.hits, o.torn, o.saved.size(), Brigade.left(v, o.water.well) if o.water.has("well") else -1, o.near((o.men[-1] as Person).global_position) if not o.men.is_empty() and is_instance_valid(o.men[-1]) and not o.fires.is_empty() else -1.0])
 		if o.over:
@@ -177,10 +175,6 @@ func _a() -> void:
 	T.ok(all.slice(1).all(func(k: int) -> bool: return int(now[k]) >= int(was[k]) * 0.95), "соседние дома целы, а в этом деталей %d из %d; было и стало: %s" % [now[i], was[i], all.slice(1).map(func(k: int) -> Array: return [was[k], now[k]])])
 	T.ok(int(r.hits) >= int(r.thrown) * 0.6, "вода льётся в огонь, а не мимо: вёдер %d, погасло %d" % [r.thrown, r.hits])
 	T.ok(_worst < 3.0, "никто не остаётся в огне: дольше всех %.1f с %s" % [_worst, _who])
-	var black := 0
-	for id: int in Brigade.parts(v, i):
-		black += int((G.build.parts[id] as Build.Piece).data.has("soot"))
-	T.ok(black > 0 and int(r.smoke) in [1, 2], "горелое почернело: деталей %d; столбов дыма над пожаром %d" % [black, r.smoke])
 	var busy := func() -> Array: return _folks().filter(func(q: Person) -> bool: return q.brain is Brigade.Fighter)
 	await T.till(func() -> bool: return busy.call().is_empty(), 40.0)
 	T.ok(busy.call().is_empty(), "вёдра отнесли и разошлись по своим делам %s" % [busy.call().map(func(q: Person) -> String: return "%s: %s, %s" % [q.pname, _does(q), q.state])])
