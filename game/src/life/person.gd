@@ -339,38 +339,8 @@ var _veiled := false
 var _idle_t := 0.0
 
 
-var _posed_step := 0  # и на каком шаге физики
-var _gait := -1.0  # с какой скоростью переставляет ноги между своими шагами; меньше нуля - поза от ног не зависит
+var _pose_dt := 0.0
 var _posed := -1  # в каком кадре вставал в позу
-
-
-## Через сколько шагов физики решать, что делать. Глазу видны ход и руки, а они и между решениями ровные. В драке и бегстве медлить нельзя.
-func _often() -> int:
-	if _leap > 0.0 or _angry > 0.0 or _scare > 0.0 or not alarm.is_empty():
-		return 1
-	if _coast == Vector3.ZERO and velocity.length_squared() > 0.04:
-		return 1  # падает, плывёт или скользит вдоль стены: прямо по инерции такой ход не продолжить
-	return 2 if global_position.distance_squared_to(G.player.global_position) < 64.0 and not Creature.unseen(self) else 3
-
-
-var _spin := 0.0  # на сколько доворачивается за шаг физики
-
-
-## Поворачивается к _yaw не рывком, а поровну за все шаги до следующего решения.
-func _face() -> void:
-	var n := 1 if _placed else _often()
-	_spin = absf(angle_difference(rotation.y, _yaw)) / n if n > 1 else 0.0
-	rotation.y = rotate_toward(rotation.y, _yaw, _spin) if n > 1 else _yaw
-
-
-## Доля k за один шаг физики - в долю за то время, что прошло с прошлого решения.
-func lag(k: float) -> float:
-	return 1.0 - pow(1.0 - k, maxf(lived / Creature.STEP, 1.0))
-
-
-## Место ему задают другие, и оно едет: палуба, лодка, ноша вдвоём. Кто сидит на лавке, тот не едет.
-func _carried(from: Vector3) -> bool:
-	return global_position.distance_squared_to(from) > 0.0000001
 
 
 ## Под палубой, куда игрок не заглядывает: не рисуется и не двигает руками, а дело делает по-прежнему.
@@ -433,14 +403,10 @@ func _physics_process(dt: float) -> void:
 		off = true
 	_afar = off
 	_acc += dt
-	if not _placed and not Creature.due(_acc, _lived, 3 if off else _often()):
+	if not _placed and not Creature.due(_acc, _lived, 3 if off else 2 if Creature.unseen(self) else 1):
 		if _coast != Vector3.ZERO:
 			global_position += _coast * dt
 			_ahead += dt
-		if _spin > 0.0:
-			rotation.y = rotate_toward(rotation.y, _yaw, _spin)
-		if not off and _gait >= 0.0:
-			_animate(dt, _gait, global_position.distance_to(G.player.global_position))  # руки и ноги - каждый кадр
 		return
 	dt = _acc
 	_acc = 0.0
@@ -451,9 +417,6 @@ func _physics_process(dt: float) -> void:
 	_lived = Engine.get_process_frames()
 	lived = dt
 	_placed = false
-	_gait = -1.0
-	_spin = 0.0
-	var from := global_position
 	if hover > 0.0:
 		# Стоит на мостовой, а её плит ещё нет: мир только собирается. Ждёт, а не проваливается на дно под набережной.
 		hover -= dt
@@ -471,7 +434,7 @@ func _physics_process(dt: float) -> void:
 			# Земля здесь ещё не построена, но путь известен: идёт по высоте рельефа.
 			var o := _will(dt)
 			if o[0] == Vector3.INF:
-				_placed = _carried(from)
+				_placed = true
 				return  # везут или ведут по палубе
 			_yaw = Creature.glide(self, (o[0] as Vector3).normalized(), _wade(o[1], dt), _yaw, dt, DRAFT * scale.y)
 			state = "walk" if float(o[1]) > 0.0 else state
@@ -517,8 +480,8 @@ func _physics_process(dt: float) -> void:
 		dir = o[0]
 		sp = o[1]
 		if dir == Vector3.INF:
-			_placed = _carried(from)
-			_face()
+			_placed = true
+			rotation.y = _yaw
 			_animate(dt, maxf(stroll, _riding(sp)), d)
 			return
 		if brain:
@@ -539,15 +502,15 @@ func _physics_process(dt: float) -> void:
 		sp = o[1]
 		if dir == Vector3.INF:
 			# Сидит в лодке, идёт по сходням или по палубе, несёт вдвоём: место ему уже задано.
-			_placed = _carried(from)
-			_face()
+			_placed = true
+			rotation.y = _yaw
 			_animate(dt, maxf(stroll, _riding(sp)), d)
 			if brain and brain.done:
 				_free_will()
 			return
 		if brain is Mate and (brain as Mate).riding():
-			_placed = _carried(from)
-			_face()
+			_placed = true
+			rotation.y = _yaw
 			if state == "sleep":
 				if not _lying:
 					_lying = true
@@ -583,8 +546,8 @@ func _physics_process(dt: float) -> void:
 	elif not _steps.is_empty() and _crew_ok():
 		dir = _follow(dt)
 		if dir == Vector3.INF:
-			_placed = _carried(from)
-			_face()
+			_placed = true
+			rotation.y = _yaw
 			_animate(dt, _riding(0.0), d)
 			return
 		sp = (1.25 if _load.visible else 3.3 if not _steps.is_empty() and (_steps[0].has("track") and dir.length() > 15.0 or _steps[0].get("haste", false) and dir.length() > 1.5) else 1.6) if dir != Vector3.ZERO else 0.0
@@ -680,7 +643,7 @@ func _physics_process(dt: float) -> void:
 		return
 	_rest -= dt
 	if Creature.rests(self, sp, _rest):
-		_face()
+		rotation.y = _yaw
 		if _hop > 0.0:
 			_over(dt, 0.0, d)
 		_animate(dt, 0.0, d)
@@ -705,13 +668,13 @@ func _physics_process(dt: float) -> void:
 	velocity = Vector3(lerpf(velocity.x, f.x, dt * 8.0), velocity.y - 13.0 * dt, lerpf(velocity.z, f.z, dt * 8.0))
 	if _afloat:
 		velocity.y = clampf((_wet - DRAFT * scale.y) * 5.0, -1.5, 2.2)
+	rotation.y = _yaw
 	_rest = 0.2
 	var was := global_position
 	Creature.slide(self, _span)
 	var gone := was.distance_to(global_position) + ran
 	if is_on_floor() and not is_on_wall() and sp > 0.0:
-		_coast = Creature.coast(self, global_position - was, _span)
-	_face()
+		_coast = (global_position - was) / _span
 	if velocity.y < -2.5 and not is_on_floor():
 		var y := G.world.surface(global_position.x, global_position.z, global_position.y + 1.2)
 		if global_position.y < y - 0.2 and G.world.density(global_position + Vector3(0, 0.1, 0)) > 0.0:
@@ -719,7 +682,7 @@ func _physics_process(dt: float) -> void:
 			global_position.y = y + 0.03
 			velocity = Vector3.ZERO
 			_thin = 5.0
-	if is_on_wall() and sp > 0.0 and gone < sp * dt * 0.5 and (is_on_floor() or _afloat):  # задел боком, но идёт - прыгать незачем
+	if is_on_wall() and sp > 0.0 and (is_on_floor() or _afloat):
 		# Запрыгивает только на ступень или цоколь. Раньше прыгал у любой стены - и забирался внутрь недостроенного сруба.
 		var fwd := Vector3(-sin(_yaw), 0, -cos(_yaw))
 		if _afloat and not Creature.bank(global_position, fwd, _wet):
@@ -744,7 +707,7 @@ func _physics_process(dt: float) -> void:
 		_mark_t = 0.0
 	else:
 		_mark_t += dt
-	if _mark_t > (2.5 if _path_v < 2 and sp > 0.9 else 4.0) and (brain != null or not _steps.is_empty()):  # вброд и перед тем, как бросить дело, терпит дольше
+	if _mark_t > 4.0 and (brain != null or not _steps.is_empty()):
 		_mark_t = 0.0
 		_stuck = 0.0
 		_baffled()
@@ -1015,7 +978,7 @@ func _give_way(dir: Vector3, sp: float) -> Array:
 		if not busy and on > dir.length() - 0.2 and (me + dir).length() < room:
 			if r > room + 0.45:
 				return [dir, sp, Vector3.ZERO]  # идёт к самому игроку: подходит, чтобы можно было говорить, а не встаёт поодаль
-			_yaw = lerp_angle(_yaw, atan2(me.x, me.z), lag(0.1))
+			_yaw = lerp_angle(_yaw, atan2(me.x, me.z), 0.1)
 			return [Vector3.ZERO, 0.0, Vector3.ZERO]  # цель у самых ног игрока: ждёт в двух шагах
 		if (me + u * on).length() < room and r < room + 1.4:
 			return [past + out * clampf((room + 0.25 - r) * 1.5, -0.35, 0.8), sp, Vector3.ZERO]
@@ -1038,7 +1001,7 @@ func _give_way(dir: Vector3, sp: float) -> Array:
 		var at := global_position + q * 0.8
 		if q.dot(out) > -0.3 and G.world.water_level(at.x, at.z) < G.world.surface(at.x, at.z, global_position.y + 1.0) + 0.7 and G.ray(c, c + q * 0.7, collision_mask, [get_rid()]).is_empty():
 			_aside = true
-			_yaw = lerp_angle(_yaw, atan2(me.x, me.z), lag(0.12))
+			_yaw = lerp_angle(_yaw, atan2(me.x, me.z), 0.12)
 			return [q, clampf(run.length() * lerpf(1.25, 0.95, near), 1.2, 3.2), q]
 	return [dir, sp, Vector3.ZERO]
 
@@ -1132,7 +1095,6 @@ var _path_t := 0.0
 var _path_long := 0.0
 var _ask := Vector3.INF  # о какой точке в последний раз думал разум, см. Brain.to
 var _exit := false  # выбирается из остова или шалаша, даже если у него свой разум
-var _path_free := true  # последняя точка пути - сама цель, а не место, откуда её видно
 var _path_v := 0  # сколько раз застрял на этом пути
 var _block: Array = []  # [след, до каких пор]: место, где не пробился
 
@@ -1217,31 +1179,6 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 		if not home_v.is_empty():
 			all.append_array(Route.stacks(home_v))
 		all.append_array(more)
-		# Со своим разумом идут не к делу, а к человеку: он может стоять внутри стройки или за изгородью. Заходят через проход, а нет его -
-		# встают там, откуда его видно. Сами оказались внутри - выходят так же.
-		var tail := PackedVector3Array()
-		if brain != null:
-			for r: Array in all:
-				var in_ := Route.gap(r, global_position) < -0.02
-				if r.size() > 5 and r[5] in ["ship", "hut"] or in_ == (Route.gap(r, to) < -0.02) or Route.clear(global_position, to):
-					continue
-				var e := Route.entry(r, global_position if in_ else to, to if in_ else global_position)
-				if e.is_empty():
-					continue
-				if in_:
-					if e[1]:
-						_told = _asked
-						_path = PackedVector3Array([e[0], to])
-						_path_t = 1.6
-						_path_long = _path_t
-						return (_path[0] - global_position) * Vector3(1, 0, 1)
-					continue
-				if e[1]:
-					tail.append(to)
-				to = e[0]
-				break
-			if not home_v.is_empty():
-				all.append_array(Detour.folk(home_v, all, global_position, to))
 		_high = _high.filter(func(h: Array) -> bool: return float(h[1]) > Route._now())
 		for h: Array in _high:
 			all.append(h[0])
@@ -1250,26 +1187,21 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 				all.append(_block[0])
 			else:
 				_block.clear()
-		_path_free = not tail.is_empty() or G.flat(to - _path_to).length() < 0.05
 		_asked += 1
 		if all.is_empty():
-			_told = _asked
-			_path = PackedVector3Array([to]) + tail
+			_path = PackedVector3Array([to])
 		elif _path.is_empty() and Route.tight(global_position, to, all):
-			_told = _asked
-			_path = Route.around(global_position, to, all) + tail
+			_path = Route.around(global_position, to, all)
 		else:
 			# Дорогу ищет рабочий поток, а человек пока идёт прежней. Следы домов в списке больше никто не меняет.
 			if _path.is_empty():
-				_path = PackedVector3Array([to]) + tail
+				_path = PackedVector3Array([to])
 			var no := _asked
 			var from := global_position
 			var id := get_instance_id()
-			var was := _path.slice(0, maxi(0, _path.size() - tail.size()))
-			Mill.add(func() -> void: Person._routed.call_deferred(id, no, Route.steady(was, from, to, all) + tail), Mill.QUICK)
+			Mill.add(func() -> void: Person._routed.call_deferred(id, no, Route.around(from, to, all)), Mill.QUICK)
 	elif _path.size() == 1 and brain != null:
-		if _path_free:
-			_path[0] = to  # путь свободен, а цель идёт: смотрит на неё саму
+		_path[0] = to  # путь свободен, а цель идёт: смотрит на неё саму
 	while _path.size() > 1 and G.flat(_path[0] - global_position).length() < 0.55:
 		_path.remove_at(0)
 		_aimed = Vector3.INF
@@ -1277,15 +1209,12 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 	return go if go.length() > 0.05 else dir
 
 
-var _asked := 0  # какую по счёту дорогу ищут
-var _told := 0  # какая уже известна: ответ на более старую не нужен
+var _asked := 0  # какую по счёту дорогу ищут: ответ на прежнюю уже не нужен
 
 
 static func _routed(id: int, no: int, way: PackedVector3Array) -> void:
 	var q := instance_from_id(id) as Person  # пока искали, он мог уйти совсем
-	# За идущей целью спрашивают чаще, чем приходят ответы: чуть устаревшая дорога к почти тому же месту лучше прямой в стену.
-	if q and no > q._told and not q._path.is_empty() and not way.is_empty() and G.flat(way[-1] - q._path_to).length() < 3.0:
-		q._told = no
+	if q and q._asked == no and not q._path.is_empty():
 		q._path = way
 
 
@@ -1348,7 +1277,6 @@ func _baffled() -> void:
 		_bank.clear()
 		_bank_t = 20.0
 	_path.clear()
-	_told = _asked  # дорога, которую ещё ищут, ведёт туда же, где упёрся
 	_path_t = 0.0
 	_path_v += 1
 	if _path_v >= 2 and (_climb_out() or _squeeze_out()):
@@ -1519,7 +1447,7 @@ func _tread(dt: float, d: float) -> void:
 	_pause += dt
 	if _talk > 0.0 or d < 0.9 and near.dot(to) > 0.0 and _pause < 5.0:
 		_yaw = lerp_angle(_yaw, atan2(-near.x, -near.z), 1.0 - exp(-dt * 5.0))
-		_face()
+		rotation.y = _yaw
 		_animate(dt, 0.0, d)
 		return
 	var door: Vector3 = (_gate.f as Transform3D).origin if not _gate.is_empty() else Vector3.INF
@@ -1532,7 +1460,7 @@ func _tread(dt: float, d: float) -> void:
 	var sp := pace * _span
 	if flat.length() > 0.12:
 		_yaw = lerp_angle(_yaw, atan2(-to.x, -to.z), 1.0 - exp(-dt * 9.0))
-	_face()
+	rotation.y = _yaw
 	velocity = Vector3.ZERO
 	if to.length() > sp:
 		global_position += to.normalized() * sp
@@ -2547,13 +2475,12 @@ func _pail(on: bool) -> void:
 
 func _animate(dt: float, sp: float, dist: float) -> void:
 	# Кого ведут по палубе, тот живёт каждый шаг физики, а рисуют его раз в кадр: руки и ноги чаще не нужны.
-	_gait = sp
+	_pose_dt += dt
 	if _posed == Engine.get_process_frames():
 		return
 	_posed = Engine.get_process_frames()
-	var tick := get_physics_process_delta_time()
-	dt = clampf((Engine.get_physics_frames() - _posed_step) * tick, tick, 0.25)
-	_posed_step = Engine.get_physics_frames()
+	dt = _pose_dt
+	_pose_dt = 0.0
 	_sk.near(dist, 11.0)
 	if dist > 60.0 or Creature.unseen(self):
 		return

@@ -312,7 +312,7 @@ class Band:
 					m.id = id
 					Mine._found.call_deferred(s, m, p)
 					return
-			Mine._found.call_deferred(s, m, Vector3.INF), true)
+			Mine._found.call_deferred(s, m, Vector3.INF))
 
 	func step(dt: float) -> void:
 		var p := G.player.global_position
@@ -379,9 +379,6 @@ class Band:
 		if not is_instance_valid(ship) or int(hull.stage) != st and not _watched():
 			hull.stage = st
 			raise_hull(st)
-			_fit = null
-		elif int(hull.stage) < st:
-			_grow()
 		if k >= 1.0 and int(hull.stage) == 3:
 			_launch()
 			return
@@ -398,21 +395,6 @@ class Band:
 			q._left = 0.0
 
 	## Корпус на берегу на полозьях: киль и шпангоуты, обшивка, палуба, мачта.
-	var _fit: Fitout = null  # что ещё не поставлено до следующей стадии
-
-	## Игрок смотрит: корпус растёт деталь за деталью, пока у борта кто-то работает.
-	func _grow() -> void:
-		if not squad.mates.any(func(m: Dictionary) -> bool:
-			var q := squad.person(m)
-			return q != null and q._on and q.global_position.distance_to(ship.global_position) < ship._len * 0.5 + 4.0):
-			return
-		if _fit == null or _fit.ship != ship:
-			_fit = Fitout.new(ship, hull.kind, false, int(hull.stage) + 1)
-		_fit.step()
-		if _fit.done():
-			hull.stage = int(hull.stage) + 1
-			_fit = null
-
 	func raise_hull(st: int) -> void:
 		drop_hull()
 		var to := G.arr_xf(hull.to)

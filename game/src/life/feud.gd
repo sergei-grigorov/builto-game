@@ -217,7 +217,7 @@ class Spoiler extends Brain:
 			if ship and G.world.water_level(q.global_position.x, q.global_position.z) > -900.0:
 				return [d.normalized(), 1.4]
 			return [d.normalized(), 2.8]
-		q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), q.lag(0.2))
+		q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), 0.2)
 		var wood := ship != null or part.stuff == "wood"
 		tool = Folk.arm(q.village, "axe" if wood else "hammer")
 		task = "chop" if wood else "build"

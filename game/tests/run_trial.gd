@@ -183,14 +183,6 @@ func _to_fire(limit := 90.0) -> bool:
 	return ok
 
 
-## Что решил староста. Не дошло до ответа - проверка так и скажет, а не упадёт.
-func _sent() -> Dictionary:
-	if not K.last.has("sent"):
-		T.ok(false, "до решения не дошло: стадия «%s», игрок %s, к старосте %s" % [K.now.get("stage", "-"), G.player.global_position.snappedf(0.1), K.now.get("spot", "-")])
-		return {"what": "", "guilty": false, "text": "-", "coins": 0, "goods": {Debt.ANY: 0}, "days": 0.0, "level": 0}
-	return K.last.sent
-
-
 func _steal(things: Dictionary, more := {}) -> void:
 	_eyes()
 	await T.sec(0.4)
@@ -227,7 +219,7 @@ func _court() -> void:
 	P.set_physics_process(true)
 	print("    от зова до вопроса, с: %.0f" % ((G.sky.time - began) * Sky3D.DAY))
 	K.answer("own")
-	var s := _sent()
+	var s: Dictionary = K.last.sent
 	T.ok(s.what == "fine" and s.guilty, "признал - штраф %d: %s" % [int(s.coins), s.text])
 	for i in 20:
 		if K.now.is_empty():
@@ -281,7 +273,7 @@ func _doubt() -> void:
 	T.ok(int(v.rep) < rep, "имя упало: %d" % int(v.rep))
 	await _to_fire()
 	K.answer("deny")
-	T.ok(not _sent().guilty, "улика слабая - отпустили: %s" % _sent().text)
+	T.ok(not K.last.sent.guilty, "улика слабая - отпустили: %s" % K.last.sent.text)
 	for i in 12:
 		if K.now.is_empty():
 			break
@@ -296,7 +288,7 @@ func _work() -> void:
 	await _steal({"log": 12, "axe_iron": 1})
 	await _to_fire()
 	K.answer("silent")
-	var s := _sent()
+	var s: Dictionary = K.last.sent
 	T.ok(s.what == "work" and int(s.goods[Debt.ANY]) >= Trial.NORM, "работы: %s" % s.text)
 	for i in 12:
 		if K.now.is_empty():
@@ -383,7 +375,7 @@ func _house() -> void:
 	T.ok(K.now.get("stage", "") in ["fetch", "lead"], "сразу задержали")
 	await _to_fire()
 	K.answer("own")
-	var s := _sent()
+	var s: Dictionary = K.last.sent
 	T.ok(s.what == "rebuild" and not (s.goods as Dictionary).is_empty() and int(s.coins) >= 20, "отстроить: %s" % s.text)
 	for k in 12:
 		if K.now.is_empty():

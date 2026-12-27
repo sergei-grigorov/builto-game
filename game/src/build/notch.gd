@@ -43,7 +43,7 @@ static func dress(n: MeshInstance3D, item: String, size: Vector3, cuts: Array, t
 	var src := [[lists(whole), Transform3D.IDENTITY, Color.WHITE]]
 	var c := cuts.duplicate(true)
 	var t := tips.duplicate()
-	G.rush(func() -> void:
+	G.job(func() -> void:
 		var m := carve(src, size, 0.0, size.x, c, t)
 		(func() -> void:
 			if _done.size() > 200:

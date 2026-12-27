@@ -16,7 +16,6 @@ var boat: Hearse = null
 var party: Array = []
 var road: Array[Vector3] = []  # по сходням, в осях судна
 var gang: Brow = null
-var why := ""  # чего сейчас ждут: видно в проверках
 var _sent := false
 var _moor := false
 var _walked := 0.0
@@ -45,14 +44,8 @@ func tick() -> String:
 		"shore":
 			return _sail()
 		"wait":
-			var now := G.folk.report.now
 			if G.sky.time > float(r.due):
 				r.ask = "sea"
-			elif str(now.get("key", "")) == _key():
-				if str(now.step) == "say":
-					r.heard = true
-			elif not r.has("heard"):
-				r.ask = ""  # перебили срочным делом или капитан ушёл: спросят ещё раз
 		_:
 			var by := near()
 			if G.sky.time > float(r.due) or s.host != null or s.mates.size() < 2:
@@ -82,7 +75,7 @@ func _found() -> bool:
 		if not d.crew.mates.any(func(m: Dictionary) -> bool: return m.role == "helm"):
 			job.way = {}  # вести судно некому
 		else:
-			G.job(func() -> void: job.way = Landfall.haven(c, need), true)
+			G.job(func() -> void: job.way = Landfall.haven(c, need))
 	return seek.has("way")
 
 
@@ -171,71 +164,23 @@ static func haven(c: Vector3, need: float) -> Dictionary:
 	return {}
 
 
-func _key() -> String:
-	return "burial %d" % int(d.rec.id)
-
-
 func _ask() -> void:
-	if G.folk.report.tell(d.crew, _key(), _text(), false, _acts()):
+	var s := d.crew
+	var text := Lang.t("Капитан, на палубе лежит %s. Похороним на берегу или в море?") % d.who
+	var acts := [[Lang.t("На берег"), func() -> void: decide("shore")], [Lang.t("В море"), func() -> void: decide("sea")]]
+	if G.folk.report.tell(s, "burial %d" % int(d.rec.id), text, false, acts):
 		d.rec.ask = "wait"
-		return
-	# Капитан на причале или на берегу, а между ними вода: старший выходит к борту и окликает. На палубе к нему только подходят.
-	if not _ashore() or d.hands.has("caller"):
-		return
-	var men := d._free()
-	men.sort_custom(func(a: Person, b: Person) -> bool: return (a.brain as Mate).m.get("cap", false) and not (b.brain as Mate).m.get("cap", false))
-	if not men.is_empty():
-		d._enlist(men.slice(0, 1), ["caller"])
-
-
-func _text() -> String:
-	return Lang.t("Капитан, на палубе лежит %s. Похороним на берегу или в море?") % d.who
-
-
-func _acts() -> Array:
-	return [[Lang.t("На берег"), func() -> void: decide("shore")], [Lang.t("В море"), func() -> void: decide("sea")]]
-
-
-## Капитан рядом, но не на судне.
-func _ashore() -> bool:
-	var p := G.player
-	var v := d.crew.vessel
-	return p.active and not p.dead and p.deck != v and p.vehicle != v and p.global_position.distance_to(v.global_position) < HEAR + v._len * 0.5
-
-
-## Место у борта напротив капитана, в осях судна.
-func rail() -> Vector3:
-	var v := d.crew.vessel
-	var me := v.global_transform.affine_inverse() * G.player.global_position
-	var side := 1.0 if me.x >= 0.0 else -1.0
-	var o := Mate.on_deck(v, Vector3(side * v._wide * 0.25, 0, clampf(me.z, -v._len * 0.3, v._len * 0.3)))
-	var was := d._side
-	d._side = side
-	var x := d._breadth(o)
-	d._side = was
-	return Vector3(side * maxf(0.2, x - 0.5), o.y, o.z)
-
-
-## Старший у борта: видит капитана - окликает, не видит - ждёт, пока тот покажется.
-func shout(q: Person) -> void:
-	if not _ashore() or str(d.rec.get("ask", "")) != "":
-		d.hands.erase("caller")
-		(q.brain as Mate).mourn = null
-		return
-	var v := d.crew.vessel
-	var to := G.player.global_position + Vector3(0, 1.4, 0)
-	var from := q.global_position + Vector3(0, 1.5, 0)
-	from += ((to - from) * Vector3(1, 0, 1)).normalized() * 0.9
-	if not G.ray(from, to, G.SOLID & ~G.LAYER_VEHICLE, [q.get_rid(), G.player.get_rid()]).is_empty():
-		return
-	d.rec.ask = "wait"
-	d.rec.heard = true
-	_call = {"acts": _acts(), "ship": v, "until": Time.get_ticks_msec() + 40000}
-	q.wave()
-	G.snd.say(q, "hi", 4.0)
-	G.say(Lang.t("%s с палубы: %s") % [q.pname, _text()])
-	d.hands.erase("caller")
-	(q.brain as Mate).mourn = null
+	elif Report.mine() != s and G.player.active and not G.player.dead and G.player.global_position.distance_to(s.vessel.global_position) < HEAR + s.vessel._len * 0.5:
+		# Капитан на причале или на берегу рядом: старший окликает его с палубы.
+		d.rec.ask = "wait"
+		_call = {"acts": acts, "ship": s.vessel, "until": Time.get_ticks_msec() + 40000}
+		for m: Dictionary in s.mates:
+			var q := s.person(m)
+			if q and s._aboard(q) and q.state != "sleep" and (m.get("cap", false) or is_same(m, s.mates[-1])):
+				q.wave()
+				G.snd.say(q, "hi", 4.0)
+				break
+		G.say(Lang.t("%s с палубы: %s") % [Voyage._voice(s), text])
 
 
 const HEAR := 30.0  # м от борта: докричаться можно
@@ -277,21 +222,17 @@ func _sail() -> String:
 		G.say(Lang.t("%s: до берега не добраться, проводим в море") % Voyage._voice(s))
 		return "sea"
 	if Folk.storm() or Passage.storm() or not s.boats.is_empty():
-		why = "шторм или шлюпки в деле"
 		return ""
 	if s.ashore:
 		if r.has("trip"):
 			r.erase("trip")  # запись застала их в пути: шлюпка возвращается, и сходят заново
 			s._go_aboard(false)
-		why = "люди на берегу"
 		return ""
 	var y := G.folk.elder.voyage
 	if not y.pilot.is_empty() or not y._path.is_empty():
-		why = "идём к берегу"
 		return ""
 	var by := near()
 	if by == Vector3.INF:
-		why = "берег далеко, судно никто не ведёт"
 		if not _sent and _found():
 			_sent = true
 			if (seek.way as Dictionary).is_empty():
@@ -305,16 +246,13 @@ func _sail() -> String:
 			G.say("%s: %s" % [Voyage._voice(s), s.command("stop")])
 		return ""
 	if v.linear_velocity.length() > 0.9:
-		why = "ещё не встали"
 		return ""
 	if not v.moored:
 		if not _moor:
 			_moor = true
 			s.command("moor")
-		why = "отдают якорь"
 		return ""
 	var h := G.sky.hour()
-	why = "ночь"
 	return "go" if h > 5.8 and h < 19.0 else ""
 
 
@@ -330,7 +268,6 @@ func start() -> bool:
 	men.sort_custom(func(a: Person, b: Person) -> bool: return int((a.brain as Mate).m.role == "helm") < int((b.brain as Mate).m.role == "helm"))
 	men = men.slice(0, mini(PARTY, s.mates.size() - keep))
 	if men.size() < 2:
-		why = "свободных %d" % men.size()
 		return false
 	at = near()
 	if at == Vector3.INF:
@@ -446,8 +383,8 @@ func _along(s: float) -> Vector3:
 
 ## Идут по сходням друг за другом. true - все на суше.
 func step(dt: float) -> bool:
-	_walked += dt * 0.9
-	return _walked + GAP + 0.2 >= _miles[-1]  # передний в конце дороги, остальные за ним и тоже на суше
+	_walked = minf(_miles[-1], _walked + dt * 0.9)
+	return _walked >= _miles[-1]
 
 
 ## Где на этой дороге идёт человек: первый, второй и те, кто за ними.
