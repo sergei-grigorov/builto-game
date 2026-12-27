@@ -123,7 +123,7 @@ func _survey() -> void:
 			if whose == town:
 				_star = net.star
 				_doors = net.doors
-				_posts = net.posts).call_deferred(), false, Vector3.INF, false)
+				_posts = net.posts).call_deferred())
 
 
 static func chart(job: Dictionary) -> Dictionary:

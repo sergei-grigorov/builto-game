@@ -19,7 +19,7 @@ static func warm(i := 0) -> void:
 	var list := KINDS + SHIPS
 	if i < list.size():
 		coat(list[i])
-		G.job(warm.bind(i + 1), true, Vector3.INF, true)
+		G.job(warm.bind(i + 1), true)
 	else:
 		flipped()
 		(func() -> void: _busy = false).call_deferred()
@@ -35,7 +35,7 @@ static func ready() -> bool:
 	_lock.unlock()
 	if not ok and not _busy:
 		_busy = true
-		G.job(warm, true, Vector3.INF, true)
+		G.job(warm, true)
 	return ok
 
 

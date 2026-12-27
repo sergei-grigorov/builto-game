@@ -791,11 +791,10 @@ static func cook(key: String) -> bool:
 	if _cooking != "":
 		return false
 	var whole := Ruins.plain(key)
-	var baked := Baked.find(_pack_of(key), key) if not _unbaked.has(key) else []
-	if not baked.is_empty():
+	if not _unbaked.has(key) and Baked.has(_pack_of(key), key):
 		_cooking = key
 		G.job(func() -> void:
-			var got: Variant = Baked.read(_pack_of(key), baked, key)
+			var got: Variant = Baked.take(_pack_of(key), key)
 			(func() -> void:
 				if got == null:
 					_unbaked[key] = true  # не прочлось - слепим сами, как без готового
@@ -820,7 +819,7 @@ static func cook(key: String) -> bool:
 			var list := pieces(whole)
 			(func() -> void:
 				_drafts[key] = {"list": list, "all": list + ([["ashlar"], ["block"], ["adobe"], ["log"], ["beam"]] if key != whole else []), "at": 0}
-				_cooking = "").call_deferred(), false, Vector3.INF, false)
+				_cooking = "").call_deferred())
 		return false
 	if not _ready_part(_drafts[key], 1200):
 		return false
@@ -1180,7 +1179,7 @@ func lay_soon(v: Dictionary) -> bool:
 		var got := _drawn(job)
 		(func() -> void:
 			_marking.erase(job.id)
-			_settled(v, job, got)).call_deferred(), false, Vector3.INF, false)
+			_settled(v, job, got)).call_deferred())
 	return false
 
 
@@ -1198,7 +1197,7 @@ func _ask(v: Dictionary) -> void:
 	var job := _job(v)
 	G.job(func() -> void:
 		var got := _drawn(job)
-		(func() -> void: _settled(v, job, got)).call_deferred(), false, Vector3.INF, false)
+		(func() -> void: _settled(v, job, got)).call_deferred())
 
 
 func _survey(v: Dictionary) -> void:
@@ -1216,7 +1215,7 @@ func _survey(v: Dictionary) -> void:
 			(func() -> void:
 				t.busy = false
 				if towns.get(job.id) == t:
-					_settled(v, job, got)).call_deferred(), false, Vector3.INF, false)
+					_settled(v, job, got)).call_deferred())
 		return
 	t.busy = true
 	var used := _used(v)
@@ -1247,7 +1246,7 @@ func _survey(v: Dictionary) -> void:
 			_frame(t)
 			tread(v)
 			G.flora.cleared(t.box)
-			t.dirty = true).call_deferred(), false, Vector3.INF, false)
+			t.dirty = true).call_deferred())
 
 
 ## Что уже занято: [x, z, радиус].

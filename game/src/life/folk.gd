@@ -184,7 +184,7 @@ func _scout(p: Vector3) -> void:
 						at_.append(got_[-1].get("p", Vector3.INF))
 					_lock.lock()
 					_found.append(got_)
-					_lock.unlock(), false, Vector3.INF, false)
+					_lock.unlock())
 
 
 ## Есть ли такая деревня. Матрос бывает родом оттуда, где игрок ещё не был: в записи её нет, но место и имя у неё те же от зерна мира.
@@ -1729,7 +1729,7 @@ func _port_known(v: Dictionary) -> bool:
 			var got := Port.scout(job)
 			(func() -> void:
 				_scouting.erase(v.id)
-				v.port_site = got).call_deferred(), false, Vector3.INF, false)
+				v.port_site = got).call_deferred())
 	return false
 
 
