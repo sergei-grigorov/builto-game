@@ -201,5 +201,16 @@ func _water(v: Vehicle, s: Squad) -> void:
 			wet[0] = maxi(wet[0], (ref.get_ref() as Lighter).wet)
 		return s.stock.casks > 0 or s.stock.poured > 0, 300.0)
 	T.ok(r[0] and wet[0] > 0, "бочонков в шлюпке %d, на палубе за %.0f с" % [wet[0], r[1]])
-	r = await _follow(men, func() -> bool: return s.stock.casks == 0 and s.stock.poured >= wet[0] * Magazine.KEG, 200.0)
+	var said := [0]
+	r = await _follow(men, func() -> bool:
+		said[0] += 1
+		if said[0] % 900 == 0 and s.stock.casks > 0:
+			# Бочонки стоят, а их не несут: кто чем занят, в осях судна.
+			print("      час %.1f, бочонков у борта %d, дела %s, бочки %s, бой %s, приказ %s" % [G.sky.hour(), s.stock.casks, s.stock.jobs.map(func(j: Dictionary) -> String: return "%s/%s" % [j.k, j.get("p", "-")]), Stock.all(v, "waterbutt").map(func(p: Build.Piece) -> String: return "%.0f л" % float(p.data.st.get("water", 0.0))), s.mend.battle(), s.get("go")])
+			for m: Dictionary in s.mates:
+				var q := s.person(m)
+				if q and q.brain is Mate:
+					var w := q.brain as Mate
+					print("        %s %s «%s», дело %s, где %s, держит %s, вне судна %s, шлюпка %s, у якоря %s, у каната %s, починка %s, подпись «%s», пост %s" % [q.pname, m.role, m.get("job", "-"), w.duty.get("k", "-"), (v.global_transform.affine_inverse() * q.global_position).snappedf(0.1), m.has("held"), m.get("out", false), is_instance_valid(w.ferry), w.weighing, w.lined, w.chore.get("k", "-"), w.label(q), w.post.get("at", "-")])
+		return s.stock.casks == 0 and s.stock.poured >= wet[0] * Magazine.KEG, 200.0)
 	T.ok(r[0] and float(b.data.st.water) > 1.0, "разнесли по бочкам: %.0f л" % float(b.data.st.get("water", 0.0)))
