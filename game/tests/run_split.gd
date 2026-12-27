@@ -175,11 +175,6 @@ func _g() -> void:
 	var tables: Array[Dictionary] = [Quarter._arrays, Quarter._mesh, Quarter._leaves, Ruins._kept, Rig._meshes, Stock._meshes, Props._all, Ores._lumps, Traders._line, G._once]
 	var done := [0, 0]
 	var lock := Mutex.new()
-	var made := func(i: int) -> int:  # под тем же замком, под которым пишут потоки
-		lock.lock()
-		var n: int = done[i]
-		lock.unlock()
-		return n
 	var tell := func(i: int) -> void:
 		lock.lock()
 		done[i] += 1
@@ -198,7 +193,7 @@ func _g() -> void:
 		var a: String = keys[frames * 7 % keys.size()]
 		var plan: String = ships[frames * 5 % ships.size()]
 		var tag := "%s:%d" % [tags[frames % tags.size()], 4 + frames % 40]
-		if sent[0] - int(made.call(0)) < 6:
+		if sent[0] - int(done[0]) < 6:
 			sent[0] += 1
 			G.job(func() -> void:
 				var list := Quarter.pieces(a)
@@ -210,7 +205,7 @@ func _g() -> void:
 				Trims.ready(tag)
 				Skiff.warm()
 				Quarter.pieces(a, frames % 12))
-		if sent[1] - int(made.call(1)) < 2:
+		if sent[1] - int(done[1]) < 2:
 			sent[1] += 1
 			G.job(func() -> void:
 				var v := Vehicle.new()
@@ -255,9 +250,9 @@ func _g() -> void:
 	G.player.stick = Vector2.ZERO
 	Lang.pick(kept)
 	chart.queue_free()
-	await T.till(func() -> bool: return int(made.call(0)) == sent[0] and int(made.call(1)) == sent[1], 60.0)
+	await T.till(func() -> bool: return done == sent, 60.0)
 	Baked.live = false
-	T.ok(frames > 30 and int(made.call(0)) == sent[0] and int(made.call(1)) == sent[1] and int(made.call(0)) > 3 and int(made.call(1)) > 1, "общие таблицы: кадров %d, домов %s, судов %s" % [frames, "%d из %d" % [done[0], sent[0]], "%d из %d" % [done[1], sent[1]]])
+	T.ok(frames > 30 and done == sent and int(done[0]) > 3 and int(done[1]) > 1, "общие таблицы: кадров %d, домов %s, судов %s" % [frames, "%d из %d" % [done[0], sent[0]], "%d из %d" % [done[1], sent[1]]])
 
 
 func _o() -> void:
@@ -287,11 +282,6 @@ func _trap(give: Callable) -> void:
 		return
 	var done := [0]
 	var lock := Mutex.new()
-	var made := func() -> int:  # под тем же замком, под которым пишут потоки
-		lock.lock()
-		var n: int = done[0]
-		lock.unlock()
-		return n
 	var pic := Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)
 	var tex := ImageTexture.create_from_image(pic)
 	var root := Node3D.new()
@@ -304,7 +294,7 @@ func _trap(give: Callable) -> void:
 	while Time.get_ticks_msec() - from < 40000:
 		frames += 1
 		for j in 6:
-			if sent - int(made.call()) > 200:
+			if sent - int(done[0]) > 200:
 				break
 			sent += 1
 			# Сетка из главного потока, последняя ссылка на которую живёт только в деле, и ещё одна, рождённая в самом деле.
@@ -329,10 +319,10 @@ func _trap(give: Callable) -> void:
 		if frames % 20 == 0:
 			G.terrain.dig(G.player.global_position + Vector3(sin(frames) * 8.0, -0.4, cos(frames) * 8.0), 1.0, 0.4)
 		await T.get_tree().process_frame
-	await T.till(func() -> bool: return int(made.call()) == sent, 20.0)
+	await T.till(func() -> bool: return done[0] == sent, 20.0)
 	root.queue_free()
 	word.queue_free()
-	T.ok(frames > 30 and int(made.call()) == sent, "ловушка: кадров %d, дел отдано %d, вернулось %d" % [frames, sent, made.call()])
+	T.ok(frames > 30 and done[0] == sent, "ловушка: кадров %d, дел отдано %d, вернулось %d" % [frames, sent, done[0]])
 
 
 func _w(seed_v: int) -> void:
