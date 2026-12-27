@@ -612,9 +612,9 @@ func _embark(v: Dictionary, from: Dictionary, men: Array) -> bool:
 		return false
 	var q := {"v": v, "a": from, "men": men, "way": null, "s": mine[0] if not mine.is_empty() else null, "at": start}
 	_voyage = q
-	var to := Harbor.dock(v, 7.0)
+	var l: float = (mine[0] as Vehicle)._len if not mine.is_empty() else 7.0
 	var need := (mine[0] as Vehicle).draft() + 0.15 if not mine.is_empty() else float(Harbor.DRAFT.get("sloop", 1.0)) + 0.1
-	G.ask(q, "way", func() -> Array: return Harbor.fairway(start, to, need))
+	G.ask(q, "way", func() -> Array: return Harbor.route(start, v, l, need))
 	return true
 
 
@@ -646,17 +646,61 @@ func _sail() -> void:
 		G.say(Lang.t("В брошенное место %s снарядили судно с новосёлами") % v.name, "ok")
 
 
-## Судно с новосёлами дошло: сходят на берег и остаются.
+var _walks: Dictionary = {}  # рейс у причала -> кто из новосёлов уже сходит: [человек, запись]
+
+
+## Судно с новосёлами дошло: сходят на берег и остаются. С рейда их свозит шлюпка, см. Settlers, у причала идут по сходням; далеко от
+## игрока - по счёту. Пока сошли не все, судно не уходит: см. Harbor._sail.
 func _landing() -> void:
 	for t: Dictionary in G.folk.harbor.trips:
-		if t.has("settlers") and t.leg in ["stay", "home"]:
+		if not t.has("settlers") or not t.leg in ["stay", "home"]:
+			continue
+		var v: Dictionary = G.folk.villages.get(t.to, {})
+		var s: Vehicle = t.ship if is_instance_valid(t.ship) else null
+		var boat := G.folk.dockside.tenders.filter(func(n: Variant) -> bool: return is_instance_valid(n) and n is Settlers and not (n as Tender).done and is_same((n as Tender).t, t))
+		if v.is_empty():
+			t.erase("settlers")
+			continue
+		if s == null or t.leg == "home" or s.global_position.distance_to(G.player.global_position) > 130.0:
+			for n: Tender in boat:
+				n.done = true
+			for r: Array in _walks.get(t.id, []):
+				if is_instance_valid(r[0]) and (r[0] as Person).brain:
+					(r[0] as Person).brain.done = true
+			_walks.erase(t.id)
 			var men: Array = t.settlers
 			t.erase("settlers")
-			var v: Dictionary = G.folk.villages.get(t.to, {})
-			if not v.is_empty():
-				if near(v, 260.0):
-					G.say(Lang.t("%s: новосёлы сошли на берег") % v.name, "ok")
-				Exodus.join(v, men, "free")
+			if near(v, 260.0):
+				G.say(Lang.t("%s: новосёлы сошли на берег") % v.name, "ok")
+			Exodus.join(v, men, "free")
+			continue
+		var g := Boarding.gate(v, s)
+		if not g.is_empty() and boat.is_empty():
+			_by_gate(t, s, v, g)
+		elif boat.is_empty() and not _walks.has(t.id) and Freight.working():
+			var o := Settlers.new()
+			o.host = G.folk.dockside
+			o.t = t
+			o.ship = s
+			o.b = v
+			G.folk.add_child(o)
+			o.start()
+			G.folk.dockside.tenders.append(o)
+
+
+## У причала: по одному из трюма на сходни. Сошли все - остались жить.
+func _by_gate(t: Dictionary, s: Vehicle, v: Dictionary, g: Dictionary) -> void:
+	var list: Array = _walks.get_or_add(t.id, [])
+	if list.size() < (t.settlers as Array).size():
+		var b := Settlers.Passenger.new()
+		b.ashore = true
+		var foot := Boarding.beside(g.foot, list.size() % 4)
+		var q := Settlers.person(t.settlers[list.size()], s, foot, b, null)
+		list.append([q, t.settlers[list.size()]])
+	elif not Settlers._climbing(list.map(func(r: Array) -> Variant: return r[0])):
+		_walks.erase(t.id)
+		Settlers.settle(v, t, list)
+		t.erase("settlers")
 
 
 # --- заботы поселения

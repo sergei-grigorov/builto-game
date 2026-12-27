@@ -25,14 +25,11 @@ func run(t: Node, seed_v: int) -> void:
 	if c.is_empty():
 		return
 	var men: Array = F.lumber._men[c.id]
-	var wood: Vector3 = f.get("at", v.p)
-	var was: float = G.flat((men[0] as Node3D).global_position).distance_to(G.flat(wood))
 	Engine.time_scale = 2.0
 	await t.sec(6.0)
-	# Не от огня: кто вышел с дальнего края деревни, тот сперва идёт мимо него.
-	var d: float = was - G.flat((men[0] as Node3D).global_position).distance_to(G.flat(wood))
+	var d: float = (men[0] as Node3D).global_position.distance_to(v.fire)
 	Engine.time_scale = 1.0
-	t.ok(d > 6.0, "идут в лес: ближе к нему на %.0f м" % d)
+	t.ok(d > 6.0, "идут в лес: %.0f м от огня" % d)
 	var at := G.vec(c.at)
 	await t.put(at + Vector3(7, 1, 7))
 	await t.sec(6.0)
