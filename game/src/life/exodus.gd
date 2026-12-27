@@ -14,6 +14,7 @@ static var BANISHED: Array[String] = Lang.list(["Выселки", "Горьки�
 
 var bands: Array = []  # {id, men, kind, at, way, to, step, t, ...}. kind: left - бросили, cast - выгнали, free - отпущены по-хорошему
 var stops: Array = []  # стоянки: {at, yaw, huts, t, live}
+var _loyal: Array[Squad] = []  # из них - верные игроку после бунта
 var boats: Array[Squad] = []  # шлюпки с изгнанными, пока не дошли до берега
 var count := 0  # скольких бросили: слава об этом идёт по деревням
 var _men: Dictionary = {}  # номер ватаги -> люди
@@ -131,7 +132,7 @@ func _by_water(b: Dictionary, at: Vector3) -> void:
 		var way := Harbor.fairway(from, to, 0.5)
 		(func() -> void:
 			if way.size() > 1 and b.step == "talk":
-				b.by = way.map(func(p: Vector3) -> Array: return G.arr(p))).call_deferred())
+				b.by = way.map(func(p: Vector3) -> Array: return G.arr(p))).call_deferred(), true)
 
 
 ## Ватага на плотах: вяжут, плывут, ночуют на воде, а у места сходят и дальше идут пешком.
@@ -417,7 +418,7 @@ func _step(b: Dictionary, dt: float) -> void:
 
 
 func _arrive(b: Dictionary, p: Vector3) -> void:
-	if b.nap != "":
+	if b.get("nap", "") != "":
 		_quench(b)  # не оставлять за собой вечно живую стоянку
 	bands.erase(b)
 	if b.to == "":
@@ -631,6 +632,10 @@ func _landing() -> void:
 
 
 func _settle(men: Array, at: Vector3) -> void:
+	for s in _loyal.duplicate():
+		if is_same(s.mates, men):
+			_landed(s)
+			return
 	for m: Dictionary in men:
 		m.at = G.arr(at)
 	var b := depart(men, at, "cast")
@@ -704,6 +709,73 @@ func _lower(s: Squad, m: Dictionary, at: Vector3) -> void:
 	l._put(l._side(1.0), s.vessel.global_rotation.y)
 	out.boats.append(l)
 	boats.append(out)
+
+
+## Верные старшему после бунта: им дают шлюпку, и до берега они гребут сами. Дальше они в отряде игрока и ждут там, где сошли.
+## Далеко от глаз - уже там. Шлюпки нет - прыгают за борт и плывут.
+func put_ashore(s: Squad, left: Array, at: Vector3) -> void:
+	var home := G.folk.squad
+	var v := s.vessel
+	var far := not is_instance_valid(v) or Boarding.hidden(v.global_position) or v.global_position.distance_to(G.player.global_position) > 105.0
+	var craft := [] if far else s.boat_for(left.size())
+	var wait := left.duplicate()
+	for m: Dictionary in left:
+		s.mates.erase(m)
+		m.job = "stay"
+		m.at = G.arr(at)
+		m.post = m.at
+		home.mates.append(m)
+	for k in craft.size():
+		var who := wait.slice(0, Lighter.room(craft[k]))
+		wait = wait.slice(who.size())
+		if who.is_empty():
+			break
+		var out := Squad.new(true)
+		out.vessel = v
+		out.known = s.known
+		for m: Dictionary in who:
+			out.mates.append(m)
+			var q := _body(m)
+			if q:
+				_hand_over(q, s, out)
+		var l := Lighter.launch(out, out.mates, at, 1 + k, craft[k])
+		l._step = "wait"
+		l._put(l._side(1.0), v.global_rotation.y)
+		out.boats.append(l)
+		boats.append(out)
+		_loyal.append(out)
+	for m: Dictionary in wait:
+		var q := _body(m)
+		if q == null:
+			continue
+		if far:
+			G.folk.people.erase(q)
+			q.queue_free()
+			continue
+		_hand_over(q, s, home)
+		Boarding.dive(q, v, 1.0 if (v.global_transform.affine_inverse() * q.global_position).x >= 0.0 else -1.0)
+
+
+static func _hand_over(q: Person, from: Squad, to: Squad) -> void:
+	from._free(q)
+	q._get_up()
+	q.tied = false
+	var b := q.brain as Mate
+	b.s = to
+	b.shore = true
+	b.ship = null
+	b.post = {}
+
+
+## Шлюпка с верными дошла или ушла из виду: дальше они ждут на берегу.
+func _landed(s: Squad) -> void:
+	_loyal.erase(s)
+	for m: Dictionary in s.mates:
+		var q := _body(m)
+		if q:
+			(q.brain as Mate).s = G.folk.squad
+			m.at = G.arr(q.global_position)
+			m.post = m.at
 
 
 static func _body(m: Dictionary) -> Person:
@@ -963,6 +1035,8 @@ func save() -> Dictionary:
 	# Кто ещё в шлюпке, тот после загрузки уже на берегу.
 	var all := bands.map(func(b: Dictionary) -> Dictionary: return b.duplicate(true))
 	for s in boats:
+		if s in _loyal:
+			continue  # эти уже записаны в отряд
 		all.append({"id": randi() & 0xffffff, "men": s.mates.duplicate(true), "kind": "cast", "at": s.mates[0].at, "way": [], "to": "", "step": "talk", "t": 0.02, "last": G.sky.time, "nap": ""})
 	return {"bands": all, "stops": stops, "count": count, "foes": foes}
 

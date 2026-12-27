@@ -407,6 +407,7 @@ func _region_gap(k: Vector3i) -> float:
 	return p.distance_to(p.clamp(lo, lo + Vector3.ONE * REGION))
 
 
+static var skins := true  # выключают только в замере, чтобы сравнить цену
 const CLOSE := 8.0  # до участка ближе - рисуется первым и своего кадра не ждёт
 const STEPS: Array[float] = [3.6, 7.2, 30.0]  # до скольких метров какая подробность
 const CLAD := 19.0
@@ -425,7 +426,7 @@ func _refine(k: Vector3i, r: Dictionary) -> bool:
 			lod = i
 			break
 	var clad := gap < CLAD * (LAG if r.get("clad", true) and not fresh else 1.0)  # дранка и камни цоколя поштучно - дальше брёвен: плоская крыша заметнее плоского бревна
-	if r.get("solo", false):
+	if r.get("solo", false) and skins:
 		# Дом города встаёт на место своей модели, а она в кирпиче и дранке: голая штукатурка вместо них бросалась бы в глаза.
 		lod = mini(lod, 2)
 		clad = true
@@ -891,6 +892,7 @@ func _redraw(k: Vector3i) -> void:
 func _begin(k: Vector3i) -> Dictionary:
 	var r: Dictionary = _regions[k]
 	r.dirty = false
+	var want: bool = r.get("want", false)
 	r.erase("want")
 	if G.player:
 		_refine(k, r)  # подробность - по тому, где игрок сейчас: обход участков мог отстать, и дом у самых глаз рисовался бы как дальний
@@ -899,7 +901,7 @@ func _begin(k: Vector3i) -> Dictionary:
 		if (parts[id] as Piece).data.has("paint") or (parts[id] as Piece).data.has("back"):
 			painted = true
 			break
-	return {"k": k, "ids": (r.ids as Array).duplicate(), "i": 0, "groups": {}, "hewn": {}, "forms": {}, "rooms": [], "cover": PackedFloat32Array(), "nodes": [], "painted": painted, "lod": r.lod, "clad": r.get("clad", true)}
+	return {"k": k, "ids": (r.ids as Array).duplicate(), "i": 0, "groups": {}, "hewn": {}, "forms": {}, "rooms": [], "cover": PackedFloat32Array(), "nodes": [], "painted": painted, "lod": r.lod, "clad": r.get("clad", true), "want": want}
 
 
 ## Собрать детали в кучи по моделям, пока не вышло время. Правда - собраны все.
@@ -1194,7 +1196,7 @@ func _fit_rooms(k: Vector3i, list: Array) -> void:
 				n.visible = r.get("seen", false)
 				add_child(n)
 				r.room = n
-			n.mesh = m).call_deferred())
+			n.mesh = m).call_deferred(), false, (Vector3(k) + Vector3.ONE * 0.5) * REGION)
 
 
 ## Тени участка - одна сетка на все детали: силуэту ни цвет, ни узор не нужны, а вызовов на снимок уходило по одному на каждый вид
@@ -1221,7 +1223,7 @@ func _mould_shade(k: Vector3i, cast: Dictionary) -> void:
 				add_child(n)
 				r.cast = n
 			n.mesh = mesh
-			_shade_near(k, r)).call_deferred())
+			_shade_near(k, r)).call_deferred(), false, (Vector3(k) + Vector3.ONE * 0.5) * REGION)
 
 
 ## Заслон участка, см. Cover. Детали сменились - прежний убираем сразу: за разобранной стеной не должно зиять пустое место.
@@ -1241,7 +1243,7 @@ func _mould_cover(k: Vector3i, f: PackedFloat32Array) -> void:
 				return
 			_uncover(r)
 			r.cover = Cover.hang(self, Cover.form(a))
-			(r.cover as Node3D).visible = r.get("seen", false)).call_deferred())
+			(r.cover as Node3D).visible = r.get("seen", false)).call_deferred(), false, (Vector3(k) + Vector3.ONE * 0.5) * REGION)
 
 
 static func _uncover(r: Dictionary) -> void:
@@ -1448,7 +1450,7 @@ static func _hewn(n: MeshInstance3D, p: Piece, key: int) -> void:
 	var src := _wood(p)
 	if n.mesh == null:
 		n.mesh = Notch.carve(src[0], src[1], src[2], src[3], [], [0.0, 0.0])  # без среза, но со своей краской: резать почти нечего, это быстро
-	G.job(func() -> void:
+	G.rush(func() -> void:
 		var m: ArrayMesh = Notch.carve.callv(src)
 		(func() -> void:
 			if is_instance_valid(n) and n.get_meta("cut", 0) == key:
@@ -2110,7 +2112,7 @@ func _process(dt: float) -> void:
 		_slow.least = 700 if int(_slow.ms) < 5000 else 3000  # под боком ещё пусто: тут не до экономии
 		if want and best < 2.0 * REGION:
 			_slow.ms = 5000
-			_slow.least = 2000  # здесь дом ещё стоит моделью
+			_slow.least = 3000  # здесь дом ещё стоит моделью
 	if not _slow.is_empty():
 		began = Time.get_ticks_usec()
 		if not (_regions.has(_slow.k) and _regions[_slow.k].live):
@@ -2139,7 +2141,7 @@ func _process(dt: float) -> void:
 	if done != null:
 		began = Time.get_ticks_usec()
 		var j: Dictionary = _held[done]
-		var near := best <= CLOSE
+		var near: bool = best <= CLOSE or j.want and _region_gap(done) < CLOSE * 2.0  # здесь дом ещё стоит моделью
 		if _prepare(j, began + (G.spare(4000, 3000) if near else G.spare(2000, 1000))) and (near or G.room(&"участок", began)):
 			_held.erase(done)
 			j.now = false

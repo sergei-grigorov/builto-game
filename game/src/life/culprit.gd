@@ -1491,7 +1491,7 @@ func lead(b: Mate, q: Person) -> Array:
 	if v.length() > 2.0:
 		q.state = "walk"
 		return [v.normalized(), 2.6 if v.length() > 6.0 else 1.7]
-	q._yaw = lerp_angle(q._yaw, atan2(-v.x, -v.z), 0.15)
+	q._yaw = lerp_angle(q._yaw, atan2(-v.x, -v.z), q.lag(0.15))
 	q.state = "idle"
 	return [Vector3.ZERO, 0.0]
 

@@ -2,6 +2,7 @@ class_name Recipes
 ## Что из чего делается. at: где (пусто - в руках), t: секунды, tool: какой инструмент нужен под рукой.
 
 static var list: Array[Dictionary] = []
+static var _of: Dictionary = {}  # вещь -> её рецепты
 
 
 ## Простое делают и в руках. С верстаком рядом - втрое быстрее.
@@ -13,6 +14,14 @@ static func _r(out: String, n: int, need: Dictionary, at: String = "", t: float 
 	var d := {"out": out, "n": n, "need": need, "at": at, "t": t}
 	d.merge(x, true)
 	list.append(d)
+
+
+## Рецепты этой вещи, в том же порядке, что в списке.
+static func of(id: String) -> Array:
+	if _of.is_empty():
+		for r in list:
+			(_of.get_or_add(r.out, []) as Array).append(r)
+	return _of.get(id, [])
 
 
 static func setup() -> void:

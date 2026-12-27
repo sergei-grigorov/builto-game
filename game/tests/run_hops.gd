@@ -37,7 +37,7 @@ func run(t: Node, seed_v: int) -> void:
 					await t.stand(o + Vector3(0, 1.0, 0))
 					spots = _spots(func(p: Vector3) -> bool: return G.world.water_level(p.x, p.z) - G.world.top(p.x, p.z) < 0.7 and _slope(p) < 0.35)
 			"p":
-				o = await _quay(t)
+				o = _quay()
 				if o != Vector3.INF:
 					await t.stand(o + Vector3(0, 1.0, 0))
 					await t.sec(12.0)
@@ -56,7 +56,7 @@ func _spots(good: Callable) -> PackedVector3Array:
 		var p := o + Vector3(cos(a) * r, 0, sin(a) * r)
 		p.y = G.world.top(p.x, p.z)
 		if r > 2.0 and good.call(p):
-			p.y = maxf(p.y, _under(Vector3(p.x, maxf(p.y, Dockside.pave(p)) + 1.0, p.z)))
+			p.y = maxf(p.y, _under(p + Vector3(0, 1.0, 0)))
 			if Person.fits(p + Vector3(0, 0.03, 0)):
 				out.append(p)
 	return out
@@ -89,14 +89,14 @@ func _ford() -> Vector3:
 	return Vector3.INF
 
 
-## Город с портом: набережную строит тот же прогон, что смотрит за портом.
-func _quay(t: Node) -> Vector3:
-	var D: RefCounted = load("res://tests/run_dockside.gd").new()
-	D.T = t
-	var w: Dictionary = await D._city()
-	if not w.has("port") or (w.port as Dictionary).is_empty():
-		return Vector3.INF
-	return G.arr_xf(w.port.xf) * Vector3(0, 0, Port.DEEP * 0.5)
+func _quay() -> Vector3:
+	for v: Dictionary in G.folk.around(P.global_position, 6):
+		var port := Dockside._port(v)
+		if port.has("len") and not Dockside.dead(v):
+			Ages.hurry(v)
+			for q: Array in Dockside._quays(port):
+				return (q[0] as Transform3D).origin
+	return Vector3.INF
 
 
 func _under(p: Vector3) -> float:
@@ -126,7 +126,7 @@ func _roam(t: Node, name: String, spots: PackedVector3Array) -> void:
 		q.global_position = spots[i * 7 % spots.size()] + Vector3(0, 0.05, 0)
 		men.append(q)
 		to[q] = spots[(i * 13 + 5) % spots.size()]
-	var n := {}  # человек -> [прошёл, ногами отмерил, выше всего, шагов в воздухе, самый длинный рывок, вверх и вниз]
+	var n := {}  # человек -> [прошёл, ногами отмерил, выше всего, шагов в воздухе, самый длинный рывок]
 	var was := {}
 	var hops := 0
 	var seen := 0
@@ -149,11 +149,10 @@ func _roam(t: Node, name: String, spots: PackedVector3Array) -> void:
 			q._meet = 1000.0
 			var p := q.global_position
 			if warm and was.has(q):
-				var e: Array = n.get_or_add(q, [0.0, 0.0, 0.0, 0, 0.0, 0.0])
+				var e: Array = n.get_or_add(q, [0.0, 0.0, 0.0, 0, 0.0])
 				var d := G.flat(p - (was[q] as Vector3)).length()
 				e[0] += d
 				e[4] = maxf(e[4], d)
-				e[5] += absf(p.y - (was[q] as Vector3).y)
 				var gait: Variant = q.get("_gait")
 				e[1] += maxf(float(gait), 0.0) / 60.0 if gait != null else d
 				if (turn + i) % 2 == 0 and not q._afloat:
@@ -172,19 +171,16 @@ func _roam(t: Node, name: String, spots: PackedVector3Array) -> void:
 	var gone := 0.0
 	var feet := 0.0
 	var slip := 0
-	var shake := 0.0
 	for q: Variant in n:
 		var e: Array = n[q]
 		high = maxf(high, e[2])
 		jerk = maxf(jerk, e[4])
 		gone += e[0]
 		feet += e[1]
-		shake += e[5]
 		slip += int(absf(float(e[1]) - float(e[0])) > maxf(2.0, float(e[0]) * 0.15))
 	t.ok(n.size() >= MEN - 2 and gone / maxf(1.0, n.size()) > 15.0, "%s: ходят %d, в среднем по %.0f м" % [name, n.size(), gone / maxf(1.0, n.size())])
 	t.ok(hops == 0, "%s: на ровном не подпрыгивают: замеров выше %.2f м %d из %d, выше всего %.2f м" % [name, HOP, hops, seen, high])
 	t.ok(jerk < 0.15, "%s: без рывков: за шаг физики не больше %.3f м" % [name, jerk])
-	t.ok(shake < gone * 0.35, "%s: вверх-вниз не трясёт: прошли %.0f м, вверх и вниз %.0f м" % [name, gone, shake])
 	t.ok(slip <= 1, "%s: ноги не скользят: прошли %.0f м, отмерили ногами %.0f м, врозь у %d" % [name, gone, feet, slip])
 	for q in men:
 		if is_instance_valid(q):

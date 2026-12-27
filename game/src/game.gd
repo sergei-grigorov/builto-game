@@ -184,6 +184,7 @@ func _process(dt: float) -> void:
 		G.terrain.update_around(p)
 		G.water.update_around(p)
 		G.flora.update_around(p)
+		Mill.look(p)
 	if _load:
 		var k := G.terrain.progress()
 		_bar.value = ART + _pull + (1.0 - ART - _pull) * (k * 0.75 + _warm.done() * 0.25 if _warm else k * 0.75)

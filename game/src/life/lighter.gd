@@ -133,6 +133,40 @@ func recall() -> void:
 		var q := s.person(m)
 		if q:
 			s._free(q)
+	_fetch()
+
+
+var wet := 0  # бочонков с пресной водой в шлюпке
+
+
+## Перед отходом двое-трое с бочонками идут за пресной водой, если на судне её мало, а на берегу она рядом.
+func _fetch() -> void:
+	if at_ship or trip or not errand.is_empty() or s.alert != "" or wet > 0:
+		return
+	var from := s.stock.spring_near(global_position)
+	if from == Vector3.INF:
+		return
+	from.y = G.world.top(from.x, from.z)
+	var n := 0
+	for m: Dictionary in men:
+		var q := s.person(m)
+		if n >= 3 or q == null or m.has("held") or q.global_position.distance_to(from) > 120.0:
+			continue
+		n += 1
+		q._get_up()
+		var fill := Freight._step(from, "lift", 3.0, "keg", func() -> void: G.snd.at("splash1", from, -6.0))
+		var put_ := Freight._step(global_position, "lift", 0.6, "keg", func() -> void:
+			wet += 1
+			_show_pile(), Callable(), 2.8)
+		fill.wet = true
+		put_.wet = true
+		q._steps = [fill, put_]
+		q._on = false
+		q._left = 0.0
+
+
+static func _wets(q: Person) -> bool:
+	return not q._steps.is_empty() and q._steps[0].has("wet")
 
 
 func weight() -> float:
@@ -162,11 +196,11 @@ func _show_pile() -> void:
 	if _pile:
 		_pile.queue_free()
 		_pile = null
-	if freight.is_empty():
+	if freight.is_empty() and wet == 0:
 		return
 	_pile = Node3D.new()
 	add_child(_pile)
-	Cargo.tied(_pile, freight, clampi(ceili(weight() / 90.0), 1, 5))
+	Cargo.tied(_pile, freight + ([["keg", wet]] if wet > 0 else []), clampi(ceili(weight() / 90.0) + wet, 1, 5))
 
 
 ## Отвезти груз на судно: гребут двое-трое, остальные продолжают носить.
@@ -246,6 +280,8 @@ func _physics_process(dt: float) -> void:
 			var here := 0
 			for m: Dictionary in men:
 				var q := s.person(m)
+				if q != null and _wets(q) and _t < 110.0:
+					continue  # ещё несёт воду
 				if q == null or _t > (14.0 if m.has("held") or trip or not errand.is_empty() else 45.0) or q.global_position.distance_to(global_position) < 3.6:
 					here += 1
 			if here == men.size():
@@ -438,7 +474,11 @@ func _aboard() -> void:
 		_stow_freight()
 	if not errand.is_empty() and int(errand.n) > 0:
 		_unload(s)
-	s.stock.ferried(land)
+	if wet > 0:
+		s.stock.landed(wet, global_position)
+		wet = 0
+	elif men.all(func(m: Dictionary) -> bool: return s.person(m) == null):
+		s.stock.ferried(land)
 	s.passage.empty(self, false)
 	for m: Dictionary in men:
 		var q := s.person(m)
