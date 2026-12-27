@@ -667,6 +667,7 @@ static func trouble(v: Dictionary) -> void:
 	if holds(v) or v.get("wild", false) or int(v.pop) < 1:
 		return
 	v.starve = maxf(0.0, float(v.get("starve", 0.0)) + (day if Larder.hungry(v) else -day * 0.5))
+	v.poor = float(v.get("poor", 0.0)) + day if Larder.lean(v) else 0.0
 	if v.has("traffic"):
 		v.traffic = maxf(0.0, float(v.traffic) - day * 0.5)
 	if v.has("razed") and float(v.razed) != float(v.get("razed_was", -1.0)):
@@ -685,8 +686,9 @@ static func trouble(v: Dictionary) -> void:
 				wane(v, "war")
 				return
 	plough(v)
-	if float(v.starve) > 3.0:
+	if float(v.starve) > 3.0 or float(v.poor) > 7.0:
 		v.starve = 0.0
+		v.poor = -20.0
 		if G.rng.randf() < 0.5:
 			wane(v, "hunger")
 
