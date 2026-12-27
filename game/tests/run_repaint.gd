@@ -20,7 +20,7 @@ func run(t: Node, seed_v: int) -> void:
 	s = G.folk.crew
 	R.crew = s
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "bmhg"
+	var only: String = a[3] if a.size() > 3 else "bmhgn"
 	for c: String in only:
 		G.sky.time = floorf(G.sky.time) + 1.36
 		s.recoat = Repaint.new(s)
@@ -150,10 +150,47 @@ func _g(t: Node) -> void:
 	print("    ", said)
 	t.ok(s.recoat.gather and s.ashore, "сходят на берег за краской")
 	await _wait(t, 900.0, func() -> bool: return not s.recoat.gather)
-	print("    цель ", s.goal, " запас ", s.store, " несут ", s.recoat.pack)
+	print("    цель ", s.goal, " запас ", s.store, " несут ", s.recoat.pack, ", до склада %.0f м" % s.depot.distance_to(v.global_position))
+	var got := int(s.recoat.pack.get("paint_e6b84a", 0)) + s.count("paint_e6b84a")
+	t.ok(got <= 2 + s.mates.size() * 2, "сварили сколько нужно, а не без конца: %d" % got)
 	t.ok(not s.recoat.gather and (int(s.recoat.pack.get("paint_e6b84a", 0)) > 0 or s.mend.have("paint_e6b84a") > 0), "краску сварили: %s" % str(s.recoat.pack))
 	await _wait(t, 500.0)
 	t.ok(_tally(v, "deck").keys() == ["e6b84a"], "вернулись и покрасили: %s" % str(_tally(v, "deck")))
+
+
+## Судно отнесло от склада, а травы на краску хватит на одну меру из двух: красят тем, что есть, и говорят, чего не хватило.
+func _n(t: Node) -> void:
+	print("  --- сырья не хватит")
+	var sea: Vector3 = Y._sea()
+	var shore := Exodus.shore_near(sea, 400.0)
+	var at := sea
+	if shore != Vector3.INF:
+		var d := ((sea - shore) * Vector3(1, 0, 1)).normalized()
+		for k in range(8, 60, 2):
+			if Seaway.depth(shore + d * k) > 2.0:
+				at = shore + d * k
+				break
+	var v: Vehicle = await R._ship(t, "cutter", at, 7)
+	s.add("boat", 2)
+	print("    ", s.recoat.order({"deck": "e6b84a"}, true))
+	t.ok(s.recoat.gather and s.ashore, "сходят на берег за краской")
+	var n := 0
+	var c := Flora.cell(s.depot)
+	for x in range(-28, 29):
+		for z in range(-28, 29):
+			for it: Dictionary in G.flora.items_of(c + Vector2i(x, z)):
+				if (FloraDefs.LIST[it.k].get("give", {}) as Dictionary).has("fiber") and not G.flora.gone.has(it.id):
+					G.flora.gone[it.id] = 0
+					n += 1
+	s.store.erase("paint_e6b84a")
+	s.store["fiber"] = 4
+	print("    травы вокруг не осталось: ", n)
+	await _wait(t, 1200.0)
+	var done := _tally(v, "deck")
+	print("    цель ", s.goal, " запас ", s.store, " несут ", s.recoat.pack, " покрашено ", done, " осталось ", s.recoat.left)
+	t.ok(not s.recoat.on and not s.recoat.gather and s.goal.is_empty(), "не стоят молча: приказ кончен")
+	t.ok(not s.ashore, "вернулись на судно")
+	t.ok(int(done.get("e6b84a", 0)) >= 30, "покрасили тем, что было: %s" % str(done))
 
 
 func _h(t: Node) -> void:
