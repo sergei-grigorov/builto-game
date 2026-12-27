@@ -1203,7 +1203,7 @@ func _pass_by(t: Dictionary, s: Vehicle) -> void:
 	if not t.get("lift", false) or G.sky.time < float(t.get("call", 0.0)):
 		return
 	t.call = G.sky.time + 0.008
-	for q in G.folk.around(s.global_position, 1):
+	for q in G.folk.around(s.global_position, 1, true):
 		if q.id != t.get("called", t.from) and G.flat(q.p).distance_to(G.flat(s.global_position)) < 130.0:
 			t.called = q.id
 			G.say(Lang.t("Проходим деревню %s: если тебе сюда, сходи здесь") % q.name)
