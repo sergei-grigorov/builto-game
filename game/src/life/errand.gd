@@ -75,7 +75,7 @@ static func gain(c: Squad, n: int) -> void:
 ## С кем можно торговать: ближние известные деревни, куда дойдут.
 static func towns(from: Vector3) -> Array:
 	var out := []
-	for v: Dictionary in G.folk.around(from, 5, true):
+	for v: Dictionary in G.folk.around(from, 5):
 		if v.get("born", false) and int(v.get("pop", 0)) > 0 and not v.has("empty") and (v.get("seen", false) or G.flat(v.fire).distance_to(G.flat(from)) < 220.0) and G.flat(v.fire).distance_to(G.flat(from)) < FAR:
 			out.append(v)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return G.flat(a.fire).distance_to(G.flat(from)) < G.flat(b.fire).distance_to(G.flat(from)))
@@ -95,7 +95,7 @@ func have() -> Dictionary:
 func spare(days := DAYS) -> Dictionary:
 	var out := have()
 	var busy := not s.site.is_empty() or not s.goal.is_empty() or s.yard.at != Vector3.INF or not s.cabins.houses.is_empty() or not s.scaf.is_empty()
-	var keep := ceili((s.heads() + 1) * days / Squad.MEAL)
+	var keep := ceili((s.mates.size() + 1) * days / Squad.MEAL)
 	# Еду оставляют разную: по очереди с каждой кучки, начиная с той, что меньше.
 	var food: Array = out.keys().filter(func(id: String) -> bool: return Items.get_def(id).has("food"))
 	food.sort_custom(func(a: String, b: String) -> bool: return out[a] < out[b])

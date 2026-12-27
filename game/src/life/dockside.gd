@@ -12,12 +12,12 @@ const BYE := 520.0  # дальше не рисуем и силуэта
 const WORK := 125.0  # грузчики и шлюпки работают, пока игрок не дальше
 const STAY := 0.9  # суток у причала
 const HOUR := 0.0417
-const LONGEST := 33.0  # длиннее к стенке не встают: индиаманы, фрегаты и линейные грузятся на рейде
 const SPOIL := 12  # столько снимают с развалин за один заход
-## Сколько воды нужно судну и где начало координат стоящего на воде судна над водой: замерено прогоном. Только для чертежей прежних
-## версий, у видов каталога это считает Traders.
+## Сколько воды нужно судну и где начало координат стоящего на воде судна над водой: замерено прогоном.
 const DEEP: Dictionary = {"sloop": 1.2, "cutter": 1.5, "ketch": 1.6, "brig": 2.0, "fluyt": 2.4, "galleon": 3.0, "indiaman": 3.6}
-const LINE: Dictionary = {"sloop": -0.48, "cutter": -0.62, "ketch": -0.80, "brig": -1.34, "fluyt": -1.45, "galleon": -2.04, "indiaman": -2.30}
+const LINE: Dictionary = {"sloop": -0.55, "cutter": -0.78, "ketch": -0.80, "brig": -1.34, "fluyt": -1.45, "galleon": -2.04, "indiaman": -1.86}
+const SMALL: Array[String] = ["sloop", "cutter", "ketch"]
+const KNOW: Dictionary = {"ketch": "hull2", "brig": "hull3", "fluyt": "hull3", "galleon": "hull4", "indiaman": "hull4"}
 static var KIND: Dictionary = Lang.deep({"sloop": "шлюп", "cutter": "тендер", "ketch": "кеч", "brig": "бриг", "fluyt": "флейт", "galleon": "галеон", "indiaman": "ост-индский корабль"})
 
 var tenders: Array[Tender] = []
@@ -32,7 +32,7 @@ var far: Array = []  # суда за краем видимости: те же р
 var _count_t := 0.0
 var _exits := {}  # порт -> [самая большая осадка, с которой из него можно выйти, куда]; -1 - ещё считаем
 var craft := {}  # поселение -> Craft: лодки жителей у берега
-var _hire := []  # [кто звал, дело]: люди выходят по одному за кадр
+var _hire: Array[Callable] = []  # люди выходят по одному за кадр
 var _hired := 0
 
 
@@ -92,8 +92,7 @@ static func _pier_of(p: Dictionary, o: Vector3) -> int:
 		var root := G.vec(list[i].root)
 		var tip := G.vec(list[i].tip)
 		var k := (o - root).dot(tip - root) / maxf(root.distance_squared_to(tip), 0.01)
-		var half := maxf(float(list[i].wide) * 0.5, _head(p, i) if k * root.distance_to(tip) > root.distance_to(tip) - 2.4 else 0.0)
-		if k > 0.05 and k < 1.3 and G.flat(root.lerp(tip, k)).distance_to(G.flat(o)) < half + 0.8:
+		if k > 0.05 and k < 1.3 and G.flat(root.lerp(tip, k)).distance_to(G.flat(o)) < float(list[i].wide) * 0.5 + 0.8:
 			return i
 	return -1
 
@@ -147,85 +146,6 @@ static func _floats(at: Vector3, yaw: float, l: float, need: float) -> bool:
 	return true
 
 
-## Высота воды у этой точки. На самой кромке клетка бывает сухой: тогда по ближней воде, а нет и её - по земле. Годится для потока.
-static func mirror(p: Vector3) -> float:
-	var l := G.world.water_level(p.x, p.z)
-	if l > -900.0:
-		return l
-	for r: float in [1.0, 2.5, 5.0]:
-		for i in 8:
-			l = G.world.water_level(p.x + cos(i * TAU / 8.0) * r, p.z + sin(i * TAU / 8.0) * r)
-			if l > -900.0:
-				return l
-	return G.world.top(p.x, p.z)
-
-
-## Прямоугольник на воде: [середина, вперёд, вправо, полудлина, полуширина].
-static func _box(at: Vector3, yaw: float, l: float, wide: float) -> Array:
-	return [G.flat(at), Vector2(-sin(yaw), -cos(yaw)), Vector2(cos(yaw), -sin(yaw)), l * 0.5, wide * 0.5]
-
-
-static func _cross(a: Array, b: Array) -> bool:
-	var d: Vector2 = (b[0] as Vector2) - (a[0] as Vector2)
-	for n: Vector2 in [a[1], a[2], b[1], b[2]]:
-		var r := absf(n.dot(a[1])) * float(a[3]) + absf(n.dot(a[2])) * float(a[4]) + absf(n.dot(b[1])) * float(b[3]) + absf(n.dot(b[2])) * float(b[4])
-		if absf(d.dot(n)) > r:
-			return false
-	return true
-
-
-## Площадка на конце пирса: полширины. У рыбацких мостков её нет.
-static func _head(p: Dictionary, i: int) -> float:
-	var q: Dictionary = _piers(p)[i]
-	return 0.0 if float(q.wide) < 2.5 else 6.0 if i == 0 else 5.0
-
-
-## В какую сторону от пирса смотрит стрела его крана. Нет крана - ноль.
-static func _jib(p: Dictionary, i: int) -> Vector3:
-	var root := G.vec(_piers(p)[i].root)
-	if i == 0:
-		return ((G.vec(p.crane) - G.vec(p.tip)) * Vector3(1, 0, 1)).normalized() if p.has("crane") else Vector3.ZERO
-	for w: Array in p.get("wings", []):
-		var f := G.arr_xf(w[0])
-		var at := f.affine_inverse() * root
-		if absf(at.z) < 1.0 and absf(at.x) < float(w[1]) * 0.5:
-			return f.basis.x.normalized() * -signf(at.x)
-	return Vector3.ZERO
-
-
-## Что уже занято у этого порта: чужие суда, места тех, кто сюда идёт, пирсы и склады на сваях.
-func _full(b: Dictionary, near: Vector3, but := {}) -> Array:
-	var out := []
-	for n: Node in G.game.vehicles.get_children():
-		var s := n as Vehicle
-		if s and not s.lost and not s.sunk and s._len > 4.0 and not is_same(s, but.get("ship")) and s.global_position.distance_to(near) < 420.0:
-			out.append(_box(s.global_position, s.global_rotation.y, s._len + 2.0, s._wide + 1.0))
-	for t: Dictionary in ships_at(b.id) + far_at(b.id):
-		if not is_same(t, but) and t.spot.has("at") and Traders.has(str(t.plan)):
-			out.append(_box(G.vec(t.spot.at), float(t.spot.yaw), float(Traders.of(t.plan).l) + 2.0, float(Traders.of(t.plan).wide) + 1.0))
-	var p := _port(b)
-	if p.is_empty():
-		return out
-	var piers := _piers(p)
-	for i in piers.size():
-		var a := G.vec(piers[i].root)
-		var c := G.vec(piers[i].tip)
-		var d := ((c - a) * Vector3(1, 0, 1)).normalized()
-		var yaw := atan2(-d.x, -d.z)
-		out.append(_box((a + c) * 0.5, yaw, G.flat(a).distance_to(G.flat(c)), float(piers[i].wide) + 0.6))
-		if _head(p, i) > 0.0:
-			out.append(_box(c + d * 0.5, yaw, 5.4, _head(p, i) * 2.0 + 0.6))
-	for q: Variant in p.get("stores", [p.store] if p.has("store") else []):
-		var at := G.vec(q)
-		var x := G.arr_xf(p.xf).basis
-		for o: Array in _quays(p):
-			var k := (o[0] as Transform3D).affine_inverse() * at
-			if absf(k.z) < 2.0 and absf(k.x) < float(o[1]) * 0.5:
-				x = (o[0] as Transform3D).basis
-		out.append(_box(at - x.z.normalized() * 4.2, x.get_euler().y, 7.4, 8.4))
-	return out
-
-
 ## Место для судна: у причала, а кому там мелко - на рейде. Пусто - порт не подходит. gate - где оно начинает швартовку.
 func place(b: Dictionary, l: float, wide: float, need: float, only := "") -> Dictionary:
 	var used := {}
@@ -234,32 +154,30 @@ func place(b: Dictionary, l: float, wide: float, need: float, only := "") -> Dic
 	var p := _port(b)
 	if not p.is_empty():
 		var x := G.arr_xf(p.xf)
-		var full := _full(b, x.origin)
-		var fits := func(at: Vector3, yaw: float) -> bool:
-			var me := _box(at, yaw, l, wide)
-			return not full.any(func(q: Array) -> bool: return _cross(me, q))
-		# Бушприт торчит за нос на четверть длины: над настилом ему не место, иначе судно с причала не сдвинуть.
-		var clean := func(at: Vector3, yaw: float) -> bool:
-			var tip := _box(at + Vector3(-sin(yaw), 0, -cos(yaw)) * l * 0.65, yaw, l * 0.3, 0.8)
-			return l <= 6.5 or not full.any(func(q: Array) -> bool: return _cross(tip, q))
-		if only != "r" and l < LONGEST:
-			var got := _at_pier(p, l, wide, need, used, fits, clean)
-			if not got.is_empty():
-				return got
+		for i in (p.berths as Array).size() if only != "r" else 0:
+			var q: Dictionary = p.berths[i]
+			if used.has("b%d" % i) or float(q.deep) < need or float(q.l) < l:
+				continue
+			# Причал размечен под узкое судно: широкое встаёт дальше от настила.
+			var at := G.vec(q.at)
+			var g := bank(b, at)
+			var off := (at - g) * Vector3(1, 0, 1)
+			var half := float(_piers(p)[int(q.get("pier", 0))].wide) * 0.5 if int(q.get("pier", 0)) >= 0 else 0.8
+			at = Vector3(g.x, at.y, g.z) + off.normalized() * maxf(off.length(), half + wide * 0.5 + 0.7)
+			if _taken(at, l):
+				continue
+			var sea := Vector3(-sin(float(q.yaw)), 0, -cos(float(q.yaw)))
+			if sea.dot(-x.basis.z) < 0.35:
+				sea = -x.basis.z
+			return {"slot": "b%d" % i, "at": G.arr(at), "yaw": float(q.yaw), "road": false, "gate": G.arr(_gate(at, sea, l, need))}
 		if only == "b":
 			return {}
 		if (p.roads as Array).size() < 3 and not p.has("wider"):
-			_wider(p, x, [5.2, 4.0, 3.2], 3, 44.0)
-			p.wider = true
-		if need > 3.9 and not p.has("outer"):
-			# Большим судам нужна глубина, а место на рейде размечали под малые.
-			p.outer = true
-			if not (p.roads as Array).any(func(q: Array) -> bool: return _deep(G.vec(q)) > 6.2):
-				_wider(p, x, [8.0, 6.4], (p.roads as Array).size() + 2, 62.0)
+			_wider(p, x)
 		for i in (p.roads as Array).size():
 			var at := G.vec(p.roads[i])
 			var yaw := atan2(-x.basis.x.x, -x.basis.x.z) + 0.35 * sin(i * 2.1)
-			if used.has("r%d" % i) or not _floats(at, yaw, l, need + 0.3) or not fits.call(at, yaw):
+			if used.has("r%d" % i) or not _floats(at, yaw, l, need + 0.3) or _taken(at, l):
 				continue
 			return {"slot": "r%d" % i, "at": G.arr(at), "yaw": yaw, "road": true, "gate": G.arr(at)}
 		return {}
@@ -270,7 +188,7 @@ func place(b: Dictionary, l: float, wide: float, need: float, only := "") -> Dic
 	var d := Vector3(cos(a), 0, sin(a))
 	var yaw := atan2(sin(a), -cos(a))
 	var at := Harbor.dock(b, l)
-	if only != "r" and l < Traders.BIG and _floats(at, yaw, l, need) and not _taken(at, l):
+	if only != "r" and _floats(at, yaw, l, need) and not _taken(at, l):
 		return {"slot": "b0", "at": G.arr(at), "yaw": yaw, "road": false, "gate": G.arr(_gate(at, d, l, need))}
 	for r in 13 if only != "b" else 0:
 		var o := at + d * (14.0 + r * 15.0)
@@ -279,64 +197,17 @@ func place(b: Dictionary, l: float, wide: float, need: float, only := "") -> Dic
 	return {}
 
 
-## У пирса: сбоку, поперёк конца или у площадки на конце, где глубже всего и куда достаёт кран. Длинное судно отходит от стенки,
-## пока под ним не станет воды от носа до кормы.
-func _at_pier(p: Dictionary, l: float, wide: float, need: float, used: Dictionary, fits: Callable, clean: Callable) -> Dictionary:
-	var x := G.arr_xf(p.xf)
-	var piers := _piers(p)
-	for i in (p.berths as Array).size():
-		var q: Dictionary = p.berths[i]
-		if used.has("b%d" % i) or float(q.deep) < need or float(q.l) < l:
-			continue
-		# Причал размечен под узкое судно: широкое встаёт дальше от настила.
-		var at := G.vec(q.at)
-		var g := bank({"port": p}, at)
-		var off := (at - g) * Vector3(1, 0, 1)
-		var half := float(piers[int(q.get("pier", 0))].wide) * 0.5 if int(q.get("pier", 0)) >= 0 else 0.8
-		at = Vector3(g.x, at.y, g.z) + off.normalized() * maxf(off.length(), half + wide * 0.5 + 0.7)
-		var sea := Vector3(-sin(float(q.yaw)), 0, -cos(float(q.yaw)))
-		if sea.dot(-x.basis.z) < 0.35:
-			sea = -x.basis.z
-		for k in 4 if l > 6.5 else 1:
-			var o := at + sea * 1.8 * k
-			if (l <= 6.5 or _floats(o, float(q.yaw), l, need)) and fits.call(o, float(q.yaw)):
-				for yaw: float in [float(q.yaw), wrapf(float(q.yaw) + PI, -PI, PI)]:
-					if clean.call(o, yaw):
-						return {"slot": "b%d" % i, "at": G.arr(o), "yaw": yaw, "road": false, "gate": G.arr(_gate(o, sea, l, need))}
-	for i in piers.size():
-		var half := _head(p, i)
-		if half == 0.0 or l < 12.0:
-			continue
-		var tip := G.vec(piers[i].tip)
-		var d := ((tip - G.vec(piers[i].root)) * Vector3(1, 0, 1)).normalized()
-		var side := d.cross(Vector3.UP)
-		var yaw := atan2(-d.x, -d.z)
-		for e: float in [1.0, -1.0]:
-			var slot := "bh%d%s" % [i, "a" if e > 0.0 else "b"]
-			if used.has(slot):
-				continue
-			var under := _jib(p, i).dot(side) * e > 0.3
-			for k in 5:
-				# Стрела крана нависает над палубой: ей место между мачтами, иначе судно ими за неё и зацепится.
-				if under and (k > 1 or l > 26.0):
-					break
-				var o := tip + d * (0.5 + l * 0.07 * k) + side * e * (half + wide * 0.5 + 0.7)
-				o.y = float(p.y) + 0.1
-				if _floats(o, yaw, l, need) and fits.call(o, yaw) and clean.call(o, yaw):
-					return {"slot": slot, "at": G.arr(o), "yaw": yaw, "road": false, "gate": G.arr(_gate(o, d, l, need))}
-	return {}
-
-
 ## Рейд дальше обычного: у пологих берегов глубина начинается метрах в двухстах.
-static func _wider(p: Dictionary, x: Transform3D, deeps: Array, most: int, gap: float) -> void:
+static func _wider(p: Dictionary, x: Transform3D) -> void:
+	p.wider = true
 	var l := float(p.len)
-	for deep: float in deeps:
+	for deep: float in [5.2, 4.0, 3.2]:
 		for z: float in [70.0, 95.0, 125.0, 160.0, 195.0, 220.0]:
 			for k: float in [0.0, -1.0, 1.0, -2.2, 2.2]:
 				var o := x * Vector3(k * l, 0, -z)
-				if (p.roads as Array).size() >= most or _deep(o) < deep or not _floats(o, atan2(-x.basis.x.x, -x.basis.x.z), 24.0 if gap < 60.0 else 58.0, deep - 0.6):
+				if (p.roads as Array).size() >= 3 or _deep(o) < deep or not _floats(o, atan2(-x.basis.x.x, -x.basis.x.z), 24.0, deep - 0.6):
 					continue
-				if (p.roads as Array).any(func(q: Array) -> bool: return G.flat(G.vec(q)).distance_to(G.flat(o)) < gap):
+				if (p.roads as Array).any(func(q: Array) -> bool: return G.flat(G.vec(q)).distance_to(G.flat(o)) < 44.0):
 					continue
 				(p.roads as Array).append([snappedf(o.x, 0.01), snappedf(float(p.y), 0.01), snappedf(o.z, 0.01)])
 
@@ -379,7 +250,7 @@ static func beach(b: Dictionary) -> Array:
 		if _deep(o) > 0.4:
 			p = o
 			break
-	p.y = mirror(p)
+	p.y = G.world.water_level(p.x, p.z)
 	return [G.arr(p), atan2(d.x, d.z)]
 
 
@@ -438,9 +309,9 @@ func tick(dt: float) -> void:
 	_hired = maxi(0, _hired - 1)
 	if not _hire.is_empty() and _hired == 0:
 		_hired = 3
-		var next: Array = _hire.pop_front()
-		if is_instance_valid(next[0]):  # лодка, что звала гребца, могла уже уйти из мира
-			(next[1] as Callable).call()
+		var next: Callable = _hire.pop_front()
+		if next.is_valid():  # лодка, что звала гребца, могла уже уйти из мира
+			next.call()
 	for n: Variant in tenders:
 		if is_instance_valid(n) and (n as Tender).done:
 			(n as Tender).drop()
@@ -501,8 +372,7 @@ static func _rank() -> int:
 func _want(p: Dictionary) -> Vector2i:
 	if p.is_empty():
 		return Vector2i(1, 0)
-	var road := [1, 1, 2][_rank()] as int
-	return Vector2i(mini((p.berths as Array).size() + 2, Traders.MOST[_rank()].y - road), road)
+	return Vector2i(mini((p.berths as Array).size(), [2, 3, 4][_rank()]), [1, 1, 2][_rank()])
 
 
 static func _raising(v: Dictionary) -> bool:
@@ -555,17 +425,17 @@ func _populate(v: Dictionary) -> void:
 		_next[v.id] = -1.0
 	if G.sky.time < absf(float(_next[v.id])) and float(_next[v.id]) != -1.0:
 		return
-	var plan := _pick(v, roads)
+	var plan := _pick(v, roads, now.x > 0)
 	if plan == "" and not roads and now.y < want.y:
 		roads = true
 		plan = _pick(v, true)
 	if plan == "":
 		_next[v.id] = G.sky.time + 0.03
 		return
-	var spot := place(v, float(Traders.of(plan).l), float(Traders.of(plan).wide), float(Traders.of(plan).deep), "r" if roads else "b")
+	var spot := place(v, float(Shipwright.PLANS[plan].l), float(Shipwright.PLANS[plan].k), DEEP[plan], "r" if roads else "b")
 	if not _exits.has(v.id):
 		_sound(v, G.vec(spot.gate))
-	if float(_exits[v.id][0]) < float(Traders.of(plan).deep):
+	if float(_exits[v.id][0]) < DEEP[plan]:
 		return  # промер ещё идёт
 	if G.vec(spot.at).distance_to(G.player.global_position) > BYE - 15.0:
 		return
@@ -600,8 +470,8 @@ func _populate(v: Dictionary) -> void:
 	var q := _seek
 	var a: Vector3 = from.at
 	var g := G.vec(spot.gate)
-	var need := float(Traders.of(plan).deep)
-	G.ask(q, "way", func() -> Array: return Harbor.fairway(a, g, need))
+	var need: float = DEEP[plan]
+	G.job(func() -> void: q.way = Harbor.fairway(a, g, need))
 
 
 ## Промерить выход из порта: судно, которому из реки не выйти, туда и не заходило.
@@ -609,7 +479,7 @@ func _sound(v: Dictionary, gate: Vector3) -> void:
 	_exits[v.id] = [-1.0, gate]
 	G.job(func() -> void:
 		var got := _way_out(gate)
-		(func() -> void: _exits[v.id] = got).call_deferred(), true)
+		(func() -> void: _exits[v.id] = got).call_deferred())
 
 
 ## С какой осадкой отсюда уйдёшь дальше четырёхсот метров по воде: разливаемся от порта сперва по глубокой воде, потом по мелкой.
@@ -618,7 +488,10 @@ static func _way_out(gate: Vector3) -> Array:
 	const FAR := 35
 	var w := G.world
 	var deep := {Vector2i.ZERO: 99.0}
-	for need: float in [5.6, 5.0, 4.0, 3.6, 3.0, 2.6, 2.2, 1.8, 1.5, 1.2, 1.0]:
+	var needs: Array = DEEP.values()
+	needs.sort()
+	needs.reverse()
+	for need: float in needs:
 		var been := {Vector2i.ZERO: true}
 		var line: Array[Vector2i] = [Vector2i.ZERO]
 		var k := 0
@@ -640,22 +513,18 @@ static func _way_out(gate: Vector3) -> Array:
 	return [0.0, gate]
 
 
-## Какое судно ждать: какие суда ходят к этому берегу, решает Traders, а сюда войдёт то, которому хватит воды и места. На рейд
-## встают те, кому у причала тесно. small - большое здесь уже стоит.
+## Какое судно ждать: на рейд - одно из самых больших, какие держит глубина и знает эпоха.
 func _pick(v: Dictionary, roads: bool, small := false) -> String:
-	var most := Traders.BIG if small else Traders.longest(ships_at(v.id) + far_at(v.id))
-	var out := float(_exits[v.id][0]) if _exits.has(v.id) else -1.0
-	var tries := 0
-	for plan in Traders.draw(v, 14.0 if roads else 0.0, most):
-		var c := Traders.of(plan)
-		if out >= 0.0 and out < float(c.deep):
+	var list := []
+	for k: String in SMALL if small and not roads else DEEP.keys():
+		var c: Dictionary = Shipwright.PLANS[k]
+		if _exits.has(v.id) and float(_exits[v.id][0]) >= 0.0 and float(_exits[v.id][0]) < DEEP[k] or KNOW.has(k) and not Ages.heard(v, KNOW[k]) or _rank() == 0 and float(c.l) > 18.0 or roads and float(c.l) < 9.0:
 			continue
-		if not place(v, float(c.l), float(c.wide), float(c.deep), "r" if roads else "b").is_empty():
-			return plan
-		tries += 1
-		if tries > 9:
-			break
-	return ""
+		if not place(v, float(c.l), float(c.k), DEEP[k], "r" if roads else "b").is_empty():
+			list.append(k)
+	if list.is_empty():
+		return ""
+	return list[-1 - G.rng.randi() % mini(2, list.size())] if roads else list[G.rng.randi() % list.size()]
 
 
 static func _coast(p: Vector3, n: int) -> Array:
@@ -671,13 +540,13 @@ func _owner(v: Dictionary) -> Dictionary:
 ## Откуда придёт судно: из соседнего порта, а нет такого - с моря.
 func _origin(v: Dictionary, plan: String) -> Dictionary:
 	var c: Vector3 = G.arr_xf(v.port.xf).origin if not _port(v).is_empty() else Vector3(v.shore[0], 0, v.shore[1])
-	var need := float(Traders.of(plan).deep)
+	var need: float = DEEP[plan]
 	var list := _coast(c, 4).filter(func(b: Dictionary) -> bool:
 		var d := G.flat(b.p).distance_to(G.flat(c))
 		return b.id != v.id and d > 260.0 and d < 1300.0 and not dead(b))
 	list.shuffle()
 	for b: Dictionary in list.slice(0, 3):
-		var s := place(b, float(Traders.of(plan).l), float(Traders.of(plan).wide), need)
+		var s := place(b, float(Shipwright.PLANS[plan].l), float(Shipwright.PLANS[plan].k), need)
 		if not s.is_empty():
 			return {"a": b, "at": G.vec(s.gate)}
 	var o := _open(c, need)
@@ -691,7 +560,7 @@ static func _open(c: Vector3, need: float) -> Vector3:
 			var a := (i + G.rng.randf()) * TAU / 12.0
 			var p := c + Vector3(cos(a), 0, sin(a)) * r
 			if _deep(p) > need + 1.5:
-				return Vector3(p.x, mirror(p), p.z)
+				return Vector3(p.x, G.world.water_level(p.x, p.z), p.z)
 	return Vector3.INF
 
 
@@ -752,7 +621,7 @@ func _stock(t: Dictionary, s: Vehicle) -> void:
 
 static func _on_water(p: Vector3, plan: String) -> Vector3:
 	var l := G.world.water_level(p.x, p.z)
-	return Vector3(p.x, (l if l > -900.0 else p.y) + Traders.line(plan), p.z)
+	return Vector3(p.x, (l if l > -900.0 else p.y) + float(LINE.get(plan, 0.0)), p.z)
 
 
 static func _pose(spot: Dictionary, plan: String) -> Transform3D:
@@ -770,75 +639,20 @@ func _lay(plan: String, at: Transform3D, fn: Callable, veil := false, drop := Ca
 	var q := {"v": v, "later": null, "fn": fn, "plan": plan, "veil": veil, "drop": drop, "since": Time.get_ticks_msec()}
 	_laying = q
 	G.job(func() -> void:
-		var later := v.assemble(Traders.parts(plan), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO))
-		Traders.sit(plan, v)
-		v.bilge.picture()  # обводы трюма: в кадре, где судно подходит близко, это рывок
-		for p in later:
-			if p.data.get("form", "") == "boat":
-				Boats.mesh(p.data.kind, true)
-				Boats.mesh(p.data.kind, false)
-		var hulls := Shaped.hulls(v)
+		var later := v.assemble(Shipwright.parts(plan, 3), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO))
+		var pics := Shaped.prepare(v)
 		(func() -> void:
-			Shaped.knead_all(hulls.map(func(h: Array) -> Array: return h[1]), func(pics: Array) -> void:
-				if not is_same(_laying, q):
-					v.free()  # пока строили, мир уже другой
-					return
-				for i in hulls.size():
-					Shaped._baked[hulls[i][0][0]] = [hulls[i][0][1], pics[i]]
-				q.later = later, at.origin)).call_deferred(), true, at.origin, true)
-
-
-var _outfit: Array[Dictionary] = []  # суда уже в мире, а припас им раскладывают следующими кадрами: {v, part, todo}
-
-
-## Одно дело за кадр: найти места, поставить вещь, обмерить трюм и люк. Вместе это рывок.
-func _fit_out() -> void:
-	var o := _outfit[0]
-	if not is_instance_valid(o.v):
-		_outfit.pop_front()
-		return
-	if not (o.todo as Array).is_empty():
-		var q: Array = (o.todo as Array).pop_front()
-		Magazine.put(o.v, q[0], q[1], 1)
-		return
-	o.part = int(o.part) + 1
-	match int(o.part):
-		0:
-			if Magazine.bare(o.v):
-				o.todo = Magazine.outfit(o.v, 0)
-			else:
-				o.part = 1
-		1:
-			o.todo = Magazine.outfit(o.v, 1)
-		2:
-			Hold.racks(o.v)
-		_:
-			Freight.hatch_of(o.v)
-			_outfit.pop_front()
+			if not is_same(_laying, q):
+				v.free()  # пока строили, мир уже другой
+				return
+			Shaped._baked.merge(pics, true)
+			q.later = later).call_deferred(), true)
 
 
 func _build() -> void:
-	if not _outfit.is_empty():
-		_fit_out()
-		return
 	if _laying.is_empty():
 		return
 	var q := _laying
-	if q.has("fit"):
-		# Судно встало; палубы, люки и груз считаем по одному за кадр: вместе это рывок.
-		if not is_instance_valid(q.v):
-			_laying = {}
-		elif int(q.fit) < 2:
-			if int(q.fit) == 0:
-				Berth.know(q.v, q.floors)
-			else:
-				Lading.boards(q.v)
-			q.fit = int(q.fit) + 1
-		else:
-			_laying = {}
-			(q.fn as Callable).call(q.v)
-			_outfit.append({"v": q.v, "part": -1, "todo": []})
-		return
 	if q.later == null:
 		return
 	var v: Vehicle = q.v
@@ -851,14 +665,9 @@ func _build() -> void:
 	if not q.has("ripe"):
 		q.ripe = false
 		var hull := v.solids()
-		var rev := v.deck_rev
-		var own := v.parts.duplicate()  # до выхода в мир детали никто не трогает
 		G.job(func() -> void:
 			G.ripen(hull)
-			var got := [rev, Berth._levels(own)]
-			(func() -> void:
-				q.floors = got
-				q.ripe = true).call_deferred())  # q читает каждый кадр главный поток: пишет в него только он
+			q.ripe = true)
 	if not q.ripe:
 		return
 	if q.veil and not hidden(v.position):
@@ -869,12 +678,13 @@ func _build() -> void:
 			if (q.drop as Callable).is_valid():
 				(q.drop as Callable).call()
 		return
-	q.fit = 0
+	_laying = {}
 	v.lost = false
-	v.position = _on_water(v.position, q.plan)  # чертёж собран, теперь известно, как он сидит в воде
 	G.game.vehicles.add_child(v)
 	v.set_meta("plan", q.plan)
 	still(v)
+	(q.fn as Callable).call(v)
+	Magazine.dress(v)
 
 
 ## Стоит или идёт под управлением команды: положение считаем сами, вода и волны его только качают. Так и дешевле, и ровнее.
@@ -911,8 +721,8 @@ func _trip(a: Dictionary, b: Dictionary, s: Vehicle, plan: String, spot: Diction
 	if s:
 		s.folk = str(a.id)
 		p = s.global_position
-	var t := {"id": randi() & 0xffffff, "from": a.id, "to": b.id, "ship": s, "at": G.arr(p), "home": G.arr(p), "yaw": s.global_rotation.y if s else 0.0, "way": [], "back": [], "leg": "stay", "t": STAY, "last": G.sky.time, "need": float(Traders.of(plan).deep) if Traders.has(plan) else s.draft() + 0.15, "load": {}, "stuck": 0.0,
-		"tramp": true, "plan": plan, "slot": spot.get("slot", ""), "spot": spot, "been": [], "seen": [], "skip": [], "tries": 0, "laden": false, "line": Traders.line(plan), "v": 0.0, "k": 0.0, "hops": 0}
+	var t := {"id": randi() & 0xffffff, "from": a.id, "to": b.id, "ship": s, "at": G.arr(p), "home": G.arr(p), "yaw": s.global_rotation.y if s else 0.0, "way": [], "back": [], "leg": "stay", "t": STAY, "last": G.sky.time, "need": float(DEEP[plan]) if DEEP.has(plan) else s.draft() + 0.15, "load": {}, "stuck": 0.0,
+		"tramp": true, "plan": plan, "slot": spot.get("slot", ""), "spot": spot, "been": [], "seen": [], "skip": [], "tries": 0, "laden": false, "line": float(LINE.get(plan, 0.0)), "v": 0.0, "k": 0.0, "hops": 0}
 	G.folk.harbor.trips.append(t)
 	return t
 
@@ -925,7 +735,7 @@ func roam(a: Dictionary, s: Vehicle) -> bool:
 	var line := s.global_position.y - G.world.water_level(s.global_position.x, s.global_position.z)
 	var t := _trip(a, a, s, "", {})
 	t.line = clampf(line, -3.5, 2.0)
-	t.need = s.draft() + 0.2
+	t.need = s.draft() + 0.4
 	t.leg = "wait"
 	t.own = true
 	G.folk.harbor._lade(t, a, s)
@@ -1032,7 +842,7 @@ func _remember(t: Dictionary) -> void:
 func _reckon(t: Dictionary) -> void:
 	var sec := maxf(0.0, G.sky.time - float(t.last)) * Sky3D.DAY
 	t.last = G.sky.time
-	if not G.folk.villages.has(t.to) or not G.folk.villages.has(t.from) or not Traders.has(t.plan):
+	if not G.folk.villages.has(t.to) or not G.folk.villages.has(t.from) or not Shipwright.PLANS.has(t.plan):
 		far.erase(t)
 		return
 	var q: Dictionary = _plots.get(int(t.id), {})
@@ -1066,7 +876,7 @@ func _reckon(t: Dictionary) -> void:
 		_plot(t)
 		return
 	var p := G.vec(t.at)
-	var got := Rim.walk(p, t.way, sec * (2.2 if float(Traders.of(t.plan).l) < 9.0 else 2.6 if float(Traders.of(t.plan).l) < 18.0 else 2.9))
+	var got := Rim.walk(p, t.way, sec * (2.2 if float(Shipwright.PLANS[t.plan].l) < 9.0 else 2.6 if float(Shipwright.PLANS[t.plan].l) < 18.0 else 2.9))
 	t.at = G.arr(got[0])
 	if (got[1] as Vector3) != Vector3.ZERO:
 		t.yaw = atan2(-(got[1] as Vector3).x, -(got[1] as Vector3).z)
@@ -1094,7 +904,7 @@ var _plots := {}  # номер рейса -> {b, spot, way}: курс прокл
 func _plot(t: Dictionary) -> void:
 	if not _plots.is_empty():
 		return  # по одному: фарватер на километр стоит дорого
-	var c := Traders.of(t.plan)
+	var c: Dictionary = Shipwright.PLANS[t.plan]
 	var need := float(t.need)
 	var here := G.vec(t.at)
 	var skip: Array = t.skip
@@ -1113,7 +923,7 @@ func _plot(t: Dictionary) -> void:
 		t.skip = []
 		t.t = 0.2
 		return
-	var spot := place(best, float(c.l), float(c.wide), need)
+	var spot := place(best, float(c.l), float(c.k), need)
 	if spot.is_empty():
 		skip.append(best.id)
 		return
@@ -1126,7 +936,7 @@ func _plot(t: Dictionary) -> void:
 	var from := G.vec(t.spot.gate) if t.spot.has("gate") else here
 	var to := G.vec(spot.gate)
 	t.at = G.arr(from)
-	G.ask(q, "way", func() -> Array: return Harbor.fairway(from, to, need))
+	G.job(func() -> void: q.way = Harbor.fairway(from, to, need))
 
 
 ## Товар с судна на склад порта, пока никто не видит: k - какую часть успели снять.
@@ -1150,7 +960,7 @@ func _unload(t: Dictionary, k: float) -> void:
 ## И обратный груз со склада: половина того, чего там в избытке.
 func _reload(t: Dictionary) -> void:
 	var stock: Dictionary = G.folk.villages[t.to].get("stock", {})
-	var room := clampi(int(float(Traders.of(t.plan).l) * 1.6), 6, 40)
+	var room := clampi(int(float(Shipwright.PLANS[t.plan].l) * 1.6), 6, 40)
 	for id: String in stock.keys():
 		var n := mini(int(stock[id]) / 2, room / 3)
 		if n > 0 and id != "coin" and (t.load as Dictionary).size() < 4:
@@ -1167,12 +977,12 @@ func _back() -> void:
 		var p := G.vec(t.at)
 		if t.has("busy") or _plots.has(int(t.id)) or p.distance_to(me) > (Skyline.NEAR if t.has("view") else FILL) or not t.has("view") and not hidden(p) or _deep(p) < float(t.need) * 0.8:
 			continue
-		var l := float(Traders.of(t.plan).l)
+		var l := float(Shipwright.PLANS[t.plan].l)
 		if _taken(p, l):
 			if t.leg == "stay" and not t.spot.get("sea", false):
 				# На его место уже кто-то встал: переходит к соседнему причалу.
 				var b: Dictionary = G.folk.villages[t.to]
-				var spot := place(b, l, float(Traders.of(t.plan).wide), float(t.need))
+				var spot := place(b, l, float(Shipwright.PLANS[t.plan].k), float(t.need))
 				if spot.is_empty():
 					continue
 				t.spot = spot
@@ -1240,18 +1050,20 @@ func _passing() -> void:
 	var b: Dictionary = list[1]
 	if G.folk.war.at_war(a, b) or G.flat(a.p).distance_to(G.flat(b.p)) > 1300.0:
 		return
-	for plan in Traders.draw(a, 0.0, [20.0, 40.0, 60.0][_rank()]).slice(0, 6):
-		var c := Traders.of(plan)
-		var from := place(a, float(c.l), float(c.wide), float(c.deep))
-		var spot := place(b, float(c.l), float(c.wide), float(c.deep))
+	for plan: String in ["brig", "ketch", "cutter", "sloop"]:
+		if KNOW.has(plan) and not Ages.heard(a, KNOW[plan]) or _rank() == 0 and plan == "brig" or G.rng.randf() < 0.35:
+			continue
+		var c: Dictionary = Shipwright.PLANS[plan]
+		var from := place(a, float(c.l), float(c.k), DEEP[plan])
+		var spot := place(b, float(c.l), float(c.k), DEEP[plan])
 		if from.is_empty() or spot.is_empty():
 			continue
 		var q := {"a": a, "b": b, "plan": plan, "spot": spot, "way": null}
 		_pass = q
 		var p0 := G.vec(from.gate)
 		var p1 := G.vec(spot.gate)
-		var need := float(Traders.of(plan).deep)
-		G.ask(q, "way", func() -> Array: return Harbor.fairway(p0, p1, need))
+		var need: float = DEEP[plan]
+		G.job(func() -> void: q.way = Harbor.fairway(p0, p1, need))
 		return
 
 
@@ -1265,7 +1077,7 @@ func _horizon(dt: float) -> void:
 	for t: Dictionary in far.duplicate():
 		var id := int(t.id)
 		var d := G.vec(t.at).distance_to(me)
-		if not Traders.has(t.plan) or d > BYE or not t.has("view") and not hidden(G.vec(t.at)):
+		if not Shipwright.PLANS.has(t.plan) or d > BYE or not t.has("view") and not hidden(G.vec(t.at)):
 			t.erase("view")
 			continue
 		live[id] = true
@@ -1296,7 +1108,7 @@ func _enter(s: Vehicle, t: Dictionary) -> void:
 	var p := G.vec(t.at)
 	s.global_transform = Transform3D(Basis(Vector3.UP, float(t.yaw)), _on_water(p, t.plan))
 	s.reset_physics_interpolation()
-	t.line = Traders.line(t.plan)
+	t.line = float(LINE.get(t.plan, 0.0))
 	t.v = 2.0 if t.leg == "out" else 0.0
 	t.laden = true
 	G.folk.harbor.trips.append(t)
@@ -1359,14 +1171,7 @@ func glide(t: Dictionary, s: Vehicle, dt: float) -> bool:
 		return not way.is_empty()
 	var turn := fw.signed_angle_to(to.normalized(), Vector3.UP)
 	var slow := clampf(to.length() / (s._len + 14.0), 0.35, 1.0) if last else 1.0
-	t.eyes = float(t.get("eyes", 0.0)) - dt
-	if float(t.eyes) <= 0.0:
-		t.eyes = 0.5
-		t.shun = _give_way(t, s, fw)
-	var shun: Array = t.get("shun", [0.0, 1.0])
-	t.jam = float(t.get("jam", 0.0)) + dt if float(shun[1]) < 1.0 else maxf(0.0, float(t.get("jam", 0.0)) - dt)
-	turn = float(shun[0]) if float(shun[0]) != 0.0 else turn
-	t.v = move_toward(float(t.v), _pace(s) * slow * float(shun[1]) * (1.0 - 0.45 * minf(1.0, absf(turn))), dt * (0.22 if float(shun[1]) >= 1.0 else 0.8))
+	t.v = move_toward(float(t.v), _pace(s) * slow * (1.0 - 0.45 * minf(1.0, absf(turn))), dt * 0.22)
 	var rate := clampf(4.2 / s._len, 0.12, 0.4)
 	t.r = lerpf(float(t.get("r", 0.0)), clampf(turn, -1.0, 1.0) * rate, minf(1.0, dt * 0.8))
 	var yaw := s.global_rotation.y + float(t.r) * dt
@@ -1377,35 +1182,6 @@ func glide(t: Dictionary, s: Vehicle, dt: float) -> bool:
 		t.wash = 2.2
 		G.snd.any("splash", 3, s.global_position - s.global_basis.z * s._len * 0.45, -15.0)
 	return true
-
-
-## Впереди чужое судно на ходу или в дрейфе - обходят, сперва вправо, а нет там воды - гасят ход и ждут. Стоящих на якоре и у причала
-## минуют дороги порта, их здесь не смотрят. Отдаёт [куда довернуть, доля хода].
-func _give_way(t: Dictionary, s: Vehicle, fw: Vector3) -> Array:
-	var p := s.global_position
-	var near := []
-	for n: Node in G.game.vehicles.get_children():
-		var o := n as Vehicle
-		if o == null or o == s or o.lost or o.sunk or o.moored or o.held or o.stowed or not o._wheels.is_empty() or o._len < 3.0 or o.has_meta("tramp") and p.distance_to(o.global_position) > s._len + o._len:
-			continue
-		var d := (o.global_position - p) * Vector3(1, 0, 1)
-		if d.length() < (s._len + o._len) * 0.5 + 26.0 and d.dot(fw) > 0.0:
-			near.append([d, o._len * 0.5 + s._wide * 0.5 + 1.5])
-	if near.is_empty() or float(t.get("jam", 0.0)) > 60.0:
-		return [0.0, 1.0]  # минуту простояли: дальше протискиваются
-	var free := func(way: Vector3) -> bool: return near.all(func(q: Array) -> bool:
-		var along: float = (q[0] as Vector3).dot(way)
-		return along < 0.0 or ((q[0] as Vector3) - way * along).length() > float(q[1]))
-	if free.call(fw):
-		return [0.0, 1.0]
-	for a: float in [-0.35, 0.35, -0.7, 0.7, -1.1, 1.1]:
-		var way := fw.rotated(Vector3.UP, a)
-		if free.call(way) and [0.6, 1.0, 1.5].all(func(k: float) -> bool: return _deep(p + way * s._len * k) >= float(t.need)):
-			return [a, 0.7]
-	var gap := INF
-	for q: Array in near:
-		gap = minf(gap, (q[0] as Vector3).dot(fw) - float(q[1]) - s._len * 0.5)
-	return [0.0, clampf((gap - 3.0) / 20.0, 0.0, 0.6)]
 
 
 ## Время прыгнуло (сон, дальний ход): судно проходит свой кусок пути разом.
@@ -1546,9 +1322,7 @@ func _arrive(t: Dictionary, s: Vehicle) -> void:
 		if t.spot.road:
 			G.say(Lang.t("На берег можно сойти шлюпкой"))
 	elif b.seen and close < 160.0:
-		if str(t.plan).begins_with(Traders.MARK):
-			G.say((Lang.t("%s: на рейде %s из деревни %s, груз возят шлюпки") if t.spot.road else Lang.t("%s: у причала %s из деревни %s")) % [b.name, Traders.title(t.plan), a.name], "ok")
-		elif KIND.has(t.plan):
+		if KIND.has(t.plan):
 			G.say((Lang.t("На рейд встал %s из деревни %s, товар возят шлюпки") if t.spot.road else Lang.t("К причалу пришёл %s из деревни %s")) % [KIND[t.plan], a.name], "ok")
 		else:
 			G.say(Lang.t("%s: пришло судно с товаром из деревни %s") % [b.name, a.name], "ok")
@@ -1650,7 +1424,7 @@ func _ask(t: Dictionary, s: Vehicle, b: Dictionary, spot: Dictionary) -> void:
 	var need := float(t.need)
 	var q := {"t": t, "s": s, "b": b, "spot": spot, "way": null, "from": from}
 	_seek = q
-	G.ask(q, "way", func() -> Array: return Harbor.fairway(from, to, need))
+	G.job(func() -> void: q.way = Harbor.fairway(from, to, need))
 
 
 ## Путь найден: отдают концы.
@@ -1698,9 +1472,6 @@ func _ruins(t: Dictionary, s: Vehicle, b: Dictionary, say: bool) -> void:
 		(t.seen as Array).append(b.id)
 	if not news.has(b.id):
 		news[b.id] = {"t": snappedf(G.sky.time, 0.01), "x": roundf(b.p.x), "z": roundf(b.p.z)}
-	var deal := G.folk.freight.of_trip(t)
-	if deal:
-		G.folk.freight.cancel(deal)  # торговать не с кем: лодки не ждут груза, которого не принесут
 	t.leg = "spoil"
 	t.t = G.rng.randf_range(0.45, 0.8)
 	t.got = 0
@@ -1818,9 +1589,8 @@ func land(q: Person, t: Dictionary, b: Dictionary, boat: Tender, at: Vector3, i:
 	q.brain = w
 	q.state = "idle"
 	q.collision_layer = G.LAYER_BODY
-	var s: Vehicle = w.was.get("ship") if boat == null and w.was else null
-	if s == null or not Boarding.off(q, s, Boarding.gate(b, s)):
-		Boarding.send(q, Boarding.beside(at, i) + Vector3(0, 0.1, 0), null, s)
+	q.global_position = at + Vector3((i % 3 - 1) * 0.9, 0.4, (i / 3) * 0.9)
+	q.reset_physics_interpolation()
 
 
 ## Все назад: сели в шлюпку или поднялись на борт.
@@ -1840,14 +1610,14 @@ func _party_off(t: Dictionary) -> void:
 ## Встречный торговец не бродит без цели: он идёт в ближайший порт, где ему хватит воды.
 func guide(k: Skipper, plan: String) -> void:
 	k.plan = plan
-	var need := float(Traders.of(plan).deep) if Traders.has(plan) else 2.0
+	var need: float = DEEP.get(plan, 2.0)
 	var at := k.v.global_position
 	var list := _coast(at, 5)
 	var far := func(b: Dictionary) -> float: return G.flat(b.p).distance_to(G.flat(at)) * (0.4 if not _port(b).is_empty() else 1.0)
 	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return far.call(a) < far.call(b))
 	var tries := []
 	for b: Dictionary in list.slice(0, 5):
-		var s := place(b, float(Traders.of(plan).l), float(Traders.of(plan).wide), need)
+		var s := place(b, float(Shipwright.PLANS[plan].l), float(Shipwright.PLANS[plan].k), need)
 		if not s.is_empty():
 			tries.append([b.id, s, G.vec(s.gate)])
 	if tries.is_empty():
@@ -1857,8 +1627,8 @@ func guide(k: Skipper, plan: String) -> void:
 		for q: Array in tries:
 			var way := Harbor.fairway(at, q[2], need)
 			if way.size() > 1:
-				(func() -> void: out.merge({"to": q[0], "spot": q[1], "way": way})).call_deferred()
-				return, true)
+				out.merge({"to": q[0], "spot": q[1], "way": way})
+				return)
 
 
 ## Торговец скрылся из виду или дошёл: дальше это обычный рейс-бродяга.
@@ -1882,10 +1652,6 @@ func adopt(k: Skipper) -> bool:
 # --- команда
 
 
-## Где у каждого пост и куда он ходит: доли длины судна, корма - плюс.
-const POSTS: Array = [[0.36, 0.28, 0.40], [-0.38, -0.30, -0.36], [-0.12, 0.10, -0.24], [0.16, -0.05, 0.04], [0.02, 0.22, -0.18], [-0.20, 0.06, 0.18]]
-
-
 ## Кто на палубе: капитан, вахтенный и матросы.
 func crew(t: Dictionary, s: Vehicle, v: Dictionary) -> Array:
 	var out := []
@@ -1898,16 +1664,16 @@ func crew(t: Dictionary, s: Vehicle, v: Dictionary) -> Array:
 		b.i = i
 		b.helm = i == 0
 		b.role = "cap" if i == 0 else "watch" if i == 1 and n > 2 else "sail"
-		var z: Array = POSTS[i]
+		var z: Array = [[0.36, 0.28, 0.40], [-0.38, -0.30, -0.36], [-0.12, 0.10, -0.24], [0.16, -0.05, 0.04], [0.02, 0.22, -0.18], [-0.20, 0.06, 0.18]][i]
 		for k in 3:
 			var x: float = [0.0, 0.22, -0.22][(k + i) % 3] * s._wide * (0.7 if absf(z[k]) > 0.3 else 1.0)
 			b.spots.append(Mate.on_deck(s, Vector3(x, 0, float(z[k]) * s._len)))
 		b.at = b.spots[0]
-		_hire.append([self, func() -> void:
+		_hire.append(func() -> void:
 			# Пока очередь дошла, судно могло и уйти из виду.
 			if is_instance_valid(s) and not s.lost and is_same(G.folk.harbor._men.get(t.id), out):
 				out.append(Brain.spawn(v, 430 + (int(t.id) + i * 7) % 60, "trader" if i == 0 else "fisher", s.global_transform * b.at, b))
-				_dolls(t, s, n)])
+				_dolls(t, s, n))
 	return out
 
 
@@ -1921,8 +1687,8 @@ func _dolls(t: Dictionary, s: Vehicle, n: int) -> void:
 				var seat := Dinghy.post(s, i)
 				Skiff.figure(u, seat[0], PI if seat[1] else 0.0, false, i + int(t.id) % 5)
 				continue
-			var z: float = POSTS[i][0] * s._len
-			Skiff.figure(u, Mate.on_deck(s, Vector3([0.0, 0.22, -0.22][i % 3] * s._wide * (0.7 if absf(z) > s._len * 0.3 else 1.0), 0, z)), [0.0, PI, 1.2, -1.4, 0.6, 2.4][i % 6], true, i + int(t.id) % 5)
+			var z: float = [0.36, -0.38, -0.12, 0.16, 0.02, -0.20][i] * s._len
+			Skiff.figure(u, Mate.on_deck(s, Vector3([0.0, 0.22, -0.22][i % 3] * s._wide * (0.7 if absf(z) > s._len * 0.3 else 1.0), 0, z)), [0.0, PI, 1.2, -1.4, 0.6, 2.4][i], true, i + int(t.id) % 5)
 		m = MeshInstance3D.new()
 		m.name = "dolls"
 		m.mesh = Shaped.to_mesh(u)
@@ -1933,8 +1699,7 @@ func _dolls(t: Dictionary, s: Vehicle, n: int) -> void:
 
 
 static func hands_of(s: Vehicle) -> int:
-	var most := (2 if s._len < 9.0 else 4 if s._len < 14.0 else 5 if s._len < 20.0 else 6) - (2 if _rank() == 0 else 0)
-	return clampi(most, 2, [4, 5, 6][_rank()])
+	return maxi(2, (2 if s._len < 9.0 else 4 if s._len < 14.0 else 5 if s._len < 20.0 else 6) - (2 if _rank() == 0 else 0))
 
 
 ## Моряк бродячего судна. На ходу у каждого пост, на стоянке - вахта, работа на палубе и разговоры.
@@ -1946,7 +1711,6 @@ class Sailor extends Harbor.Hand:
 	var _t := 3.0
 	var _what := ""
 	var _stow: Freight.Stower = null  # носит груз между люком и трюмом
-	var _seek_t := 0.0  # когда снова посмотреть, нет ли груза на палубе
 
 	func label(q: Person) -> String:
 		if trip.get("foe", false):
@@ -1968,16 +1732,10 @@ class Sailor extends Harbor.Hand:
 	func drive(q: Person, dt: float) -> Array:
 		if not is_instance_valid(ship) or ship.lost or trip.get("foe", false) or trip.get("wreck", false):
 			return super(q, dt)
-		if _stow == null and chore(q, dt):
-			_go = 0
-			return [Vector3.ZERO, 0.0]
 		var close := q.global_position.distance_to(G.player.global_position) < 14.0
 		q.collision_layer = G.LAYER_BODY if close else 0
 		var quiet: bool = trip.leg in ["stay", "wait", "spoil"]
-		# По времени, а не по номеру кадра: дальних людей считают через несколько кадров, и нужный номер мог не выпасть никогда.
-		_seek_t -= dt
-		if _stow == null and quiet and role == "sail" and _seek_t <= 0.0:
-			_seek_t = 0.4 + 0.07 * i
+		if _stow == null and quiet and role == "sail" and (Engine.get_physics_frames() + i * 7) % 30 == 0:
 			var o := G.folk.freight.of_trip(trip)
 			if o and o.sea and not G.folk.freight.deck_job(o).is_empty():
 				_stow = Freight.Stower.new(o, at)
@@ -2107,17 +1865,6 @@ class Wrecker extends Brain:
 		if was:
 			was.done = false
 		q.brain = was
-		if q.dead or was == null:
-			return
-		if is_instance_valid(boat):
-			Boarding.send(q, boat.seat(boat.men.find(q) if q in boat.men else i)[0], boat)
-		elif was is Harbor.Hand and is_instance_valid((was as Harbor.Hand).ship):
-			var h := was as Harbor.Hand
-			var g := Boarding.gate(b, h.ship)
-			if g.is_empty():
-				Boarding.send(q, h.ship.global_transform * h.at, h.ship, h.ship)
-			else:
-				Boarding.walk(q, (g.root as Array).slice(1) + [g.foot, h.ship.global_transform * (g.rail as Vector3), h.ship.global_transform * h.at], h.ship)
 
 	func _walk(q: Person, to: Vector3, r: float, sp: float, dt: float) -> Array:
 		var v := Brain.to(q, to)
@@ -2127,7 +1874,7 @@ class Wrecker extends Brain:
 		_late += dt
 		if _late > 30.0:
 			_late = 0.0
-			if Boarding.hidden(q.global_position) and Boarding.hidden(to):
+			if q.global_position.distance_to(G.player.global_position) > 20.0:
 				q.global_position = to + Vector3(0, 0.5, 0)
 				q.reset_physics_interpolation()
 		return [v.normalized(), sp]
@@ -2344,18 +2091,20 @@ class Porter extends Brain:
 
 
 ## Базовая лодка в осях узла, у которого начало на 12 см ниже воды.
+static var _trim := Transform3D.IDENTITY
+
+
 static func trim_boat() -> Transform3D:
-	return G.once("trim", _trimmed)
-
-
-static func _trimmed() -> Transform3D:
+	if _trim != Transform3D.IDENTITY:
+		return _trim
 	var parts: Array = Rowing.base()
 	var turn := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
 	var low := 0.0
 	for p: Build.Piece in parts:
 		if p.data.get("form", "") == "keel":
 			low = (turn * p.xf).origin.y - Shaped.KEEL.x * 0.5
-	return Transform3D(Basis.IDENTITY, Vector3(0, 0.12 - Rowing.draft(parts) - low, 0)) * turn
+	_trim = Transform3D(Basis.IDENTITY, Vector3(0, 0.12 - Rowing.draft(parts) - low, 0)) * turn
+	return _trim
 
 
 ## Где лодкам стоять: у рыбацких мостков, носом к набережной, а в деревне - носом в песок по сторонам от мостков. [место, поворот].
@@ -2368,7 +2117,7 @@ static func moorings(v: Dictionary, used: Array) -> Array:
 				return false
 		return true
 	var put := func(p: Vector3, yaw: float) -> void:
-		p.y = mirror(p)
+		p.y = G.world.water_level(p.x, p.z)
 		out.append([p, yaw])
 		used.append([p, 1.3])
 	var p := _port(v)
@@ -2468,9 +2217,8 @@ static func hulls_near(c: Vector3) -> Array:
 	for n: Node in G.game.vehicles.get_children():
 		var s := n as Vehicle
 		if s and not s.lost and s._len > 3.0 and s.global_position.distance_to(c) < 160.0:
-			var n_ := maxi(3, ceili(s._len / maxf(3.0, s._wide)))
-			for i in n_:
-				out.append([s.global_position + s.global_basis.z * s._len * lerpf(-0.42, 0.42, i / float(n_ - 1)), s._wide * 0.5 + 0.6])
+			for k: float in [-0.35, 0.0, 0.35]:
+				out.append([s.global_position + s.global_basis.z * s._len * k, s._wide * 0.5 + 0.6])
 	return out
 
 
@@ -2499,7 +2247,7 @@ func ground(v: Dictionary, me: Skiff) -> Vector3:
 		var deep := _deep(o)
 		if deep < 1.7 or deep > 16.0 or _taken(o, 14.0):
 			continue
-		if (craft[v.id] as Craft).boats.any(func(q: Variant) -> bool: return is_instance_valid(q) and q != me and q._goal != Vector3.INF and G.flat(q._goal).distance_to(G.flat(o)) < 15.0):
+		if (craft[v.id] as Craft).boats.any(func(q: Skiff) -> bool: return q != me and q._goal != Vector3.INF and G.flat(q._goal).distance_to(G.flat(o)) < 15.0):
 			continue
 		o.y = G.world.water_level(o.x, o.z)
 		return o
@@ -2533,7 +2281,7 @@ func shun(p: Vector3, but: Variant) -> Vector3:
 	# Все суда, а не только торговые: судно игрока у причала - тоже преграда.
 	for n: Node in G.game.vehicles.get_children():
 		var s := n as Vehicle
-		if s == null or is_same(s, but) or s.lost or s._len < 6.0 or absf(s.global_position.x - p.x) > maxf(32.0, s._len * 0.8) or absf(s.global_position.z - p.z) > maxf(32.0, s._len * 0.8):
+		if s == null or is_same(s, but) or s.lost or s._len < 6.0 or absf(s.global_position.x - p.x) > 32.0 or absf(s.global_position.z - p.z) > 32.0:
 			continue
 		var q := s.global_transform.affine_inverse() * p
 		var k := Vector2(q.x / (s._wide * 0.5 + 2.6), q.z / (s._len * 0.5 + 4.0)).length()
@@ -2548,7 +2296,7 @@ func shun(p: Vector3, but: Variant) -> Vector3:
 static func hull_at(p: Vector3, gap := 0.0) -> Vehicle:
 	for n: Node in G.game.vehicles.get_children():
 		var s := n as Vehicle
-		if s == null or s.lost or s._len < 6.0 or absf(s.global_position.x - p.x) > maxf(32.0, s._len * 0.8) or absf(s.global_position.z - p.z) > maxf(32.0, s._len * 0.8):
+		if s == null or s.lost or s._len < 6.0 or absf(s.global_position.x - p.x) > 32.0 or absf(s.global_position.z - p.z) > 32.0:
 			continue
 		var q := s.global_transform.affine_inverse() * p
 		# К носу и корме корпус сходится: у самых углов прямоугольника вода свободна.
@@ -2588,14 +2336,11 @@ class Craft:
 		_was = _key()
 		var q := {"spots": null}
 		_plan = q
-		# Рабочему потоку - копия: порт тем временем живёт и меняется.
-		var w := {"shore": v.get("shore"), "yard": (v.get("yard", []) as Array).duplicate()}
-		if v.has("port"):
-			w.port = (v.port as Dictionary).duplicate(true)
+		var w := v
 		var used := Dockside.hulls_near(G.arr_xf(v.port.xf).origin if v.has("port") else Vector3(v.shore[0], 0, v.shore[1]))
-		G.ask(q, "spots", func() -> Array:
+		G.job(func() -> void:
 			Skiff.warm()
-			return Dockside.moorings(w, used), true, true)
+			q.spots = Dockside.moorings(w, used))
 
 	func _key() -> String:
 		return "%s%s%d" % [v.has("port"), v.get("city", false), (v.get("port", {}).get("slips", []) as Array).size()]
@@ -2632,7 +2377,7 @@ class Craft:
 		_draw()
 
 	func _row(m: ArrayMesh, shade: bool) -> MultiMeshInstance3D:
-		var n := G.many()
+		var n := MultiMeshInstance3D.new()
 		n.multimesh = MultiMesh.new()
 		n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		n.multimesh.mesh = m
@@ -2711,8 +2456,8 @@ class Craft:
 					(s as Vehicle).queue_free()
 					_real.erase(i)
 					_show(i, true)
-			elif far < REAL + 20.0 and _met(i) != null:
-				if _met(i).linear_velocity.length() < 0.4:
+			elif far < REAL + 20.0 and Dockside.hull_at(at, 0.35) != null:
+				if Dockside.hull_at(at, 0.35).linear_velocity.length() < 0.4:
 					_out[i] = G.sky.time  # на её место встало судно: лодку увели; проходящее мимо её не трогает
 					_show(i, false)
 			elif far < REAL and host._laying.is_empty():
@@ -2728,16 +2473,6 @@ class Craft:
 					if _mm:
 						_show(n, false))
 				return
-
-	## Чей корпус задел бы пустую лодку: смотрим по всей её длине, а не одну середину.
-	func _met(i: int) -> Vehicle:
-		var f := _pose(i)
-		for z: float in [0.0, -2.7, 2.7, -1.4, 1.4]:
-			var v := Dockside.hull_at(f * Vector3(0, 0, z), 0.35 if z == 0.0 else 0.8)
-			if v:
-				return v
-		return null
-
 
 	func free_all() -> void:
 		for o in boats:
@@ -2764,31 +2499,13 @@ class Craft:
 # --- запись
 
 
-## Рейс, чьё судно пишут строкой: по чертежу и месту. Чертёж помнит сам рейс, метка "plan" на судне ничего не решает.
-static func _by_row(t: Dictionary) -> bool:
-	if not t.get("tramp", false) or str(t.plan) == "" or t.get("wreck", false) or not is_instance_valid(t.ship):
-		return false
-	var s: Vehicle = t.ship
-	return not s.lost and s.has_meta("tramp")
-
-
-## Это судно после загрузки соберут по чертежу, деталями его писать не надо: иначе их станет два. Одних меток мало: рейса может уже
-## не быть, и тогда судно не записал бы никто.
-func by_plan(s: Vehicle) -> bool:
-	if not s.has_meta("tramp"):
-		return false
-	return is_same(_laying.get("v"), s) or G.folk.harbor.trips.any(func(t: Dictionary) -> bool: return is_same(t.get("ship"), s) and _by_row(t))
-
-
 func save() -> Dictionary:
-	while not _outfit.is_empty():
-		_fit_out()  # судно без половины припаса в запись не ложится
 	# Суда по чертежам пишем строкой, а не деталями: после загрузки собираем заново на тех же местах.
 	return {"news": news, "far": far.map(func(t: Dictionary) -> Dictionary:
 		var q := t.duplicate(true)
 		q.erase("busy")
 		q.erase("view")
-		return q), "trips": G.folk.harbor.trips.filter(_by_row).map(func(t: Dictionary) -> Dictionary:
+		return q), "trips": G.folk.harbor.trips.filter(func(t: Dictionary) -> bool: return t.get("tramp", false) and t.plan != "" and not t.get("wreck", false) and is_instance_valid(t.ship)).map(func(t: Dictionary) -> Dictionary:
 		var q := t.duplicate()
 		q.erase("ship")
 		q.erase("hold")
@@ -2816,15 +2533,14 @@ func restore(d: Dictionary) -> void:
 	_parties.clear()
 	_seek = {}
 	_laying = {}
-	_outfit.clear()
 
 
 ## Мир загружен: суда-бродяги на местах. Кого застали за разгрузкой шлюпками, те спустят их снова.
 func reunite() -> void:
 	for t: Dictionary in _lost:
-		if not G.folk.villages.has(t.from) or not G.folk.villages.has(t.to) or not Traders.has(t.plan):
+		if not G.folk.villages.has(t.from) or not G.folk.villages.has(t.to) or not Shipwright.PLANS.has(t.plan):
 			continue
-		var s := Traders.spawn(t.plan, G.arr_xf(t.xf))
+		var s := Shipwright.spawn(t.plan, G.arr_xf(t.xf), 3)
 		t.erase("xf")
 		s.folk = str(t.from)
 		s.set_meta("plan", t.plan)

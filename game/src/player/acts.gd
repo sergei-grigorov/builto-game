@@ -139,8 +139,6 @@ func _look(now: bool) -> void:
 		"ghost": [_ghost.visible, _ghost.mesh, _ghost.global_transform, _ghost_mat.albedo_color]}
 	dirty = false
 	_scan()
-	if not HouseGhost.now and not angler.busy() and G.player.deck and G.player.vehicle == null and not G.player.climbing:
-		SideLadder.acts(self)
 	_grips()
 	Rank.order(self)
 	_had = is_instance_valid(target)
@@ -327,11 +325,10 @@ func _scan() -> void:
 		HouseGhost.now.options(self)
 		return
 	G.folk.harbor.hail(self)
-	Landfall.hail(self)
 	G.folk.parcel.hail(self)
 	for q in list:
 		Rank.low(q)  # вопрос с борта или от старшего приходит сам: под палец, занятый делом, он не встаёт
-	if G.folk.culprit.options(self) or G.folk.jail.options(self):
+	if G.folk.culprit.options(self):
 		return
 	if p.vehicle:
 		p.vehicle.options(self)
@@ -443,10 +440,6 @@ func _scan() -> void:
 				(c as Stash.Pile).options(self)
 		elif c is Graves.Rows:
 			(c as Graves.Rows).hail(self)
-		elif c is Graves.Lone:
-			(c as Graves.Lone).hail(self)
-		elif c is Farewell.Lying:
-			(c as Farewell.Lying).hail(self)
 		elif c is Shops.Good:
 			(c as Shops.Good).hail(self)
 		elif c is Bespoke.Stand:
@@ -732,7 +725,7 @@ func _o_rig(from: Vector3, dir: Vector3, id: String) -> bool:
 						return
 					G.snd.at("place_wood2", from)))
 				list.append(act(Lang.t("Отвязать"), "@free", "", 0.0, func() -> void: _knot = {}))
-			label = _named(spot.p)
+			label = Items.title((spot.p as Build.Piece).item)
 			if not r.is_empty():
 				return true
 			return not _knot.is_empty()
@@ -1587,7 +1580,7 @@ func _dig_option(at: Vector3, n: Vector3, m: int) -> void:
 			label = Lang.t("%s в породе%s") % [Ores.KIND[q.m][3], Lang.t(", крупный кусок") if float(q.s) > 0.35 else ""]
 			if k == "pick" and hand_tool().hard >= hard:
 				list.append(act(Lang.t("Выбить"), hand_id(), "chop", clampf(0.55 + hard * 0.9 / float(hand_tool().power), 0.5, 1.1), func() -> void: _pry(q, at, n), true))
-	var can: float = {"shovel": 0.30, "pick": 0.0, "hammer": 0.2}.get(k, 0.2)  # глину и утоптанную землю руки тоже берут, только долго
+	var can: float = {"shovel": 0.30, "pick": 0.0, "hammer": 0.2}.get(k, 0.12)
 	if k == "pick":
 		can = hand_tool().hard
 	if hard > can:
@@ -1601,7 +1594,7 @@ func _dig_option(at: Vector3, n: Vector3, m: int) -> void:
 	var pw: float = hand_tool().get("power", 0.6)
 	var t := 0.72
 	if k == "":
-		t = 0.62 if hard < 0.12 else 1.15
+		t = 0.62
 	elif k == "pick":
 		t = clampf(0.55 + hard * 0.9 / pw, 0.5, 1.1)
 	elif k == "shovel":
@@ -1635,16 +1628,8 @@ func _dig(at: Vector3, n: Vector3, hard: float, pw: float) -> void:
 	var r: float = {"shovel": 0.52, "pick": 0.46}.get(k, 0.36) * (1.0 + (pw - 1.0) * 0.10)
 	var c := at - n * r * 0.42
 	# Ровный пол удобнее рваного: вниз копаем чуть плоско.
-	var home := G.folk.at(at, 60.0)
-	if not home.is_empty() and Jail.by(home, at, 1.4):
-		Ward.dug(home, at)
-		G.folk.outcry.deed("dig", at)
 	G.folk.graves.mine = true
 	var d := G.terrain.dig(c, r, hard, 1.0 if n.y < 0.6 else 1.15)
-	# Точки земли стоят через полметра: малая горсть между ними не снимала ничего, и яма дальше не углублялась.
-	while Array(d.removed).max() <= 0.02 and int(d.get("blocked", 0)) == 0 and r < 0.6:
-		r += 0.09
-		d = G.terrain.dig(at - n * r * 0.42, r, hard, 1.0 if n.y < 0.6 else 1.15)
 	G.folk.graves.mine = false
 	_tire({"shovel": 1.1, "pick": 1.8}.get(k, 1.5))
 	p.bag.wear_hand()
@@ -1742,7 +1727,6 @@ func _new_fire(at: Vector3, kind: String) -> void:
 	at.y = G.world.surface(at.x, at.z, at.y + 0.6) if hit.collider.collision_layer == G.LAYER_TERRAIN else at.y
 	var f := G.fires.make(at, kind, p.yaw)
 	f.made = p.bag.hand().get("of", "")
-	f.set_meta("hand", true)  # чей огонь у чужих стен, видно всем: см. Outcry
 	if hit.collider is Vehicle:
 		f.ride(hit.collider)
 	if kind == "pile":
@@ -2060,21 +2044,6 @@ func _chip(q: Build.Piece, at: Vector3, force: float) -> void:
 	G.build.breach(q, at, 0.15, G.player.look() * -1.4)
 
 
-var _meant: Dictionary = {}  # чужая стена, которую рубят нарочно: где, до какого времени и когда на неё смотрели, мс
-
-
-## Игрок уже бил в это место и не отворачивался.
-func _meaning(at: Vector3) -> bool:
-	if _meant.is_empty():
-		return false
-	var t := Time.get_ticks_msec()
-	if t > int(_meant.till) or t > int(_meant.seen) + 1200 or at.distance_to(_meant.at) > 3.0:
-		_meant = {}
-		return false
-	_meant.seen = t
-	return true
-
-
 func _o_piece(q: Build.Piece) -> void:
 	var p := G.player
 	var b := p.bag
@@ -2082,7 +2051,7 @@ func _o_piece(q: Build.Piece) -> void:
 	var k := hand_kind()
 	var t := hand_tool()
 	var at: Vector3 = hit.position
-	label = _named(q)
+	label = Items.title(q.item)
 	if q.data.has("shop"):
 		label = Shops.NAME[q.data.shop]
 	elif q.nailed:
@@ -2090,7 +2059,7 @@ func _o_piece(q: Build.Piece) -> void:
 	if id == "brush":
 		Paint.options(self, q)
 		return
-	if id == "rag" and (q.data.has("paint") or q.data.has("back")):
+	if id == "rag" and q.data.has("paint"):
 		list.append(act(Lang.t("Смыть краску"), "rag", "scoop", 0.5, func() -> void:
 			Paint.put(q, "")
 			G.snd.at("splash1", at, -8.0), true))
@@ -2109,8 +2078,8 @@ func _o_piece(q: Build.Piece) -> void:
 		Squad.box_options(self, q)
 		return
 	if q.data.has("jail") and not G.folk.jail.on.is_empty():
-		if G.folk.jail.wall_acts(self, q, at):
-			return
+		G.folk.jail.wall_acts(self, q, at)
+		return
 	if q.fix == "lashed":
 		if q.data.st.id == "waterbutt":
 			Stock.acts(self, q.data.st, q.xf.origin, func() -> void: Stock.redraw(q.v, q.v._real(q) if q.v else q))
@@ -2160,32 +2129,23 @@ func _o_piece(q: Build.Piece) -> void:
 				Hatch.turn(real, q.v, not up)
 				G.snd.at("door_close" if up else "door_open", q.xf.origin)))
 		return
-	var deep: bool = q.data.has("shaft")
-	if (q.item == "block" or deep) and q.v == null:
-		# Заглянул в колодец - до ворота рукой подать. Лестница в шахте - его часть, а не чья-то лестница.
-		for i in G.build.structure.near(q.xf.origin + Vector3(0, 2.4 if deep else 0.9, 0), 3.4 if deep else 1.1):
-			var h: Build.Piece = G.build.parts.get(i)
-			if h and h.fix == "wellhead" and (not deep or G.flat(h.xf.origin - q.xf.origin).length() < 1.2):
-				_o_fixture(h)
-				return
 	if not q.data.has("poly") and q.fix != "":
 		_o_fixture(q)
+	elif q.item == "block" and q.v == null:
+		# Заглянул в колодец - до ворота рукой подать.
+		for i in G.build.structure.near(q.xf.origin + Vector3(0, 0.9, 0), 1.1):
+			var h: Build.Piece = G.build.parts.get(i)
+			if h and h.fix == "wellhead":
+				_o_fixture(h)
+				return
 	if q.fix in ["door", "shutter"]:
 		var f: Node = q.node
 		list.append(act(Lang.t("Закрыть") if q.data.get("open", false) else Lang.t("Открыть"), "@hand", "take", 0.3, func() -> void: (f as Fitted).toggle()))
 	var plain := q.fix == "" or q.data.has("poly")
 	var wood := q.stuff in ["wood", "thatch", "cloth"]
 	# Ломать главной кнопкой можно только своё, своим инструментом и не то, на чём стоишь: иначе касание экрана рубит палубу под ногами.
-	# Чужое сперва рубят малой кнопкой. Ударил нарочно - дальше это уже дело, и кнопка главная, пока смотришь на ту же стену.
-	var alien := q.folk > 0 and q.v == null
-	var meant := alien and _meaning(at)
 	var rough := func(a: Dictionary) -> Dictionary:
-		if alien:
-			var fn: Callable = a.fn
-			a.fn = func() -> void:
-				_meant = {"at": at, "till": Time.get_ticks_msec() + 10000, "seen": Time.get_ticks_msec()}
-				fn.call()
-		if alien and not meant or q.v != null and (q.v == p.deck or q.v.folk != ""):
+		if q.folk > 0 or q.v != null and (q.v == p.deck or q.v.folk != ""):
 			return Rank.small(a)
 		return a if k == "hammer" or k in (["axe", "saw"] if wood else ["pick"]) else Rank.low(a)
 	if k in ["axe", "saw", "knife"] and q.data.has("tips"):
@@ -2305,7 +2265,7 @@ func _o_piece(q: Build.Piece) -> void:
 			q.data.tar = true
 			b.use_hand()
 			G.snd.at("step_mud1", at, -6.0)))
-	if id == "" and (plain or q.fix in ["sit", "sling", "ladder", "lamp", "scarecrow", "sign", "wheel"] or _moves(q)) and q.data.get("how", "") != "in" and not q.nailed and Items.weight(G.build.stack_of(q)) < 30.0:
+	if id == "" and (plain or q.fix in ["sit", "sling", "ladder", "lamp", "scarecrow", "sign", "wheel"]) and q.data.get("how", "") != "in" and not q.nailed and Items.weight(G.build.stack_of(q)) < 30.0:
 		# Голой рукой доску из своего дома снимают нарочно, а не касанием экрана; чужое и палубу под собой - тем более.
 		var off := act(Lang.t("Точно снять?") if q.data.get("form", "") in ["keel", "rib"] and _sure(q) else Lang.t("Снять"), "@hand", "take", 0.5, func() -> void: _dismantle(q))
 		var site: bool = q.v == null and (q.data.has("keel") or q.data.has("form") or q.data.has("scaf"))  # на стапеле и на лесах разбирают то и дело
@@ -2337,7 +2297,7 @@ func _o_ship_part(q: Build.Piece) -> void:
 	var b := G.player.bag
 	var form: String = q.data.get("form", "")
 	if form != "":
-		label = {"skin": Lang.t("Обшивка"), "deck": Lang.t("Палуба"), "inner": Lang.t("Внутренняя обшивка"), "trim": Lang.t("Накладная доска"), "port": Lang.t("Пушечный люк"), "bulk": Lang.t("Переборка"), "net": Lang.t("Ванты"), "hang": Lang.t("Трап"), "ballast": Lang.t("Балласт"), "bag": Lang.t("Мешок с песком"), "scaf": Lang.t("Строительные леса"), "joinery": Builtin.title(str(q.data.get("kind", ""))), "stern": Lang.t("Резьба кормы")}.get(form, label)
+		label = {"skin": Lang.t("Обшивка"), "deck": Lang.t("Палуба"), "inner": Lang.t("Внутренняя обшивка"), "trim": Lang.t("Накладная доска"), "port": Lang.t("Пушечный люк"), "bulk": Lang.t("Переборка"), "net": Lang.t("Ванты"), "hang": Lang.t("Трап"), "ballast": Lang.t("Балласт"), "bag": Lang.t("Мешок с песком"), "scaf": Lang.t("Строительные леса")}.get(form, label)
 	if form == "keel" and hand_id() == "" :
 		var sh := Yard.ship_of(q)
 		if sh and sh.skins.is_empty():
@@ -2349,18 +2309,6 @@ func _o_ship_part(q: Build.Piece) -> void:
 				q.data.v = 3
 				Yard.touch()
 				G.say(Lang.t("Обводы: %s. %s") % [Yard.HULLS[q.data.hull], [Lang.t("Шлюпке - круглая скула, большому судну - плоское днище"), Lang.t("Больше груза, медленнее ход"), Lang.t("Быстрее ход, меньше места"), Lang.t("Борта заваливаются внутрь: пузатый трюм и узкая палуба"), Lang.t("Низкий борт, круглая скула, срезанная корма: под вёсла")][q.data.hull]], "ok")))
-	if q.v and G.player.deck == q.v and not q.v.rows.is_empty() and form in ["rib", "deck", "grate", "keel", "inner", "skin", "cap", "kit"]:
-		# В лодке не выцеливают банку: стоишь рядом с парой вёсел - садись.
-		var here := q.v.global_transform.affine_inverse() * G.player.global_position
-		if q.v.rows.any(func(r: Rowing) -> bool: return is_instance_valid(r) and absf(r.position.z - 0.32 - here.z) < (2.2 if q.v._len < 5.0 else 1.3)):
-			var row := Build.Piece.new()
-			for p: Build.Piece in q.v.parts:
-				if p == q.v.rows[q.v._pair_at(here.z)].piece:
-					row.data = p.data
-					row.item = p.item
-					row.size = p.size
-					row.xf = q.v.global_transform * p.xf
-			list.append(act(Lang.t("За вёсла"), "oars", "", 0.0, func() -> void: q.v.board(row)))
 	if form in ["thwart", "oars", "lock"]:
 		label = {"thwart": Lang.t("Банка"), "oars": Lang.t("Вёсла"), "lock": Lang.t("Уключины")}[form]
 		if q.v and form != "lock":
@@ -2492,10 +2440,6 @@ func _wrong(q: Build.Piece, what := "break", k := 5) -> void:
 	if q.v and q.v.folk != "":
 		G.folk.culprit.broke(q.v, Hole.hull(q))
 	Ruin.hit(q)
-	if q.v == null and what == "break":
-		G.folk.outcry.deed("hew", hit.get("position", q.xf.origin), q)
-	elif q.v == null and what == "fire":
-		G.folk.outcry.deed("fire", q.xf.origin, q)
 	if q.folk > 0 and not q.data.has("trek") and not q.data.has("jail"):
 		G.folk.gossip.spoil(q.xf.origin, what, k)
 
@@ -2543,23 +2487,6 @@ static func _scrap(st: Dictionary, xf: Transform3D) -> void:
 			G.loose.spawn({"id": q[0], "n": n}, Transform3D(Basis(Vector3.UP, G.rng.randf() * TAU), o), Vector3(0, 0.6, 0))
 
 
-## На палубе с креном вещь стоит на всём донце, а не отвесно к морю на одном углу.
-func _on_deck(id: String) -> void:
-	if _plan.has("yard") or not Items.get_def(id).get("part", {}).get("fix", "") in ["table", "bed", "chest", "barrel", "sit", "chair", "bench", "workbench"] or not hit.has("normal"):
-		return
-	var o: Transform3D = _plan.deck
-	var t: Transform3D = o.affine_inverse() * (_plan.xf as Transform3D)
-	if (hit.normal as Vector3).dot(o.basis.y) < 0.9 or t.basis.y.y < 0.9:
-		return
-	var q := o.affine_inverse() * (hit.position as Vector3)
-	_plan.xf = o * Transform3D(Basis(Vector3.UP, atan2(-t.basis.x.z, t.basis.x.x)), Vector3(t.origin.x, q.y + float(_plan.size.y) * 0.5, t.origin.z))
-
-
-## Мебель на своём судне переставляют руками: стол, кровать, пустой сундук, бочка и полка.
-static func _moves(q: Build.Piece) -> bool:
-	return q.v != null and q.v.folk == "" and (q.fix in ["table", "bed"] or q.fix in ["chest", "barrel"] and (q.data.get("items", []) as Array).is_empty())
-
-
 func _dismantle(q: Build.Piece) -> void:
 	if not _sure(q) and _warn(q):
 		return
@@ -2567,10 +2494,6 @@ func _dismantle(q: Build.Piece) -> void:
 		Lamps.take(q)
 		return
 	G.folk.hole.touch(q, hit.get("position", q.xf.origin))
-	if q.v == null and q.folk > 0 and hand_id() == "":
-		G.folk.outcry.deed("hew", q.xf.origin, q)  # снял руками: чужое всё равно чужое
-		if not q.data.has("trek") and not q.data.has("jail"):
-			G.folk.gossip.spoil(q.xf.origin, "break", 5)
 	Ruin.hit(q)
 	var b := G.player.bag
 	q = G.build.strip(q, hit.get("position", q.xf.origin))
@@ -2667,10 +2590,8 @@ func _o_fixture(q: Build.Piece) -> void:
 						if wait != "":
 							G.say(wait, "bad")
 							return
-						if not G.folk.seize.stops(q.v):
-							wait = Weigh.order(q.v, q.v.moored)
-							if wait != "":
-								G.say(wait)))
+						q.v.moored = not q.v.moored
+						G.snd.at("metal", q.xf.origin)))
 		"trough":
 			if Items.get_def(id).has("food") or id == "fiber":
 				list.append(act(Lang.t("Насыпать корм"), id, "put", 0.4, func() -> void:
@@ -2838,9 +2759,6 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 		_o_lay(h, def, raw_use)
 		return
 	_plan = G.build.plan(h, hit, p.yaw, turn, tilt, free, pose, assist)
-	if _plan.get("target") and (_plan.target as Build.Piece).v:
-		_plan.deck = (_plan.target as Build.Piece).v.global_transform  # где судно было, когда сюда смотрели
-		_on_deck(h.id)
 	if not _plan.has("yard") and def.part.get("ship", false):
 		if h.id != "rope":
 			label = Items.title(h.id) + Lang.t(": нужно судно на киле")
@@ -2981,13 +2899,13 @@ func _o_lay(h: Dictionary, def: Dictionary, raw_use: bool) -> void:
 	var q := Lay.plan(one, hit, G.player.yaw, turn)
 	var on := hit.get("collider") as Vehicle
 	var a := _lay_act(h, def, h.id)
-	_show_ghost(str(def.part.mesh) + ("0" if def.part.has("vary") else ""), q.xf, q.size, not q.has("bad"))
+	_show_ghost(str(def.part.mesh) + ("0" if def.part.has("vary") else ""), q.xf, q.size, true)
 	if raw_use:
 		list.append(a)
 	else:
 		list.push_front(a)
 	list.append(act(Lang.t("Повернуть"), "@turn", "", 0.0, func() -> void: turn = fposmod(turn + 45.0, 360.0)))
-	label = Items.title(h.id) + "\n" + (str(q.bad) if q.has("bad") else Lang.t("В кучу деревни: пойдёт на новый дом") if q.has("heap") else Lang.t("Жители унесут это на стройку") if on == null and Gifts.wants(h.id, (q.xf as Transform3D).origin) else Lang.t("Ляжет свободно, без клиньев"))
+	label = Items.title(h.id) + "\n" + (Lang.t("В кучу деревни: пойдёт на новый дом") if q.has("heap") else Lang.t("Жители унесут это на стройку") if on == null and Gifts.wants(h.id, (q.xf as Transform3D).origin) else Lang.t("Ляжет свободно, без клиньев"))
 
 
 ## Бочонок, тюк, ящик с плеча: стоймя туда, куда смотришь, на землю или на палубу.
@@ -3008,11 +2926,7 @@ func _o_set(h: Dictionary) -> void:
 		var on := hit.get("collider") as Vehicle
 		var one := st.duplicate(true)
 		one.n = 1
-		var way := Lay.plan(one, hit, G.player.yaw, turn)
-		if way.has("bad"):
-			G.say(way.bad, "bad")
-			return
-		Lay.put(one, way, on)
+		Lay.put(one, Lay.plan(one, hit, G.player.yaw, turn), on)
 		bag.use_hand()
 		G.snd.at("place_wood2", G.player.global_position + G.player.look(), -3.0), true))
 	list.append(act(Lang.t("Повернуть"), "@turn", "", 0.0, func() -> void: turn = fposmod(turn + 45.0, 360.0)))
@@ -3028,9 +2942,6 @@ func _lay_act(h: Dictionary, def: Dictionary, pic: String) -> Dictionary:
 		var one := bag.hand().duplicate()
 		one.n = 1
 		var q := Lay.plan(one, hit, G.player.yaw, turn)
-		if q.has("bad"):
-			G.say(q.bad, "bad")
-			return
 		Lay.put(one, q, hit.get("collider") as Vehicle)
 		bag.use_hand()
 		_tire(0.2)
@@ -3056,8 +2967,6 @@ func _place() -> void:
 	var d := Items.get_def(h.id)
 	var xf: Transform3D = _plan.xf
 	var tg: Build.Piece = _plan.target
-	if tg and tg.v and _plan.has("deck"):
-		xf = tg.v.global_transform * (_plan.deck as Transform3D).affine_inverse() * xf  # пока махали рукой, палубу качнуло
 	var data: Dictionary = (_plan.get("data", {}) as Dictionary).duplicate(true)
 	var cost := int(_plan.get("cost", 1))
 	var pegs := pegs_for(h.id)
@@ -3319,11 +3228,6 @@ func _o_vehicle(v: Vehicle) -> void:
 		list.push_front(act(Lang.t("Грести"), hand_id(), "paddle", 0.9, func() -> void: v.paddle(G.player.look()), true))
 	if not v._afloat and not v.hauling and v._wheels.is_empty() and not v.lost and not v.sunk and v.stowed == null and list.size() < 5 and (v._len < Vehicle.BOAT + 1.5 or v.near_slip()):
 		list.append(act(Lang.t("Столкнуть на воду"), "@hand", "put", 0.9, func() -> void: v.go_water(v.near_slip() != null)))
-	if (v._afloat or G.water.level(v.global_position) > -900.0) and not v.hauling and not v.lost and not v.sunk and v.stowed == null and v._len < 6.7 and G.player.deck != v and list.size() < 5:
-		list.append(act(Lang.t("Толкнуть"), "@hand", "put", 0.6, func() -> void:
-			if is_instance_valid(v):
-				v.moored = false
-				v.heave(G.player.look()), true))
 	if tug.body != v and Hawser.fits(v):
 		var at: Vector3 = hit.position
 		var go := act(Lang.t("Тянуть за собой"), "rope", "take", 0.5, func() -> void:
@@ -3402,8 +3306,3 @@ func _loose_arrow(k: float) -> void:
 	_tire(2.0)
 	G.snd.ui("bow", -2.0)
 	Shot.fire(p.eye() + p.look() * 0.6 - Vector3(0, 0.06, 0), p.look() * lerpf(16.0, 46.0, k), "arrow", 34.0 * k, p)
-
-
-## Как называется вещь под рукой: у домашней утвари имя своё, хоть она и сделана из доски.
-static func _named(p: Build.Piece) -> String:
-	return Nooks.title(p.data.nook) if p.data.has("nook") else Items.title(p.item)

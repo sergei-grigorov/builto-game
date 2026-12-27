@@ -56,9 +56,7 @@ func touch(q: Build.Piece, at: Vector3) -> void:
 
 
 ## Ядро с судна игрока или таран: это слышали все, кто рядом.
-func struck(v: Vehicle, at: Vector3, ram := false) -> void:
-	if ram and is_instance_valid(v) and not v.sunk:
-		G.folk.seize.rammed(v)
+func struck(v: Vehicle, at: Vector3) -> void:
 	if v == null or v.sunk or judge(v) != "village":
 		return
 	var r := _of(v)
@@ -287,7 +285,7 @@ func _prize(ship: Vehicle, v: Dictionary) -> void:
 	G.say(Lang.t("Вражеское судно на дне или к тому идёт. Дома, в деревне %s, за это наградят") % home.name, "ok")
 
 
-## Вернулся домой: награду выносит старший. Монетами, а не хватает в казне - припасами.
+## Вернулся домой: награда монетами, а не хватает в казне - припасами.
 func _reward() -> void:
 	var home := G.folk.elder.village()
 	for d: Dictionary in dues.duplicate():
@@ -296,32 +294,23 @@ func _reward() -> void:
 			continue
 		if home.get("fire") == null or G.flat(home.fire).distance_to(G.flat(G.player.global_position)) > 30.0 or G.player.dead:
 			continue
-		if G.folk._live.has(home.id):
-			Giver.send(home, "crate", Lang.t("несёт тебе награду"), _hand.bind(home, d))
-			continue
-		_hand(home, d)
-
-
-func _hand(home: Dictionary, d: Dictionary) -> void:
-	if not dues.has(d):
-		return
-	dues.erase(d)
-	var got := {}
-	var n := mini(int(d.n), int(home.coins) / 2)
-	if n > 0:
-		home.coins = int(home.coins) - n
-		got.coin = n
-	var left := int(d.n) - n
-	var stock: Dictionary = home.get("stock", {})
-	for id: String in ["bread", "rope", "plank", "cloth", "log"]:
-		var k := mini(int(stock.get(id, 0)) / 2, int(left / maxf(1.0, Folk.price(id))))
-		if k > 0:
-			stock[id] = int(stock[id]) - k
-			got[id] = k
-			left -= k * Folk.price(id)
-	for id: String in got:
-		G.player.bag.gain({"id": id, "n": int(got[id])}, G.player.global_position)
-	G.say(Lang.t("%s: за вражеское судно спасибо. Твоя награда: %s") % [home.name, Court.list_of(got)] if not got.is_empty() else Lang.t("%s: за вражеское судно спасибо. Наградить пока нечем") % home.name, "ok")
+		dues.erase(d)
+		var got := {}
+		var n := mini(int(d.n), int(home.coins) / 2)
+		if n > 0:
+			home.coins = int(home.coins) - n
+			got.coin = n
+		var left := int(d.n) - n
+		var stock: Dictionary = home.get("stock", {})
+		for id: String in ["bread", "rope", "plank", "cloth", "log"]:
+			var k := mini(int(stock.get(id, 0)) / 2, int(left / maxf(1.0, Folk.price(id))))
+			if k > 0:
+				stock[id] = int(stock[id]) - k
+				got[id] = k
+				left -= k * Folk.price(id)
+		for id: String in got:
+			G.player.bag.gain({"id": id, "n": int(got[id])}, G.player.global_position)
+		G.say(Lang.t("%s: за вражеское судно спасибо. Твоя награда: %s") % [home.name, Court.list_of(got)] if not got.is_empty() else Lang.t("%s: за вражеское судно спасибо. Наградить пока нечем") % home.name, "ok")
 
 
 # --- запись

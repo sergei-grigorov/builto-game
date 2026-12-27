@@ -45,7 +45,7 @@ func refresh() -> void:
 			h.mesh = Props.mesh("hook")
 			var l := G.model("", rig)
 			l.mesh = Rig._mesh_of("tube")
-			G.dye(l, "tint", Color("b99a63"))
+			l.set_instance_shader_parameter("tint", Color("b99a63"))
 			for n: MeshInstance3D in [b, h]:
 				n.material_override = G.mat("solid")
 				rig.add_child(n)

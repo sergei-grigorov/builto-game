@@ -60,7 +60,7 @@ static func fate() -> String:
 	for c in G.folk.fleet.crews():
 		if not c.mates.is_empty():
 			var cap := c.mates.filter(func(m: Dictionary) -> bool: return m.get("cap", false))
-			out.append(Lang.t("Судно «%s», людей: %d. Стоит и ждёт, капитан %s") % [G.folk.fleet.title(c), c.heads(), (cap[0] if not cap.is_empty() else c.mates[0]).name])
+			out.append(Lang.t("Судно «%s», людей: %d. Стоит и ждёт, капитан %s") % [G.folk.fleet.title(c), c.mates.size(), (cap[0] if not cap.is_empty() else c.mates[0]).name])
 	return ". ".join(out) + "." if not out.is_empty() else ""
 
 

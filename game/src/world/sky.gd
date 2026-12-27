@@ -32,7 +32,6 @@ var _flakes: CPUParticles3D
 var _flash := 0.0
 var _drift := 0.0
 var _cave := 0.0
-var _shut := 0.0  # насколько над головой закрыто
 var _tick := 0.0
 var _temp_col := {}
 var _shelter := false
@@ -101,7 +100,7 @@ static func _ball() -> ArrayMesh:
 
 func apply_quality() -> void:
 	var q: int = clampi(G.opt.get("quality", 1), 0, 2)
-	_shade.setup(G.opt.get("shadows", true) and Options.shadows_fit, [576, 768, 1152][q])
+	_shade.setup(G.opt.get("shadows", true) and Options.shadows_fit, [768, 1024, 1536][q])
 
 
 func _rainfall(snow: bool) -> CPUParticles3D:
@@ -279,9 +278,8 @@ func _process(dt: float) -> void:
 		_dive_was = dive.amount
 		_apply()
 	_dome.global_position = cam
-	Cover.watch(cam)
 	_shade.follow(cam, sun_from)
-	_amb.w = Glow.push(cam, _room, dt)
+	_amb.w = Glow.push(cam, _room)
 	RenderingServer.global_shader_parameter_set("amb_light", _amb)
 	# Каждый кадр: по этому месту растения вдали растут и сменяют друг друга, пять раз в секунду вышло бы дёргано.
 	var at := G.player.global_position
@@ -361,8 +359,7 @@ func _apply() -> void:
 	elif G.player and G.player.deep > 3.0:
 		var k := clampf((G.player.deep - 3.0) / 6.0, 0.0, 1.0)
 		_cave = lerpf(_cave, k * G.player.closed_in, 0.25)
-		_shut = lerpf(_shut, G.player.closed_in, 0.25)
-		k *= _shut * (0.45 + 0.55 * _cave)  # темнеет от свода над головой, а не от глубины: в открытую яму светит небо
+		k *= 0.45 + 0.55 * _cave
 		shade = shade.lerp(Vector3(0.050, 0.052, 0.064), k)
 		fog_c = fog_c.lerp(Color("121018"), _cave)
 		end = lerpf(end, 30.0, _cave)
@@ -371,7 +368,6 @@ func _apply() -> void:
 		cam_low = _cave
 	else:
 		_cave = 0.0
-		_shut = 0.0
 	_amb = Vector4(shade.x, shade.y, shade.z, _amb.w)
 	_room = clampf(1.06 - (shade.y + sun.y * 0.7) * 1.15, 0.18, 1.0)
 	sun += Vector3.ONE * _flash * 1.5
@@ -400,7 +396,6 @@ func _apply() -> void:
 	Fx.light(1.0 - night)
 	RenderingServer.global_shader_parameter_set("sun_dir", Vector4(dir.x, dir.y, dir.z, (1.0 - over) * (0.35 if moon else 1.0)))
 	RenderingServer.global_shader_parameter_set("sky_low", hor.lerp(mid, 0.4))
-	G.water.tint(sun, shade, Vector4(dir.x, dir.y, dir.z, (1.0 - over) * (0.35 if moon else 1.0)), hor.lerp(mid, 0.4), Vector4(fl.r, fl.g, fl.b, begin), Vector2(1.0 / maxf(end - begin, 1.0), thick), Vector3(lamp.x, lamp.y, lamp.z).min(Vector3.ONE))
 	var gr: float = [0.0, 20.0, 30.0, 38.0][clampi(G.opt.get("grass", 1), 0, 3)] * Options.grass_fit
 	_wide = Vector2(gr, h)
 

@@ -462,12 +462,12 @@ class Job extends RefCounted:
 	func _slack() -> Array:
 		var cloth := 0
 		for p in v.rig.spars:
-			if not p.data.has("sail") and not p.data.has("bare"):
+			if not p.data.has("sail"):
 				cloth += int(v.rig.measure(p).n)
 		return [["sailcloth", cloth]] if cloth > 0 else []
 
 	func _bare_masts() -> bool:
-		return v.parts.any(func(p: Build.Piece) -> bool: return p.item == "mast") and (v.rig.spars.is_empty() or v.rig.spars.any(func(p: Build.Piece) -> bool: return not p.data.has("sail") and not p.data.has("bare")))
+		return v.parts.any(func(p: Build.Piece) -> bool: return p.item == "mast") and (v.rig.spars.is_empty() or v.rig.spars.any(func(p: Build.Piece) -> bool: return not p.data.has("sail")))
 
 	## Чего так и не нашлось: вещь -> сколько.
 	func lacks() -> Dictionary:
@@ -710,7 +710,8 @@ class Job extends RefCounted:
 			return true
 		var p := piece(t)
 		if p == null:
-			return _fallen(t)
+			t.w = "gone"
+			return false
 		if p.item == "lashed" and p.data.has("st"):
 			t.st = p.data.st
 			if t.recs.size() == 1 and t.recs[0].d.has("st"):
@@ -725,30 +726,6 @@ class Job extends RefCounted:
 		t.w = "hand"
 		if t.k == "powder":
 			_pyre = 0.0
-		return true
-
-	## Вещь не на своём месте: опрокинулась и лежит рядом - поднимают с земли. false - и рядом нет, пропала.
-	func _fallen(t: Dictionary) -> bool:
-		var one: Dictionary = t.recs[0] if t.recs.size() == 1 else {}
-		var best: LooseItem = null
-		var near := 7.0
-		for n: Node in G.loose.get_children():
-			var b := n as LooseItem
-			if b == null or b.is_queued_for_deletion() or b.st.is_empty() or b.st.id != t.st.id and b.st.id != one.get("i", ""):
-				continue
-			var d := b.global_position.distance_to(t.at)
-			if d < near:
-				near = d
-				best = b
-		if best == null:
-			t.w = "gone"
-			return false
-		if best.st.id == t.st.id:
-			t.st = best.st
-			if (one.get("d", {}) as Dictionary).has("st"):
-				one.d.st = t.st
-		best.queue_free()
-		t.w = "hand"
 		return true
 
 	# --- кто и чем

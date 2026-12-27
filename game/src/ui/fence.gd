@@ -3,7 +3,6 @@ extends Control
 ## Шкала загрузки: на двух жердях встают дощечки, каждая прибита двумя гвоздями. Последняя ещё качается.
 
 const N := 18
-const DARK := Color("2e1a0c")  # как Kit.DARK: чужих имён тут нет, шкалу показывает и самая первая сцена, см. launch.gd
 
 var value := 0.0:
 	set(v):
@@ -20,18 +19,11 @@ func _process(dt: float) -> void:
 		queue_redraw()
 
 
-static func _box(c: Color, r: int) -> StyleBoxFlat:
-	var b := StyleBoxFlat.new()
-	b.bg_color = c
-	b.set_corner_radius_all(r)
-	return b
-
-
 func _draw() -> void:
 	var w := size.x / N
 	for y: float in [0.34, 0.72]:
-		draw_style_box(_box(DARK, 4), Rect2(0, size.y * y - 2.0, size.x, 14))
-		draw_style_box(_box(Color("8a5a30"), 3), Rect2(2, size.y * y, size.x - 4, 9))
+		draw_style_box(Kit.box(Kit.DARK, 4, 0), Rect2(0, size.y * y - 2.0, size.x, 14))
+		draw_style_box(Kit.box(Color("8a5a30"), 3, 0), Rect2(2, size.y * y, size.x - 4, 9))
 	var full := _seen * N
 	for i in N:
 		var k := clampf(full - i, 0.0, 1.0)
@@ -50,8 +42,8 @@ func _draw() -> void:
 			var x := r.position.x + r.size.x * (0.25 + 0.25 * j)
 			draw_line(Vector2(x, r.position.y + 10.0 + 9.0 * ((i + j) % 3)), Vector2(x, r.end.y - 8.0 - 11.0 * ((i * 2 + j) % 3)), Color(0.45, 0.28, 0.12, 0.35 * k), 2.0)
 		pts.append(pts[0])
-		draw_polyline(pts, Color(DARK, k), 2.5)
+		draw_polyline(pts, Color(Kit.DARK, k), 2.5)
 		if k >= 1.0:
 			for y: float in [0.34, 0.72]:
-				draw_rect(Rect2(-2.5, size.y * y - at.y + 1.0, 5, 5), DARK)
+				draw_rect(Rect2(-2.5, size.y * y - at.y + 1.0, 5, 5), Kit.DARK)
 		draw_set_transform(Vector2.ZERO)

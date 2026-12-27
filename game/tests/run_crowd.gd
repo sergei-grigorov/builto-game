@@ -1,7 +1,6 @@
 extends RefCounted
-## Люди не стоят друг в друге и во весь рост в шалаше: разбор пары по случаям (n), двое из одной точки расходятся (p), вечер у костра деревни (e),
-## лагерь отряда вечером, ночью и утром (c); из ямы вылезают сами (y);
-## колодец: сперва кольцо, потом шахта, а упавший вылезает по лестнице (w); яму на дороге обходят (h).
+## Люди не стоят друг в друге и во весь рост в шалаше: двое из одной точки расходятся (p), вечер у костра деревни (e),
+## лагерь отряда вечером, ночью и утром (c); из ямы вылезают сами (y).
 
 
 func run(t: Node, seed_v: int) -> void:
@@ -9,7 +8,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.opt.tips = false
 	G.sky.set_weather("clear", 60.0)
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "npecywh"
+	var only: String = a[3] if a.size() > 3 else "pecy"
 	for c: String in only:
 		await call("_" + c, t)
 
@@ -44,33 +43,6 @@ func _p(t: Node) -> void:
 		q.queue_free()
 
 
-var _hist := {}  # человек -> последние замеры, четыре на секунду
-var _tale := {}  # слившаяся пара -> как сходились
-
-
-func _note(q: Person) -> void:
-	var h: Array = _hist.get_or_add(q.get_instance_id(), [])
-	var hut := Detour.hut_at(q.global_position, 0.3)
-	h.append({"p": q.global_position, "s": "%s%s%s%s%s, цель %s%s, сторонится %s" % [q.state, " [%s]" % q._steps[0].do if not q._steps.is_empty() else "", " лезет" if not q._way.is_empty() else "", " ждёт очереди" if q._queued else "", " у шалаша" if not hut.is_empty() else "", q._path_to.snappedf(0.1), " поворот %s" % q._path[0].snappedf(0.1) if q._path.size() > 1 else "", q._crowd.snappedf(0.1)]})
-	if h.size() > 16:
-		h.pop_front()
-
-
-## Последние три секунды двоих, пока не слились: где был каждый, что делал, куда шёл и сколько было между ними.
-func _story(a: Person, b: Person) -> void:
-	var k := "%s и %s" % [_kind(a), _kind(b)]
-	if _tale.has(k) and Time.get_ticks_msec() - int(_tale[k]) < 20000:
-		return
-	_tale[k] = Time.get_ticks_msec()
-	var x: Array = _hist[a.get_instance_id()]
-	var y: Array = _hist[b.get_instance_id()]
-	print("    СЛИЛИСЬ %s, час %.2f, до игрока %.1f, огонь %s:" % [k, G.sky.hour(), a.global_position.distance_to(G.player.global_position), str((G.folk.squad.camp.at as Vector3).snappedf(0.1)) if not G.folk.squad.camp.is_empty() else "-"])
-	for i in mini(x.size(), y.size()):
-		var e: Dictionary = x[x.size() - mini(x.size(), y.size()) + i]
-		var f: Dictionary = y[y.size() - mini(x.size(), y.size()) + i]
-		print("      %.2f м | %s %s | %s %s" % [G.flat((e.p as Vector3) - (f.p as Vector3)).length(), (e.p as Vector3).snappedf(0.1), e.s, (f.p as Vector3).snappedf(0.1), f.s])
-
-
 func _kind(q: Person) -> String:
 	return "%s№%d" % [(q.brain.get_script() as Script).get_global_name() if q.brain else "житель", q.index]
 
@@ -87,8 +59,6 @@ func _watch(t: Node, men: Callable, sec: float) -> Array:
 	while Time.get_ticks_msec() - t0 < sec * 1000.0:
 		await t.sec(0.25)
 		var all: Array = men.call()
-		for q: Person in all:
-			_note(q)
 		for i in all.size():
 			for j in i:
 				var a: Person = all[i]
@@ -102,10 +72,8 @@ func _watch(t: Node, men: Callable, sec: float) -> Array:
 					bad += 1
 					hold[k] = int(hold.get(k, 0)) + 1
 					long = maxi(long, hold[k])
-					if int(hold[k]) == 3:
-						_story(a, b)
 					if int(hold[k]) > 2:
-						who["%s и %s: %s %s %s | %s %s %s, до дома %.1f и %.1f, до игрока %.1f, цели врозь на %.1f, поворотов %d и %d, час %.1f" % [_kind(a), _kind(b), a.role, a.state, a._steps.map(func(e: Dictionary) -> String: return e.do), b.role, b.state, b._steps.map(func(e: Dictionary) -> String: return e.do), a.global_position.distance_to(a.home), b.global_position.distance_to(b.home), a.global_position.distance_to(G.player.global_position), a._path_to.distance_to(b._path_to), a._path.size(), b._path.size(), G.sky.hour()]] = hold[k]
+						who["%s и %s: %s %s %s | %s %s %s, до дома %.1f и %.1f" % [_kind(a), _kind(b), a.role, a.state, a._steps.map(func(e: Dictionary) -> String: return e.do), b.role, b.state, b._steps.map(func(e: Dictionary) -> String: return e.do), a.global_position.distance_to(a.home), b.global_position.distance_to(b.home)]] = hold[k]
 				else:
 					hold.erase(k)
 				least = minf(least, g)
@@ -153,7 +121,7 @@ func _c(t: Node) -> void:
 	await t.stand(o + Vector3(0, 0.4, 0))
 	var s := G.folk.squad
 	s.mates.clear()
-	var v: Dictionary = G.folk.around(o, 6)[-1]  # издалека: здешние ночью ушли бы спать домой, а не в шалаш
+	var v: Dictionary = G.folk.around(o, 2)[0]
 	G.sky.time = floorf(G.sky.time) + 0.36
 	for i in 6:
 		s.mates.append({"village": v.id, "index": 40 + i, "name": "Мирон%d" % i, "trade": ["cook", "build", "wood", "hunt", "mine", "guard"][i], "role": "", "job": "own", "work": "hunter", "fed": G.sky.time, "use": G.sky.time, "tired": 0.0, "at": G.arr(o), "post": G.arr(o), "since": G.sky.time, "near": G.sky.time})
@@ -180,7 +148,6 @@ func _c(t: Node) -> void:
 				bad[2] = "%s %s %.2f" % [q.state, q._steps.map(func(e: Dictionary) -> String: return e.do), q._duck]
 	var worst := 0
 	var close := 9.0
-	var pairs := {}
 	for e: Array in [[0.90, 14.0, "вечер"], [0.98, 14.0, "ночь"], [1.24, 16.0, "утро"]]:
 		G.sky.time = floorf(G.sky.time) + float(e[0])
 		var t0 := Time.get_ticks_msec()
@@ -188,101 +155,13 @@ func _c(t: Node) -> void:
 			var w := await _watch(t, men, 0.6)
 			worst = maxi(worst, int(w[3]))
 			close = minf(close, float(w[2]))
-			pairs.merge(w[4])
 			look.call()
 		print("    %s: %s" % [e[2], (men.call() as Array).map(func(q: Person) -> String: return q.state)])
 	Engine.time_scale = 1.0
 	t.ok(bad[1] > 0 and bad[0] <= bad[1] / 20, "в шалаше лежат, сидят или согнуты: во весь рост %d из %d %s" % bad)
-	t.ok(worst < 3, "в лагере не стоят друг в друге: ближе всего %.2f м %s" % [close, pairs])
+	t.ok(worst < 3, "в лагере не стоят друг в друге: ближе всего %.2f м" % close)
 	s.mates.clear()
 	s.camp = {}
-
-
-## Разбор по случаям: двоих ставят в исходные точки и смотрят, разводит ли их что-нибудь. Печатает каждый шаг, пока они вместе.
-func _n(t: Node) -> void:
-	var v: Dictionary = G.folk.around(G.player.global_position, 2)[0]
-	var Y: RefCounted = load("res://tests/run_yard.gd").new()
-	var o: Vector3 = await Y._flat(t)
-	await t.stand(o + Vector3(0, 0.4, 9))
-	G.sky.time = floorf(G.sky.time) + 0.42
-	# [что, где первый, куда, где второй, куда, скорость второго, занятие второго]
-	for c: Array in [
-			["в одну точку с разных сторон", Vector3(-4, 0, -1.2), Vector3(3, 0, 0), Vector3(-4, 0, 1.2), Vector3(3, 0, 0), 1.6, "walk"],
-			["бок о бок к соседним местам", Vector3(-4, 0, 0), Vector3(4, 0, -0.45), Vector3(-4.1, 0, 0.1), Vector3(4, 0, 0.45), 1.6, "walk"],
-			["догоняет", Vector3(-3, 0, 0), Vector3(6, 0, 0), Vector3(-4, 0, 0), Vector3(6, 0, 0.1), 2.4, "walk"],
-			["навстречу", Vector3(-4, 0, 0), Vector3(5, 0, 0), Vector3(4, 0, 0), Vector3(-5, 0, 0), 1.6, "walk"],
-			["мимо сидящего", Vector3(-4, 0, 0), Vector3(4, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), 0.0, "sit"],
-			["мимо занятого делом", Vector3(-4, 0, 0), Vector3(4, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), 0.0, "work"],
-			["оба стоят в одной точке за делом", Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0.05, 0, 0), Vector3(0.05, 0, 0), 0.0, "work"],
-			["оба сидят в одной точке", Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0.05, 0, 0), Vector3(0.05, 0, 0), 0.0, "sit"]]:
-		for fast: float in [1.0, 4.0]:
-			var men: Array[Person] = []
-			for i in 2:
-				var b := Doer.new()
-				b.to_ = t.ground(o.x + (c[2 + i * 2] as Vector3).x, o.z + (c[2 + i * 2] as Vector3).z)
-				b.sp = 1.6 if i == 0 else float(c[5])
-				b.what = str(c[6]) if i == 1 or (c[1] as Vector3) == Vector3.ZERO else "walk"
-				var q := Brain.spawn(v, 940 + i, "trader", o, b)
-				q.global_position = t.ground(o.x + (c[1 + i * 2] as Vector3).x, o.z + (c[1 + i * 2] as Vector3).z) + Vector3(0, 0.1, 0)
-				q.reset_physics_interpolation()
-				men.append(q)
-			Engine.time_scale = fast
-			var hold := 0
-			var most := 0
-			var least := 9.0
-			var steps := PackedStringArray()
-			for k in 28:
-				await t.sec(0.25)
-				var a := men[0]
-				var b := men[1]
-				var g := _gap(a, b)
-				least = minf(least, g)
-				hold = hold + 1 if g < 0.35 else 0
-				most = maxi(most, hold)
-				if g < 0.8 and steps.size() < 12:
-					steps.append("%.2f м, врозь вдоль %.2f поперёк %.2f, шаг %.1f и %.1f, поворот %.0f и %.0f град, сторонятся %s %s" % [g, absf(a.global_position.x - b.global_position.x), absf(a.global_position.z - b.global_position.z), a.velocity.length(), b.velocity.length(), rad_to_deg(a._yaw), rad_to_deg(b._yaw), a._crowd.snappedf(0.1), b._crowd.snappedf(0.1)])
-			Engine.time_scale = 1.0
-			t.ok(most < 3, "%s, время x%d: слиты %d замеров подряд, ближе всего %.2f м" % [c[0], int(fast), most, least])
-			if most >= 1:
-				print("      ", "\n      ".join(steps))
-			for q in men:
-				G.folk.people.erase(q)
-				q.queue_free()
-			await t.sec(0.2)
-	# Игрок стоит у самого места и не уходит, как пленный у костра: ждут его недолго, а не до утра.
-	for c: Array in [["место в шаге за игроком", 1.1], ["место в полушаге перед ним", -0.9], ["игрок на самом месте", 0.0]]:
-		await t.stand(o + Vector3(0, 0.4, 0))
-		var b := Doer.new()
-		b.polite = true
-		b.to_ = t.ground(o.x + float(c[1]), o.z)
-		var q := Brain.spawn(v, 940, "trader", o, b)
-		q.global_position = t.ground(o.x - 5.0, o.z + 0.3) + Vector3(0, 0.1, 0)
-		q.reset_physics_interpolation()
-		var near := 0.4 if float(c[1]) != 0.0 else 1.0
-		var late := 0.0
-		while late < 25.0 and G.flat(q.global_position - b.to_).length() > near + 0.1:
-			await t.sec(0.25)
-			late += 0.25
-		t.ok(late < 20.0, "%s: дошёл за %.0f с, до места %.2f м, до игрока %.2f м" % [c[0], late, G.flat(q.global_position - b.to_).length(), G.flat(q.global_position - G.player.global_position).length()])
-		G.folk.people.erase(q)
-		q.queue_free()
-		await t.sec(0.2)
-
-
-## Идёт к месту, а там стоит, сидит или работает.
-class Doer extends Brain:
-	var to_ := Vector3.ZERO
-	var sp := 1.6
-	var what := "walk"
-
-	func drive(q: Person, _dt: float) -> Array:
-		var d := Brain.to(q, to_)
-		if sp > 0.0 and d.length() > 0.4:
-			q.state = "walk"
-			return [d.normalized(), sp]
-		task = "hew" if what == "work" else ""
-		q.state = "sit" if what == "sit" else "work" if what == "work" else "idle"
-		return [Vector3.ZERO, 0.0]
 
 
 class Walks extends Brain:
@@ -325,111 +204,3 @@ func _y(t: Node) -> void:
 	t.ok(float(jump[0]) < 1.5, "без скачков: за кадр не больше %.2f м" % float(jump[0]))
 	G.folk.people.erase(q)
 	q.queue_free()
-
-
-class Strolls extends Walks:
-	func drive(q: Person, _dt: float) -> Array:
-		var d := Brain.to(q, to_)
-		q.state = "walk" if d.length() > 1.0 else "idle"
-		return [d, 1.6 if d.length() > 1.0 else 0.0]
-
-
-## Яма прямо на дороге: обходят край, а не идут сквозь пустоту. По мосткам через неё - идут.
-func _h(t: Node) -> void:
-	var Y: RefCounted = load("res://tests/run_yard.gd").new()
-	var o: Vector3 = await Y._flat(t)
-	await t.stand(o + Vector3(0, 0.4, 8))
-	var c: Vector3 = t.ground(o.x, o.z)
-	for k in 5:
-		for i in 6:
-			var a := i * TAU / 6.0
-			G.terrain.dig(c + Vector3(cos(a) * 0.9, 0.2 - k * 0.6, sin(a) * 0.9), 0.8, 0.98)
-	await t.sec(3.0)
-	t.ok(G.world.top(c.x, c.z) < c.y - 2.0, "яма на дороге: глубина %.1f м" % (c.y - G.world.top(c.x, c.z)))
-	var b := Strolls.new()
-	b.to_ = t.ground(c.x + 7.0, c.z + 0.3)
-	var q := Brain.spawn(G.folk.around(o, 2)[0], 940, "trader", c, b)
-	q.global_position = t.ground(c.x - 7.0, c.z) + Vector3(0, 0.1, 0)
-	q.inbound = Vector3.INF
-	var box := {"low": 9.0, "near": 9.0}
-	var there: bool = await t.till(func() -> bool:
-		box.low = minf(box.low, q.global_position.y - c.y)
-		box.near = minf(box.near, G.flat(q.global_position - c).length())
-		return G.flat(q.global_position - b.to_).length() < 1.6, 40.0)
-	t.ok(there and float(box.low) > -0.8, "яму обошёл: дошёл %s, ниже всего %.1f м, ближе всего к середине %.1f м, следов %d" % [there, box.low, box.near, Pits.near(q.global_position, t.ground(c.x - 7.0, c.z)).size()])
-	G.folk.people.erase(q)
-	q.queue_free()
-
-
-## Колодец строят при игроке: открытой ямы не бывает, под шахтой цельная земля, упавшего крышей не накрывают.
-func _w(t: Node) -> void:
-	var P := G.player
-	var F := G.folk
-	var v := {}
-	for q in F.around(P.global_position, 3):
-		if q.style in ["wood", "stone"] and not q.has("empty") and not Fate.holds(q) and not q.get("city", false):
-			Ages.hurry(q)
-			v = q
-			break
-	G.sky.time = floorf(G.sky.time) + 0.42
-	await t.stand(t.open((v.fire as Vector3) + Vector3(6, 0, 4)))
-	await t.sec(8.0)
-	F._finish(v)
-	v.pop = maxi(10, int(v.pop))
-	F._people(v)
-	F.force = "well"
-	F._start_next(v)
-	F.force = ""
-	var at := G.vec(v.plots[-1])
-	t.ok(v.done[-1] == "well" and at.distance_to(v.fire) > 5.0 and Folk.firm(at, 1.3, 7.0), "под колодцем цельная земля: %s, до костра %.0f м" % [at.snappedf(0.1), at.distance_to(v.fire)])
-	t.ok(v.has("pit") and G.world.top(at.x, at.z) > at.y - 1.0, "место размечено, а ямы ещё нет")
-	if v.get("crew"):
-		(v.crew as Crew).begin("well")
-	var stones := func() -> int:
-		return Array(G.build.structure.near(at + Vector3(0, 0.5, 0), 1.7)).filter(func(id: int) -> bool: return G.build.parts.has(id) and G.build.parts[id].item == "block").size()
-	var rungs := func() -> int:
-		return Array(G.build.structure.near(at - Vector3(0, 2.0, 0), 4.0)).filter(func(id: int) -> bool: return G.build.parts.has(id) and G.build.parts[id].item == "ladder").size()
-	var bare := [0, 0]
-	await t.stand(t.open(at + Vector3(7, 0, 0)))
-	Engine.time_scale = 4.0
-	var day := func() -> void:
-		G.sky.time = floorf(G.sky.time) + 0.42
-		P.food = 90.0
-		P.thirst = 90.0
-		if v.get("crew"):
-			(v.crew as Crew).pile = 60.0
-	await t.till(func() -> bool:
-		day.call()
-		if G.world.top(at.x, at.z) < at.y - 0.8:
-			bare[1] += 1
-			bare[0] += int(int(stones.call()) < 22)
-		return not v.has("pit"), 240.0)
-	t.ok(not v.has("pit") and bare[1] > 0 and bare[0] == 0, "шахту выкопали внутри кольца: камней %d, без кольца замеров %d из %d" % [stones.call(), bare[0], bare[1]])
-	# Упал. Лестницу опускают, крышу над ним не кладут.
-	P.global_position = at - Vector3(0, 3.6, 0)
-	P.velocity = Vector3.ZERO
-	P.reset_physics_interpolation()
-	var low: bool = await t.till(func() -> bool:
-		day.call()
-		return int(rungs.call()) >= 6, 120.0)
-	await t.sec(6.0)
-	t.ok(low and P.global_position.y < at.y - 1.0, "упавшему опустили лестницу: ступеней %d, игрок на %.1f м" % [rungs.call(), P.global_position.y - at.y])
-	t.ok((v.queue as Array).any(func(e: Array) -> bool: return e[0] == "wellhead"), "крышу над ним не ставят")
-	Engine.time_scale = 1.0
-	var d := Basis(Vector3.UP, atan2(at.x - v.p.x, at.z - v.p.z)) * Vector3(0, 0, -1)
-	var out: bool = await t.till(func() -> bool:
-		P.energy = 100.0
-		P.pitch = 0.0
-		P.yaw = atan2(-d.x, -d.z)
-		P.stick = Vector2(0, -1)
-		return P.global_position.y > at.y - 0.6 and G.flat(P.global_position - at).length() > 1.3, 25.0)
-	P.stick = Vector2.ZERO
-	t.ok(out, "вылез сам: %s от середины, лезет %s" % [(P.global_position - at).snappedf(0.1), P.climbing])
-	if not out:
-		P.global_position = at + Vector3(6, 1, 0)
-	Engine.time_scale = 4.0
-	await t.till(func() -> bool:
-		day.call()
-		return (v.queue as Array).is_empty(), 120.0)
-	Engine.time_scale = 1.0
-	t.ok((v.queue as Array).is_empty(), "и колодец достроили: осталось %d" % (v.queue as Array).size())

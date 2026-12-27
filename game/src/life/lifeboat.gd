@@ -27,12 +27,10 @@ var _loads := 0  # сколько раз ещё нести груз на бер�
 
 
 static func hang(of: Breaker, ship: Vehicle, craft: Variant, k: int, n: int) -> Lifeboat:
-	if craft is Build.Piece:
-		craft = Boats.unship(ship, craft)
 	var l := _make(of, craft, k)
 	l.v = ship
 	l.side = 1.0 if k % 2 == 0 else -1.0
-	var z := clampf(((k / 2) - ((n + 1) / 2 - 1) * 0.5) * (6.6 if ship._len < 30.0 else 9.4), -ship._len * 0.30, ship._len * 0.30)
+	var z := clampf(((k / 2) - ((n + 1) / 2 - 1) * 0.5) * 6.6, -ship._len * 0.30, ship._len * 0.30)
 	var davits := ship.parts.filter(func(p: Build.Piece) -> bool: return p.data.get("kind", "") == "davit" and signf(p.xf.origin.x) == l.side)
 	if davits.size() >= 2 * (k / 2 + 1):
 		davits.sort_custom(func(p: Build.Piece, q: Build.Piece) -> bool: return p.xf.origin.z < q.xf.origin.z)
@@ -65,13 +63,12 @@ static func _make(of: Breaker, craft: Variant, k: int) -> Lifeboat:
 	l.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if l._own:
 		l._own.visible = false
-		l._own.remove_meta("raw")  # спрятана нарочно: сама не откроется
 	return l
 
 
 ## Мест на банках.
 func seats() -> int:
-	return clampi(_seats.size(), 2, 16)
+	return clampi(_seats.size(), 2, 10)
 
 
 func put(id: String, n: int) -> int:

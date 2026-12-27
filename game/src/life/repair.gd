@@ -327,28 +327,13 @@ func order() -> String:
 func shoal() -> String:
 	var v := s.vessel
 	if v.draft() > WADE and not v.stuck:
-		return Lang.t("Осадка %s м, а вброд достаём до %s м: ниже воды чинить только на стапеле") % [G.fmt(v.draft()), G.fmt(WADE)] + ". " + _bags()
+		return Lang.t("Осадка %s м, а вброд достаём до %s м: ниже воды чинить только на стапеле. Мешки держат") % [G.fmt(v.draft()), G.fmt(WADE)]
 	if not v.moored and not v.stuck:
 		return Lang.t("Ниже воды чинят на мелководье: подведи судно к берегу и отдай якорь")
 	for l: Dictionary in leaks:
 		if l.low and _bed(v, l).is_empty():
-			return Lang.t("Здесь глубоко, вброд до пробоины не достать: нужна глубина до %s м или стапель") % G.fmt(WADE) + ". " + _bags()
+			return Lang.t("Здесь глубоко, вброд до пробоины не достать: нужна глубина до %s м или стапель. Мешки держат") % G.fmt(WADE)
 	return ""
-
-
-## Чем живо судно, пока до пробоин не достать: держат ли мешки, чего нет и что делают люди.
-func _bags() -> String:
-	var v := s.vessel
-	var under := leaks.filter(func(l: Dictionary) -> bool: return l.low)
-	var shut := under.filter(func(l: Dictionary) -> bool: return l.bag).size()
-	var a := Lang.t("Мешки держат")
-	if shut < under.size():
-		a = Lang.t("Затыкаем мешками: готово %d из %d") % [shut, under.size()] if not _means("sandbag").is_empty() or _count("plug") > 0 else Lang.t("Заткнуть нечем: нужны мешки с песком, а нет ни мешков, ни ткани, ни волокна")
-	if v.water < DRY:
-		return a
-	if _pumps(v) != null or not _means("bucket").is_empty() or _count("pail") > 0:
-		return a + ". " + Lang.t("Воду откачиваем")
-	return a + ". " + Lang.t("Черпать нечем: нужно ведро, или три доски и верёвка на новое")
 
 
 ## Где стоять на дне снаружи у пробоины: {at - в мире}. Пусто - глубоко или не достать.
@@ -442,7 +427,7 @@ static func word(j: Dictionary) -> String:
 
 ## Главный вход: зовёт Mate, когда человек на борту. true - занят борьбой за судно, прочее подождёт.
 func hand(mind: Mate, q: Person, dt: float) -> bool:
-	if not mind.chore.is_empty() and (mind.chore.k in Strip.MINE or mind.chore.k == "coat"):
+	if not mind.chore.is_empty() and mind.chore.k in Strip.MINE:
 		return false  # разбирает судно, дело недолгое
 	if mind.chore.is_empty():
 		if leaks.is_empty() and wrecks.is_empty() and mind.ship.water < DRY:
@@ -633,7 +618,7 @@ static var _holes := {}
 ## Просветы в палубах, через которые лазают: at - где стоит человек на краю, n - от лестницы к нему, own - лестница там своя.
 static func openings(v: Vehicle) -> Array:
 	var was: Array = _holes.get(v.get_instance_id(), [])
-	if not was.is_empty() and int(was[0]) == v.deck_rev:
+	if not was.is_empty() and int(was[0]) == v.rev:
 		return was[1]
 	var out := []
 	var rects := []
@@ -681,7 +666,7 @@ static func openings(v: Vehicle) -> Array:
 			from = i + 1
 			if b - a > 0.45 and not masts.any(func(m: Vector3) -> bool: return absf(m.z - (a + b) * 0.5) < 0.35):
 				out.append({"at": Vector3(0, y, minf(a + 0.42, (a + b) * 0.5)), "n": Vector3.BACK, "own": false})
-	_holes[v.get_instance_id()] = [v.deck_rev, out]
+	_holes[v.get_instance_id()] = [v.rev, out]
 	return out
 
 
@@ -800,12 +785,6 @@ func _along(mind: Mate, q: Person, j: Dictionary, dt: float, yaw: float, sp := 1
 	var v := (path[0] as Vector3) - p
 	var steep: bool = absf(v.y) > 0.5 and absf(v.y) > Vector2(v.x, v.z).length() * 1.2 and not j.get("free", false)
 	var crowd: Array = _stairs["in"]
-	# Кто на трапе, тот отмечается каждый шаг. Дело бросили, человека увели или сбили с ног - лаз за ним не держат.
-	var beat := Time.get_ticks_msec()
-	j.beat = beat
-	for k in range(crowd.size() - 1, -1, -1):
-		if beat - int((crowd[k] as Dictionary).get("beat", 0)) > 3000:
-			crowd.remove_at(k)
 	var next: Vector3 = path[1] if path.size() > 1 else path[0]
 	var hole: bool = not steep and not j.get("free", false) and absf(next.y - (path[0] as Vector3).y) > 0.5 and Vector2(next.x - (path[0] as Vector3).x, next.z - (path[0] as Vector3).z).length() < 0.2
 	j.erase("queue")
@@ -1641,15 +1620,7 @@ func work(q: Person) -> Array:
 		var p := y.xf * (l.at as Vector3)
 		return p.y - G.world.top(p.x, p.z) > Scaffold.LOW)
 	if not s.scaf.is_empty() and s.scaf.has("parts"):
-		var up := Scaffold._raise(s, q)
-		if not up.is_empty() or not s.scaf.has("parts"):
-			return up
-		# Последние жерди ставят другие: берётся за пробоину там, где леса уже готовы.
-		for l: Dictionary in list:
-			var p := y.xf * (l.at as Vector3)
-			if not _busy.has(l.key) and Scaffold.done_by(s.scaf, p) and (not l in high or not Scaffold.stand(y, p).is_empty()):
-				return _shore(q, y, l)
-		return []
+		return Scaffold._raise(s, q)
 	if not high.is_empty() and Scaffold.standing(y.rid, y.xf.origin, y.len()).is_empty():
 		var right := high.any(func(l: Dictionary) -> bool: return int(l.side) > 0)
 		var left := high.any(func(l: Dictionary) -> bool: return int(l.side) < 0)
@@ -1662,12 +1633,7 @@ func work(q: Person) -> Array:
 			continue
 		return _shore(q, y, l)
 	if not _busy.is_empty():
-		# Последнюю доску пришивает другой: пока снимают перила там, где людей уже нет, а лестницы и настил не трогают.
-		if not woods or Scaffold.standing(y.rid, y.xf.origin, y.len()).is_empty():
-			return []
-		if not s.scaf.has("rid"):
-			s.scaf = {"rid": y.rid, "at": y.xf.origin, "l": 40.0}
-		return Scaffold._strike(s, q, list.map(func(l: Dictionary) -> Vector3: return y.xf * (l.at as Vector3)))
+		return []
 	unbag(y)
 	if woods and not Scaffold.standing(y.rid, y.xf.origin, y.len()).is_empty():
 		if not s.scaf.has("rid"):
@@ -1720,7 +1686,6 @@ func _shore(q: Person, y: Yard.Ship, l: Dictionary) -> Array:
 		G.snd.at("nail", at, -4.0)})
 	var due := {"plank": n}
 	for i in steps.size():
-		steps[i].hole = true
 		steps[i].undo = undo
 		steps[i].due = due
 	return steps

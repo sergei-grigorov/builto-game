@@ -16,7 +16,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.time = floorf(G.sky.time) + 10.0 / 24.0
 	var a := OS.get_cmdline_user_args()
 	var only: String = a[3] if a.size() > 3 else "hobds"
-	vil = load("res://tests/run_towns.gd").alive(9)
+	vil = G.folk.around(P.global_position, 3)[0]
 	_calm()
 	var at: Vector3 = vil.fire
 	at.y = G.world.top(at.x + 4.0, at.z)
@@ -167,8 +167,6 @@ func _swing() -> void:
 	q = _ready_kid(Vector3(3, 0, 0))
 	for o in G.folk.people:
 		o._angry = 0.0
-	G.folk.trial.now = {}  # за прежние удары могли уже повести к старосте
-	Person._scold = 0
 	var rep := int(vil.rep)
 	var act: Dictionary = (hit[0] as Dictionary).duplicate()
 	act.fn = func() -> void: pass  # замахнулся и промахнулся

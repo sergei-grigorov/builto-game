@@ -90,15 +90,8 @@ func wait(t: Node, fn: Callable, limit: float, fast := 4.0) -> bool:
 func sign_of() -> Dictionary:
 	var out := {}
 	for p in v.parts:
-		var k := "%s %s %s" % [p.item, p.data.get("form", ""), (p.xf.origin as Vector3).snappedf(0.05) + Vector3.ZERO]
+		var k := "%s %s %s" % [p.item, p.data.get("form", ""), (p.xf.origin as Vector3).snappedf(0.05)]
 		out[k] = int(out.get(k, 0)) + 1
-	# Шлюпка, которую хоть раз брали, - уже настоящая лодка, см. Boats.unship. На своём месте она тогда, когда поднята, видна и
-	# закреплена ровно там, где стояла деталью.
-	for n: Node in G.game.vehicles.get_children():
-		var b := n as Vehicle
-		if b and not b.lost and b.visible and b.stowed == v:
-			var k := "plank boat %s" % ((b._berth * Dinghy.TURN).origin.snappedf(0.05) + Vector3.ZERO)
-			out[k] = int(out.get(k, 0)) + 1
 	return out
 
 
@@ -313,8 +306,6 @@ func _b(t: Node) -> void:
 	if not await _go(t, false):
 		return
 	await wait(t, done, 700.0, 5.0)
-	# Груз уже на борту, а шлюпку ещё поднимают талями: и она вернётся на своё место.
-	await wait(t, func() -> bool: return off(was, sign_of()).is_empty(), 90.0)
 	_note("снарядили")
 	var now := sign_of()
 	t.ok(off(was, now).is_empty(), "всё на прежних местах, нет: %s" % [off(was, now).slice(0, 8)])

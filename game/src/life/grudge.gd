@@ -163,8 +163,6 @@ func refusal(q: Person) -> String:
 
 ## Чем встретят в разговоре. Пусто - как всех.
 func word(v: Dictionary) -> String:
-	if outcast(v):
-		return Lang.t("Ты под стражей. Отсидишь, тогда и поговорим.") if not G.folk.jail.on.is_empty() else Lang.t("Тебя отсюда выгнали. Без даров разговора не будет.")
 	var m := mood(v)
 	if int(m.raw) >= ASK:
 		var pal: String = G.folk.villages[m.foe].name
@@ -176,16 +174,8 @@ func word(v: Dictionary) -> String:
 	return ""
 
 
-## Выгнан и ещё не прощён или сидит у них: какая уж тут торговля.
-static func outcast(v: Dictionary) -> bool:
-	var on := G.folk.jail.on
-	return v.has("banned") and G.sky.time >= float(v.get("pass", 0.0)) or not on.is_empty() and on.v == v.get("id", "")
-
-
 ## Не торгуют совсем.
 func shuns(v: Dictionary) -> bool:
-	if outcast(v):
-		return true
 	var m := mood(v)
 	return int(m.lvl) >= BEAT or int(m.lvl) >= ASK and v.has("spurn")
 
@@ -371,7 +361,7 @@ func _ambush(v: Dictionary, n: int) -> Array[Person]:
 	var at := Vector3.INF
 	for i in 11:
 		var p := me + way.rotated(Vector3.UP, (i + 1) / 2 * 0.5 * (1 if i % 2 else -1)) * 30.0
-		if G.world.water_level(p.x, p.z) < -900.0 and (Comings.behind(p) or Rim.hidden(Vector3(p.x, G.world.top(p.x, p.z), p.z))):
+		if G.world.water_level(p.x, p.z) < -900.0 and not Brain.seen(Vector3(p.x, G.world.top(p.x, p.z) + 1.2, p.z)):
 			at = p
 			break
 	if at == Vector3.INF:
@@ -684,23 +674,7 @@ class Row extends RefCounted:
 	func spot(i: int) -> Vector3:
 		var c := _at if step == "demand" else G.player.global_position
 		var a: float = _yaw + [0.0, 0.72, -0.72, 1.40, -1.40][i % 5]
-		var r := 2.1 if i == 0 else 2.4
-		# За стеной не встают: у дома дуга сдвигается туда, откуда игрока видно.
-		var o: Array = _turn.get(i, [])
-		if o.is_empty() or Time.get_ticks_msec() > int(o[0]):
-			o = [Time.get_ticks_msec() + 700, 0.0]
-			for k: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3, PI]:
-				if _clear(c, c + Vector3(sin(a + k), 0, cos(a + k)) * r):
-					o[1] = k
-					break
-			_turn[i] = o
-		a += float(o[1])
-		return c + Vector3(sin(a), 0, cos(a)) * r
-
-	var _turn := {}  # кто на сколько сдвинулся от стены: номер -> [до каких пор, угол]
-
-	static func _clear(a: Vector3, b: Vector3) -> bool:
-		return G.ray(a + Vector3(0, 1.2, 0), b + Vector3(0, 1.2, 0), G.LAYER_BUILD).is_empty()
+		return c + Vector3(sin(a), 0, cos(a)) * (2.1 if i == 0 else 2.4)
 
 	func run(dt: float) -> void:
 		_t += dt
@@ -723,10 +697,7 @@ class Row extends RefCounted:
 			"come":
 				_yaw = atan2(q.global_position.x - p.global_position.x, q.global_position.z - p.global_position.z)
 				var near := ready().filter(func(o: Person) -> bool: return o.global_position.distance_to(p.global_position) < 4.2).size()
-				if (d < 3.2 or near > 0) and not _clear(q.global_position, p.global_position):
-					if _t > 45.0:
-						finish("off")  # игрок за стеной: постояли и ушли, сквозь стену не грозят
-				elif lvl < ROB and d < 3.2:
+				if lvl < ROB and d < 3.2:
 					_open()
 				elif lvl == ROB and (near >= mini(3, ready().size()) or near >= 2 and _t > 16.0):
 					_open()
@@ -870,7 +841,7 @@ class Row extends RefCounted:
 
 	## Каков шанс уболтать. При людях и при своих за спиной игрока старший сговорчивее.
 	func charm() -> float:
-		var eyes := G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == v and not q in men and q.state != "sleep" and q.global_position.distance_to(G.player.global_position) < 18.0).size()
+		var eyes := G.folk.people.filter(func(q: Person) -> bool: return is_instance_valid(q) and q.village == v and not q in men and q.state != "sleep" and q.global_position.distance_to(G.player.global_position) < 18.0).size()
 		return clampf((0.42 if lvl == ASK else 0.20) + float(v.rep) / 160.0 + 0.06 * float(v.get("kind", 0.0)) + 0.05 * minf(Grudge.power(), 5.0) + 0.03 * mini(eyes, 5) - 0.3 * maxf(0.0, k - HARD[2]), 0.05, 0.85)
 
 	func hope() -> String:
@@ -1052,7 +1023,7 @@ class Bully extends Brain:
 
 	func _walk(q: Person, v: Vector3, sp: float, dt: float) -> Array:
 		q.state = "walk"
-		return [v, sp]  # обходит преграды Person, второй раз за кадр не надо
+		return [q._bypass(v, dt) if v.length() > 4.0 and not ghost else v, sp]
 
 	func drive(q: Person, dt: float) -> Array:
 		_t += dt

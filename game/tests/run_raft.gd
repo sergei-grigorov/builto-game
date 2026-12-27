@@ -332,13 +332,13 @@ func _squad(t: Node, Y: RefCounted) -> void:
 	s.mates.clear()
 	for i in 6:
 		s.mates.append({"village": v.id, "index": 500 + i, "name": "Л%d" % i, "trade": "wood", "role": "", "job": "follow", "work": "farmer", "fed": G.sky.time, "use": G.sky.time, "tired": 0.0, "at": G.arr(P.global_position)})
-	s.store = {"raft": 2}  # связаны на берегу заранее: на воде из брёвен сам собой плот не появится
+	s.store = {"log": 10, "rope": 2}
 	P.set_physics_process(true)
 	await stand(0.0, 0.8)
 	await t.sec(2.0)
 	print("    ", s.by_boat())
 	await t.sec(5.0)
-	t.ok(s.afloat and s._fleet.size() == 2 and s.count("raft") == 2, "отряд на плотах: %d" % s._fleet.size())
+	t.ok(s.afloat and s._fleet.size() == 2 and s.count("raft") == 2 and s.count("log") == 0, "отряд на плотах: %d" % s._fleet.size())
 	if s._fleet.size() > 0:
 		await Y._look(t, (s._fleet[0] as Node3D).global_position + Vector3(0, 0.5, 0), Vector3(4, 2.5, 4), "r_squad")
 	var was := _bundles()

@@ -10,15 +10,12 @@ var _t := 0.0
 var _v := Vector3.ZERO
 var _hp := 1.0
 var _bite := 0.0
-var model := ""  # рисует её Flock, всех рыб разом
-var size := Basis.IDENTITY
-var _acc := 0.0
+var _m: Node3D
 var _lead: Fish  # за кем плывём; у вожака пусто
 var _place := Vector3.ZERO  # своё место в косяке
 var _check := 0.0
 var _low := -999.0
 var _top := 0.0
-var _out := Vector3.ZERO  # прочь от борта: сквозь корпус не плавают
 
 
 func setup(k: String, lead: Fish = null) -> void:
@@ -28,21 +25,16 @@ func setup(k: String, lead: Fish = null) -> void:
 	_check = G.rng.randf() * 0.3
 	shark = k == "shark"
 	_hp = 90.0 if shark else 1.0
-	model = "a_shark" if shark else "a_fish_" + k
+	_m = G.model("a_shark" if shark else "a_fish_" + k, self, false)
 	if not shark:
-		size = Basis.from_scale(Vector3.ONE * G.rng.randf_range(1.25, 1.75))
+		_m.scale = Vector3.ONE * G.rng.randf_range(1.25, 1.75)
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 
 func _process(dt: float) -> void:
+	_t -= dt
 	var p := G.player
 	var d := global_position.distance_to(p.global_position)
-	_acc += dt
-	if d > 6.0 and not (shark and p.in_water) and (Engine.get_process_frames() + get_instance_id()) % 6 != 0 and _acc < 0.2 and Creature.unseen(self):
-		return  # за спиной плывёт теми же путями, только шаги реже
-	dt = _acc
-	_acc = 0.0
-	_t -= dt
 	if _t < 0.0:
 		_t = G.rng.randf_range(1.5, 4.0)
 		var a := G.rng.randf() * TAU
@@ -76,10 +68,6 @@ func _process(dt: float) -> void:
 		else:
 			_low = floor_y + 0.35
 			_top = l - 0.35
-		_out = _under(to)
-	if _out != Vector3.ZERO:
-		_goal = global_position + _out
-		sp = 3.6
 	if _low > -900.0:
 		_goal.y = clampf(_goal.y, _low, maxf(_low, _top))
 	var dir := (_goal - global_position)
@@ -89,18 +77,6 @@ func _process(dt: float) -> void:
 	if _v.length() > 0.05:
 		var b := Basis.looking_at(_v.normalized() if absf(_v.normalized().y) < 0.95 else Vector3.FORWARD)
 		global_basis = b * Basis(Vector3.UP, sin(Time.get_ticks_msec() * 0.012 * (1.0 + _v.length()) + get_instance_id() % 9) * 0.16)
-
-
-## Впереди корпус судна: куда от него свернуть, вбок и вниз под киль. Ноль - путь чист.
-func _under(to: Vector3) -> Vector3:
-	for n in G.game.vehicles.get_children():
-		var v := n as Vehicle
-		if v == null or v.global_position.distance_squared_to(to) > v._len * v._len * 0.5:
-			continue
-		if v.keeps_dry(to) or v.keeps_dry(global_position):
-			var side := v.to_local(global_position).x
-			return v.global_basis.x * (3.0 if side >= 0.0 else -3.0) + Vector3(0, -2.0, 0)
-	return Vector3.ZERO
 
 
 func hurt(dmg: float, _from: Vector3, _who: Node3D) -> void:

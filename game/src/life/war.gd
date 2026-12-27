@@ -219,9 +219,7 @@ func soften(q: Person, dmg: float) -> float:
 	var v := q.village
 	var dead: Dictionary = raid.get("dead", {})
 	var n := int(dead.get(v.get("id", ""), 0))
-	# В большой деревне считают от тех, кто вышел драться, а не от всех жителей.
-	var side := int(raid.get("n" if raid.get("a", {}).get("id", "") == v.get("id", "") else "m", 0))
-	if w and not raid.is_empty() and int(v.pop) > FEW and n < mini((int(v.pop) + n) / 6, maxi(1, side / 6)) and G.rng.randf() < FATAL:
+	if w and not raid.is_empty() and int(v.pop) > FEW and n < (int(v.pop) + n) / 6 and G.rng.randf() < FATAL:
 		dead[v.id] = n + 1
 		return maxf(dmg, q.hp)
 	if w:
@@ -421,6 +419,9 @@ class Warrior extends Brain:
 	var _look := 0.0
 	var _vain := 0  # стрелы подряд, от которых цели ничего не сделалось
 	var _was := 0.0  # здоровье цели при прошлом выстреле
+
+	func _init() -> void:
+		walks = true
 
 	func setup(v: Dictionary, i: int) -> void:
 		var t := Folk.tier(v)
