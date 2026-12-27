@@ -43,7 +43,7 @@ func _grow(k: float) -> void:
 	if k <= _k:
 		return
 	_k = k
-	var most := 6 if kind == "log" else 12 if kind == "frame" else clampi(roundi(size.x * size.y * size.z * 26.0), 14, 46)
+	var most := 6 if kind == "log" else clampi(roundi(size.x * size.y * size.z * 26.0), 14, 46)
 	var n := maxi(1, ceili(k * most))
 	if n == _step:
 		return
@@ -56,8 +56,6 @@ func _grow(k: float) -> void:
 	var s := Shaped.Soup.new()
 	if kind == "log":
 		_log(s, k)
-	elif kind == "frame":
-		_frame(s, n)
 	else:
 		_stones(s, n, most)
 	_view.mesh = Shaped.to_mesh(s)
@@ -74,23 +72,6 @@ func _log(s: Shaped.Soup, k: float) -> void:
 		Props.bar(s, Vector3(cut, 0.16 + d * 0.5, 0), Vector3(l * 0.5, 0.16 + d * 0.5, 0), d, d, Color("6b4d33"), 12.0)
 	if k > 0.01:
 		Props.bar(s, Vector3(-l * 0.5, 0.16 + d * 0.46, 0), Vector3(cut, 0.16 + d * 0.46, 0), d * 0.9, d * 0.9, Color("b8946a"), 12.0)
-
-
-## Столярное: сперва ножки, потом обвязка, сверху доска за доской.
-func _frame(s: Shaped.Soup, n: int) -> void:
-	var x := size.x * 0.5 - 0.06
-	var z := size.z * 0.5 - 0.06
-	var wood := Color("b8946a")
-	var dark := Color("9a7650")
-	for i in mini(n, 4):
-		var p := Vector3(x if i % 2 else -x, 0, z if i / 2 else -z)
-		Props.bar(s, p, p + Vector3(0, size.y * 0.92, 0), 0.09, 0.09, dark)
-	for i in clampi(n - 4, 0, 2):
-		var side := z if i else -z
-		Props.bar(s, Vector3(-x, size.y * 0.35, side), Vector3(x, size.y * 0.35, side), 0.07, 0.07, dark)
-	for i in clampi(n - 6, 0, 6):
-		var side := ((i + 0.5) / 6.0 - 0.5) * size.z
-		Props.bar(s, Vector3(-size.x * 0.5, size.y * 0.95, side), Vector3(size.x * 0.5, size.y * 0.95, side), 0.05, size.z / 6.0 - 0.01, wood)
 
 
 ## Ряд за рядом по кругу топки; спереди остаётся устье.

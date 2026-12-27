@@ -91,7 +91,7 @@ func _mine(q: Array) -> bool:
 static func _kind(b: Brain) -> String:
 	if b == null:
 		return ""
-	for e: Array in [["Watch", Jail.Watch], ["Taker", Jail.Taker], ["Usher", Jail.Usher], ["Keeper", Jail.Keeper], ["Convict", Jail.Convict], ["Inmate", Jail.Inmate], ["Freed", Jail.Freed], ["Bailiff", Trial.Bailiff], ["Caller", Trial.Caller], ["Returner", Trial.Returner], ["Stander", Trial.Stander], ["Hand", Outcry.Hand], ["Bearer", Ward.Bearer], ["Leaver", Leaver]]:
+	for e: Array in [["Watch", Jail.Watch], ["Taker", Jail.Taker], ["Usher", Jail.Usher], ["Keeper", Jail.Keeper], ["Convict", Jail.Convict], ["Inmate", Jail.Inmate], ["Freed", Jail.Freed], ["Bailiff", Trial.Bailiff], ["Caller", Trial.Caller], ["Stander", Trial.Stander], ["Hand", Outcry.Hand], ["Bearer", Ward.Bearer], ["Leaver", Leaver]]:
 		if is_instance_of(b, e[1]):
 			return e[0]
 	return "чужой разум"
@@ -183,7 +183,7 @@ func _calm() -> void:
 	for h: Dictionary in (v.get("holes", []) as Array).duplicate():
 		h.erase("busy")
 		O.lay(v, h)
-	for k: String in ["case", "wanted", "banned", "book", "judged", "catch", "kills", "told", "pass", "holes", "robbed", "kept", "tools", "ran", "petty", "convicts"]:
+	for k: String in ["case", "wanted", "banned", "book", "judged", "catch", "kills", "told", "pass", "holes", "robbed", "kept", "ran", "petty", "convicts"]:
 		v.erase(k)
 	if v.has("dug"):
 		J.ward.fill(v)
@@ -549,15 +549,6 @@ func _r() -> void:
 	t = await _wait(func() -> bool: return P.bag.count("bread") >= had + 2, 60.0)
 	_ok(t >= 0.0, "принёс и отдал: %.0f с" % t)
 	F.squad.dismiss(q)
-	# Отнятое по дороге на суд возвращают из рук в руки, и из прежних записей тоже.
-	v.erase("case")
-	v.kept = [{"id": "axe_stone", "n": 1}]
-	var axes := P.bag.count("axe_stone")
-	t = await _wait(func() -> bool: return is_instance_valid(F.trial._giver) and (F.trial._giver.brain is Trial.Returner or P.bag.count("axe_stone") > axes), 10.0)
-	_ok(t >= 0.0, "инструмент несут")
-	var o: Person = F.trial._giver
-	t = await _wait(func() -> bool: return P.bag.count("axe_stone") > axes, 70.0)
-	_ok(t >= 0.0 and is_instance_valid(o) and o.global_position.distance_to(P.global_position) < 3.0 and not v.has("tools"), "отдали в руки: %.0f с" % t)
 
 
 ## Сосед застрял в камере и бревно на пороге: дверь всё равно закроют, но никого лишнего не запрут, и миску принесут.

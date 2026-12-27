@@ -109,28 +109,24 @@ func run(t: Node, seed_v: int) -> void:
 		ship.foul = 0.8
 		H.haul(v, ship, "scrape", "sloop")
 		var j: Dictionary = H.jobs[-1]
-		Engine.time_scale = 4.0
-		for i in 100:
-			await t.sec(3.0)
-			if i % 10 == 0:
-				var tug: Haulers = (j.ship as Vehicle).hands_on
-				print("      тянут: пройдено %.2f, людей %d из %d, на местах %d, ход %.2f, до игрока %.0f м, час %.1f" % [float(j.k), tug.who.size() if is_instance_valid(tug) else 0, tug._need if is_instance_valid(tug) else 0, tug.here() if is_instance_valid(tug) else 0, tug.pace() if is_instance_valid(tug) else 0.0, (j.ship as Vehicle).global_position.distance_to(P.global_position), G.sky.hour()])
+		Engine.time_scale = 3.0
+		for i in 40:
+			await t.sec(2.0)
 			if j.stage == "work":
 				break
 		Engine.time_scale = 1.0
 		t.ok(j.stage == "work", "вытянули на стапель")
 		await t.sec(1.0)
 		await Y._look(t, (j.ship as Vehicle).global_position + Vector3(0, 1.0, 0), Vector3(7, 4, 7), "ha_slip")
-		Engine.time_scale = 4.0
-		for i in 100:
-			await t.sec(3.0)
+		for i in 40:
+			G.sky.time += 0.005
+			await t.sec(0.3)
 			if j.stage != "work":
 				break
-		Engine.time_scale = 3.0
 		t.ok((j.ship as Vehicle).foul < 0.05, "днище чистое: %.2f" % (j.ship as Vehicle).foul)
 		Engine.time_scale = 3.0
-		for i in 100:
-			await t.sec(3.0)
+		for i in 40:
+			await t.sec(2.0)
 			if not j in H.jobs:
 				break
 		Engine.time_scale = 1.0
@@ -143,12 +139,8 @@ func run(t: Node, seed_v: int) -> void:
 		H.jobs.append({"v": v.id, "ship": ship, "why": "rig", "stage": "work", "t": 0.0, "last": G.sky.time, "name": "sloop", "home": G.arr(ship.global_position), "yaw": ship.global_rotation.y})
 		var jr: Dictionary = H.jobs[-1]
 		await t.put((ship.global_position + Vector3(0, 3.0, 0)).move_toward(v.p, 14.0))
-		for i in 150:
+		for i in 20:
 			await t.sec(1.0)
-			if i % 15 == 0:
-				print("      %d с: смотрят %s, у борта %s, сходни %s, рей %d, осталось %s" % [i, Harbor._watched(jr.ship), Harbor._tended(v, jr.ship), not Boarding.gate(v, jr.ship).is_empty(), (jr.ship as Vehicle).rig.spars.size(), (jr.fit as Fitout)._todo.size() if jr.has("fit") else "-"])
-			if i == 110 and jr in H.jobs:
-				G.player.yaw += PI  # с берега до судна не достать: ставят, пока никто не смотрит
 			if not jr in H.jobs and (jr.ship as Vehicle).rig.spars.size() > 0:
 				break
 		print("    дело закрыто ", not jr in H.jobs, ", рей ", (jr.ship as Vehicle).rig.spars.size(), ", деталей ", (jr.ship as Vehicle).parts.size())
@@ -176,15 +168,13 @@ func run(t: Node, seed_v: int) -> void:
 		var bits: int = G.loose.get_child_count()
 		await t.sec(1.0)
 		await Y._look(t, ship.global_position + Vector3(0, 1.0, 0), Vector3(8, 5, 8), "ha_strip")
-		# Разбирают люди: сперва дойти, потом снять по охапке.
-		Engine.time_scale = 4.0
-		for i in 120:
-			await t.sec(3.0)
+		for i in 60:
+			G.sky.time += 0.008
+			await t.sec(0.2)
 			if i % 12 == 0:
-				print("    разбор: деталей ", ship.parts.size() if is_instance_valid(ship) else -1, " получено ", H.jobs[0].got if not H.jobs.is_empty() else -1.0, " живая ", F._live.has(v.id), " люди ", G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and is_same((q as Person).village, v) and not (q as Person)._steps.is_empty() and is_instance_valid(ship)).map(func(q: Person) -> String: return "%.0f м %s %s" % [q.global_position.distance_to(ship.global_position), q._steps[0].do, q._on]))
+				print("    разбор: деталей ", ship.parts.size() if is_instance_valid(ship) else -1, " получено ", H.jobs[0].got if not H.jobs.is_empty() else -1.0, " живая ", F._live.has(v.id))
 			if H.jobs.is_empty():
 				break
-		Engine.time_scale = 1.0
 		t.ok(H.jobs.is_empty() and not is_instance_valid(ship) or ship.lost, "судно разобрали")
 		t.ok((v.crew as Crew).pile > 3.0 and G.loose.get_child_count() > bits, "лом в куче: %.0f, уплыло досок %d" % [(v.crew as Crew).pile, G.loose.get_child_count() - bits])
 		ship = _moor(v, "sloop", 3)

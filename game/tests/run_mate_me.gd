@@ -152,9 +152,7 @@ func _glide(P: Player, s: Squad, to: Vector3) -> void:
 		return
 	# Вокруг костра, шалаша и штабеля, как обошёл бы человек.
 	if _way.is_empty() or _way_to.distance_to(to) > 0.3 or Engine.get_physics_frames() % 40 == 0:
-		var all := Detour.near(P.global_position, to) + Route.yards(vil, P.global_position)
-		all.append_array(Detour.folk(vil, all, P.global_position, to))
-		_way = Array(Route.around(P.global_position, to, all))
+		_way = Array(Route.around(P.global_position, to, Detour.near(P.global_position, to) + Route.yards(vil, P.global_position)))
 		_way_to = to
 	while _way.size() > 1 and G.flat(P.global_position - (_way[0] as Vector3)).length() < 0.4:
 		_way.pop_front()

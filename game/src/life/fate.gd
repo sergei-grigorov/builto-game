@@ -609,7 +609,7 @@ func _embark(v: Dictionary, from: Dictionary, men: Array) -> bool:
 	_voyage = q
 	var to := Harbor.dock(v, 7.0)
 	var need := (mine[0] as Vehicle).draft() + 0.15 if not mine.is_empty() else float(Harbor.DRAFT.get("sloop", 1.0)) + 0.1
-	G.job(func() -> void: q.way = Harbor.fairway(start, to, need), true)
+	G.job(func() -> void: q.way = Harbor.fairway(start, to, need))
 	return true
 
 

@@ -242,7 +242,7 @@ func _build(items: Array, chunk: Variant = null) -> void:
 			batch.left -= 1
 			if batch.left == 0:
 				_done.append(batch)
-			_lock.unlock(), false, (Vector3(q[0]) + Vector3.ONE * 0.5) * CHUNK * (0.5 if q[1] else 1.0))
+			_lock.unlock())
 
 
 ## Земля для столкновений: формы заводит главный поток, лепит рабочий, и только потом кусок встаёт на место, см. G.ripen.
@@ -265,7 +265,7 @@ func _knead(batch: Dictionary) -> void:
 		G.ripen(all)
 		_lock.lock()
 		_ripe.append(batch)
-		_lock.unlock(), false, (Vector3(batch.got[0][0]) + Vector3.ONE * 0.5) * CHUNK * (0.5 if batch.got[0][1] else 1.0))
+		_lock.unlock())
 
 
 ## С какого расстояния видна прореженная сетка: метров на точку экрана, около 18 и 36 метров от глаз.
@@ -487,7 +487,7 @@ func _shield(e: Array) -> void:
 			_shielding = false
 			if fits.call() and not (got[1] as PackedInt32Array).is_empty():
 				e[0].cover = Cover.hang(self, Cover.form(got), Transform3D(Basis.IDENTITY, e[1]))
-		).call_deferred(), false, e[1])
+		).call_deferred())
 
 
 ## Поставить землю под ноги: формы уже вылеплены, см. G.ripen.
@@ -554,7 +554,7 @@ func _tiles_around(p: Vector3) -> void:
 				var wet := Water.far_mesh(a, q[0])
 				_lock.lock()
 				_tiles_got.append([k, q, a, wet])
-				_lock.unlock(), false, Vector3((float(q[1]) + 0.5) * float(q[0]), 0, (float(q[2]) + 0.5) * float(q[0])))
+				_lock.unlock())
 
 
 func _tile_done(k: String, q: Array, a: Array, wet: Array) -> void:

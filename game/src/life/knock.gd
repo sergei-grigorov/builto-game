@@ -77,9 +77,6 @@ static func bolt(d: Dictionary, i: int) -> int:
 	return int((d.get("bolt", {}) as Dictionary).get(str(i), 0))
 
 
-static var opened: PackedStringArray = []  # какие двери открывали: только для проверок
-
-
 ## Дверь переборки открыть или закрыть. smash - вышибли: створка сорвана с петли, пока её не починят.
 static func swing(p: Build.Piece, v: Vehicle, i: int, open: bool, smash := false) -> void:
 	var d := p.data.duplicate(true)
@@ -91,8 +88,6 @@ static func swing(p: Build.Piece, v: Vehicle, i: int, open: bool, smash := false
 			each[str(k)] = open if k == i else Shaped.ajar(p.data, k)
 		d.ajar = each
 		d.open = each.values().has(true)
-	if open and G.game.auto:
-		opened.append("%.0f с, засов %s, сорвали %s" % [Time.get_ticks_msec() * 0.001, d.get("bolt", {}), smash])
 	if open and d.has("bolt"):
 		(d.bolt as Dictionary).erase(str(i))
 	if smash:
@@ -175,7 +170,7 @@ static func beside(v: Vehicle, k: int, far := 0.85) -> Vector3:
 	var me := spot(v)
 	var l := Berth.level_at(v, me.y)
 	var found := []
-	for r: float in [far, far * 0.7, 1.7, 2.1]:  # вплотную не встать - шаг-полтора, лишь бы в том же помещении
+	for r: float in [far, far * 0.7]:
 		for i in 8:
 			var a := PI * ((i + 1) / 2) * 0.25 * (1.0 if i % 2 else -1.0)
 			var p := me + Vector3(sin(a), 0, cos(a)) * r

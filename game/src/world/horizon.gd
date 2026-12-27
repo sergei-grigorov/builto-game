@@ -39,7 +39,7 @@ func _woods_around(p: Vector3) -> void:
 			if not _woods.has(k) and not _wait.has(k):
 				_wait[k] = true
 				var w := G.world
-				G.job(func() -> void: _done.call_deferred(k, w.groves(k.x, k.y, TILE)), false, Vector3((k.x + 0.5) * TILE, 0, (k.y + 0.5) * TILE))
+				G.job(func() -> void: _done.call_deferred(k, w.groves(k.x, k.y, TILE)))
 	# Там, где уже стоят настоящие деревья, силуэты не нужны.
 	if G.flora.field._late:
 		return

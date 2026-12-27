@@ -35,7 +35,7 @@ func tick(dt: float) -> void:
 				(func() -> void:
 					_seek = false
 					if not v.has("cut"):
-						_depart(v, f)).call_deferred(), true)
+						_depart(v, f)).call_deferred())
 			return
 
 

@@ -429,7 +429,7 @@ func _hew(b: Mate, q: Person, i: int) -> Array:
 		b.bound = Vector3.INF  # к борту по воде, а не в обход
 		q.state = "walk"
 		return [d.normalized(), 1.9]
-	q._yaw = lerp_angle(q._yaw, atan2(side.x, side.z), q.lag(0.2))
+	q._yaw = lerp_angle(q._yaw, atan2(side.x, side.z), 0.2)
 	b.task = "hew"
 	var sec := Engine.get_physics_frames() / float(Engine.physics_ticks_per_second)
 	if sec - float(_beat.get(key, -9.0)) < HIT:
