@@ -176,7 +176,7 @@ static func found(v: Dictionary, most := 100000) -> void:
 		F._start_next(v)
 	clock = -1.0
 	# Место, которому выпала стройка, застают на последнем доме. Позже ждать нечего: хутор уже в своём потолке, новому дому не бывать.
-	var held: bool = most < 1000 and not v.get("wild", false) and F.homes(v) > 1 and Fate.doom(v) > G.sky.time and _chosen(v) and (v.done as Array).size() > n and _big(v) and (n + 1 >= int(v.full) - MINOR or _final(v, n))
+	var held: bool = most < 1000 and not v.get("wild", false) and n + 1 >= int(v.full) - MINOR and F.homes(v) > 1 and Fate.doom(v) > G.sky.time and _chosen(v) and (v.done as Array).size() > n and _big(v)
 	if held:
 		v.full = (v.done as Array).size()
 	Kin.found(v, Layout.souls(v) if v.has("hist") else mini(F.homes(v) * 2, 24))
@@ -324,17 +324,6 @@ static func _chosen(v: Dictionary) -> bool:
 ## Видно ли эту постройку недостроенной: дом, а не прилавок и не судно.
 static func _big(v: Dictionary) -> bool:
 	return (v.queue as Array).size() >= 14 and not Folk.FLEET.has(v.done[-1])
-
-
-const HOMES: Array[String] = ["house", "rich", "barrack", "hall", "tall", "tower3", "manor", "stone2", "stone3", "block", "pub"]
-
-
-## Последний ли это дом: строек по счёту ещё много, а встать следующему негде. Места впереди обычно уже выбраны, см. Folk._foresee.
-static func _final(v: Dictionary, n: int) -> bool:
-	var known: Array = v.get("sited", [])
-	if known.size() > n:
-		return not known.slice(n + 1).any(func(q: Array) -> bool: return not q.is_empty() and q[0] in HOMES)
-	return n * 2 >= int(v.full) and Folk._seat_for(v, "rich", n + 1)[0] == Vector3.INF
 
 
 ## Поднять постройку на треть или на две и так оставить: остальное доделает артель при игроке.

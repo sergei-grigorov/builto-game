@@ -2529,7 +2529,7 @@ func roads(v: Dictionary = {}) -> String:
 	var from := Vector3(v.shore[0], 0, v.shore[1]) if v.has("shore") else Exodus.shore_near(p, 700.0)
 	if from == Vector3.INF:
 		return Lang.t("Берега не видно")
-	var need := vessel.draft() + 1.0
+	var need := vessel.draft() + 0.8
 	var best := Vector3.INF
 	var bd := INF
 	for i in 24:

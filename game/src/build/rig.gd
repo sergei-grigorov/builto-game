@@ -814,16 +814,76 @@ func _pose_jib(p: Build.Piece, n: MeshInstance3D) -> void:
 	n.transform = Transform3D(Basis(foot, luff, out * (blow if absf(blow) > 0.02 else 0.02)), j.tack)
 
 
+var _back_pace := 0.0  # как быстро люди выбирают шкот
+var _back_bow := true  # стаксель или гик
+var _back_at := -10000
+
+
+var _ease := 0.0  # насколько растравлены шкоты: 1 - паруса полощут и не тянут
+var _slack_at := -10000
+
+
+## Растравить шкоты, пока это повторяют: на шестах, в дрейфе. Записанного натяжения не трогает, перестали звать - выберут, как было.
+func slack() -> void:
+	_slack_at = Time.get_ticks_msec()
+
+
+func has_boom() -> bool:
+	return spars.any(func(p: Build.Piece) -> bool: return p.fix == "boom" and p.data.has("sail"))
+
+
+## Есть ли чем развернуться без хода: стаксель или гик с парусом.
+func can_back() -> bool:
+	return has_boom() or lines.any(func(l: Build.Piece) -> bool: return l.data.role == "stay" and l.data.has("sail"))
+
+
+## Выбирают шкот: стаксель выносят на ветер или гик подтягивают к середине. pace - сколько рук тянет, 0 - ещё идут. Отдаёт, где снасть
+## приходит на палубу, в осях судна; пусто - тянуть нечего.
+func back(bow: bool, pace: float) -> Array:
+	_back_bow = bow
+	_back_pace = pace
+	_back_at = Time.get_ticks_msec()
+	var dt := get_process_delta_time()
+	var w := _wind()
+	if bow:
+		for l in lines:
+			if l.data.role != "stay" or not l.data.has("sail"):
+				continue
+			if pace > 0.0:
+				l.data.up = move_toward(float(l.data.get("up", 0.0)), 1.0, 0.25 * dt * pace)  # убран - сперва поднимут
+			var h: Dictionary = tackle.hooks.get(l, {})
+			for e: float in [-1.0, 1.0]:
+				if h.has(["sheet", e]) and signf((h[["sheet", e]] as Vector3).x) != signf(w.x):
+					return [h[["sheet", e]]]
+		return []
+	for p in spars:
+		if p.fix == "boom" and p.data.has("sail"):
+			if pace > 0.0:
+				p.data.up = move_toward(float(p.data.get("up", 0.0)), 1.0, 0.25 * dt * pace)
+				p.data.sheet = move_toward(float(p.data.get("sheet", 0.6)), 0.08, 0.35 * dt * pace)
+			var at := now(p) * Vector3(p.size.x * 0.40, 0, 0)
+			return [Vector3(at.x * 0.5, 1.0, at.z)]
+	return []
+
+
+func _backed() -> bool:
+	return Time.get_ticks_msec() - _back_at < 600
+
+
 func _swing_jib(p: Build.Piece, w: Vector3, dt: float) -> void:
 	var j := jib(p)
 	var rest := ((j.luff as Vector3) * Vector3(1, 0, 1)).normalized()
 	var lee := (w * Vector3(1, 0, 1)).normalized()
 	var a := rest.signed_angle_to(lee, Vector3.UP)
-	var lim := float(p.data.get("sheet", 0.45))
-	p.data.turn = move_toward(float(p.data.get("turn", 0.0)), clampf(a, -lim, lim), dt * 1.6)
+	var lim := lerpf(float(p.data.get("sheet", 0.45)), 2.4, _ease)
+	if _backed() and _back_bow:
+		# Угол паруса тянут за наветренный шкот, против ветра: идёт он ровно с той скоростью, с какой выбирают люди.
+		p.data.turn = move_toward(float(p.data.get("turn", 0.0)), clampf(rest.signed_angle_to(-lee, Vector3.UP), -0.8, 0.8), dt * 0.35 * _back_pace)
+	else:
+		p.data.turn = move_toward(float(p.data.get("turn", 0.0)), clampf(a, -lim, lim), dt * 1.6)
 	var n := (j.foot as Vector3).cross(j.luff).normalized()
 	var push := w.dot(n)
-	p.data.blow = lerpf(float(p.data.get("blow", 0.0)), clampf(absf(push) * 0.16, 0.0, 1.0) * 0.8 * signf(push), 1.0 - exp(-dt * 4.0))
+	p.data.blow = lerpf(float(p.data.get("blow", 0.0)), clampf(absf(push) * 0.16, 0.0, 1.0) * 0.8 * signf(push) * (1.0 - _ease) + 0.22 * sin(_flap * 11.0 + j.tack.z) * _ease, 1.0 - exp(-dt * lerpf(4.0, 12.0, _ease)))
 
 
 static func _stretch(n: MeshInstance3D, a: Vector3, b: Vector3, w: float) -> void:
@@ -1131,6 +1191,7 @@ func _process(dt: float) -> void:
 	_lag = 0.0
 	var w := _wind()
 	_flap += dt
+	_ease = move_toward(_ease, 1.0 if Time.get_ticks_msec() - _slack_at < 700 else 0.0, dt * 0.35)
 	for p in spars:
 		if p.fix == "boom" and p.data.has("sail") and float(p.data.get("up", 0.0)) > 0.05:
 			_swing_boom(p, w, dt)
@@ -1138,7 +1199,8 @@ func _process(dt: float) -> void:
 		var push := w.dot(d.cross(Vector3.UP).normalized())
 		var full := clampf(absf(push) * 0.16, 0.0, 1.0) * minf(p.size.x, 9.0) * 0.20
 		var loose := 0.05 * sin(_flap * 9.0 + p.size.x) * clampf(2.5 - absf(push), 0.0, 1.0) * clampf(w.length() * 0.3, 0.0, 1.0)
-		full = maxf(full, minf(p.size.x, 9.0) * 0.05 * clampf(w.length(), 0.0, 1.0))  # полотно никогда не висит доской
+		full = maxf(full * (1.0 - _ease), minf(p.size.x, 9.0) * 0.05 * clampf(w.length(), 0.0, 1.0))  # полотно никогда не висит доской
+		loose += minf(p.size.x, 9.0) * 0.05 * sin(_flap * 10.0 + p.size.x) * _ease
 		p.data.blow = lerpf(float(p.data.get("blow", 0.0)), full * signf(push + 0.001) + loose, 1.0 - exp(-dt * 4.0))
 		_pose_spar(p, float(p.data.blow) if absf(float(p.data.blow)) > 0.02 else 0.02)
 	crane.pose(dt)
@@ -1162,7 +1224,7 @@ func _swing_boom(p: Build.Piece, w: Vector3, dt: float) -> void:
 	if lee.length() < 0.5:
 		return
 	var a := rest.signed_angle_to(lee, Vector3.UP)
-	var lim := minf(float(p.data.get("sheet", FREE)) if has_role(p, "sheet") else FREE, float(_reach.get(p, FREE)))
+	var lim := minf(lerpf(float(p.data.get("sheet", FREE)), FREE, _ease) if has_role(p, "sheet") else FREE, float(_reach.get(p, FREE)))
 	var was := float(p.data.get("turn", 0.0))
 	# Против ветра гик стоит на той же стороне, пока его не перекинет.
 	var goal := clampf(a, -lim, lim) if absf(a) < 2.9 else lim * signf(was + 0.001)
@@ -1239,7 +1301,7 @@ func force() -> Array:
 		var q := n * c * v * a * bite(false, absf(c) / v)
 		f += q
 		heel += q.x
-	return [h.global_basis * f, heel]
+	return [h.global_basis * f * (1.0 - 0.9 * _ease), heel * (1.0 - 0.9 * _ease)]
 
 
 ## Лучшая тяга вперёд, когда ветер дует под таким углом к носу (180 - в корму), а паруса поставлены как надо.
