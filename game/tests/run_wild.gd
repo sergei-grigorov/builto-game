@@ -211,10 +211,14 @@ func checks() -> void:
 	laid[0].freeze = true
 	await T.sec(1.2)
 	var n: int = L.litter.count().x
+	# Кучки делятся по клеткам: через лежащих в ряд может пройти граница, и сосед забранной вещи окажется в другой, нетронутой кучке.
+	var heap: Array = laid[1].packed
+	var with := laid.filter(func(b: LooseItem) -> bool: return b != laid[1] and not heap.is_empty() and b.packed == heap)
 	laid[1].queue_free()
 	await T.get_tree().process_frame
 	await T.get_tree().process_frame
-	T.ok(own.call(laid[2]), "одну забрали - остальные на виду")
+	var left := laid.filter(func(b: Variant) -> bool: return is_instance_valid(b) and not (b as LooseItem).is_queued_for_deletion())
+	T.ok(not with.is_empty() and with.all(own) and left.all(func(b: LooseItem) -> bool: return own.call(b) == b.packed.is_empty()), "одну забрали - остальные на виду: в кучке было ещё %d" % with.size())
 	await T.sec(1.2)
 	T.ok(n >= 6 and L.litter.count().x == n - 1, "и снова вместе: %d было, %d стало" % [n, L.litter.count().x])
 	laid[5].global_position += Vector3(0, 0.5, 0)
@@ -267,20 +271,50 @@ func checks() -> void:
 	cow.queue_free()
 	var trip: Array[float] = []
 	for turn in 2:
-		var w := c + fw * (30.0 if turn == 0 else -30.0)
-		w.y = G.world.top(w.x, w.z)
+		# Дорога должна быть чистой: дом корова обходит, и по прямой выходит вдвое меньше. Это не про глаза и спину.
+		var w := Vector3.INF
+		var go := side
+		for i in 14:
+			var a := (i / 2 + 1) / 2 * 0.22 * (1.0 if i / 2 % 2 == 0 else -1.0)
+			var o := fw.rotated(Vector3.UP, a) * (30.0 if turn == 0 else -30.0)
+			go = o.cross(Vector3.UP).normalized() * (1.0 if i % 2 == 0 else -1.0)
+			w = c + o
+			w.y = G.world.top(w.x, w.z)
+			if _clear(w, go):
+				break
+			w = Vector3.INF
+		if w == Vector3.INF:
+			break
 		var q := G.fauna.add("cow", w)
 		q.state = "walk"
-		q._goal = w + side * 30.0
+		q._goal = w + go * 30.0
 		q._t = 1e6
 		q._call = 1e6
 		await T.sec(0.3)
 		var from := q.global_position
 		await T.sec(8.0)
 		trip.append(G.flat(q.global_position - from).length())
+		print("   корова %s: %.1f м, занята «%s», рядом дом %s, до игрока %.0f м" % ["за спиной" if turn else "на глазах", trip[-1], q.state, Fauna.built(q.global_position, 3.0), q.global_position.distance_to(P.global_position)])
 		q.queue_free()
-	T.ok(absf(trip[0] - trip[1]) < 1.6 and trip[0] > 3.0, "на глазах и за спиной проходит столько же: %.1f и %.1f м" % [trip[0], trip[1]])
+	T.ok(trip.size() == 2 and absf(trip[0] - trip[1]) < 1.6 and trip[0] > 3.0, "на глазах и за спиной проходит столько же: %s м" % [trip.map(func(l: float) -> float: return snappedf(l, 0.1))])
 	G.fauna.set_process(true)
+
+
+## Ровно ли и пусто ли на десять шагов в эту сторону.
+func _clear(from: Vector3, go: Vector3) -> bool:
+	var was := from.y
+	for i in 21:
+		var p := from + go * 0.5 * i
+		var y := G.world.top(p.x, p.z)
+		if absf(y - was) > 0.4 or Fauna.built(p, 1.5) or G.world.water_level(p.x, p.z) > y + 0.1:
+			return false
+		was = y
+		for r: float in [-0.7, 0.0, 0.7]:
+			var o := p + go.cross(Vector3.UP) * r
+			var mask := G.LAYER_BUILD | G.LAYER_TREE | G.LAYER_WARD
+			if not G.ray(Vector3(o.x, y + 0.4, o.z), Vector3(o.x, y + 0.4, o.z) + go * 0.8, mask).is_empty() or not G.ray(Vector3(o.x, y + 1.0, o.z), Vector3(o.x, y + 1.0, o.z) + go * 0.8, mask).is_empty():
+				return false
+	return true
 
 
 ## Тот же застывший кадр двумя способами: общими сетками и по-прежнему, каждый сам. На глаз разницы быть не должно.
