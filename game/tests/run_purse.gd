@@ -38,9 +38,7 @@ func run(t: Node, seed_v: int) -> void:
 
 func _land(only: String) -> void:
 	var v: Dictionary = {}
-	for q: Dictionary in G.folk.around(P.global_position, 6):
-		if v.is_empty() and q.born and not q.get("town", false) and int(q.pop) > 3:
-			v = q
+	v = load("res://tests/run_towns.gd").alive(9, func(q: Dictionary) -> bool: return q.born and not q.get("town", false))
 	await T.put(v.p + Vector3(6, 1.0, 6))
 	G.sky.time = floorf(G.sky.time) + 1.36
 	await T.sec(6.0)
@@ -121,6 +119,7 @@ func _follow(s: Squad, limit: int, stop := Callable()) -> Dictionary:
 	var v: Dictionary = G.folk.villages.get(s.trade.now.get("v", ""), {})
 	var st := ""
 	var book := _book(v, s)
+	var still := 0.0
 	for i in limit:
 		await T.sec(0.5)
 		var gone := maxf(1.5, (G.sky.time - clock) * Sky3D.DAY)
@@ -135,11 +134,19 @@ func _follow(s: Squad, limit: int, stop := Callable()) -> Dictionary:
 			seen.sum[n.st] = [book, next, n.duplicate(true)]
 			st = n.st
 		book = next
-		var p := G.vec(n.at)
+		# Меряем самого человека: запись о походе может отстать от него.
+		var men: Array = s.trade.men()
+		var lead: Person = s.person(men[0]) if not men.is_empty() else null
+		var p := lead.global_position if lead else G.vec(n.at)
+		if lead and n.st in ["out", "home"]:
+			still = 0.0 if was == Vector3.INF or G.flat(p).distance_to(G.flat(was)) > 0.4 else still + gone
+			if still > 9.0:
+				still = -60.0
+				print("      стоит: %s, тревога %s, путь %d, дорожка %d, шагов %d, обход воды %d, запись в %.1f м от него" % [lead.state, lead.alarm.get("do", "-"), lead._path.size(), lead._way.size(), lead._steps.size(), lead._bank.size(), G.flat(p).distance_to(G.flat(G.vec(n.at)))])
 		if was != Vector3.INF:
 			var d := G.flat(p).distance_to(G.flat(was))
 			if d > 5.0:
-				print("      шаг %.1f м за %.1f с" % [d, gone])
+				print("      шаг %.1f м за %.1f с, человек %s, тревога %s, запись в %.1f м от него" % [d, gone, lead.state if lead else "нет", lead.alarm.get("do", "-") if lead else "-", G.flat(p).distance_to(G.flat(G.vec(n.at)))])
 			seen.jump = maxf(seen.jump, d / gone * 1.5)
 		was = p
 		var who: Array = s.trade.men()
@@ -191,7 +198,9 @@ func _trip(v: Dictionary, s: Squad) -> void:
 	var b: Array = seen.sum.home
 	var earn := int(b[2].sold) - int(b[2].spent)
 	T.ok(earn != 0 and int(b[2].coin) == int(a[2].coin) + earn and int(b[0].coins) - int(b[1].coins) == earn, "монеты сошлись: продали на %d, купили на %d, у деревни убыло %d" % [int(b[2].sold), int(b[2].spent), int(b[0].coins) - int(b[1].coins)])
-	T.ok(int(b[1].v.get("hide", 0)) - int(b[0].v.get("hide", 0)) == int(sell.hide) and int(b[0].v.get("rope", 0)) - int(b[1].v.get("rope", 0)) == 4, "товар перешёл из рук в руки: %s -> %s" % [b[0].v, b[1].v])
+	# Деревне нужно двенадцать шкур, и свою охотник мог принести раньше: чего не взяли, несут обратно.
+	var left := int((b[2]["load"] as Dictionary).get("hide", 0))
+	T.ok(int(b[1].v.get("hide", 0)) - int(b[0].v.get("hide", 0)) == int(sell.hide) - left and left <= int(b[0].v.get("hide", 0)) and int(b[0].v.get("rope", 0)) - int(b[1].v.get("rope", 0)) == 4, "товар перешёл из рук в руки: %s -> %s" % [b[0].v, b[1].v])
 	T.ok(s.count("rope") == 4 and s.count("coin") == 40 + earn, "в запасе верёвок %d, монет %d" % [s.count("rope"), s.count("coin")])
 
 
@@ -304,7 +313,7 @@ func _sea(only: String) -> void:
 		var no := Parcel.send(w, Q._shop(w), [{"id": "cannon", "n": 1}], s, "bale", true)
 		T.ok(no == "", "пушка на судно: %s" % no)
 		await T.put(G.vec(Q.K.list[0].shop) + Vector3(3.5, 1.0, 1.5))
-		var seen: Dictionary = await Q._watch(700, Callable(), s)
+		var seen: Dictionary = await Q._watch(1500, Callable(), s)  # к судну в стороне от стенки пушку везут плотом, а его сперва вяжут
 		T.ok(Q.K.list.is_empty(), "до борта докатили")
 		T.ok(int(seen["чужих"]) == 0, "ни один чужой не ступил на борт")
 		var here := func() -> int: return Lading.Guns.guns(s).size() - guns + s.parts.filter(func(p: Build.Piece) -> bool: return p.fix == "lashed" and p.data.has("st") and p.data.st.id == "cannon").size()
@@ -329,3 +338,4 @@ func _sea(only: String) -> void:
 			T.ok(c.count("coin") > left, "отменили - монеты вернулись в казну: %d" % c.count("coin"))
 	s.lost = true
 	s.queue_free()
+

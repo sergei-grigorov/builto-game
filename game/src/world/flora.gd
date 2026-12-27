@@ -11,7 +11,8 @@ var crops: Dictionary = {}  # "x,z" -> {k, p, g рост, w вода}
 var _rock_hp: Dictionary = {}  # id -> сколько ударов осталось
 var chops: Dictionary = {}  # id -> {cut: PackedFloat32Array, node}
 var _near: Dictionary = {}  # Vector2i -> {items, sets, nodes, body}, sets - что где стоит: имя -> числа для MultiMesh
-var _far: Dictionary = {}  # Vector2i -> узел
+var _far: Dictionary = {}  # Vector2i -> числа картинок, рисует их все field
+var field := Scape.Field.new("trees", FAR)
 var _far_wait: Dictionary = {}
 var _grass: Dictionary = {}
 var _grass_wait: Dictionary = {}
@@ -21,7 +22,10 @@ var _stones: Dictionary = {}  # камни на дорогах: плитка -> 
 var _center := Vector2i(99999, 0)
 var _falling: Array[Dictionary] = []
 var _crop_nodes: Dictionary = {}
-var _crop_dirty := true
+var _crop_dirty := true  # пересмотреть все грядки
+var _beds: Dictionary = {}  # клетка -> её посевы: {ключ: true}
+var _bed_due: Dictionary = {}  # клетки, где посевы сменили вид
+var _rows: Array = []  # до каких посевов в этом обходе рост ещё не дошёл
 var _tick := 0.0
 var _look := 0.0
 var _queue: Array[Vector2i] = []
@@ -65,7 +69,7 @@ func update_around(p: Vector3) -> void:
 		_lawn = Lawn.new()
 	# В игре - по шагу за кадр: всё сразу было бы рывком на каждой новой клетке.
 	_steps = [_far_around.bind(p), _stones_around.bind(c), _grass_around.bind(c), _lawn.around.bind(c)]
-	if G.player == null or not G.player.active:
+	if G.player == null or not G.player.active and G.game.board == null:
 		while not _steps.is_empty():
 			(_steps.pop_back() as Callable).call()
 
@@ -87,6 +91,11 @@ static func _gap(k: Vector2i, side: int, p: Vector3) -> Vector2:
 
 
 var _steps: Array[Callable] = []
+
+
+## Всё ли вокруг посажено: дощечка загрузки ждёт этого.
+func settled() -> bool:
+	return _queue.is_empty() and _steps.is_empty() and _half.is_empty() and _far_due.is_empty() and _far_wait.is_empty()
 
 
 func _process(dt: float) -> void:
@@ -119,6 +128,8 @@ func _process(dt: float) -> void:
 				_build_cell(k)
 			quota -= 1
 	_show()
+	_far_step()
+	field.flush(_far, self, _at, dt, G.player == null or not G.player.active)
 	_fall(dt)
 	_veil_t -= dt
 	if _veil_t < 0.0 and G.player != null:
@@ -140,10 +151,10 @@ func _process(dt: float) -> void:
 	_tick -= dt
 	if _tick < 0.0:
 		_tick = 2.0
-		_grow(2.0)
-	if _crop_dirty:
-		_crop_dirty = false
-		_draw_crops()
+		_grow_rows(INF)  # прошлый обход обычно давно кончен
+		_rows = crops.keys()
+	_grow_rows(Time.get_ticks_usec() + 250)
+	_draw_crops()
 	G.spent(began)
 
 
@@ -382,7 +393,7 @@ func _crowd(mesh_name: String, m: Material) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = G.mesh(mesh_name)
-	var n := MultiMeshInstance3D.new()
+	var n := G.many()
 	n.multimesh = mm
 	n.material_override = m
 	add_child(n)
@@ -435,6 +446,30 @@ var _veiled: Array[MeshInstance3D] = []  # деревья рядом с игро
 var _veil_t := 0.0
 
 
+static var _skirts: Dictionary = {}  # модель -> радиус хвои по высоте, через SKIRT метров
+const SKIRT := 0.25
+
+## Как далеко от ствола достаёт хвоя на этой высоте, в мерках модели.
+static func _skirt(name: String, y: float) -> float:
+	if not _skirts.has(name):
+		var a := G.mesh(name).surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var kind: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		var out := PackedFloat32Array()
+		out.resize(80)
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v.size()))
+		for t in range(0, idx.size(), 3):
+			if roundi(kind[idx[t]].x) < 1 or roundi(kind[idx[t]].x) > 3:
+				continue
+			var p := [v[idx[t]], v[idx[t + 1]], v[idx[t + 2]]]
+			var far := maxf(Vector2(p[0].x, p[0].z).length(), maxf(Vector2(p[1].x, p[1].z).length(), Vector2(p[2].x, p[2].z).length()))
+			for k in range(clampi(floori(minf(p[0].y, minf(p[1].y, p[2].y)) / SKIRT), 0, 79), clampi(floori(maxf(p[0].y, maxf(p[1].y, p[2].y)) / SKIRT), 0, 79) + 1):
+				out[k] = maxf(out[k], far)
+		_skirts[name] = out
+	var k := floori(y / SKIRT)
+	return _skirts[name][k] if k >= 0 and k < 80 else 0.0
+
+
 ## Деревья, до кроны которых рукой подать, рисует свой материал: у него листва вплотную к глазам тает, и в ель можно зайти.
 ## Из общего множества такое дерево на это время пропадает - по месту, см. near_a в leaf.gdshaderinc.
 func _veil(eye: Vector3) -> void:
@@ -449,7 +484,7 @@ func _veil(eye: Vector3) -> void:
 					continue
 				var far := G.flat(it.p - eye).length() - float(CROWN.get(d.m, 1.5)) * float(it.s)
 				if far < 1.6 and absf(it.p.y - eye.y) < 12.0:
-					near.append([far, _mesh_name(d, it, 0), item_xf(it)])
+					near.append([far, _mesh_name(d, it, 0), item_xf(it), d.m in ["fir", "pine"]])
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var at := PackedVector2Array()
 	for i in 4:
@@ -457,6 +492,7 @@ func _veil(eye: Vector3) -> void:
 			at.append(Vector2(1e9, 1e9))
 			if i < _veiled.size():
 				_veiled[i].visible = false
+				_veiled[i].set_meta("into", 0.0)
 			continue
 		if i >= _veiled.size():
 			var n := MeshInstance3D.new()
@@ -467,6 +503,12 @@ func _veil(eye: Vector3) -> void:
 		_veiled[i].mesh = G.mesh(near[i][1])
 		_veiled[i].transform = near[i][2]
 		_veiled[i].visible = true
+		# Снаружи хвоя сплошная. А когда глаза внутри конуса, ярусы проходят у самого лица: ветви рядом тают, ствол стоит.
+		var o := (near[i][2] as Transform3D).affine_inverse() * eye
+		var into := smoothstep(-0.05, 0.30, _skirt(near[i][1], o.y) - Vector2(o.x, o.z).length()) if near[i][3] else 0.0
+		into = move_toward(float(_veiled[i].get_meta("into", 0.0)), into, 0.25)
+		_veiled[i].set_meta("into", into)
+		_veiled[i].set_instance_shader_parameter("into", into)
 		at.append(G.flat((near[i][2] as Transform3D).origin))
 	var m := G.mat("leaf:0")
 	m.set_shader_parameter("near_a", Vector4(at[0].x, at[0].y, at[1].x, at[1].y))
@@ -604,7 +646,7 @@ func _multi(mesh_name: String, list: Array, m: Material, shadow: bool) -> MultiM
 	mm.instance_count = list.size()
 	for i in list.size():
 		mm.set_instance_transform(i, list[i])
-	var n := MultiMeshInstance3D.new()
+	var n := G.many()
 	n.multimesh = mm
 	n.material_override = m
 	Shade.cast(n, false)
@@ -612,7 +654,7 @@ func _multi(mesh_name: String, list: Array, m: Material, shadow: bool) -> MultiM
 	if shadow:
 		# Тень рисует модель попроще и без контура: силуэт тот же, а граней втрое меньше.
 		var low := mesh_name.replace("_l0", "_l1")
-		var s := MultiMeshInstance3D.new()
+		var s := G.many()
 		s.multimesh = mm
 		if low != mesh_name and G.has_mesh(low):
 			var sm := MultiMesh.new()
@@ -690,7 +732,7 @@ func _ask_rims(k: Vector2i) -> void:
 		var m: ArrayMesh = null
 		if not a.is_empty():
 			m = Terrain._mesh([a])
-		_rims_done.call_deferred(k, ver, m))
+		_rims_done.call_deferred(k, ver, m), false, Vector3((k.x + 0.5) * CELL, 0, (k.y + 0.5) * CELL))
 
 
 var _rims_ver: Dictionary = {}
@@ -747,7 +789,7 @@ func _ask_stones(k: Vector2i) -> void:
 				if not _covered(Vector2(b[i + 3], b[i + 11]), floors):
 					out.append_array(b.slice(i, i + 16))
 			b = out
-		_stones_done.call_deferred(k, b))
+		_stones_done.call_deferred(k, b), false, Vector3((k.x + 0.5) * CELL, 0, (k.y + 0.5) * CELL))
 
 
 func _stones_done(k: Vector2i, b: PackedFloat32Array) -> void:
@@ -764,15 +806,17 @@ func _stones_done(k: Vector2i, b: PackedFloat32Array) -> void:
 	mm.mesh = _cobble()
 	mm.instance_count = b.size() / 16
 	mm.buffer = b
-	var n := MultiMeshInstance3D.new()
+	var n := G.many()
 	n.multimesh = mm
 	n.material_override = G.mat("multi:%d" % SMALL)
 	Shade.cast(n, false)
+	n.lod_bias = PEBBLE  # ступень движок выбирает, будто галька метровая, а она с ладонь
 	add_child(n)
 	_stones[k] = n
 
 
 static var _pebble: ArrayMesh = null
+const PEBBLE := 0.32  # полуширина самого крупного камешка
 
 
 ## Галька: верх приплюснутого шара с мягкими вмятинами. Низ в земле, его нет; у земли - тень.
@@ -832,7 +876,7 @@ func _ask_grass(k: Vector2i) -> void:
 				if not _covered(Vector2(b[i + 3], b[i + 11]), floors):
 					out.append_array(b.slice(i, i + 16))
 			b = out
-		_grass_done.call_deferred(k, b))
+		_grass_done.call_deferred(k, b), false, Vector3((k.x + 0.5) * CELL, 0, (k.y + 0.5) * CELL))
 
 
 func _grass_done(k: Vector2i, b: PackedFloat32Array) -> void:
@@ -854,7 +898,7 @@ func _grass_done(k: Vector2i, b: PackedFloat32Array) -> void:
 	mm.instance_count = b.size() / 16
 	mm.set_instance_transform(0, Transform3D())  # движок заводит копию у себя: без неё смена сетки читает видеопамять
 	mm.buffer = b
-	var n := MultiMeshInstance3D.new()
+	var n := G.many()
 	n.multimesh = mm
 	n.material_override = G.mat("leaf")
 	Shade.cast(n, false)
@@ -875,10 +919,8 @@ func _floors(k: Vector2i) -> Array:
 		return out
 	var c := Vector3((k.x + 0.5) * CELL, 0, (k.y + 0.5) * CELL)
 	c.y = G.world.height(c.x, c.z)
-	for id in G.build.structure.near(c, CELL * 0.85):
-		var p: Build.Piece = G.build.parts.get(id)
-		if p and low(p):
-			out.append([p.xf.affine_inverse(), p.size.x * 0.5 + 0.12, p.size.z * 0.5 + 0.12, p.xf.origin.y])
+	for p in G.build.low_near(c, CELL * 0.85):
+		out.append([p.xf.affine_inverse(), p.size.x * 0.5 + 0.12, p.size.z * 0.5 + 0.12, p.xf.origin.y])
 	if G.folk:
 		out.append_array(G.folk.quarter.floors(c, CELL * 0.75 + 3.0))
 		out.append_array(G.folk.graves.floors(c, CELL * 0.75 + 3.0))
@@ -917,10 +959,11 @@ func cleared(box: AABB) -> void:
 	for k: Vector2i in _far.keys():
 		var c := Vector3((k.x + 0.5) * FAR, box.position.y + 1.0, (k.y + 0.5) * FAR)
 		if box.grow(FAR).has_point(c):
-			_far[k].queue_free()
-			_far.erase(k)
-	if G.player:
-		_far_around(G.player.global_position)
+			_far_due[k] = true  # прежняя картинка стоит, пока не готова новая: лес не мигает
+	for k: Vector2i in _far_wait:
+		var c := Vector3((k.x + 0.5) * FAR, box.position.y + 1.0, (k.y + 0.5) * FAR)
+		if box.grow(FAR).has_point(c):
+			_far_late[k] = true
 
 
 ## Лежит ли деталь полом у самой земли.
@@ -979,6 +1022,7 @@ func refresh_grass(keys: Array) -> void:
 
 
 func reset_grass() -> void:
+	_crop_dirty = true
 	if _center.x == 99999:
 		return
 	for k: Vector2i in _grass:
@@ -995,13 +1039,39 @@ func _far_around(p: Vector3) -> void:
 	var r := far_rings()
 	for k: Vector2i in _far.keys():
 		if maxi(absi(k.x - c.x), absi(k.y - c.y)) > r:
-			_far[k].queue_free()
 			_far.erase(k)
+			field.touch()
 	for dx in range(-r, r + 1):
 		for dz in range(-r, r + 1):
 			var k := Vector2i(c.x + dx, c.y + dz)
 			if not _far.has(k) and not _far_wait.has(k):
-				_ask_far(k)
+				_far_due[k] = true
+
+
+var _far_due: Dictionary = {}  # плитки, которые пора пересчитать
+
+
+## Собрать для потока, что вырублено вокруг плитки, у города стоит полмиллисекунды, а плиток полсотни: по одной-две за кадр, чего нет -
+## вперёд, ближние раньше.
+func _far_step() -> void:
+	if _far_due.is_empty():
+		return
+	var began := Time.get_ticks_usec()
+	var all: bool = G.player == null or not G.player.active
+	var c := Vector2.ZERO if G.player == null else G.flat(G.player.global_position) / FAR
+	while not _far_due.is_empty():
+		var best: Vector2i = _far_due.keys()[0]
+		var bs := INF
+		for k: Vector2i in _far_due:
+			var s := (Vector2(k) + Vector2.ONE * 0.5).distance_to(c) + (100.0 if _far.has(k) else 0.0)
+			if s < bs:
+				bs = s
+				best = k
+		_far_due.erase(best)
+		if not _far_wait.has(best) and bs < 100.0 + far_rings() * 2.0 + 2.0:
+			_ask_far(best)
+		if not all and Time.get_ticks_usec() - began > 500:
+			return
 
 
 func _ask_far(k: Vector2i) -> void:
@@ -1017,7 +1087,7 @@ func _ask_far(k: Vector2i) -> void:
 		if floori(q.p.x / FAR) == k.x and floori(q.p.z / FAR) == k.y:
 			more.append([q.k, q.p, clampf(0.12 + (G.sky.time - float(q.day)) / 4.0, 0.12, 1.0)])
 	Scape._load()
-	G.job(func() -> void: _far_done.call_deferred(k, _far_make(w, k, g, glades, more)))
+	G.job(func() -> void: _far_done.call_deferred(k, _far_make(w, k, g, glades, more)), false, Vector3((k.x + 0.5) * FAR, 0, (k.y + 0.5) * FAR))
 
 
 ## Срубили или посадили: картинку вдали тоже надо убрать или поставить, иначе с сорока шагов срубленное дерево опять стоит.
@@ -1074,11 +1144,8 @@ func _far_done(k: Vector2i, b: PackedFloat32Array) -> void:
 	if _far_late.has(k):
 		_far_late.erase(k)
 		_ask_far(k)
-	if _far.has(k):
-		_far[k].queue_free()
-	var n := Scape.node(b, "trees") if not b.is_empty() else MultiMeshInstance3D.new()
-	add_child(n)
-	_far[k] = n
+	_far[k] = b
+	field.touch()
 
 
 # --- поиск и сбор
@@ -1302,8 +1369,7 @@ func ground_changed(p: Vector3, r: float) -> void:
 						remove(it, 0)
 	for key: String in crops.keys():
 		if G.flat(crops[key].p).distance_to(G.flat(p)) < r:
-			crops.erase(key)
-			_crop_dirty = true
+			_unbed(key)
 
 
 # --- рубка
@@ -1423,7 +1489,7 @@ func _live_tree(it: Dictionary, q: Dictionary) -> Node3D:
 	var tr := MeshInstance3D.new()
 	tr.material_override = G.mat("solid")
 	tr.mesh = _trunk_mesh(it, q)
-	Shade.cast(tr, true)
+	Shade.cast(tr, true, false, true)
 	n.add_child(tr)
 	var cn := "%s%d_crown" % [d.m, int(it.t * 0.999 * int(d.get("v", 1)))]
 	if G.has_mesh(cn):
@@ -1574,7 +1640,7 @@ func fell(it: Dictionary, dir: Vector3, uproot: bool, folk := false, men := fals
 	var tr := MeshInstance3D.new()
 	tr.material_override = G.mat("solid")
 	tr.mesh = _trunk_mesh(it, q, hy - 0.02 if not uproot else -0.30)
-	Shade.cast(tr, true)
+	Shade.cast(tr, true, false, true)
 	inner.add_child(tr)
 	var cn := "%s%d_crown" % [d.m, int(it.t * 0.999 * int(d.get("v", 1)))]
 	if G.has_mesh(cn):
@@ -1721,7 +1787,9 @@ func sow(kind: String, p: Vector3) -> bool:
 	var q := Vector3(roundf(p.x / 0.8) * 0.8, p.y, roundf(p.z / 0.8) * 0.8)
 	q.y = G.world.surface(q.x, q.z, p.y + 1.0)
 	crops[k] = {"k": kind, "p": q, "g": 0.0, "w": 0.35}
-	_crop_dirty = true
+	var c := cell(q)
+	_beds.get_or_add(c, {})[k] = true
+	_bed_due[c] = true
 	return true
 
 
@@ -1751,28 +1819,47 @@ func harvest(k: String) -> void:
 	if q.g >= 1.0:
 		for id: String in d.give:
 			G.player.bag.gain({"id": id, "n": int(d.give[id])}, q.p)
+	_unbed(k)
+
+
+func _unbed(k: String) -> void:
+	var c := cell(crops[k].p)
 	crops.erase(k)
-	_crop_dirty = true
+	(_beds.get(c, {}) as Dictionary).erase(k)
+	_bed_due[c] = true
 
 
 func _grow(dt: float) -> void:
-	if crops.is_empty():
-		return
-	var days: float = dt / Sky3D.DAY * G.sky.speed
 	for k: String in crops:
-		var q: Dictionary = crops[k]
-		var d: Dictionary = FloraDefs.CROPS[q.k]
-		var t := G.sky.temperature(q.p)
-		if G.sky.rain > 0.2:
-			q.w = minf(1.2, q.w + days * 6.0)
-		q.w = maxf(0.0, q.w - days * 0.55)
-		var st := mini(3, int(q.g * 3.0001))
-		if t < float(d.cold) - 6.0 and q.g < 1.0:
-			q.g = maxf(0.0, q.g - days * 0.2)
-		elif q.w > 0.02 and t > float(d.cold):
-			q.g = minf(1.0, q.g + days / float(d.days))
-		if mini(3, int(q.g * 3.0001)) != st:
-			_crop_dirty = true
+		_sprout(k, dt)
+
+
+## Обход посевов понемногу за кадр: весь огород деревни разом - рывок каждые две секунды.
+func _grow_rows(until: float) -> void:
+	while not _rows.is_empty():
+		for i in mini(8, _rows.size()):
+			var k: String = _rows.pop_back()
+			if crops.has(k):
+				_sprout(k, 2.0)
+		if Time.get_ticks_usec() > until:
+			return
+
+
+func _sprout(k: String, dt: float) -> void:
+	var days: float = dt / Sky3D.DAY * G.sky.speed
+	var q: Dictionary = crops[k]
+	var d: Dictionary = FloraDefs.CROPS[q.k]
+	var t := G.sky.temperature(q.p)
+	if G.sky.rain > 0.2:
+		q.w = minf(1.2, q.w + days * 6.0)
+	q.w = maxf(0.0, q.w - days * 0.55)
+	var st := mini(3, int(q.g * 3.0001))
+	if t < float(d.cold) - 6.0 and q.g < 1.0:
+		q.g = maxf(0.0, q.g - days * 0.2)
+	elif q.w > 0.02 and t > float(d.cold):
+		q.g = minf(1.0, q.g + days / float(d.days))
+	if mini(3, int(q.g * 3.0001)) != st:
+		_bed_due[cell(q.p)] = true
 
 
 ## Прошло время без игрока: сон или отъезд.
@@ -1782,19 +1869,61 @@ func skip(days: float) -> void:
 	_crop_dirty = true
 
 
+## Перерисовать только те клетки, где что-то выросло, посажено или сжато. По клеткам и множества: одно на все огороды мира рисовалось
+## целиком, где бы ни стоял игрок.
 func _draw_crops() -> void:
-	for n: String in _crop_nodes:
-		_crop_nodes[n].queue_free()
-	_crop_nodes.clear()
+	var all := _crop_dirty or G.player == null or not G.player.active
+	if _crop_dirty:
+		_crop_dirty = false
+		for c: Vector2i in _beds:
+			_bed_due[c] = true
+		for c: Vector2i in _crop_nodes:
+			for m: String in _crop_nodes[c]:
+				(_crop_nodes[c][m][0] as Node).queue_free()
+		_crop_nodes.clear()
+		_beds.clear()
+		for k: String in crops:
+			var c := cell(crops[k].p)
+			_beds.get_or_add(c, {})[k] = true
+			_bed_due[c] = true
+	var until := Time.get_ticks_usec() + 400
+	while not _bed_due.is_empty():
+		var c: Vector2i = _bed_due.keys()[0]
+		_bed_due.erase(c)
+		_draw_bed(c)
+		if not all and Time.get_ticks_usec() > until:
+			return
+
+
+func _draw_bed(c: Vector2i) -> void:
 	var groups := {}
-	for k: String in crops:
+	for k: String in _beds.get(c, {}):
 		var q: Dictionary = crops[k]
-		var mn := "crop_%s%d" % [q.k, mini(3, int(q.g * 3.0001))]
-		if not groups.has(mn):
-			groups[mn] = []
-		groups[mn].append(Transform3D(Basis(Vector3.UP, q.p.x * 13.0 + q.p.z * 7.0), q.p))
-	for mn: String in groups:
-		_crop_nodes[mn] = _multi(mn, groups[mn], G.live_mat(mn, true), true)
+		var m := "crop_%s%d" % [q.k, mini(3, int(q.g * 3.0001))]
+		if not groups.has(m):
+			groups[m] = [] as Array[String]
+		groups[m].append(k)
+	var had: Dictionary = _crop_nodes.get_or_add(c, {})
+	for m: String in had.keys():
+		if not groups.has(m) or hash(groups[m]) != had[m][1]:
+			(had[m][0] as Node).queue_free()
+			had.erase(m)
+	for m: String in groups:
+		if had.has(m):
+			continue
+		var list := []
+		for k: String in groups[m]:
+			var p: Vector3 = crops[k].p
+			list.append(Transform3D(Basis(Vector3.UP, p.x * 13.0 + p.z * 7.0), p))
+		var n := _multi(m, list, G.live_mat(m, true), true)
+		if G.only(m, [4]):
+			# Колосья к краю травы уменьшаются до нуля сами (см. leaf.gdshaderinc), дальше их и не рисуем.
+			n.visibility_range_end = ([20.0, 20.0, 30.0, 38.0][clampi(G.opt.get("grass", 1), 0, 3)] as float) + CELL * 0.75
+		had[m] = [n, hash(groups[m])]
+	if had.is_empty():
+		_crop_nodes.erase(c)
+	if (_beds.get(c, {}) as Dictionary).is_empty():
+		_beds.erase(c)
 
 
 func save() -> Dictionary:

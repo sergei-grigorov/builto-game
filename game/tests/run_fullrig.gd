@@ -44,7 +44,11 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(0.6)
 		G.hud.close()
 		var left := Rigging.all(mq).filter(func(e: Dictionary) -> bool: return not e.done)
-		t.ok(v.rig.spars.size() >= 4, "рей и гиков на задней мачте: %d, парусов %d" % [v.rig.spars.size(), v.rig.spars.filter(func(p: Build.Piece) -> bool: return p.data.has("sail")).size()])
+		# Сколько ярусов рей, решает высота мачты над палубой, а у задней ещё и гик. Пустых рей не остаётся.
+		var k := Rigging.look(mq)
+		var want := Rigging.tiers(float(k.top) - float(k.deck)).size() + 1
+		var sails := v.rig.spars.filter(func(p: Build.Piece) -> bool: return p.data.has("sail")).size()
+		t.ok(v.rig.spars.size() == want and sails == want, "рей и гиков на задней мачте: %d из %d, парусов %d" % [v.rig.spars.size(), want, sails])
 		print("    осталось: ", left.map(func(e: Dictionary) -> String: return "%s (%s)" % [e.name, e.get("no", "")]))
 		for p in v.rig.spars + v.rig.lines:
 			if p.data.has("sail"):

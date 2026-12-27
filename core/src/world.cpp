@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstring>
 #include <deque>
+#include <limits>
 #include <map>
 
 namespace builto {
@@ -419,6 +420,49 @@ float World::density(float x, float y, float z) const {
     }
     return s;
 }
+
+World::Probe::Probe(const World& w, Vec3 lo, Vec3 hi) : w_(w) {
+    const std::array<float, 3> a{lo.x, lo.y, lo.z}, b{hi.x, hi.y, hi.z};
+    for (std::size_t i = 0; i < 3; ++i) {
+        lo_[i] = cell(a[i] / VOX);
+        n_[i] = cell(b[i] / VOX) - lo_[i] + 2;
+    }
+    const auto flat = static_cast<std::size_t>(n_[0]) * static_cast<std::size_t>(n_[2]);
+    columns_.resize(flat);
+    known_.resize(flat);
+    points_.resize(flat * static_cast<std::size_t>(n_[1]), std::numeric_limits<float>::quiet_NaN());
+}
+
+float World::Probe::point(std::int32_t ix, std::int32_t iy, std::int32_t iz) {
+    const std::int32_t x = ix - lo_[0], y = iy - lo_[1], z = iz - lo_[2];
+    if (x < 0 || y < 0 || z < 0 || x >= n_[0] || y >= n_[1] || z >= n_[2])
+        return w_.point_d(ix, iy, iz);
+    const std::size_t flat =
+        static_cast<std::size_t>(z) * static_cast<std::size_t>(n_[0]) + static_cast<std::size_t>(x);
+    float& d = points_[static_cast<std::size_t>(y) * known_.size() + flat];
+    if (std::isnan(d)) {
+        if (known_[flat] == 0) {
+            known_[flat] = 1;
+            columns_[flat] = w_.gen_.column(fl(ix) * VOX, fl(iz) * VOX);
+        }
+        d = w_.point_d(ix, iy, iz, &columns_[flat]);
+    }
+    return d;
+}
+
+float World::Probe::density(float x, float y, float z) {
+    const std::shared_lock lock(w_.mutex_);
+    const float fx = x / VOX, fy = y / VOX, fz = z / VOX;
+    const std::int32_t ix = cell(fx), iy = cell(fy), iz = cell(fz);
+    const float u = fx - fl(ix), v = fy - fl(iy), w = fz - fl(iz);
+    float s = 0;
+    for (int k = 0; k < 8; ++k) {
+        const int a = k & 1, b = (k >> 1) & 1, c = k >> 2;
+        s += point(ix + a, iy + b, iz + c) * (a ? u : 1 - u) * (b ? v : 1 - v) * (c ? w : 1 - w);
+    }
+    return s;
+}
+
 Mat World::material(float x, float y, float z) const {
     const std::shared_lock lock(mutex_);
     return plain(point_m(near_point(x), near_point(y), near_point(z)));
@@ -443,6 +487,21 @@ float World::surface(float x, float z, float from) const {
 float World::top(float x, float z) const {
     const std::shared_lock lock(mutex_);
     return surface_nl(x, z, gen_.height(x, z) + 9);
+}
+
+bool World::hollow(float x, float z, float deep) const {
+    const std::shared_lock lock(mutex_);
+    const std::int32_t ix = near_point(x), iz = near_point(z);
+    const float px = fl(ix) * VOX, pz = fl(iz) * VOX;
+    // Своды подходят к траве только там, где открыты ворота: остальное место отсекаем одной пробой шума.
+    const bool cave = gen_.shallow(px, pz, deep);
+    if (!cave && edits_.empty())
+        return false;
+    const Column c = gen_.column(px, pz);
+    for (std::int32_t iy = near_point(c.height - 1); fl(iy) * VOX >= c.height - deep; --iy)
+        if ((cave || find(chunk_of(ix, iy, iz)) != nullptr) && point_d(ix, iy, iz, &c) <= 0)
+            return true;
+    return false;
 }
 
 void World::Mix::add(Mat m, float w) {
@@ -716,16 +775,16 @@ void World::mesh_fine(MeshData& out, ChunkKey part) const {
     }
     bool pos = false, neg = false;
     for (int z = 0; z < P; ++z)
-        for (int x = 0; x < P; ++x)
+        for (int x = 0; x < P; ++x) {
+            Generator::Shaft shaft(gen_, fl(bx + x) * VOX, fl(bz + z) * VOX,
+                                   cols[static_cast<std::size_t>(z * P + x)]);
             for (int y = 0; y < P; ++y) {
                 float& d = den[id(x, y, z)];
                 if (mat[id(x, y, z)] == NATURAL)
-                    d = std::clamp(gen_.density(fl(bx + x) * VOX, fl(by + y) * VOX,
-                                                fl(bz + z) * VOX,
-                                                cols[static_cast<std::size_t>(z * P + x)]),
-                                   -127 / QD, 127 / QD);
+                    d = std::clamp(shaft.density(fl(by + y) * VOX), -127 / QD, 127 / QD);
                 (d > 0 ? pos : neg) = true;
             }
+        }
     if (!pos || !neg)
         return;
     // Мелкая точка i стоит в (i + 3) / 2 крупных. Веса квадратичного сплайна: на целой точке
@@ -865,29 +924,77 @@ void World::mesh_fine(MeshData& out, ChunkKey part) const {
                 open[key] = {t[k], t[(k + 1) % 3]};
         }
     }
-    // Рядом крупная сетка: кромка наружу и чуть вглубь закрывает щель на стыке.
+    // Рядом крупная сетка: её крайние вершины лежат в той же полосе в полметра, но не там, где
+    // наши. Сшиваем кромку с ними: просто вытянутая наружу губа до них не доставала, и в кольцо
+    // стыка было видно небо.
+    std::unordered_map<std::int32_t, std::int32_t> knot; // клетка соседа -> наша копия его вершины
+    auto sew = [&](std::size_t v, const std::array<int, 3>& fix) {
+        std::array<int, 3> c{};
+        std::array<float, 3> at{};
+        for (std::size_t k = 0; k < 3; ++k) {
+            at[k] = out.pos[v * 3 + k] / VOX + 4;
+            c[k] = fix[k] != 0 ? (fix[k] < 0 ? 3 : HN + 3) : static_cast<int>(std::floor(at[k]));
+        }
+        std::int32_t best = -1;
+        float near = 1e9F;
+        Node got;
+        std::array<float, 3> spot{};
+        for (int i = 0; i < 27; ++i) {
+            const std::array<int, 3> d{i % 3 - 1, i / 9 - 1, i / 3 % 3 - 1};
+            std::array<int, 3> q{};
+            bool ok = true;
+            for (std::size_t k = 0; k < 3; ++k) {
+                q[k] = c[k] + d[k];
+                ok = ok && (fix[k] == 0 || d[k] == 0) && q[k] >= 0 && q[k] < P - 1;
+            }
+            if (!ok)
+                continue;
+            float g[8];
+            for (int k = 0; k < 8; ++k)
+                g[k] = den[id(q[0] + (k & 1), q[1] + ((k >> 1) & 1), q[2] + (k >> 2))];
+            Node n;
+            if (!cell_node(g, n))
+                continue;
+            const std::array<float, 3> to{fl(q[0]) + n.x, fl(q[1]) + n.y, fl(q[2]) + n.z};
+            const float far = (to[0] - at[0]) * (to[0] - at[0]) +
+                              (to[1] - at[1]) * (to[1] - at[1]) + (to[2] - at[2]) * (to[2] - at[2]);
+            if (far < near) {
+                near = far;
+                got = n;
+                spot = to;
+                best = (q[1] * P + q[2]) * P + q[0];
+            }
+        }
+        if (best < 0)
+            return static_cast<std::int32_t>(v);
+        const auto [it, fresh] =
+            knot.try_emplace(best, static_cast<std::int32_t>(out.pos.size() / 3));
+        if (fresh) {
+            for (const float x : spot)
+                out.pos.push_back((x - 4) * VOX);
+            copy_tail(out, v);
+            float* n = &out.nrm[out.nrm.size() - 3];
+            n[0] = got.nx;
+            n[1] = got.ny;
+            n[2] = got.nz;
+        }
+        return it->second;
+    };
     for (const auto& [unused, e] : open) {
         const auto p = static_cast<std::size_t>(e.first), q = static_cast<std::size_t>(e.second);
-        bool need = false;
-        std::array<float, 3> push{};
+        std::array<int, 3> fix{};
         for (std::size_t k = 0; k < 3; ++k)
             if (edge[p][k] != 0 && edge[p][k] == edge[q][k] &&
-                bare[k * 2 + (edge[p][k] > 0 ? 1U : 0U)]) {
-                need = true;
-                push[k] = 0.30F * fl(edge[p][k]);
-            }
-        if (!need)
+                bare[k * 2 + (edge[p][k] > 0 ? 1U : 0U)])
+                fix[k] = edge[p][k];
+        if (fix[0] == 0 && fix[1] == 0 && fix[2] == 0)
             continue;
-        const auto base = static_cast<std::int32_t>(out.pos.size() / 3);
-        for (const std::size_t v : {p, q}) {
-            for (std::size_t k = 0; k < 3; ++k) {
-                const float t = out.pos[v * 3 + k] + push[k] * (1 - std::fabs(out.nrm[v * 3 + k]));
-                out.pos.push_back(t - out.nrm[v * 3 + k] * 0.012F);
-            }
-            copy_tail(out, v);
-        }
-        out.idx.insert(out.idx.end(), {e.first, base, e.second, e.second, base, base + 1, e.first,
-                                       e.second, base, e.second, base + 1, base});
+        const std::int32_t a = sew(p, fix), b = sew(q, fix);
+        // Полоса видна с обеих сторон: какая из них лицевая, зависит от того, чья кромка выше.
+        for (const std::array<std::int32_t, 3>& t :
+             {std::array{e.first, a, e.second}, std::array{e.second, a, b}})
+            if (t[0] != t[1] && t[1] != t[2] && t[0] != t[2])
+                out.idx.insert(out.idx.end(), {t[0], t[1], t[2], t[0], t[2], t[1]});
     }
 }
 
@@ -910,13 +1017,15 @@ MeshData World::mesh_plain(ChunkKey corner, int n) const {
     auto id = [P](int x, int y, int z) { return static_cast<std::size_t>((y * P + z) * P + x); };
     bool pos = false, neg = false;
     for (int z = 0; z < P; ++z)
-        for (int x = 0; x < P; ++x)
+        for (int x = 0; x < P; ++x) {
+            Generator::Shaft shaft(gen_, fl(bx + x) * VOX, fl(bz + z) * VOX,
+                                   cols[static_cast<std::size_t>(z * P + x)]);
             for (int y = 0; y < P; ++y) {
-                const float d = gen_.density(fl(bx + x) * VOX, fl(by + y) * VOX, fl(bz + z) * VOX,
-                                             cols[static_cast<std::size_t>(z * P + x)]);
+                const float d = shaft.density(fl(by + y) * VOX);
                 den[id(x, y, z)] = d;
                 (d > 0 ? pos : neg) = true;
             }
+        }
     if (!pos || !neg)
         return out;
     const int C = n + 1;

@@ -13,6 +13,7 @@ const TOOLS: Array[String] = ["axe", "saw", "pick", "hoe", "shovel"]
 const HULL: Array[String] = ["skin", "inner", "port", "transom"]
 
 var list: Array = []  # {v, was - старые дыры, hull, open, t, at - место в осях судна, saw, no, heard, water, done}
+var dues: Array = []  # награды, что ждут дома: {home, n}
 var _t := 0.0
 var _later: Array = []  # из записи: ждут, пока судно появится
 
@@ -23,7 +24,7 @@ static func hull(q: Build.Piece) -> bool:
 
 ## Перед кем отвечает игрок за это судно: trip, crew, village. Пусто - ни перед кем.
 static func judge(v: Vehicle) -> String:
-	if not is_instance_valid(v) or v.lost or v.docked or not v._afloat and not v.sunk or v.bilge.keel_piece == null:
+	if not is_instance_valid(v) or v.lost or v.docked or Breaker.marked(v, "prize") and v.folk == "" and G.folk.fleet.of(v) == null or not v._afloat and not v.sunk or v.bilge.keel_piece == null:
 		return ""
 	var c := G.folk.culprit.crew()
 	if c.has("trip") and c.trip.ship == v:
@@ -41,8 +42,7 @@ func touch(q: Build.Piece, at: Vector3) -> void:
 	var v := q.v
 	var r := _of(v)
 	if r.is_empty():
-		r = {"v": v, "was": _survey(v).map(func(l: Dictionary) -> Array: return [int(l.i), int(l.side), int(l.j)]), "hull": Repair._hull(v), "open": [], "t": 0.0, "at": Vector3.ZERO, "saw": "", "no": -1, "heard": false, "water": v.water, "done": false}
-		list.append(r)
+		r = _new(v)
 	r.t = 0.0
 	r.at = v.global_transform.affine_inverse() * at
 	r.done = false
@@ -53,6 +53,30 @@ func touch(q: Build.Piece, at: Vector3) -> void:
 			r.saw = w.pname
 			r.no = w.index
 	r.heard = r.heard or men.any(func(q_: Person) -> bool: return q_.state != "sleep" and q_.global_position.distance_to(at) < Culprit.HEAR)
+
+
+## Ядро с судна игрока или таран: это слышали все, кто рядом.
+func struck(v: Vehicle, at: Vector3, ram := false) -> void:
+	if ram and is_instance_valid(v) and not v.sunk:
+		G.folk.seize.rammed(v)
+	if v == null or v.sunk or judge(v) != "village":
+		return
+	var r := _of(v)
+	if r.is_empty():
+		r = _new(v)
+	r.t = 0.0
+	r.at = v.global_transform.affine_inverse() * at
+	r.gun = true
+	var men := _men(v).filter(func(q: Person) -> bool: return q.state != "sleep")
+	if r.saw == "" and not men.is_empty():
+		r.saw = (men[0] as Person).pname
+		r.no = (men[0] as Person).index
+
+
+func _new(v: Vehicle) -> Dictionary:
+	var r := {"v": v, "was": _survey(v).map(func(l: Dictionary) -> Array: return [int(l.i), int(l.side), int(l.j)]), "hull": Repair._hull(v), "open": [], "t": 0.0, "at": Vector3.ZERO, "saw": "", "no": -1, "heard": false, "gun": false, "water": v.water, "done": false}
+	list.append(r)
+	return r
 
 
 func _of(v: Vehicle) -> Dictionary:
@@ -102,11 +126,13 @@ static func low(v: Vehicle, l: Dictionary) -> bool:
 func tick(dt: float) -> void:
 	if not _later.is_empty():
 		_wake()
-	if list.is_empty():
+	if list.is_empty() and dues.is_empty():
 		return
 	_t += dt
 	if _t < 1.0:
 		return
+	if not dues.is_empty():
+		_reward()
 	for r: Dictionary in list.duplicate():
 		r.t = float(r.t) + _t
 		var who := judge(r.v)
@@ -118,6 +144,9 @@ func tick(dt: float) -> void:
 		var v: Vehicle = r.v
 		var open := _open(r)
 		var wet := open.filter(func(l: Dictionary) -> bool: return low(v, l))
+		r.wets = int(r.get("wets", 0)) + 1 if not wet.is_empty() else 0
+		if int(r.wets) < 3 and v.water < float(r.water) + 0.03:
+			wet = []  # плеснуло волной на качке: дыра ещё не в воде
 		var flood := not wet.is_empty() and v.water > maxf(v._room * 0.1, float(r.water) + v._room * 0.05)
 		if open.is_empty():
 			if float(r.t) > FIX:
@@ -140,6 +169,8 @@ func tick(dt: float) -> void:
 ## Щепа свежая, а топор у него, и сам он рядом или стук слышали. Нет этого - на него и не думают.
 func _clue(r: Dictionary) -> bool:
 	var v: Vehicle = r.v
+	if r.gun:
+		return true
 	if not TOOLS.any(func(k: String) -> bool: return not G.player.bag.tool_of(k).is_empty()):
 		return false
 	return r.heard or (v.global_transform * (r.at as Vector3)).distance_to(G.player.global_position) < NEAR
@@ -214,8 +245,13 @@ func _village(r: Dictionary, open: Array, wet: Array) -> void:
 	var ship: Vehicle = r.v
 	var v: Dictionary = G.folk.villages[ship.folk]
 	var n := _boards(open)
-	var info := {"parts": n, "goods": {"plank": n * 2}, "cost": Trial.value({"plank": n * 2}), "ship": true, "hard": true, "at": ship.global_position}
-	var what := "wreck" if not wet.is_empty() else "break"
+	var info := {"parts": n, "goods": {"plank": n * 2}, "cost": worth(ship) if not wet.is_empty() else Trial.value({"plank": n * 2}), "ship": true, "hard": true, "at": ship.global_position}
+	var what := "fleet" if not wet.is_empty() else "break"
+	if what == "fleet":
+		_prize(ship, v)
+		var c := G.folk.culprit.crew()
+		if c.has("band") and r.saw != "":
+			G.folk.culprit.charge(c.at, "fleet", r.saw)  # в чужом отряде спросит ещё и старший
 	var k := 26 if not wet.is_empty() else 7
 	if r.saw != "":
 		info.saw = int(r.no)
@@ -236,16 +272,69 @@ func _village(r: Dictionary, open: Array, wet: Array) -> void:
 		G.folk.gossip._send(v, G.folk.gossip.acts.filter(func(a: Dictionary) -> bool: return a.v == v.id and a.what == what)[-1])
 
 
+## Цена судна в монетах: по длине, лодка стоит мало.
+static func worth(v: Vehicle) -> float:
+	return clampf(v._len * v._len * 0.7, 15.0, 400.0)
+
+
+## Судно врага своей деревни: дома за него благодарят, один раз за корпус.
+func _prize(ship: Vehicle, v: Dictionary) -> void:
+	var home := G.folk.elder.village()
+	if War.stance(home, v) != "foe" or Breaker.marked(ship, "paid"):
+		return
+	Breaker.mark(ship, "paid")
+	dues.append({"home": home.id, "n": roundi(worth(ship) * 0.5)})
+	G.say(Lang.t("Вражеское судно на дне или к тому идёт. Дома, в деревне %s, за это наградят") % home.name, "ok")
+
+
+## Вернулся домой: награду выносит старший. Монетами, а не хватает в казне - припасами.
+func _reward() -> void:
+	var home := G.folk.elder.village()
+	for d: Dictionary in dues.duplicate():
+		if home.get("id", "") != d.home:
+			dues.erase(d)  # уже не житель
+			continue
+		if home.get("fire") == null or G.flat(home.fire).distance_to(G.flat(G.player.global_position)) > 30.0 or G.player.dead:
+			continue
+		if G.folk._live.has(home.id):
+			Giver.send(home, "crate", Lang.t("несёт тебе награду"), _hand.bind(home, d))
+			continue
+		_hand(home, d)
+
+
+func _hand(home: Dictionary, d: Dictionary) -> void:
+	if not dues.has(d):
+		return
+	dues.erase(d)
+	var got := {}
+	var n := mini(int(d.n), int(home.coins) / 2)
+	if n > 0:
+		home.coins = int(home.coins) - n
+		got.coin = n
+	var left := int(d.n) - n
+	var stock: Dictionary = home.get("stock", {})
+	for id: String in ["bread", "rope", "plank", "cloth", "log"]:
+		var k := mini(int(stock.get(id, 0)) / 2, int(left / maxf(1.0, Folk.price(id))))
+		if k > 0:
+			stock[id] = int(stock[id]) - k
+			got[id] = k
+			left -= k * Folk.price(id)
+	for id: String in got:
+		G.player.bag.gain({"id": id, "n": int(got[id])}, G.player.global_position)
+	G.say(Lang.t("%s: за вражеское судно спасибо. Твоя награда: %s") % [home.name, Court.list_of(got)] if not got.is_empty() else Lang.t("%s: за вражеское судно спасибо. Наградить пока нечем") % home.name, "ok")
+
+
 # --- запись
 
 
-func save() -> Array:
-	return _later + list.filter(func(r: Dictionary) -> bool: return is_instance_valid(r.v)).map(func(r: Dictionary) -> Dictionary: return {"p": G.arr((r.v as Vehicle).global_position), "folk": (r.v as Vehicle).folk, "was": r.was, "t": r.t, "at": G.arr(r.at), "saw": r.saw, "no": r.no, "heard": r.heard, "water": r.water, "done": r.done})
+func save() -> Dictionary:
+	return {"dues": dues.duplicate(true), "list": _later + list.filter(func(r: Dictionary) -> bool: return is_instance_valid(r.v)).map(func(r: Dictionary) -> Dictionary: return {"p": G.arr((r.v as Vehicle).global_position), "folk": (r.v as Vehicle).folk, "was": r.was, "t": r.t, "at": G.arr(r.at), "saw": r.saw, "no": r.no, "heard": r.heard, "gun": r.gun, "water": r.water, "done": r.done})}
 
 
-func restore(a: Array) -> void:
+func restore(d: Dictionary) -> void:
 	list = []
-	_later = a
+	_later = d.get("list", [])
+	dues = d.get("dues", [])
 
 
 ## Суда появляются позже деревень.
@@ -255,5 +344,5 @@ func _wake() -> void:
 			var v := n as Vehicle
 			if v and v.folk == d.folk and v.bilge.keel_piece != null and v.global_position.distance_to(G.vec(d.p)) < 12.0:
 				_later.erase(d)
-				list.append({"v": v, "was": (d.was as Array).map(func(q: Array) -> Array: return [int(q[0]), int(q[1]), int(q[2])]), "hull": 0, "open": [], "t": float(d.t), "at": G.vec(d.at), "saw": str(d.saw), "no": int(d.no), "heard": d.heard, "water": float(d.water), "done": d.done})
+				list.append({"v": v, "was": (d.was as Array).map(func(q: Array) -> Array: return [int(q[0]), int(q[1]), int(q[2])]), "hull": 0, "open": [], "t": float(d.t), "at": G.vec(d.at), "saw": str(d.saw), "no": int(d.no), "heard": d.heard, "gun": d.get("gun", false), "water": float(d.water), "done": d.done})
 				break

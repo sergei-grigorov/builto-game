@@ -13,7 +13,7 @@ func run(t: Node, seed_v: int) -> void:
 	for s: String in styles:
 		var v := {}
 		for q in G.folk.around(G.player.global_position, 14):
-			if q.style == s and not q.has("empty") and not Fate.holds(q):
+			if q.style == s and not q.has("empty") and not Fate.holds(q) and int(q.pop) < 90:
 				Ages.hurry(q)
 				if (q.done as Array).size() > 4 and int(q.pop) > 3 and Ages.room(q):
 					v = q
@@ -21,6 +21,7 @@ func run(t: Node, seed_v: int) -> void:
 		if v.is_empty():
 			t.ok(false, "нет деревни из %s" % s)
 			continue
+		v.pop = maxi(int(v.pop), 9)  # на хуторе втроём не успеть и строить, и носить
 		await _logs(t, v)
 
 
@@ -53,7 +54,7 @@ func _logs(t: Node, v: Dictionary) -> void:
 	# Кладём шесть брёвен одно за другим, как игрок.
 	var f: Vector3 = v.fire
 	var out := (P.global_position - f) * Vector3(1, 0, 1)
-	var at := f + out.normalized() * 6.5
+	var at: Vector3 = t.open(f + out.normalized() * 6.5)
 	for i in 6:
 		var p := at + out.normalized().cross(Vector3.UP) * (i * 0.5 - 1.2)
 		p.y = G.world.top(p.x, p.z) + 0.2
@@ -80,7 +81,7 @@ func _logs(t: Node, v: Dictionary) -> void:
 		if loose.call() == 0 and (v.get("hands", []) as Array).is_empty():
 			break
 	var got: int = int(v.rep)
-	print("    за %.0f с: имя %d, имя тронулось на %.1f с, стройка на %.1f с, несли %d человек, в штабеле брёвен до %.1f, запас %.1f, вид ноши %s" % [(Time.get_ticks_msec() - t0) / 1000.0, got, first, begun, steps.size(), most, c.pile, hands.keys().map(func(m: Mesh) -> String: return m.resource_name)])
+	print("    за %.0f с: имя %d, имя тронулось на %.1f с, стройка на %.1f с, несли %d человек, в штабеле брёвен до %.1f, запас %.1f, вид ноши %s" % [(Time.get_ticks_msec() - t0) / 1000.0, got, first, begun, steps.size(), most, c.pile, hands.keys().map(func(m: Mesh) -> String: return m.resource_name if m else "-")])
 	t.ok(loose.call() == 0, "все шесть брёвен унесли: осталось %d" % loose.call())
 	t.ok(got >= 10 and Regard.fame(v) - fame > 0.09, "доброе имя заметно выросло: %d" % got)
 	t.ok(first > 0.0 and first < 25.0, "и сразу: через %.1f с" % first)
@@ -95,6 +96,8 @@ func _logs(t: Node, v: Dictionary) -> void:
 			return
 		where = G.arr_xf(g[0].xf).origin
 		var h: Array = c.gifts._heaps.filter(func(e: Array) -> bool: return e[0].id == "log")
+		if h.size() == 1:  # строитель мог только что взять бревно: штабель перекладывают не в тот же миг
+			await t.till(func() -> bool: return (h[0][1] as SitePile).amount() == ceili(float(g[0].n) - 0.02), 5.0)
 		t.ok(h.size() == 1 and (h[0][1] as SitePile).id == "log" and (h[0][1] as SitePile).amount() == ceili(float(g[0].n) - 0.02), "и видны как брёвна: %d" % (0 if h.is_empty() else (h[0][1] as SitePile).amount()))
 	var far := G.flat(where - (v.site as Vector3)).length()
 	t.ok(far < Gifts.NEAR and far > 2.5, "штабель у будущего дома: %.1f м от середины" % far)
@@ -107,7 +110,7 @@ func _logs(t: Node, v: Dictionary) -> void:
 ## Подобрал своё обратно, положил снова: имя не растёт, пока никто не взял. И что житель выронил, второй раз не в счёт.
 func _again(t: Node, v: Dictionary, c: Crew) -> void:
 	var r0 := int(v.rep)
-	var p: Vector3 = v.fire + Vector3(5, 0, 5)
+	var p: Vector3 = t.open(v.fire + Vector3(5, 0, 5))
 	p.y = G.world.top(p.x, p.z) + 0.3
 	for i in 5:
 		var b := G.loose.spawn({"id": "log", "n": 1}, Transform3D(Basis.IDENTITY, p), Vector3.ZERO)
@@ -161,14 +164,28 @@ func _mine(t: Node, v: Dictionary) -> void:
 func _used(t: Node, v: Dictionary, c: Crew) -> void:
 	var was := _lots(v, "log")
 	var n: int = v.queue.size()
+	var plan: Array = (v.queue as Array).duplicate()
 	# Основное деревня добывает сама, для проверки даём сразу.
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 90000 and not (v.queue as Array).is_empty() and n - v.queue.size() < 60:
 		c.pile = 20.0 if v.style != "wood" else c.pile
 		await t.sec(0.5)
 	print("    дом: было %d деталей, осталось %d; брёвен %.1f -> %.1f, запас %.1f" % [n, v.queue.size(), was, _lots(v, "log"), c.pile])
+	if v.queue.size() >= n and not v.queue.is_empty():
+		print("    стоит: деталь ", v.queue[0].slice(0, 3), ", цена ", Crew.cost(v.queue[0]), ", хватает ", c.able(), ", час ", G.sky.hour(), ", дыр ", v.get("holes", []).size(), ", сносят ", v.has("tear"), ", люди ", G.folk.people.filter(func(q: Person) -> bool: return is_instance_valid(q) and q.village == v and not q.kid).map(func(q: Person) -> Array: return [q.role, q.state, q.brain != null, q._steps.map(func(o: Dictionary) -> String: return str(o.get("do", "ride")))]))
 	t.ok(v.queue.size() < n, "дом кладут: %d деталей" % (n - v.queue.size()))
 	if v.style != "wood":
+		# Подаренное ушло только на дерево: не больше, чем его в уложенных деталях.
+		var wood := 0.0
+		for q: Array in plan.slice(0, n - v.queue.size()):
+			wood += Crew.cost(q) if Gifts.kin(q[0]) == "wood" else 0.0
+		var used := maxf(0.0, was - _lots(v, "log")) * Gifts.unit("log")
+		var held := 0.0
+		for h: Dictionary in v.get("hands", []):
+			held += float(h.n) * Gifts.unit(h.id) if h.id == "log" else 0.0
+		t.ok(used <= wood + held + 0.02, "брёвна ушли в деревянные детали: взяли %.2f, в деталях дерева %.2f, в руках %.2f" % [used, wood, held])
+		if _lots(v, "log") < 1.0:
+			c.gifts.store("log", 3.0)  # прежние уже в доме: на балки кладём ещё
 		# Дерево нужно не с первой детали: досмотрим до балок, а промежуток сложим разом.
 		while not (v.queue as Array).is_empty() and Gifts.kin(v.queue[0][0]) != "wood":
 			G.folk._put(v, v.queue.pop_front())

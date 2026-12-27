@@ -25,6 +25,8 @@ static func serving() -> int:
 
 ## Кнопка у кока, старшего или общего костра. box - где помнят, когда он ел: запись отряда или рейса.
 static func offer(a: Acts, c: Dictionary, who: String) -> void:
+	if not c.has("at"):
+		return
 	var now := serving()
 	var box: Dictionary = G.folk.culprit.fed
 	if now >= 0 and int(box.get(c.at, -1)) != now:

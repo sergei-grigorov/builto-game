@@ -2953,3 +2953,3093 @@ Vylézt na palubu
 Na palubě není kam šlápnout
 Vyrob ponk: 1 kmen, 4 klacky, 2 provazy
 V dešti je dřevo mokré, oheň slabší a rychleji dohoří a bouřka ho uhasí: postav přístřešek.
+Převrhl se sud s vodou: všechna voda je na palubě
+Utrhlo to %s a vylomilo zábradlí
+%s - přes palubu
+bednu s koulemi
+soudek prachu
+sud s vodou
+soudek
+balík
+bednu
+truhlu
+Utržený náklad vyrazil dveře přepážky
+spadl z houpací sítě
+Utržený náklad roztrhl houpací síť
+Rozbil se soudek: prach se rozsypal po palubě
+Rozbil se sud: voda se rozlila po palubě
+Rozštíplo to %s: obsah se rozkutálel
+přes celou záď
+východ na balkon
+rovnoměrně
+uprostřed
+po bocích
+Balkon přes celou záď patří na seříznutou záď: postav záďové žebro
+Balkon se kotví k trámům: nejdřív paluba nebo příčné trámy
+Balkon přes celou záď už tu je
+Balkon přes celou záď před galerií, východů: %d
+Balkon přes celou záď, dveří: %d
+Tady na balkon není místo
+Dveře by vyšly na samý kraj balkonu: prodluž ho o jedno pole
+Tady je bok na dveře moc zakřivený nebo těsný
+Východů: %d
+Východy: %s
+, přes celou záď\nVýchodů z galerie: %d
+Balkon před galerií
+%s: blíží se bouře a střílny jsou otevřené. Máme je zavřít? „Skupina“ - „Dělové střílny“
+Položit: %s
+Odnést cizí
+Valit
+Táhnout po zemi
+Ukrást vše
+Batoh je plný, zbytek zůstal na místě
+Skluz
+Lešení
+Trámy
+Podlaha v podpalubí
+Paluby
+Poklopy a žebříky
+Příďová nástavba
+Záď a kvartdek
+Přepážky
+Kajuty
+Galerie a balkony
+Kulatá věž
+Obrubník a zábradlí
+Dělové střílny
+Děla
+Stěžně
+Čelen
+Ráhna
+Stěhy
+Zdvihy a otěže
+Kolo a kormidlo
+Kotvy
+Příďová figura
+Řezby a vlajky
+Lucerny
+Pumpa
+Člun s jeřábem
+Kuchyně
+Natírání
+Spuštění na vodu
+Podvodní část
+Bok
+Záď a zrcadlo
+Zevnitř
+Dno
+Pás pod obrubníkem
+Horní hrana
+Nástavby
+Kýl, kormidlo, obrubník
+Zábradlí a galerie
+Dvířka střílen
+Bok zevnitř
+Teplá
+Slavnostní
+Námořní
+Tmavá
+nejdřív kýl
+nejdřív žebra: kameny i podlaha leží na nich
+nejdřív žebra na zádi
+nejdřív žebra
+nejdřív obšívka boku
+nejdřív paluba
+nejdřív krytá záď nebo příď: kajuta je pod jejich palubou
+nejdřív dělové střílny
+nejdřív stěžně
+nejdřív čelen nebo druhý stěžeň
+nejdřív ráhna
+stěžeň je krátký: nad novou palubou zbude %s m
+dělo stojí u střílny, která zmizí i s bokem
+dělo stojí na palubě, která se sundá
+dělo stojí na místě přední stěny
+dělo by se ocitlo pod střechou
+paluba je těsně u vody: naložené lodi zaleje střílny
+žebra stojí moc hustě
+bok nad palubou je nízký
+paluba je úzká: za odsunutým dělem se neprojde
+místo zabírají úpony, galerie nebo věž
+na člun se děla nedávají
+u přebytečné střílny stojí dělo
+patro je na okna nízké
+na zádi tohoto patra je uzavřená galerie: má vlastní okna
+prkna zádi už jsou proříznutá pro něco jiného
+stěžněm
+předním stěžněm
+hlavním stěžněm
+zadním stěžněm
+prvním stěžněm
+druhým stěžněm
+třetím stěžněm
+čtvrtým stěžněm
+u přídě
+u zádě
+před zádí
+před příďovou nástavbou
+Celá paluba
+Mezi %s a %s
+Před %s, %s
+Za %s, %s
+nákladový poklop je na horní palubě, dolů pokračuje sám
+na nákladový poklop je tu těsno: je potřeba aspoň %s m
+Poklop se vyřezává do paluby: nejdřív ji polož
+To je podlaha podpalubí: pod ní je jen zátěž
+Nákladový poklop se dělá v hlavní palubě, ne na nástavbě
+Nákladový poklop se seká shora, z hlavní paluby: dolů pokračuje sám
+Nad tímhle místem je paluba: nákladový poklop potřebuje volné nebe
+Na nákladový poklop je tu těsno: je potřeba aspoň %s m
+Moc blízko boku
+Tady je stěžeň
+Tady už poklop je
+Nákladový poklop, %s m na %s, skrz všechny paluby až do podpalubí. Shora ho kryje mříž
+Průlez s víkem. Pak do něj dej žebřík: sám dosáhne až na spodní palubu
+V tomhle poklopu už žebřík je
+Žebřík do poklopu: dolů %s m
+Postavit na dno
+Těžké, %d kg: chce to lano, dovlečeš to
+Už nemáš sílu: odpočiň si
+Soudek se ti vykutálel z rukou
+%d kg z %d
+%s: sem to nedáš
+Sem se dává jen: %s
+Víc se nevejde: %d různých věcí
+Zásoby: %s
+Společné, ne tvoje: dávat můžeš, brát je krádež
+Všechny zásoby skupiny
+Ze zásob skupiny
+%s: do společných zásob se nedává
+%s: ukládá se do jiné nádoby: %s
+Neprojde: poklop je úzký, je potřeba otvor aspoň %s na %s m
+K téhle palubě nevede nákladový poklop: nech v horních palubách otvor a zakryj ho mříží
+Není čím zvedat: je potřeba stěžeň s ráhnem a kladkou nebo přístavní jeřáb u mola
+Není čím zvedat: je potřeba stěžeň s ráhnem širším než bok nebo přístavní jeřáb u mola
+Na ráhnu není kladka s hákem. Přines na loď nebo sám pověs: %s
+Loď ještě nemá palubu
+Tohle se nosí v rukou
+Loďka s nákladem odplula
+Náklad leží u boku: nemá ho kdo zvednout, je potřeba aspoň tří tvých lidí
+Náklad leží u boku: na lodi pro něj není místo
+Dělo je v podpalubí, upevněné: přijde k první volné střílně
+Náklad na palubě, upevněný: %s
+Děla se už nakládají: počkej, nebo řekni „Zrušit“
+Sundáváme děla, celkem %d
+Stavíme děla, celkem %d
+Loď nestojí na místě: náklad se musel spustit
+Ustup, náklad nad hlavou!
+Na člun dělo nedáš: převrhl by se
+Není co sundávat: žádná děla tam nejsou
+Volné střílny tam nejsou
+Není co stavět: děla musí ležet na břehu poblíž, v podpalubí nebo v zásobách
+Málo rukou: k lanu a závěsům jsou potřeba aspoň tři, lépe šest
+Dělo není kam dát: připluj k molu, ke strmému břehu nebo přistav k boku vor
+Děla sundaná: %d
+Děla na místech a upevněná: %d
+Zvedání se nedaří
+Dělo na břehu: %d z %d
+Dělo na místě: %d z %d
+střecha věže
+podpěra věže
+žebro
+kulička
+obruč
+stropní prkno
+žebřík
+Vor je malý: pro dělo je potřeba klád %d, a tady je %d
+Víc děl vor neunese: svaž dva vory dohromady
+Dvě děla na vor jsou maximum: třetí ho potopí
+Na člun se dělo nedává: zpětný ráz prorazí bok a převrhne ho. Dej ho na vor nebo na větší loď
+Lešení se staví kolem lodi na břehu
+Lešení překáží stavba vedle lodi
+Lešení: %d %s, dílů: %d
+patro
+patra
+pater
+Bok je nízký: nahoru dosáhnou i ze země
+Poblíž není loď na skluzu: nejdřív polož kýl
+Stojí tu staré lešení: nejdřív ho nech rozebrat
+Lešení už sahá až nahoru
+Poblíž žádné lešení není
+lešení rozebráno, tyče a prkna jsou v zásobách
+lešení stojí. Po žebřících teď až nahoru
+na skluzu není loď, lešení nemá u čeho stát
+%s: slez z lešení, tohle patro rozebíráme
+Kolem lodi stojí lešení: nejdřív ho odstraň. Rozkaž skupině „Rozebrat lešení“, nebo stiskni znovu a spusť loď i tak
+
+
+
+
+. Kolem stojí lešení: nejdřív ho odstraň
+prázdné: nalij vědro sladké vody
+slaná voda, nedá se pít: vylij ji
+sladká voda, věder: %d z %d
+Nalít do sudu
+Je to mořská voda: ze sudu se už nenapiješ, jde jen vylít
+Vylít
+%s: vlny se valí do otevřených střílen, nech je zavřít
+Vlny se valí do otevřených střílen. Zavři je
+kupole
+kužel
+plošina
+otevřený průchod
+dveře
+dvoukřídlé dveře
+Věž se kotví k hotovému boku: chce to žebra a palubu
+Věž se staví v úrovni paluby: nejdřív ji polož
+Moc nízko: věž zaplaví vlny
+Mezi žebry je na vchod těsno: posuň věž nebo vezmi větší
+Věž, pater: %d, vršek - %s. Vchod: %s
+Věž už tu je
+Překážejí úpony: posuň věž
+Překáží člunový jeřáb: posuň věž
+Potřeba skla: %d
+Poloměr %s m
+Pater: %d
+Vršek: %s
+Vchod: %s
+Věž, vršek - %s
+\nS balkonem, východů: %d
+Východů na balkon: %d
+Odstranit balkon
+Balkon kolem věže
+U páky. Plachtu vytáhneš zdvihem, zbytek udělá vítr
+Poklop s víkem
+Nákladový poklop
+Věž
+Skluz je na kýl %s m krátký: na břehu leží %s. Přidej nahoře dílů: %d
+Kýl %s m bude ležet podél skluzu
+Oko
+Velké oko
+Stojan na koule
+Soudek na prach
+Otevřený sud
+Strážný čeká, teď není čas spát
+Strážný buší na dveře: vstávat, jídlo!
+Šťouchají tě do ramene: vstávat, jídlo!
+Tohle tu nekovou a není odkud to přivézt: do města nevede cesta ani nejezdí loď
+Mistr má práci s tvou minulou objednávkou
+Tohle se tu nedělá
+Na zálohu chybí: %d
+nikdo si pro ni nepřišel
+vzali tě do vazby
+loď už není
+loď odplula
+tábor je zrušený
+%s: objednávka ještě není hotová, %s. Když odejdeš, propadne i se zálohou %d. Jestli přesto odcházíš, poruč to znovu
+%s: objednávka se cestou ztratila, vezou jinou
+%s: objednávka je hotová, stojí u dílny: %s. Zbývá zaplatit %d
+Objednávka v dílně, %s, propadla i se zálohou %d: %s
+Objednávka ještě není hotová
+Chybí mincí: %d
+zbývá méně než den
+zbývá dní: %d
+%s: kovou to tady, %s
+%s: vezou z osady %s, %s
+%s: chystají v osadě %s, %s
+%s: vyvážejí to k dílně
+%s: hotovo, stojí u dílny. Zbývá zaplatit %d. Počkají ještě %d dní
+Zaplatit %d a vzít
+Vezmi si to: stojí u dílny
+Doručit...
+Spustit člun
+Loď pluje: člun může zalít vlna. Povoluj opatrně
+Člun: příď %d%%, záď %d%%
+Povolit příď
+Povolit záď
+Člun je na vodě
+Slézt po kladkostroji
+Dohonili tě. Co teď?
+Vylézt k nim
+Bránit se
+Člun je na vodě, pádlo je v něm. Slez po kladkostroji
+Ve člunu je chleba a měch vody, tak na dva dny. Hodně štěstí
+%s: kdo je tam u člunu? Stůj!
+Hlídka
+%s: hej, na člunu! Zpátky, nebo střílíme!
+Z lodi
+Dohonili tě: %s. Vylez nahoru a bez hloupostí
+Střílejí! První rána mimo, pro výstrahu
+dostal pádlem
+%s: naposled říkám, vylez nahoru!
+Člun prorazili a tebe vylovili z vody
+Nechali toho. Člun je teď tvůj, ale ještě se o něm bude mluvit
+spouští člun
+nese zásoby do člunu
+proráží dno
+jde ke člunu
+skáče přes palubu
+jde pro kapitána
+rozebírá loď
+spouští stěžeň
+čeká u člunu
+Odpusťte, kapitáne. Nemohli jsme vás tam nechat
+Klidně nás potrestejte, ale nechat bychom vás nenechali
+Máme vás rádi, to je celé
+Hlavně že žijete
+a ještě věcí: %d
+Člunů %d, míst %d, lidí %d
+. Míst je málo: %d lidí zůstane ve vodě a bude se držet boku
+jídlo
+cennosti
+ostatní
+. Zásob se vejde %d kg
+. Břeh je blízko: pojedeme víckrát
+. Ke dnu půjde: %s
+. Ke dnu půjde vše z podpalubí: %s
+. Loď je cizí: vesnice %s to vezme stejně zle jako žhářství
+Posádka to ponese těžce
+Podpalubí zatopené na %d%%
+, do konce asi %d s
+Už na tom dělají
+Loď se rozebírá: nejdřív to zruš
+Posádka tě neposlouchá
+Potopit jde jen to, co plave
+Čluny nejsou: prorazíme dno a skočíme přes palubu, budeme se držet trosek
+Čluny na vodu! Zachráníme zásoby, pak prorazíme dno
+Čluny na vodu! Prorážíme dno
+%s: sekery do rukou, prorážíme dno
+Všichni do člunů!
+Všichni přes palubu!
+Nech náklad být, do člunů!
+Kapitán je ve vodě! Zaberte!
+Muž přes palubu! Zaberte!
+Loď zmizela pod vodou
+loď je ztracená
+poslali náš domov ke dnu
+Loď je ztracená, lidé jsou sklíčení
+Loď poslali ke dnu, lidé jsou sklíčení
+Veslujeme ke břehu, zbývá %d m
+Čluny jsou ještě u boku
+Vesla z vody! Držíme se spolu
+Tím směrem břeh není vidět
+Rozkaz! Veslujeme tam
+Všichni jsou na břehu, zásoby leží vedle
+Zachráněni. Zásoby leží vedle
+Nejde zachránit! Čluny na vodu!
+Nejde zachránit! Přes palubu, držte se trosek!
+Pozdě, kapitáne: voda přibývá rychleji, než ji vyléváme
+Vydržíme! Všichni k pumpám a vědrům
+Sem, kapitáne, do člunu!
+Kapitáne, odcházíme. Nenuťte nás vás svázat
+Kapitáne, loď se potápí, do člunu!
+Co stojíš? Do člunu!
+Člun je u boku: přijdi k němu a přelezeš
+Není čas čekat, odrážíme!
+Kapitána nenecháme. Šli pro něj
+Svázali ti ruce a vedou tě ke člunu
+Ve člunu tě hned rozvázali. Lidé klopí oči
+Rozkaz, kapitáne. Byla to čest
+kapitán zůstal na lodi
+Ustoupili, zasalutovali a jdou ke člunům. Loď je tvoje až do konce
+Žije! Ruku, kapitáne. Druhého takového aby pohledal
+Kapitán neopustil loď. Bude se o tom vyprávět v každém přístavu
+Vezměte si, kapitáne: %s
+kapitán odpustil, že ho odvedli násilím
+Děkuju, kapitáne. Spadl mi kámen ze srdce
+potrestal ty, kdo ho zachránili
+Odpouštím
+Odplujte beze mě. Zůstávám na své lodi
+Moc nerovné: rozdíl %s m, a smí být nejvýš %s
+Moc blízko jiného domu: chce to průchod
+Tady je oheň: ustup od něj
+Tady je sklad skupiny
+Překáží vesnický dům
+Překáží stavba: %s
+Překáží loď
+%s: na dům to nestačí a poblíž není: %s. Přines to a budeme pokračovat
+%s: poblíž není: %s. Místo toho bereme jiné: %s
+%s: ustup, stojíš na staveništi
+%s: %s - hotovo. Nech to zařídit a dá se bydlet
+vyměření
+základy
+strop
+schody
+stěny
+střecha
+dveře a okna
+veranda
+Chýše
+Jedna místnost, pec a dveře ven
+Barák
+Dlouhý dům: místnosti v řadě, každá má své dveře
+Kamenný dům
+Tlusté zdi, schody uvnitř, místnost v každém patře
+Obytný dům
+V každém patře byt, vchod z pavlače po schodech
+Klády
+Prkna
+Kámen pod omítkou
+Kámen a trámy
+Plochá
+Malý
+Střední
+Velký
+Tvůj dům
+, pater: %d
+%s: dohrál sis, veliteli? A já s tebou
+%s: říkal jsem jim, ať vydrží. A tys pořád přiléval olej
+%s: tolik let se plavím a ve vlastním podpalubí sedím poprvé
+%s: radši mlč. Kvůli tvým řečem jsme tady
+%s: moje vina. Neuhlídal jsem lidi
+%s: promiň, veliteli. Lakotil jsem a teď sedíme oba
+%s: jestli se dostaneme ven, oplatím ti to
+%s: měl jsem poslouchat, co se povídá mezi posádkou. A neposlouchal jsem
+%s: vesluj a neohlížej se
+%s: k pevnině spolu a pak se uvidí
+%s: buď zticha. Hlas se nad vodou nese daleko
+%s: dohnal jsi k tomu lidi ty, a seděl jsem i já. Už mě nenajmeš a doma všechno povím
+%s: tak sbohem, veliteli. Vina je moje a nezapomenu na ni. Až se potkáme, splatím ti to
+kapitán, zavřený s tebou
+jde s tebou k pevnině
+%s: vstávej, do práce. Najíš se večer
+Spouštíme člun: %s a s ním stráž
+%s: vedou ho po lávce na břeh
+%s: no co, zasloužil jsem si to. Sbohem
+%s: vyháníš mě pro nic za nic. Budu si to pamatovat
+%s: převzala ho stráž, %s. Bude sedět dní: %d
+%s: veliteli, rozsuď to. %s: %s, %s
+%s: našli u něj %s
+%s: viděl to %s
+%s: sám jsem to neviděl, ale nikdo jiný to být nemohl
+já to nebyl! Zeptej se, koho chceš
+měl jsem hlad, tak jsem si vzal. Moje vina
+myslel jsem, že si nikdo nevšimne. Vrátím, co zbylo
+berou všichni a chytili mě
+on si začal
+ujely mi nervy. Už na něj nesáhnu
+dostal, co si zasloužil
+jsem unavený, veliteli. Moje vina
+to se stane každému
+už se to nestane
+před chvílí
+dnes
+včera
+dní zpátky: %d
+%s: chyťte ho! Utekl!
+%s utekl a je po něm. Do skupiny se nevrátí
+krádež ze zásob
+opilství u soudku
+rvačka s druhem
+spánek na hlídce
+zahálka místo práce
+vzpoura
+nesplacený dluh
+staré hříchy
+podněcování
+špatné velení
+rozkopaný hrob
+poškození domu nebo lodi
+potopená loď sousedů
+biješ vlastní lidi
+%s: bít vlastní? Ještě jednou a půjdeš pod zámek ty
+%s: veliteli, takhle už to nejde
+%s: už není předák
+%s je předák party %d. Provinilce sváže a přivede k tobě
+%s je předák skupiny. Provinilce sváže a přivede k tobě
+Tábor: 
+hlad
+uražení
+už tu trčí dlouho
+čilý
+klidný
+reptají
+zlobí se
+co nevidět se vzbouří
+Posádka mlčí: za tohle to mohlo být mírnější
+Lidé mlčí: za tohle to mohlo být mírnější
+potrestán právem
+%s: dobře mu tak, vlastní se neokrádají
+%s: bylo načase. Teď bude větší klid
+%s: právem. Díky, veliteli
+%s: právem
+%s: koledoval si o to
+%s: spravedlivé
+potrestán bez viny
+%s: za co? Nic neudělal
+%s: takhle dojde i na mě. To se nedělá
+%s: vinu nemá, a stejně ho sebrali
+%s vypráví: %s
+zvolili nového předáka
+Lidé zvolili nového předáka: %s. Dřívější, %s, je teď jako ostatní
+%s nechce ustoupit. Svazují ho a vyhánějí
+všichni
+zvolili tě předákem
+Lidé tě zvolili předákem. Je jich %d, tábor a zásoby jsou teď tvoje
+má lepkavé prsty
+má hlad
+uražený
+už tu trčí dlouho
+dlouho nebyl na břehu
+vybíráš společné zásoby
+%s: veliteli, a co zbude na nás?
+%s: je to společné a ty bereš plnými hrstmi
+%s: takhle bude kotel brzy prázdný
+ty sám
+%s: %s. Viděl jsi to na vlastní oči
+%s viděl: %s, %s
+Ze zásob zmizelo: %s. Motali se kolem: %s
+%s: v pytli se našlo: %s
+prohlídka
+%s: podívej se, když nevěříš. Nic cizího nemám
+%s už je pod stráží
+%s už si balí věci
+Je potřeba lano: v zásobách není lano ani vlákno na něj
+Ty
+%s: nechává zavřít do podpalubí. %s, %s
+%s: podpalubí není, nechává přivázat ke stěžni. %s, %s
+%s: nechává svázat. %s, %s
+vina se nenašla
+Nemá ho kdo odvést: poraď si sám
+Lidí je málo: povede ho jeden, hlídka nebude
+%s: dva ho vedou do podpalubí
+%s: dva ho vedou ke stěžni
+%s: dva ho jdou svázat
+%s není pod stráží
+Žádné vězení poblízku neznáme: není ho komu předat
+Není co nahrazovat: vina se nenašla
+%s rozhodl: %s, arest, dní: %d
+%s rozhodl: %s odejde z posádky, jakmile bude pevnina
+%s: arest, dní: %d
+%s: vysadí ho, jakmile se ukáže pevnina
+%s: rozvážou tě a jdi, kam chceš
+%s: předají ho do vězení, vesnice %s
+%s rozhodl: %s to nahradí, %d mincí ze svého podílu
+%s to nahradí: %d mincí ze svého podílu
+%s opravil chýši, kterou rozbil
+viník všechno nahradil
+%s se vyrovnal s člověkem jménem %s
+%s se vyrovnal se společnými zásobami
+vyjasnilo se to a pustili ho
+pustil jsi zloděje
+nechal jsi to být
+%s: díky, veliteli. Už se to nestane
+%s: takže se může krást a nic se nestane?
+%s: jedl naše a ještě ho pohladí po hlavě
+%s: příště si vezmu taky
+%s: zase ho pustil! Trpělivost lidí není věčná
+%s: takhle to dál nejde, veliteli
+%s vyšel z arestu: všechno chápu, už to neudělám
+%s vyšel z arestu a s nikým nemluví
+%s: drželi mě pro nic za nic. Odcházím
+%s prodřel lano a utíká!
+%s se dostal ze zámku a utíká!
+%s: chycen, zase pod stráží. Příděl snížen%s
+, trest o den delší
+%s: druhý útěk. Vysadíme ho, jakmile bude pevnina
+%s: druhý útěk. Rozhodni, veliteli: vyhnat ho, nebo do vězení
+%s utekl dvakrát. Arest mu nestačí: vysadit, nebo do vězení
+%s: daleko nedošel
+%s: %s nebyl chycen poprvé. Vysadit, do vězení, nebo do arestu - rozhodni ty
+méně než den
+%d den
+%d dny
+%d dní
+berou ho pod stráž
+vedou ho pod stráží
+vedou ho k tobě na soud
+čeká na tvé slovo
+vyvádějí ho
+vezou ho na břeh
+vedou ho do vězení
+pouštějí ho na břehu
+utekl, chytají ho
+zavřený v podpalubí
+přivázaný ke stěžni
+svázaný
+pracuje pod dohledem
+na sníženém přídělu
+ještě %s
+vysadí ho u břehu
+brzy ho vyženou
+čeká na vězení
+čeká na rozhodnutí
+Zavřít v podpalubí
+Přivázat ke stěžni
+Svázat
+Mluvit se vzbouřenci
+Odpovědět na požadavek
+Rozhodnout, co s ním
+Vyšetřit: %s
+%s vrčí: běž pryč!
+Kapitán
+%s: hej, to není tvoje! Zloděj!
+%s: přinesl jsi pro všechny? To se nám líbí
+celá posádka
+celá skupina
+%s: bít vlastní? To si hned vyřídíme
+%s: hej! Co to bereš ze společného?
+%s: co to děláš? Hned to řeknu předákovi
+Ze společného zmizelo: %s. Kdo to vzal, nevědí. Koukají po sobě úkosem
+%s jde za tebou: musíme si promluvit
+%s: chyťte ho! Prosekal bok, potápí loď!
+Kapitán %s
+%s: stůj, když se s tebou mluví!
+%s: %s tě viděl brát ze společného: %s. Co ty na to?
+%s: ze společného zmizelo: %s. Motal ses tam. Tvoje práce?
+%s: u nás se vlastní nebijí. Co ty na to?
+%s: ničíš loď, na které pluješ. Co ty na to?
+%s: bok je prosekaný zevnitř, třísky čerstvé a sekeru máš ty. Tvoje práce?
+%s: prorazil jsi loď sousedům? Teď se na nás na všechny dívají skrz prsty. Co ty na to?
+%s: lhůta vypršela a dluh pořád nikde. Co ty na to?
+%s: doneslo se nám, jak jsi odešel od těch předešlých. A tys mlčel. Co ty na to?
+%s: za mými zády štveš lidi? Co ty na to?
+%s: rušil jsi mrtvé. Takhle my nežijeme. Co ty na to?
+%s: máš hlídku a spíš nebo se touláš. Co ty na to?
+%s: všichni pracují a ty ne. Co ty na to?
+%s: dobře, věřím ti. Ale budu tě hlídat
+%s: a ještě lžeš! A co máš v pytli?
+%s: a ještě lžeš! Lidé to viděli
+%s: poprvé odpouštím. Rozbil jsi to, tak to sprav, a pokuta, mincí: %d
+%s: poprvé odpouštím. Pokuta, mincí: %d
+%s: na člunu arest není. Dál bez tebe
+hráč
+do podpalubí
+ke stěžni
+k ohni, pod dohled
+%s: půjdeš %s, dní: %d
+%s: takové tu nechceme. Posedíš si pod zámkem, a až bude pevnina, vysadíme tě
+%s: takové tu nechceme. Ráno tě vyprovodíme a ať už tě tu nevidíme
+%s: a dost. Předám tě stráži, do vězení
+Už tě nemá kdo hlídat
+%s: jdi do podpalubí. Sám a bez hloupostí
+%s: jdi ke stěžni
+%s: dej sem ruce. Teď jdi, kam tě vedou
+Závora je zasunutá. Sedět %s
+Přivázali tě. Sedět %s
+Závora je zasunutá. Pustí tě, až se ukáže pevnina
+Svázali tě. Budeš sedět, než se rozhodnou
+%s: vylez. Pojď na palubu
+%s: vstaň, rozvážeme tě
+%s: nastup do člunu. Dál s námi nepojedeš
+%s: jdi ke stráži, támhle je brána
+Poplach! Hledají tě: jdi co nejdál a zmiz z očí
+%s: neslyšíš? Jdi!
+%s: vylez, nezdržuj
+%s: pohyb!
+%s: naposled říkám. Jdi, nebo bude hůř
+dostal od stráže
+%s: hni sebou!
+%s: chápeš to, nebo ne?
+%s: tak, a dost. Do člunu s ním a ať si pluje, kam chce
+%s: vstávej a zmiz. Jestli tě ještě uvidím, budeš litovat
+%s: k vězení jsme nedošli. Vysadíme tě u první pevniny
+K vězení jste nedošli. Vysadí tě u první pevniny
+K vězení je daleko. Odsedíš si to tady, dní: %d
+%s: vstávej. Jedeš s námi na břeh
+%s: balíme to. Jdi ke člunu
+%s: zase? Ještě den navíc a jen půl misky
+%s: ruce pryč od závory! Sedni si
+%s: neškubej sebou, vidím tě!
+Závora povolila. Potichu: nevzbuď spícího a nenech se vidět
+Uzel je rozvázaný. Tiše odejdi, než si toho všimnou
+Hodiny plynou
+%s: muž přes palubu! Chyťte ho!
+%s: kampak? Zpátky. Půl misky na den a budeš sedět déle
+%s: potřetí. Ať si to s tebou vyřídí stráž
+%s: druhý útěk. Arest ti nestačí: vysadíme tě a basta
+%s: odseděl sis to a dobře. Dej se do práce a ať už se to nestane
+Setřásl jsi je. Vracet se k nim nemá smysl a řeči tě předběhnou
+%s: jdi. A už nám nechoď na oči
+%s: nemá tě kdo převzít. Zmiz
+%s: počkat. Vždyť se mluvilo o tobě!
+%s: střídání. Hlídku jsi odstál poctivě, tady máš přídavek
+%s: dnes máš hlídku, od deseti do půlnoci. Nespi a nechoď daleko
+%s čeká na odpověď
+Přiznat se a vrátit
+Přiznat se
+Omluvit se
+Zapírat
+Jde k tobě stráž
+Jdi do podpalubí
+Jdi ke stěžni
+Jdi, kam tě vedou
+Pojď na palubu
+Rozvazují tě
+Jdi ke stráži, k bráně vězení
+Jdi ke člunu
+Utíkej: hledají tě
+Potichu: ještě si nevšimli
+Přivázaný ke stěžni
+Svázaný
+čekáš na pevninu
+Krátit si čas
+Odsunout závoru
+Rozvázat uzel
+Vrátit do nákladu: %s
+Tajně vzít: %s
+Vzali ti mincí: %d
+Máš dluh: %s. Vrátit: %s, lhůta %s dní
+%s, vesnice %s
+vesnice %s
+mincí %d
+měr materiálu %d
+nic
+%s: vidím, že se snažíš. Část ti odpustím
+Přijato. Zbývá: %s
+Dluh splacen: %s
+Na dluh strhli mincí: %d. Zbývá: %s
+Dluh ti zůstal: %s. Na splacení %s dní, když nezaplatíš, zavřou tě znovu
+Splatit dluh: %d %s
+mince
+Dlužíš: %s, %s
+po odsezení
+lhůta vypršela
+ještě %s dní
+Dluh: %s. Komu: %s, %s
+Připomínají dluh: %s. Komu: %s, %s
+Lhůta vypršela a dluh není splacen: %s. Rozkřikne se to a za tohle se zavírá
+Dluh: %d
+%s: zahynul obyvatel, %s. Napadlo ho zvíře: %s
+%s: zvíře je blízko! %s!
+%s: %s! Všichni sem!
+Nosím náklad
+Jdu pro náklad
+Obchodovat z lodi
+starosta
+purkmistr
+zástupce starosty
+, ty jsi %s
+, ty jsi obyvatel
+Už jsi náš
+Po tom, co jsi provedl? Ne
+S přáteli našich nepřátel pod jednou střechou nežijeme
+Málo tě známe. Pomoz vesnici a pak si promluvíme
+Už žiješ ve vesnici %s. Nejdřív se tam rozluč
+Od nás samých lidé odcházejí. Tohle není místo pro nový život
+Žij s námi! Prázdný dům teď není, postavíme ti nový a zatím přespávej u ohně
+Žij s námi! Tvůj dům na tebe čekal
+Žij s námi! Je pro tebe prázdný dům. Směr: %s, metrů odsud: %d
+Dům pro tebe je hotový
+postavili, co chtěli
+Dnes už jsi své dostal. Přijď zítra
+Sami nemáme co jíst. Vydrž to s námi
+Tady máš, tvůj díl: %s, 2 ks
+Tohle v zásobách není
+Pro dnešek dost: zásoby jsou společné
+Je to drahá věc, zadarmo ji nedáme
+hrabeš společné pro sebe
+%s: šťastnou cestu. Zastav se, jsi tu doma
+Nejdřív s námi chvíli žij
+Předákem už jsi
+Jsi tu sotva pár dní. Zůstaň ještě %d %s
+Ne všichni ti věří. Udělej pro lidi víc
+Zatím jsi toho moc neudělal: přines jídlo, dřevo, pomoz se stavbou
+Shromáždění rozhodlo nedávno. Dej lidem čas to rozmyslet
+Shromáždění se už schází
+Shromáždění se svolává ve dne a za pěkného počasí
+spíš zvolí
+možná zvolí
+sotva zvolí
+%s: předákem zůstává dosavadní, %s
+%s: teď jsi %s. Věci se řeší v rozhovoru s kterýmkoli z tvých lidí
+%s: složil jsi úřad. Předákem zvolili jiného: %s
+%s: shromáždění tě odvolalo. Předákem je teď %s. Žij jako ostatní
+%s: shromáždění tě odvolalo a přikázalo ti odejít z vesnice
+%s: vesnice už není a ty už nejsi její hlavou
+%s: vesnice, kde jsi žil, už není
+%s: dozvěděli se tu o vzpouře na tvé lodi. Předákem zvolili jiného: %s
+stojí za tebou
+věří ti
+chtějí jiného
+lidé hladoví
+jídla je na dně
+jídla je dost
+společné zásoby jsou prázdné
+platíme daň
+stavba je nad síly
+Lidé se uklidnili: vidí, že se snažíš
+dali ti ještě jednu šanci
+%s: shromáždění ti dalo ještě jednu šanci
+Lidé jsou nespokojení: %s. Máš dva dny to napravit, pak rozhodne shromáždění
+vynesl jsi skoro všechny společné zásoby
+Sklad je prázdný a všichni viděli, kdo ho vynesl. Hned to vrať, jinak svoláme shromáždění
+vrátil jsi, co sis vzal
+Vrátil jsi to a dobře. Ale lidé si to budou pamatovat
+nevrátil jsi ukradené
+%s: shromáždění tě odvolalo za krádež společného majetku. Předákem je teď %s a on bude soudit
+%s: zatímco jsi tu nebyl, sešlo se zpráv: %d. Poslední: %s
+%s: s předákem nejsou spokojení a chtějí místo něj tebe
+%s: dřívějšího předáka odvolali, teď je to %s
+Sousedé reptají: žiješ s námi a tvou práci není vidět. Přines jídlo nebo dřevo, pomoz se stavbou
+Sousedé se zlobí: ještě tři dny bez práce a požádají tě, ať se odstěhuješ
+%s: darmožrouty nepotřebujeme. Dům dostali ti, kdo pracují
+Rozumím
+Věci vesnice
+s tebou
+v táboře
+čekají na břehu
+na zemi
+, %d m
+Tvoje skupina, lidí: %d. Čekají na tebe u tábora, velí za tebe %s
+Tvoje skupina, lidí: %d. Čekají na tebe na břehu, velí za tebe %s
+Loď „%s“, lidí: %d. Stojí a čeká, kapitán %s
+loď z vesnice %s, pluje do vesnice %s
+Jako námořník: velí kapitán, práce a hlídky jsou na tobě. Živí tě, v přístavu zaplatí mincí: %d
+Odejít můžeš kterýkoli den
+Jsi pod stráží: %s
+Jsi v cizí skupině: %s, vůdce %s, lidí: %d
+Jsi námořník na lodi z vesnice %s
+Jsi cestující na lodi z vesnice %s
+, plujete do vesnice %s
+Odejít z posádky
+Dejte mi člun
+Kapitán: jak je libo. Spouštíme
+Vysaďte mě u pevniny
+Kapitán: až se ukáže břeh, zastavíme a spustíme člun
+Až se ukáže břeh, vysadí tě
+Loďka je malá, člun nemá: vystoupíš, až přistanou, nebo skoč přes palubu
+Zastávka: teď můžeš na břeh
+Kapitán: jak chceš. Dovezeme tě jako cestujícího, vystoupíš na břehu
+Kapitán: jak chceš. Hodně štěstí
+Vystoupil jsi na břeh. Dál jsi sám za sebe
+Loď odplula. Dál jsi sám za sebe
+%s: vrátil ses! Čekali jsme. Jdeme s tebou
+%s: nesu, jak jsme chtěli. Tady je odměna, mincí: %d
+Lidé už šli obchodovat: %s
+Není co prodat a není vybráno, co koupit
+%s: tam s námi obchodovat nebudou
+Na cestu je pozdě: půjdeme ráno
+Nemá kdo jít: je potřeba aspoň dvou volných na břehu
+Tam se nedá dojít: všude kolem je voda
+%s: šli obchodovat, %d lidí
+ Všechno neunesou, zbytek příště
+Vrátili se z vesnice %s: utržili %d
+, koupili: %s
+. V pokladně je %d mincí
+Obchodníci se vrátili s prázdnou
+Ti, co šli obchodovat, se nevrátili: náklad i mince jsou pryč
+chystají se obchodovat: %s
+jdou obchodovat: %s
+obchodují: %s
+vracejí se z trhu: %s
+Posádka: je tu dělo a prázdná střílna, stavíme
+Hledají nové místo
+Plují do vesnice %s
+odplouvá hledat nové místo
+pluje do vesnice %s
+%s: to už je hniloba, to by nežraly ani svině
+%s: jídlo! Díky ti, už máme hladové děti
+%s: %s - na společný stůl. Díky za pohoštění!
+Společný stůl: %s
+Zásoby na %s dne
+Hnilobu tu jíst nebudou
+Dát úlovek vesnici
+Pohostit: %s
+Dát vesnici: %s
+%s: to je hostina! Díky
+%s: %s, %d - do společných zásob
+nezbyla žádná rodina
+Vozíme náklad z lodi na břeh
+Vozíme náklad na loď
+Vracíme loďku na místo
+Chystáme se pro náklad
+Loďka s tvou objednávkou odplula ke břehu: není, kdo by ji převzal
+Jdu domů
+Jegor
+Foma
+Gordej
+Zachar
+Prochor
+Jelisej
+Nazar
+Matvej
+Gleb
+Demjan
+Ignat
+Makar
+Semjon
+Fjodor
+Arsen
+Danila
+Varvara
+Darja
+Anfisa
+Vasilisa
+Praskovja
+Xenie
+Sofja
+Věra
+Ljubava
+Nastasja
+Pelageja
+Aljona
+Rada
+Mila
+Faina
+Olga
+stánek s jídlem
+stánek řemeslníka
+krámek s jídlem
+krámek řemeslníka
+krámek se vším možným
+velký obchod
+velkou dílnu
+nepřítel
+mírumilovná
+cizí
+vlastní
+Lidé už jsou na výpravě
+Nejdřív vystupte na břeh
+%s: ještě si tam lížou rány, není co brát
+%s: u břehu nejsou vidět lodě
+Po souši se k nim nedostaneš
+posíláš na mírumilovné
+Nemá kdo jít: jsou potřeba aspoň dva
+%s: na tohle nepůjdeme
+Jdeme ničit lodě: %s. Počkáme na tmu
+Jdeme na nájezd: %s
+Odmítli: %s
+Pod stráží: %s, pustí ho %s
+Na výpravě: jdou k vesnici %s
+Na výpravě: čekají na tmu u vesnice %s
+Na výpravě: %s
+Vracejí se z výpravy
+Všimli si nás! Mizíme
+tvoje skupina
+%s: nájezd! Jdou tvoji lidé
+%s: u lodí se bojuje
+%s zahynul při nájezdu
+%s: tvoji mají navrch, nesou kořist
+%s: nájezd odrazili, tvoji odcházejí s prázdnou
+Kořist v zásobách: %s
+%s: kdo prosekal lodě, tam nevědí
+%s: %s je chycen a půjde do vězení
+%s: %s je chycen a bude si to odpracovávat
+%s je zase na svobodě a vrací se do skupiny
+%s: %s, poznal jsem tě! Tys nás okrádal. Pryč odsud
+odpracovává si to
+I tak je vás hodně
+To není nic pro mě
+Bojím se. Zavolej někoho smělejšího
+voláš bít sousedy
+Jsou to naši přátelé! Starosta se to dozví
+Ne, beze mě
+Jdeme. Až řekneš, jsem s tebou
+%s odchází domů, do vesnice %s
+tvoje loď
+loď z vesnice %s
+jednou loďkou
+dvěma loďkami
+třemi loďkami
+čtyřmi loďkami
+pěti loďkami
+šesti loďkami
+dva vory
+tři vory
+čtyři vory
+pět vorů
+šest vorů
+Ve vesnici nejsou loďky: svážeme %s a vozíme na tom
+Nákladu na %d %s, a loděk %d: vozíme a svazujeme ještě %s
+cestu
+cesty
+cest
+cesta
+začneme ráno
+do poledne to zvládneme
+do večera to zvládneme
+zvládneme to zítra
+zvládneme to asi za %d dní
+Poblíž není osada: není s kým obchodovat
+%s: nikdo tu nebydlí, není s kým obchodovat
+%s: naše jsi vyhodil přes palubu. Obchodovat s tebou nebudou
+%s: mluví se tu o tobě zle. Neobchodují, dokud svou vinu nenapravíš
+Ke břehu je daleko: přibliž se asi o %d m
+%s: noc, všichni spí. Domluvíme se ráno
+Na loď se ještě vozí minulá objednávka: počkej, nebo zruš zbytek
+Tolik na lodi není: %s
+Tolik nepotřebují: %s, vezmou %d
+Tolik tu není: %s
+Vyber, co prodat nebo koupit
+Tolik se do podpalubí nevejde: volných %d kg
+Chybí mince: %d. Přidej zboží na výměnu
+Tolik mincí nemají, jen %d. Rozdíl si vezmi ve zboží
+Loďky se k lodi nedostanou: kolem je mělčina. Zakotvi jinde
+%s: platí. Náklad ponesou po lávce
+%s: platí. %s
+%s: slíbené zboží na lodi nestačilo, počítáme to, co se přivezlo
+%s: minulé zboží je vyrovnáno, mincí: %d
+loď odplouvá
+%s: zbytek zrušen. Co je na cestě, dovezou
+%s: %s. Počítáme to, co se stihlo převézt
+Náklad je na palubě, kapitáne, všechno sedí. Obchod uzavřen: %s
+%s: všechno je převezeno. Obchod uzavřen
+%s: dodané zboží je vyrovnáno
+%s: vor je hotový, vozíme i na něm
+, svazujeme další
+ve skladu
+u boku
+v loďkách
+na palubě
+ještě v podpalubí
+Náklad: %s
+Převezeno %d z %d
+Jen lehátka
+Sláma a látka na zemi, zato rychle
+Skromně
+Postele, stůl s lavicí, truhla, svíčka a kamínka s rourou
+Útulně
+Postele, sporák s pecí, stůl se židlemi, police, truhla, sud, světlo a běhoun
+Poblíž není dům: přijď k němu nebo vejdi dovnitř
+Dům ještě není hotový: nejdřív stěny a střecha, pak nábytek
+Zařizování: zbývá %d
+%s: dům je zařízený. Míst na spaní: %d
+Ještě %d se nevešlo: je potřeba druhý dům nebo tábor. Zatím si ustelou na zemi
+Požádat o přijetí...
+lidí: %d
+Žiješ a jíš s nimi, práci dává vůdce a platí za ni. Odejít můžeš kterýkoli den
+dohnal jsi své lidi ke vzpouře
+utekl jsi z vazby
+boříš domy
+potápíš cizí lodě
+neplatíš dluhy
+odvedl jsi lidi a vesnice se vylidnila
+rušíš mrtvé
+váš člověk u nás napáchal škody
+Všechno je splacené: už tě nikde nehledají. Ale dobré jméno si musíš vrátit činy
+Za tohle tě už nehledají. Zbývá věcí: %d, %s
+%s: vypráví se tu, jak kapitán neopustil svou loď. Pověst %d
+Jméno se setřelo
+rok
+roky
+let
+Den %d: %s
+zemřela stářím
+zemřel stářím
+zahynula při nájezdu
+zahynul při nájezdu
+nevrátila se z výpravy
+nevrátil se z výpravy
+zavalil strom
+zahynula tvou rukou
+zahynul tvou rukou
+roztrhal medvěd
+zakousli vlci
+roztrhal tygr
+napadl kanec
+napadlo zvíře: %s
+napadlo zvíře
+zahynula
+zahynul
+Kostra
+Vzít kosti
+%s: na hřbitově rozkopali hrob. Hledají, kdo rušil mrtvé
+%s: a kde jsi vzal ty kosti? Z našeho hřbitova!
+V zemi leží kostra
+%s: hosté z vesnice %s vyprávěli, že se kamarádíš s vesnicí %s. A ty dvě jsou znepřátelené
+%s: doneslo se sem, že se kamarádíš s vesnicí %s. A ty dvě jsou znepřátelené
+Chvíli s námi, chvíli s nimi... Ne, nepůjdu
+Dneska jsi s námi, zítra s nimi. Ne, radši zůstanu doma
+Nejdřív si ujasni, čí jsi, a pak zvi lidi
+S vesnicí %s lámeš chleba. Tam si hledej lidi
+S vesnicí %s lámeš chleba a to jsou naši nepřátelé. Obchodovat s tebou nebudeme.
+Slyšeli jsme, že se kamarádíš s vesnicí %s. Řekni rychle, co chceš, a jdi.
+Chvíli s námi, chvíli s nimi... Kdo ví, čí jsi. Tak povídej, proč jsi přišel.
+Slyšeli jsme, jak jsi zmaloval naše nepřátele. Jsi náš člověk, pojď dál!
+chvíli s námi, chvíli s nimi... Čí vlastně jsi?
+koukejte, kdo přišel. Kamarádíček vesnice %s
+Tvoje věci jsou dávno pryč: něco se snědlo, něco prodalo. Nezlob se.
+Všechno jsme u nich obrátili naruby. Tady je tvoje, ber.
+Co zbylo, je tvoje. Byla taková doba, nezlob se.
+Své v tom nenecháme! Svoláváme lidi, vesnice %s za to zaplatí.
+Trpěl jsi kvůli nám. Na odplatu teď nemáme sílu, ale vezmi si: %s.
+chléb a %d mincí
+chléb
+%s: naši vyrazili na vesnici %s, vyřídí to za tebe
+%s: slyšeli jsme, jak jsi zmaloval lidi z vesnice %s. Dobrá práce, díky!
+S vesnicí %s lámeš chleba. Odejdi, dokud je světlo
+Á, kamarádíček vesnice %s! Pojď no sem
+Kamarádíš s vesnicí %s? Buď dáš všechno, nebo tě zabijeme
+Řekl jsem: běž. Potřetí to opakovat nebudu
+Sám sis o to řekl!
+Stůj! Držte ho!
+zabit ve rvačce
+%s utíká ze rvačky
+nejspíš to vyjde
+může to vyjít
+sotva to vyjde
+Nic nechci slyšet. Jdi
+Nemaž nám med kolem pusy! Teď to bude dražší
+Fajn, dneska ne. Ale ještě se uvidíme
+Vybral sis sám. Na něj!
+Tak běž. Doprovodím tě
+Mlčíš? Vezmeme si sami!
+Vypadni. Už tě necháme být
+Ujde to. Jdi, dokud tě pouštíme
+No, mluvit umíš. Běž
+Dobře, zůstaň do večera. Ale díváme se
+Tak běž
+A ať už tě tu nevidím!
+Odešel... Nevadí, ještě se potkáme
+Ubránil ses! Ve vesnici %s tě nebudou mít rádi, ale začali si sami
+Lupiči vzali z pytle to nejcennější
+Dobře, jdu
+Vysvětlit
+Odpovědět
+Praštit pěstí
+%s: stmívá se, zastavíme na noc
+Svítá, skupina vstává
+Jít dál
+Vstáváme, jdeme dál
+Hej, na vodě! Vylez, dovezeme tě ke břehu
+Na palubu, jako cestující ke břehu
+Tady máš chleba a zahřej se. Jsi náš cestující do vesnice %s, vystoupit můžeš, kdy chceš
+Jdu s vámi, velím já
+Dát se najmout do posádky...
+Bok je prosekaný zevnitř, třísky čerstvé. Kdo to udělal, nevědí
+někdo poškozuje loď
+prosekal jsi pod námi bok
+%s: potápíš pod námi loď? A dost, ruce sem
+%s: veliteli, proč jsi prosekal bok? Vždyť teče! Hned to zalátáme. Podruhé to trpět nebudeme
+%s: bok je prosekaný, třísky čerstvé a sekeru máš ty. Proč? Zalátáme to, ale podruhé to trpět nebudeme
+%s: loď má prosekaný bok, třísky čerstvé. Kdo to udělal, nevědí
+Nepřátelská loď je na dně nebo tam míří. Doma, ve vesnici %s, tě za to odmění
+%s: díky za nepřátelskou loď. Tvoje odměna: %s
+%s: díky za nepřátelskou loď. Odměnit tě zatím nemáme čím
+Viděl jsi: %s
+Říct to: %s
+Poštvat proti předákovi
+Navrhnout volbu
+Nováček
+%s: taky jsem si toho všiml. No, ten předák...
+%s: tobě věřím. Musí se to říct lidem
+%s: sotva jsi přišel, a už pomlouváš předáka
+%s: tak to díky. Jsi náš člověk, ne jako někteří
+%s: díky
+%s: už jsme o tom mluvili. Nech mě přemýšlet
+%s: mně taky leží v žaludku. Řeknu to svým
+%s: toho nech. Řeknu to předákovi
+%s: do toho mi nic není
+%s: dnes už jsme rozhodovali
+%s: tenhle nám vyhovuje. Nekal vodu
+Zvolili tě! Teď je to tvoje skupina
+Posádka zvolila jiného kapitána: %s
+Podstrčit předákovi: %s
+%s: co to předákovi podstrkuješ? Stůj!
+Podstrčeno. Až to najdou, bude se zodpovídat on
+Pod lehátkem předáka našli, co se ztratilo: %s
+Jemu velení předat nejde
+Loď a lidé patří vesnici: vrať je jí, nepředávej je
+Teď na to není čas: lidé čekají na odpověď
+%s je teď předák. Jsi ve skupině jako ostatní: práci ti dá on
+%s je teď předák. Odcházíš sám, oni zůstávají a žijí po svém
+Nejdřív shromáždi všechny na palubě
+Nemají kam jít: poblízku není vesnice s břehem. Připluj blíž k přístavu
+%s je teď kapitán. Jsi na lodi obyčejný námořník
+%s je teď kapitán. Loď odplouvá s nimi a ty vystupuješ
+Strážný: Jdeme. Tvoje věci jsou zatím u mě. Vězení je tam, kde je značka, kroků %d. Jdi sám, ať tě nemusím popohánět
+Strážný vzal sekeru
+Strážný: Vylez, povídám! Práce čeká
+Strážný: Co stojíš? Jdi k vězení!
+Strážný: Naposled říkám: jdi, nebo bude hůř
+Strážný nemá rád tvrdohlavé
+Strážný: Hni sebou!
+Strážný: Chápeš to, nebo ne?
+Strážný: Koledoval sis o to
+Strážný: Tvrdohlavý? Posedíš si déle
+Zavřeli tě do vězení. Věci má strážný. Od rána do práce, jídlo ráno a večer. Uděláš vše nebo si to odsedíš a pustí tě, a taky se dá utéct
+Zase pod zámkem. Rozsudek platí
+Zase pod zámkem. Teď budeš sedět déle
+Dveře zamkli. Norma není splněná: půl večeře, delší trest
+Dveře zamkli. Norma je splněná, večeře v osm
+Strážný: Do práce! Vylez
+Strážný: Tady je sekera. Norma na dnes %d měr, celkem zbývá %d. Klády, prkna, kámen. Nechoď daleko, najíš se večer
+%s: staré je zapomenuto, už tě nehledají
+%s: teď je tu vězení a na tvoje skutky nezapomněli. Naprav to dobrem, nebo se drž dál
+Strážný: Jez. Normu jsi nesplnil, tak tady máš půl misky a půl naběračky
+Strážný prostrčil misku kaše a naběračku vody
+Strážný: Setmělo se, do cely. Sekeru odevzdáš u dveří
+Strážný: Co stojíš? Pracuj!
+Strážný nemá rád lenochy
+Strážný: Mám tě! Zpátky, a rychle
+Strážný: Odseděl sis své, vylez. Věci si vezmi u stanoviště
+Strážný: Tady jsou tvoje věci. Ale máš špatné jméno: jdi, pustí tě sem jen s dary
+Strážný: Tady jsou tvoje věci. Jdi, ale my nezapomínáme
+Utekl jsi z vazby! V téhle vesnici nejsi vítaný
+Jíst a pít dávají ráno a večer, ve dne je práce
+Strážný nakoukl do cely a odešel
+%s: nemáme tě kam zavřít. Zmiz z vesnice a ať už tě tu nevidíme
+Bělov
+Lesin
+Jeršov
+Gordějev
+Savin
+Tumanov
+Větrov
+Zorin
+Sněgov
+Roščin
+Sokolov
+Žuravljov
+Orlov
+Lebeděv
+Voronov
+Kalinin
+Berjozin
+Dubov
+Klenov
+Ručjov
+Ozerov
+Gromov
+Morozov
+Krylov
+Zimin
+Věšňakov
+Serov
+Rjabov
+Tichonov
+Frolov
+Nazarov
+Larin
+Panin
+Judin
+Severov
+Gorin
+Kotov
+Volkov
+Stěpanov
+Malinin
+Rjabinin
+Travin
+Čajkin
+Osokin
+Medveděv
+Jaseněv
+Ustinov
+Drozdov
+Bělova
+Lesina
+Jeršova
+Gordějeva
+Savina
+Tumanova
+Větrova
+Zorina
+Sněgova
+Roščina
+Sokolova
+Žuravljova
+Orlova
+Lebeděva
+Voronova
+Kalinina
+Berjozina
+Dubova
+Klenova
+Ručjova
+Ozerova
+Gromova
+Morozova
+Krylova
+Zimina
+Věšňakova
+Serova
+Rjabova
+Tichonova
+Frolova
+Nazarova
+Larina
+Panina
+Judina
+Severova
+Gorina
+Kotova
+Volkova
+Stěpanova
+Malinina
+Rjabinina
+Travina
+Čajkina
+Osokina
+Medveděva
+Jaseněva
+Ustinova
+Drozdova
+ubylo
+narozen
+přišel
+odešel
+zemřel
+vyrostl
+%s: %s vyrostla a dává se do práce
+%s: %s vyrostl a dává se do práce
+%s: %s zemřela stářím, vyprovodila ji celá vesnice
+%s: %s zemřel stářím, vyprovodila ho celá vesnice
+%s: narodila se holčička, %s
+%s: narodil se chlapec, %s
+%s: zase má kdo vychovávat děti
+%s: zůstali jen muži. Děti nebudou, vesnice se vylidní
+%s: zůstaly jen ženy. Děti nebudou, vesnice se vylidní
+Jdu žít do vesnice %s: zvali mě
+Stěhujeme se do vesnice %s: jsou tam prázdné domy
+Zůstanou bez lovce
+Zůstanou bez řemeslníka
+A kdo teď bude lovit zvěř?
+A kdo teď bude vyrábět?
+I tak nás zbylo málo
+A kdo teď bude orat?
+Když je odvedeš, vesnice se nevzpamatuje
+Zůstanou jen muži
+Zůstanou jen ženy
+Zbyli jen chlapi. To už není život, jen dožívání
+Zbyly jen ženy. To už není život, jen dožívání
+%s: díky, žes je přivedl. Teď se nám bude žít!
+%s: hotovo, %s z rožně! Kdo má hlad, k ohni
+%s za dveřmi: %s
+Dveře jsou zamčené, vylamují je
+Dveře jsou vyražené
+Odpustit
+Pokuta do společných zásob
+Práce pro vesnici
+Do vězení
+Vyhnat
+Zmizel chleba
+Ve spižírně chybí chleba. Žaluje {a}, odpovídá {b}.
+Všechno na vlastní oči: plná náruč a rychle za roh.
+Ano, chleba mám. Děti neměly co jíst a prosit je hanba.
+To je můj díl na týden, včera ho přede všemi dali stranou!
+Je to tak: chleba se odnášel potají a pak byly slzy.
+Díl se opravdu dal stranou přede všemi. To je omyl.
+Cizí sekera
+{a} nemůže najít svou sekeru a viní sousedy. Před soudem {b}.
+Večer byla návštěva a ráno je sekera pryč. Kdo jiný?
+Sekeru mám já. Moje se zlomila, říkám si, vrátím ji potom.
+Já ji nemám! Byli jsme spolu u řeky, tam se má hledat.
+Tu sekeru jsme viděli, stojí za cizí pecí.
+Sekera leží na břehu u lávky. Tam ji zapomněli.
+Rvačka
+{a} ukazuje rozbitý ret. Vedle {b}, oči k zemi.
+Ani jedno zlé slovo, a hned pěstí!
+Ano, to já. Už nemám sílu ty vtipy snášet.
+První rána nebyla moje, zeptej se, koho chceš.
+Tak to bylo: rána pro nic za nic.
+Rvačky začíná ten, kdo si teď stěžuje.
+Starý dluh
+{a} žádá šest mincí půjčených ještě na jaře. Dlužník: {b}.
+Slíbili vrátit do podzimu a teď se mi smějí do očí.
+Dluh mám, nebudu se přít. Vrátím, až bude z čeho.
+Všechno je vrácené ve dřevě, vozilo se dva týdny!
+Nic se nevrátilo, to vědí všichni.
+Dřevo se vozilo, celá hranice. Dluh je vyrovnaný.
+Kozy v zelí
+Kozy ožraly cizí zelí. Zahradu má {a}, kozy {b}.
+Branka byla dokořán, tak přišly.
+Branka zůstala otevřená, moje vina.
+Branka byla zavřená! To kluci vytáhli tyč.
+Ta branka je věčně dokořán.
+Hrály si tam děti a odnesly tyč, viděli jsme to.
+Málem jsme shořeli
+V noci chytla sláma u stodoly. Poplach dělá {a} a oheň hlídá {b}.
+U ohně se spalo! Ještě chvíli a byli bychom bez zásob.
+Přemohl mě spánek, přiznávám. Celý den kácení v lese.
+Nikdo nespal! Vítr hodil jiskru a hasit to zbylo na mě.
+Chrápání u ohně bylo slyšet po celé vesnici.
+Kdo hlídal, ten i uhasil. Podívej na ty spálené ruce.
+V noci u skladu
+{a} vede k soudu osobu chycenou v noci ve skladu. Je to {b}, v pytli lana a hřebíky.
+Už podruhé a zase v noci.
+Napadlo mě vyměnit to s pocestnými. Čert mě pokoušel.
+Poslali mě pro lano, uvázat loďku! Vždyť foukalo.
+Není to poprvé, co tam v noci někdo slídí, a pořád stejná tvář.
+Pravda, tak to bylo domluvené. Loďka je od té doby uvázaná.
+Zlá pomluva
+{a} bije na poplach: {b} sype něco do studny.
+Z pytlíku, rovnou do vody! A pak bolí břicho.
+Vysypala se sůl a byl strach to říct. Voda je slaná, ano.
+To je popel z vědra. Voda je čistá, piju ji každý den.
+Tři dny se voda nedala pít a nikdo se nepřiznal.
+Voda jako voda. A břicho, to je z včerejších hub.
+nechtěl jsi soudit, vyřešili to sami
+ve vsi není vězení
+i tak je nás málo
+rozsoudil jsi podle svědomí
+odsoudil jsi nevinného
+nechal jsi viníka být
+moc přísný
+soudil jsi mírně
+Lidé říkají: %s
+odpustil jsi vězni
+Rozsuď nás
+Čeká na soud
+Vyslechnout a rozsoudit
+rozsuď nás! %s
+%s, vrací se domů
+Vor
+Svazují: klády %d z %d
+zásoby
+chýše na přespání
+ohniště na hlíně
+prázdný, uvázaný
+k ránu
+k poledni
+k večeru
+na noc
+dnes %s
+zítra %s
+za %d dní %s
+Pro dřevo: %s, vrátí se %s
+Dřevorubci z vesnice %s
+Plujeme na vorech do lesa pro klády
+chystá střelivo na palubě
+nosí střelivo k dělům
+nosí sladkou vodu
+přivazuje náklad lanem
+odnáší přebytek do podpalubí
+pije vodu
+hasí požár
+Horní paluba
+Příď a záď
+Dělová paluba %d
+Podpalubí
+Spodní paluba
+koulí po ruce %d, prachu na %d ran, vody %d věder
+nepřivázáno: %d
+náklad není přivázaný a lano není
+není z čeho sbít: %s. Je potřeba prken %d, lan %d
+sudy na vodu jsou prázdné a sladká voda poblízku není: připluj ke břehu s řekou nebo studnou
+Člun přivezl sladkou vodu, věder: %d
+předák
+nocuje u sebe doma
+nese klády z dalekého lesa
+jde do dalekého lesa
+kácí v dalekém lese
+na výpravě
+Stavba lodi
+Vyrobit věc...
+%s zahynul v boji se zvířetem
+%s zahynula, napadlo ji zvíře
+%s a %s se do sebe pustili!
+%s: já se jen koukal!
+%s: já jen lok...
+%s: já nespím! Jen jsem zavřel oči
+%s: ať to všechno vezme čert!
+%s: já si jen sedl
+%s: všichni jsou svoláni na shromáždění k ohni
+%s: shromáždění se rozešlo, nedočkali se tě
+Pro %d, proti %d
+Sousedé! Je mezi námi člověk, který chce vést vesnici. Kdo je pro něj, ať zvedne ruku
+Sousedé! Předák vynesl společné zásoby a nevrátil je. Kdo je pro to, aby zůstal, ať zvedne ruku
+Sousedé! Vede se nám špatně. Kdo je pro to, aby předák zůstal, ať zvedne ruku
+Pro tebe
+Proti tobě
+Pro
+Proti
+vyměň kapitána, %s za nic nestojí
+vrať do společných zásob, co sis vzal
+potrestej zloděje, kterého jsi pustil: %s
+nasyť lidi, každému dvě porce
+přistaň u břehu a nech lidi vystoupit
+rozděl se o majetek, 3 mince každému
+Už tě neposlouchají: na lodi je vzpoura
+Už tě neposlouchají
+Lidé odmítají těžkou práci: %s
+Lidé reptají: %s
+Lidé se zlobí a odmítají těžkou práci: %s
+všechno je špatně
+Lidé jsou veselejší, přestali reptat
+Lidé vybrali jednoho za všechny. %s říká: %s. Lhůta: do zítřka do večera
+udělal jsi, oč žádali
+Lidé čekají na odpověď. Když do večera nebude, můžeš si za to sám: %s
+zástupce jsi ani nechtěl poslouchat
+%s: no, jak myslíš. Prosili jsme po dobrém
+Lidé jsou spokojení: %s
+%s a dalších %d sami svazují zloděje: %s. Nepotrestáš ho - bude vzpoura
+Vzpoura! %s odcházejí, ale zásoby nedostali: věrní se postavili za tebe
+Vzpoura! Předákem je teď %s. Berou tě pod stráž
+Vzpoura! %s si vzali svůj díl a odešli: %s
+část všech zásob
+nespokojení odešli
+Tvoji bývalí lidé zrušili tábor a odcházejí žít po svém
+Vzpoura na lodi! %s a dalších %d jdou k tobě. Vyjednávej, bojuj, nebo skoč přes palubu
+Vzpoura na lodi! %s a dalších %d zavřeli kapitána a odvádějí loď. Dožeň ji a vylez na palubu
+%s: zase? Jednou jsme odpustili. A dost, ruce sem
+%s: stůj. To bylo pro všechny. Vrať to, a hned
+%s: stůj. Nechal jsi nás bez střechy. Dej do zásob dřevo na novou: šest klád nebo dva tucty prken
+dal jsi dřevo na nové obydlí
+Dřevo jsme vzali. Ale už to nedělej
+okradl jsi vlastní, ale vrátil jsi to
+Vrátil jsi to a rozešli se. Ale nezapomněli
+%s: naposled říkám: vrať to do zásob
+%s: naposled říkám: dej dřevo do zásob
+Dohnal jsi posádku do krajnosti, už nejsi předák. Kapitánem je teď %s
+Dohnal jsi skupinu do krajnosti, už nejsi předák. Teď je to %s a ten rozhodne
+předák je teď jiný
+Tvé věrné vysadili na břeh, čekají tam: %s
+Loď „%s“ je teď jejich, kapitánem je %s a ty jsi obyčejný námořník
+Loď „%s“ teď mají vzbouřenci, kapitánem je %s. Zpátky ji dostaneš jen silou
+Vzbouřenci tě obklíčili: vede je %s
+%s je teď kapitán: do podpalubí s ním!
+vzpoura skončila
+Vzpoura skončila. Původce je pod stráží, ostatní tě zase poslouchají
+Je potřeba %d mincí: po %d každému
+Málo jídla: je potřeba %d porcí
+Zloděj už tu není
+%s: do něj!
+%s: dobře, dobře, vzdávám se
+zbit vzbouřenci
+%s: má dost
+%s: mluvím za všechny. %s
+Na loď: %s
+Do tábora
+K tvému domu
+Počkej na doručení: když odpluješ nebo zrušíš tábor, objednávka propadne
+Tvoje truhla
+věcí: %d
+Vesnice nemá přístup k vodě
+Loď stojí daleko: loďky k ní nedoplují
+Moc daleko: tak daleko to neponesou
+%s: nejde zabalit, vezmi si to tak
+Není co nebo kam vézt
+Koupeno z pokladny, tedy společné: vezou do tábora nebo na loď, ne k tobě
+Na palubě není místo: uvolni průchod
+%s: zabalíme a pošleme. %s
+loď, kde jsi v posádce
+Balík ještě nepřivezli, zbývá asi %d min. Když odejdeš dál, propadne
+Objednávka z krámku, %s, propadla: %s
+Nákup z krámku, %s, přeložili do tvých beden
+%s u boku: dál to postaví posádka
+%s u boku, na molu. Posádka na lodi není: nalož to sám, než odrazíš
+Vytáhnout na laně: %s
+Společné dělo
+Společný balík
+Společný soudek
+Společná truhla
+Tvoje dělo
+Tvůj balík
+Tvůj soudek
+Do tvých beden se nevešlo všechno, zbytek je v balíku
+bouřka
+noc
+nosiče vyplašili
+Koupeno z pokladny, ve společných zásobách: %s
+u domu
+Balík ještě nepřivezli, zbývá asi %d min. Když odejdeš, propadne. Jestli přesto odcházíš, poruč to znovu
+Je to koupené z pokladny, je to společné
+Vzal sis to sám, dál to neponesou
+Objednávka propadla: %s. Vrátí se do krámku
+Chystají na cestu: %d%%
+Balí: %d%%
+Čeká, až to zabalí
+Nechali tady: %s. Potom to ponesou dál
+Vezou na loď: %s, minut %d
+Nesou do tábora, minut %d
+Nesou k domu, minut %d
+Vzít si sám
+%s, nosič
+Jde pro tvůj balík
+%s: vstávat, jídlo. Půl misky a půl hrnku, víc sis nevydělal
+%s: vstávat, jídlo. Kaše a voda
+. Ruce jsem ti rozvázal, jez přede mnou
+%s: najedl ses, tak dej ruce zpátky
+%s: nechceš, tvoje věc. Misku beru, zase příště
+%s: tak jez, čekat nebudu
+%s: do práce! %s. Jídlo bude večer
+V podpalubí je voda: vylij ji
+Bok teče: ucpi ho pytli
+Bok je proražený: přibij prkno
+Vydrhneš palubu
+Nos klády, tyče nebo prkna
+Nos kámen nebo hlínu
+Průsak ucpaný
+Díra zadělaná
+%s: pro dnešek dost. Zpátky
+%s: stmívá se. Zpátky a jen půl večeře: měl jsi pracovat
+%s: stmívá se. Zpátky
+%s: kampak? Ještě krok a je to útěk
+%s: co stojíš? Pracuj!
+%s: pro dnešek je hotovo. Odpočívej
+%s: rozkaz. %s
+%s: dobrá. Přidám ti to k podílu
+Jíst kaši
+Pít vodu
+Vylévat vodu
+Ucpávat průsak
+Přibíjet prkno
+Drhnout palubu
+%s: nech to dítě!
+Skupina není
+Dělo není: objednej ho („Vyrobit cokoli“) nebo přines do zásob
+Vor se svazuje u vody: jdi ke břehu
+klád %d z %d
+vor je svázaný, ale dělo už v zásobách není
+vor s dělem je hotový, stojí u břehu
+vor odplaval, dělo je v zásobách
+vor je hotový, stojí u břehu
+Vzít příděl
+Požádat o jídlo
+%s: to hustší je pro ty, co si to zasloužili. Na tebe zbytek
+%s: tady máš příděl, tvůj díl
+%s: kotel je skoro prázdný. Co dům dal
+%s: na výdej nechoď pozdě. Tady máš, co zbylo
+%s: výdej je ráno a večer. Zaspals, tak vydrž
+Tvoje bedna
+%s, tvoje
+Společné, ať si berou
+Osobní, nesahat
+Je to tvoje, posádka na to nesáhne
+Teď si odsud bere celá posádka
+Dát do společných zásob
+Šlo do společných zásob: %s
+Zrušeno: doneseme, co je začaté, a dost. Zbytek čeká na rozkaz
+Nejdřív doneseme, co máme v rukou. Pak poruč znovu
+Nejdřív skončíme s děly
+Nejdřív vrátíme věci: na břehu zbývá %d. Jestli přesto odplouváš, poruč to znovu, zůstanou tam bez hlídky
+Na břehu pod dozorem: %d
+Dokončujeme, co je začaté
+Vynášíme na břeh: %d z %d
+Dáváme na místa: %d z %d
+Vykládáme až na trup, sundat %d. Skládáme do řad na břehu, u věcí je hlídka
+Vystrojujeme loď: přenést %d, každou věc na své místo
+Chybějí ruce: posádka je daleko nebo má práci
+Břeh je daleko: připluj k molu nebo blíž než padesát metrů
+Nejdřív vrať lidi na palubu: na lodi nikdo není, nemá kdo věci převzít
+Sundané věci leží daleko: připluj s lodí tam, kde se vykládalo
+Není co sundávat: z lodi je jen trup
+Loď je vybavená, zbývá vystrojit stěžně. Materiál bereme z podpalubí
+Loď už je vybavená
+Není co nést. Chybí: %s
+málo rukou
+zvedání se nedaří
+Práce zastavena. Na břehu pod dozorem: %d
+Práce zastavena
+. Nezvládli jsme: %s (%s)
+Loď je vyložená až na trup, vše je na břehu pod dozorem
+Loď je vystrojená
+. Chybí: %s
+Vylomených dílů zábradlí: %d
+Vyražených dveří: %d
+. Potřeba prken: %d, je jich %d
+Žádné díry
+Děr: %d
+, pod vodou %d, ucpaných pytli %d
+Zastavit opravu
+Není co opravovat: žádné díry
+Teď ne: pod palbou za bok nepolezeme. Pod vodou to ucpeme pytli, zbytek po boji
+Vyvěšujeme visuté lávky, opravujeme za plavby
+Vyvěšujeme visuté lávky a opravujeme z nich
+Pod vodou opravujeme z mělčiny: prkno zvenku, prkno zevnitř
+Ponor %s m, a z mělčiny dosáhneme do %s m: pod vodou jen na skluzu. Pytle drží
+Pod vodou se opravuje na mělčině: připluj s lodí ke břehu a spusť kotvu
+Tady je hluboko, na díru z mělčiny nedosáhneme: je potřeba hloubka do %s m nebo skluz. Pytle drží
+%s: díry jsou zadělané, bok je celý
+necháváme opravu, všichni na palubu!
+nese pytel k průsaku
+nosí vodu ve vědrech
+sbírá vodu hadrem
+pumpuje
+opravuje bok z visuté lávky
+podává prkna za bok
+opravuje bok z mělčiny
+podpírá prkno zevnitř
+opravuje zábradlí a dveře
+průsak není čím ucpat: jsou potřeba pytle s pískem a nejsou pytle, látka ani vlákno
+vodu není čím vylévat: je potřeba vědro, nebo tři prkna a lano na nové
+zbytek vody není čím sebrat: je potřeba hadr, látka nebo vlákno
+zábradlí a dveře není čím opravit: jsou potřeba prkna
+málo prken: je potřeba %d, je jich %d
+průsak je ucpaný pytli, odčerpáváme vodu
+v podpalubí je sucho, věder přes palubu: %d
+Poblízku není loď na skluzu
+%s: díry jsou vysoko, nejdřív stavíme lešení
+%s: bok je obšitý novými prkny, pytle pryč. Může na vodu
+Dovolíte, kapitáne?
+Neusneš: klepou na dveře, je to naléhavé
+Není čas spát: čekají na tvou odpověď
+Kapitáne, teče nám! Voda v podpalubí stoupá
+Kapitáne, teče nám! Děr pod vodou: %d, voda stoupá
+Opravit
+Všichni k pumpám
+Rozkaz, zavřít střílny!
+Zavřít střílny
+Svinout plachty
+Blíží se bouře, kapitáne! Upevňujeme náklad.
+ Zavřít střílny?
+%s: jídla je zase dost, příděl jako dřív
+Snížit příděl
+snížil jsi příděl
+%s: rozkaz, snížit příděl. Vydržíme déle
+Plout do nejbližšího přístavu: %s
+Jídlo došlo, kapitáne. Lidé mají hlad
+Jídla zbývá na %s dní, kapitáne. Co poroučíte?
+Pitná voda došla, kapitáne
+Pitné vody zbývá na %s dní, kapitáne
+Máme ho, kapitáne: %s je pod stráží. Co s ním?
+Rozhodnout hned
+Plachta %s, kapitáne. Vypadá to na obchodníka
+Do boje
+Mizíme, všechny plachty
+Cizí plachta %s, černá vlajka! Piráti, kapitáne!
+za zádí
+vlevo před přídí
+vpravo před přídí
+po levém boku
+po pravém boku
+%s: země! Země %s!
+Zamířit ke břehu
+ke břehu
+Obeplout: vpředu je mělčina
+Rozkaz, obeplouváme! Stáčíme %s
+Kapitáne, země! %s, metrů %d. %s
+Domy stojí, ale kouř nikde: asi opuštěné
+město
+vesnice
+Kouř nad střechami, je to %s
+Kouř nad střechami: je tam %s, jméno neznáme
+Ostrov, kouř není vidět
+Břeh je pustý, místa neznámá
+Břeh je pustý, kouř není vidět
+ničíš naše obydlí
+%s: hej, vždyť tam spíme!
+%s: veliteli, co blázníš? Nech tu stěnu
+nechal jsi nás bez lůžka
+zničil jsi naši loď
+zničil jsi náš tábor
+Chýše se rozpadla: rozbil jsi ji ty. Podruhé to trpět nebudou
+V domě se už nedá žít: rozbil jsi ho ty. Podruhé to trpět nebudou
+Paluba je rozbitá: rozbil jsi ji ty. Podruhé to trpět nebudou
+Lidé nemají kde spát: místa jsi odstranil ty. Podruhé to trpět nebudou
+%s: a kde máme teď spát?
+%s: vlastníma rukama to všechno rozbil
+prkna boku
+prkna zevnitř
+prkna paluby
+obrubník
+zábradlí a balkony
+přepážky
+střílny
+úpony
+dveře
+věže
+kotvy a jeřáby na čluny
+vlajka
+lanoví stěžňů
+zátěž
+mříže poklopů
+%s: rozebráno, %s
+. Další na řadě: %s
+. Lze začít: %s. Čekáme na rozkaz
+. Čekáme na rozkaz
+překáží: %s
+%s: %s čeká, sami neseženeme: %s. Přines
+%s: kýl nejde položit. %s
+nejdřív obšívka boku, jinak nateče
+nejdřív skluz k vodě
+nejdřív odstraň lešení
+%s: zásoba na loď je hotová. Lešení %d z %d klád, prken %d
+%s: %s čeká, %s
+Krámek s jídlem
+Dílna
+Krámek se vším možným
+Dílna: zbraně
+Velký obchod s jídlem
+Velká dílna
+Velký obchod
+Mluví se tu o tobě zle. Obchodovat nebudou, dokud vinu nenapravíš
+Oběd: kramář se vrátí v jednu
+Zavřeno. Krámek má otevřeno od osmi do sedmi večer
+Kramář si odskočil, hned se vrátí
+Koupeno z pokladny, tedy společné. Pro sebe to nejde: objednej doručení do tábora nebo na loď
+Tolik na pultu není: %s
+Tolik nevezmeme: %s
+Tolik mincí v pokladně není, jen %d. Vezmi si rozdíl ve zboží
+%s: stojí to u dílny, vezmi si to
+%s: jen se dívej. Dělá to %d mincí, jestli to bereš
+Odešel jsi bez placení: %d mincí
+%s ×%d, %d mincí za kus
+Koupit: %d mincí
+Všechno zboží
+Vzít do ruky
+kramářka
+kramář
+Zaplatit: %d mincí
+Vrátit na pult
+klade oka
+sbírá oka
+svazuje vor
+nosí koupený a prodaný náklad
+obchoduje pro skupinu
+vyrábí
+staví loď
+chystá dřevo na loď
+zařizuje dům
+staví lešení
+rozebírá lešení
+zadělává díry
+Já jsem tu předák, nemůžu lidi opustit
+Na výpravy jsem starý. Zavolej mladé
+%s: les v okolí došel, klády není kde vzít. Přivez je, nebo zasaď nový
+%s: tráva na vlákno v okolí už není. Přivez ji
+%s: skluz je na kýl %s m krátký, nejdřív ho prodloužíme. Dílů: %d
+
+Skluz potřebuje %s m rovného břehu a tolik tu není
+Skluzu překáží stavba: je třeba %s m volného břehu
+Teď ne: opouštíme loď
+Počkej, lidé jsou na břehu s vědry. Už běží zpátky
+Dát do zásob
+Ukrást
+Všechny zásoby
+Prostorný dům
+Dvojdům
+Patrový dům
+Ohrada
+Stodola
+Sklep
+Sklad
+Kovárna
+Trh
+Krčma
+Radnice
+Vězení
+Strážní věž
+Plot
+Molo
+Lávky u mola
+Člun
+Plachetnice
+Šalupa
+Kutr
+Keč
+Briga
+Galeona
+místo pro rodinu
+místo pro rodinu, s pecí
+místo pro dvě rodiny
+víc jídla v létě a na podzim
+maso a mléko celý rok
+voda u domu
+zásoba jídla o dva dny delší
+víc místa na zásoby
+lana, látka, nádobí
+nástroje a hřebíky
+denně víc zboží a jídla
+večer je lidem veseleji
+dům pro shromáždění a městské věci
+kam zavřít zloděje
+nepřítel je vidět zdaleka
+plot kolem domů
+ryby a místo pro loďky
+místo pro lodě
+rybařit a vozit náklad
+vozit náklad
+plavit se pod plachtami
+obchodovat se sousedy
+obchodovat, uveze hodně
+velká obchodní loď
+největší loď
+Rovným dílem
+Dřevo
+tak se tu nestaví
+víc není potřeba
+lidé odcházejí, nemá kdo stavět
+stačí tři
+je potřeba 9 obyvatel
+je potřeba 14 obyvatel
+poblízku není voda
+nejdřív molo
+není kde
+takové tu ještě neviděli
+není místo na skluz
+mělko, uvízla by
+Tady poroučí starosta
+Ve frontě už %d. Nejdřív to nech dostavět
+%s: ve vesnici se nenašlo místo
+není místo
+%s: nejde postavit, %s
+Na skluzu ji rozeberou do posledního prkna, vrátí se skoro všechno
+Na vodě sundají všechno nad čarou ponoru a kostru potopí. Trvá to déle, v bouři stojí, materiálu je míň
+Už rozebíráme
+Loď není tvoje, ale vesnice: rozebírat ji nebudeme
+Loď je na skluzu: rozebírá se na místě
+Břeh je daleko: na vodě se rozebírá u břehu nebo u mola
+Materiál není na čem vozit: je potřeba člun nebo molo
+Rozebíráme na vodě: nejdřív všechno vyložíme
+Rozebíráme na vodě, shora dolů
+Stavíme lešení, pak rozebíráme
+Rozebíráme, shora dolů
+Rozebírání zastaveno. Loď zůstává, jak je: rozebraných dílů %d
+%s: loď na skluz nenajela, rozebírání se odkládá
+%s: loď je rozebraná. Ve štosech: %s
+Na kostru pod vodou nedosáhneme, posíláme ji ke dnu
+%s: je bouře, s rozebíráním čekáme
+vedeme ji na skluz
+stavíme lešení
+vykládáme všechno z lodi
+sundáno %d, zbývá %d
+lakomý
+hrubý
+bojácný
+nešika
+rád se napije
+spravedlivý
+předák hrabe společné pro sebe
+předák si nechal cizí podíl
+předák potrestal nevinného
+předák prominul kamarádovi krádež
+předák okradl vlastní lidi
+předák dostal strach
+předák zničil zásoby
+předák najel s lodí na mělčinu
+předák čekal, až bude kotel prázdný
+předák opilý zaspal hlídku
+předák dělí rovným dílem
+%s: %s vypráví, %s
+Námořníci si šeptají: %s
+Posádka sesadila kapitána a zvolila jiného: %s
+platí nám daň
+platíme jim daň
+válčíme
+přátelství
+vycházíme spolu
+díváme se na sebe úkosem
+na nože
+Je s nimi válka
+Už tam vyrazili. Počkej, až se vrátí
+Tam se nedá dostat: není loď ani cesta
+Vyber, co vézt
+Nám samotným chybějí ruce
+Tolik se neuveze: nejvýš %d kg
+Tolik ve skladu není: %s
+Loď má práci
+Neznáme žádné přístavy: není kam plout
+chystá se na cestu
+nakládá, popluje do %s
+pluje do %s, bude tam asi za %d h
+, pak ještě přístavů: %d
+stojí v přístavu %s
+přistála u břehu pro vodu a jídlo
+pluje domů, čekejte ji asi za %d h
+opravují ji na břehu
+u mola
+Loď nevyplula: k žádnému přístavu se nedá připlout, je mělko
+Do vesnice %s se nedá projít, vrátili se z půli cesty
+%s: sousedé z vesnice %s přišli na pomoc
+Loď se vrátila z plavby. Mincí do pokladny: %s%s
+, přivezli: %s
+obchod jde
+Vrátili se z vesnice %s. Mincí do pokladny: %s%s
+Vrátili se z vesnice %s: děkují ti tam
+dal jsi sousedům, když sami máme málo
+pomohli jsme sousedům
+jsme mnohem silnější
+jsme silnější
+síly jsou vyrovnané
+oni jsou silnější
+Válka už probíhá
+Nemá kdo bojovat
+rozhodl tak %s
+zatáhl jsi nás do války
+Nejdřív vyhlas válku
+Oddíl už je na cestě
+%s: muži berou zbraně a táhnou na vesnici %s
+Válka stejně není
+Posel se právě vrátil. Zkus to zítra
+Tolik v pokladně není
+%s: o míru nechtějí ani slyšet. Dary by pomohly
+S vesnicí %s je teď mír
+ve vesnici je mír
+vítězství
+výprava selhala
+Vítězství! %s nám teď platí daň
+%s se ubránila, naši se vrátili s prázdnou
+prohraná válka
+odražený nájezd
+Porazili nás: platíme daň vesnici %s
+Nájezd z vesnice %s byl odražen
+%s se vykoupila bez boje, mincí: %d. Teď nám platí daň
+Je nás moc málo na boj. Platíme daň vesnici %s, mincí: %d
+%s nese úlovek z oka: %s
+%s, táhne do války proti vesnici %s
+%s, jde pomáhat do vesnice %s
+%s, nese pomoc do vesnice %s
+%s, nese zboží do vesnice %s
+%s, veze objednávku do vesnice %s
+Mami! Je tu někdo cizí!
+Tati, kdo to u nás doma je?
+Co tu děláš? Jdi pryč, přijď ráno
+Venku je noc! Jdi, promluvíme si ráno
+Kdo je tu?.. Běž odsud, nech lidi spát
+Zase ty! Přece jsem řekl: ráno
+Pomoct s něčím?
+Hledáš někoho?
+Pojď dál, když už jsi tu. Copak potřebuješ?
+Zase ty? Co u nás doma chceš?
+Nedělám si legraci. Jdi, děti spí
+Slyšíš mě? Dveře jsou támhle
+Tak, a dost!
+Tohle je mimochodem můj dům
+Já tu bydlím, kdybys nevěděl. Ještě dlouho?
+Takhle si choď doma, tady je to moje
+Naposled prosím: odejdi po dobrém
+Tak, koledoval sis o to!
+Cizího bych vyhodil. Měj svědomí a odejdi
+Pořád tu stojíš? Přátelé tohle nedělají
+Ach jo. A já myslel, že spolu vycházíme
+vystrčil tě pán domu
+%s: ven z mého domu! Pověst %d
+Tak je to správně. Přijď ráno
+No proto
+Hej, polož to! Vrať to, nebo zaplať, a jsme vyrovnaní
+Hej, neničit! Zaplať za to a jsme vyrovnaní
+Co se pereš? Omluv se, nebo půjdeme ke starostovi
+Vrátit: %s
+Omluvit se
+Zaplatit: %d
+%s: dobře, zapomeneme na to. Ale podruhé ke starostovi
+ničíš cizí věci
+prosekal jsi loď
+zbořil jsi dům
+rušil jsi mrtvé
+pácháš bezpráví
+%s: předák, a ubližuješ vlastním! Lidé žádají shromáždění
+%s: a dost. Už nejsi předák a budou tě soudit jako každého
+%s: stůj! Musíme si promluvit
+Strážce už poblízku není
+%s: jdeme ke starostovi. Jdi sám, támhle je značka
+%s: jdi. Bez darů se nevracej
+%s: co stojíš? Jdeme!
+%s: naposled říkám: jdi, nebo bude hůř
+Z vesnice %s se doneslo: %s
+vztáhl ruku na náš dobytek, viděl jsem to
+někdo sáhl na náš dobytek a on tam byl
+cizí majetek
+všechno na vlastní oči: vzal %s
+zmizelo: %s. Zdálky to vypadalo na něj
+ničil naši stavbu, přímo přede mnou
+slyším rány, vyjdu ven a on odchází
+zbořil dům! Lidé nemají kde spát
+prosekal naši loď, voda se valila přede mnou
+bok je prosekaný, třísky čerstvé a se sekerou tam byl on
+poslal cizí loď ke dnu
+vrhl se na mě s pěstmi a zbil mě
+uhodil mě, pro nic za nic
+zabil člověka
+zapálil dům
+nevrací dluh a lhůta vypršela
+utekl před soudem
+dohnal své lidi ke vzpouře
+rušil mrtvé: rozkopal hrob, viděl jsem to
+někdo rozkopal hrob, rušil mrtvé. Myslíme, že on
+stěžují si na něj
+Zaplatit hned: %d
+Předají to, komu dlužíš, a věc je uzavřená
+Přiznávám
+Dluh zůstane, ale nejdřív si to odsedíš
+Vrátím to
+Kdo se přizná, toho soudí mírněji
+Zaplatím: %d
+Hned a za všechno, poškozenému
+Já to nebyl
+Uvěří ti, jestli tě viděli špatně
+Viděli tě dobře
+Souhlasím se vším
+Bez řečí, rovnou k věci
+Viděli to špatně, vina se nedá dokázat. Jdi, ale budeme tě hlídat
+Poprvé odpouštím. Uvidím to znovu a promluvíme si jinak
+Vinu vidím. Cizí vrátit a pokuta: mincí %d
+Vinu vidím. Zaplatíš: mincí %d
+Odpracuješ si to pro vesnici. Přineseš měr materiálu: %d a mincí %d poškozenému
+Zbořils, tak postavíš. Nos na dům: %s. A mincí %d lidem, co zůstali bez střechy
+Peníze předáme. Už se nezadlužuj
+Mrtvé nikomu rušit nedovolím. Do vězení s ním
+Do vězení s ním
+Takové tu nechceme. Vyveďte ho za vesnici a bez darů ho nepouštějte
+Ukradené věci vzali: %s
+Kosti vzali a znovu pohřbili
+prosekaná loď
+zbořený dům
+pokuta
+odpracování
+%s: nemáme tě kam zavřít. Kliď se
+%s: tady už nemáš kde bydlet
+Utekl jsi před soudem. Budou to po tobě chtít všude, kde o tom uslyší
+%s: doneslo se sem, co jsi provedl. Už nejsi předák
+Utekl jsi z prací. Budou to po tobě chtít všude, kde o tom uslyší
+Nechoď daleko: dokud to neodpracuješ, je to útěk
+Vede tě ke starostovi
+Hlídá, abys neutekl
+Vrhl ses na strážce
+Soudí
+Svědek
+Poslouchá
+Porval ses u soudu
+Dohlíží, jak pracuješ
+pěšina s bodem bez místa: %s
+%s: dobře, co bylo, bylo. Jsi náš
+%s: koukejte, sám velitel nese vědro
+%s: něco mu poruč. Aha, teď už neporučíš
+%s: vaše milosti, miska vystydne
+%s: nebolí tě ruce, když nejsi zvyklý?
+%s: dřív jsi ukazoval prstem, teď tím prstem drhni
+%s: hele, on umí i pracovat, když ho donutí
+%s: velet bylo lehčí, co?
+%s: místo pro pána! Támhle, u pomyjí
+%s: nespěchej tak, nebo z tebe bude zase předák
+%s: ještě nám povídej, jak se to má dělat
+%s: kapitáne, hej, kapitáne? Kde máš koště?
+%s: předáku, hej, předáku? Přilož dříví
+%s: nic, zvykneš si. My si taky zvykli
+%s: zadarmo tě vozit nebudeme. Vystup na břeh, nebo přilož ruku k dílu
+%s: už kolik dní s námi jíš a nic z tebe není. Pracuj, nebo jdi
+%s: tak jdi. Ve zlém ne
+%s: tak hodně štěstí. Nezapomeň si věci
+%s: díky za upřímnost, ale takové nepotřebujeme
+%s: dobře, že jsi to řekl sám. Ale z očí tě nespustím
+Je práce?
+Odcházím, dejte mi člun
+%s: jak je libo. Spouštíme
+%s: až se ukáže břeh, zastavíme a spustíme člun
+%s: tady máš svou pevninu. Člun je u boku
+Dejte mi práci
+Vystoupím tady
+Odejdu
+Zpráva z „%s“: stojíme %s, tebe není vidět. Posádka si povídá, že se nevrátíš
+u vesnice %s
+%d m odsud, %s
+Loď čeká %s, lidí %d, %s
+jídla na %d %s
+jídla na méně než den
+. Odplují za %s dní, když se nevrátíš
+Posádka „%s“ usoudila, že se nevrátíš, a odvedla loď domů
+Posádka „%s“ usoudila, že se nevrátíš, a vystoupila na břeh. Loď stojí na kotvě
+Loď vesnice poslouchá jejího starostu
+Už vedeš loď vesnice
+Tahle loď není schopná plavby
+Loď se ještě nakládá, počkej
+Ve vesnici je málo lidí, nemá kdo jet
+%s, kapitán: svolávám lidi, hned budou všichni na palubě. Kajuta je tvoje, veď. Když mlčíš, řídím já
+%s, kapitán: vítej na palubě. Kajuta je tvoje, veď. Když mlčíš, řídím já
+Loď vesnice nemáš
+Lidé už vystupují na břeh
+Už není komu je vracet: loď i lidé jsou teď tvoji
+Loď už není
+Nejdřív přiveď loď domů
+%s: loď je doma. Náklad nesou do skladu, lidé vystupují na břeh
+ne všichni se vrátili z moře
+loď se vrátila s bohatým nákladem
+loď se vrátila celá
+%s, kapitán
+%s, hlídka v koši
+Před námi je přístav %s, metrů %d. Zajedeme tam?
+ Jenže nás tam nevidí rádi: válčíme
+%s: rozkaz, plujeme dál stejným kurzem
+Zajet do přístavu: %s
+Plujeme dál
+%s: tak plujeme dál
+%s: mlčení je souhlas. Zajedeme tam, bez jídla daleko nedojedeme
+na přístav %s
+%s: tam se nedá připlout, je mělko
+%s: beru kurz %s
+%s: dopluli jsme%s. Kotva je spuštěná
+%s: vždyť to je hlava nepřátel! Chopte se ho!
+%s: jdi, dokud jsi celý. S tvou vesnicí válčíme
+%s, %s: rádi vidíme hosta z vesnice %s!
+ Dům pro tebe: směr %s, metrů %d.
+ Tvé lidi nasytíme
+%s a %s se usmířily: nemá kdo bojovat
+%s odvádí daň vesnici %s, nájezd nebude
+Naložit si: %s ×%d
+Jak jde nakládání
+Ukrást: %s ×%d
+Není komu to zadat
+%s: není z čeho. Sami neseženeme: %s. Přines a uděláme to
+Na lodi to udělat nejde: vystoupíme na břeh
+%s: jdu se podívat, jestli nás bude dost
+%s: udělám to, ale vezmu s sebou ještě %d
+%s: uděláme to. %s
+%s: udělám to. %s
+vyrábí: %s
+%s: %s - to neutáhneme. Je potřeba %d %s a nás je %d. Najmi další a uděláme to
+lidí
+lidi
+%s: na palubě není: %s. Vystoupíme na břeh a seženeme to
+%s: sám to neuzvednu, beru s sebou: %s
+%s: %s - to neutáhneme, ostatní mají práci. Je potřeba %d %s
+%s: pro „%s“ jsme poblíž nenašli: %s. Přines to, nebo nás zaveď tam, kde to je
+%s: %s, hotovo. Stojí u skladu
+%s: %s, hotovo. Uloženo do zásob
+%s: %s, hotovo. Nesu
+%s: tady máš - %s
+Zadat skupině
+Přivázat
+, přivázané
+Mříž nad zátěží: pod ní je voda v podpalubí
+Poklop se žebříkem dolů
+Zavřít víko
+Otevřít víko
+Kormidlo s pákou
+K páce
+: dělo je vysunuté
+: dělo je zasunuté
+Zavřít střílnu
+Otevřít střílnu
+Okno kajuty
+Zavěsit dveře: prken %d ze 2
+Jsou potřeba 2 prkna
+Dveře jsou zamčené zevnitř
+Zavřít na závoru
+Odsunout dělo
+Vysunout dělo
+: zasunuté, střílna otevřená
+: zasunuté, střílna zavřená
+\nKolem stojí lešení: nejdřív ho odstraň
+Skupino: rozebrat lešení
+Přitáhnout
+Nejdřív zvedni kotvu
+Plné ruce
+Nemáš pevnou půdu pod nohama
+Nejde pohnout: je to těžké
+Došly síly, odpočiň si
+Lano ti vyklouzlo z rukou
+Odrazit se
+Na dno nedosáhneš
+Klackem se dá odrazit ode dna
+Režim: *
+Jinak: *
+Závěs: *
+Stěna: *
+Otvor pro dveře: *
+Přesah *
+Tvar: *
+Východů: *
+Východů na balkon: *
+Východy: *
+Zábradlí: *
+Vršek: *
+Vchod: *
+Poloměr *
+Pater: *
+Nestavět
+Tady to nejde
+Jiný dům
+Položit: *
+Kapitána nenecháme. Jdeme pro tebe
+Dno je proražené, kapitáne, do člunu!
+Zakřičet: nesahat na mě!
+Ustoupí, zasalutují a odejdou bez tebe. Loď je tvoje až do konce
+Jdu sám
+Svazovat nebudou
+Nastoupit do člunu
+Jdi k boku, člun čeká
+Zůstávám
+Lidé přijdou přemlouvat a pak i svazovat
+Odrazí bez tebe
+Vydržet! Všichni k pumpám
+Ještě je naděje
+Horní řada - pás
+Štos
+Polovinu
+Po jednom
+Uložit: %s
+Je to společné, ne tvoje. Když si to vezmeš, je to krádež. Stiskni znovu, jestli jsi rozhodnutý
+Uloženo: %d
+V batohu to není
+Vzbouřenců: %d, za tebou: %d
+Mluví za všechny: %s
+Nálada lidí: %s. %s
+Lhůta: %s. Když to nesplníš, bude vzpoura
+rozdělil ses o majetek
+Potrestat: %s
+Vezmou ho pod stráž a lidé se uklidní. Pak rozhodneš: arest, vysazení, nebo vězení
+Nasytit lidi
+Je potřeba porcí: %d, v zásobách a podpalubí %d. Když nestačí, vezmou z tvého batohu
+Ať zvolí jiného
+Dřívější bude obyčejný námořník, pokud se nevzepře
+Vrátit, co jsem vzal
+Otevřou se společné zásoby: dej tam jídlo a věci
+Připluj ke břehu a poruč „Všichni na břeh“
+Rozdat po %d mincích
+Je potřeba %d, dohromady máte %d
+Bojovat
+Věrní se postaví vedle tebe. Kdo dostane, co proto, vzdá se
+Zavřou tě v podpalubí, soudit bude nový kapitán: arest a pak tě vysadí. Dá se utéct
+Rozmyslím si to
+Lhůta běží. Odpovědět můžeš z obrazovky skupiny
+Lhůta se zkrátí a lidé se rozzlobí ještě víc
+Nic proti němu není. Když ho vezmeš bez viny, ostatní se urazí, jako bys ho vyhnal pro nic za nic.
+Viděl to: %s
+Ze zásob zmizelo: %s, %s
+Motal se poblízku, ale nikdo neviděl, kdo to vzal
+Důvod: %s
+Dva ho odvedou dolů a zavřou mříž, u vchodu bude stát hlídka
+Loď nemá podpalubí. Dva ho odvedou, vedle bude stát hlídka
+Dva mu svážou ruce. Bude sedět u ohně pod dohledem, na cestě půjde na laně
+Ukázat, co je v pytli
+Najde-li se něco cizího, vina je dokázaná. Nenajde-li se, trochu se urazí
+. Našli u něj: %s
+Vinu u něj nenašli. Ostatní jsou uražení, a čím déle sedí, tím hůř
+Už je na cestě: na změnu rozhodnutí je pozdě
+Arest: odsedí si to a vrátí se k práci. Čím déle, tím spíš se napraví
+Náhrada: %d %s
+Pustí ho hned a splácet bude postupně ze svého podílu. Co rozbil, to sám opraví
+. Za takovou drobnost ti nikdo nepoděkuje
+Vysadit, až bude pevnina
+Stráž ho odveze člunem k prvnímu břehu a odejde ze skupiny
+Rozvážou ho a ať jde. Do skupiny se nevrátí
+Předat do vězení
+Předat do vězení: %s
+Ve známých vesnicích vězení není: je potřeba město nebo větší vesnice
+Vězení je blízko: dva ho odvedou ke stráži
+K vězení je to %d m. Bude pod stráží, než se přiblížíme
+Vzali ho neprávem: lepší je hned ho pustit
+Ostatní budou nespokojení: bral ze společného
+Ostatní budou reptat
+. Za poslední dny už %d. případ
+Z pokladny: %d
+Platím ze svého
+Tvoje loď
+Štos
+Polovinu
+Na lodi: prodat
+V osadě: koupit
+Platí
+V podpalubí není nic na prodej
+je %d
+je %d, víc netřeba
+je %d, vezmou %d
+Vyber, co prodat nebo koupit. Mincí v pokladně posádky: %d, u nich: %d
+Vyber, co prodat nebo koupit. Tvoje mince: %d, jejich: %d
+Prodáváš za %d, kupuješ za %d: 
+doplatíš %d z %d
+dostaneš %d z %d
+rovná výměna
+Na loď %d kg, vejde se %d
+Loď je u mola: náklad ponesou po lávce
+Náklad: %s - %s
+Zrušit zbytek
+Na břeh: %s
+%d z %d
+Stromů a kamenů na místě: %d, skupina je uklidí
+Dobré místo
+Založit tady
+%s: zakládáme. %s
+Postavit
+Zařídit
+Postavit dům
+Stěny
+Střecha
+%s, míst: %d
+Velikost
+Pater
+Domů v řadě
+Veranda se stříškou
+Sklep po straně
+Přidat
+Míst na spaní: %d. Lidí: %d, zabere to asi %d min
+Teď se staví: %s. Nový dům začnou hned potom
+Vybrat místo
+Není komu stavět: najmi lidi ve vesnicích
+Potřeba a už je
+Co chybí, skupina sežene sama: nejdřív vezme ze zásob a ze země okolo
+Zařídit dům
+Poblíž není dům. Přijď ke dveřím nebo vejdi: skupina zařídí svůj dům i ten, co sis postavil sám. Chce to podlahu, střechu a dveře.
+Který dům
+%s, vzdálenost %d m
+%s se ještě staví. Zařizovat půjde, až skončí
+Co postavit
+Místností: %d. Lidí i s tebou: %d, míst na spaní bude: %d. Dveře a průchody zůstanou volné
+druhé patro paland
+Udělají: 
+Není komu zařizovat: najmi lidi ve vesnicích
+%s: vyrábíme nábytek a nosíme ho do domu
+Kreslíme dům...
+Ano, jdu k nim
+Tam nevelíš ty. Odejít se dá na obrazovce skupiny
+Tam nevelíš ty. Odejít můžeš kterýkoli den
+Ano, a přiznat, že jsem odešel od předchozích
+Možná mě nevezmou, ale pak mi to nevyčtou
+Ne, jen jako cestující
+Ke břehu, bez služby a bez platu
+Zůstaneš svým vlastním pánem
+jsi námořník
+jsi cestující
+tvoje skupina: %d
+tvoje parta
+Pro loď
+Zadat: %s
+Zadat vybraným: %d
+Vyber věc. Co chybí, lidé seženou a vyrobí sami. Těžké věci dělají společně: jeden svolá ostatní, a když je rukou málo, řekne to.
+Z klád: %d
+Kusů: %d
+Potřeba lidí: %d, je jich %d
+%d / %d, seženou
+%d / %d, přines
+Sami neseženou: %s
+Zrušit
+%s a ještě %d
+vesnice %s, všichni ozbrojení
+Dát všechno
+Batoh a opasek. Odejdou a pár dní dají pokoj
+Vykoupit se
+Ukecat
+Odmítnout
+Bude rvačka, tvoji se tě zastanou
+Bude rvačka. Jich je %d, ty jsi sám
+Utéct
+Poženou se, ale ne daleko
+Stavba lodi: %s m
+Fronta je prázdná, lidé čekají na rozkaz
+Dělají: %s
+, pak %s
+Lidí u lodi: %d
+Lešení: %d z %d klád
+Rozměry, vzor a dřevo
+založeno
+Fronta prací
+přeskočeno
+chybí: %s
+probíhá, ještě %d
+ve frontě %d
+hotovo
+stojí %d, ještě %d
+%s: potřeba %d, je %d
+Jaká loď
+Kýl leží: délka %s m. Šířku a výšku určuje první žebro: bok %s m, šířka %s m. Nástavby, paluby, stěžně a barvu změníš dál.
+Podle vzoru
+Člun, 6 m
+Barkasa, 9 m
+Východoindická loď, 34 m
+Délka kýlu
+Šířka trupu
+Výška boku
+Úzká a vysoká: v bočních vlnách se bude kymácet
+Široká a nízká: stabilní, ale zalévají ji vlny
+Tvar
+Dřevo na loď
+Potřeba klád: %d, je: %d (i s prkny a polotovary). Skládají se u místa, kde bude kýl.
+Místo ještě není vybrané: stoupni si na břeh, kde má být skluz, a dívej se tam.
+%s: chystáme pro loď: %s
+dřevo
+Skládat dřevo
+Dřevo a prkna
+Tesat žebra
+Stěžně do zásoby
+Hotové polotovary: žeber %d, stěžňů %d
+Všechno naráz
+Postaví ji od začátku do konce podle této objednávky, bez dalších otázek. Každou etapu můžeš cestou změnit, zrušit nebo přeskočit.
+Postavit celou
+Objednat jinou loď
+%s: stavíme celou loď, %d m. Etap: %d
+Prázdno. Vyber etapu vlevo a nech ji udělat: udělají ji a počkají na další rozkaz. Můžeš jich zadat víc naráz, udělají je po pořadě.
+Dělají shora dolů. Když další něco chybí, pustí se do toho, co jde.
+Zrušit vše
+Kolejnice od suchého břehu do hloubky, kde loď vyplave. Bez nich se spouštějí jen lodě do devíti metrů.
+Páteř lodi. Tesá se na místě z celých klád.
+Každé tesají na kozách u skluzu, ve dvou donesou ke kýlu a postaví.
+Lávka s žebříky kolem trupu: z ní se dosáhne na vršek boku.
+Příčné trámy od boku k boku: leží na nich paluba a vlny boky nesloží.
+Prkna zvenku, pás za pásem od kýlu nahoru.
+Druhá vrstva prken zevnitř: zadrží vodu, když se prorazí vnější.
+Kameny pod podlahou podpalubí, podél kýlu: čím níž je váha, tím pevněji loď stojí na vlně. Kolik jich je potřeba, určuje velikost.
+Rovná podlaha nad zátěží, od boku k boku: chodí se po ní a staví se na ni náklad. U stěžně má poklůpek pod mříží, odtud se vylévá voda.
+Hlavní paluba a ty pod ní. Od paluby k palubě nejméně dva metry třicet pět: chodí se vzpřímeně.
+Nákladový poklop: uprostřed mezi stěžni a skrz všechny paluby až do podpalubí, pod mříží. Průlezy mají víko, madlo ze tří stran a žebřík dolů. A ještě lanový žebřík přes bok.
+Zvýšená příď. Vysoká příďová nástavba je krytá, má nahoře palubu a dveře dovnitř.
+Zvýšená záď: kvartdek, nad ním záďová a horní paluba. Do krytého patra se vejdou kajuty.
+Stěny napříč podpalubím. Díra zatopí jeden oddíl, ne celou loď.
+Místnosti pod zádí a jejich zařízení: postel, stůl, židle, truhla.
+Na každém patře něco jiného: nic, otevřený balkon, nebo uzavřená galerie s okny. Průchod dovnitř proříznou sami.
+Kulatá věž s okny u boku: u zádi, u příďové nástavby nebo uprostřed. Bok pod ní rozeberou, vchod proříznou zevnitř.
+Trám po hraně boku a zábradlí na přídi a zádi.
+Otvory s dvířky v boku. Na každé palubě jiný počet, všechny nad vodou i u naložené lodi. Děla k nim jsou samostatná etapa.
+Ke každé střílně jedno dělo. Bronz na ně sami neseženou.
+Stojí na kýlu a procházejí palubami.
+Šikmý trám nad přídí: od něj vedou stěhy pro kosatky.
+Ráhna v patrech a vratiráhno na zádi.
+Sítě od boků k vrcholu stěžně: drží ho a dá se po nich lézt.
+Lana dopředu, k čelenu nebo sousednímu stěžni.
+Příčné plachty na ráhna, podélné na vratiráhno a stěhy.
+Zdvihy vytahují plachty, otěže natáčejí ráhna.
+Plošina na stěžni pro hlídku.
+Kormidelní kolo, kormidlo a jeho převod.
+Na trámu u boku, blíž k přídi.
+Vyřezávají na kozách z celé klády a dávají na přední vaz.
+Ozdobná prkna podél boku, vyřezávaný věnec nad zádí, vlaječky a vlajka.
+Na zádi a na stěžních. V noci je rozsvěcí posádka.
+Dřevěná pumpa u stěžně: voda se s ní čerpá dvakrát rychleji.
+Dvě ramena u boku a k nim člun. Bude čekat u břehu.
+Pec pro kuchaře: teplé jídlo pro celou posádku.
+Barvu si vaří sami: z trávy, hlíny, uhlí a vápna. Jeden hrnec vystačí na čtyřicet prken.
+Vyrazí podpěry a loď sjede na vodu přesně taková, jakou ji postavili.
+Stojí: %d, zbývá: %d
+. Nejdřív rozeberou, co překáží: %s. Materiál se vrátí do zásob
+Je potřeba aspoň %d lidí, je jich %d. Práce asi na %d min
+Překáží: %s. Bez tvého slova to nesundají
+Sundat i to
+Není komu velet: ve skupině nikdo není na zemi
+Předělat
+%s: rozebereme a uděláme znovu, %s
+%s: rozebíráme, %s
+Udělat jako první
+%s: zrušit, %s
+Udělat
+Do fronty
+Udělat teď
+Vrátit
+Přeskočit
+. Počká: %s
+Kolik přepážek
+Na kterém patře je kapitánská kajuta
+Kolik místností v řadě
+Zábradlí na přídi a zádi
+Netřeba
+Délka
+Jaké plachty
+Příčné na ráhnech
+Podélná zadní
+Kosatky, stěhové
+Jaký
+Kamenný
+Dřevěný
+Železný
+Kolik
+Prkna podél boku
+Věnec nad zádí
+Prosté, z prkna a kosti
+Měděné, se sklem
+Z kamene
+Z hlíny
+Jak často
+zřídka
+obvykle
+často
+Místa od zádi k přídi. Tmavá už stojí, označená postaví a ostatní počkají
+Všechna místa
+Z kterého boku
+Z obou
+Z levého
+Z pravého
+Obejít
+Kolem přídě
+Kolem zádi
+Kolik pater
+Až nahoru
+Po který pás, celkem jich je %d
+celý bok
+Ozdobná prkna přes spáry
+horní pás
+ob dva pásy
+Kde
+Celý bok
+Jen podpalubí
+Jen nad palubou
+Světlé prkno
+Z jiného dřeva: %d míst. Při výměně sundají stará a dají nová, je potřeba prken: %d. Stará se vrátí do zásob.
+Vyměnit
+%s: vyměňujeme, %s
+Hlavní paluba nad kýlem
+Nad ní hrazení %s m, pod ní ke kýlu %s m
+. Pod palubními trámy na výšku: %s m
+Palubě chybí %s m výšky a žebra už stojí
+Bok zvednut na %s m, aby se pod každou palubou chodilo vzpřímeně
+Palub pod ní
+Pod nimi je podlaha podpalubí ve výšce %s m a pod ní zátěž: to jsou samostatné etapy
+kvartdek
+záď
+horní záď
+příďová nástavba
+horní příďová nástavba
+třetí patro nástavby
+Patra zdola nahoru
++1 patro
+−1 patro
+Nad bokem, v pásech
+Kryté: nahoře vlastní paluba, uvnitř %s m
+. Na dveře jsou třeba dva metry: zvedni ještě o pás
+Jen vysoký bok. Aby se pod něj vešla kajuta, je potřeba pásů: %d
+Délka podél lodi
+Příď před nástavbou
+Nástavba až k přednímu vazu
+Plošina k čelenu
+Střílen na bok
+Nahoře na nástavbě: kormidlo
+Nahoře
+Dole, před kajutou
+Nesahat
+Zábradlí po krajích
+Samostatná etapa
+Záďových luceren
+Schody nahoru, po stranách dveří
+Dvoje
+Jedny
+Bez schodů
+Bez vchodu
+Jeden
+Dvojité dveře
+Dva, po bocích
+Tři
+Vchodů z paluby
+Vchodů z paluby, zatím ponecháno, jak je
+Kde je vchod
+Vlevo
+Uprostřed
+Vpravo
+Stěna je úzká: místo jen pro jedny dveře uprostřed
+Oken na zádi tohoto patra
+Oken na každý bok
+Paluby už byly, když se skupina lodi ujala: otvory v nich zůstaly, jak jsou.
+Vyříznout podle objednávky
+Hlavní
+Pod hlavní
+Spodní
+Počítáme...
+Nejdřív žebra a stěžně v objednávce: poklopy se dávají mezi stěžně
+Mezera, od přídě k zádi
+Nákladový poklop, %s m na %s, skrz všechny paluby
+Tady je otvor od nákladového poklopu horní paluby.
+Průlezů před ním
+Průlezů za ním
+nevejdou se, je těsno
+jeden, v ose
+dva vedle sebe
+Průlezů
+U kterého stěžně
+U předního
+U zadního
+Po čem se sestupuje
+Přistavený žebřík
+Schody se zábradlím
+nejde to, %s
+%s, nejvýš %d
+Hlavní paluba
+Paluba pod ní
+Střílny nástavby se objednávají na stránce nástavby
+Střílen na obou bocích: %d. Prken na ně %d, ke každé jedno dělo: %d, stavět se nemusí
+Paluba pod hlavní
+Patro zádi
+Patro horní zádi
+Není na co zavěsit: nejdřív paluba u zádi
+Patro
+Otevřený balkon
+Uzavřená galerie
+Jak je
+Co tu je
+Podél obou boků nástavby, s dveřmi v každém.
+Přesah na boky
+jen záď
+o jedno pole
+o dvě
+o čtyři
+Zvenku galerie
+Balkon přes celou záď
+Východů na balkon
+Kde jsou východy
+Věž %d
+, strhnout
+Věže
+Zatím žádná. Přidej věž a vyber jí místo.
+U zádi
+U nástavby
+Levý
+Pravý
+Od kterého patra
+Průměr
+Pater
+Vchod zevnitř
+Balkon kolem, východů na něj
+bez balkonu
+Nechat
+Strhnout
+Odebrat z objednávky
+Stěžně od přídě k zádi
+Stěžeň %d
+Odstranit tento
+Místo
+%s m k přídi
+%s m k zádi
+střed
+Výška od kýlu
+Nad palubou %s m, ráhen na něm: %d
+Zbarvení
+Nebo po částech: vyber část a pak barvu
+dřevo
+Objednat...
+Prodat: tady to berou
+Pult je prázdný: zboží ještě nesou
+V zásobách skupiny není, co tu berou: %s
+V batohu není, co tu berou: %s
+maso, ryby, obilí, zelenina, sůl, dřevo
+klacky, kámen, klády, prkna, ruda, ingoty, kůže
+látka, vlna, lampy, nádobí, bedny, semena
+, bereš %d
+, dáváš %d
+, vezmou %d
+Platí pokladna skupiny: %d mincí, vesnice má %d. Koupené je společné: doručí se do tábora nebo na loď
+Klepni na zboží. Mincí máš: %d, v pokladně: %d
+Bereš za %d, dáváš za %d: 
+dostaneš %d mincí
+Vzít hned
+Vyměnit
+Na objednávku: %s
+Zaplatit %d a vzít si sám
+Doručit, %s: %d i s cestou
+Zaplaceno %d z %d. Když předčasně odpluješ, zrušíš tábor nebo skončíš pod stráží, objednávka propadne i se zálohou.
+Tohle na pultu neleží. Záloha je polovina, zbytek, až to bude hotové. Když předčasně odpluješ, zrušíš tábor nebo skončíš pod stráží, objednávka propadne i se zálohou. Ve velkých městech to samé stojí hotové a levněji.
+kovou to tady
+přivezou z osady %s
+%s: %d, záloha %d, dní %d, %s
+Mincí máš: %d
+K pultu
+Doručení: kam a do čeho uložit
+Není kam vézt: poblízku není tvoje loď ani tábor skupiny.
+Kam
+Do čeho uložit: bedna ti zůstane
+%s: doručení %d mincí
+S doručením: zaplatit %d, máš %d
+S doručením: dostaneš %d, máš %d
+Doručit
+Zabalíme a přivezeme. Zaplaceno: %d
+Vlastní lidi nemáš.
+. Loď: %s
+šel pro dřevo
+čeká na tebe
+Nálada: %s
+Vzpoura: lidem velí %s. Vylez na palubu a domluv se, nebo loď dobuď zpět
+Žádají: %s. Zbývá: %s
+čas vypršel
+%s: podezřelý
+Pořádek
+Pomocník beze mě
+Sesadit, ať zvolí jiného
+Nový kapitán: %s
+Není z koho vybírat
+Zavřít kapitána
+Není koho dát na jeho místo
+Jmenovat kapitánem
+Pomocník dohlíží na lidi, když nejsi poblízku: provinilce sváže a přivede k tobě na soud. Velíš ty
+Provinilce soudí kapitán
+Provinilce bere pod stráž předák
+Sám
+Nejdřív se zeptá mě
+Loď, podpalubí a vše na palubě zůstane jim. Stiskni znovu, jestli jsi rozhodnutý
+Tábor a společné zásoby zůstanou jim. Stiskni znovu, jestli jsi rozhodnutý
+špatný kapitán sesazen
+kapitán sesazen pro nic za nic
+Kapitánem je teď %s
+, a %s je obyčejný námořník
+Opravdu? Nejde to vrátit
+A zůstat řadovým členem
+A odejít sám
+Předat posádku natrvalo: velet bude %s
+Předat skupinu natrvalo: velet bude %s
+Loď, podpalubí a vše na palubě zůstane jim
+Tábor a společné zásoby zůstanou jim
+Vrátit loď vesnici %s
+Oprava. %s. Opravují sami, až se to utiší
+Oprava. %s
+Zadělat díry
+Zastavit palbu
+Střelivo na palubě: %s
+Střelivo k dělům a voda...
+Postavit nebo sundat děla...
+Konec lodi
+Poslat ke dnu...
+Rozebrat loď...
+Poslat loď ke dnu
+Zachránit majetek?
+Ano, co se vejde
+Ne, prorazit hned
+Opravdu? Loď už nevrátíš
+Poslat ke dnu
+Rozebrat loď
+Zastavit rozebírání
+Na skluzu
+Na vodě
+Opravdu? Loď přestane existovat
+Posádka opouští loď
+Člunům
+K nejbližšímu břehu
+Tam, kam se dívám
+Držet se spolu, čekat
+Vystrojení. %s
+Zrušit
+Vystrojit loď
+Vyložit až na trup
+Vyložit - na břeh půjde vše kromě trupu, stěžňů a dveří. Vystrojit - vrátí se na místa a doplní ze zásob tábora
+Poklopy v palubách: otevřeno %d z %d
+Odklopit víka
+Zavřít víka
+Dělové střílny: otevřeno %d z %d
+Otevřít střílny
+Střední paluba
+%d. paluba zdola
+%s: otevřít
+%s: zavřít
+Poklopy v palubách už jsou zavřené
+Poklopy v palubách už jsou otevřené
+Zavřít poklopy v palubách: %d
+Otevřít poklopy v palubách: %d
+Střílny už jsou otevřené, děla vysunutá
+Střílny už jsou zavřené
+Otevřít střílny! Děla k boku: %d
+Zavřít střílny! Děla dovnitř: %d
+Zastavit palbu! Bouře: zasouváme děla, zavíráme střílny
+Zastavit palbu! Střílny necháváme otevřené
+Zastavit palbu!
+Posádka stluče bedny a sudy, přiváže je k palubě a naplní: koule a prach z podpalubí, vodu z břehu vědry. Z bližší bedny se nabíjí rychleji. Teď: %s.
+Koule: %s, beden
+Prach, soudků
+Dál od ohně
+Kde mít prach
+Voda na horní palubě, otevřených sudů
+Déšť otevřený sud dolévá, bouře z něj vylévá. Mořskou nelij: nedala by se pít
+Dělo se uváže do závěsu, zvedne ráhnem s kladkou nebo jeřábem, spustí nákladovým poklopem a lany se táhne na palubu. Děl na lodi: %d, volných střílen: %d, děl po ruce: %d.
+Všechny paluby
+Horní
+Střední
+Střední %d
+Paluba: kolik děl na ní stojí
+Oba
+Pracuje se: %d z %d
+Zrušit: dodělat tohle a dost
+Tohle doděláme a končíme
+Postavit děla
+Sundat děla
+Obchod. Mincí v pokladně posádky: %d
+Obchodovat: %s
+Náklad: %s, jak to jde
+Eskadra otevírá střílny. Salva: %d, dalších %d vypálí, jakmile je vysunou
+Střílen v provozu: %d
+Dělové střílny
+Pokladna skupiny: %d mincí
+Obrátit obchodníky zpět
+Vraťte se! Co jste neprodali, neste zpátky
+Obchodovat s vesnicí...
+Odvolat
+Voláme je zpátky
+Zatím neznáš žádnou cizí vesnici
+Vesnice
+Tvoje vesnice s ní válčí: doma se tě na to nikdo nezeptá
+Válka s ní není: lidé půjdou neradi a odpovídat budeš ty
+Ničit lodě
+Nájezd
+Poblízku není známá vesnice, kam se dá dojít
+S kým obchodovat
+%s, %d m
+Nechat si jídlo na dní: %d
+Prodat: klepnutí mění počet
+Koupit z výtěžku a z pokladny
+Prodají asi za %d, koupí za %d. V pokladně %d, vesnice má %d. Nesou %d kg, jeden unese do %d
+Poslat obchodovat
+nic
+, %d minc.
+Lov
+Výprava
+Cizí vesnice...
+Vyrábět
+Vyrobit cokoli...
+Dům...
+Zařídit dům...
+Chýše tady
+Loď...
+Postavit lešení...
+Rozebrat lešení
+Loď na skluzu. %s
+Zadělat díry
+Svázat vor
+Vor s dělem
+Pomoct s převozem
+Otevřít...
+Klást oka
+Sebrat oka
+Oka seberou a uloží do zásob
+Skluz, kýl a vše ostatní pro loď dané velikosti najdeš na stránce „Loď“: tam je i zásoba dřeva a hotové polotovary.
+%s %d, je %d
+%s. Potřeba: %s. Co chybí, seženou sami, po rozebrání se vše vrátí do zásob.
+Postavit lešení
+Jsi na cizí lodi. Lidé čekají na břehu
+Salva: %d. Dalších %d vypálí, jakmile je vysunou
+Otevřít střílny, děla k boku! Nabitých: %d, vypálí, jakmile je vysunou
+. A dalších dluhů: %d
+. Máme hlad, sousede. Musí se něco udělat.
+! Co poroučíš?
+, sousede!
+, sousede! Jak se spalo na novém místě?
+! Přijď večer k ohni, posedíme.
+%s. Slyšeli jsme, jak se proti tobě vzbouřili tvoji vlastní. Nečekej, že s tebou někdo půjde.
+Postěžovat si: oloupili mě
+Vrátit sebrané
+Obchodovat z lodi „%s“
+Tvoje dobré jméno tu utrpí. Přesto je voláš?
+Věci města
+Vzít příděl
+Společné zásoby a moje věci
+Jdeme na výpravu: %s
+Nabídnout se za předáka
+Požádat o usazení
+Kdo je u vás předák?
+Naším předákem je %s
+. Hledej, směr %s, asi %d metrů
+. Večer sedí u ohně
+Žij jako člověk a mysli hlavou.
+Všechno je dostupné hned. Chybějí ruce - najmi lidi, nebo to udělej sám.
+Pomohl jsi vesnici - budou si to pamatovat. Okradl jsi ji - taky, a řeknou to sousedům.
+Dobré jméno se získává týdny a ztrácí za večer.
+Pověst jde za tebou: pěšky od vesnice k vesnici a s loděmi rychleji.
+Zaplatil jsi - už tě nehledají. Ale dobré jméno si vrať činy.
+Hladová posádka se bouří. Sytá odpouští.
+Pustil jsi zloděje - ostatní usoudí, že smí každý.
+Velitel si bere poslední. Jinak bude velitelem jiný.
+Těžké netahej na zádech: sud se kutálí, balík vleče, dělo zvedá jeřábem.
+Zavírej střílny před bouří, ne během ní.
+Než odrazíš, podívej se, kolik vody je v sudech.
+Dům bez opor spadne. Ten nad tvou hlavou taky.
+Strop v dole drží vzpěry, ne naděje.
+Oheň v dešti spotřebuje víc dřeva.
+Vyspi se. Unavený seká déle a častěji se zraní.
+Zabloudil jsi - jdi podél řeky: u vody žijí lidé.
+Vesnice, které pomáháš, jednou postaví vězení. Přemýšlej, kdo v něm bude sedět první.
+Moře neodpouští díry pod vodou. Měj po ruce pytle s pískem.
+Chceš velet - nejdřív pracuj spolu s ostatními.
+Cizí dům není průchoďák. Zvlášť v noci.
+Raněné zvíře nechává na zemi kapky. Jdi po nich.
+Popros o místo na projíždějící lodi: svět je větší, než se zdá ze břehu.
+Porazil jsi strom - zasaď nový. Jednou si za to poděkuješ.
+Vzít si cizí loďku bez dovolení - tomu se říká jinak.
+Soudí se podle činů, ne podle slov. Tebe i tvého kapitána.
+Spravedlivý předák má větší cenu než plná stodola.
+Nevíš, jak na to - představ si, jak bys to udělal doma. Nejspíš to vyjde.
+V krámku se dá měnit: dal jsi syrové maso, vzal pečené. Vzal jsi věc do ruky, tak zaplať, nebo ji vrať na pult: když s ní odejdeš, budou tě mít za zloděje.
+Dělo na vesnici kovou na objednávku: záloha polovina, lhůta dva až tři dny. Odpluješ dřív a propadne dělo i záloha. Ve městě to samé stojí hotové a levněji.
+Vesnice spolu válčí a pomoc jedné je urážkou pro druhou. Řeči se nedonesou hned: nejdřív koukají úkosem a neobchodují, pak tě posílají pryč, bijí, a někdy čekají i se zbraní. Dej, co chtějí, vykup se, ukecej je, uteč nebo se perte - rozhodni se.
+Se skupinou za zády si na tebe netroufnou. Když tě oloupí, postěžuj si přátelům: svolají lidi nebo se rozdělí. Až válka skončí, část sebraného můžeš dostat zpět. Pomáhat oběma stranám se taky nevyplácí: tady i tam ti budou věřit míň.
+Za vraždu a žhářství se jde do vězení. Jdeš tam sám, ke značce, strážný vedle: zastavíš se nebo uhneš, okřikne tě, pak uhodí. Odseď si trest, odpracuj ho ve dne, uvolni kládu rukama nebo kopej pod zdí. Strážný slyší bouchání poblízku a nakoukne dovnitř.
+Koule přímo u děla: nabíjí se rychleji. Přivaž lanem.
+Drž dál od ohně. Přivaž lanem.
+Sladká voda na palubě. Lij vědrem, pij, has požár.
+Dej ho ke křoví, dál od lidí a ohně, a nalož návnadu. Chytí zajíce, lišku, slepici, opici.
+Na srnu a jelena. Kanec a vlk smyčku přetrhnou.
+soudí, vesnice %s
+Vést
+Lodě
+Obchod
+Pomoc
+Válka
+Zákon
+Jsi daleko, zastupuje tě %s. Dřívější rozkazy plní, nové uslyší, až se vrátíš
+Co se ve vesnici stalo za poslední dny
+Řekni, co stavět dál. Vpravo je, kolik materiálu máte a kolik je potřeba, chybějící seženou
+Klepni na volnou loď a pošli ji na cestu. Nové stavějí jen takové, jaké tu už viděli
+Vyber sousedy a pak klepej na zboží: kolik vezeme a co vzít výměnou
+Sousedé si dobro pamatují: pošli jim jídlo, materiál nebo lidi na pomoc
+Válka stojí lidi a důvěru. Když prohraješ, budeme platit daň
+Vyslechni všechny a rozhodni podle viny. Odsoudíš nevinného nebo pustíš zloděje a lidé si to budou pamatovat
+Na co se zaměřit a kolik jídla držet. Klepni na věc, chceš-li ji vzít nebo dát
+Společné zásoby: denně si můžeš vzít trochu. Své se dává taky sem a počítá se to
+Dospělých %d, dětí %d
+Mužů %d, žen %d
+Míst pro rodiny: %d
+Jídla na %s %s
+dní
+Lidé: %s
+Shromáždění se sejde %s
+zítra
+za dva dny
+Zástupce: %s
+Složit úřad
+Opravdu? Klepni ještě jednou
+Zvolí jiného a ty zůstaneš obyvatelem. Dobré jméno neutrpí
+Tvůj díl práce: %d z %d
+Podívají se na to za %s %s. Jídlo, materiál a pomoc vesnici se počítají
+Dům: metrů odsud %d
+Dům ti ještě stavějí, přespávej u ohně
+Odejít z vesnice
+Dům dají jiným, ale dobré jméno ti zůstane
+Zatím je klid
+před %d dny
+Teď a dál
+Teď se nic nestaví
+Dřív
+Domy
+Hospodářství
+%s: hotovo z %d%%
+%s: rozkaz přijat
+Na co se zaměřit
+Držet jídlo na %d %s
+Společné zásoby: vzít
+Vzal sis: %s
+Své: dát
+Dal jsi: %s
+Prázdno
+Naše lodě
+Loďka, %s m
+Loď, %d m
+na cestu
+Bez rozkazu na plavby nejezdí
+Jezdí na plavby i sami
+Sousedy zatím neznáme
+Pojede loď, uveze %d kg
+Ponesou to na zádech, nejvýš %d kg
+. Vybráno %d kg
+Nic
+Odeslat: utržíme %d, utratíme %d
+V naší pokladně %s, u nich %s
+Vezeme na prodej
+dají %d
+Koupit u nich
+chtějí %d
+Rozkaz přijat: chystají se do vesnice %s
+mají tam hlad, čekají na jídlo
+stavějí, materiál a ruce se hodí
+nouzi nemají, ale dárek je potěší
+Poslat vybrané
+Poslat tři na pomoc, bez nákladu
+Co poslat
+%s: obyvatel %d. Kdyby došlo k boji, %s
+Vyhlásit válku
+Opravdu vyhlásit? Klepni ještě jednou
+Obchod s nimi ustane, jejich přátelé se odvrátí, naši budou reptat
+Válka je vyhlášena
+Vést lidi na výpravu
+Půjde až %d lidí. Když vyhrajeme, budou platit daň
+Lidé berou zbraně a vyrážejí
+Dary: %s
+Nabídnout mír
+S dary budou svolnější
+Usmířili se
+Teď není koho soudit. Až přijdou se sporem, zavolají tě
+Zeptat se: %s
+Vyptat se sousedů
+Sousedé
+Tvé rozhodnutí: %s
+Propustit v míru
+Šest mincí do pokladny
+Kácet dřevo a stavět pro všechny
+Půldruhého dne pod zámkem
+Odejde a nevrátí se
+Sedí ve vězení
+vyjde za %s %s. Klepnutím propustíš
+Poslat na cestu
+Poslat do nejbližších přístavů
+Rozkaz přijat: nakládají a vyplují. Můžeš jet s nimi, nastup na palubu před odplutím
+Přístavy po pořadě
+Přístavy zatím neznáme
+Co vézt, %d kg
+%s: pozor, strom!
+sražen kládou
+ skupiny
+ posádky
+cizí
+, nastražené
+Návnada: 
+Dát návnadu
+. Poblízku jsou lidé nebo oheň: zvíře nepřijde
+. Holé místo: je potřeba návnada
+. Ve smyčce 
+, už zkažené
+, zmítá se
+Dorazit
+, spustilo naprázdno
+, prázdné
+Nastražit
+, smyčka přetržená
+Opravit
+Víc než %d ok neobejdeš: sundej staré
+Tady je mokro
+Moc prudké
+Oko se klade pod širým nebem, na zem
+Vedle už je oko
+Oko chytilo: %s!
+zakopnutí
+Zakopl jsi o oko
+Dobré místo: zvěř tudy chodí
+Poblízku jsou lidé nebo oheň: zvíře nepřijde

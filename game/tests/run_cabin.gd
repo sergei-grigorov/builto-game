@@ -128,8 +128,8 @@ func _whole(t: Node, i: int, parts: Array) -> void:
 	var miss := PackedStringArray()
 	var ids := PackedInt32Array()
 	for q: Array in parts:
-		if str(q[0]).begins_with("@"):
-			continue
+		if str(q[0]).begins_with("@") or (q[3] as Dictionary).has("fire"):
+			continue  # очаг из чертежа - огонь, а не деталь
 		var p := (h.t as Transform3D) * (q[1] as Transform3D).origin
 		var got := -1
 		for id in G.build.structure.near(p, 0.3):
@@ -172,8 +172,8 @@ func _enter(t: Node, i: int) -> void:
 				var up := to.y - P.global_position.y
 				P.energy = 100.0
 				P.pitch = 0.0
-				if P.climbing and absf(up) < 0.15:
-					P.want_jump = true  # на свой этаж с лестницы сходят прыжком: шаг вперёд ведёт выше
+				# Кнопку отпускают сразу: с зажатым прыжком в дверь не войти, голова бьётся о притолоку.
+				P.want_jump = P.climbing and up < 0.15  # на свой этаж с лестницы сходят прыжком: шаг вперёд ведёт выше
 				if h.o.kind == "stone" and (absf(up) > 1.0 or P.climbing and up > 0.1):
 					P.yaw = x.basis.get_euler().y + PI  # лицом к приставной лестнице у задней стены
 					P.stick = Vector2(0, -1)
@@ -182,8 +182,17 @@ func _enter(t: Node, i: int) -> void:
 					P.stick = Vector2(0, -0.7)
 				return v.length() < 0.32 and absf(up) < 0.8, 12.0)
 			P.stick = Vector2.ZERO
+			P.want_jump = false
 			if not ok:
 				var by := PackedStringArray()
+				# На чём стоит, за что держится и открыта ли дверь.
+				var o := P.global_position
+				var h_ := G.ray(o + Vector3(0, 0.3, 0), o - Vector3(0, 1.6, 0), P.collision_mask, [P.get_rid()])
+				var way_ := (to - o) * Vector3(1, 0, 1)
+				var f_ := G.ray(o + Vector3(0, 0.9, 0), o + Vector3(0, 0.9, 0) + way_, P.collision_mask, [P.get_rid()])
+				print("      застрял: лезет %s за %s, на полу %s, под ногами %s на %.2f ниже, впереди %s, дверь открыта %s, люди рядом %s, вещи рядом %s" % [P.climbing, P._held.get("p", P._held), P.is_on_floor(), h_.get("collider", "пусто"), o.y - (h_.position as Vector3).y if not h_.is_empty() else -1.0, f_.get("collider", "свободно"), door.data.get("open", false) if door else "нет двери",
+					G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).global_position.distance_to(o) < 1.6).map(func(q: Person) -> String: return "%s %s" % [q.pname, (x.affine_inverse() * q.global_position).snappedf(0.1)]),
+					G.loose.get_children().filter(func(q: Node) -> bool: return q is LooseItem and (q as LooseItem).global_position.distance_to(o) < 1.6).map(func(q: LooseItem) -> String: return str(q.st.id))])
 				for id in G.build.structure.near(P.global_position + Vector3(0, 0.6, 0), 1.0):
 					var q: Build.Piece = G.build.parts.get(id)
 					if q:
@@ -381,7 +390,15 @@ func _nights(t: Node, only := "") -> void:
 		{"kind": "barrack", "wall": "plank", "roof": "shingle", "size": 1},
 		{"kind": "stone", "wall": "ashlar", "roof": "tiles", "size": 2, "floors": 3},
 		{"kind": "flat", "wall": "brick", "roof": "tiles", "size": 2, "floors": 3},
-		{"kind": "flat", "wall": "frame", "roof": "shingle", "size": 0, "floors": 2}]:
+		{"kind": "flat", "wall": "frame", "roof": "shingle", "size": 0, "floors": 2},
+		{"kind": "hut", "wall": "log", "roof": "thatch", "size": 1, "set": 3},
+		{"kind": "hut", "wall": "log", "roof": "thatch", "size": 2, "set": 4},
+		{"kind": "hut", "wall": "block", "roof": "tiles", "size": 2, "set": 5},
+		{"kind": "stone", "wall": "ashlar", "roof": "tiles", "size": 2, "floors": 3, "set": 6, "men": 5},
+		{"kind": "stone", "wall": "plaster", "roof": "tiles", "size": 1, "floors": 2, "set": 9, "men": 3},
+		{"kind": "hut", "wall": "adobe", "roof": "flat", "size": 1, "set": 10, "men": 3},
+		{"kind": "barrack", "wall": "log", "roof": "shingle", "size": 1, "set": 12},
+		{"kind": "flat", "wall": "brick", "roof": "tiles", "size": 2, "floors": 2, "set": 7, "men": 3}]:
 		no += 1
 		if only.length() > 1 and not only.contains(str(no)):
 			continue
@@ -412,10 +429,13 @@ func _nights(t: Node, only := "") -> void:
 		t.ok(s.cabins.houses[0].built, "поставлен")
 		await _enter(t, 0)
 		var set_ := int(o.get("set", 2))
+		var office := false  # рабочий дом без кроватей: там никто и не должен спать
 		if set_ >= 0:
 			var plan := s.cabins.fit.guess(0, set_)
 			s.cabins.fit.order(0, set_)
-			for k in 20:
+			for k in 150:
+				if k > 5 and not s.cabins.fit.busy():
+					break  # расстановку чертит рабочий поток: на занятой машине не сразу
 				await t.sec(0.1)
 				s.cabins.fit.tick(1.0)
 				for j: Dictionary in s.cabins.fit.jobs.duplicate():
@@ -424,9 +444,11 @@ func _nights(t: Node, only := "") -> void:
 				if s.cabins.spots(s.cabins.houses[0], r).is_empty():
 					_grid(s.cabins.fit.survey(s.cabins.houses[0], r))
 			var got := s.cabins.spots(s.cabins.houses[0])
-			t.ok(not s.cabins.fit.busy() and got.size() >= s.mates.size() + 1, "людей с игроком %d, мест %d (кроватей на полу %d), обещали %s" % [s.mates.size() + 1, got.size(), got.filter(func(p: Build.Piece) -> bool: return p.item == "bed" and p.xf.origin.y - (s.cabins.houses[0].t as Transform3D).origin.y < 0.8).size(), plan])
+			office = not ["bed", "bunk", "boxbed", "canopy", "cot", "bedroll"].any(func(k: String) -> bool: return plan.has(k))
+			t.ok(not s.cabins.fit.busy() and (office or got.size() >= s.mates.size() + 1), "людей с игроком %d, мест %d (кроватей на полу %d), обещали %s" % [s.mates.size() + 1, got.size(), got.filter(func(p: Build.Piece) -> bool: return p.item == "bed" and p.xf.origin.y - (s.cabins.houses[0].t as Transform3D).origin.y < 0.8).size(), plan])
 			s.cabins._beds_t = 0
-		await _night(t, 0)
+		if not office:
+			await _night(t, 0)
 
 
 ## Клетки комнаты: # занято, + сюда доходят, o проход у двери.
@@ -473,7 +495,9 @@ func _own(t: Node) -> void:
 		G.flora.remove(it, 99)
 	for q: Array in CabinPlan.make(o, func(a: float, b: float) -> float: return Cabin.ground(x, a, b), 1).parts:
 		if not str(q[0]).begins_with("@"):
-			G.build.add(q[0], x * (q[1] as Transform3D), q[2], {"nail": true}.merged(q[3] if q[0] in ["door", "window"] else {}), true)
+			if (q[3] as Dictionary).has("fire"):
+				continue
+			G.build.add(q[0], x * (q[1] as Transform3D), q[2], {"nail": true}.merged(q[3] if q[0] in ["door", "window"] or (q[3] as Dictionary).has("room") else {}), true)
 	await t.put(x * Vector3(0, 1.0, -12.0))
 	await t.sec(2.0)
 	var had := s.cabins.houses.size()

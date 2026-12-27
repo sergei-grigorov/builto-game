@@ -50,7 +50,6 @@ func yard(s: Squad, l: float) -> Yard.Ship:
 	s.store = {"log": 900, "plank": 900, "stick": 900, "rope": 90}
 	if s.lay_slip(l) != "":
 		return null
-	s.site.slip.dir = (s.site.slip.dir as Vector3).rotated(Vector3.UP, -0.59)
 	for i in 60:
 		if not s.site.has("slip") or int(s.site.slip.done) >= int(s.site.slip.n):
 			break
@@ -318,6 +317,11 @@ func _crew(t: Node, s: Squad, sh: Yard.Ship) -> void:
 				up = maxf(up, q.global_position.y - G.world.top(q.global_position.x, q.global_position.z))
 			elif q.global_position.y - G.world.top(q.global_position.x, q.global_position.z) > 0.9 and not q._steps.is_empty() and not q._steps[0].has("ride"):
 				air += 1
+				if air in [1, 5, 20]:
+					var o := q.global_position
+					var h := G.ray(o + Vector3(0, 0.5, 0), o - Vector3(0, 1.5, 0), G.SOLID | G.LAYER_LOOSE, [q.get_rid()])
+					var on: Build.Piece = G.build.piece_of(h.collider, h.shape) if not h.is_empty() and G.build.has_method("piece_of") else null
+					print("      над землёй %.1f: %s, %s, дело %s, под ногами %s %s, путь %d, до склада %.1f" % [o.y - G.world.top(o.x, o.z), m.name, q.state, q._steps[0].do, h.get("collider", "пусто"), on.item if on else "", q._way.size(), o.distance_to(s.depot)])
 		if i % 12 == 5 and shots < 3 and up > 1.0:
 			shots += 1
 			Engine.time_scale = 1.0
@@ -361,7 +365,7 @@ func _crew(t: Node, s: Squad, sh: Yard.Ship) -> void:
 				var gy := G.world.top(face.x, face.z)
 				if not Scaffold.stand(sh, face).is_empty():
 					nailed += 1
-					if not (q.brain as Mate).high.is_empty() and q.global_position.y - gy > 1.4 and G.flat(q.global_position - face).length() < 2.2:
+					if not (q.brain as Mate).high.is_empty() and q.global_position.y - gy > 1.4 and G.flat(q.global_position - face).length() < maxf(2.2, G.flat((Scaffold.stand(sh, face).at as Vector3) - face).length() + 0.5):
 						from_deck += 1
 						if shots < 4:
 							shots += 1

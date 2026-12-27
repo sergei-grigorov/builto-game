@@ -20,7 +20,7 @@ static func of(v: Dictionary, home: Vector3) -> Dictionary:
 	var stone := k in ["stone2", "stone3"]
 	var step := STONE if stone else Blueprint.storey(G.folk._mat(v, k), G.folk._tall(v, k))
 	var floor_ := roundi((home.y - 0.4 - G.vec(v.plots[i]).y) / step)
-	var door := _door(home - Vector3(0, step * floor_ if stone else 0.0, 0))
+	var door := _door(home - Vector3(0, step * floor_ if stone else 0.0, 0), k == "barrack")
 	if door == null:
 		return {}
 	var z := door.xf.basis.z.normalized()
@@ -34,6 +34,14 @@ static func of(v: Dictionary, home: Vector3) -> Dictionary:
 			var x := (6.6 if i % 2 else 7.4) * 0.5 - 0.82
 			way = [Vector3(x - 0.75, step * floor_, 5.1), Vector3(x, step * floor_, 5.1), Vector3(x, 0, 5.1), Vector3(1.2, 0, 3.6)]
 		way.append_array([Vector3(0, 0, 0.9), Vector3(0, -0.1, -1.3)] as Array[Vector3])
+	elif (v.get("yards", {}) as Dictionary).has(str(i)):
+		var id := Houses.id_of(v.yards[str(i)])
+		var fore := Houses.fore(id)
+		if Houses.BOOK[id].has("lift"):
+			var up := float(Houses.BOOK[id].lift)
+			way = [Vector3(0, 0, 0.9), Vector3(0, 0, 0.1 - fore), Vector3(0, -up - 0.1, -fore - 2.0), Vector3(0, -up - 0.3, -fore - 2.7)]
+		else:
+			way = [Vector3(0, 0, 0.9), Vector3(0, 0, -maxf(0.4, fore - 0.2)), Vector3(0, -0.1, -fore - 1.4)]
 	elif str(v.style) == "stilt" and k == "house":
 		way = [Vector3(0, 0, 0.9), Vector3(0, 0, -0.25), Vector3(0, -1.76, -2.1), Vector3(0, -1.9, -2.8)]
 	elif k in ["tall", "tower3", "manor"] or raised:
@@ -59,6 +67,11 @@ static func of(v: Dictionary, home: Vector3) -> Dictionary:
 		out.append(f * p)
 	var last := out[-1]
 	out[-1].y = clampf(G.world.surface(last.x, last.z, last.y + 1.5), last.y - 1.2, last.y + 0.5) + 0.05
+	var yard: Dictionary = v.get("yards", {})
+	if yard.has(str(i)):
+		var s := Houses.size(Houses.id_of(yard[str(i)]))
+		var mid := f.affine_inverse() * (home * Vector3(1, 0, 1) + Vector3(0, f.origin.y, 0))
+		return {"f": f, "door": door.id, "way": out, "deep": s.y - 0.4, "half": s.x * 0.5 - 0.3, "y": 0.0, "mid": mid.x}
 	return {"f": f, "door": door.id, "way": out, "deep": float(DEEP.get(k, 4.2)), "half": float(HALF.get(k, 2.1)), "y": step * floor_ if stone else 0.0}
 
 
@@ -88,13 +101,19 @@ static func _plot(v: Dictionary, home: Vector3) -> int:
 	return -1
 
 
-static func _door(at: Vector3) -> Build.Piece:
+## two - у барака две двери рядом, на высоте одной: берут ту, что ближе к этой половине.
+static func _door(at: Vector3, two := false) -> Build.Piece:
 	var best: Build.Piece = null
 	var least := 1.5
 	for id in G.build.structure.near(at + Vector3(0, 0.9, 0), 4.2):
 		var q: Build.Piece = G.build.parts.get(id)
-		if q and q.item == "door" and absf(q.xf.origin.y - at.y - 0.9) < least:
-			least = absf(q.xf.origin.y - at.y - 0.9)
+		if q == null or q.item != "door":
+			continue
+		var off := absf(q.xf.origin.y - at.y - 0.9)
+		if off < 1.5 and two:
+			off += G.flat(q.xf.origin - at).length() * 0.1
+		if off < least:
+			least = off
 			best = q
 	return best
 
@@ -102,7 +121,7 @@ static func _door(at: Vector3) -> Build.Piece:
 ## В своей ли комнате точка.
 static func inside(d: Dictionary, p: Vector3) -> bool:
 	var q := (d.f as Transform3D).affine_inverse() * p
-	return q.z > 0.1 and q.z < float(d.deep) and absf(q.x) < float(d.half) and q.y > float(d.y) - 0.8 and q.y < float(d.y) + 1.9
+	return q.z > 0.1 and q.z < float(d.deep) and absf(q.x - float(d.get("mid", 0.0))) < float(d.half) and q.y > float(d.y) - 0.8 and q.y < float(d.y) + 1.9
 
 
 ## Дорога наружу с того места, где стоит p: из комнаты - вся, с галереи или лестницы - остаток.
@@ -129,8 +148,9 @@ static func back(d: Dictionary) -> PackedVector3Array:
 
 ## Открыть или закрыть за собой. Возвращает, пришлось ли трогать дверь.
 static func swing(id: int, open: bool) -> bool:
+	if G.build == null:
+		return false  # мир уже разбирают
 	var q: Build.Piece = G.build.parts.get(id)
 	if q == null or not q.node is Fitted or bool(q.data.get("open", false)) == open:
 		return false
-	(q.node as Fitted).toggle()
-	return true
+	return (q.node as Fitted).toggle()

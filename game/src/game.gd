@@ -16,6 +16,8 @@ var auto := false  # автопрогон
 var _load: ColorRect
 var _mask := 0  # что обычно видят глаза
 var _shown := 0  # сколько кадров мир уже рисуется под дощечкой
+const ART := 0.12  # столько шкалы отдано чтению моделей до мира
+var board: CanvasLayer = null
 var _bar: Fence
 var _figures: Label
 var _figures_t := 0.0
@@ -24,14 +26,31 @@ var _upd := 0.0
 var _data: Dictionary = {}
 
 
+## Под дощечкой - кадр на вдох между тяжёлыми шагами, чтобы шкала шла. Без неё (прогоны) всё в один приём.
+func _breathe() -> void:
+	if board:
+		_pull = minf(_pull + 0.008, 0.3)
+		(board.get_child(0).get_meta("bar") as Fence).value = ART + _pull
+		if Time.get_ticks_msec() - _breath > 14:  # мелкие шаги идут подряд: иначе каждый стоил бы целого кадра ожидания
+			await get_tree().process_frame
+			_breath = Time.get_ticks_msec()
+
+
+var _breath := 0
+var _pull := 0.0  # какая часть шкалы пройдена, пока мир собирается
+
+
 func start(dir: String, name: String, seed_v: int, rules := Saver.NEW_WORLD) -> void:
 	G.game = self
+	if board:
+		process_mode = Node.PROCESS_MODE_DISABLED  # мир собирается по частям, а жить начнёт, когда соберётся весь
 	G.world_name = name
 	G.seed_value = seed_v
 	G.rng.randomize()
 	G.saver = Saver.new()
 	G.saver.path = "" if dir == "" else "%s/%s" % [Saver.DIR, dir]
 	_data = {} if dir == "" else G.saver.read()
+	await _breathe()
 	G.world = BuiltoWorld.new()
 	G.rules = rules
 	G.world.setup(seed_v, rules)
@@ -41,8 +60,10 @@ func start(dir: String, name: String, seed_v: int, rules := Saver.NEW_WORLD) -> 
 		for k: Vector3i in _data.chunks:
 			G.world.load_chunk(k, _data.chunks[k])
 		G.world.load_water(_data.water)
+	await _breathe()
 	G.snd = Snd.new()
 	add_child(G.snd)
+	await _breathe()
 	G.terrain = Terrain.new()
 	G.terrain.radius = [2, 2, 3][int(G.opt.get("quality", 1))]
 	G.flora = Flora.new()
@@ -56,23 +77,30 @@ func start(dir: String, name: String, seed_v: int, rules := Saver.NEW_WORLD) -> 
 	G.folk = Folk.new()
 	G.trails = Trails.new()
 	vehicles = Node3D.new()
+	await _breathe()
 	G.player = Player.new()
 	G.hud = Hud.new()
+	await _breathe()
 	spawn = _find_spawn()
+	await _breathe()
 	for n: Node in [G.terrain, G.flora, G.water, G.build, G.loose, G.fires, vehicles, G.player, G.sky, G.fauna, G.snares, G.folk]:
 		if n != G.player and n != vehicles and n != G.loose and n != G.fauna and n != G.folk:
 			n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(n)
+		await _breathe()
 	add_child(G.hud)
+	await _breathe()
 	G.player.global_position = spawn
 	G.player.yaw = _nice_yaw(spawn)
 	if not _data.is_empty():
-		_restore()
+		await _restore()
 	else:
 		G.sky.time = 3.36  # поздняя весна, утро
 		G.sky.set_weather("clear", 0.6)
 	G.player.reset_physics_interpolation()
 	Options.apply()
+	await _breathe()
+	process_mode = Node.PROCESS_MODE_INHERIT
 	_loading()
 
 
@@ -128,16 +156,38 @@ func _nice_yaw(p: Vector3) -> float:
 	return best
 
 
+var _warm: Warm = null
+
+
 func _loading() -> void:
-	_load = Kit.loading(G.world_name)
+	if board:
+		_load = board.get_child(0)
+		board.reparent(self)  # та же дощечка, что встала под палец: шкала идёт дальше, а не с начала
+	else:
+		_load = Kit.loading(G.world_name)
+		var cl := G.sheet(20)
+		cl.add_child(_load)
+		add_child(cl)
 	_bar = _load.get_meta("bar")
-	var cl := CanvasLayer.new()
-	cl.layer = 20
-	cl.add_child(_load)
-	add_child(cl)
 	# Мир за дощечкой всё равно не виден, а рисовать его дорого: шкала шла рывками. Включим, когда всё готово.
 	_mask = G.player.camera.cull_mask
 	G.player.camera.cull_mask = 0
+
+
+var _again := false  # дощечка легла посреди игры: краски уже показаны, игрок стоит где поставили
+
+
+## Игрока перенесло далеко: пока вокруг не поднялся новый мир, глаза закрывает та же дощечка, что при входе.
+func cover(from: Vector3) -> void:
+	if _load or auto or G.flat(from).distance_to(G.flat(G.player.global_position)) < 60.0:
+		return
+	_again = true
+	_shown = 0
+	_home = 0
+	_pull = 0.0
+	G.player.active = false
+	_loading()
+	refresh_all()
 
 
 func _process(dt: float) -> void:
@@ -150,24 +200,46 @@ func _process(dt: float) -> void:
 		G.terrain.update_around(p)
 		G.water.update_around(p)
 		G.flora.update_around(p)
+		Mill.look(p)
 	if _load:
 		var k := G.terrain.progress()
-		_bar.value = k
-		if Quarter.warm(6000) and k >= 1.0 and G.flora._queue.is_empty():
+		_bar.value = ART + _pull + (1.0 - ART - _pull) * (k * 0.75 + _warm.done() * 0.25 if _warm else k * 0.75)
+		if _warm == null and not _again:
+			_warm = Warm.new()
+			G.player.camera.add_child(_warm)
+			G.player.camera.cull_mask = Warm.LAYER
+		var ready_: bool = _again or _warm.step(4000)
+		if Quarter.warm(6000) and ready_ and k >= 1.0 and G.flora.settled() and _at_home(dt):
 			# Несколько кадров мир рисуется ещё под дощечкой: телефон готовит краски, и первый шаг выйдет без запинки.
 			G.player.camera.cull_mask = _mask
 			_shown += 1
+			if _shown == 1:
+				G.player.hands.refresh()  # одежда игрока складывается ещё под дощечкой
 			if _shown > 6:
 				_begin()
 		return
 	Options.tune(dt)
+	G.sweep()
 	_show_stats(dt)
 	if not G.player.active:
 		return
 	_save_t -= dt
-	if _save_t < 0.0 and not G.player.dead:
-		_save_t = 120.0
-		G.saver.save()
+	if not G.player.dead:
+		if _save_t < 0.0:
+			_save_t = 120.0
+			G.saver.soon()
+		G.saver.step()
+
+
+var _home := 0  # когда мир был готов, а дома рядом ещё нет
+
+
+## Дома вокруг игрока настоящие, а не модели. Дольше восьми секунд за дощечкой их не ждём.
+func _at_home(dt: float) -> bool:
+	if _home == 0:
+		_home = Time.get_ticks_msec()
+	var built := G.folk.settled(12000)
+	return G.folk.quarter.arrived(dt) and built or Time.get_ticks_msec() - _home > 8000
 
 
 ## Показатели прямо в игре: по ним видно, кто тормозит - видеочип или процессор.
@@ -178,8 +250,7 @@ func _show_stats(dt: float) -> void:
 			_figures = null
 		return
 	if _figures == null:
-		var cl := CanvasLayer.new()
-		cl.layer = 15
+		var cl := G.sheet(15)
 		_figures = Kit.label("", 13, Color(Kit.IV, 0.9))
 		_figures.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 		_figures.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -195,11 +266,16 @@ func _show_stats(dt: float) -> void:
 
 func _begin() -> void:
 	var p := G.player
-	if _data.is_empty() or p.vehicle == null and not _data.is_empty() and p.global_position.y < G.world.surface(p.global_position.x, p.global_position.z, p.global_position.y + 2.0):
+	if not _again and _data.is_empty() or p.vehicle == null and not _data.is_empty() and p.global_position.y < G.world.surface(p.global_position.x, p.global_position.z, p.global_position.y + 2.0):
 		p.global_position.y = G.world.surface(p.global_position.x, p.global_position.z, p.global_position.y + 2.5) + 0.3
 		p.reset_physics_interpolation()
+	if _warm:
+		_warm.queue_free()
+		_warm = null
+	_again = false
 	p.active = true
 	p.hands.refresh()
+	board = null
 	var l := _load.get_parent()
 	var w := create_tween()
 	var r := _load
@@ -351,11 +427,51 @@ func _pack_seen() -> Array:
 	return out
 
 
-func save() -> Dictionary:
-	var v := []
+## Суда, что ложатся в запись деталями, по порядку. Номер в этом списке и есть номер судна в записи. Торговые бродяги здесь
+## не значатся: их пишет Dockside строкой рейса, и каждое судно должно попасть ровно в одно из двух мест.
+func hulls() -> Array[Vehicle]:
+	var out: Array[Vehicle] = []
 	for c: Node in vehicles.get_children():
-		if c is Vehicle and not (c.has_meta("plan") and c.has_meta("tramp")) and not (c as Vehicle).lost and not (c as Vehicle).parts.is_empty():
-			v.append((c as Vehicle).save())
+		if c is Vehicle and not (c as Vehicle).lost and not (c as Vehicle).parts.is_empty() and not G.folk.dockside.by_plan(c):
+			out.append(c)
+	return out
+
+
+## На каком судне стояло то, что лежит в точке p: i - номер из записи, at - место в осях судна. Раньше номер считали вместе с
+## торговыми судами, которых в записи нет, и он указывал на чужое судно: такое узнаём по месту.
+func host_of(i: int, at: Vector3, p: Vector3, but: Vehicle = null) -> Vehicle:
+	var best: Vehicle = null
+	var near := 3.0
+	for n: Node in vehicles.get_children():
+		if not n is Vehicle or n == but or (n as Vehicle).lost:
+			continue
+		var d := ((n as Vehicle).global_transform * at).distance_to(p)
+		if d < 3.0 and n.get_index() == i:
+			return n
+		if d < near:
+			near = d
+			best = n
+	return best
+
+
+## Лодки, что стояли на палубах, снова на своих местах.
+func _settle(rows: Array) -> void:
+	for i in rows.size():
+		var on: Array = rows[i].get("on", [])
+		if on.is_empty() or i >= vehicles.get_child_count():
+			continue
+		var v := vehicles.get_child(i) as Vehicle
+		if v == null or v.stowed != null:
+			continue
+		var at := G.arr_xf(on[1])
+		var host := host_of(int(on[0]), at.origin, v.global_position, v)
+		if host:
+			v.stow(host, true)
+			v._berth = at
+
+
+func save() -> Dictionary:
+	var v := hulls().map(func(c: Vehicle) -> Dictionary: return c.save())
 	var s := []
 	for q in sacks:
 		if is_instance_valid(q):
@@ -372,25 +488,31 @@ func _restore() -> void:
 	for i in range(0, sv.size() - 1, 2):
 		seen[Vector2i(int(sv[i]), int(sv[i + 1]))] = true
 	spawn = G.vec(d.game.spawn)
+	await _breathe()
 	G.flora.restore(d.flora)
 	G.trails.restore(d.get("trails", []))
+	await _breathe()
 	G.folk.restore(d.folk)
-	G.build.restore(d.build)
+	await _breathe()
+	G.folk.retear(G.build.restore(d.build))
+	await _breathe()
 	G.fires.restore(d.fires)
 	Trek.clean()
+	Tents.clean()
+	await _breathe()
 	G.loose.restore(d.loose)
+	await _breathe()
 	G.fauna.restore(d.fauna)
 	G.snares.restore(d.get("snares", []))
 	for q: Dictionary in d.game.vehicles:
 		Vehicle.restore(q)
-	for i in (d.game.vehicles as Array).size():
-		var on: Array = d.game.vehicles[i].get("on", [])
-		if not on.is_empty() and int(on[0]) < vehicles.get_child_count():
-			var v := vehicles.get_child(i) as Vehicle
-			v.stow(vehicles.get_child(int(on[0])))
-			v._berth = G.arr_xf(on[1])
+		await _breathe()
+	_settle(d.game.vehicles)
+	await _breathe()
 	Dinghy.renew()
 	G.folk.harbor.reunite()
+	_settle(d.game.vehicles)  # и те, что стояли на торговых судах: эти в мире только теперь
+	await _breathe()
 	G.fires.reseat()
 	for q: Array in d.game.sacks:
 		drop_sack(G.vec(q[0]), q[1])
@@ -426,12 +548,11 @@ func dispose() -> void:
 	G.terrain.set_process(false)  # иначе за оставшиеся кадры земля найдёт себе новую работу, и та доживёт до разобранного мира
 	# Готовая работа, вернувшись в кадр, может завести новую. Забираем всё до последней: каждая держит мир, а он должен
 	# уйти раньше, чем выгрузится ядро, иначе игра падает на выходе.
-	for i in 30:
-		G.finish_jobs()
+	var calm := 0
+	while calm < 2:
+		calm = 0 if G.finish_jobs() or Dress.busy() else calm + 1
 		await get_tree().process_frame
 		await get_tree().process_frame
-		if G._jobs.is_empty():
-			break
 	G.clear()
 	queue_free()
 

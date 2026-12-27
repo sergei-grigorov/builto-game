@@ -17,9 +17,13 @@ static var _pits := {}  # деревня и что берут -> место
 ## Пора ли начинать: true - предмет работы на месте (или поставлен). false - бить нечего, дело бросают.
 static func begin(q: Person, s: Dictionary) -> bool:
 	var face: Vector3 = s.get("face", Vector3.INF)
-	if s.has("track") or face == Vector3.INF and s.do != "dig":
+	if s.has("track"):
+		# Дошёл, а зверь жив и отбегает: разделывать некого.
+		return s.do != "cut" or not s.track is Creature or (s.track as Creature).dead
+	if face == Vector3.INF or s.do == "dig":
 		return true
-	if s.do == "dig":
+	if s.get("bench", false):
+		_bench(q, str(s.do), face)  # мастерит вещь: она перед ним, а не штабель рядом
 		return true
 	if something(q, face, s.do == "saw", s.do != "build"):
 		return true
@@ -30,9 +34,9 @@ static func begin(q: Person, s: Dictionary) -> bool:
 		"chop", "ore":
 			return false
 		"forge":
-			_bench(q, "forge")
+			_bench(q, "forge", face)
 		_:
-			_bench(q, "saw" if s.do == "saw" or s.do == "cut" else "build")
+			_bench(q, "saw" if s.do == "saw" or s.do == "cut" else "build", face)
 	return true
 
 
@@ -95,9 +99,13 @@ static func _alive(p: Vector3, me: Vector3) -> bool:
 
 ## Сколько ещё шагнуть до предмета работы, чтобы достать до него рукой: 0 - уже достаёт.
 static func short(q: Person, s: Dictionary) -> float:
-	if not s.do in HARD or s.do == "dig" or not s.has("face") or s.has("track"):
+	if not s.do in HARD or s.do == "dig" or not s.has("face"):
 		return 0.0
 	var to := ((s.face as Vector3) - q.global_position) * Vector3(1, 0, 1)
+	if s.has("track"):
+		# Туша лежит ниже груди, луч проходит над ней: меряем по её длине.
+		var c := s.track as Creature
+		return maxf(0.0, to.length() - ARM - c.length() * 0.3) if c and c.dead else 0.0
 	if to.length() < ARM:
 		return 0.0
 	var a := q.global_position + Vector3(0, 0.75, 0)
@@ -114,7 +122,7 @@ static func _own(q: Person) -> Node3D:
 
 
 ## Поставить перед собой то, на чём работают: козлы с бревном, сколачиваемый ящик, походную наковальню.
-static func _bench(q: Person, kind: String) -> void:
+static func _bench(q: Person, kind: String, face: Vector3) -> void:
 	clear(q)
 	var n := Node3D.new()
 	n.name = "Bench"
@@ -122,7 +130,9 @@ static func _bench(q: Person, kind: String) -> void:
 	n.top_level = true
 	n.add_to_group("bench")
 	q._bench = true
-	var f := Vector3(-sin(q._yaw), 0, -cos(q._yaw))
+	# Ставит туда, куда повернётся работать, а не куда смотрел на ходу.
+	var to := (face - q.global_position) * Vector3(1, 0, 1)
+	var f := to.normalized() if to.length() > 0.1 else Vector3(-sin(q._yaw), 0, -cos(q._yaw))
 	var p := q.global_position + f * 0.92
 	p.y = G.world.surface(p.x, p.z, q.global_position.y + 0.8)
 	n.global_transform = Transform3D(Basis(Vector3.UP, atan2(-f.x, -f.z)), p)
@@ -298,7 +308,12 @@ static func dugout(c: Vector3) -> Vector3:
 static func place(q: Person) -> Dictionary:
 	var v := q.village
 	var want: String = {"farmer": "field", "smith": "smith", "weaver": "craft", "fisher": "pier"}.get(q.role, "")
-	if want == "" or q.kid:
+	if q.kid:
+		return {}
+	var own := _public(q)
+	if not own.is_empty():
+		return own
+	if want == "":
 		return {}
 	var has := false
 	for i in mini((v.done as Array).size(), (v.plots as Array).size()):
@@ -329,6 +344,27 @@ static func place(q: Person) -> Dictionary:
 						return {"at": p, "face": w}
 			return {}
 	return {"at": q.job + Vector3(G.rng.randf_range(-1.8, 1.8), 0, G.rng.randf_range(-1.8, 1.8)), "face": q.job}
+
+
+## Кому какая общественная постройка - место работы, и как часто туда идут. Только те, куда входят с улицы, не отворяя дверей.
+const PLACES: Dictionary = {"smith": [["forge"], 1.0], "weaver": [["ropewalk"], 0.6], "trader": [["market_hall"], 0.7], "fisher": [["boatshed"], 0.3], "builder": [["boatshed"], 0.4], "farmer": [["threshing"], 0.35]}
+
+
+static func _public(q: Person) -> Dictionary:
+	var want: Array = PLACES.get(q.role, [])
+	var t: Quarter.Town = G.folk.quarter.towns.get(q.village.id)
+	if want.is_empty() or t == null or G.rng.randf() > float(want[1]):
+		return {}
+	for i: int in t.real:
+		var l: Array = q.village.lots[i]
+		if not t.real[i].done or not Publics.is_key(l[4]) or not Publics.kind(l[4]) in want[0]:
+			continue
+		var f := Quarter.xf(l)
+		for s: Dictionary in Publics.spots(l[4]):
+			var at: Vector3 = f * (s.at as Vector3)
+			if not G.folk.people.any(func(o: Person) -> bool: return is_instance_valid(o) and o != q and G.flat(o.global_position - at).length() < 0.8):
+				return {"at": at, "face": at + f.basis * Basis(Vector3.UP, s.yaw) * Vector3(0, 0, -1.0)}
+	return {}
 
 
 ## След копки: комья земли, глины или камня у места. Со временем пропадает, а где копают часто - куча растёт.

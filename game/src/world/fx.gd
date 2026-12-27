@@ -47,10 +47,50 @@ static func burst(p: Vector3, c: Color, n := 10, power := 2.0, size := 0.05, glo
 	m.material = _flat(c, glow)
 	q.mesh = m
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	G.game.add_child(q)
-	q.global_position = p
-	q.emitting = true
+	_here(q, p)
 	G.tree.create_timer(1.6).timeout.connect(q.queue_free)
+
+
+## Вода из ведра: летит дугой от рук до огня. Отдаёт, через сколько секунд долетит.
+static func toss(from: Vector3, to: Vector3, c := Color("c4e6f2")) -> float:
+	var t := clampf(from.distance_to(to) / 7.0, 0.25, 0.7)
+	if G.game == null or G.player == null or G.player.global_position.distance_to(from) > 45.0:
+		return t
+	var v := (to - from) / t + Vector3(0, 4.9 * t, 0)
+	var q := CPUParticles3D.new()
+	q.one_shot = true
+	q.explosiveness = 0.72
+	q.amount = 44
+	q.lifetime = t
+	q.direction = v.normalized()
+	q.spread = 5.0
+	q.initial_velocity_min = v.length() * 0.90
+	q.initial_velocity_max = v.length() * 1.06
+	q.gravity = Vector3(0, -9.8, 0)
+	q.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	q.emission_sphere_radius = 0.10
+	q.scale_amount_min = 0.6
+	q.scale_amount_max = 1.5
+	var m := SphereMesh.new()
+	m.radius = 0.10
+	m.height = 0.17
+	m.radial_segments = 7
+	m.rings = 3
+	m.material = _flat(c)
+	q.mesh = m
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_here(q, from)
+	G.tree.create_timer(t * 2.0 + 0.4).timeout.connect(q.queue_free)
+	return t
+
+
+## Поставить всплеск на место и пустить. Место задают до входа в мир и без сглаживания между шагами физики: иначе движок первый кадр
+## вёл бы его от начала координат, а капли и щепа вылетают как раз в первый кадр - и родились бы не там.
+static func _here(q: CPUParticles3D, p: Vector3) -> void:
+	q.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	q.position = p
+	G.game.add_child(q)
+	q.emitting = true
 
 
 static var _puffs: Dictionary = {}  # клубы и их дневной цвет
@@ -160,9 +200,7 @@ static func dust(p: Vector3, size := 1.0, c := Color("b9a68a")) -> void:
 	m.material = puff(c)
 	q.mesh = m
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	G.game.add_child(q)
-	q.global_position = p
-	q.emitting = true
+	_here(q, p)
 	G.tree.create_timer(2.4).timeout.connect(q.queue_free)
 
 
