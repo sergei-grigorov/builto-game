@@ -562,10 +562,8 @@ static func _patch(v: Dictionary) -> bool:
 
 ## Новосёлы идут на глазах: пешком или, если место у воды, на судне соседей.
 func come(v: Dictionary) -> void:
-	var from := donor(v)
-	if _abed(from):
-		return
 	v.called = G.sky.time
+	var from := donor(v)
 	if from.is_empty():
 		return
 	# Уходят настоящие соседи: у них станет на столько же меньше.
@@ -669,6 +667,7 @@ static func trouble(v: Dictionary) -> void:
 	if holds(v) or v.get("wild", false) or int(v.pop) < 1:
 		return
 	v.starve = maxf(0.0, float(v.get("starve", 0.0)) + (day if Larder.hungry(v) else -day * 0.5))
+	v.poor = float(v.get("poor", 0.0)) + day if Larder.lean(v) else 0.0
 	if v.has("traffic"):
 		v.traffic = maxf(0.0, float(v.traffic) - day * 0.5)
 	if v.has("razed") and float(v.razed) != float(v.get("razed_was", -1.0)):
@@ -687,8 +686,9 @@ static func trouble(v: Dictionary) -> void:
 				wane(v, "war")
 				return
 	plough(v)
-	if float(v.starve) > 3.0:
+	if float(v.starve) > 3.0 or float(v.poor) > 7.0:
 		v.starve = 0.0
+		v.poor = -20.0
 		if G.rng.randf() < 0.5:
 			wane(v, "hunger")
 
@@ -760,14 +760,9 @@ static func grant(v: Dictionary) -> String:
 	return k
 
 
-## Деревня на виду у игрока спит: в дорогу собираются утром, а не поднимаются с постели среди ночи.
-static func _abed(v: Dictionary) -> bool:
-	return not v.is_empty() and G.folk._live.has(v.id) and (G.sky.hour() > 17.0 or G.sky.hour() < 6.0)
-
-
 ## Из тесного города молодёжь уходит ставить свой хутор.
 func _swarm(v: Dictionary) -> void:
-	if G.sky.time < _hive or int(v.pop) < 14 or int(v.pop) < Folk.crowd(v) * 0.7 or holds(v) or G.folk.born.size() > 9 or v.get("wild", false) or _abed(v):
+	if G.sky.time < _hive or int(v.pop) < 14 or int(v.pop) < Folk.crowd(v) * 0.7 or holds(v) or G.folk.born.size() > 9 or v.get("wild", false):
 		return
 	_hive = G.sky.time + G.rng.randf_range(5.0, 11.0)
 	# Молодые: пара с другом или подругой.

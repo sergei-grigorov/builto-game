@@ -116,10 +116,7 @@ static func form(a: Array) -> ArrayOccluder3D:
 		if _pool.size() == 1:
 			_idle = _uses(0)
 		o = _pool[-1]
-	var v: PackedVector3Array = a[0]
-	if v.size() % 4 == 3:
-		v.append(v[0])  # движок читает на 4 байта дальше списка: с лишней точкой это место ещё наше, а у большого заслона дальше чужая страница
-	o.set_arrays(v, a[1])
+	o.set_arrays(a[0], a[1])
 	return o
 
 

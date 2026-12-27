@@ -29,7 +29,6 @@ jobs:
       machines: ${{ steps.plan.outputs.machines }}
       pairs: ${{ steps.plan.outputs.pairs }}
       shoots: ${{ steps.plan.outputs.shoots }}
-      sans: ${{ steps.plan.outputs.sans }}
       tree: ${{ steps.plan.outputs.tree }}
       godot: ${{ steps.plan.outputs.godot }}
     env:
@@ -350,84 +349,3 @@ jobs:
           path: /tmp/shots
           if-no-files-found: ignore
           retention-days: 2
-
-  engine:
-    # Движок с проверкой адресов и гонок, строка «движок: да». Кеш действий полон, поэтому готовое лежит файлом этого запуска.
-    name: Движок ${{ matrix.kind }}
-    if: "contains(github.event.head_commit.message, 'движок: да')"
-    runs-on: ubuntu-24.04
-    timeout-minutes: 340
-    strategy:
-      fail-fast: false
-      matrix:
-        kind: [asan, tsan]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.13'
-      - name: Место и сборщик
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-          sudo apt-get update -q
-          sudo apt-get install -y -q pkg-config libx11-dev libxcursor-dev libxinerama-dev libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev libudev-dev libxi-dev libxrandr-dev libwayland-dev clang lld llvm > /tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; exit 1; }
-          df -h / | tail -1
-      - name: Сборка
-        run: |
-          sudo sysctl -w vm.mmap_rnd_bits=28
-          bash tools/ci/shoot/san/engine.sh "${{ matrix.kind }}" "$HOME/godot-san" > /tmp/engine.log 2>&1 || { tail -60 /tmp/engine.log; df -h /; exit 1; }
-          tail -8 /tmp/engine.log
-          tar c -C "$HOME" godot-san | zstd -T0 -6 -o /tmp/godot-san.tar.zst; ls -la /tmp/godot-san.tar.zst
-      - uses: actions/upload-artifact@v7
-        with:
-          name: godot-san-${{ matrix.kind }}-ed1daf0bf-1
-          path: /tmp/godot-san.tar.zst
-          retention-days: 7
-
-  san:
-    name: Проверка ${{ matrix.s.name }}
-    needs: prep
-    if: needs.prep.outputs.sans != '[]'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 150
-    permissions:
-      contents: read
-      actions: read
-    strategy:
-      fail-fast: false
-      matrix:
-        s: ${{ fromJSON(needs.prep.outputs.sans) }}
-    steps:
-      - uses: actions/checkout@v7
-      - name: Игра
-        uses: actions/cache/restore@v6
-        with:
-          path: |
-            game
-            tools/ci
-          key: play-${{ needs.prep.outputs.tree }}
-          fail-on-cache-miss: true
-      - name: Движок
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download "${{ matrix.s.engine }}" -R "$GITHUB_REPOSITORY" -n "godot-san-${{ matrix.s.kind }}-ed1daf0bf-1" -D /tmp
-          tar x -C "$HOME" --zstd -f /tmp/godot-san.tar.zst && rm /tmp/godot-san.tar.zst
-      - name: Экран и сборщик
-        run: |
-          sudo sysctl -w vm.mmap_rnd_bits=28
-          (sudo apt-get update -q && sudo apt-get install -y -q clang lld llvm ninja-build mesa-vulkan-drivers xvfb libxkbcommon0 libsm6 libxi6 libxfixes3 libgl1) > /tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; exit 1; }
-      - name: Ядро
-        run: bash tools/ci/shoot/san/core.sh "${{ matrix.s.kind }}" > /tmp/core.log 2>&1 || { tail -60 /tmp/core.log; exit 1; }
-      - name: Заход
-        run: |
-          mkdir -p /tmp/san_out
-          bash tools/ci/shoot/san/run.sh "${{ matrix.s.kind }}" "$HOME/godot-san" "/tmp/san_out/${{ matrix.s.name }}.log" ${{ matrix.s.args }}
-          tail -c 600 "/tmp/san_out/${{ matrix.s.name }}.log"
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: shots-san-${{ matrix.s.name }}
-          path: /tmp/san_out
-          if-no-files-found: ignore
-          retention-days: 3

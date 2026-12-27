@@ -32,10 +32,9 @@ func run(t: Node, seed_v: int) -> void:
 	v.erase("site")
 	v.stage = ""
 	v.work = -500.0
-	# На виду живут не все, и каждому хватает своего двора: двоих селим вместе сами.
-	var kin := G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and is_same((q as Person).village, v) and not (q as Person).kid and not (q as Person).guest and (q as Person).brain == null and not Doorway.of(v, (q as Person).home).is_empty())
-	if kin.size() > 1:
-		(kin[1] as Person).home = (kin[0] as Person).home
+	v.pop = maxi(int(v.pop), G.folk.dwellings(v).size() * 2 + 2)  # по двое в доме: на хуторе живут просторнее
+	G.folk._people(v)
+	await t.sec(2.0)
 	for d: Vector3 in G.folk.dwellings(v):
 		var home := d + Vector3(0, 0.4, 0)
 		var g := Doorway.of(v, home)
@@ -98,7 +97,7 @@ func _pace(t: Node, f: Callable, limit: float, sneak: bool) -> bool:
 			return true
 		i[0] += 1
 		# Шаг задаём скоростью: на слабой машине стик не поспевает.
-		P.velocity = (r.gate.f as Transform3D).basis.x * (1.0 if i[0] / 12 % 2 else -1.0) * (0.9 if sneak else 2.6) + Vector3(0, P.velocity.y, 0)
+		P.velocity = (r.gate.f as Transform3D).basis.x * (1.0 if i[0] / 12 % 2 else -1.0) * (0.9 if sneak else 2.6)
 		await t.get_tree().physics_frame
 	return f.call()
 
@@ -120,10 +119,6 @@ func _n(t: Node) -> void:
 	var woke: bool = await _pace(t, func() -> bool: return not _hosts().is_empty(), 40.0, false)
 	t.ok(woke, "топал - разбудил через %.1f с" % ((Time.get_ticks_msec() - t0) / 1000.0))
 	if not woke:
-		print("    час %.1f, комната %s, на полу %s, скорость %.1f, слышали %s, жильцы %s" % [G.sky.hour(), T.room.keys(), P.is_on_floor(), P.ground_speed(), T._heard.values(), Trespass.tenants(r).map(func(q: Person) -> Array: return [q.state, snappedf(q.global_position.distance_to(P.global_position), 0.1), snappedf(q.global_position.y - P.global_position.y, 0.1)])])
-		for q in G.folk.people:
-			if is_instance_valid(q) and is_same(q.village, v):
-				print("      %s №%d %s%s%s, разум %s, дом его в %.1f м от этого, выше на %.1f, сам в %.1f м" % [q.pname, q.index, q.state, " ребёнок" if q.kid else "", " чужой" if q.guest else "", q.brain.label(q).split("\n")[0] if q.brain else "-", G.flat(q.home - (r.home as Vector3)).length(), q.home.y - (r.home as Vector3).y, q.global_position.distance_to(r.home)])
 		return
 	var q: Person = _hosts()[0]
 	t.ok(q.state == "sit" and not q._lying, "сел на постели")
