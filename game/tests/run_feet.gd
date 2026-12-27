@@ -40,6 +40,7 @@ class Meter extends Node:
 	var men := {}  # человек -> замеры
 	var bad := {}  # вид -> сколько раз
 	var worst := {}
+	var who := {}  # вид -> с кем было худшее
 	var told := 0
 	var steps := 0
 	var fresh: Array = []  # [вид, человек] - ещё не снят
@@ -71,6 +72,8 @@ class Meter extends Node:
 		if q.boarding and not q.boarding.soil:
 			# Через борт: руками и ногами, но только у самого борта.
 			var near := false
+			if q.boarding.rising:
+				near = true  # лезет из воды на настил
 			for b: Variant in [q.boarding.base, _boat(q), _ship(q), Dockside.hull_at(p, 1.5)]:
 				if is_instance_valid(b) and _by(b, p):
 					near = true
@@ -194,7 +197,9 @@ class Meter extends Node:
 		return "под ногами %s; сетка земли %.2f, surface %.2f, top %.2f, height %.2f, настил %.2f; ход %s, подъём %.2f к %.2f, сухо %s, плывёт %s, перешаг %.2f" % [what, (g.position as Vector3).y if not g.is_empty() else NAN, G.world.surface(p.x, p.z, p.y + 2.0), G.world.top(p.x, p.z), G.world.height(p.x, p.z), Dockside.pave(p), "дальний" if q._afar else "ближний", q._rise, q._rise_to, q._dry, q._afloat, q._hop]
 
 	func _fail(kind: String, q: Person, m: Dictionary, how: float) -> void:
-		worst[kind] = maxf(float(worst.get(kind, 0.0)), how)
+		if how > float(worst.get(kind, 0.0)):
+			worst[kind] = how
+			who[kind] = "%s, %s, у %s; %s" % [q.brain.label(q).replace("\n", " ") if q.brain else q.pname, q.state, q.global_position.snapped(Vector3.ONE * 0.01), _why(q)]
 		if steps < int(m.mute.get(kind, 0)):
 			return
 		m.mute[kind] = steps + 300  # тот же человек с тем же - раз в пять секунд
@@ -203,8 +208,8 @@ class Meter extends Node:
 			fresh.append(["%s%d" % [kind, bad[kind]], q])
 		told += 1
 		if told < 40:
-			var who: Script = q.brain.get_script() if q.brain else null
-			print("      ", KINDS[kind], " %.2f: " % how, q.pname, ", ", q.role, ", дело ", q.brain.label(q).replace("\n", " ") if q.brain else str(q._steps.map(func(e: Dictionary) -> String: return str(e.do) + ("+ride" if e.has("ride") else ""))), " (", who.resource_path.get_file() if who else "житель", " ", q.brain.task if q.brain else "", "), ", q.state, ", через борт " if q.boarding else "", ", у ", q.global_position.snapped(Vector3.ONE * 0.01), " до игрока %.0f" % q.global_position.distance_to(G.player.global_position), " вода %.2f" % G.water.level(q.global_position))
+			var mind: Script = q.brain.get_script() if q.brain else null
+			print("      ", KINDS[kind], " %.2f: " % how, q.pname, ", ", q.role, ", дело ", q.brain.label(q).replace("\n", " ") if q.brain else str(q._steps.map(func(e: Dictionary) -> String: return str(e.do) + ("+ride" if e.has("ride") else ""))), " (", mind.resource_path.get_file() if mind else "житель", " ", q.brain.task if q.brain else "", "), ", q.state, ", через борт " if q.boarding else "", ", у ", q.global_position.snapped(Vector3.ONE * 0.01), " до игрока %.0f" % q.global_position.distance_to(G.player.global_position), " вода %.2f" % G.water.level(q.global_position))
 			print("        ", _why(q))
 
 
@@ -230,6 +235,8 @@ func _sum(m: Meter, what: String) -> void:
 	T.ok(m.seen.size() > 0, "%s: людей под присмотром %d, шагов %d" % [what, m.seen.size(), m.steps])
 	for k: String in KINDS:
 		T.ok(not m.bad.has(k), "%s, %s: раз %d, худшее %.2f" % [what, KINDS[k], int(m.bad.get(k, 0)), float(m.worst.get(k, 0.0))])
+		if m.bad.has(k):
+			print("      худшее: ", m.who.get(k, ""))
 	m.queue_free()
 
 

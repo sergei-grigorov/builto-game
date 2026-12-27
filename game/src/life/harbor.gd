@@ -1840,6 +1840,7 @@ class Hand extends Brain:
 
 	var _to := Vector3.INF
 	var _way: Array = []
+	var _rung := false  # на трапе
 
 	## Дойти по палубе до места: {at, yaw} в осях судна. true - на месте.
 	func go(q: Person, to: Dictionary, dt: float, pace := 1.6) -> bool:
@@ -1863,7 +1864,11 @@ class Hand extends Brain:
 		q.state = "walk"
 		task = ""
 		tool = ""
-		if absf(d.y) > 0.3 and absf(d.y) > G.flat(d).length() * 1.2:
+		if absf(d.y) < 0.03 or _way.is_empty():
+			_rung = false
+		elif absf(d.y) > 0.3 and absf(d.y) > G.flat(d).length() * 0.6:
+			_rung = true  # и последнюю ступень, и по наклонной лестнице
+		if _rung:
 			q.state = "work"  # по трапу лезут, а не шагают в воздухе
 			task = "climb"
 		else:

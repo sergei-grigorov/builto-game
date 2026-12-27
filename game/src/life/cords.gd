@@ -11,9 +11,19 @@ const SIDES := 7
 static func thick(r: Variant, s: float) -> float:
 	if r is float:
 		return r
-	var k := clampf(s / PITCH, 0.0, r.size() - 1.0)
+	var k := clampf((s - START) / PITCH, 0.0, r.size() - 1.0)
 	var i := mini(int(k), r.size() - 2)
 	return lerpf(r[i], r[i + 1], k - i)
+
+
+## Середина верёвки в сторону v от точки p на оси руки: чуть вдавлена в кожу.
+static func _rim(p: Vector3, axis: Vector3, v: Vector3, s: float, r: Variant, rope: float) -> Vector3:
+	var along := v.dot(axis)
+	var out := maxf((v - axis * along).length(), 0.3)
+	var t := 0.0
+	for k in 4:
+		t = (thick(r, s + t * along) + rope * 0.92) / out
+	return p + v * t
 
 
 ## Середина верёвки, точка за точкой. a и b - руки, r - толщина запястья: число или замеры вдоль руки, from - откуда по руке начинать, n - сколько витков, rope - полутолщина верёвки.
@@ -24,25 +34,24 @@ static func winds(a: Vector3, da: Vector3, b: Vector3, db: Vector3, r: Variant, 
 		var s := from + rope * 2.0 * float(i) / STEPS
 		var p := a + da * s
 		var q := b + db * s
-		var x := (p - q) - m * (p - q).dot(m)
-		var half := x.length() * 0.5
-		x = x.normalized()
+		var x := ((p - q) - m * (p - q).dot(m)).normalized()
 		var y := m.cross(x)
-		var big := thick(r, s) + rope * 0.92  # чуть вдавлена в кожу
-		# Обход по двум дугам и двум прямым: у каждой руки верёвка лежит на коже, между руками натянута.
-		var arc := PI * big
-		var u := fposmod(float(i) / STEPS, 1.0) * (arc * 2.0 + half * 4.0)
-		var o := (p + q) * 0.5
+		# Обход по двум дугам и двум прямым: у каждой руки верёвка лежит на коже, между руками натянута. Руки сходятся углом, и виток
+		# режет каждую наискось: сколько от оси до кожи, считают в эту самую сторону.
+		var arc := PI * (thick(r, s) + rope * 0.92)
+		var gap := (p - q).length()
+		var u := fposmod(float(i) / STEPS, 1.0) * (arc * 2.0 + gap * 2.0)
+		var o := Vector3.ZERO
 		if u < arc:
-			var t := PI * 0.5 - u / big
-			o += x * (half + cos(t) * big) + y * sin(t) * big
-		elif u < arc + half * 2.0:
-			o += x * (half - (u - arc)) - y * big
-		elif u < arc * 2.0 + half * 2.0:
-			var t := -PI * 0.5 - (u - arc - half * 2.0) / big
-			o += x * (cos(t) * big - half) + y * sin(t) * big
+			var t := PI * 0.5 - u / arc * PI
+			o = _rim(p, da, x * cos(t) + y * sin(t), s, r, rope)
+		elif u < arc + gap:
+			o = _rim(p, da, -y, s, r, rope).lerp(_rim(q, db, -y, s, r, rope), (u - arc) / gap)
+		elif u < arc * 2.0 + gap:
+			var t := -PI * 0.5 - (u - arc - gap) / arc * PI
+			o = _rim(q, db, x * cos(t) + y * sin(t), s, r, rope)
 		else:
-			o += x * (u - arc * 2.0 - half * 3.0) + y * big
+			o = _rim(q, db, y, s, r, rope).lerp(_rim(p, da, y, s, r, rope), (u - arc * 2.0 - gap) / gap)
 		out.append(o)
 	return out
 
@@ -154,6 +163,7 @@ static func mine() -> ArrayMesh:
 const FOLD := 0.49  # на сколько руки сведены к середине: запястья почти касаются
 const THEIR := [0.0665, 0.036, 3, 0.0105]  # мотают на запястье, ниже шва рукава
 const PITCH := 0.01  # через сколько меряют толщину руки
+const START := -0.06  # и откуда, считая от края рукава: наискось виток заходит на обшлаг
 const BIG := 1.10  # см. S в human.py
 const SHOULDER := Vector3(0.165, 0.985, 0.0)
 const WRIST := Vector3(0.268, 0.628, -0.030)  # край рукава
@@ -177,7 +187,7 @@ static func girth(sk: Limbs) -> PackedFloat32Array:
 		var o := WRIST * BIG
 		var d := (WRIST - ELBOW).normalized()
 		var out := PackedFloat32Array()
-		out.resize(14)
+		out.resize(20)
 		var own := [sk.names.find("armR"), sk.names.find("foreR"), sk.names.find("handR")]
 		for f in m.get_surface_count():
 			var a := m.surface_get_arrays(f)
@@ -198,8 +208,8 @@ static func girth(sk: Limbs) -> PackedFloat32Array:
 					var q := v[idx[i + (e + 1) % 3]] - o
 					var s := p.dot(d)
 					var t := q.dot(d)
-					for c in range(maxi(0, ceili(minf(s, t) / PITCH)), mini(out.size() - 1, floori(maxf(s, t) / PITCH)) + 1):
-						var x := p.lerp(q, (c * PITCH - s) / (t - s)) if absf(t - s) > 0.00001 else p
+					for c in range(maxi(0, ceili((minf(s, t) - START) / PITCH)), mini(out.size() - 1, floori((maxf(s, t) - START) / PITCH)) + 1):
+						var x := p.lerp(q, (START + c * PITCH - s) / (t - s)) if absf(t - s) > 0.00001 else p
 						out[c] = maxf(out[c], (x - d * x.dot(d)).length())
 		for c in out.size():
 			out[c] = out[c] * 0.985 if out[c] > 0.02 else float(THEIR[0])  # у многогранника углы дальше граней

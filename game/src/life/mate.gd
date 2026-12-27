@@ -525,14 +525,29 @@ func busy(q: Person) -> bool:
 	return not q._steps.is_empty()
 
 
+var _turn := 0.0  # на сколько сдвинуто место у игрока, чтобы не стоять в воде
+var _bank_t := 0
+var _soaked := false
+
+
 func _follow(q: Person) -> Array:
 	var me := G.player
 	var i := s.mates.find(m)
-	var back := me.global_basis if false else Basis(Vector3.UP, me.yaw)
-	var goal := me.global_position + back * Vector3((i % 3 - 1) * 1.5, 0, 2.4 + (i / 3) * 1.4)
+	var by := Basis(Vector3.UP, me.yaw) * Vector3((i % 3 - 1) * 1.5, 0, 2.4 + (i / 3) * 1.4)
+	if Time.get_ticks_msec() > _bank_t:
+		# Игрок стоит у кромки спиной к воде: за спиной у него глубоко, встают сбоку или перед ним, где сухо.
+		_bank_t = Time.get_ticks_msec() + 700
+		_turn = 0.0
+		if Seaway.depth(me.global_position) < 0.8 and Seaway.depth(me.global_position + by) > 0.4:
+			for a: float in [0.8, -0.8, 1.6, -1.6, 2.4, -2.4, PI]:
+				if Seaway.depth(me.global_position + by.rotated(Vector3.UP, a)) < 0.2:
+					_turn = a
+					break
+		_soaked = Seaway.depth(q.global_position) > 0.4
+	var goal := me.global_position + by.rotated(Vector3.UP, _turn)
 	var v := Brain.to(q, goal)
 	var d := q.global_position.distance_to(me.global_position)
-	if d < 3.4 and G.flat(me.velocity).length() < 0.5 or v.length() < 0.6:
+	if d < 3.4 and G.flat(me.velocity).length() < 0.5 and not (_turn != 0.0 and _soaked) or v.length() < 0.6:
 		q.state = "idle" if q.state == "walk" else q.state
 		return [Vector3.ZERO, 0.0]
 	q.state = "walk"

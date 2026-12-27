@@ -2277,6 +2277,7 @@ class Stower extends RefCounted:
 	var guest := false  # старший чужой лодки
 	var _lot: Variant = null
 	var _way: Array = []
+	var _rung := false  # на трапе
 	var _step := 0
 	var _t := 0.0
 
@@ -2398,7 +2399,11 @@ class Stower extends RefCounted:
 		q.global_position = o.ship.global_transform * at
 		q.velocity = Vector3.ZERO
 		q.state = "walk"
-		if absf(v.y) > 0.3 and absf(v.y) > G.flat(v).length() * 1.2:
+		if absf(v.y) < 0.03 or _way.is_empty():
+			_rung = false
+		elif absf(v.y) > 0.3 and absf(v.y) > G.flat(v).length() * 0.6:
+			_rung = true  # и последнюю ступень, и по наклонной лестнице
+		if _rung:
 			q.state = "work"  # по трапу лезут, а не шагают в воздухе
 			task = "climb"
 			pace = 0.0

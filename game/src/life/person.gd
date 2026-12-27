@@ -741,7 +741,7 @@ func _physics_process(dt: float) -> void:
 					var j := _jostle(dir, sp, e)
 					dir = j[0]
 					sp = j[1]
-			elif not (state in ["sit", "sleep"]) and (not _on or _steps.is_empty() or not _steps[0].do in Toil.HARD or e.length() > 0.55):
+			elif not (state in ["sit", "sleep"]) and (not _on or _steps.is_empty() or not (_steps[0].do in Toil.HARD or _steps[0].do in ["lift", "drop"]) or e.length() > 0.55):
 				# Занятого делом с места не сталкивают, разве что другой встал прямо в него.
 				dir = e
 				sp = 0.8
@@ -976,6 +976,8 @@ func _pier_up(dt: float) -> bool:
 	if not G.ray(Vector3(p.x, l + 0.4, p.z), Vector3(p.x, top + 1.7, p.z), G.LAYER_BUILD).is_empty() or not G.ray(Vector3(a.x, top + 0.2, a.z), Vector3(a.x, top + 1.7, a.z), G.LAYER_BUILD).is_empty():
 		return false  # над головой настил: плывёт дальше, до края
 	Boarding.walk(self, [Vector3(p.x, top + 0.1, p.z), Vector3(a.x, top + 0.05, a.z)])
+	if boarding != null:
+		boarding.rising = true
 	return boarding != null
 
 
@@ -2161,7 +2163,9 @@ func _follow(dt: float) -> Vector3:
 		var to: Vector3 = (s.go - global_position) * Vector3(1, 0, 1) if s.go != Vector3.INF else Vector3.ZERO
 		if s.go != Vector3.INF:
 			_goal = s.go
-			if to.length() > float(s.r):
+			# У штабеля тесно: до места шаг, а там уже стоят. Берут и кладут отсюда, а не толкутся туда-обратно.
+			var crowded: bool = s.do in ["lift", "drop"] and _crowd != Vector3.ZERO and to.length() < float(s.r) + 1.0
+			if to.length() > float(s.r) and not crowded:
 				if _bank.is_empty():
 					_left += dt  # в обход воды идут, сколько нужно
 				if _left < float(s.get("wait", 45.0)):
@@ -2185,6 +2189,12 @@ func _follow(dt: float) -> Vector3:
 		if s.do in Toil.HARD:
 			# Ещё шаг-другой, чтобы топор доставал до дерева, а не до воздуха перед ним.
 			var gap := Toil.short(self, s)
+			if gap < float(s.get("gap", 1e9)) - 0.05:
+				s.gap = gap
+				s.idle = 0.0
+			s.idle = float(s.get("idle", 0.0)) + dt
+			if float(s.idle) > 0.5:
+				s.near = 9.0  # ближе не выходит: топтаться на месте незачем, дело делают отсюда
 			if gap > 0.0 and float(s.get("near", 0.0)) < 2.2 and not s.get("high", false):  # с лесов за край не шагают
 				s.near = float(s.get("near", 0.0)) + dt
 				var on := ((s.face as Vector3) - global_position) * Vector3(1, 0, 1)
@@ -2215,7 +2225,7 @@ func _follow(dt: float) -> Vector3:
 		Toil.clear(self)
 		return Vector3.ZERO
 	state = "work"
-	if s.has("face"):
+	if s.has("face") and G.flat((s.face as Vector3) - global_position).length() > 0.3:  # у самых ног не на что поворачиваться: голова шла бы кругом
 		var f: Vector3 = s.face - global_position
 		_yaw = lerp_angle(_yaw, atan2(-f.x, -f.z), 1.0 - exp(-dt * 8.0))
 	_left -= dt

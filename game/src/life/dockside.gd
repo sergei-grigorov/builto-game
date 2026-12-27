@@ -2006,16 +2006,27 @@ func crew(t: Dictionary, s: Vehicle, v: Dictionary) -> Array:
 
 
 ## Место на палубе, где под ногами доски, а не банка, люк или бухта: иначе капитан малого судна стоял в кормовой скамье по колено.
+## Смотрят по списку деталей: у судна, что только что вошло в мир, тела ещё нет, и лучом там пусто везде.
 static func _bare(s: Vehicle, x: float, z: float) -> Vector3:
 	for dz: float in [0.0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4]:
 		var at := Mate.on_deck(s, Vector3(x, 0, z + dz))
-		var free := true
-		for o: Vector3 in [Vector3.ZERO, Vector3(0.18, 0, 0), Vector3(-0.18, 0, 0), Vector3(0, 0, 0.18), Vector3(0, 0, -0.18)]:
-			var h := G.ray(s.global_transform * (at + o + Vector3(0, 1.3, 0)), s.global_transform * (at + o + Vector3(0, 0.12, 0)), G.LAYER_VEHICLE)
-			free = free and h.is_empty()
-		if free:
+		if not s.parts.any(func(p: Build.Piece) -> bool: return _juts(p, at)):
 			return at
 	return Mate.on_deck(s, Vector3(x, 0, z))
+
+
+## Торчит ли деталь над палубой там, где встали бы ноги. at - в осях судна.
+static func _juts(p: Build.Piece, at: Vector3) -> bool:
+	var form := str(p.data.get("form", ""))
+	if not (form in ["thwart", "grate", "coam", "bitts", "capstan", "galley", "mech", "kit"] or p.fix != "" or p.item in ["mast", "barrel", "crate", "chest", "bench", "table"]):
+		return false
+	var o := at - p.xf.origin
+	if o.length_squared() > 9.0 or p.xf.origin.y + p.size.y * 0.5 < at.y + 0.08 or p.xf.origin.y - p.size.y * 0.5 > at.y + 1.3:
+		return false
+	var q := p.xf.basis.inverse() * o
+	if form == "thwart" and p.data.has("leg") and absf(q.z) < float(p.data.get("aisle", Rowing.AISLE)) - 0.12:
+		return false  # проход между бортовыми банками
+	return absf(q.x) < p.size.x * 0.5 + 0.2 and absf(q.z) < p.size.z * 0.5 + 0.2
 
 
 ## Издали команда - простые фигурки на тех же местах.
