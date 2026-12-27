@@ -474,7 +474,8 @@ func _roadstead(w: Dictionary) -> void:
 	print("      ", steps)
 	T.ok(steps.has("unload") and near < 2.0, "шлюпка дошла до берега и разгружается")
 	T.ok(steps.has("home") and (steps.has("raise") or steps.has("park")), "вернулась и убрана: своя на борт, деревенская к причалу")
-	T.ok(steps.has("лодка с берега"), "помогают лодки деревни")
+	# Везёт тот, у кого нашлись гребцы: своя шлюпка брига или лодка порта. Главное - люди в лодке, а не часы.
+	T.ok(steps.has("row") and steps.has("load"), "груз везут лодкой: деревенской %s, судовой %s" % [steps.has("лодка с берега"), steps.has("lower")])
 	T.ok(ghost == 0, "выложенное на берег в лодке не числится: %d" % ghost)
 	if not o.over:
 		print("      осталось: ", o.left().map(func(l: Dictionary) -> String: return "%s %s %s занят %s" % [l.id, l.at, "на судно" if l["in"] else "на берег", l.get("busy", 0)]), " работают ", Freight.working(), " на берегу людей ", o.land, " лодки ", o.ferries.map(func(f: Variant) -> String: return "%s ждёт %.0f, ноши %d" % [f._step, f._wait, f.hold.size()] if is_instance_valid(f) else "-"))

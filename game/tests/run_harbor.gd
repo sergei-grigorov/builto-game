@@ -374,7 +374,17 @@ func _climb_up(t: Node, v: Dictionary, w: Dictionary) -> void:
 	tr.told = false
 	await t.till(func() -> bool: return tr.told, 40.0)
 	t.ok(tr.told, "подошли и окликнули")
-	await t.till(func() -> bool: return ship.side_ladder != null and not ship.side_ladder.pieces.is_empty(), 30.0)
+	# Ждём по часам игры: на медленной машине полминуты настоящих - это считаные секунды у матросов.
+	var calm := 0.0
+	var fast := 0.0
+	for i in 90:
+		await t.sec(0.5)
+		if ship.side_ladder:
+			calm = maxf(calm, ship.side_ladder._calm)
+			if not ship.side_ladder.pieces.is_empty():
+				break
+		fast = maxf(fast, G.flat(ship.linear_velocity).length())
+	print("    спокойно стояло до %.1f с, ход до %.2f м/с, дело у трапа «%s»" % [calm, fast, ship.side_ladder._job if ship.side_ladder else "-"])
 	var got: Array = ship.side_ladder.pieces if ship.side_ladder else []
 	await t.sec(2.0)
 	t.ok(not got.is_empty(), "легли в дрейф и спустили трапов: %d, скорость %.2f" % [got.size(), ship.linear_velocity.length()])

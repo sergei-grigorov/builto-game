@@ -216,7 +216,7 @@ func _answer() -> void:
 	if ok:
 		ok = set_out(q.a, q.b, q.s, q.way, q.get("deal", {}))
 	if q.has("deal"):
-		G.folk.elder.ties.found(q.deal, ok)
+		G.folk.elder.ties.found(q.deal, ok, not (q.way as Array).is_empty())
 
 
 const QUAY := 24.0  # ближе к причалу глубину не спрашивают
@@ -232,11 +232,15 @@ static func fairway(a: Vector3, b: Vector3, need: float) -> Array:
 	# «туда не подойти», смотрят внимательнее. Дело долгое: только в рабочем потоке.
 	if way.is_empty() and OS.get_thread_caller_id() != OS.get_main_thread_id() and G.flat(a).distance_to(G.flat(b)) < 700.0:
 		way = _lane(a, b, need, 7.0)
+		if way.is_empty():
+			# И от того берега к судну: там клетки лягут иначе.
+			way = _lane(b, a, need, 12.0)
+			way.reverse()
 	return way
 
 
 static func _lane(a: Vector3, b: Vector3, need: float, S: float) -> Array:
-	const MOST := 9000
+	var most := 9000 if S >= 12.0 else 20000  # мелких клеток на ту же воду втрое больше
 	var w := G.world
 	var goal := Vector2i(roundi((b.x - a.x) / S), roundi((b.z - a.z) / S))
 	if goal.length() > 130.0:
@@ -249,7 +253,7 @@ static func _lane(a: Vector3, b: Vector3, need: float, S: float) -> Array:
 	var at := int(goal.length())
 	bins[at] = [Vector2i.ZERO]
 	var n := 0
-	while at < bins.size() and n < MOST:
+	while at < bins.size() and n < most:
 		if bins[at] == null or (bins[at] as Array).is_empty():
 			at += 1
 			continue
