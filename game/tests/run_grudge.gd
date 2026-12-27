@@ -15,15 +15,19 @@ func run(t: Node, seed_v: int) -> void:
 	var P := G.player
 	var a := OS.get_cmdline_user_args()
 	var only: String = a[3] if a.size() > 3 else "kabspfhdcl"
-	for q in G.folk.around(P.global_position, 2):
-		if v.is_empty():
-			v = q
-		elif pal.is_empty():
+	v = load("res://tests/run_towns.gd").alive(10)
+	for q in G.folk.around(v.p, 4):
+		if pal.is_empty() and not is_same(q, v) and not q.has("empty") and not q.get("wild", false):
 			pal = q
+	if pal.is_empty():
+		pal = G.folk.around(v.p, 4).filter(func(q: Dictionary) -> bool: return not is_same(q, v))[0]
 	Ages.hurry(pal)
 	pal.born = true
 	pal.seen = true
+	if Kin.size(pal) < 7:
+		Kin.found(pal, 7)  # в хуторе людей горстка: разойдутся посреди проверки, и войны как не было
 	pal.pop = maxi(int(pal.pop), 7)
+	pal.doom = 1e9
 	await t.put(v.p + Vector3(9, 1.0, 12))
 	await t.sec(6.0)
 	v.pop = 10
@@ -107,6 +111,7 @@ func _fill(t: Node) -> void:
 
 func _home(t: Node) -> void:
 	await t.stand(v.fire + Vector3(7, 0.6, 7))
+	await t.stand(t.open(v.fire + Vector3(7, 0.6, 7)))
 
 
 func _begin(t: Node, lvl: int) -> Grudge.Row:
@@ -117,10 +122,12 @@ func _begin(t: Node, lvl: int) -> Grudge.Row:
 	var busy := g.row != null
 	var men := Grudge.hands(v).size()
 	if not g.start(v, lvl):
-		t.ok(false, "вышли к игроку: обида %d, идёт другая %s, людей %d из %d, враг «%s», память %s, до деревни %.0f м" % [lvl, busy, men, G.folk.people.size(), g._mood(v).foe, G.folk.gossip.good, G.flat(v.p).distance_to(G.flat(G.player.global_position))])
+		t.ok(false, "вышли к игроку: обида %d, идёт другая %s, людей %d из %d, враг «%s», память %s, до деревни %.0f м, войны %s, рассказано %s" % [lvl, busy, men, G.folk.people.size(), g._mood(v).foe, G.folk.gossip.good, G.flat(v.p).distance_to(G.flat(G.player.global_position)), G.folk.war.wars, v.get("told")])
 		print("    люди: ", G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == v).map(func(q: Person) -> Array: return [q.state, q.brain, q.hp, q.kid, q.guest, q._steps.size()]))
 	else:
 		t.ok(true, "вышли к игроку")
+	if g.row == null:
+		print("    враг %s: людей %d, брошен %s, уходят %s" % [pal.name, Kin.size(pal), pal.has("empty"), pal.has("ebb")])
 	return G.folk.grudge.row
 
 
@@ -422,7 +429,7 @@ func _mates(t: Node) -> void:
 	await _home(t)
 	pal.rep = 60
 	for i in 6:
-		var q := Brain.spawn(pal, i, "builder", G.player.global_position + Vector3(-2.0 + i * 0.8, 0.3, 2.5), Brain.new())
+		var q := Brain.spawn(pal, i, "builder", G.player.global_position + Vector3(-2.0 + i * 0.8, 0.3, 2.5), Brain.new(), true)
 		q.brain = null
 		pal.pop = 12
 		F.squad.hire(q)
@@ -492,7 +499,10 @@ func _road(t: Node) -> void:
 		return
 	t.ok(r.men.all(func(q: Person) -> bool: return q.guest and not q.woman), "взрослые мужики: %d" % r.men.size())
 	Engine.time_scale = 2.0
-	t.ok(await t.till(func() -> bool: return r.step == "demand", 50.0), "обступили на дороге")
+	var met: bool = await t.till(func() -> bool: return r.step == "demand", 50.0)
+	if not met:
+		print("      шаг %s, конец %s, %s" % [r.step, r.end, r.men.filter(func(q: Variant) -> bool: return is_instance_valid(q)).map(func(q: Person) -> String: return "%s в %.0f м, путь %d, выше на %.1f" % [q.state, q.global_position.distance_to(P.global_position), q._way.size(), q.global_position.y - P.global_position.y])])
+	t.ok(met, "обступили на дороге")
 	r.refuse()
 	# Не отбился: из мешка забирают самое ценное, остальное лежит.
 	for q: Array in [["ingot_steel", 2], ["rope", 5], ["stick", 9], ["cloth", 4]]:

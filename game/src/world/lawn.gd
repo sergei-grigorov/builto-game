@@ -41,7 +41,7 @@ func ask(k: Vector2i) -> void:
 	var w := G.world
 	G.job(func() -> void:
 		var b := w.lawn(k.x, k.y)
-		_done.call_deferred(k, ver, b))
+		_done.call_deferred(k, ver, b), false, Vector3((k.x + 0.5) * 16.0, 0, (k.y + 0.5) * 16.0))
 
 
 ## Проложили дорогу или срыли её. Плитку, которую ядро как раз считает, спрашиваем заново: в ней ещё старая трава.
@@ -75,4 +75,4 @@ func flush() -> void:
 		f.call()
 	if _dirty:
 		_dirty = false
-		_tex.update(_pic)
+		_tex.update(_pic.duplicate())  # отдельный поток отрисовки прочтёт её позже, а мы ещё будем в ней рисовать

@@ -105,8 +105,7 @@ func bye(q: Person) -> void:
 func leave(q: Person) -> void:
 	var at := q.global_position if q else G.player.global_position
 	if q:
-		G.folk.people.erase(q)
-		q.queue_free()
+		q.depart()  # уходит ногами, а встретится снова - тот же человек
 	_own.host = null
 	G.folk.culprit.pal = null
 	var keep := {}
@@ -194,7 +193,7 @@ class Buddy extends Mate:
 		var held: bool = not c.me.is_empty() and c.me.held.step == "in"
 		if to.length() < 1.9:
 			q.state = "sit" if held else "idle"
-			q._yaw = lerp_angle(q._yaw, atan2(-to.x, -to.z), 0.08)
+			q._yaw = lerp_angle(q._yaw, atan2(-to.x, -to.z), q.lag(0.08))
 			return [Vector3.ZERO, 0.0]
 		q.state = "walk"
 		return [to.normalized(), clampf(to.length() * 1.1, 1.3, 4.6)]

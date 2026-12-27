@@ -514,7 +514,7 @@ static func _bit(a: Vector3, b: Vector3) -> Transform3D:
 
 
 func _make_line() -> void:
-	_line = MultiMeshInstance3D.new()
+	_line = G.many()
 	_line.top_level = true
 	_line.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_line.multimesh = MultiMesh.new()
@@ -542,5 +542,5 @@ static func coil(n: int) -> Mesh:
 				var t := i * TAU / 18.0
 				p.append(Vector3(sin(t) * wide + 0.010 * (k - n * 0.5), cos(t) * long - long, (k - (n - 1) * 0.5) * 0.026 + sin(t * 2.0) * 0.006))
 			Props.cord(s, p, 0.0125, Shaped.ROPE)
-		G.keep_mesh(id, Shaped.to_mesh(s))
+		G.keep_mesh(id, G.sewn(Shaped._arrays(s)))
 	return G.mesh(id)

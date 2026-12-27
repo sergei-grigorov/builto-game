@@ -147,8 +147,20 @@ static func quoins(w: float, d: float, y: float, h: float, off := 0.0) -> Array:
 	return out
 
 
+## Проход шириной с человека по этим точкам: здесь ходят от двери к лестнице (см. Doorway.of), мебель не ставят.
+static func lane(pts: Array) -> Array:
+	var out := []
+	for i in pts.size() - 1:
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var n := ceili(a.distance_to(b) / 0.3)
+		for k in n + 1:
+			out.append(Rect2(a.lerp(b, float(k) / n) - Vector2(0.32, 0.32), Vector2(0.64, 0.64)))
+	return out
+
+
 ## Городской дом: каменный низ, штукатуреный верх, черепица. front смотрит в -z.
-static func house(w: float, d: float, floors: int, paint: String, shop := false) -> Array:
+static func house(w: float, d: float, floors: int, paint: String, shop := false, no := 0) -> Array:
 	const H := 2.8
 	const T := 0.32
 	var out := []
@@ -196,9 +208,6 @@ static func house(w: float, d: float, floors: int, paint: String, shop := false)
 		# Карниз под фронтоном: по нему и глазу видно, где кончается стена.
 		for e: float in [-1.0, 1.0]:
 			out.append(_p("ashlar", Vector3(0, top - 0.02, e * (d * 0.5 + 0.06)), Vector3(w + 0.1, 0.22, 0.24), 0.0, {"belt": int(e), "nail": true}))
-	var pipe := Vector3(w * 0.27, top + w * 0.36 * 0.75, d * 0.2)
-	out.append(_p("ashlar", pipe, Vector3(0.6, 1.7, 0.6), 0.0, {"pipe": true}))
-	out.append(_p("ashlar", pipe + Vector3(0, 0.93, 0), Vector3(0.80, 0.18, 0.80)))
 	if shop:
 		out.append(Lamps.seat("lamp_anchor", "hook", Vector3(-0.85, 2.42, -d * 0.5), Vector3.FORWARD, 0.0, {"on": true, "watch": true}))
 	else:
@@ -207,8 +216,33 @@ static func house(w: float, d: float, floors: int, paint: String, shop := false)
 		# Навес над прилавком.
 		out.append(["sailcloth", Transform3D(Basis(Vector3.RIGHT, -0.34), Vector3(w * 0.3, 2.35, -d * 0.5 - 0.62)), Vector3(1.9, 0.05, 1.3), {"paint": "c94f3a", "awn": 0}])
 		out.append(_p("table", Vector3(w * 0.3, 0.38, -d * 0.5 - 0.75), Vector3(1.3, 0.76, 0.7)))
-	else:
-		out.append_array(_move(Blueprint.interior(w, d, 0, T), Transform3D(Basis.IDENTITY, Vector3(0, 0, 0))))
+	var win := w * 0.30
+	var rooms := []
+	for f in floors:
+		# Внизу кухня с очагом или лавка, выше спальни. По лестнице у задней стены входят на каждый этаж.
+		var holes := []
+		for e: float in [-1.0, 1.0]:
+			holes.append_array([[e * win, -d * 0.5, 0.84, 0.95, 2.15], [e * win, d * 0.5, 0.84, 0.95, 2.15], [e * w * 0.5, 0.0, 0.84, 0.95, 2.15]])
+		if f > 0 and w > 5.6:
+			holes.append([0.0, -d * 0.5, 0.84, 0.95, 2.15])
+		var room := {"c": Vector3(0, f * H + 0.07 * float(f > 0), 0), "half": Vector2(w, d) * 0.5 - Vector2(T, T), "holes": holes, "high": H - 0.14, "use": "bed" if f > 0 else "shop" if shop else "live", "upstairs": floors > 1}
+		if floors > 1:
+			room.hatch = Vector2(w * 0.5 - T - 0.52, d * 0.5 - T - 0.55)
+			if f == 0:
+				room.free = lane([Vector2(w * 0.5 - T - 0.5, d * 0.5 - 0.8), Vector2(1.2, d * 0.5 - 2.3), Vector2(0, 1.0 - d * 0.5)])
+		if f == 0:
+			room.door = Vector3(0, 0, -d * 0.5)
+		room.busy = []
+		rooms.append(room)
+	# Дымоход идёт от очага прямо вверх, через все этажи.
+	var crest := top + w * 0.36 + 0.7
+	for e: Dictionary in HouseBuild._hearths({"rooms": rooms, "q": {"rich": 1, "at": ["city"]}, "lift": 0.0, "skins": ["plaster"], "tone": no}):
+		var h := crest - float(e.from)
+		var yaw := atan2(float(e.n.x), float(e.n.y))
+		out.append(_p("ashlar", Vector3(e.at.x, float(e.from) + h * 0.5, e.at.y), Vector3(0.6, h, 0.46), yaw, {"pipe": true}))
+		out.append(_p("ashlar", Vector3(e.at.x, crest + 0.09, e.at.y), Vector3(0.80, 0.18, 0.66), yaw))
+	for f in rooms.size():
+		out.append_array(Rooms.fit(rooms[f], "town", 1, no + f * 7, T))
 	return out
 
 
@@ -380,8 +414,8 @@ static func crane() -> Array:
 	out.append(["beam", jib, Vector3(8.0, 0.26, 0.26), {}])
 	out.append(["beam", Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, 1.05), Vector3(0, 3.1, -1.75)), Vector3(3.3, 0.18, 0.18), {}])
 	var tip := Vector3(0, 3.0 + 7.8 * sin(ang), -0.4 - 7.8 * cos(ang))
-	out.append(_up("beam", tip + Vector3(0, -5.2, 0), 5.1, 0.05, {"paint": "b99a63"}))
-	out.append(_p("barrel", tip + Vector3(0, -5.7, 0), Vector3(0.66, 0.9, 0.66)))
+	# Без дела канат выбран, груз на нём не висит: иначе мачты и борт судна у пирса цепляют его и не отойти.
+	out.append(_up("beam", tip + Vector3(0, -0.9, 0), 0.8, 0.05, {"paint": "b99a63"}))
 	return out
 
 
@@ -535,12 +569,54 @@ static func _section(t: Transform3D, side: float, first: float, least: int, most
 	return {"f": f, "len": pts.size() * BAY}
 
 
+## Есть ли отсюда выход: порт на замкнутом озере судам ни к чему, в него не войти и из него не уйти. known - уже обойдённая вода:
+## клетка -> выходит ли она на простор. Считать можно в потоке.
+static func outlet(p: Vector3, known := {}) -> bool:
+	var w := G.world
+	var S := 6.0
+	var o := Vector2i(roundi(p.x / S), roundi(p.z / S))
+	var wet := func(c: Vector2i) -> bool:
+		var l := w.water_level(c.x * S, c.y * S)
+		return l > -900.0 and w.height(c.x * S, c.y * S) < l - 1.9
+	if not wet.call(o):
+		# У самой кромки мелко: ближайшая глубокая клетка.
+		var near := Vector2i.MAX
+		for r in range(1, 6):
+			for x in range(-r, r + 1):
+				for z in range(-r, r + 1):
+					if maxi(absi(x), absi(z)) == r and near == Vector2i.MAX and wet.call(o + Vector2i(x, z)):
+						near = o + Vector2i(x, z)
+		if near == Vector2i.MAX:
+			return false
+		o = near
+	if known.has(o):
+		return known[o]
+	var seen := {o: true}
+	var turn: Array[Vector2i] = [o]
+	var i := 0
+	var out := false
+	while i < turn.size() and not out and turn.size() < 9000:
+		var c := turn[i]
+		i += 1
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n := c + d
+			if seen.has(n) or not wet.call(n):
+				continue
+			seen[n] = true
+			turn.append(n)
+			out = out or (Vector2(n - o) * S).length() > 260.0
+	for c in turn:
+		known[c] = out
+	return out
+
+
 ## Лучшее место порта в округе деревни: где набережная выйдет длиннее, вода шире, а до огня ближе. Причал и стапель не трогаем.
 ## Считать можно в потоке. job: p, fire, shore, yard.
 static func scout(job: Dictionary) -> Dictionary:
 	var w := G.world
 	var best := {}
 	var most := -1e9
+	var known := {}
 	var seen: Array[Vector3] = []
 	var frames: Array[Transform3D] = []
 	var old := Vector3(job.shore[0], 0, job.shore[1])
@@ -576,8 +652,18 @@ static func scout(job: Dictionary) -> Dictionary:
 			if bad:
 				continue
 			var wide := minf(reach(q.f, 0.0), reach(q.f, side * float(q.len) * 0.3))
-			var cost := minf(long, 130.0) + minf(wide, 80.0) * 1.1 - maxf(0.0, G.flat((q.f as Transform3D).origin).distance_to(G.flat(job.fire)) - 35.0) * 0.8
-			if wide > 24.0 and cost > most:
+			# Порту нужна глубина у конца пирса: где и шлюпу мелко, там строят мостки, а не порт.
+			var bed := 0.0
+			var tip := 14.0
+			for z in range(8, 42, 3):
+				var d := minf(_deep(q.f, 0.0, -float(z)), _deep(q.f, side * float(q.len) * 0.3, -float(z)))
+				if d > bed and float(z) + 21.0 < wide:
+					bed = d
+					tip = z
+			if bed < 2.0:
+				continue
+			var cost := minf(bed, 4.5) * 9.0 + minf(long, 130.0) + minf(wide, 80.0) * 1.1 - maxf(0.0, G.flat((q.f as Transform3D).origin).distance_to(G.flat(job.fire)) - 35.0) * 0.8
+			if wide > 24.0 and cost > most and outlet((q.f as Transform3D) * Vector3(0, 0, -tip), known):
 				most = cost
 				best = q
 	return best
@@ -753,7 +839,7 @@ static func _wing(f: Transform3D, l: float, side: float, no: int, last: bool, to
 	var w3 := func(x: float, y: float, z: float) -> Array: return G.arr(f * Vector3(x, y, z))
 	if no % 2 == 0:
 		var px := side * -l * 0.12
-		var long := _span(f, px, 16.0, 34.0, 3.6)
+		var long := _span(f, px, 16.0, 40.0, 4.2)
 		var pier := Transform3D(Basis.IDENTITY, Vector3(px, -0.25, 0))
 		out.append_array(_move(jetty(long, 3.4, 10.0, func(x: float, z: float) -> float: return _ground(f, px + x, z) + 0.25), pier))
 		for i in 4:
@@ -807,7 +893,7 @@ static func plan(v: Dictionary, q: Dictionary) -> Array:
 		out.append(_p("ashlar", Vector3(bx, -0.3 - i * 0.3 - 0.75, -0.25 - i * 0.42), Vector3(3.0, 1.5, 0.46)))
 	# Пирс.
 	var px := side * -l * 0.32
-	var long := _span(f, px, 14.0, 30.0, 3.4)
+	var long := _span(f, px, 14.0, 42.0, 4.6)  # к концу пирса подходят суда с осадкой в четыре метра
 	var pier := Transform3D(Basis.IDENTITY, Vector3(px, -0.25, 0))
 	out.append_array(_move(jetty(long, 3.4, 12.0, func(x: float, z: float) -> float: return _ground(f, px + x, z) + 0.25), pier))
 	out.append_array(_move(crane(), pier * Transform3D(Basis(Vector3.UP, side * 0.5 * PI), Vector3(-side * 3.9, 0, -long - 2.5))))
@@ -913,9 +999,10 @@ static func plan(v: Dictionary, q: Dictionary) -> Array:
 		out.append_array(_wing(w.f, w.len, side, i, i == wings.size() - 1, tone, into))
 		was = w
 	var roads := []
-	for z: float in [55.0, 75.0, 95.0, 120.0, 150.0, 190.0]:
-		for x: float in [0.0, -0.7, 0.7, -1.6, 1.6]:
-			if _deep(f, x * l, -z) > 4.2 and roads.size() < 3 and not roads.any(func(o: Array) -> bool: return G.vec(o).distance_to(f * Vector3(x * l, sea, -z)) < 34.0):
-				roads.append(w3.call(x * l, sea, -z))
+	for low: float in [6.4, 4.2]:  # сперва места для больших кораблей
+		for z: float in [70.0, 85.0, 105.0, 130.0, 160.0, 190.0]:
+			for x: float in [0.0, -0.7, 0.7, -1.6, 1.6]:
+				if _deep(f, x * l, -z) > low and roads.size() < (2 if low > 5.0 else 3) and not roads.any(func(o: Array) -> bool: return G.vec(o).distance_to(f * Vector3(x * l, sea, -z)) < 60.0):
+					roads.append(w3.call(x * l, sea, -z))
 	v.port = {"xf": G.xf_arr(f), "len": l, "y": f.origin.y - TOP, "top": f.origin.y, "root": w3.call(px, -0.2, 0.0), "tip": w3.call(px, -0.2, -long - 2.0), "wide": 3.4, "berths": berths, "piers": into.piers, "slips": into.slips, "stores": into.stores, "wings": wings.map(func(o: Dictionary) -> Array: return [G.xf_arr(o.f), o.len]), "roads": roads, "boats": [w3.call(bx, sea, -3.6), f.basis.get_euler().y + PI * 0.5], "store": w3.call(wx, 0.05, 0.6), "crane": w3.call(px - side * 3.9, -0.2, -long - 2.5), "side": side}
 	return out

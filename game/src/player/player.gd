@@ -102,7 +102,7 @@ func _ready() -> void:
 	camera.top_level = true
 	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	camera.near = 0.04
-	camera.cull_mask = 0xFFFFF & ~Shade.LAYER
+	camera.cull_mask = 0xFFFFF & ~(Shade.LAYER | Shade.LIVE)
 	camera.far = 2400.0
 	camera.fov = 72.0
 	add_child(camera)
@@ -329,6 +329,7 @@ func _physics_process(dt: float) -> void:
 		_resting(dt)
 		return
 	G.folk.culprit.curb(self)
+	G.folk.jail.curb(self)
 	_move(dt)
 	G.folk.culprit.pin(self)
 	_unbury()
@@ -433,6 +434,7 @@ func _move(dt: float) -> void:
 		sp *= 1.0 - acts.tug.holds(self, dir)
 	if acts.tug.hauling:
 		sp *= 0.35
+	sp *= G.folk.jail.drag()
 	if food < 5.0 or thirst < 5.0:
 		sp *= 0.7
 	# Лестница.
@@ -447,6 +449,8 @@ func _move(dt: float) -> void:
 		# Плывя мимо, за ванты не цепляются: тоже только если плыть прямо на них.
 		if in_water and _held.is_empty() and grip.get("net", false) and dir.dot(-(grip.n as Vector3)) < 0.3:
 			grip = {}
+	if grip.is_empty() and not _held.is_empty() and not _held.get("net", false) and not _held.has("along") and stick.y < -0.2:
+		_let_go = maxf(_let_go, 0.35)  # сошёл с лестницы: за снасти рядом сразу не хватается
 	_held = grip
 	if not grip.is_empty():
 		climbing = true
@@ -473,6 +477,13 @@ func _move(dt: float) -> void:
 	_vy_was = velocity.y
 	var fly := not is_on_floor()
 	_stair(dt)
+	# Судно на ходу для пловца - не стена, и он для судна не камень: корпус отодвигает его, а сам идёт дальше.
+	var afloat := (in_water or is_on_floor() and _wading()) and not climbing and deck == null and _rammed()
+	if afloat != _free_swim:
+		_free_swim = afloat
+		collision_mask = (collision_mask & ~G.LAYER_VEHICLE) if afloat else (collision_mask | G.LAYER_VEHICLE)
+	if afloat:
+		_shove()
 	move_and_slide()
 	_find_deck()
 	if is_on_floor() and fly and not in_water:
@@ -518,7 +529,8 @@ func _climb(g: Dictionary, dir: Vector3, side: Vector3) -> void:
 		velocity += side * stick.x * 1.2
 	if float(g.t) > 0.94 and up > 0.2 and not g.get("net", false):
 		# Верх: переваливаемся через край.
-		velocity = Vector3(0, 2.6, 0) - n * 2.4
+		var over := (n * Vector3(1, 0, 1)).normalized() if absf(n.y) < 0.9 else n  # у наклонной лестницы край так же высок, как у прямой
+		velocity = Vector3(0, 2.6, 0) - over * 2.4
 	if float(g.t) < (0.12 if g.get("net", false) else 0.04) and up < -0.2:
 		_let_go = 0.4
 		if g.get("net", false):
@@ -604,6 +616,78 @@ func _swim(dir: Vector3, dt: float, over: float) -> void:
 	if _step > 1.1:
 		_step = 0.0
 		G.snd.at("swim", global_position, -8.0)
+
+
+var _free_swim := false
+var _hull: Vehicle = null  # чей борт сейчас отодвигает
+
+
+## Стоит на дне по колено и глубже.
+func _wading() -> bool:
+	var l := G.water.level(global_position)
+	return l > global_position.y + 0.2 and G.water.covers(global_position + Vector3(0, 0.1, 0))
+
+
+## Идёт ли на пловца судно. Кто внутри обводов - стоит в лодке или в залитом трюме, того борт и дно держат как всегда.
+func _rammed() -> bool:
+	for n: Node in G.game.vehicles.get_children():
+		var v := n as Vehicle
+		if v == null or not v._afloat or v._len < 2.4 or v.linear_velocity.length() < (0.1 if v == _hull else 0.3):
+			continue
+		var o := v.global_transform.affine_inverse() * global_position
+		var hl := v._len * 0.5
+		if absf(o.z) > hl + 2.0 or absf(o.x) > v._wide * 0.5 + 2.0:
+			continue
+		if _hull_k(v, o) > (0.6 if v == _hull else 0.95):
+			_hull = v
+			return true
+	_hull = null
+	return false
+
+
+## Насколько далеко место от середины судна: 1 - на обводах.
+func _hull_k(v: Vehicle, o: Vector3) -> float:
+	return absf(o.x) / maxf(v._wide * 0.5, 0.1) + pow(minf(absf(o.z) / (v._len * 0.5), 1.2), 4.0)
+
+
+## Корпус рядом отодвигает и ведёт перед собой, но только наружу. Доска борта тоньше человека: ближний выход из неё бывает и внутрь
+## лодки, поэтому такой толчок заменяется толчком от судна.
+func _shove() -> void:
+	var o := _hull.global_transform.affine_inverse() * global_position
+	var hl := _hull._len * 0.5
+	var away := _hull.global_basis * Vector3(signf(o.x) / maxf(_hull._wide * 0.5, 0.1), 0, signf(o.z) * 4.0 * pow(minf(absf(o.z) / hl, 1.2), 3.0) / hl)
+	away = Vector3(away.x, 0, away.z).normalized()
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _cap
+	q.transform = _shape.global_transform
+	q.collision_mask = G.LAYER_VEHICLE
+	q.margin = 0.02
+	var push := Vector3.ZERO
+	for i in 6:
+		var pts := get_world_3d().direct_space_state.collide_shape(q, 8)
+		if pts.is_empty():
+			break
+		var best := Vector3.ZERO
+		for k in range(0, pts.size(), 2):
+			var d := pts[k + 1] - pts[k]
+			if d.length() > best.length():
+				best = d
+		if best.length() < 0.001:
+			break
+		# Вниз из-под днища - можно, а вверх нельзя: по развалу борта пловца поднимало бы через планширь.
+		if best.y > 0.0:
+			best = Vector3(best.x, 0, best.z)
+		if best.dot(away) < best.length() * 0.2 and best.y > -best.length() * 0.8 or best.length() < 0.02:
+			best = away * maxf(best.length(), 0.12)
+		push += best
+		q.transform.origin += best
+	if push != Vector3.ZERO:
+		# Сдвигают, а не переставляют: под днищем бывает мелко, и сквозь дно пловца не вдавит. Вниз некуда - выталкивает вбок.
+		var hit := move_and_collide(push.limit_length(0.7))
+		if hit and push.y < 0.0:
+			move_and_collide(away * maxf(hit.get_remainder().length(), 0.12))
+		var n := push.normalized()
+		velocity -= n * minf(0.0, velocity.dot(n) - _hull.linear_velocity.dot(n))
 
 
 func _wall_ahead() -> bool:
@@ -784,6 +868,14 @@ func respawn() -> void:
 	ill = 0.0
 	drunk = 0.0
 	dead = false
+
+
+## Везут: тело замирает, место каждый кадр ставит тот, кто везёт. Вода считается в физике, а она стоит, поэтому «в воде» снимаем сами:
+## иначе выловленного из воды всю дорогу кусали бы акулы.
+func carried() -> void:
+	in_water = false
+	eye_water = -1000.0
+	set_physics_process(false)
 
 
 func sit(v: Vehicle, seat: Transform3D) -> void:

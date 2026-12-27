@@ -1,10 +1,22 @@
 class_name HouseScreen
 extends Control
-## Заказ дома отряду: вид, стены, крыша, размер, этажи, сколько в ряд. Справа картинка, сколько надо материала и что уже есть, сколько
+## Заказ дома отряду: вид из каталога (Houses) или простой, стены, крыша, размер, этажи, сколько в ряд. Справа картинка, сколько надо материала и что уже есть, сколько
 ## людей и времени. Вторая страница - обставить готовый дом.
 
 const LEFT := 700.0
 const RIGHT := 540.0
+
+## Полки каталога: [название, виды].
+static var SHELVES: Array = Lang.rows([
+	{"n": "Срубы и хаты", "ids": ["kurna", "izba", "five", "mezon", "hata", "fisher"]},
+	{"n": "Деревня", "ids": ["cottage", "cruck", "cape", "farm", "chalet", "creole"]},
+	{"n": "Город", "ids": ["timber", "guild", "dutch", "brick", "burgher", "shop", "master", "rent", "trade"]},
+	{"n": "Юг и усадьбы", "ids": ["mud", "terrace", "court", "pile", "longpile", "gallery", "manor"]},
+	{"n": "Простые", "ids": ["hut", "barrack", "stone", "flat"]},
+])
+static var COLOURS: Array = Lang.deep([["f4efe2", "белёный"], ["f2d58c", "охристый"], ["e9b98c", "персиковый"], ["d6ab74", "глиняный"], ["b5523c", "красный"], ["bcd3c4", "зелёный"], ["b9cfd2", "голубой"], ["c9c0ae", "серый"]])
+static var LEAVES: Array = Lang.deep([["4f7f7a", "морской"], ["9e3f2e", "красный"], ["3f5f8a", "синий"], ["5f7a48", "зелёный"], ["d9a83a", "жёлтый"], ["f1e6d0", "белый"], ["6e4a30", "бурый"], ["3d4046", "чёрный"]])
+var _shelf := -1
 
 static var last: Dictionary = {}  # прошлый заказ: в следующий раз начинают с него
 
@@ -17,6 +29,7 @@ var _box: VBoxContainer
 var _side: VBoxContainer
 var _foot: VBoxContainer  # главная кнопка: всегда на виду
 var _view: HouseView
+var _room := -1  # какую комнату обставить, -1 - весь дом
 var _plan_key := ""
 var _parts: Array = []
 var _title: Label
@@ -183,10 +196,22 @@ func _build_page() -> void:
 	_title.text = Lang.t("Построить дом")
 	last = o.duplicate()
 	var k := CabinPlan.kind(o.kind)
-	_rows("", CabinPlan.KINDS.map(func(q: Dictionary) -> Array: return [q.n, _pick.bind("kind", q.id), q.id == o.kind]), 4)
+	if _shelf < 0:
+		_shelf = maxi(0, range(SHELVES.size()).filter(func(i: int) -> bool: return o.kind in SHELVES[i].ids).front())
+	_rows("", range(SHELVES.size()).map(func(i: int) -> Array: return [SHELVES[i].n, func() -> void:
+		_shelf = i
+		if not o.kind in SHELVES[i].ids:
+			_take(SHELVES[i].ids[0])
+		else:
+			_show(), i == _shelf]), 5)
+	_rows("", (SHELVES[_shelf].ids as Array).map(func(id: String) -> Array: return [CabinPlan.kind(id).n, _take.bind(id), id == o.kind]), 3 if (SHELVES[_shelf].ids as Array).size() > 4 else 4)
 	_box.add_child(Kit.wrap(str(k.about), 17, Color(Kit.IV, 0.8)))
-	_rows(Lang.t("Стены"), (k.walls as Array).map(func(id: String) -> Array: return [CabinPlan.WALLS[id], _pick.bind("wall", id), id == o.wall]), 5 if (k.walls as Array).size() > 3 else 3)
-	_rows(Lang.t("Крыша"), (k.roofs as Array).map(func(id: String) -> Array: return [CabinPlan.ROOFS[id], _pick.bind("roof", id), id == o.roof]), maxi(3, (k.roofs as Array).size()))
+	if k.has("book"):
+		_colours()
+	else:
+		_rows(Lang.t("Стены"), (k.walls as Array).map(func(id: String) -> Array: return [CabinPlan.WALLS[id], _pick.bind("wall", id), id == o.wall]), 5 if (k.walls as Array).size() > 3 else 3)
+	if (k.roofs as Array).size() > 1:
+		_rows(Lang.t("Крыша"), (k.roofs as Array).map(func(id: String) -> Array: return [CabinPlan.ROOFS[id], _pick.bind("roof", id), id == o.roof]), maxi(3, (k.roofs as Array).size()))
 	var sizes := []
 	for i in 3:
 		var q := o.duplicate()
@@ -225,6 +250,49 @@ func _build_page() -> void:
 		HouseGhost.begin(s, o)
 		G.hud.close(), RIGHT, true, 60.0)
 	_foot.add_child(go)
+
+
+## Другой вид: размер и цвета начинают с книжных.
+func _take(id: String) -> void:
+	o.kind = id
+	for q: String in ["paint", "leaf", "floors", "tone"]:
+		o.erase(q)
+	if Houses.BOOK.has(id):
+		o.size = 1
+	o = CabinPlan.tidy(o)
+	_show()
+
+
+## Расцветка целиком и по частям: стены, ставни с дверью.
+func _colours() -> void:
+	var q: Dictionary = Houses.BOOK[o.kind]
+	_rows(Lang.t("Расцветка"), range(4).map(func(i: int) -> Array: return [str(i + 1), func() -> void:
+		o.erase("paint")
+		o.erase("leaf")
+		_pick("tone", i), int(o.get("tone", 0)) == i and not o.has("paint") and not o.has("leaf")]), 4)
+	if q.has("tones"):
+		_spots(Lang.t("Цвет стен"), COLOURS, "paint")
+	if str(q.skin[0]) != "log":
+		_spots(Lang.t("Дверь") if q.has("bare") else Lang.t("Ставни и дверь"), LEAVES, "leaf")
+
+
+func _spots(name: String, list: Array, key: String) -> void:
+	_box.add_child(Kit.label(name, 18, Color(Kit.IV, 0.85), true))
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	_box.add_child(h)
+	for q: Array in list:
+		var b := Kit.button("", _pick.bind(key, q[0]), str(o.get(key, "")) == q[0])
+		b.custom_minimum_size = Vector2((LEFT - 8.0 * (list.size() - 1)) / list.size(), 48)
+		b.tooltip_text = q[1]
+		var spot := Panel.new()
+		spot.add_theme_stylebox_override("panel", Kit.box(Color(str(q[0])), 7, 0, 2, Kit.BROWN))
+		spot.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		for e: Array in [["offset_left", 14.0], ["offset_top", 11.0], ["offset_right", -14.0], ["offset_bottom", -11.0]]:
+			spot.set(e[0], e[1])
+		spot.mouse_filter = MOUSE_FILTER_IGNORE
+		b.add_child(spot)
+		h.add_child(b)
 
 
 ## Сырьё: сколько нужно и сколько уже лежит в запасе.
@@ -293,6 +361,18 @@ func _fit_page() -> void:
 		_view.visible = false
 		_box.add_child(Kit.wrap(Lang.t("%s ещё строят. Обставлять можно, когда закончат") % CabinPlan.title(h.o), 18))
 		return
+	var many := (h.rooms as Array).size()
+	if many < 2 or _room >= many:
+		_room = -1
+	if many > 1:
+		var pick := [[Lang.t("Все"), func() -> void:
+			_room = -1
+			_show(), _room < 0]]
+		for i in many:
+			pick.append([str(i + 1), func() -> void:
+				_room = i
+				_show(), i == _room])
+		_rows(Lang.t("Какая комната"), pick, 6)
 	_box.add_child(Kit.label(Lang.t("Что поставить"), 18, Color(Kit.IV, 0.85), true))
 	for i in Furnish.SETS.size():
 		var q: Dictionary = Furnish.SETS[i]
@@ -300,24 +380,29 @@ func _fit_page() -> void:
 			_set = i
 			_show(), LEFT, i == _set, 58.0))
 		_box.add_child(Kit.wrap(str(q.about), 16, Color(Kit.IV, 0.8)))
-	_view.visible = h.o.kind != "own"
-	if h.o.kind != "own":
-		_view.show_house(h.o)
-	var list := c.fit.guess(_house, _set)
+	if Furnish.SETS[_set].has("style"):
+		var one := maxi(0, _room)
+		_view.visible = true
+		_view.show_room(c.fit.sample(_house, _set, one), h.rooms[one], "%d %d %d %d" % [_house, _set, one, s.mates.size()])
+	else:
+		_view.visible = h.o.kind != "own"
+		if h.o.kind != "own":
+			_view.show_house(h.o)
+	var list := c.fit.guess(_house, _set, _room)
 	var places := 0
 	for n in c.fit.share(_house):
 		places += n
 	_side.add_child(Kit.wrap(Lang.t("Комнат: %d. Людей вместе с тобой: %d, спальных мест будет: %d. Двери и проходы останутся свободны") % [(h.rooms as Array).size(), s.mates.size() + 1, maxi(places, c.spots(h).size())], 18))
 	var names: Array[String] = []
 	for id: String in list:
-		names.append("%s %d" % [Lang.t("второй ярус нар") if id == "bunk" else Lang.low(Items.title(id)), int(list[id])])
+		names.append("%s %d" % [Furnish.title_of(id), int(list[id])])
 	_side.add_child(Kit.wrap(Lang.t("Сделают: ") + ", ".join(names), 16, Color(Kit.IV, 0.85)))
 	_needs(Furnish.price(list))
 	_foot.add_child(chip(Lang.t("Обставить"), func() -> void:
 		if s.mates.is_empty():
 			G.say(Lang.t("Обставлять некому: набери людей в деревнях"), "bad")
 			return
-		var bad := c.fit.order(_house, _set)
+		var bad := c.fit.order(_house, _set, _room)
 		if bad == "":
 			s.order({}, "furnish", true)
 			bad = ""

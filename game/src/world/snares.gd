@@ -266,7 +266,7 @@ static func quiet(p: Vector3, me := true) -> bool:
 	for s: Squad in [G.folk.squad, G.folk.crew]:
 		if not s.camp.is_empty() and G.flat(s.camp.at - p).length() < QUIET:
 			return false
-	return not G.folk.people.any(func(q: Person) -> bool: return is_instance_valid(q) and q.global_position.distance_to(p) < QUIET)
+	return not G.folk.people.any(func(q: Variant) -> bool: return is_instance_valid(q) and q.global_position.distance_to(p) < QUIET)
 
 
 # --- кто попался

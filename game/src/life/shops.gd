@@ -191,6 +191,7 @@ func tick(dt: float) -> void:
 			shop.last = G.sky.time
 			_man(v, i, shop)
 			_show(v, i, shop, me)
+			_wheel(v, shop)
 			if _slow < 0.0 and open_now():
 				_errand(v, shop)
 	if _slow < 0.0:
@@ -266,8 +267,8 @@ static func pick_job(v: Dictionary, shop: Dictionary) -> Dictionary:
 		var id := k + metal if k.ends_with("_") else k
 		if not Items.has(id) or on_shelf(shop, id) + Market.have(v, id) >= int(KEEP[shop.k][k]) or id in ["gunpowder", "bullet"] and not Bespoke.smith(v):
 			continue
-		for r: Dictionary in Recipes.list:
-			if r.out == id and (r.need as Dictionary).keys().all(func(e: String) -> bool: return int(raw.get(e, 0)) >= int(r.need[e])):
+		for r: Dictionary in Recipes.of(id):
+			if (r.need as Dictionary).keys().all(func(e: String) -> bool: return int(raw.get(e, 0)) >= int(r.need[e])):
 				return {"need": r.need, "out": id, "n": int(r.n), "how": "forge" if id.begins_with("ingot") or id.contains("_") and metal != "stone" else "build"}
 	# В городе пушки стоят готовые: льют их не чаще раза в двое суток и больше двух не держат.
 	if v.get("city", false) and int(shop.size) > 0 and on_shelf(shop, "cannon") < 2 and G.sky.time - float(shop.get("cast", -9.0)) > 2.0:
@@ -344,7 +345,7 @@ func deal(v: Dictionary, shop: Dictionary, get: Dictionary, give: Dictionary, ha
 			shop.shelf.erase(id)
 		G.folk.grudge.traded(v, id, ask(v, shop, id, int(get[id])))
 		if hand and id in Bespoke.HEAVY:
-			_set_out(shop, id, int(get[id]))
+			_set_out(v, shop, id, int(get[id]))
 		elif hand:
 			bag.gain({"id": id, "n": int(get[id])})
 	_praise(v, sum.buy + sum.sell)
@@ -355,14 +356,51 @@ func deal(v: Dictionary, shop: Dictionary, get: Dictionary, give: Dictionary, ha
 	return ""
 
 
-## Тяжёлое в руки не подать: выкатывают к мастерской.
-func _set_out(shop: Dictionary, id: String, n: int) -> void:
-	var s: Vector3 = Items.get_def(id).part.size
+## Тяжёлое в руки не подать: выкатывают к мастерской. Купленное ждёт в записи лавки, пока его не прикатят.
+func _set_out(v: Dictionary, shop: Dictionary, id: String, n: int) -> void:
 	for i in n:
-		var p := Bespoke._yard(shop, s) + Shops.frame(shop).basis.z * -1.9 * i
-		p.y = G.world.top(p.x, p.z) + s.y * 0.5 + 0.05
-		G.loose.spawn({"id": id, "n": 1}, Transform3D(Basis(Vector3.UP, float(shop.yaw)), p), Vector3.ZERO)
-	G.say(Lang.t("%s: стоит у мастерской, забирай") % Items.title(id), "ok")
+		(shop.get_or_add("out", []) as Array).append([id, i])
+	_wheel(v, shop)
+	if shop.has("out"):
+		G.say(Lang.t("%s: сейчас выкатят к мастерской") % Items.title(id), "ok")
+
+
+var _wheels := {}  # лавка -> {q, late}: кто катит и сколько ещё ждать свободного человека
+
+
+## Катит свободный житель, на глазах - только руками. Бросил на полдороге - возьмётся другой.
+func _wheel(v: Dictionary, shop: Dictionary) -> void:
+	if not shop.has("out"):
+		return
+	var key := "%s %s" % [v.id, shop.at]
+	var r: Dictionary = _wheels.get_or_add(key, {"q": null, "late": G.sky.time + 0.1})
+	if is_instance_valid(r.q) and (r.q as Person)._steps.any(func(e: Dictionary) -> bool: return e.get("wheel", "") == key):
+		return
+	var id: String = shop.out[0][0]
+	var s: Vector3 = Items.get_def(id).part.size
+	var at := Bespoke._yard(shop, s) + Shops.frame(shop).basis.z * -1.9 * int(shop.out[0][1])
+	at.y = G.world.top(at.x, at.z)
+	var put := func() -> void:
+		(shop.out as Array).pop_front()
+		if (shop.out as Array).is_empty():
+			shop.erase("out")
+		_wheels.erase(key)
+		G.loose.spawn({"id": id, "n": 1}, Transform3D(Basis(Vector3.UP, float(shop.yaw)), at + Vector3(0, s.y * 0.5 + 0.05, 0)), Vector3.ZERO)
+		G.snd.at("metal", at, -4.0)
+		G.say(Lang.t("%s: стоит у мастерской, забирай") % Items.title(id), "ok")
+	var from: Vector3 = Shops.frame(shop) * (ShopPlan.spots(int(shop.size)).door as Vector3)
+	var q: Person = null
+	for w: Person in Freight.idlers(v):
+		if q == null or w.global_position.distance_to(from) < q.global_position.distance_to(from):
+			q = w
+	if q == null:
+		if G.sky.time > float(r.late) and Rim.hidden(at):
+			put.call()
+		return
+	r.q = q
+	var side := at + (from - at).normalized() * 1.25
+	q.assign([{"go": from, "r": 1.4, "do": "lift", "t": 1.6, "face": from, "carry": "", "wait": 60.0, "fn": Callable(), "wheel": key},
+		{"go": side, "r": 0.7, "do": "drop", "t": 1.0, "face": at, "carry": "cannon" if id == "cannon" else Wares.look(id, 0), "wait": 120.0, "fn": put, "wheel": key}])
 
 
 ## Добрый покупатель - тоже знакомство: по крохам и не больше очка в сутки.
@@ -465,7 +503,7 @@ func _man(v: Dictionary, i: int, shop: Dictionary) -> void:
 	var h := G.sky.hour()
 	var want := h > OPEN - 0.35 and h < CLOSE
 	var q: Variant = men.get(i)
-	if is_instance_valid(q) and not (q as Person).dead:
+	if is_instance_valid(q) and not (q as Person).dead and (q as Person).brain is Vendor:
 		((q as Person).brain as Vendor).closing = not want
 		return
 	men.erase(i)
@@ -479,7 +517,7 @@ func _man(v: Dictionary, i: int, shop: Dictionary) -> void:
 	var seat: Vector3 = t * (ShopPlan.spots(int(shop.size)).at as Vector3)
 	var home := _home(v, i)
 	b.home = home
-	var far := seat.distance_to(G.player.global_position) > 34.0
+	var far := seat.distance_to(G.player.global_position) > 34.0 and Rim.hidden(seat)  # не на глазах - уже за прилавком, а то выходит из дома
 	var p := Brain.spawn(v, 80 + i, {"food": "farmer", "craft": "smith", "goods": "trader"}[shop.k], seat if far else home, b)
 	if far:
 		b.sit(p)
@@ -493,6 +531,13 @@ static func _home(v: Dictionary, i: int) -> Vector3:
 		return v.fire
 	var d: Vector3 = list[(i * 3 + 1) % list.size()]
 	var out := d + ((v.fire as Vector3) - d).normalized() * Vector3(1, 0, 1) * 3.6
+	# У большого дома в стольких шагах от середины ещё стена: ждут его у порога, а то лавочник так и ломился бы внутрь.
+	var g := Doorway.of(v, d + Vector3(0, 0.4, 0))
+	if not g.is_empty():
+		var way: PackedVector3Array = g.way
+		out = way[-1] - (g.f as Transform3D).basis.z * 0.6
+	for r: Array in Route.yards(v, out):
+		out = Route.outside(r, out, 0.9)
 	out.y = G.world.top(out.x, out.z)
 	return out
 
@@ -501,7 +546,10 @@ static func _home(v: Dictionary, i: int) -> Vector3:
 func _errand(v: Dictionary, shop: Dictionary) -> void:
 	var t := frame(shop)
 	var S := ShopPlan.spots(int(shop.size))
-	var free := G.folk.people.filter(func(q: Person) -> bool: return is_instance_valid(q) and q.village == v and not q.guest and not q.kid and not q.dead and q.brain == null and q._steps.is_empty() and q._talk <= 0.0 and q.state != "sleep")
+	var free := G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == v and not q.guest and not q.kid and not q.dead and q.brain == null and q._steps.is_empty() and q._talk <= 0.0 and q.state != "sleep")
+	var crew: Variant = v.get("crew")
+	if is_instance_valid(crew):
+		free = free.filter(func(q: Person) -> bool: return not (crew as Crew).lays(q))  # кто строит, за покупками пойдёт после
 	if free.is_empty():
 		return
 	var q: Person = free[G.rng.randi() % free.size()]
@@ -658,18 +706,24 @@ class Good extends StaticBody3D:
 	var shelf: Shelf
 	var id := ""
 
+	func _model(to: Node3D) -> MeshInstance3D:
+		var m := G.item_model({"id": id, "n": 1}, to)
+		m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		m.visibility_range_end = 30.0  # мелочь на полке издали не видна, а рисовать её стоит столько же
+		for c in m.get_children():
+			if c is MeshInstance3D:
+				(c as MeshInstance3D).visibility_range_end = 30.0
+		return m
+
 	func build(k: int) -> void:
 		collision_layer = G.LAYER_LOOSE
 		collision_mask = 0
 		var hold := Node3D.new()
 		add_child(hold)
-		var m := G.item_model({"id": id, "n": 1}, hold)
-		m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		m.visibility_range_end = 30.0  # мелочь на полке издали не видна, а рисовать её стоит столько же
+		var m := _model(hold)
 		var box := m.transform * m.get_aabb()
 		for c in m.get_children():
 			if c is MeshInstance3D:
-				(c as MeshInstance3D).visibility_range_end = 30.0
 				box = box.merge(m.transform * ((c as MeshInstance3D).transform * (c as MeshInstance3D).get_aabb()))
 		# Длинное кладут вдоль прилавка, крупное показывают уменьшенным: образец.
 		if box.size.y > maxf(box.size.x, box.size.z) * 1.6:
@@ -687,7 +741,10 @@ class Good extends StaticBody3D:
 		var n := mini(3, Shops.on_shelf(shelf.v.shops[shelf.i], id))
 		if n > 1 and wide < 0.26 and box.size.z * z < 0.30:
 			for e in n - 1:
-				var twin := hold.duplicate() as Node3D
+				# Лепим заново: копируя узел, движок спрашивает видеосервер о каждой настройке и всякий раз ждёт конца кадра.
+				var twin := Node3D.new()
+				twin.transform = hold.transform
+				_model(twin)
 				var side := 1.0 if e == 0 else -1.0
 				twin.position += Vector3(side * (wide + 0.03), 0, 0.03 * (e - 0.5))
 				add_child(twin)
@@ -736,6 +793,7 @@ class Vendor extends Brain:
 	var _work := 0.0
 	var _busy := false
 	var _hello := 0.0
+	var _seek := 0.0  # когда снова искать дело
 	var _give := 0.0
 	var _out := false
 	var _late := 0.0
@@ -797,6 +855,9 @@ class Vendor extends Brain:
 		if _way.is_empty():
 			q.stroll = 0.0
 			return false
+		# На дорожке у входа стоит игрок: лавочник обходит его, а не ждёт, пока тот уступит место.
+		if _way.size() > 1 and G.flat(G.player.global_position).distance_to(G.flat(_way[0])) < 0.95 and G.flat(q.global_position).distance_to(G.flat(_way[0])) < 1.2:
+			_way.pop_front()
 		var to: Vector3 = _way[0] - q.global_position
 		var door := Doorway._door(_t().origin) if int(_shop().size) > 0 else null
 		if door and door.xf.origin.distance_to(q.global_position) < 1.5:
@@ -839,7 +900,7 @@ class Vendor extends Brain:
 				return [Vector3.INF, 0.0]
 			q.state = "walk"
 			bound = gate if d.length() > 8.0 else Vector3.INF
-			return [q._bypass(d, dt) if d.length() > 3.0 else d, 1.7]
+			return [d, 1.7]  # дома обходит сам Person, второй раз за кадр не надо
 		if _step(q, dt, 1.4):
 			return [Vector3.INF, 0.0]
 		q.velocity = Vector3.ZERO
@@ -887,7 +948,9 @@ class Vendor extends Brain:
 				return [Vector3.INF, 0.0]
 		else:
 			_look_at(q, t * (s.front as Vector3), dt)
-			if not shop.has("job"):
+			_seek -= dt
+			if not shop.has("job") and _seek <= 0.0:
+				_seek = 1.0  # не из чего - склад за кадр не пополнится
 				var j := Shops.pick_job(v, shop)
 				if not j.is_empty():
 					Shops._begin(shop, j)
@@ -922,4 +985,4 @@ class Vendor extends Brain:
 		if d.length() < 1.4 or _late > 90.0 and not Brain.seen(q.global_position + Vector3(0, 1, 0)):
 			done = true
 		q.state = "walk"
-		return [q._bypass(d, dt) if d.length() > 3.0 else d, 1.6]
+		return [d, 1.6]  # дома обходит сам Person, второй раз за кадр не надо

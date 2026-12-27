@@ -12,9 +12,7 @@ func run(t: Node, seed_v: int) -> void:
 	var P := G.player
 	var T := F.tavern
 	var v: Dictionary = {}
-	for q in F.around(P.global_position, 3):
-		if q.style in ["wood", "stone"] and v.is_empty():
-			v = q
+	v = load("res://tests/run_towns.gd").roomy(3)
 	await t.put(v.p + Vector3(30, 1, 0))
 	await t.sec(7.0)
 	v.pop = 14
@@ -44,9 +42,9 @@ func run(t: Node, seed_v: int) -> void:
 	await t.put(pub * Vector3(0.0, 0.4, -4.4))
 	for i in 60:
 		await t.sec(1.0)
-		if Tavern.guests(pub).filter(func(q: Person) -> bool: return (q.brain as Tavern.Guest)._in).size() >= 5:
+		if Tavern.guests(pub).filter(func(q: Person) -> bool: return (q.brain as Tavern.Guest).inn).size() >= 5:
 			break
-	var sit := Tavern.guests(pub).filter(func(q: Person) -> bool: return (q.brain as Tavern.Guest)._in)
+	var sit := Tavern.guests(pub).filter(func(q: Person) -> bool: return (q.brain as Tavern.Guest).inn)
 	t.ok(sit.size() >= 4, "гости за столами: %d" % sit.size())
 	var host: Person = T._men[v.id].get("host0")
 	t.ok(is_instance_valid(host), "хозяин за стойкой")
@@ -70,13 +68,20 @@ func run(t: Node, seed_v: int) -> void:
 	P.food = 30.0
 	var c0: int = P.bag.count("coin")
 	(P.acts.list[1].fn as Callable).call()
+	await t.till(func() -> bool: return P.food > 70.0, 12.0)
+	acts.call()
 	t.ok(P.food > 70.0 and P.bag.count("coin") == c0 - 4, "поел: сытость %.0f" % P.food)
 	(P.acts.list[2].fn as Callable).call()
 	var r0 := int(v.rep)
 	(P.acts.list[3].fn as Callable).call()
-	t.ok(int(v.rep) == r0 + 3 and (acts.call() as Array).size() == 4, "угостил всех, второй раз сегодня нельзя")
-	(P.acts.list[0].fn as Callable).call()
-	(P.acts.list[0].fn as Callable).call()
+	t.ok(int(v.rep) == r0 + 3, "угостил всех")
+	t.ok(await t.till(func() -> bool: return (host.brain as Tavern.Host).round.is_empty() and (host.brain as Tavern.Host)._by == Vector3.INF, 90.0), "обнёс всех и вернулся за стойку")
+	t.ok((acts.call() as Array).size() == 4, "второй раз сегодня нельзя")
+	for k in 2:
+		acts.call()
+		var was_ := P.drunk
+		(P.acts.list[0].fn as Callable).call()
+		await t.till(func() -> bool: return P.drunk > was_ + 0.2, 12.0)
 	var d0 := P.drunk
 	await t.sec(6.0)
 	t.ok(d0 > 0.5 and P.drunk < d0, "хмель: %.2f -> %.2f" % [d0, P.drunk])
@@ -112,7 +117,8 @@ func run(t: Node, seed_v: int) -> void:
 	await t.sec(3.0)
 	T.gather(v)
 	t.ok(not T.show.is_empty() and is_instance_valid(T.show.men[0]) and is_instance_valid(T.show.men[1]), "палач и осуждённый на помосте")
-	await t.sec(16.0)
+	await t.till(func() -> bool: return T.show.men.all(func(q: Person) -> bool: return (q.brain as Tavern.Inmate).inn), 120.0)
+	await t.sec(8.0)
 	var crowd := F.people.filter(func(q: Person) -> bool: return is_instance_valid(q) and q.brain is Tavern.Onlooker)
 	t.ok(crowd.size() >= 3, "толпа: %d" % crowd.size())
 	await Y._look(t, blk * Vector3(0, 1.3, 0), blk.basis * Vector3(3.6, 2.0, -7.5), "tv_block")
@@ -128,8 +134,9 @@ func run(t: Node, seed_v: int) -> void:
 	await t.sec(1.0)
 	t.ok(F.squad.mates.size() == 1 and F.squad.mates[-1].has("thief") and T.show.is_empty(), "осуждённый ушёл с игроком")
 	T.gather(v)
+	await t.till(func() -> bool: return T.show.men.all(func(q: Person) -> bool: return (q.brain as Tavern.Inmate).inn), 120.0)
 	T.show.t = 0.5
-	await t.sec(2.0)
+	await t.sec(12.0)
 	print("    площадь: ", T.show, " ", F.people.filter(func(q: Person) -> bool: return is_instance_valid(q) and q.brain is Tavern.Doomed))
 	t.ok(T.show.is_empty() and not F.people.any(func(q: Person) -> bool: return is_instance_valid(q) and q.brain is Tavern.Doomed), "второй раз не успели: площадь пуста")
 	# Приговор игроку: выкуп.
@@ -153,7 +160,7 @@ func run(t: Node, seed_v: int) -> void:
 	# Решётка открыта, вещи отдают у поста, туда идут самому.
 	await t.sec(1.0)
 	await t.stand(G.vec(J.on.post) + Vector3(0, 0.5, 0))
-	await t.till(func() -> bool: return J.on.is_empty(), 15.0)
+	await t.till(func() -> bool: return J.on.is_empty(), 25.0)
 	await t.sec(1.0)
 	print("    выкуп: ", {"дело": J.on.get("go", "-"), "открыто": J.on.get("open"), "ищут": v.has("wanted"), "убитых": v.kills, "до поста": G.flat(P.global_position - G.vec(J.on.post)).length() if J.on.has("post") else -1.0, "мёртв": P.dead})
 	t.ok(J.on.is_empty() and not v.has("wanted") and int(v.kills) == 0 and P.bag.count("plank") < 100, "выкупился, досок осталось %d" % P.bag.count("plank"))

@@ -88,8 +88,9 @@ static func _kg(id: String, n := 1) -> float:
 func craft(v: Vehicle) -> Array:
 	var out := []
 	for n: Node in G.game.vehicles.get_children():
-		if n is Vehicle and not (n as Vehicle).lost and (n as Vehicle).stowed == v and (n as Vehicle)._len < 9.6 and not (n as Vehicle).is_raft():
+		if n is Vehicle and not (n as Vehicle).lost and (n as Vehicle).stowed == v and (n as Vehicle)._len < 10.6 and not (n as Vehicle).is_raft():
 			out.append(n)
+	out.append_array(Boats.on(v))
 	for i in s.count("boat"):
 		out.append(null)
 	if out.is_empty() and s.host:
@@ -622,7 +623,7 @@ func _wait() -> void:
 ## Игрок в воде: за ним идёт ближняя свободная шлюпка. ship - судно ещё на плаву, и сквозь него не плывут. true - пошла.
 func _reach_me(v: Vehicle = null) -> bool:
 	var p := G.player
-	if p.dead or p.vehicle != null or p.is_on_floor() or Seaway.depth(p.global_position) <= 0.8 or v != null and rides(v) or boats.any(func(l: Lifeboat) -> bool: return l.me or l._want == p):
+	if p.dead or p.vehicle != null or p.is_on_floor() and not p.in_water or Seaway.depth(p.global_position) <= 0.8 or v != null and rides(v) or boats.any(func(l: Lifeboat) -> bool: return l.me or l._want == p):
 		return false
 	var best: Lifeboat = null
 	for l in boats:
@@ -705,6 +706,8 @@ func _pick() -> void:
 			return free[0] if not free.is_empty() and free[0].global_position.distance_to(at) < 260.0 else null
 		if _reach_me():
 			return
+		if cap == "stay" and not p.dead and p.vehicle == null and Seaway.depth(p.global_position) > 0.8 and by.call(p.global_position) != null and not boats.any(func(l: Lifeboat) -> bool: return l.me):
+			return  # капитан ещё не вынырнул: без него не уходят
 		for m: Dictionary in s.mates:
 			var q := s.person(m)
 			if q == null or holds(m) or Seaway.depth(q.global_position) < 0.8:
@@ -1034,7 +1037,7 @@ func _bind() -> void:
 	var way := Knock.way(v, _at, boats[0].rim)
 	Knock.clear(v, way)
 	_path = way.map(func(n: Dictionary) -> Vector3: return n.at)
-	G.player.set_physics_process(false)
+	G.player.carried()
 	G.snd.any("creak", 3, G.player.global_position, -6.0)
 	G.say(Lang.t("Тебе связали руки и ведут к шлюпке"), "bad")
 
@@ -1159,7 +1162,7 @@ func _treat(m: Dictionary) -> void:
 				s.store[id] = s.count(id) - 1
 			else:
 				continue
-			G.player.bag.add({"id": id, "n": 1})
+			s.gifts.append({"st": {"id": id, "n": 1}, "who": m.name})  # поднесёт и отдаст из рук, см. Workshop.bring
 			got.append(Lang.low(Items.title(id)))
 			break
 	if not got.is_empty():

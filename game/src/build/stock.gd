@@ -82,7 +82,8 @@ static func mesh(st: Dictionary) -> ArrayMesh:
 		"waterbutt":
 			full = ceili(clampf(float(st.get("water", 0.0)) / BUTT, 0.0, 1.0) * 12.0)
 	var key := "%s:%d:%s" % [st.id, full, st.get("salt", false)]
-	if not _meshes.has(key):
+	var had: Variant = G.peek(_meshes, key)
+	if had == null:
 		var s := Shaped.Soup.new()
 		match str(st.id):
 			"shotbox":
@@ -91,8 +92,8 @@ static func mesh(st: Dictionary) -> ArrayMesh:
 				_keg(s)
 			"waterbutt":
 				_butt(s, full / 12.0, BRINE if st.get("salt", false) else WATER)
-		_meshes[key] = Shaped.to_mesh(s)
-	return _meshes[key]
+		had = G.keep(_meshes, key, Shaped.to_mesh(s))
+	return had
 
 
 ## Кранец: низкий ящик на полозьях, ядра горкой - видно, сколько осталось.
@@ -273,8 +274,8 @@ static func lighten(p: Build.Piece) -> void:
 ## Весь припас судна: [деталь, запись]. id - какая тара.
 static func all(v: Vehicle, id := "") -> Array[Build.Piece]:
 	var out: Array[Build.Piece] = []
-	for p in v.parts:
-		if p.fix == "lashed" and p.data.has("st") and (has(p.data.st.id) if id == "" else p.data.st.id == id):
+	for p in v.sort("fix:lashed"):
+		if p.data.has("st") and (has(p.data.st.id) if id == "" else p.data.st.id == id):
 			out.append(p)
 	return out
 
