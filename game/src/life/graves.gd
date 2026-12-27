@@ -4,8 +4,7 @@ extends RefCounted
 ## изгнанные могил не оставляют: см. Kin.die и Kin.leave. Место выбирают один раз, стройка его обходит: см. taken.
 ## Всё лежит в записи деревни: v.graves = {n - скольких похоронили, p - [x, z], yaw, s - годные места, at - день, когда искали место,
 ## list - [{k - место или -1, если могилы ещё нет, n - имя, w, a - возраст, d - день, y - причина, old - была до игрока,
-## h - высота земли до копки (значит, раскопана), c - где стоит крест, s - скелет показался, b - кости забрали,
-## m - раскопал игрок, никто не видел: когда заметят, u - до какого дня ищут, кто это сделал}]}.
+## h - высота земли до копки (значит, раскопана), c - где стоит крест, s - скелет показался, b - кости забрали}]}.
 
 const MOST := 60
 const PITCH := Vector2(1.75, 2.9)
@@ -13,25 +12,20 @@ const COLS := 10
 const ROWS := 6
 const HALF := Vector2(9.4, 9.4)
 const ROOM := 15.0  # столько от середины кладбища держат свободным
-const ADULT := 18
-const DEEP := 1.1  # на такой глубине лежит скелет
+const DEEP := 0.95  # на такой глубине лежит скелет
 const BUILD := 165.0
 const DROP := 200.0
 const SHOW := 125.0
 const TOUCH := 45.0  # ближе крест твёрдый и на нём читается имя
 const GREEN := 25.0  # за столько суток холмик зарастает
 const CLAY := Color("8a5f3e")
-const SOD := Color("86ab3d")
+const SOD := Color("7d9447")
 const WOOD: Array[Color] = [Color("a87a4c"), Color("93714f")]
 const SPOTS: Array[Vector2] = [Vector2(0, -0.72), Vector2(0, -0.35), Vector2(0, 0.0), Vector2(0, 0.42), Vector2(0, 0.78)]  # голова, грудь, таз, колени, стопы
 
 var yards := {}  # деревня -> Rows
 var _t := 0.0
 var _hunt := {}  # ищем место: {v, list, best, score}
-var lone: Array = []  # могилы вдали от деревень: товарищи и те, кого хоронил игрок: {n, w, a, d, y, p, yaw}
-var _stones := {}  # какие из них сейчас видны: запись -> Lone
-var fresh := {}  # последняя запись: по ней находят могилу тому, кто только что погиб, см. Farewell
-var mine := false  # копает сам игрок, см. Acts._dig
 static var _mesh := {}
 
 
@@ -46,8 +40,7 @@ static func book(v: Dictionary) -> Dictionary:
 func bury(v: Dictionary, r: Dictionary, why: String) -> void:
 	var g := book(v)
 	g.n = int(g.n) + 1
-	fresh = {"k": -1, "n": Kin.full(r), "w": bool(r.w), "a": maxi(0, int(Kin.age(r))), "d": int(Ages.now()), "y": why}
-	(g.list as Array).append(fresh)
+	(g.list as Array).append({"k": -1, "n": Kin.full(r), "w": bool(r.w), "a": maxi(0, int(Kin.age(r))), "d": int(Ages.now()), "y": why})
 	_trim(g)
 
 
@@ -79,9 +72,8 @@ static func text(e: Dictionary) -> String:
 	var who := str(e.n)
 	if e.get("old", false):
 		return who if who != "" else Lang.t("Имя стёрлось")
-	var n := maxi(ADULT, int(e.a))  # взрослеют здесь за двенадцать дней, но на кресте детских лет не бывает
-	var age := G.plural(n, Lang.t("год"), Lang.t("года"), Lang.t("лет"))
-	return "%s, %d %s\n%s" % [who, n, age, Lang.t("День %d: %s") % [int(e.d) + 1, cause(str(e.get("y", "")), bool(e.w))]]
+	var age := G.plural(int(e.a), Lang.t("год"), Lang.t("года"), Lang.t("лет"))
+	return "%s, %d %s\n%s" % [who, int(e.a), age, Lang.t("День %d: %s") % [int(e.d) + 1, cause(str(e.get("y", "")), bool(e.w))]]
 
 
 static func cause(why: String, w: bool) -> String:
@@ -138,9 +130,7 @@ func _start(v: Dictionary) -> void:
 	var out := []
 	# За околицей: дальше домов, но так, чтобы дойти было недалеко.
 	var from := 74.0 if v.get("city", false) else 60.0 if v.get("town", false) else 52.0
-	if v.has("hist"):
-		from = [34.0, 48.0, 56.0, 74.0][Layout.tier(v)]
-	for i in 9 if not v.has("hist") else 18:
+	for i in 9:
 		for j in 16:
 			var a := (j + _roll(v, "yard%d" % i)) * TAU / 16.0
 			out.append([v.p.x + cos(a) * (from + i * 8.0), v.p.z + sin(a) * (from + i * 8.0), i * 2.0])
@@ -177,8 +167,6 @@ func _judge(v: Dictionary, x: float, z: float) -> float:
 	for w in G.folk.around(Vector3(x, 0, z), 1, true, true):
 		if w.id != v.id and Vector2(w.p.x, w.p.z).distance_to(o) < 58.0:
 			return 1e9  # это уже соседи
-	if v.has("hist") and (Layout.onto(v, x, z, 14.0) or v.get("acres", []).any(func(a: Array) -> bool: return Acres.spot(a).near(o, 14.0))):
-		return 1e9
 	var lo := 1e9
 	var hi := -1e9
 	for i in 5:
@@ -244,7 +232,6 @@ func tick(dt: float) -> void:
 		return
 	_t = 0.5
 	var me := G.player.global_position
-	_lone(me)
 	for id: String in yards.keys():
 		if G.flat(me).distance_to(yards[id].mid()) > DROP:
 			yards[id].queue_free()
@@ -254,19 +241,18 @@ func tick(dt: float) -> void:
 			continue
 		var g := book(v)
 		if not g.has("p"):
-			if (Quarter.want(v) > 0 or v.has("hist")) and not v.has("asked_lots"):
+			if Quarter.want(v) > 0 and not v.has("asked_lots"):
 				continue  # улицы ещё размечают: околицы пока не видно
 			if _hunt.is_empty() and G.sky.time - float(g.get("at", -9.0)) > 1.0 and (not v.has("folks") or not (g.list as Array).is_empty()):
 				_start(v)
 			continue
-		_search(v, g)
 		var at := Vector3(g.p[0], G.world.height(g.p[0], g.p[1]), g.p[1])
 		var d := G.flat(at).distance_to(G.flat(me))
 		var y: Rows = yards.get(v.id)
 		if y:
 			y.solid(d < TOUCH)
 		# И кладбище, и новая могила появляются, только когда туда не смотрят.
-		var due: bool = y == null or (g.list as Array).any(func(e: Dictionary) -> bool: return int(e.k) < 0 and not G.folk.farewell.cares(e))
+		var due: bool = y == null or (g.list as Array).any(func(e: Dictionary) -> bool: return int(e.k) < 0)
 		if not due or d > BUILD or not Rim.unseen(at, SHOW):
 			continue
 		_dig_in(g)
@@ -279,115 +265,16 @@ func tick(dt: float) -> void:
 			y.redo()
 
 
-# --- одинокие могилы
-
-
-## Холмик и крест там, где похоронили. Узел появляется сразу: его ставят люди или игрок.
-func add_lone(e: Dictionary, f: Transform3D) -> void:
-	var o := e.duplicate()
-	o.erase("k")
-	o.p = G.arr(Vector3(f.origin.x, G.world.top(f.origin.x, f.origin.z), f.origin.z))
-	o.yaw = snappedf(f.basis.get_euler().y, 0.001)
-	lone.append(o)
-	if G.vec(o.p).distance_to(G.player.global_position) < SHOW:
-		_put_lone(o)
-
-
-func _put_lone(e: Dictionary) -> void:
-	var n := Lone.new()
-	n.e = e
-	_stones[e.p] = n
-	G.folk.add_child(n)
-	n.setup()
-
-
-func _lone(me: Vector3) -> void:
-	for e: Dictionary in lone:
-		var d := G.vec(e.p).distance_to(me)
-		var on := is_instance_valid(_stones.get(e.p))
-		if not on and d < SHOW - 5.0:
-			_put_lone(e)
-		elif on and d > SHOW + 10.0:
-			(_stones[e.p] as Node).queue_free()
-			_stones.erase(e.p)
-
-
-## Яму игрока засыпали: земля снова вровень.
-func close_pit(p: Vector3) -> void:
-	for k in 8:
-		for i in 9:
-			var x := p.x + (cos(i * TAU / 8.0) * 0.75 if i < 8 else 0.0)
-			var z := p.z + (sin(i * TAU / 8.0) * 0.75 if i < 8 else 0.0)
-			var y := G.world.top(x, z)
-			if y < G.world.height(x, z) - 0.06:
-				G.terrain.pour(Vector3(x, y, z), 0.10, 2)
-
-
-## В записи: и те, кого как раз опускают.
-func save_lone() -> Array:
-	var out := lone.duplicate(true)
-	for r: Variant in G.folk.farewell.list:
-		if is_instance_valid(r) and (r as Farewell.Rite).crew and not r is Burial.Deck and (r as Farewell.Rite).stage in ["lower", "fill", "cross"]:
-			var o: Dictionary = (r as Farewell.Rite).e.duplicate()
-			var f: Transform3D = (r as Farewell.Rite)._spot
-			o.p = G.arr(f.origin)
-			o.yaw = f.basis.get_euler().y
-			out.append(o)
-	return out
-
-
 ## Дать место каждому, кто ждёт могилы.
 static func _dig_in(g: Dictionary) -> void:
 	_trim(g)
-	var free := _free(g)
-	for e: Dictionary in g.list:
-		if int(e.k) < 0 and not free.is_empty() and not G.folk.farewell.cares(e):
-			e.k = int(free.pop_front())
-
-
-## Места, где ещё никто не лежит и сейчас не копают.
-static func _free(g: Dictionary) -> Array:
 	var busy := {}
 	for e: Dictionary in g.list:
 		busy[int(e.k)] = true
-		busy[G.folk.farewell.holds(e)] = true
-	return (g.s as Array).filter(func(k: Variant) -> bool: return not busy.has(int(k)))
-
-
-## Место для новой могилы. -1 - кладбище полно.
-static func vacant(g: Dictionary) -> int:
-	_trim(g)
-	var free := _free(g)
-	return int(free[0]) if not free.is_empty() else -1
-
-
-## Ряды неровные: каждую копали отдельно.
-static func spot(v: Dictionary, g: Dictionary, k: int) -> Transform3D:
-	var q := seat(k)
-	var s := absi(hash([v.id, k, "spot"]))
-	return frame(g) * Transform3D(Basis(Vector3.UP, (s % 100 - 50) * 0.0016), Vector3(q.x + (s / 100 % 100 - 50) * 0.002, 0, q.y + (s / 10000 % 100 - 50) * 0.003))
-
-
-## Холмик над местом f лежит по склону; по записи e он чуть больше или меньше.
-static func heap(v: Dictionary, e: Dictionary, f: Transform3D, k := -1, old := false) -> Transform3D:
-	var big := 0.9 + (_look(v, e, k) % 21) * 0.01
-	var a := f * Vector3(0, 0, -0.8)
-	var b := f * Vector3(0, 0, 0.8)
-	var tilt := atan2(G.world.top(a.x, a.z) - G.world.top(b.x, b.z), 1.6)
-	return f * Transform3D(Basis(Vector3.RIGHT, tilt) * Basis.from_scale(Vector3(big, (0.75 if old else 1.0) * big, big)), Vector3.ZERO)
-
-
-## Крест в головах стоит чуть криво. y - высота земли под ним.
-static func post(v: Dictionary, e: Dictionary, f: Transform3D, k: int, old := false, y := INF) -> Transform3D:
-	var s := _look(v, e, k)
-	var c := f * Vector3(0, 0, -1.12)
-	c.y = y if y != INF else G.world.top(c.x, c.z)
-	var lean := Basis(Vector3.UP, (s / 21 % 21 - 10) * 0.012) * Basis(Vector3.BACK, (s / 441 % 21 - 10) * (0.011 if old else 0.005)) * Basis(Vector3.RIGHT, (s / 9261 % 21 - 10) * 0.007)
-	return Transform3D(f.basis * lean * Basis.from_scale(Vector3.ONE * (0.92 + (s / 7 % 17) * 0.01)), c)
-
-
-static func _look(v: Dictionary, e: Dictionary, k: int) -> int:
-	return absi(hash([v.id, k, e.n]))
+	var free := (g.s as Array).filter(func(k: Variant) -> bool: return not busy.has(int(k)))
+	for e: Dictionary in g.list:
+		if int(e.k) < 0 and not free.is_empty():
+			e.k = int(free.pop_front())
 
 
 # --- копка
@@ -441,96 +328,6 @@ func glades(c: Vector3, r: float) -> Array:
 			for i in 4:
 				out.append(Vector2(g.p[0] + (4.5 if i % 2 else -4.5), g.p[1] + (4.5 if i / 2 else -4.5)))
 	return out
-
-
-# --- потревожил мёртвых
-
-
-const HARM := 28
-const LOOK := 6.0  # суток ищут, кто раскопал
-const FOUND := 8.0  # с такого расстояния видят, что за кости несут
-const MORN := 7.5 / 24.0
-
-
-## Игрок вскрыл могилу до скелета. Видели - хватают, не видели - утром найдут. Кладбище вымершей деревни ничьё.
-func opened(v: Dictionary, e: Dictionary, p: Vector3) -> void:
-	if v.has("empty") or int(v.pop) < 1:
-		return
-	G.folk.culprit.grave()
-	if int(Trial._witness(v, p)[0]) >= 0:
-		_blame(v, e, {"at": p})
-		return
-	var day := floorf(G.sky.time)
-	e.m = snappedf(day + MORN + (0.0 if G.sky.time < day + MORN else 1.0), 0.01)
-	var J := G.folk.gossip
-	if J._mates(v, "grave"):
-		J._note(v, "grave", HARM, false)  # деревня узнает потом, через своих
-		J._send(v, J.acts.filter(func(a: Dictionary) -> bool: return a.v == v.id and a.what == "grave")[-1])
-
-
-func _blame(v: Dictionary, e: Dictionary, info: Dictionary) -> void:
-	e.erase("m")
-	e.erase("u")
-	info.cost = 10.0
-	info.family = _kin_of(v, e)
-	var q := Kin.body(v, int(info.family)) if int(info.family) >= 0 else null
-	if q:
-		Feud.add(q, 2)  # родня этого не забудет
-	if v.get("city", false):
-		v.wanted = G.sky.time  # старосты там нет: стража сразу ведёт в острог
-	G.folk.gossip.bad(v, "grave", HARM, false, info)
-
-
-## Кто из живых той же семьи, что и покойный. -1 - никого или имя стёрлось.
-static func _kin_of(v: Dictionary, e: Dictionary) -> int:
-	var f := (Kin.SURS_F if e.w else Kin.SURS_M).find(str(e.n).get_slice(" ", 1)) if str(e.n).contains(" ") else -1
-	for r: Dictionary in Kin.of(v):
-		if f >= 0 and int(r.f) == f:
-			return int(r.i)
-	return -1
-
-
-## Утром раскопанное находят. Кто это сделал, не знают и наугад не винят, но с костями в мешке попадаться нельзя.
-func _search(v: Dictionary, g: Dictionary) -> void:
-	for e: Dictionary in g.list:
-		if e.has("m") and G.sky.time >= float(e.m):
-			e.erase("m")
-			if v.has("empty"):
-				continue
-			e.u = snappedf(G.sky.time + LOOK, 0.01)
-			if G.folk._live.has(v.id):
-				G.say(Lang.t("%s: на кладбище раскопали могилу. Ищут, кто потревожил мёртвых") % v.name, "bad")
-		elif e.has("u"):
-			if G.sky.time > float(e.u) or v.has("empty"):
-				e.erase("u")
-			elif e.get("b", false) and G.player.bag.count("bone") > 0 and G.folk._live.has(v.id):
-				var q := _spies(v, FOUND)
-				if q:
-					_evidence(v, e, q)
-					return
-
-
-static func _spies(v: Dictionary, far: float) -> Person:
-	return G.folk.culprit.witness(G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and is_same(q.village, v) and not q.kid and not q.guest and not q.dead), far)
-
-
-func _evidence(v: Dictionary, e: Dictionary, q: Person, sure := 0.45) -> void:
-	if G.folk.trial.off or not G.folk.trial.now.is_empty() or not G.folk.jail.on.is_empty() or G.player.dead:
-		return
-	G.say(Lang.t("%s: а кости у тебя откуда? С нашего кладбища!") % q.pname, "bad")
-	_blame(v, e, {"at": G.player.global_position, "saw": q.index, "proof": sure, "things": {"bone": mini(4, G.player.bag.count("bone"))}})
-
-
-## Принёс кости на продажу туда, где ищут, кто раскопал могилу.
-func offered(v: Dictionary, id: String) -> void:
-	if id != "bone":
-		return
-	for e: Dictionary in (v.get("graves", {}) as Dictionary).get("list", []):
-		if e.has("u") and e.get("b", false):
-			var q := _spies(v, 16.0)
-			if q:
-				_evidence(v, e, q, 0.8)
-			return
 
 
 # --- как выглядит
@@ -625,8 +422,11 @@ class Rows extends StaticBody3D:
 	func _list() -> Array:
 		return (g.list as Array).filter(func(e: Dictionary) -> bool: return int(e.k) >= 0)
 
+	## Ряды неровные: каждую копали отдельно.
 	func _spot(k: int) -> Transform3D:
-		return Graves.spot(v, g, k)
+		var q := Graves.seat(k)
+		var s := absi(hash([v.id, k, "spot"]))
+		return Graves.frame(g) * Transform3D(Basis(Vector3.UP, (s % 100 - 50) * 0.0016), Vector3(q.x + (s / 100 % 100 - 50) * 0.002, 0, q.y + (s / 10000 % 100 - 50) * 0.003))
 
 	## Дёрн вокруг могил тоньше, как у дороги, см. Trails.
 	func _bare() -> void:
@@ -662,11 +462,20 @@ class Rows extends StaticBody3D:
 			var k := int(e.k)
 			var f := _spot(k)
 			var at := _height(e, f)
+			var s := absi(hash([v.id, k, e.n]))
+			var big := 0.9 + (s % 21) * 0.01
 			var old: bool = e.get("old", false) or G.sky.time - float(e.get("d", 0)) > Graves.GREEN
 			f.origin.y = at.x
 			if not e.has("h"):
-				put["green" if old else "clay"].append(Graves.heap(v, e, f, k, old))
-			put["cross1" if old else "cross0"].append(Graves.post(v, e, f, k, old, at.y))
+				# Холмик лежит по склону.
+				var a := f * Vector3(0, 0, -0.8)
+				var b := f * Vector3(0, 0, 0.8)
+				var tilt := atan2(G.world.top(a.x, a.z) - G.world.top(b.x, b.z), 1.6)
+				put["green" if old else "clay"].append(f * Transform3D(Basis(Vector3.RIGHT, tilt) * Basis.from_scale(Vector3(big, (0.75 if old else 1.0) * big, big)), Vector3.ZERO))
+			var c := f * Vector3(0, 0, -1.12)
+			c.y = at.y
+			var lean := Basis(Vector3.UP, (s / 21 % 21 - 10) * 0.012) * Basis(Vector3.BACK, (s / 441 % 21 - 10) * (0.011 if old else 0.005)) * Basis(Vector3.RIGHT, (s / 9261 % 21 - 10) * 0.007)
+			put["cross1" if old else "cross0"].append(Transform3D(f.basis * lean * Basis.from_scale(Vector3.ONE * (0.92 + (s / 7 % 17) * 0.01)), c))
 			_skeleton(e, f)
 		for n: String in put:
 			_fill(n, put[n])
@@ -679,7 +488,7 @@ class Rows extends StaticBody3D:
 		if m == null:
 			if list.is_empty():
 				return
-			m = G.many()
+			m = MultiMeshInstance3D.new()
 			m.multimesh = MultiMesh.new()
 			m.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 			m.multimesh.mesh = Graves.cross(n == "cross1") if n.begins_with("cross") else Graves.mound(n == "green")
@@ -747,8 +556,6 @@ class Rows extends StaticBody3D:
 				if G.world.top(s.x, s.z) < float(e.h) - Graves.DEEP + 0.14:
 					e.s = true
 					G.say(Lang.t("В земле лежит скелет"))
-					if G.folk.graves.mine:
-						G.folk.graves.opened(v, e, Vector3(f.origin.x, float(e.h), f.origin.z))
 					break
 
 	## Вблизи крест твёрдый: в него упирается и взгляд, и человек.
@@ -779,34 +586,3 @@ class Rows extends StaticBody3D:
 		var i := int(a.hit.get("shape", -1))
 		if i >= 0 and i < _who.size():
 			a.label = Graves.text(_who[i])
-
-
-## Одинокая могила: холмик и твёрдый крест с именем.
-class Lone extends StaticBody3D:
-	var e: Dictionary
-
-	func setup() -> void:
-		collision_layer = G.LAYER_BUILD
-		collision_mask = 0
-		var v := {"id": "lone"}
-		var f := Transform3D(Basis(Vector3.UP, float(e.yaw)), G.vec(e.p))
-		f.origin.y = G.world.top(f.origin.x, f.origin.z) if G.terrain.loaded(f.origin) else f.origin.y
-		var old := G.sky.time - float(e.get("d", 0)) > Graves.GREEN
-		for q: Array in [[Graves.mound(old), Graves.heap(v, e, f, 0, old)], [Graves.cross(old), Graves.post(v, e, f, 0, old)]]:
-			var m := MeshInstance3D.new()
-			m.mesh = q[0]
-			m.material_override = G.mat("solid")
-			m.visibility_range_end = Graves.SHOW
-			Shade.cast(m, true)
-			add_child(m)
-			m.global_transform = q[1]
-		var c := CollisionShape3D.new()
-		var x := BoxShape3D.new()
-		x.size = Vector3(0.5, 1.05, 0.12)
-		c.shape = x
-		add_child(c)
-		var o := f * Vector3(0, 0, -1.12)
-		c.global_transform = Transform3D(f.basis, Vector3(o.x, G.world.top(o.x, o.z) + 0.5, o.z))
-
-	func hail(a: Acts) -> void:
-		a.label = Graves.text(e)

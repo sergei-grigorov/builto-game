@@ -60,7 +60,7 @@ static func fate() -> String:
 	for c in G.folk.fleet.crews():
 		if not c.mates.is_empty():
 			var cap := c.mates.filter(func(m: Dictionary) -> bool: return m.get("cap", false))
-			out.append(Lang.t("Судно «%s», людей: %d. Стоит и ждёт, капитан %s") % [G.folk.fleet.title(c), c.heads(), (cap[0] if not cap.is_empty() else c.mates[0]).name])
+			out.append(Lang.t("Судно «%s», людей: %d. Стоит и ждёт, капитан %s") % [G.folk.fleet.title(c), c.mates.size(), (cap[0] if not cap.is_empty() else c.mates[0]).name])
 	return ". ".join(out) + "." if not out.is_empty() else ""
 
 
@@ -260,10 +260,10 @@ static func hoist(s: Vehicle) -> void:
 	var side := Vector3((s._wide * 0.5 + 0.5) * (signf(a.x) if a.x != 0.0 else 1.0), a.y, b.z)
 	var rail := Vector3(side.x, b.y + 1.1, b.z)
 	var pts: Array[Vector3] = [a, side, rail, b]
-	p.carried()
+	p.set_physics_process(false)
 	G.snd.any("creak", 3, p.global_position, -4.0)
 	unhoist()
-	p.carried()
+	p.set_physics_process(false)
 	var tw := p.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	_climb = tw
 	var go := func(k: float) -> void:

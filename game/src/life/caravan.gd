@@ -245,17 +245,11 @@ func draw(f: Dictionary, dt: float, title := "") -> void:
 	if not Rim.near(c, not nodes.is_empty() or f.stage == "tie", Rim.RAFT):
 		_hide(r)
 		return
-	# Причаленный лишь покачивается: ему хватает каждого третьего кадра.
-	r.skip = float(r.get("skip", 0.0)) + dt
-	if not r.move and nodes.size() == (f.rafts as Array).size() and (Engine.get_process_frames() + int(f.id)) % 3 != 0:
-		return
-	dt = r.skip
-	r.skip = 0.0
 	r.look = float(r.get("look", 0.0)) - dt
 	if float(r.look) < 0.0:
 		# Вдали на плотах фигурки, вблизи на их местах живые люди.
 		r.look = 0.4
-		r.dolls = f.stage == "go" and not G.folk.people.any(func(q: Variant) -> bool: return is_instance_valid(q) and nodes.any(func(o: Variant) -> bool: return is_instance_valid(o) and q.global_position.distance_squared_to((o as Node3D).global_position) < 9.0))
+		r.dolls = f.stage == "go" and not G.folk.people.any(func(q: Person) -> bool: return is_instance_valid(q) and nodes.any(func(o: Variant) -> bool: return is_instance_valid(o) and q.global_position.distance_squared_to((o as Node3D).global_position) < 9.0))
 	var n: int = (f.rafts as Array).size()
 	while nodes.size() < n:
 		var o := LogRaft.new(int(f.id) + nodes.size() * 77)
@@ -435,7 +429,7 @@ func _rest(f: Dictionary, r: Dictionary, q: Person, i: int) -> Array:
 		q.state = "walk"
 		q._yaw = atan2(-way.x, -way.z)
 		q.stroll = 1.1
-		q.global_position += way.limit_length(1.1 * q.lived)
+		q.global_position += way.limit_length(1.1 * q.get_physics_process_delta_time())
 		q.velocity = Vector3.ZERO
 		return [Vector3.INF, 0.0]
 	q.stroll = 0.0

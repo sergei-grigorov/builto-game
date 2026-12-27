@@ -33,8 +33,6 @@ var _again: Dictionary = {}  # куски, которым сменили оде�
 var _under := false
 var _deep_done := false  # пещеры под загруженной землёй уже просмотрены
 var _lava: Dictionary = {}
-var _bare: Array = []  # куски, которым ещё не посчитан заслон, см. _shield: [кусок, место, сетка, ответ ядра]
-var _shielding := false
 var bumps := Bumps.new(self)
 var magma: Magma
 var horizon: Horizon
@@ -122,9 +120,6 @@ func _free_piece(q: Dictionary) -> void:
 		q.mi.queue_free()
 	if q.body:
 		q.body.queue_free()
-	if q.get("cover") != null:
-		(q.cover as Node).free()
-		q.erase("cover")
 	q.mi = null
 	q.body = null
 
@@ -238,11 +233,11 @@ func _build(items: Array, chunk: Variant = null) -> void:
 				if rocks:
 					stones = Bumps.prepare(w, a, mesh, at, q[1], eye, feet)
 			_lock.lock()
-			batch.got.append([q[0], q[1], q[2], mesh, land, ore, stones, a])
+			batch.got.append([q[0], q[1], q[2], mesh, land, ore, stones])
 			batch.left -= 1
 			if batch.left == 0:
 				_done.append(batch)
-			_lock.unlock(), false, (Vector3(q[0]) + Vector3.ONE * 0.5) * CHUNK * (0.5 if q[1] else 1.0))
+			_lock.unlock())
 
 
 ## Земля для столкновений: формы заводит главный поток, лепит рабочий, и только потом кусок встаёт на место, см. G.ripen.
@@ -265,7 +260,7 @@ func _knead(batch: Dictionary) -> void:
 		G.ripen(all)
 		_lock.lock()
 		_ripe.append(batch)
-		_lock.unlock(), false, (Vector3(batch.got[0][0]) + Vector3.ONE * 0.5) * CHUNK * (0.5 if batch.got[0][1] else 1.0))
+		_lock.unlock())
 
 
 ## С какого расстояния видна прореженная сетка: метров на точку экрана, около 18 и 36 метров от глаз.
@@ -331,8 +326,6 @@ func _process(dt: float) -> void:
 			_start(k)
 		else:
 			_again.erase(k)
-	if _running == 0 and _want.is_empty() and not _shielding and not _bare.is_empty():
-		_shield(_bare.pop_back())
 	_lock.lock()
 	var raw := _done
 	_done = []
@@ -342,7 +335,7 @@ func _process(dt: float) -> void:
 	_tiles_got = _tiles_got.slice(land.size())
 	_lock.unlock()
 	for q: Array in land:
-		_tile_done(q[0], q[1], q[2], q[3])
+		_tile_done(q[0], q[1], q[2])
 	for b: Dictionary in raw:
 		_knead(b)
 	var n := 0
@@ -425,7 +418,7 @@ func _apply(batch: Dictionary) -> bool:
 			if not q.parts.has(k):
 				q.parts[k] = {"mi": null, "body": null}
 			q = q.parts[k]
-		_place(q, Vector3(k) * CHUNK * (0.5 if part else 1.0), g[3], g[4], g[5], g[6], g[7])
+		_place(q, Vector3(k) * CHUNK * (0.5 if part else 1.0), g[3], g[4], g[5], g[6])
 		any = any or g[3] != null
 	# Пока не готовы все восемь частей, видна прежняя целая сетка.
 	for g: Array in batch.got:
@@ -441,7 +434,7 @@ func _apply(batch: Dictionary) -> bool:
 	return any
 
 
-func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: Array[ConcavePolygonShape3D], ore: ArrayMesh = null, stones: Array = [], raw: Array = []) -> void:
+func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: Array[ConcavePolygonShape3D], ore: ArrayMesh = null, stones: Array = []) -> void:
 	if mesh == null:
 		_free_piece(q)
 		return
@@ -456,10 +449,6 @@ func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: Array[ConcavePol
 		q.mi.remove_child(n)
 		n.queue_free()
 	Bumps.lay(q.mi, stones)
-	if q.get("cover") != null:
-		(q.cover as Node).free()
-	q.cover = null
-	_bare.append([q, at, mesh, raw])
 	if ore:
 		var o := MeshInstance3D.new()
 		o.mesh = ore
@@ -471,23 +460,6 @@ func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: Array[ConcavePol
 	for i in mats.size():
 		q.mi.set_surface_override_material(i, G.mat(mats[i]))
 	_body(q, at, shape)
-
-
-## Заслон куска считается, когда со срочным разошлись: проверок породы в нём тысячи, и вместе с сеткой они задержали бы саму
-## землю. Пока его нет, рисуется чуть больше. Кусок за это время перестроили - ответ уже не нужен.
-func _shield(e: Array) -> void:
-	var fits := func() -> bool: return is_instance_valid(e[0].mi) and (e[0].mi as MeshInstance3D).mesh == e[2]
-	if not fits.call():
-		return
-	_shielding = true
-	var w := G.world
-	G.job(func() -> void:
-		var got := Cover.land(w, e[1], e[3])
-		(func() -> void:
-			_shielding = false
-			if fits.call() and not (got[1] as PackedInt32Array).is_empty():
-				e[0].cover = Cover.hang(self, Cover.form(got), Transform3D(Basis.IDENTITY, e[1]))
-		).call_deferred(), false, e[1])
 
 
 ## Поставить землю под ноги: формы уже вылеплены, см. G.ripen.
@@ -551,13 +523,12 @@ func _tiles_around(p: Vector3) -> void:
 			var w := G.world
 			G.job(func() -> void:
 				var a: Array = w.build_far(q[1] * q[0], q[2] * q[0], q[0], q[3])
-				var wet := Water.far_mesh(a, q[0])
 				_lock.lock()
-				_tiles_got.append([k, q, a, wet])
-				_lock.unlock(), false, Vector3((float(q[1]) + 0.5) * float(q[0]), 0, (float(q[2]) + 0.5) * float(q[0])))
+				_tiles_got.append([k, q, a])
+				_lock.unlock())
 
 
-func _tile_done(k: String, q: Array, a: Array, wet: Array) -> void:
+func _tile_done(k: String, q: Array, a: Array) -> void:
 	_tile_wait.erase(k)
 	if G.world == null or _tiles.has(k):
 		return
@@ -570,7 +541,7 @@ func _tile_done(k: String, q: Array, a: Array, wet: Array) -> void:
 	mi.custom_aabb = m.get_aabb().grow(2.0)
 	add_child(mi)
 	_tiles[k] = mi
-	G.water.far_tile(mi, wet, q[0])
+	G.water.far_tile(mi, a, q[0])
 
 
 func _update_rects() -> void:

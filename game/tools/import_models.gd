@@ -5,12 +5,8 @@ extends SceneTree
 
 func _initialize() -> void:
 	var dir: String = OS.get_cmdline_user_args()[0]
-	if FileAccess.file_exists(dir + "/models.bin"):
-		_models(dir + "/models.bin")
+	_models(dir + "/models.bin")
 	_rigs(dir + "/rigs.bin")
-	if not FileAccess.file_exists(dir + "/meta.json"):
-		quit()
-		return
 	var f := FileAccess.open("res://assets/models/meta.json", FileAccess.WRITE)
 	f.store_string(FileAccess.get_file_as_string(dir + "/meta.json"))
 	f.close()
@@ -42,8 +38,6 @@ func _models(path: String) -> void:
 		o += nv * 8
 		a[Mesh.ARRAY_INDEX] = b.slice(o, o + nf * 12).to_int32_array()
 		o += nf * 12
-		if not name in FACETED:
-			_soften(a)
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], _steps(a, name), Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if nv > 8 else 0)
 		m.resource_name = name
@@ -51,67 +45,7 @@ func _models(path: String) -> void:
 		lib.set_item_name(i, name)
 		lib.set_item_mesh(i, m)
 	print("упрощённых ступеней ", _kept)
-	print("сглажено вершин ", _softened)
 	print("моделей ", lib.get_item_list().size(), " ", ResourceSaver.save(lib, "res://assets/models/models.res", ResourceSaver.FLAG_COMPRESS))
-
-
-const FACETED: Array[String] = ["crystal", "nails", "starfish0", "starfish1", "f_propeller", "agave"]  # гранёные по природе и тонкие, где лицо и изнанка сходятся ребром
-var _softened := 0
-
-
-## Свет по округлому ложится плавно: где соседние грани сходятся положе 50 градусов, а нормали у общей точки разные, берём одну на всех,
-## и большая грань весит больше малой. Углы досок, камней и ящиков остаются углами.
-func _soften(a: Array) -> void:
-	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
-	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-	var up := PackedInt32Array(range(v.size()))
-	var root := func(i: int) -> int:
-		while up[i] != i:
-			i = up[i]
-		return i
-	var sum := PackedVector3Array()
-	sum.resize(v.size())
-	var edges := {}
-	var touched := {}
-	for t in range(0, ix.size(), 3):
-		var face := (v[ix[t + 2]] - v[ix[t]]).cross(v[ix[t + 1]] - v[ix[t]])
-		if face.length() < 1e-9:
-			continue
-		if face.dot(n[ix[t]] + n[ix[t + 1]] + n[ix[t + 2]]) < 0.0:
-			face = -face
-		for k in 3:
-			var i := ix[t + k]
-			var j := ix[t + (k + 1) % 3]
-			sum[i] += face
-			var from := Vector3i((v[i] * 5000.0).round())
-			var to := Vector3i((v[j] * 5000.0).round())
-			var turn := to < from
-			var key := [to, from] if turn else [from, to]
-			var mine := [face.normalized(), j if turn else i, i if turn else j]
-			if not edges.has(key):
-				edges[key] = mine
-				continue
-			var o: Array = edges[key]
-			if rad_to_deg((o[0] as Vector3).angle_to(mine[0])) > 50.0:
-				continue
-			for e: int in [1, 2]:
-				if rad_to_deg(n[o[e]].angle_to(n[mine[e]])) > 3.0:
-					up[root.call(o[e])] = root.call(mine[e])
-					touched[o[e]] = true
-					touched[mine[e]] = true
-	if touched.is_empty():
-		return
-	var all := {}
-	for i in v.size():
-		var r: int = root.call(i)
-		all[r] = all.get(r, Vector3.ZERO) + sum[i]
-	for i: int in touched:
-		var to: Vector3 = all[root.call(i)]
-		if to.length() > 1e-9:
-			n[i] = to.normalized()
-			_softened += 1
-	a[Mesh.ARRAY_NORMAL] = n
 
 
 ## Упрощённые ступени: вблизи модель как в рендере, дальше движок сам берёт проще по размеру на экране.
@@ -141,7 +75,6 @@ var _kept := 0
 
 ## Люди и звери: сетка с костями, места суставов - в пометке "joints".
 func _rigs(path: String) -> void:
-	var parts := {}
 	var b := FileAccess.get_file_as_bytes(path)
 	var lib := MeshLibrary.new()
 	var o := 4
@@ -173,9 +106,6 @@ func _rigs(path: String) -> void:
 		o += nf * 12
 		var joints := b.slice(o, o + nj * 12).to_vector3_array()
 		o += nj * 12
-		if name.begins_with("w_"):
-			parts[name.substr(2)] = {"a": a, "steps": _steps(a, name)}  # часть наряда: в сетку её сложит Dress
-			continue
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], _steps(a, name))
 		m.resource_name = name
@@ -183,9 +113,4 @@ func _rigs(path: String) -> void:
 		lib.create_item(i)
 		lib.set_item_name(i, name)
 		lib.set_item_mesh(i, m)
-	var dress := Resource.new()
-	dress.set_meta("parts", parts)
-	print("частей одежды ", parts.size(), " ", ResourceSaver.save(dress, "res://assets/models/dress.res", ResourceSaver.FLAG_COMPRESS))
-	if lib.get_item_list().is_empty():
-		return  # в пакете одни наряды
 	print("тел с костями ", lib.get_item_list().size(), " ", ResourceSaver.save(lib, "res://assets/models/people.res", ResourceSaver.FLAG_COMPRESS))

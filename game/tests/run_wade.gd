@@ -45,8 +45,7 @@ func run(t: Node, seed_v: int) -> void:
 
 
 ## Место, где реку можно переплыть: [берег, другой берег].
-## alone - брода рядом нет: иначе идут им, а не вплавь, и это верно.
-func _ford(c: Vector3, most := 80.0, alone := false) -> Array:
+func _ford(c: Vector3, most := 80.0) -> Array:
 	for r in range(10, 400, 6):
 		for k in 24:
 			var a := k * TAU / 24.0
@@ -62,23 +61,9 @@ func _ford(c: Vector3, most := 80.0, alone := false) -> Array:
 						if G.world.water_level(q.x, q.z) < G.world.top(q.x, q.z) - 0.25:
 							ends.append(q + d * s * 1.5)
 							break
-				if ends.size() == 2 and G.flat(ends[0] - ends[1]).length() > 9.0 and G.flat(ends[0] - ends[1]).length() < most and (not alone or _no_shoal(ends[0], ends[1])):
+				if ends.size() == 2 and G.flat(ends[0] - ends[1]).length() > 9.0 and G.flat(ends[0] - ends[1]).length() < most:
 					return ends
 	return []
-
-
-## Глубже ли по горло каждая переправа в округе, через реку и наискось.
-func _no_shoal(a: Vector3, b: Vector3) -> bool:
-	var u := ((b - a) * Vector3(1, 0, 1)).normalized()
-	var s := u.cross(Vector3.UP)
-	for k in range(-9, 10):
-		var deep := 0.0
-		for i in 40:
-			var q := a.lerp(b, -0.15 + 1.3 * i / 39.0) + s * k * 2.5
-			deep = maxf(deep, _wet(q))
-		if deep < 1.7:
-			return false
-	return true
 
 
 func _wet(p: Vector3) -> float:
@@ -114,7 +99,7 @@ func _river(t: Node, v: Dictionary, ford: Array, only: String) -> void:
 		var i := 0
 		while part == "k" and hash([v.id, i]) % 2 != 0:
 			i += 1  # женщина
-		var q := Brain.spawn(v, i, "farmer", a + side, g, true)
+		var q := Brain.spawn(v, i, "farmer", a + side, g)
 		g.ghost = true
 		if part == "k":
 			q.make_kid(0.7)
@@ -193,10 +178,10 @@ func _river(t: Node, v: Dictionary, ford: Array, only: String) -> void:
 
 ## Мост в стороне: с бревном идут по нему, налегке - только если он рядом; моста нет - плывут.
 func _bridge(t: Node, v: Dictionary) -> void:
-	var ford := _ford(v.p, 26.0, true)
+	var ford := _ford(v.p, 26.0)
 	for q in G.folk.around(G.player.global_position, 30):
 		if ford.is_empty() and not q.has("empty"):
-			ford = _ford(q.p, 26.0, true)
+			ford = _ford(q.p, 26.0)
 			v = q if not ford.is_empty() else v
 	if ford.is_empty():
 		t.ok(false, "узкой реки рядом нет")
@@ -229,7 +214,7 @@ func _bridge(t: Node, v: Dictionary) -> void:
 			var g := Goer.new()
 			g.to_ = b + u * 6.0
 			g.bound = g.to_
-			var q := Brain.spawn(v, 90, "farmer", a - u * 9.0, g, true)
+			var q := Brain.spawn(v, 90, "farmer", a - u * 9.0, g)
 			if heavy:
 				q._load.visible = true
 				q._bear("log")
@@ -309,29 +294,9 @@ func _tent(t: Node, v: Dictionary) -> void:
 	G.sky.time = floorf(G.sky.time) + 1.42
 	await t.till(func() -> bool: return _men(v).size() > 3, 60.0)
 	await t.sec(6.0)
-	# Здесь смотрят, как спят в чуме, а не как отбиваются ночью от зверя: хищников уводим.
-	var beasts := {}
-	var away := func() -> void:
-		for c: Creature in G.fauna.list.filter(func(b: Creature) -> bool: return Defend.wild(b)):
-			beasts[c.kind] = int(beasts.get(c.kind, 0)) + 1
-			G.fauna.list.erase(c)
-			c.queue_free()
-	away.call()
 	G.sky.time = floorf(G.sky.time) + 0.93
 	var huts: Array = G.folk.dwellings(v)
-	var trace := {}
-	var t0 := Time.get_ticks_msec()
-	await t.till(func() -> bool:
-		away.call()  # на место уведённых приходят новые
-		for q: Person in _men(v):
-			var w: Array = trace.get_or_add(q.get_instance_id(), [])
-			if Time.get_ticks_msec() - t0 > w.size() * 8000:
-				w.append("%s %.0f м, цель от дома %.0f, _t %.0f, углов %d, тупик %.0f%s%s" % [q.state, G.flat(q.global_position - q.home).length(), G.flat(q._goal - q.home).length(), q._t, q._path.size(), q._vain, ", вода" if q._afloat else "", ", дело " + str(q._steps[0].get("do", "")) if not q._steps.is_empty() else ", тревога " + str(q.alarm.do) if not q.alarm.is_empty() else ", " + q.brain.label(q).replace("\n", " ") if q.brain else ""] + " в %.1f ч" % G.sky.hour())
-		return _men(v).all(func(q: Person) -> bool: return q._lying), 70.0)
-	print("    хищников увели: ", beasts)
-	for q: Person in _men(v):
-		if not q._lying:
-			print("      не лёг %s, дом выше костра на %.1f, до костра %.0f м: %s" % [q.role, q.home.y - (v.fire as Vector3).y, G.flat(q.home - (v.fire as Vector3)).length(), " | ".join(trace.get(q.get_instance_id(), []))])
+	await t.till(func() -> bool: return _men(v).all(func(q: Person) -> bool: return q._lying), 70.0)
 	var lie := _men(v).filter(func(q: Person) -> bool: return q._lying)
 	print("    чумов ", huts.size(), " людей ", _men(v).size(), " на ногах: ", _men(v).filter(func(q: Person) -> bool: return not q._lying).map(func(q: Person) -> Array: return [q.role, q.kid, q.state, snappedf(G.flat(q.global_position - q.home).length(), 0.1), q.brain != null, q._t]))
 	t.ok(lie.size() >= _men(v).size() - 1, "ночью легли: %d из %d" % [lie.size(), _men(v).size()])
@@ -346,10 +311,6 @@ func _tent(t: Node, v: Dictionary) -> void:
 				var e: Vector3 = q.global_transform * Vector3(0, 0.3 / q.scale.y, z)
 				if not _within(h, e):
 					out.append([q.pname, z, snappedf(G.flat(e - h).length(), 0.01)])
-	for q: Person in lie:
-		if huts.all(func(h: Vector3) -> bool: return G.flat(q.global_position - h).length() > 1.6):
-			var near: Vector3 = huts.reduce(func(a: Vector3, b: Vector3) -> Vector3: return a if q.global_position.distance_to(a) < q.global_position.distance_to(b) else b)
-			print("    не в чуме: %s №%d, место %d, до чума %.1f м, дом его в %.1f м от чума, гостит %s" % [q.pname, q.index, q._slot, G.flat(q.global_position - near).length(), G.flat(q.home - near).length(), q._own != Vector3.INF])
 	t.ok(inn >= mini(lie.size(), huts.size() * 2) and out.is_empty(), "в чумах %d, торчат наружу: %s" % [inn, out])
 	if inn > 0:
 		for q: Person in lie:
@@ -400,7 +361,7 @@ func _beg(t: Node, v: Dictionary) -> void:
 	# Гонец.
 	var e := Envoy.new()
 	e.need = 5.0
-	var g := Brain.spawn(v, 71, "farmer", t.ground(c.x, c.z - 13.0), e, true)
+	var g := Brain.spawn(v, 71, "farmer", t.ground(c.x, c.z - 13.0), e)
 	t.ok(await t.till(func() -> bool: return is_instance_valid(g) and e._met, 40.0), "гонец дошёл")
 	var near := await _walk_into(t, g, 14)
 	t.ok(near > 0.95, "гонец не лезет в лицо: ближе всего %.2f м" % near)
@@ -413,7 +374,7 @@ func _beg(t: Node, v: Dictionary) -> void:
 	# Носильщик подойдёт к своему месту, даже если игрок стоит у самого штабеля.
 	await t.stand(c + Vector3(0, 0.6, 0))
 	await t.till(func() -> bool: return v.get("crew") != null, 30.0)
-	var w := Brain.spawn(v, 72, "builder", t.ground(c.x + 1.0, c.z - 12.0), Brain.new(), true)
+	var w := Brain.spawn(v, 72, "builder", t.ground(c.x + 1.0, c.z - 12.0), Brain.new())
 	w.brain = null
 	var box := [0]
 	w.assign([{"go": t.ground(c.x, c.z - 0.9), "r": 1.5, "do": "drop", "t": 0.5, "face": c, "carry": "log", "fn": func() -> void: box[0] = 1}])
@@ -434,13 +395,7 @@ func _beg(t: Node, v: Dictionary) -> void:
 	b.t = 0.0
 	b.to = ""
 	b.way = [G.arr(t.ground(c.x, c.z + 60.0))]
-	b.step = "walk"  # пешком: у воды они могли бы уйти плотами
-	for k in 5:
-		if await t.till(func() -> bool: return b.has("ring"), 14.0):  # могли войти и сбоку, метров за пятьдесят
-			break
-		var lead: Variant = (ex._men.get(b.id, [null]) as Array)[0]
-		print("      шаг ", b.step, " привал «", b.nap, "» дорога ", b.way, " запись ", b.at, " игрок ", G.player.global_position, " первый ", "нет" if not is_instance_valid(lead) else "%s %s шагов %d воля %s" % [lead.global_position, lead.state, lead._steps.size(), lead.brain is Exodus.Nomad])
-	t.ok(b.has("ring"), "беженцы просят")
+	t.ok(await t.till(func() -> bool: return b.has("ring"), 40.0), "беженцы просят")
 	var row: Array = ex._men.get(b.id, [])
 	await t.sec(9.0)
 	var d := []
@@ -486,13 +441,6 @@ func _walk_into(t: Node, q: Person, n: int) -> float:
 			break
 		var d := (q.global_position - G.player.global_position) * Vector3(1, 0, 1)
 		near = minf(near, d.length())
-		if d.length() < 1.0:
-			var hit := []
-			for i in 8:
-				var c := q.global_position + Vector3(0, 0.6, 0)
-				var h := G.ray(c, c + Vector3(cos(i * PI / 4.0), 0, sin(i * PI / 4.0)) * 0.7, q.collision_mask, [q.get_rid()])
-				hit.append("-" if h.is_empty() else h.collider.name)
-			print("      вплотную %.2f м, шаг %d, %s, отходит %s, скорость %.1f против %.1f, вокруг %s" % [d.length(), k, q.state, q._aside, G.flat(q.velocity).length(), G.flat(G.player.velocity).length(), hit])
 		G.player.yaw = atan2(-d.x, -d.z)
 		G.player.stick = Vector2(0, -0.6)
 		await t.sec(0.25)

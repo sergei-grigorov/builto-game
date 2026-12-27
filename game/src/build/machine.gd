@@ -389,7 +389,7 @@ static func grip(v: Vehicle) -> float:
 	if v._len < 7.0 or v.folk != "" or not v._wheels.is_empty() or v.tow_slip >= 0 and not v.tow.is_empty():
 		return 1.0
 	var h := 0.0
-	for p in v.sort("form:mech") + v.sort("item:anchor").filter(func(q: Build.Piece) -> bool: return q.data.get("form", "") != "mech"):
+	for p in v.parts:
 		if p.item == "anchor" or p.data.has("kind") and KINDS.get(str(p.data.kind), {}).has("hold"):
 			h += float(KINDS.get(str(p.data.get("kind", "anchor")), KINDS.anchor).hold)
 	return clampf(h / maxf(v.mass, 1.0), 0.0, 1.0)
@@ -404,9 +404,7 @@ func _drop_anchor(dt: float) -> void:
 		var tip := global_transform * Vector3(0, 0.1, 0.72)
 		var bed := G.world.surface(tip.x, tip.z, tip.y) if G.terrain.loaded(tip) else G.world.height(tip.x, tip.z)
 		hang = clampf(tip.y - bed - 1.0 * g, 0.3, 60.0)
-		if not v.weigh.is_empty() and v.weigh.up:
-			hang = lerpf(hang, 0.30, float(v.weigh.k))  # канат идёт вместе с руками
-	var to := move_toward(_low, hang, dt * (float(KINDS[piece.data.kind].speed) if hang > _low else 4.0))
+	var to := move_toward(_low, hang, dt * (float(KINDS[piece.data.kind].speed) if hang > _low else 2.0))
 	if absf(to - _low) > 0.0001 or _drawn < 0.0:
 		if _low < 1.4 and to >= 1.4:
 			Fx.splash(global_transform * Vector3(0, -1.6, 0.72), 1.0)
@@ -425,7 +423,7 @@ func _drop_anchor(dt: float) -> void:
 	_arms.basis = global_basis.inverse() * Basis(Vector3.UP, global_rotation.y) if _low > 0.6 else Basis.IDENTITY
 	if _ropes.mesh == null:
 		_ropes.mesh = Rig._mesh_of("tube")
-		G.dye(_ropes, "tint", Color("b99a63"))
+		_ropes.set_instance_shader_parameter("tint", Color("b99a63"))
 	Rig._stretch(_ropes, tip, _arms.position, 0.045 * g)
 
 
@@ -691,8 +689,7 @@ const TIP := Vector3(0, 2.45, 0.55)
 ## Куда должна встать шлюпка: под концами стрел, вдоль судна.
 func _berth_now() -> Transform3D:
 	var tip := piece.xf * (_arms.transform * TIP)
-	# У кормовых балок шлюпка висит поперёк судна, у бортовых - вдоль.
-	return Transform3D(Basis(Vector3.UP, -PI * 0.5) if absf(piece.xf.basis.z.z) > 0.7 else Basis.IDENTITY, tip - Vector3(0, _davit_rope(k()) + 0.55, 0))
+	return Transform3D(Basis.IDENTITY, tip - Vector3(0, _davit_rope(k()) + 0.55, 0))
 
 
 func _davit(dt: float) -> void:
@@ -796,7 +793,10 @@ static func options(a: Acts, q: Build.Piece) -> void:
 			var v := m.ship()
 			if v:
 				a.label += Lang.t("\nКанат вытравлен на %d м") % int(m._low) if m._low > 1.0 else (Lang.t("\nДержит судно") if grip(v) >= 1.0 else Lang.t("\nСудну тяжёл: в ветер поползёт, нужен ещё якорь"))
-				Weigh.acts(a, v)
+				a.list.append(Acts.act(Lang.t("Поднять якорь") if v.moored else Lang.t("Отдать якорь"), "anchor", "saw", 0.6, func() -> void:
+					v.moored = not v.moored
+					if v.moored:
+						v.driven = false))
 
 
 func _go(a: Acts, up: String, down: String) -> void:
@@ -920,14 +920,9 @@ func _reel() -> void:
 	if to.length() < 2.2:
 		return
 	var r := _load as RigidBody3D
-	if r is Vehicle and (r as Vehicle).hauling:
-		if is_instance_valid((r as Vehicle).hands_on):
-			(r as Vehicle).hands_on.pulse(4.0, 1.2)  # ворот тянет за четверых
-			G.player.acts._tire(1.0)
-			G.snd.any("rope", 2, global_position, -8.0)
-		return
 	if r is Vehicle and (r as Vehicle).near_slip() and (r as Vehicle)._afloat:
 		(r as Vehicle).haul_out()
+		_load = null
 		return
 	if r is LooseItem:
 		(r as LooseItem).wake()
@@ -941,15 +936,6 @@ func _reel() -> void:
 
 func _o_davit(a: Acts) -> void:
 	if _boat == null:
-		var own := Boats.at_davit(ship(), self)
-		if own:
-			a.label += "\n" + Lang.t("Шлюпка висит за бортом, готова к спуску")
-			a.list.append(Acts.act(Lang.t("Спускать на воду"), "@down", "saw", 0.6, func() -> void:
-				if own in ship().parts:
-					hang_boat(Boats.unship(ship(), own))
-					piece.data.k = Boats.OUT
-					lower(0.12)))
-			return
 		var b := _near_boat()
 		if b == null:
 			a.label += Lang.t("\nПодведи шлюпку к борту и подвесь её на тали")

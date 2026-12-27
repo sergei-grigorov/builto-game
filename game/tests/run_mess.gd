@@ -44,7 +44,7 @@ func _clean(t: Node) -> void:
 ## Лагерь без шалашей: проверяется только кухня.
 func _band(t: Node, n: int, store: Dictionary) -> void:
 	G.sky.time = floorf(G.sky.time) + 0.40
-	var v: Dictionary = load("res://tests/run_towns.gd").alive(8)
+	var v: Dictionary = G.folk.around(P.global_position, 2)[0]
 	for i in n:
 		s.mates.append({"village": v.id, "index": 40 + i, "name": "Мирон%d" % i, "trade": "cook" if i == 0 else "guard", "role": "", "job": "own", "work": "hunter", "fed": G.sky.time, "use": G.sky.time, "tired": 0.0, "at": G.arr(o), "post": G.arr(o + Vector3(18, 0, 0)), "since": G.sky.time, "near": G.sky.time})
 	s.camp = {"at": o, "huts": 99, "ids": [], "fire": true, "slung": true}
@@ -245,9 +245,6 @@ func _h(t: Node) -> void:
 		back[0] = back[0] or q._prey != null and q._load.visible
 		return G.fauna.list.any(func(c: Creature) -> bool: return c.dead and c.has_meta("laid") and c.global_position.distance_to(s.depot) < 5.0), 60.0)
 	Engine.time_scale = 1.0
-	if not ok or not back[0]:
-		print("    охотник: %s, туш %s" % ["нет тела" if not is_instance_valid(q) else "%s, шаги %s, до склада %.0f м, в руках %s" % [q.state, q._steps.map(func(e: Dictionary) -> String: return e.do), q.global_position.distance_to(s.depot), q._load.visible],
-			G.fauna.list.filter(func(c: Creature) -> bool: return c.dead or c.kind == "deer").map(func(c: Creature) -> String: return "%s мёртв %s, до склада %.0f м" % [c.kind, c.dead, c.global_position.distance_to(s.depot)])])
 	t.ok(ok and back[0], "принёс тушу на плече и положил у склада")
 
 

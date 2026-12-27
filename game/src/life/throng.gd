@@ -3,21 +3,23 @@ extends RefCounted
 ## Прохожие большого города: выходят из домов, идут по улицам в гости и на площадь, стоят и разговаривают. Издали это просто
 ## фигурки одним множеством, а подойдёшь - на месте фигурки обычный житель, с которым можно поговорить.
 
-const MOST: Array[int] = [36, 70, 110]  # сколько прохожих сразу, по качеству картинки
+const MOST: Array[int] = [18, 32, 48]  # сколько прохожих сразу, по качеству картинки
 const REAL: Array[int] = [2, 4, 6]  # сколько из них рядом с игроком - настоящие
 const SEE := 130.0
 const NEAR := 12.0
-const REACH := 4.5  # в пределах руки и оклика - всегда настоящие, хоть бы и сверх счёта
-const SPARE := 6
-const EASY := 40.0  # дальше идут раз в четыре кадра, шаг за все четыре сразу
 const AWAY := 18.0
+const BODY: Array[String] = ["man0", "man1", "man2", "woman0", "woman1", "smith", "sailor"]
 const TRADE: Array[String] = ["trader", "builder", "weaver", "fisher", "hunter", "smith", "farmer"]
+
+static var _figure: Dictionary = {}  # тело -> сетка для множества
+
 
 class Walker:
 	var i := 0  # номер жителя: по нему имя, лицо и одежда
-	var fig := Figures.Fig.new()
+	var body := 0
 	var role := "builder"
 	var size := 1.0
+	var dress := Color()  # то, что уходит в шейдер
 	var at := Vector3.ZERO
 	var yaw := 0.0
 	var way := PackedVector3Array()
@@ -74,40 +76,68 @@ class Stroll extends Brain:
 var walkers: Array[Walker] = []
 var town: Quarter.Town = null
 var node: Node3D = null
-var host: Figures.Host = null
+var _mm: Array[MultiMeshInstance3D] = []
 var _star: AStar3D = null
 var _doors := PackedInt32Array()
 var _posts := PackedInt32Array()  # узлы вокруг площади, где стоят и разговаривают
-var _made := 0  # сколько первых узлов - места на улице перед домами, см. chart
-var _plan := 0  # по какой застройке размечены улицы, см. _layout
-var _back: Array[Transform3D] = []  # дома этой разметки: обратное место и половина размера с отступом
-var _half: Array[Vector2] = []
-var _mids := PackedVector2Array()  # их середины: далёкие отсекаем по ним
-var _wide := PackedFloat32Array()  # и сколько от середины до угла: ограда и причал длиннее любого дома
-var _at := PackedVector3Array()  # узлы улиц по номерам, без дверей
-var _tight := {}  # отрезки улиц вплотную к стенам: по ним идут посередине
+var _made := 0  # сколько домов было, когда размечали улицы
 var _busy := false
-var _look := 0
-var _stale: Array[Walker] = []  # чью дорогу ещё не сверили с новой разметкой
 var _t := 0.0
 var _turn := 0
-var _lay := 0.0
-var _beat := 0
-var _count := 0
-var _dt := 0.0
 
 
 # --- фигурки
+
+
+## Простое тело с пометкой у каждой вершины: какой это брусок и на какой высоте у него сустав.
+static func figure(body: String) -> ArrayMesh:
+	if _figure.has(body):
+		return _figure[body]
+	var a := G.people(body + "_far").surface_get_arrays(0)
+	var joints: PackedVector3Array = G.people(body).get_meta("joints")
+	var rig: Array = G.meta.rig
+	var bones: Variant = a[Mesh.ARRAY_BONES]
+	var heft: Variant = a[Mesh.ARRAY_WEIGHTS]
+	var n := (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var per: int = bones.size() / n
+	var uv := PackedVector2Array()
+	uv.resize(n)
+	for v in n:
+		var best := 0
+		for j in per:
+			if heft[v * per + j] > heft[v * per + best]:
+				best = j
+		var b: String = rig[int(bones[v * per + best])]
+		var side := 1.0 if b.ends_with("L") else -1.0
+		if b.begins_with("leg") or b.begins_with("shin") or b.begins_with("foot"):
+			uv[v] = Vector2(side, joints[rig.find("legL" if side > 0.0 else "legR")].y)
+		elif b.begins_with("arm") or b.begins_with("fore") or b.begins_with("hand"):
+			uv[v] = Vector2(-2.0 * side, joints[rig.find("armL" if side > 0.0 else "armR")].y)
+	a[Mesh.ARRAY_TEX_UV2] = uv
+	a[Mesh.ARRAY_BONES] = null
+	a[Mesh.ARRAY_WEIGHTS] = null
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	_figure[body] = m
+	return m
+
+
+static func _pack(c: Color) -> float:
+	return float(c.r8 * 65536 + c.g8 * 256 + c.b8)
 
 
 ## Одежда и рост те же, что даст Person.setup жителю с этим номером.
 static func dress(w: Walker, v: Dictionary, i: int) -> void:
 	w.i = i
 	w.role = TRADE[i % TRADE.size()]
-	w.fig.look = Figures.look(v, i, w.role)
-	Figures.soon(w.fig.look.body)  # лепят заранее, пока он не на виду
-	w.fig.phase = w.fig.look.phase
-	w.size = w.fig.look.size
+	var s := hash([v.id, i])
+	var woman := s % 2 == 0
+	w.body = [3, 4, 3][(s / 23) % 3] if woman else {"farmer": 2, "smith": 5, "fisher": 6}.get(w.role, (s / 23) % 3)
+	var pal: Array = Folk.STYLE[v.style].cloth
+	var look := BODY[w.body]
+	var suit: Array = Person.UNIFORM.get(look, [])
+	w.dress = Color(float(absi(s) % 100) / 100.0, _pack(Color(suit[0]) if suit else Person.top(s, look, pal)), _pack(Color(suit[1]) if suit else Person.legwear(s, woman)), _pack(Person.mane(s, v)))
+	w.size = lerpf(0.94, 1.04, float((s / 19) % 100) / 100.0)
 
 
 # --- улицы
@@ -117,15 +147,11 @@ static func dress(w: Walker, v: Dictionary, i: int) -> void:
 func _survey() -> void:
 	_busy = true
 	var v := town.v
-	var count: int = (v.lots as Array).size()
-	_plan = _layout(v)
+	_made = (v.lots as Array).size()
 	var job := {"lots": (v.lots as Array).duplicate(true), "fire": v.fire, "a0": v.a0, "port": v.port.xf if v.has("port") else null, "plots": []}
 	for i in mini((v.done as Array).size(), (v.plots as Array).size()):
 		if not v.done[i] in ["fire", "wall", "pier", "port", "mend"] and not Folk.FLEET.has(v.done[i]):
 			job.plots.append([v.plots[i][0], v.plots[i][2], 4.4 if v.done[i] in ["hall", "barrack", "tall", "tower3", "manor", "belfry", "store", "pub", "stone2", "stone3"] else 3.4])
-	for e: Array in v.get("acres", []):
-		if int(e[5]) == 0:
-			job.plots.append([e[0], e[1], minf(e[3], e[4]) * 0.45])
 	var whose := town
 	G.job(func() -> void:
 		var net := chart(job)
@@ -134,79 +160,10 @@ func _survey() -> void:
 			if whose == town:
 				_star = net.star
 				_doors = net.doors
-				_posts = net.posts
-				_back = net.back
-				_half = net.half
-				_tight = net.tight
-				_at = net.at
-				_mids = net.mids
-				_wide = net.wide
-				_made = count
-				_stale = walkers.duplicate()).call_deferred(), false, Vector3.INF, false)
-
-
-## Где и какие стоят дома. Прибавился хотя бы один или на его месте другой, крупнее, - улицы размечают заново.
-static func _layout(v: Dictionary) -> int:
-	var h := hash([(v.get("done", []) as Array).size(), (v.get("acres", []) as Array).size()])
-	for l: Array in v.get("lots", []):
-		h = hash([h, l[0], l[2], l[3], l[4], int(l[6]) == 1])
-	return h
-
-
-## Улицы разметили заново: кому на прежней дороге теперь стоит дом, те ищут другую. Раньше они дохаживали по старой, сквозь стены.
-## Понемногу за кадр: у каждого впереди с десяток поворотов.
-func _reroute() -> void:
-	var until := Time.get_ticks_usec() + 250
-	while not _stale.is_empty() and Time.get_ticks_usec() < until:
-		var w: Walker = _stale.pop_back()
-		if _doors.size() < 4 or w.state != "walk" or w.k >= w.way.size():
-			continue
-		var from := w.at
-		var shut := false
-		for i in range(w.k, w.way.size() - 1):  # последний шаг - в дверь, она в стене
-			shut = shut or _walled(from, w.way[i])
-			from = w.way[i]
-		if not shut:
-			continue
-		if w.q == null and _back.size() == _half.size() and range(_back.size()).any(func(i: int) -> bool: return _within(i, w.at)):
-			w.state = "in"  # дом встал там, где он шёл: он уже внутри
-			w.t = G.rng.randf_range(4.0, 25.0)
-		else:
-			send(w)
-
-
-func _within(i: int, p: Vector3) -> bool:
-	var o := _back[i] * p
-	return absf(o.x) < _half[i].x - 0.45 and absf(o.z) < _half[i].y - 0.45
-
-
-## Стоит ли между этими точками дом.
-func _walled(a: Vector3, b: Vector3) -> bool:
-	var mid := Vector2(a.x + b.x, a.z + b.z) * 0.5
-	var far := Vector2(a.x - b.x, a.z - b.z).length() * 0.5
-	for i in _back.size():
-		if mid.distance_to(_mids[i]) < far + _wide[i] and _cuts(_back[i] * a, _back[i] * b, _half[i] - Vector2(0.45, 0.45) if _half[i].x > 0.0 else _half[i]):
-			return true
-	return false
-
-
-## Ближайший узел, до которого не надо идти сквозь дом. Нет такого - просто ближайший.
-func _node(p: Vector3) -> int:
-	var by := _star.get_closest_point(p)
-	if by < 0 or _star.get_point_position(by).distance_squared_to(p) < 0.5:
-		return by  # стоит на самой улице или в дверях
-	var best := -1
-	var bd := 24.0 * 24.0
-	for id in _at.size():
-		var d := _at[id].distance_squared_to(p)
-		if d < bd and not _star.get_point_connections(id).is_empty() and not _walled(p, _at[id]):
-			bd = d
-			best = id
-	return best if best >= 0 else by
+				_posts = net.posts).call_deferred())
 
 
 static func chart(job: Dictionary) -> Dictionary:
-	var tight := {}
 	var star := AStar3D.new()
 	var doors := PackedInt32Array()
 	var posts := PackedInt32Array()
@@ -222,7 +179,7 @@ static func chart(job: Dictionary) -> Dictionary:
 	var half: Array[Vector2] = []
 	for l: Array in lots:
 		back.append(Quarter.xf(l).affine_inverse())
-		half.append(Quarter.size_of(l[4]) * 0.5 + Vector2(0.45, 0.45) if not (l[4] as String).begins_with("pgate") else Vector2(-1, -1))  # в ворота проходят
+		half.append(Quarter.size_of(l[4]) * 0.5 + Vector2(0.45, 0.45))
 	for i in lots.size():
 		var f := Quarter.xf(lots[i])
 		add.call(f * Vector3(0, 0, -6.4))
@@ -280,17 +237,6 @@ static func chart(job: Dictionary) -> Dictionary:
 		for j in range(i + 1, at.size()):
 			if absf(at[i].x - at[j].x) + absf(at[i].z - at[j].z) < 32.0 and at[i].distance_to(at[j]) < 23.0 and clear.call(at[i], at[j]):
 				star.connect_points(i, j)
-				if i < lots.size() or j < lots.size():
-					for k in lots.size():
-						if absf((at[i].x + at[j].x) * 0.5 - float(lots[k][0])) + absf((at[i].z + at[j].z) * 0.5 - float(lots[k][2])) < 28.0 and _cuts(back[k] * at[i], back[k] * at[j], half[k] + Vector2(0.75, 0.75)):
-							tight[Vector2i(i, j)] = true
-							break
-	var streets := at.duplicate()
-	var mids := PackedVector2Array()
-	var wide := PackedFloat32Array()
-	for i in lots.size():
-		mids.append(Vector2(lots[i][0], lots[i][2]))
-		wide.append(half[i].length())
 	# Двери: только там, где к ним не надо карабкаться на высокий цоколь.
 	for i in lots.size():
 		var l: Array = lots[i]
@@ -317,15 +263,12 @@ static func chart(job: Dictionary) -> Dictionary:
 		if part.size() > best.size():
 			best = part
 	var ours := func(i: int) -> bool: return best.has(i)
-	return {"star": star, "doors": PackedInt32Array(Array(doors).filter(ours)), "posts": PackedInt32Array(Array(posts).filter(ours)), "back": back, "half": half, "tight": tight, "at": streets, "mids": mids, "wide": wide}
+	return {"star": star, "doors": PackedInt32Array(Array(doors).filter(ours)), "posts": PackedInt32Array(Array(posts).filter(ours))}
 
 
 ## Проходит ли отрезок через прямоугольник дома (в осях дома).
 static func _cuts(a: Vector3, b: Vector3, h: Vector2) -> bool:
-	if h.x < 0.0:
-		return false  # ворота
-	var deep := maxf(h.y, 0.05)  # тонкая ограда и причал после отступа выходят «меньше нуля», а пройти сквозь них нельзя
-	return AABB(Vector3(-h.x, -50.0, -deep), Vector3(h.x * 2.0, 100.0, deep * 2.0)).intersects_segment(Vector3(a.x, 0, a.z), Vector3(b.x, 0, b.z)) != null
+	return AABB(Vector3(-h.x, -50.0, -h.y), Vector3(h.x * 2.0, 100.0, h.y * 2.0)).intersects_segment(Vector3(a.x, 0, a.z), Vector3(b.x, 0, b.z)) != null
 
 
 # --- кто где
@@ -346,22 +289,16 @@ func want() -> int:
 
 
 func tick(dt: float) -> void:
-	_dt = dt
 	_t -= dt
 	if _t <= 0.0:
 		_t = 0.5
 		_choose()
-		_look -= 1
-		if town and not _busy and (_star == null or _look <= 0 and _layout(town.v) != _plan):
+		if town and not _busy and (_star == null or absi((town.v.get("lots", []) as Array).size() - _made) > 2):
 			_survey()
-		if _look <= 0:
-			_look = 6  # раз в три секунды: дома ставят не чаще
 		if town and _star:
 			_stir()
 	if town == null:
 		return
-	if not _stale.is_empty() and _star != null:
-		_reroute()
 	var me := G.player.global_position
 	for w in walkers:
 		if w.q:
@@ -380,10 +317,7 @@ func tick(dt: float) -> void:
 			if w.t < 0.0:
 				send(w)
 		elif w.state == "walk":
-			if w.at.distance_squared_to(me) < EASY * EASY:
-				_step(w, dt)
-			elif (_beat + w.i / 7) % 4 == 0:
-				_step(w, dt * 4.0)
+			_step(w, dt)
 	_real(me)
 	_draw(me)
 
@@ -407,29 +341,36 @@ func _choose() -> void:
 		return
 	node = Node3D.new()
 	G.folk.add_child(node)
-	node.global_position = town.v.p
-	host = Figures.Host.new(node, AABB(Vector3(-150, -40, -150), Vector3(300, 90, 300)))
+	var most: int = MOST[clampi(G.opt.get("quality", 1), 0, 2)]
+	for b in BODY:
+		var n := MultiMeshInstance3D.new()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = figure(b)
+		mm.instance_count = most
+		mm.visible_instance_count = 0
+		n.multimesh = mm
+		n.material_override = G.mat("crowd")
+		n.set_instance_shader_parameter("skin", Folk.STYLE[town.v.style].skin * 0.96)
+		n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		n.custom_aabb = AABB(town.v.p - Vector3(150, 40, 150), Vector3(300, 90, 300))
+		Shade.cast(n, true)
+		node.add_child(n)
+		_mm.append(n)
 
 
 func clear() -> void:
 	for w in walkers:
 		_fold(w)
 	walkers.clear()
-	host = null
+	_mm.clear()
 	if is_instance_valid(node):
 		node.queue_free()
 	node = null
 	town = null
 	_star = null
 	_made = 0
-	_plan = 0
-	_back.clear()
-	_half.clear()
-	_stale.clear()
-	_tight.clear()
-	_at.clear()
-	_mids.clear()
-	_wide.clear()
 
 
 ## Дважды в секунду: выпустить недостающих, лишних отправить по домам.
@@ -498,7 +439,7 @@ func send(w: Walker) -> void:
 			to = _doors[G.rng.randi() % _doors.size()]
 			if _star.get_point_position(to).distance_to(me) < 95.0:
 				break
-	var ids := _star.get_id_path(_node(w.at), to)
+	var ids := _star.get_id_path(_star.get_closest_point(w.at), to)
 	var way := PackedVector3Array()
 	for id in ids:
 		way.append(_star.get_point_position(id))
@@ -509,7 +450,7 @@ func send(w: Walker) -> void:
 	# Каждый держится своей стороны улицы; в узких переулках - посередине.
 	var side := (float(w.i % 9) - 4.0) * 0.28
 	for i in range(1, way.size() - 1):
-		if ids[i] >= _made or _tight.has(_edge(ids[i - 1], ids[i])) or _tight.has(_edge(ids[i], ids[i + 1])):
+		if ids[i] >= _made:
 			continue
 		var d := (way[i + 1] - way[i - 1]) * Vector3(1, 0, 1)
 		way[i] += d.normalized().rotated(Vector3.UP, PI * 0.5) * side
@@ -517,10 +458,6 @@ func send(w: Walker) -> void:
 	w.k = 0
 	w.state = "walk"
 	w.foot = 0.0
-
-
-static func _edge(a: int, b: int) -> Vector2i:
-	return Vector2i(mini(a, b), maxi(a, b))
 
 
 ## Дошёл: в дом или встал поговорить.
@@ -575,30 +512,25 @@ func _step(w: Walker, dt: float) -> void:
 
 
 func _real(me: Vector3) -> void:
-	_turn += 1
-	if walkers.is_empty() or _turn % 6 != 0:
+	if walkers.is_empty():
 		return
-	var w: Walker = null
-	var bd := NEAR
+	_turn = (_turn + 1) % walkers.size()
+	var w := walkers[_turn]
+	if w.state == "in" or w.q or w.at.distance_to(me) > NEAR or w.state == "walk" and w.k >= w.way.size() - 1:
+		return
 	var n := 0
 	for o in walkers:
 		n += int(o.q != null)
-		var d := o.at.distance_to(me)
-		if d < bd and o.state != "in" and o.q == null and not (o.state == "walk" and o.k >= o.way.size() - 1 and d > REACH):
-			bd = d
-			w = o
-	var most: int = REAL[clampi(G.opt.get("quality", 1), 0, 2)]
-	if w == null or n >= most + (SPARE if bd < REACH else 0):
+	if n >= REAL[clampi(G.opt.get("quality", 1), 0, 2)]:
 		return
 	w.mind = Stroll.new()
 	w.mind.w = w
 	w.mind.crowd = self
-	w.q = Brain.spawn(town.v, w.i, w.role, w.at, w.mind, true)
+	w.q = Brain.spawn(town.v, w.i, w.role, w.at, w.mind)
 	w.q.pname = Person.name_of(town.v, w.i)
 	w.q.global_position = w.at + Vector3(0, 0.06, 0)
 	w.q._yaw = w.yaw
 	w.q.rotation.y = w.yaw
-	w.q.snap = true
 	w.q.reset_physics_interpolation()
 
 
@@ -626,38 +558,19 @@ func _gone(w: Walker) -> void:
 	dress(w, town.v, 1000 + (w.i - 1000 + 7 * walkers.size()) % 2800)
 
 
-## Раз в пятую долю секунды толпу раскладывают по ступеням заново, а между тем двигают только идущих: дальних - через кадр-другой.
 func _draw(me: Vector3) -> void:
-	var o := node.global_position
-	_lay -= _dt
-	var all := _lay <= 0.0 or _count != walkers.size()
-	if all:
-		_lay = 0.2
-		_count = walkers.size()
-	_beat += 1
-	var figs: Array = []
+	var n: Array[int] = [0, 0, 0, 0, 0]
 	for w in walkers:
-		var f := w.fig
-		var far := w.at.distance_squared_to(me)
-		var on := w.q == null and w.state != "in" and far < SEE * SEE
-		if on == f.shown and not all and far > EASY * EASY and (_beat + w.i / 7) % 4 != 0:
-			continue  # дальние шагают через три кадра на четвёртый, см. tick
-		if on != f.shown:
-			f.shown = on
-			all = true
-		if not on:
+		if w.q or w.state == "in" or w.at.distance_squared_to(me) > SEE * SEE:
 			continue
-		f.at = w.at - o
-		f.yaw = w.yaw
-		var pose := "walk" if w.state == "walk" else "talk" if w.t > 0.0 and w.i % 2 else "idle"
-		if pose != f.pose:
-			f.pose = pose
-			all = true
-	if all:
-		for w in walkers:
-			figs.append(w.fig)
-		host.fill(figs, G.player.camera.global_position - o)
-		return
-	for w in walkers:
-		if w.fig.shown and (w.at.distance_squared_to(me) < EASY * EASY or (_beat + w.i / 7) % 4 == 0):
-			host.move(w.fig)
+		var mm := _mm[w.body].multimesh
+		if n[w.body] >= mm.instance_count:
+			continue
+		var c := w.dress
+		if w.state == "talk":
+			c.r = -c.r - 0.001
+		mm.set_instance_transform(n[w.body], Transform3D(Basis(Vector3.UP, w.yaw).scaled(Vector3.ONE * w.size), w.at))
+		mm.set_instance_custom_data(n[w.body], c)
+		n[w.body] += 1
+	for i in 5:
+		_mm[i].multimesh.visible_instance_count = n[i]

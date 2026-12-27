@@ -117,7 +117,7 @@ func _board(t: Node, s: Vector3) -> void:
 			h.helm = true
 			h.trip = {"leg": "stay", "to": "", "from": "", "stuck": 0.0}
 			h.at = Vector3(0, 0.05, 0.22 * v._len)
-			Brain.spawn(G.folk.around(s, 1, true)[0], 10, "trader", v.global_position, h, true)
+			Brain.spawn(G.folk.around(s, 1, true)[0], 10, "trader", v.global_position, h)
 		await t.sec(3.0)
 		for hand: String in ["", "axe_stone"]:
 			_hand(hand)
@@ -191,7 +191,7 @@ func _go_up(t: Node, v: Vehicle, p: Build.Piece) -> bool:
 	P.set_physics_process(true)
 	P.deck = null
 	await t.put(Vector3(low.x, G.water.level(low) - 1.3, low.z))
-	for i in 200:
+	for i in 130:
 		# Смотрит на борт у трапа, а не на саму верёвку: у верха она уже за спиной. Перелез через край - дальше не бежит.
 		var o := v.global_transform.affine_inverse() * P.global_position
 		var d := v.global_transform * Vector3(0, o.y, p.xf.origin.z) - P.global_position
@@ -276,7 +276,7 @@ func _moods(t: Node, v: Vehicle, home: Dictionary, hung: Callable) -> void:
 		v.linear_velocity = -v.global_basis.z * 2.4
 		_off(v)
 		await t.sec(0.1)
-	t.ok(v.side_ladder._job == "up", "на ходу трап велено поднять: людей на борту нет, поднять некому")
+	t.ok((hung.call(v) as Array).is_empty() and not Climb.let_down(v), "на ходу трап поднят")
 	v.linear_velocity = Vector3.ZERO
 	v.moored = true
 	await t.till(func() -> bool: return Climb.let_down(v), 14.0)
@@ -286,7 +286,7 @@ func _moods(t: Node, v: Vehicle, home: Dictionary, hung: Callable) -> void:
 	t.ok(Climb.let_down(v) and not v._hull_dirty, "судно обмерили заново, трап на месте")
 	home.rep = Harbor.DREGS - 5
 	await t.sec(1.5)
-	t.ok(v.side_ladder._job == "up", "врагу трап не оставляют")
+	t.ok(not Climb.let_down(v), "врагу трап не спускают")
 	home.rep = 5
 	# Свой, повешенный руками: второй рядом не нужен.
 	var q: Build.Piece = v.side_ladder.pieces[0] if v.side_ladder and not v.side_ladder.pieces.is_empty() else null
@@ -330,7 +330,6 @@ func _strangers(t: Node, s: Vector3, hung: Callable) -> void:
 				t.ok(await _go_up(t, k.v, p[0]), "влез к торговцу")
 				k._wait = 0.0
 				await t.sec(8.0)
-				await t.till(func() -> bool: return (hung.call(k.v) as Array).is_empty(), 40.0)
 				t.ok(P.deck == k.v and not P.in_water and (hung.call(k.v) as Array).is_empty(), "торговец пошёл %.1f м/с, трап поднят, ты на палубе" % k.v.linear_velocity.length())
 		else:
 			k.set_physics_process(false)

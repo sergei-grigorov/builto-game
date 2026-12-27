@@ -222,8 +222,6 @@ func _show(t: Dictionary, p: Vector3, a: Dictionary) -> void:
 		w.i = i
 		if t.has("deal"):
 			w.arm(t.deal, a)
-		elif t.has("food"):
-			w._pack = "sandbag" if i % 2 else "crate"  # везут еду - вот она, на плече
 		men.append(Brain.spawn(a, 300 + i + int(t.id) % 40, ["hunter", "trader", "farmer"][i % 3], p + Vector3(i * 1.1, 0, (i % 2) * 1.2), w))
 	_men[t.id] = men
 
@@ -246,27 +244,13 @@ func _pitch(t: Dictionary, p: Vector3) -> void:
 	var yaw := float(int(t.id) % 60) * 0.1
 	var b := Transform3D(Basis(Vector3.UP, yaw), p + Vector3(2.4, 0, 0).rotated(Vector3.UP, yaw))
 	b.origin.y = G.world.top(b.origin.x, b.origin.z)
-	var ids := []
-	var c := {"ids": ids, "fire": null, "at": p, "hut": b.origin}
-	_camps[t.id] = c
-	var men: Array = _men.get(t.id, []).filter(func(q: Variant) -> bool: return is_instance_valid(q))
-	var light := func() -> void:
-		if not is_same(_camps.get(t.id), c) or is_instance_valid(c.fire):
-			return
-		var f := G.fires.make(p + Vector3(0, 0.02, 0), "campfire")
-		f.folk = true
-		f.fuel = 900.0
-		f.rebuild()
-		f.ignite()
-		c.fire = f
-	# Один складывает костёр, остальные ставят шалаш; одинокий путник делает то и другое по очереди.
-	c.job = G.folk.tents.up(Tents.hut(b, 0, {"folk": 1, "nail": true, "trek": 1}), ids, b.origin, men.slice(1) if men.size() > 1 else men, light if men.size() < 2 else Callable())
-	if men.is_empty() or Rim.hidden(p) or t.has("a"):
-		light.call()
-	elif men.size() > 1:
-		var o := p + Vector3(4.6, 0, 1.0)
-		(men[0] as Person).assign([{"go": o, "r": 1.5, "do": "lift", "t": 2.4, "face": o, "carry": "", "wait": 20.0, "fn": Callable()},
-			{"go": p + Vector3(0.9, 0, 0.6), "r": 1.4, "do": "tie", "t": 3.0, "face": p, "carry": "firewood", "wait": 20.0, "undo": light, "fn": light}])
+	var ids := shelter(b, {"folk": 1, "nail": true, "trek": 1})
+	var f := G.fires.make(p + Vector3(0, 0.02, 0), "campfire")
+	f.folk = true
+	f.fuel = 900.0
+	f.rebuild()
+	f.ignite()
+	_camps[t.id] = {"ids": ids, "fire": f, "at": p, "hut": b.origin}
 
 
 ## Шалаш: два козелка, жердь и лапник скатами. Возвращает номера деталей.
@@ -313,9 +297,11 @@ func _strike(t: Dictionary) -> void:
 	if not _camps.has(t.id):
 		return
 	var c: Dictionary = _camps[t.id]
-	if c.get("job", {}).size() > 0:
-		G.folk.tents.drop(c.job)
-	G.folk.tents.down(c.ids, c.hut, _men.get(t.id, []))
+	G.build.lifting = true
+	for id: int in c.ids:
+		if G.build.parts.has(id):
+			G.build.remove(id)
+	G.build.lifting = false
 	if is_instance_valid(c.fire):
 		if t.camp:
 			G.fires.drop(c.fire)
@@ -354,6 +340,7 @@ class Walker extends Brain:
 
 	func _init() -> void:
 		polite = true
+		walks = true
 
 	## По приказу старосты идут не с пустыми руками: воин с оружием, носильщик с грузом, мастер с молотком.
 	func arm(deal: Dictionary, v: Dictionary) -> void:
@@ -361,8 +348,6 @@ class Walker extends Brain:
 			tool = "bow" if i % 3 == 1 else Folk.arm(v, "spear" if i % 2 == 0 else "axe")
 		elif deal.what == "hands":
 			tool = Folk.arm(v, "hammer")
-		elif deal.what == "peace":
-			_pack = "sandbag" if int(deal.get("gift", 0)) > 0 else ""  # дары в мешке
 		elif deal.what == "order":
 			_pack = (deal.sell as Dictionary).keys()[0] if i == 0 and not (deal.sell as Dictionary).is_empty() else ""  # пушку катят
 		else:
@@ -375,8 +360,6 @@ class Walker extends Brain:
 			match str(trek.deal.what):
 				"war":
 					return Lang.t("%s, идёт войной на деревню %s") % [q.pname, to]
-				"peace":
-					return Lang.t("%s, несёт в деревню %s предложение мира") % [q.pname, to]
 				"hands":
 					return Lang.t("%s, идёт помогать в деревню %s") % [q.pname, to]
 				"aid":

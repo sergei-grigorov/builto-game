@@ -9,7 +9,7 @@ const SULK := 0.0  # ниже этого тяжёлой работы не бер
 const DEMAND := -0.25  # ниже этого шлют выборного
 const HATE := -0.85  # а тут уже ненавидят
 const TERM := 1.5  # суток на требование
-const HEAVY: Array[String] = ["log", "stone", "mine", "slip", "keel", "ribs", "skin", "deck", "house", "ship", "timber", "scrape", "plant", "freight", "furnish", "raid"]
+const HEAVY: Array[String] = ["log", "stone", "mine", "slip", "keel", "ribs", "skin", "deck", "house", "ship", "timber", "scrape", "plant", "freight", "furnish"]
 const PAY := 3  # монет каждому, когда просят поделиться
 const YIELD := 30.0  # с таким здоровьем в драке сдаются
 static var WANT: Dictionary = Lang.deep({
@@ -595,19 +595,25 @@ func _part_ways(stay := false) -> void:
 	_fallen(lead)
 	var home: Dictionary = G.folk.villages.get(lead.get("village", ""), {})
 	var land := Exodus.shore_near(v.global_position, 900.0)
-	if land == Vector3.INF:
-		land = Exodus.shore_near(v.global_position, 3000.0)
 	var left := s.mates.filter(func(m: Dictionary) -> bool: return not rebel(m))
 	for m: Dictionary in left:
+		var q := s.person(m)
+		if q:
+			G.folk.people.erase(q)
+			q.queue_free()
 		c.convoy.stop(m)
 		m.erase("held")
 		m.erase("cap")
 		m.erase("watch")
+		s.mates.erase(m)
 		m.role = ""
+		m.job = "stay"
 		if str(m.get("trade", "")) == "":
 			m.trade = "hunt"
+		m.at = G.arr(land if land != Vector3.INF else G.player.global_position)
+		m.post = m.at
+		G.folk.squad.mates.append(m)
 	if not left.is_empty():
-		G.folk.exodus.put_ashore(s, left, land if land != Vector3.INF else G.player.global_position)
 		G.folk.squad.court.note(Lang.t("Верных тебе высадили на берег, ждут там: %s") % ", ".join(left.map(func(m: Dictionary) -> String: return m.name)), Court.key(left[0]))
 	c.note(Lang.t("Судно «%s» теперь у них, капитан - %s, а ты простой матрос") % [G.folk.fleet.title(s), lead.get("name", "?")] if stay else Lang.t("Судно «%s» теперь у бунтовщиков, капитан - %s. Вернуть его можно только силой") % [G.folk.fleet.title(s), lead.get("name", "?")])
 	for id: String in s.known.keys() + s.mates.map(func(m: Dictionary) -> String: return m.village):
@@ -626,10 +632,13 @@ func _part_ways(stay := false) -> void:
 static func sail_home(s: Squad, lead: Dictionary, stay: bool) -> void:
 	var v := s.vessel
 	var home: Dictionary = G.folk.villages.get(lead.get("village", ""), {})
-	var who := s.mates.map(func(m: Dictionary) -> Person: return s.person(m)).filter(func(q: Person) -> bool: return q != null)
+	for m: Dictionary in s.mates:
+		var q := s.person(m)
+		if q:
+			G.folk.people.erase(q)
+			q.queue_free()
 	s.court.runs_clear()
 	s.mates.clear()
-	s.rest.clear()
 	s.vessel = null
 	s._vessel_at = Vector3.INF
 	s.go = false
@@ -644,13 +653,8 @@ static func sail_home(s: Squad, lead: Dictionary, stay: bool) -> void:
 		if G.folk.harbor.set_out(ports[0], ports[i], v):
 			v.folk = ports[0].id
 			G.folk.harbor.trips[-1].hired = stay  # отсидел и остался матросом
-			G.folk.harbor.take_on(G.folk.harbor.trips[-1], v, who)
-			who = []
 			_owed_to("own", {"crew": str(int(G.folk.harbor.trips[-1].id)), "name": lead.get("name", "")})
 			break
-	for q: Person in who:
-		q._drop_steps()
-		Boarding.retire(q, v)
 	_owed_to("own", {"village": v.folk})  # в рейс не вышли: спросят в деревне капитана
 
 

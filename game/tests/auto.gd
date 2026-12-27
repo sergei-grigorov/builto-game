@@ -5,7 +5,6 @@ var _bad := 0
 var _n := 0
 var game: Game
 var P: Player
-var guard: Node  # смотрит, чтобы люди не возникали и не таяли на глазах
 
 
 func _ready() -> void:
@@ -49,15 +48,11 @@ func begin(seed_v: int, dir := "", rules := Saver.NEW_WORLD) -> void:
 	game = Game.new()
 	add_child(game)
 	game.auto = true
-	Slip.anywhere = true  # корпуса в прогонах собирают на ровном месте; само правило «только у воды» смотрит run_slipway
 	Options._wait = 1e9  # на снимках картинка всегда полная
 	# На слабой машине кадров мало: физика должна догонять часы, иначе проверки не успевают.
 	Engine.max_physics_steps_per_frame = 120
 	game.start(dir, "Проверка", seed_v, rules)
 	P = G.player
-	if guard == null:
-		guard = load("res://tests/guard.gd").new()
-		add_child(guard)
 	var t := Time.get_ticks_msec()
 	while not P.active:
 		await get_tree().process_frame
@@ -65,8 +60,7 @@ func begin(seed_v: int, dir := "", rules := Saver.NEW_WORLD) -> void:
 			print("загрузка зависла ", G.terrain.progress(), " ", G.flora._queue.size())
 			break
 	if OS.has_environment("BUILTO_LIGHT"):
-		Lens.share = 0.35
-		Lens.fit()
+		get_tree().root.scaling_3d_scale = 0.35
 		G.sky._shade.setup(false, 512)
 	print("загрузка, с: ", (Time.get_ticks_msec() - t) / 1000.0)
 	# Соседние деревни достраиваются понемногу, пока игрок идёт. Проверкам нужен мир, где уже всё стоит.
@@ -135,51 +129,6 @@ func stand(p: Vector3, limit := 40.0) -> bool:
 			return true
 		await sec(0.2)
 	return false
-
-
-## Ближайшее к p место под открытым небом, где игрок стоит в рост: деревни растут, и там, где была улица, бывает дом.
-func open(p: Vector3, far := 18.0) -> Vector3:
-	var r := 0.0
-	while r <= far:
-		for i in 1 if r == 0.0 else 16:
-			var a := i * TAU / 16.0
-			var o := ground(p.x + cos(a) * r, p.z + sin(a) * r) + Vector3(0, 0.05, 0)
-			if Person.fits(o) and _unwarded(o) and G.ray(o + Vector3(0, 0.6, 0), o + Vector3(0, 16.0, 0), G.LAYER_BUILD).is_empty() and G.world.water_level(o.x, o.z) < -900.0:
-				return o + Vector3(0, 0.3, 0)
-		r += 0.8
-	return p
-
-
-## Не внутри ли короба дома, который ещё не разложен на детали, и не на изгороди.
-func _unwarded(o: Vector3) -> bool:
-	var q := PhysicsShapeQueryParameters3D.new()
-	q.shape = SphereShape3D.new()
-	q.shape.radius = 0.45
-	q.transform.origin = o + Vector3(0, 0.9, 0)
-	q.collision_mask = G.LAYER_WARD
-	return P.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
-
-
-## Что за тело: чьё, какие коробки и где - чтобы по журналу было видно, во что упёрлись.
-func tell(n: Object) -> String:
-	if not n is CollisionObject3D:
-		return str(n)
-	var s := "%s < %s < %s слой %d" % [n, (n as Node).get_parent(), (n as Node).get_parent().get_parent(), (n as CollisionObject3D).collision_layer]
-	for c: Node in (n as Node).get_children():
-		if c is CollisionShape3D and G.flat((c as CollisionShape3D).global_position - P.global_position).length() < 5.0:
-			var h: Shape3D = (c as CollisionShape3D).shape
-			s += " [%s %s в %s]" % [h.get_class(), (h as BoxShape3D).size.snappedf(0.01) if h is BoxShape3D else "", (c as CollisionShape3D).global_position.snappedf(0.1)]
-	return s.left(1200)
-
-
-## Все, кто вплотную к игроку.
-func touch() -> Array:
-	var q := PhysicsShapeQueryParameters3D.new()
-	q.shape = SphereShape3D.new()
-	q.shape.radius = 0.7
-	q.transform.origin = P.global_position + Vector3(0, 0.9, 0)
-	q.exclude = [P.get_rid()]
-	return P.get_world_3d().direct_space_state.intersect_shape(q, 8).map(func(h: Dictionary) -> String: return tell(h.collider))
 
 
 func names() -> String:
@@ -279,17 +228,12 @@ func _go() -> void:
 		print("нет такого прогона: ", what)
 		get_tree().quit()
 		return
-	if OS.has_environment("BUILTO_METER"):
-		load("res://tests/meter.gd").put(self)
 	var r: RefCounted = s.new()
 	await r.run(self, seed_v)
 	if is_instance_valid(game) and is_instance_valid(G.player) and not G.player.dead:
 		_record()
 		if OS.has_environment("BUILTO_RELOAD"):
 			await _again(seed_v)
-	if guard:
-		guard.report()
-		guard.on = false
 	print("итог ", what, ": проверок ", _n, ", провалов ", _bad)
 	P = null
 	if game:

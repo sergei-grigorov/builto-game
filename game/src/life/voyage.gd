@@ -109,13 +109,6 @@ func take(v: Dictionary, s: Vehicle) -> String:
 		if c.mates.size() == 1:
 			m.cap = true
 	c.vessel = s
-	# На большое судно деревни не хватит: недостающих до наименьшей команды берут в порту из пришлых.
-	var few := mini(int(Complement.of(s).low) - c.mates.size(), Complement.pool(v))
-	if few > 0:
-		v.press = {"n": Complement._gone(v) + few, "t": snappedf(G.sky.time, 0.01)}
-		for k in few:
-			c.rest.append(Complement.sailor(v, c))
-		c.ranks.share()
 	if walk:
 		c.ashore = true
 		c.depot = c.bank() if c.bank() != Vector3.INF else Freight.bank_near(v, s.global_position)
@@ -158,7 +151,6 @@ func give_back() -> String:
 		c._go_ashore()  # своих шлюпок нет - люди дождутся на борту лодок с берега
 	pilot = {}
 	s.moored = true
-	c.ranks.pay_off(c.rest.size())  # пришлые моряки получают расчёт в порту
 	var goods := Freight.goods(s)
 	for id: String in goods.keys():
 		# Запас команды уже в этом счёте, а лежит не в трюме: иначе просили бы у трюма больше, чем там есть, и не взяли бы ничего.
@@ -264,7 +256,7 @@ func _mine() -> Squad:
 
 ## На сколько суток хватит еды.
 static func days(c: Squad) -> float:
-	return c.court.mutiny._meals() * Squad.MEAL / maxf(1.0, c.heads())
+	return c.court.mutiny._meals() * Squad.MEAL / maxf(1.0, c.mates.size())
 
 
 static func _voice(c: Squad) -> String:
@@ -371,11 +363,7 @@ func _decide() -> void:
 ## Капитан сам ведёт судно к причалу. Любой приказ о курсе отменяет заход.
 func put_in(c: Squad, v: Dictionary) -> void:
 	if is_instance_valid(c.vessel):
-		var at := Harbor.haven(v, c.vessel._len, c.vessel.draft() + 0.2, c.vessel.global_position)
-		if c.vessel._len > 32.0 or at == Vector3.INF:
-			G.say(c.roads(v), "ok")  # такому судну в порту тесно: встаёт на рейде
-			return
-		sail_to(c, at, Lang.t("на порт %s") % v.name, str(v.id))  # причал мелок - на рейд
+		sail_to(c, Harbor.dock(v, c.vessel._len), Lang.t("на порт %s") % v.name, str(v.id))
 
 
 ## То же к любому месту на воде.
@@ -383,17 +371,10 @@ func sail_to(c: Squad, to: Vector3, name: String, id := "") -> void:
 	if not is_instance_valid(c.vessel):
 		return
 	var from := c.vessel.global_position
-	# Рулевой у мели отворачивает раньше, чем коснётся дна: и дорогу ищут с тем же запасом, а нет такой - впритык.
 	var need := c.vessel.draft() + 0.2
 	var job := {"way": null, "crew": c, "to": id, "name": name}
 	_path = job
-	stopped = null
-	G.ask(job, "way", func() -> Array:
-		var way := Harbor.fairway(from, to, need + 0.4)
-		return way if not way.is_empty() else Harbor.fairway(from, to, need))
-
-
-var stopped: Squad = null  # кому старший отменил этот путь своим приказом
+	G.job(func() -> void: job.way = Harbor.fairway(from, to, need))
 
 
 ## Старший приказал своё про ход и курс: капитан больше не ведёт к берегу.
@@ -401,7 +382,6 @@ func ordered(c: Squad, what: String) -> void:
 	if what in ["course", "hold", "left", "right", "stop", "moor", "long"] and not pilot.is_empty() and pilot.crew == c:
 		pilot = {}
 		_path = {}
-		stopped = c
 
 
 func _steer(_dt: float) -> void:

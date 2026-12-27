@@ -20,6 +20,7 @@ var _met := false
 
 func _init() -> void:
 	polite = true
+	walks = true
 
 
 ## Раз в несколько секунд: у кого из соседей беда и не пора ли просить.
@@ -30,7 +31,7 @@ static func watch(dt: float) -> void:
 	_wait = 5.0
 	var me := G.player.global_position
 	var h := G.sky.hour()
-	if G.player.vehicle or h < 6.5 or h > 19.0 or G.folk.people.any(func(q: Variant) -> bool: return is_instance_valid(q) and q.brain is Envoy):
+	if G.player.vehicle or h < 6.5 or h > 19.0 or G.folk.people.any(func(q: Person) -> bool: return is_instance_valid(q) and q.brain is Envoy):
 		return
 	for v in G.folk.around(me, 1, true):
 		var d := G.flat(v.p).distance_to(G.flat(me))
@@ -140,20 +141,14 @@ static func cheer(v: Dictionary, k: float) -> void:
 func give(q: Person, have: Array) -> void:
 	var v := q.village
 	var sum := 0.0
-	var fair := 0.0
 	for e: Array in have:
 		if G.player.bag.take(e[0], e[1]):
 			sum += float(e[2])
-			fair += float(e[2]) * G.folk.outcry.honest(v, e[0], e[1]) / float(e[1])
 			if not food:
 				Gifts.send(v, e[0], e[1])
 	if food:
 		Larder.add(v, sum)
-	if fair < sum * 0.2:
-		G.say(Lang.t("%s: наше же нам и принёс? Давай сюда и ступай") % q.pname, "bad")
-		leave()
-		return
-	var k := clampf(fair / need, 0.15, 1.0)
+	var k := clampf(sum / need, 0.15, 1.0)
 	G.folk.thanks(v, maxf(2.0, 14.0 * k), "food" if food else "stuff")
 	G.folk.warm(v, 0.5 * k)
 	G.say(Lang.t("%s: спасибо! В деревне %s тебя не забудут") % [q.pname, v.name] if k > 0.9 else Lang.t("%s: и на том спасибо, сколько есть") % q.pname, "ok")
