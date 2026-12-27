@@ -23,6 +23,7 @@ var _rolled: Dictionary = {}  # трап -> его сетка: раскатыв�
 var v: Vehicle
 var pieces: Array[Build.Piece] = []  # то, по чему лезут: в осях судна, но не среди его деталей
 var _was := Vector3.INF
+var _way := Vector2.ZERO  # куда уносит в среднем, м/с
 var _calm := 0.0
 var _high := -1.0  # борт у середины над водой, в среднем: на волне он то выше, то ниже
 var _side := 0.0  # с какого борта ищем место
@@ -111,8 +112,11 @@ func _seek() -> void:
 ## Стоит ли судно и высоко ли борт над водой.
 func _feel(sec: float) -> void:
 	var at := v.global_position
-	var sp := 0.0 if _was == Vector3.INF else G.flat(at).distance_to(G.flat(_was)) / sec
+	# Волна водит судно взад и вперёд на одном месте: это не ход. Считают, куда его уносит в среднем.
+	var step := Vector2.ZERO if _was == Vector3.INF else (G.flat(at) - G.flat(_was)) / sec
 	_was = at
+	_way = _way.lerp(step, 1.0 - exp(-sec / 1.5))
+	var sp := _way.length()
 	# Место у судов в рейсе меняют напрямую, скорости у тела при этом нет: ход виден только по пройденному.
 	_calm = _calm + sec if sp < (STILL if pieces.is_empty() else GOES) else 0.0
 	if _calm < 1.0:
