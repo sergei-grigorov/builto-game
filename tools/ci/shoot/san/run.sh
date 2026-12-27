@@ -28,9 +28,30 @@ if [[ "$kind" == tsan ]]; then
     ) &
     trap 'kill $! 2>/dev/null' EXIT
 fi
+# Падение, о котором проверка не доложила, оставляет слепок: отладчик ставят до игры, следы снимают после.
+export GODOT="$bin/godot"
+python3 -c 'import sys; sys.path.insert(0, "tools/ci"); import check; check.cores_on()'
+sudo prlimit --pid $$ --core=unlimited:unlimited
+export ASAN_OPTIONS="$ASAN_OPTIONS:disable_coredump=0"
+shoot=""
+if [[ "${1:-}" == --shoot ]]; then
+    # Съёмочный сценарий: живая игра ждёт приказа в LIVE_DIR, как в check.py shoot.
+    shoot="$2"; set -- --auto live 7
+    export LIVE_DIR=/tmp/live_san; mkdir -p "$LIVE_DIR" /tmp/shots
+    cp -r tools/ci/shoot/*.gd /tmp/
+    (
+        ready() { for _ in $(seq "$1"); do [[ -e "$LIVE_DIR/done" ]] && { sleep 0.3; rm "$LIVE_DIR/done"; return 0; }; sleep 1; done; return 1; }
+        order() { echo "$1" > "$LIVE_DIR/cmd.new"; mv "$LIVE_DIR/cmd.new" "$LIVE_DIR/cmd"; }
+        ready 3000 || { echo "ИГРА НЕ ПОДНЯЛАСЬ" >> "$log"; exit; }
+        order "run /tmp/$shoot.gd"
+        ready 2100 && echo "СЦЕНАРИЙ ДОШЁЛ $shoot" >> "$log" || echo "СЦЕНАРИЙ НЕ ДОШЁЛ $shoot" >> "$log"
+        order quit
+    ) &
+fi
 xvfb-run -a -s '-screen 0 1600x720x24' timeout "${TIME:-5400}" "$bin/godot" --disable-crash-handler --rendering-method mobile \
     --render-thread separate --path game --audio-driver Dummy --resolution 640x288 -- "$@" >> "$log" 2>&1
 code=$?; echo "КОД ВЫХОДА $code" >> "$log"
+python3 -c 'import sys; sys.path.insert(0, "tools/ci"); import check; check.read_cores(*sys.argv[1:])' "$(dirname "$log")" "$(basename "${log%.log}")"
 if [[ "$kind" == tsan ]]; then
     python3 -I "$here/sift.py" "$log" > "${log%.log}_races.txt"; head -40 "${log%.log}_races.txt"
 else

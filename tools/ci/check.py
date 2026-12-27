@@ -37,6 +37,8 @@ AIM = 3  # минут на дорожку; дольше идут только н
 MOST = 14  # машин: одновременно работ не больше двадцати, место нужно и подготовке
 LIMIT = 20 * 60  # секунд на прогон, если не сказано иное
 HEAP = ["env", "LD_PRELOAD=/lib/x86_64-linux-gnu/libc_malloc_debug.so.0", "GLIBC_TUNABLES=glibc.malloc.check=3"]  # строгая куча: «gang m +HEAP», «run split 7 t heap»
+# Та же строгая куча, но brk не подрезают и растят крупно: проверка двух куч на одном brk, см. heaps
+WIDE = [*HEAP[:2], HEAP[2] + ":glibc.malloc.trim_threshold=17179869184:glibc.malloc.top_pad=67108864"]
 AGAIN = 8 * 60  # провал дольше этого второй раз не гоняем: машине отпущено 50 минут
 QUIET = 240  # после ошибки в коде прогон часто замирает: столько ждём вывода и снимаем
 DUMB = 360  # и без ошибки столько молчат только зависшие
@@ -115,7 +117,7 @@ def plan():
             kind, what, *w = q.split()
             times = next((int(i[1:]) for i in w if re.fullmatch(r"x\d+", i)), 1)
             w = [i for i in w if not re.fullmatch(r"x\d+", i)]
-            sans += [{"kind": kind, "engine": san[1], "args": "--menu" if what == "menu" else " ".join(["--auto", what, *w]), "name": "_".join([kind, what, *w[1:], str(i + 1)])} for i in range(times)]
+            sans += [{"kind": kind, "engine": san[1], "args": "--menu" if what == "menu" else " ".join([("--shoot" if what.startswith("x_") else "--auto"), what, *w]), "name": "_".join([kind, what, *w[1:], str(i + 1)])} for i in range(times)]
         f.write("sans=" + json.dumps(sans, ensure_ascii=False) + "\n")
         # «движок: да» - собрать оба движка с проверкой, «движок: linux android» - названные; «годот: 5207 имя» - взять движок, собранный тем запуском
         eng = re.search(r"^движок: +([\w ]+)$", text, re.M)
@@ -489,6 +491,33 @@ def once(what, seed, nth, *more):
     return 0 if end and not fails and not errs else 1
 
 
+def heaps(times):
+    """Опыт tools/ci/shoot/engine/heaps.c. Строгая куча подставлена всему процессу, а связку движок открывает с RTLD_DEEPBIND, и она берёт
+    память у libc: две кучи двигают один brk. Падает ли это само, без игры, и что меняется, если убрать одно из условий."""
+    import collections
+    import shutil
+    at, shots = "/tmp/heaps", "/tmp/shots"
+    os.makedirs(shots, exist_ok=True)
+    shutil.copytree(f"{HERE}/shoot/engine", at, dirs_exist_ok=True)
+    subprocess.run("gcc -O1 -g '-DNAME(x)=lib_##x' -shared -fPIC heaplib.c -o heaplib.so && gcc -O1 -g '-DNAME(x)=main_##x' heaplib.c heaps.c -o heaps -ldl -lpthread && ldd --version | head -1", shell=True, cwd=at, check=True)
+    heap_works()
+    for name, pre, bind, men in (("две кучи, потоков 3", HEAP, "deep", 3), ("две кучи, поток один", HEAP, "deep", 0), ("две кучи, без подрезания", WIDE, "deep", 3),
+                                 ("одна строгая", HEAP, "flat", 3), ("одна обычная", [], "deep", 3)):
+        ends, says = collections.Counter(), []
+        for i in range(times):
+            try:
+                r = subprocess.run([*pre, "./heaps", bind, str(men), "400"], cwd=at, capture_output=True, text=True, errors="replace", timeout=300)
+                end, out = r.returncode, " / ".join((r.stdout + r.stderr).split("\n")).strip()
+            except subprocess.TimeoutExpired:
+                end, out = "не уложился", ""
+            ends[end] += 1
+            says.append(out)
+        with open(f"{shots}/heaps.log", "a", encoding="utf-8") as f:
+            f.write(f"== {name}\n" + "\n".join(says) + "\n")
+        print(f"СНЯТО|heaps|{name}|заходов {times}|чисто {ends[0]}|коды {dict(ends)}|{says[0][:330]}", flush=True)
+    return 0
+
+
 def vmrace(times):
     """Опыт tools/ci/shoot/engine: 30000 функций, каждую два потока зовут первый раз разом. Счёт падений и следы первых трёх."""
     import shutil
@@ -532,17 +561,21 @@ def shoot(name):
         return sheets(*extra)
     if name == "vmrace":  # «vmrace 20 ~linux» - опыт без игры: два потока впервые выполняют одно и то же действие; столько заходов подряд
         return vmrace(int(extra[0]))
+    if name == "heaps":  # «heaps 10» - опыт без игры: уживаются ли две кучи на одном brk
+        return heaps(int(extra[0]))
     if name == "run":  # «run play 11 буквы» - обычный прогон, но с окном
         return window(*extra)
     live, shots = "/tmp/live_ci", "/tmp/shots"
     log = f"{shots}/{'_'.join([name, *extra]).replace('=', '')}.log"
     keys = [w for q in extra if q.startswith("rt-") for w in ("--render-thread", q[3:])]  # «x_bury rt-separate» - с ключом движка
-    tight = HEAP if "heap" in extra else []  # «x_leap rt-separate heap ~3» - строгая куча; ~3 отличает заход только именем журнала
+    tight = HEAP if "heap" in extra else WIDE if "wide" in extra else []  # «x_leap rt-separate heap ~3» - строгая куча (wide - без подрезания brk); ~3 отличает заход только именем журнала
+    cores = bool(tight) or "core" in extra  # core - куча обычная, но упавший оставит слепок
     tag = "_".join([name, *extra]).replace("=", "")
     if tight:
         heap_works()
+    if cores:
         cores_on()
-    extra = [q for q in extra if not q.startswith("rt-") and q != "heap" and q[0] != "~"]
+    extra = [q for q in extra if not q.startswith("rt-") and q not in ("heap", "wide", "core") and q[0] != "~"]
     os.makedirs(live, exist_ok=True)
     os.makedirs(shots, exist_ok=True)
     icd = sorted(glob.glob("/usr/share/vulkan/icd.d/lvp_icd*.json"))
@@ -572,13 +605,13 @@ def shoot(name):
                 os.rename(f"{live}/cmd.new", f"{live}/cmd")
                 fine = wait(LIMIT + 300) if text != "quit" else fine
             try:
-                p.wait(120 if tight else 30)
+                p.wait(120 if cores else 30)
             except subprocess.TimeoutExpired:
                 pass
         code = p.poll()
         if code not in (0, None):
             keep_core(shots)
-            if tight:
+            if cores:
                 read_cores(shots, tag)
         try:
             os.killpg(p.pid, signal.SIGKILL)

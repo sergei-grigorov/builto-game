@@ -246,8 +246,7 @@ static func fairway(a: Vector3, b: Vector3, need: float) -> Array:
 	return way
 
 
-## strict - смотреть и между клетками, open - начинают не от причала: и рядом с судном должно быть глубоко.
-static func _lane(a: Vector3, b: Vector3, need: float, S: float, strict := false, open := false) -> Array:
+static func _lane(a: Vector3, b: Vector3, need: float, S: float, strict := false) -> Array:
 	var most := 9000 if S >= 12.0 else 20000  # мелких клеток на ту же воду втрое больше
 	var w := G.world
 	var goal := Vector2i(roundi((b.x - a.x) / S), roundi((b.z - a.z) / S))
@@ -287,7 +286,7 @@ static func _lane(a: Vector3, b: Vector3, need: float, S: float, strict := false
 			var x := a.x + q.x * S
 			var z := a.z + q.y * S
 			var l := w.water_level(x, z)
-			var ends := q.length() * S < QUAY and not open or (q - goal).length() * S < QUAY
+			var ends := q.length() * S < QUAY or (q - goal).length() * S < QUAY
 			# Последняя клетка бывает на суше: сетка идёт от судна, а место у берега точное, к нему и ведём.
 			if q != goal and (l < -900.0 or not ends and l - w.height(x, z) < need):
 				continue
@@ -544,39 +543,10 @@ func _sail(t: Dictionary, dt: float) -> void:
 					G.say(Lang.t("%s: судно вернулось из деревни %s") % [a.name, b.name], "ok")
 
 
-var _anew: Dictionary = {}  # рейс -> дорога, которую меряют заново: {way}. В запись не идёт: загрузят - пойдут прежней
-
-
-## Судно свернуло с фарватера или уткнулось: дорогу до того же места меряют от того места, где стоит, и у самого борта тоже.
-func _afresh(t: Dictionary, s: Vehicle) -> void:
-	if t.get("tramp", false) or _anew.has(t.id) or (t.way as Array).is_empty():
-		return
-	var from := s.global_position
-	var to := G.vec(t.way[-1])
-	var need := float(t.need)
-	var q := {"way": null}
-	_anew[t.id] = q
-	G.ask(q, "way", func() -> Array:
-		for more: float in [0.5, 0.0]:
-			for S: float in [12.0, 7.0]:
-				var way := _lane(from, to, need + more, S, true, true)
-				if not way.is_empty():
-					return way
-		return [])
-
-
 ## Шаг по фарватеру. true - ещё в пути.
 func _go(t: Dictionary, s: Vehicle, dt: float) -> bool:
 	if t.get("tramp", false):
 		return G.folk.dockside.glide(t, s, dt)
-	if _anew.has(t.id) and float(t.get("hail", 0.0)) <= 0.0:
-		var got: Variant = _anew[t.id].way
-		if got == null:
-			s.linear_velocity = s.linear_velocity.move_toward(Vector3(0, s.linear_velocity.y, 0), dt * 2.0)
-			return true  # пока промеряют, стоят на месте
-		_anew.erase(t.id)
-		if not (got as Array).is_empty():
-			t.way = (got as Array).map(func(q: Vector3) -> Array: return G.arr(q))
 	var way: Array = t.way
 	if way.is_empty():
 		return false
@@ -642,41 +612,9 @@ func _go(t: Dictionary, s: Vehicle, dt: float) -> bool:
 	var turn := clampf(fw.signed_angle_to(d, Vector3.UP), -1.0, 1.0)
 	if Weigh.holds(s, _men.get(t.id, [])):
 		return true  # сперва выбирают якорь
-	# Правят, а судно ни с места: уткнулось. Не давят в берег, а ищут дорогу отсюда; и это не помогло - сели, будут сталкивать.
-	var idle: bool = G.flat(s.linear_velocity).length() < 0.25 and absf(turn) < 0.5 and float(t.get("hail", 0.0)) <= 0.0
-	t.slow = float(t.get("slow", 0.0)) + dt if idle else maxf(0.0, float(t.get("slow", 0.0)) - dt)
-	if float(t.slow) > 8.0:
-		t.slow = 0.0
-		t.balk = int(t.get("balk", 0)) + 1
-		if int(t.balk) % 3 == 0:
-			t.erase("off")
-			t.stuck = 0.02
-		else:
-			t.astern = 6.0
-	if float(t.get("astern", 0.0)) > 0.0:
-		# Сползают с мели кормой вперёд, как пришли, и уже оттуда меряют дорогу.
-		t.astern = float(t.astern) - dt
-		s.apply_central_force((-fw * 1.2 - s.linear_velocity * Vector3(1, 0, 1)) * s.mass * 0.8)
-		if float(t.astern) <= 0.0:
-			_afresh(t, s)
-		return true
 	s.angular_velocity.y = lerpf(s.angular_velocity.y, turn * 0.42, minf(1.0, dt * 1.5))
-	s.apply_central_force((fw * _headway(t, s, fw, turn, sp) - s.linear_velocity * Vector3(1, 0, 1)) * s.mass * 0.8)
+	s.apply_central_force((fw * sp * (1.0 - 0.6 * absf(turn)) - s.linear_velocity * Vector3(1, 0, 1)) * s.mass * 0.8)
 	return true
-
-
-## Каким ходом идти. Нос ещё не на дороге - судно описывает дугу, а промерена только дорога: мелко впереди - разворачиваются на месте,
-## табаня, а нос уже над мелью - отходят назад.
-func _headway(t: Dictionary, s: Vehicle, fw: Vector3, turn: float, sp: float) -> float:
-	var go := sp * (1.0 - 0.6 * absf(turn))
-	if absf(turn) < 0.3:
-		return go
-	var p := s.global_position
-	var least := float(t.need) + 0.8
-	var nose := s._len * 0.5 + 2.0
-	if Seaway.depth(p + fw * nose) < least:
-		return -0.7 if Seaway.depth(p - fw * (nose + 1.0)) > least else 0.0
-	return go if Seaway.depth(p + fw * (nose + 7.0)) > least else 0.0
 
 
 func _crew_on(t: Dictionary, s: Vehicle, v: Dictionary) -> void:
@@ -1235,12 +1173,10 @@ func _meet(t: Dictionary, s: Vehicle, v: Dictionary, dt: float) -> bool:
 			_aboard(t, false)
 		return true
 	# Волна или бортик плота на миг прячут воду: уходят, только если человек и правда выбрался.
-	# Лезет по трапу - уже не в воде, но и не на суше: его ждут.
-	t.dry = 0.0 if _adrift() or G.player.climbing and d < s._len * 0.5 + 6.0 else float(t.get("dry", 0.0)) + dt
+	t.dry = 0.0 if _adrift() else float(t.get("dry", 0.0)) + dt
 	if float(t.hail) <= 0.0 or d > 110.0 or float(t.dry) > 4.0:
 		t.hail = 0.0
 		t.look = 400.0
-		_afresh(t, s)
 		return false
 	var to := (p - s.global_position) * Vector3(1, 0, 1)
 	var gap := s._len * 0.5 + 4.0
@@ -1254,7 +1190,6 @@ func _meet(t: Dictionary, s: Vehicle, v: Dictionary, dt: float) -> bool:
 		s.linear_velocity = s.linear_velocity.move_toward(Vector3(0, s.linear_velocity.y, 0), dt * 2.0)
 		if not t.told:
 			t.told = true
-			t.off = G.arr(s.global_position)  # свернули с фарватера за человеком и промерили: отходя отсюда, на мель не садятся
 			t.hail = maxf(float(t.hail), 60.0)  # до трапа ещё надо доплыть
 			G.say(Lang.t("Эй, на воде! Поднимайся, довезём до берега"))
 	return true
@@ -1286,7 +1221,6 @@ func _aboard(t: Dictionary, work: bool) -> void:
 	t.told = false
 	t.look = 400.0
 	t["hired" if work else "lift"] = true
-	_afresh(t, s)
 	Enlist.part()
 	Enlist.hoist(s)
 	# Кормят всех, но того, о ком говорят дурное, - по остаточному.
