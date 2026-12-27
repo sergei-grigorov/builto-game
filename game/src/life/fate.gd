@@ -562,8 +562,10 @@ static func _patch(v: Dictionary) -> bool:
 
 ## Новосёлы идут на глазах: пешком или, если место у воды, на судне соседей.
 func come(v: Dictionary) -> void:
-	v.called = G.sky.time
 	var from := donor(v)
+	if _abed(from):
+		return
+	v.called = G.sky.time
 	if from.is_empty():
 		return
 	# Уходят настоящие соседи: у них станет на столько же меньше.
@@ -758,9 +760,14 @@ static func grant(v: Dictionary) -> String:
 	return k
 
 
+## Деревня на виду у игрока спит: в дорогу собираются утром, а не поднимаются с постели среди ночи.
+static func _abed(v: Dictionary) -> bool:
+	return not v.is_empty() and G.folk._live.has(v.id) and (G.sky.hour() > 17.0 or G.sky.hour() < 6.0)
+
+
 ## Из тесного города молодёжь уходит ставить свой хутор.
 func _swarm(v: Dictionary) -> void:
-	if G.sky.time < _hive or int(v.pop) < 14 or int(v.pop) < Folk.crowd(v) * 0.7 or holds(v) or G.folk.born.size() > 9 or v.get("wild", false):
+	if G.sky.time < _hive or int(v.pop) < 14 or int(v.pop) < Folk.crowd(v) * 0.7 or holds(v) or G.folk.born.size() > 9 or v.get("wild", false) or _abed(v):
 		return
 	_hive = G.sky.time + G.rng.randf_range(5.0, 11.0)
 	# Молодые: пара с другом или подругой.

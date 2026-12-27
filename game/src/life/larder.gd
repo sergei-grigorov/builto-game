@@ -67,7 +67,7 @@ static func live(v: Dictionary, dt: float, seen: bool) -> void:
 		got *= 0.12
 	got *= G.folk.elder.steward.yields(v)
 	add(v, (got - eaters(v)) * dt)
-	if book.has(v.id):
+	if not book.is_empty() and book.has(v.get("id")):
 		(book[v.id] as Array).append([Ages.now(), dt, from, got, eaters(v), bad, food(v)])
 
 
