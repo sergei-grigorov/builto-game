@@ -417,7 +417,7 @@ func _step(b: Dictionary, dt: float) -> void:
 
 
 func _arrive(b: Dictionary, p: Vector3) -> void:
-	if b.nap != "":
+	if b.get("nap", "") != "":
 		_quench(b)  # не оставлять за собой вечно живую стоянку
 	bands.erase(b)
 	if b.to == "":

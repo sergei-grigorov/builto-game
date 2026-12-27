@@ -78,6 +78,7 @@ var _slip_dir := Vector3.ZERO
 var _hurt_t := 0
 var climbs: Array[Build.Piece] = []  # трапы, верёвки и ванты
 var deck_line: DeckLine = null  # канат или шесты, за которыми стоит палубная команда
+var pilot: Pilot = null  # кто выводит его из гавани
 var kedge: Kedge = null  # завозят верп
 var weigh := {}  # якорь выбирают или отдают: см. Weigh
 var side_ladder: SideLadder = null  # верёвочный трап за бортом
