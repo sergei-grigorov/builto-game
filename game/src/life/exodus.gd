@@ -465,12 +465,13 @@ static func place_for(p: Vector3) -> Vector3:
 
 
 ## Пришли в готовую деревню и осели. Кидалово помнят, но из дома не гонят; за выгнанных спросят как за убитых.
-static func join(v: Dictionary, men: Array, kind: String) -> void:
+static func join(v: Dictionary, men: Array, kind: String, seen: Array = []) -> void:
 	if v.has("empty"):
 		Fate.revive(v)  # брошенное место снова заселяют
 	(v.get_or_add("folks", []) as Array).append_array(men.map(func(m: Dictionary) -> Dictionary: return {"village": m.village, "index": m.index, "name": m.name}))
-	for m: Dictionary in men:
-		var q := shown(m)
+	for k in men.size():
+		var m: Dictionary = men[k]
+		var q: Person = seen[k] if k < seen.size() else shown(m)
 		var i := Kin.enter(v, m)
 		if q:
 			Comings.settle(q, v, i)  # пришёл - и остался: тот же человек

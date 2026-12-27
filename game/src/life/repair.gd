@@ -800,6 +800,12 @@ func _along(mind: Mate, q: Person, j: Dictionary, dt: float, yaw: float, sp := 1
 	var v := (path[0] as Vector3) - p
 	var steep: bool = absf(v.y) > 0.5 and absf(v.y) > Vector2(v.x, v.z).length() * 1.2 and not j.get("free", false)
 	var crowd: Array = _stairs["in"]
+	# Кто на трапе, тот отмечается каждый шаг. Дело бросили, человека увели или сбили с ног - лаз за ним не держат.
+	var beat := Time.get_ticks_msec()
+	j.beat = beat
+	for k in range(crowd.size() - 1, -1, -1):
+		if beat - int((crowd[k] as Dictionary).get("beat", 0)) > 3000:
+			crowd.remove_at(k)
 	var next: Vector3 = path[1] if path.size() > 1 else path[0]
 	var hole: bool = not steep and not j.get("free", false) and absf(next.y - (path[0] as Vector3).y) > 0.5 and Vector2(next.x - (path[0] as Vector3).x, next.z - (path[0] as Vector3).z).length() < 0.2
 	j.erase("queue")
@@ -1635,7 +1641,15 @@ func work(q: Person) -> Array:
 		var p := y.xf * (l.at as Vector3)
 		return p.y - G.world.top(p.x, p.z) > Scaffold.LOW)
 	if not s.scaf.is_empty() and s.scaf.has("parts"):
-		return Scaffold._raise(s, q)
+		var up := Scaffold._raise(s, q)
+		if not up.is_empty() or not s.scaf.has("parts"):
+			return up
+		# Последние жерди ставят другие: берётся за пробоину там, где леса уже готовы.
+		for l: Dictionary in list:
+			var p := y.xf * (l.at as Vector3)
+			if not _busy.has(l.key) and Scaffold.done_by(s.scaf, p) and (not l in high or not Scaffold.stand(y, p).is_empty()):
+				return _shore(q, y, l)
+		return []
 	if not high.is_empty() and Scaffold.standing(y.rid, y.xf.origin, y.len()).is_empty():
 		var right := high.any(func(l: Dictionary) -> bool: return int(l.side) > 0)
 		var left := high.any(func(l: Dictionary) -> bool: return int(l.side) < 0)
@@ -1648,7 +1662,12 @@ func work(q: Person) -> Array:
 			continue
 		return _shore(q, y, l)
 	if not _busy.is_empty():
-		return []
+		# Последнюю доску пришивает другой: пока снимают перила там, где людей уже нет, а лестницы и настил не трогают.
+		if not woods or Scaffold.standing(y.rid, y.xf.origin, y.len()).is_empty():
+			return []
+		if not s.scaf.has("rid"):
+			s.scaf = {"rid": y.rid, "at": y.xf.origin, "l": 40.0}
+		return Scaffold._strike(s, q, list.map(func(l: Dictionary) -> Vector3: return y.xf * (l.at as Vector3)))
 	unbag(y)
 	if woods and not Scaffold.standing(y.rid, y.xf.origin, y.len()).is_empty():
 		if not s.scaf.has("rid"):
@@ -1701,6 +1720,7 @@ func _shore(q: Person, y: Yard.Ship, l: Dictionary) -> Array:
 		G.snd.at("nail", at, -4.0)})
 	var due := {"plank": n}
 	for i in steps.size():
+		steps[i].hole = true
 		steps[i].undo = undo
 		steps[i].due = due
 	return steps

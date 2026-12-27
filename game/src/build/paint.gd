@@ -9,6 +9,7 @@ static var GROUPS: Array = Lang.deep([
 	["Земля, глина и ил", ["dirt", "clay", "mud"], [["9a6a48", "глинистая"], ["6e4e38", "бурая"], ["45362c", "чёрно-бурая"], ["6f6b62", "землисто-серая"]]],
 	["Известь", ["lime"], [["f2ecdf", "белая"]]],
 ])
+const SOOT := "3d3330"  # обгорелое дерево
 const DROP := 40  # сколько частей покроет одна мера краски
 static var PART: Dictionary = Lang.deep({"floor": "доска настила", "rim": "обвязка", "knee": "кронштейн", "post": "столбик", "hand": "поручень", "leg": "ножка перил", "arch": "арка", "rope": "канат", "carve": "резьба", "frame": "окантовка", "lid": "крышка", "door": "доска двери", "bar": "петли", "row": "доска", "board": "доска", "rail": "брус", "wall": "доска стены", "glass": "стекло", "sash": "рама окна", "frieze": "фриз", "cornice": "карниз", "roof": "доска крыши", "dome": "крыша башни", "corbel": "кронштейн башни", "rib": "ребро", "ball": "шарик", "belt": "поясок", "ceil": "доска потолка", "ladder": "трап", "cloth": "полотнище", "stripe": "полоса", "gilt": "позолота"})
 
@@ -38,7 +39,8 @@ static func tint(p: Build.Piece, mesh: String) -> Color:
 ## Запомнить средний цвет модели: краска кладётся относительно него.
 static func learn(key: String, colors: Variant, m: Mesh = null) -> void:
 	if G.peek(_avg, key) == null:
-		G.keep(_avg, key, m.get_meta("tone") if m != null and m.has_meta("tone") else mean(colors))
+		var tone: Variant = G.noted(m, "tone")
+		G.keep(_avg, key, tone if tone != null else mean(colors))
 
 
 static func mean(colors: Variant) -> Vector3:
@@ -55,7 +57,7 @@ static func over(c: Color, m: Mesh, key: String) -> Color:
 	if m == null:
 		return c
 	if G.peek(_avg, key) == null:
-		learn(key, m.surface_get_arrays(0)[Mesh.ARRAY_COLOR], m)
+		learn(key, null if G.noted(m, "tone") != null else m.surface_get_arrays(0)[Mesh.ARRAY_COLOR], m)
 	var g: Vector3 = G.peek(_avg, key)
 	return Color(clampf(c.r / maxf(g.x, 0.12), 0.05, 4.0), clampf(c.g / maxf(g.y, 0.12), 0.05, 4.0), clampf(c.b / maxf(g.z, 0.12), 0.05, 4.0))
 
@@ -84,9 +86,10 @@ static func half(name_: String, face: int, front: bool) -> String:
 	var m := G.mesh(name_)
 	var out := ArrayMesh.new()
 	for s in m.get_surface_count():
-		var a := m.surface_get_arrays(s)
+		var a := Quarter._lists(m) if s == 0 else m.surface_get_arrays(s)
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _cut(a, face, front))
-	learn(key, m.surface_get_arrays(0)[Mesh.ARRAY_COLOR], m)
+	learn(key, null if G.noted(m, "tone") != null else m.surface_get_arrays(0)[Mesh.ARRAY_COLOR], m)
+	G.note(out, "kinds", G.kinds(m))
 	G.keep_mesh(key, out)
 	return key
 
@@ -127,6 +130,19 @@ static func put(q: Build.Piece, c: String) -> bool:
 		p.data.paint = c
 	_fresh(q, p)
 	return true
+
+
+## Дерево обгорело: чернеет само, чем бы ни было крашено.
+static func scorch(p: Build.Piece) -> void:
+	if p == null or p.v != null or p.data.has("soot") or not Items.STUFF[p.stuff].burn:
+		return
+	if p.data.has("lot"):
+		G.folk.quarter.hurt(p.data.lot)
+	for k: String in ["paints", "back", "face"]:
+		p.data.erase(k)
+	p.data.soot = true
+	p.data.paint = SOOT
+	_fresh(p, p)
 
 
 static func _side(q: Build.Piece, p: Build.Piece, c: String, f: int) -> bool:

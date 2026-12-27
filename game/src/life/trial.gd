@@ -1132,6 +1132,10 @@ func _ran(v: Dictionary, why := "") -> void:
 	if c.k in ["kill", "fire"]:
 		v.wanted = G.sky.time
 	last = {"how": "ran", "c": c, "v": v.id, "sent": {}}
+	if G.game.auto:
+		var h: Chase = (warden.brain as Bailiff).chase if is_instance_valid(warden) and warden.brain is Bailiff else null
+		last.why = "%s; стадия %s %.0f с, конвоир %s, погоня %s" % [why, now.stage, float(now.t), [warden.pname, warden.global_position.snappedf(0.1), "до игрока %.1f" % warden.global_position.distance_to(G.player.global_position), warden.state, str(warden.brain)] if is_instance_valid(warden) else "пропал", [h.stage, "потеряна %s" % h.gone, "не видит %.0f с" % h.lost, "отметки %d-%d, знает %d" % [Chase.first, Chase.last(), h.known]] if h else "-"]
+		print("    суд сорвался: ", last.why)
 	G.say((why + ". " if why != "" else "") + Lang.t("Ты ушёл от суда. Теперь спросят везде, где об этом услышат"), "bad")
 	_over()
 
@@ -1377,7 +1381,7 @@ class Caller extends Brain:
 			return [Vector3.ZERO, 0.0]
 		var at := j._frame() * (Jail.OUT + Vector3(-1.1, 0, -0.5))
 		if j.on.has("yard"):
-			at = j._frame() * (Jail.YARD + Vector3(0, 0, -2.0))
+			at = j.hold_at() + j._frame().basis * Vector3(0, 0, -2.0)
 		var to := Brain.to(q, at)
 		if _said <= 0.0 and to.length() > 0.9:
 			q.state = "walk"

@@ -529,7 +529,8 @@ func _climb(g: Dictionary, dir: Vector3, side: Vector3) -> void:
 		velocity += side * stick.x * 1.2
 	if float(g.t) > 0.94 and up > 0.2 and not g.get("net", false):
 		# Верх: переваливаемся через край.
-		velocity = Vector3(0, 2.6, 0) - n * 2.4
+		var over := (n * Vector3(1, 0, 1)).normalized() if absf(n.y) < 0.9 else n  # у наклонной лестницы край так же высок, как у прямой
+		velocity = Vector3(0, 2.6, 0) - over * 2.4
 	if float(g.t) < (0.12 if g.get("net", false) else 0.04) and up < -0.2:
 		_let_go = 0.4
 		if g.get("net", false):
@@ -681,7 +682,10 @@ func _shove() -> void:
 		push += best
 		q.transform.origin += best
 	if push != Vector3.ZERO:
-		global_position += push.limit_length(0.7)
+		# Сдвигают, а не переставляют: под днищем бывает мелко, и сквозь дно пловца не вдавит. Вниз некуда - выталкивает вбок.
+		var hit := move_and_collide(push.limit_length(0.7))
+		if hit and push.y < 0.0:
+			move_and_collide(away * maxf(hit.get_remainder().length(), 0.12))
 		var n := push.normalized()
 		velocity -= n * minf(0.0, velocity.dot(n) - _hull.linear_velocity.dot(n))
 

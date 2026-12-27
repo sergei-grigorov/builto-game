@@ -142,6 +142,16 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(60.0)
 		Engine.time_scale = 1.0
 		var n := s.mates.filter(func(m: Dictionary) -> bool: return s.person(m) and s.person(m).state == "sleep" and s.person(m).lodging != null).size()
+		# Двое караулят лагерь по очереди, остальные пятеро должны спать.
+		for i in s.mates.size():
+			var m: Dictionary = s.mates[i]
+			var q := s.person(m)
+			if q == null:
+				print("      ", m.name, ": не на виду, ночует дома ", m.has("abed"))
+				continue
+			var b := s.bed_of(m)
+			var w := q.brain as Mate
+			print("      %s, %s: %s, караул %s, своё место %s, до лежанки %s, топчется %.0f с, пробовал %d, дорога %d, дома %s, шаги %d, тревога %s" % [m.name, m.job, q.state, G.folk.defend.on_watch(s, m), q.lodging != null, "%.1f м" % q.global_position.distance_to(b.xf.origin) if b else "нет", w._toss, w._tries, q._path.size(), m.has("abed"), q._steps.size(), q.alarm.get("do", "")])
 		t.ok(n >= 5, "спят на своих местах %d из 7" % n)
 		G.sky.time = 4.3
 		await Y._look(t, s.camp.at + Vector3(0, 0.5, 0), Vector3(6, 5, 7), "bo_camp")
@@ -161,6 +171,14 @@ func _again(t: Node, Y: RefCounted) -> void:
 	await t.put(t.ground(c.x - 16, c.z - 10) + Vector3(0, 1, 0))
 	await t.sec(6.0)
 	G.sky.time = floorf(G.sky.time) + 0.40
+	if not (v.queue as Array).is_empty():
+		# Деревню застали посреди другого дома: его она сперва и доделает. Здесь смотрят погорельцев - пусть он уже стоит.
+		print("    достраивали %s, осталось %d деталей: доделан" % [v.done[-1], (v.queue as Array).size()])
+		v.flaw = false
+		G.folk._finish(v)
+		(v.crew as Crew).done()
+		await t.sec(1.0)
+	v.want = "field"  # и просьба об огороде не должна встать впереди погорельцев
 	for i in 8:
 		G.folk._ruins(v)
 	print("    ", v.name, " ", v.style, " ", v.done, " расстояние ", v.p.distance_to(G.player.global_position), " люди ", G.folk.people.size(), " живые ", G.folk._live)

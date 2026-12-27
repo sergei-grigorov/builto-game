@@ -12,9 +12,7 @@ func run(t: Node, seed_v: int) -> void:
 	var P := G.player
 	var T := F.tavern
 	var v: Dictionary = {}
-	for q in F.around(P.global_position, 3):
-		if q.style in ["wood", "stone"] and v.is_empty():
-			v = q
+	v = load("res://tests/run_towns.gd").roomy(3)
 	await t.put(v.p + Vector3(30, 1, 0))
 	await t.sec(7.0)
 	v.pop = 14

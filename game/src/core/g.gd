@@ -84,9 +84,13 @@ static func art_steps() -> Array[Callable]:
 	out.append(Stock.keep)
 	for k: String in ["spar", "tube", "furl", "square", "course", "topsail", "gaff", "slant", "lateen", "lug"]:
 		out.append(func() -> void: Rig._mesh_of(k))  # заранее: иначе парус лепился бы в тот миг, когда к берегу подходит первое судно
-	out.append(func() -> void:
-		for n: String in _models:
-			_models[n] = shared(_models[n]))
+	for part in 24:
+		out.append(func() -> void:
+			var all := _models.keys()
+			for i in range(part, all.size(), 24):
+				var m := shared(_models[all[i]])
+				kinds(m)
+				_models[all[i]] = m)
 	out.append(func() -> void:
 		var pl: MeshLibrary = load("res://assets/models/people.res")
 		for i in pl.get_item_list():
@@ -325,16 +329,17 @@ static func _slab(m: Mesh, rows := false, round := Vector3.ZERO) -> ArrayMesh:
 	return st.commit()
 
 
-## Работа в фоновом потоке, см. Mill. long - долгое неделимое дело (судно целиком, фарватер), at - где это в мире: ближнее к игроку берут раньше.
-static func job(fn: Callable, long := false, at := Vector3.INF) -> void:
-	Mill.add(fn, Mill.LONG if long else Mill.PLAIN, at)
+## Работа в фоновом потоке, см. Mill. long - долгое неделимое дело (судно целиком, фарватер), at - где это в мире: ближнее к игроку берут
+## раньше. draws - заводит ли дело сетки, картинки или материалы: долгое обычно только считает. Важно лишь прогонам без экрана, см. Mill._step.
+static func job(fn: Callable, long := false, at := Vector3.INF, draws := not long) -> void:
+	Mill.add(fn, Mill.LONG if long else Mill.PLAIN, at, draws)
 
 
 ## Дело, чей ответ ждут в q[key]: туда его кладёт главный поток, он же оттуда и читает.
-static func ask(q: Dictionary, key: String, fn: Callable, long := true) -> void:
+static func ask(q: Dictionary, key: String, fn: Callable, long := true, draws := not long) -> void:
 	job(func() -> void:
 		var got: Variant = fn.call()
-		(func() -> void: q[key] = got).call_deferred(), long)
+		(func() -> void: q[key] = got).call_deferred(), long, Vector3.INF, draws)
 
 
 ## Долгое дело по кускам: их разбирают все свободные потоки, и ни один не занят надолго. Готово всё - done в главном потоке получает
@@ -405,6 +410,8 @@ static var _racing := 0
 
 ## Срочная мелочь для того, что у самых глаз (дом рядом, его окна): идёт впереди земли и травы. Но не вся сразу: быстрых
 ## ядер мало, и они нужны самому кадру.
+## Узел, который могут убрать, делу не отдаём ни здесь, ни в job: при вызове движок заглядывает в каждый захваченный, а главный поток
+## может его в этот миг освобождать. Отдаём номер (get_instance_id), а узел по нему берёт уже call_deferred.
 static func rush(fn: Callable) -> void:
 	_urgent.append(fn)
 	_race()
@@ -532,11 +539,13 @@ static func bye() -> void:
 	Fx._puffs.clear()
 	Fx._cloud = null
 	Quarter._mesh.clear()
+	Cover._pool.clear()
 	Vanes._mesh.clear()
 	Fitted._made.clear()
 	Fitted._wait.clear()
 	LooseItem._flat = null
 	Sight._tri.clear()
+	Sight._ask = null
 	Shaped._moulds.clear()
 	Shaped._baked.clear()
 	Notch._done.clear()
@@ -603,13 +612,70 @@ static func shared(m: Mesh) -> Mesh:
 	var a := m.surface_get_arrays(0)
 	if a.is_empty() or not a[Mesh.ARRAY_VERTEX] is PackedVector3Array or (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() < 9:
 		return m
+	var out := sewn(a)
+	out.resource_name = m.resource_name
+	return out
+
+
+## Сетка со сросшимися вершинами из точек, которые ещё на руках. Всё, что о ней потом спросят, записано сразу: с отдельным потоком
+## отрисовки вопрос к видеочипу стоил кадру нескольких миллисекунд ожидания.
+static func sewn(a: Array, hold := false) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	if (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+		return out
 	var st := SurfaceTool.new()
 	st.create_from_arrays(a)
 	st.index()
-	var out := st.commit()
-	out.resource_name = m.resource_name
-	out.set_meta("tone", Paint.mean(a[Mesh.ARRAY_COLOR]))  # краску считают от среднего цвета, а у сросшейся сетки он вышел бы другим
+	var b := st.commit_to_arrays()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b)
+	_note(out, [a])
+	if hold:
+		keep(Quarter._arrays, out, b)  # из неё будут лепить дома
 	return out
+
+
+## Пометка на сетке. Сетки общие, а таблица пометок у движка без замка: положи один поток новую, пока другой читает соседнюю, - и читавший
+## получит чужую память. Поэтому пометки сеток кладут и берут только через note и noted.
+static func note(m: Mesh, k: String, v: Variant) -> void:
+	_guard.lock()
+	m.set_meta(k, v)
+	_guard.unlock()
+
+
+## Нет пометки - null.
+static func noted(m: Mesh, k: String) -> Variant:
+	if m == null:
+		return null
+	_guard.lock()
+	var got: Variant = m.get_meta(k) if m.has_meta(k) else null
+	_guard.unlock()
+	return got
+
+
+## Записать на сетке средний цвет (краску считают от него, а у сросшейся он вышел бы другим) и виды её поверхностей. lists - списки точек
+## всех её поверхностей.
+static func _note(m: Mesh, lists: Array) -> void:
+	if noted(m, "tone") == null and not lists.is_empty():
+		note(m, "tone", Paint.mean(lists[0][Mesh.ARRAY_COLOR]))
+	var got := {}
+	for a: Array in lists:
+		var was := -1
+		if a[Mesh.ARRAY_TEX_UV] != null:
+			for q: Vector2 in a[Mesh.ARRAY_TEX_UV]:
+				var k := int(floor(q.x + 0.5))
+				if k != was:
+					got[k] = true
+					was = k
+	note(m, "kinds", got)  # целиком: недосчитанного никто не увидит
+
+
+## Какие виды поверхностей есть в сетке. У готовых моделей спрошено при загрузке.
+static func kinds(m: Mesh) -> Dictionary:
+	var had: Variant = noted(m, "kinds")
+	if had != null:
+		return had
+	_note(m, range(m.get_surface_count()).map(func(s: int) -> Array: return m.surface_get_arrays(s)))
+	return noted(m, "kinds")
 
 
 static func has_mesh(name: String) -> bool:
@@ -692,19 +758,16 @@ static var _simple: Dictionary = {}  # модель и список -> хват�
 
 
 ## Есть ли в модели только эти виды поверхности.
-static func only(model: String, kinds: Array[int]) -> bool:
-	var key := [model, kinds.size()]
+static func only(model: String, list: Array[int]) -> bool:
+	var key := [model, list.size()]
 	if not _simple.has(key):
 		var ok := true
 		var m := mesh(model)
 		if m == null:
 			push_warning("нет сетки " + model)
 			return true
-		for s in m.get_surface_count():
-			for q: Vector2 in m.surface_get_arrays(s)[Mesh.ARRAY_TEX_UV]:
-				if int(floor(q.x + 0.5)) not in kinds:
-					ok = false
-					break
+		for k: int in G.kinds(m):
+			ok = ok and k in list
 		_simple[key] = ok
 	return _simple[key]
 
@@ -877,13 +940,7 @@ static func xf_arr(t: Transform3D) -> Array:
 static func arr_seat(v: Vehicle, at: Transform3D) -> Array:
 	if v == null or not is_instance_valid(v) or v.lost:
 		return []
-	var i := 0
-	for c: Node in game.vehicles.get_children():
-		if c == v:
-			return [i, xf_arr(at)]
-		if c is Vehicle and not (c as Vehicle).lost and not (c as Vehicle).parts.is_empty():
-			i += 1
-	return []
+	return [game.hulls().find(v), xf_arr(at)]
 
 
 static func arr_xf(a: Array) -> Transform3D:

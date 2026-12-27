@@ -34,6 +34,7 @@ var exodus := Exodus.new()
 var gossip := Gossip.new()
 var grudge := Grudge.new()
 var defend := Defend.new()
+var brigade := Brigade.new()  # пожар тушат всей деревней
 var hole := Hole.new()
 var seize := Seize.new()
 var graves := Graves.new()
@@ -184,7 +185,7 @@ func _scout(p: Vector3) -> void:
 						at_.append(got_[-1].get("p", Vector3.INF))
 					_lock.lock()
 					_found.append(got_)
-					_lock.unlock())
+					_lock.unlock(), false, Vector3.INF, false)
 
 
 ## Есть ли такая деревня. Матрос бывает родом оттуда, где игрок ещё не был: в записи её нет, но место и имя у неё те же от зерна мира.
@@ -239,7 +240,7 @@ func _find(c: Vector2i, n: int, was: Array) -> Dictionary:
 				continue
 			# У реки селятся охотнее, в чаще - почти никогда.
 			cost += 0.0 if farm else (0.0 if by else 2.2) + (3.0 if q.biome in [3, 4, 8] and not by else 0.0)
-		if cost < bs and not (near and Layout.holed(Vector2(x, z), 24.0)):
+		if cost < bs and not (near and Layout.holed(Vector2(x, z), 32.0)):
 			bs = cost
 			best = {"x": x, "z": z, "b": q.biome, "y": q.height}
 	if near and not farm and not best.is_empty() and best.b in [3, 4, 8] and not _by_river(best.x, best.z) and r.randf() < 0.62:
@@ -340,9 +341,36 @@ func _physics_process(dt: float) -> void:
 
 
 func _exit_tree() -> void:
+	Settlers.aboard.clear()
 	throng.clear()
 	deckhands.clear()
 	shore.clear()
+
+
+var _soon: Array[Dictionary] = []  # деревни, у которых игрок окажется с первого же кадра
+
+
+## Мир ещё за дощечкой: деревню, возле которой появится игрок, достраивают здесь, по кускам. Иначе она вставала бы разом в первом
+## кадре игры, и он длился бы секунды. Правда - всё готово.
+func settled(us: int) -> bool:
+	var until := Time.get_ticks_usec() + us
+	var p := G.player.global_position
+	_scout(p)
+	var c := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+	for i in 9 * (PLOT.size() if G.rules >= 3 else 1):
+		if not ready_at(c + Vector2i(i % 3 - 1, i / 3 % 3 - 1), i / 9):
+			return false  # соседние места ещё осматривают потоки
+	for v in around(p, 1, true, true):
+		if G.flat(v.p).distance_to(G.flat(p)) < 95.0 and not _live.has(v.id) and not v in _soon:
+			_soon.append(v)
+			if v.get("ready", false):
+				Ages.owe(v)
+	for v in _soon:
+		while Ages.pending(v):
+			if Time.get_ticks_usec() > until:
+				return false
+			Ages.work(v, 10)
+	return true
 
 
 func _enter_tree() -> void:
@@ -367,6 +395,11 @@ func _process(dt: float) -> void:
 			Ages.work(_owing[0], 10)
 		else:
 			_owing.pop_front()
+	elif _at < 0.0 and not _ahead.is_empty():
+		_at = 0.1
+		var next: Dictionary = _ahead.pop_front()
+		if not _foresee(next):
+			_ahead.append(next)
 	Dress.tick(dt)
 	feud.tick(dt)
 	war.tick(dt)
@@ -375,6 +408,7 @@ func _process(dt: float) -> void:
 	deeds.tick(dt)
 	trespass.tick(dt)
 	outcry.tick(dt)
+	brigade.tick(dt)
 	jail.tick(dt)
 	trial.tick(dt)
 	debts.tick(dt)
@@ -445,6 +479,8 @@ func _process(dt: float) -> void:
 				Ages.owe(v)
 			if Ages.pending(v):
 				_owing.append(v)
+		elif d < 340.0 and not v.get("born", false) and not v.get("ready", false) and not v.has("sited") and Layout.fits(v) and Fate.doom(v) > G.sky.time and not _ahead.has(v):
+			_ahead.append(v)
 		var wide := 24.0 if v.get("city", false) or v.has("hist") and v.get("town", false) else 0.0
 		if d < 62.0 + wide and not _live.has(v.id):
 			_enter(v)
@@ -551,10 +587,16 @@ func _grow(v: Dictionary) -> void:
 	var dt: float = G.sky.time - float(v.last)
 	v.last = G.sky.time
 	v.work += dt * (0.9 if Larder.hungry(v) else 1.6) * (1.0 + minf(2.0, (v.get("lots", []) as Array).size() / 40.0))  # рядом с игроком живее: есть у кого учиться и кому показать
-	if v.has("ebb"):
-		Larder.live(v, dt, true)
-	else:
-		_kin(v, dt)
+	# Проспали или отсидели несколько суток рядом: дни проходят по порядку, у каждого своя погода, а не одна на все.
+	var turns := clampi(ceili(dt * 3.0), 1, 240) if dt > 0.4 else 1
+	for i in turns:
+		if turns > 1:
+			Ages.clock = G.sky.time - dt * (1.0 - (i + 1.0) / turns)
+		Larder.live(v, dt / turns, true)
+	Ages.clock = -1.0
+	if not v.has("ebb"):
+		elder.steward.pass_time(v, dt)
+		Kin.live(v, dt)
 	if v.has("tear"):
 		_pull_down(v)
 		return
@@ -577,7 +619,7 @@ func _grow(v: Dictionary) -> void:
 		_ruins(v)
 		if v.has("tear"):
 			return
-	if (v.queue as Array).is_empty() and v.get("stage", "") == "" and _live.has(v.id) and (v.has("cast") or v.has("next_lot") or v.work > 1.2 and G.rng.randf() < 0.5):
+	if (v.queue as Array).is_empty() and v.get("stage", "") == "" and _live.has(v.id) and _lost(v) < 0 and (v.has("cast") or v.has("next_lot") or v.work > 1.2 and G.rng.randf() < 0.5):
 		if v.has("next_lot") and quarter.build_next(v):
 			if v.get("crew"):
 				(v.crew as Crew).begin("lot")
@@ -587,7 +629,8 @@ func _grow(v: Dictionary) -> void:
 			return
 	if (v.queue as Array).is_empty() and v.get("stage", "") == "" and (Ages.room(v) or not v.has("ebb") and Ruins.alive(v) < Quarter.want(v)) and (v.work > 1.2 or v.work > 0.15 and _lost(v) >= 0):
 		v.work = 0.0
-		if G.rng.randf() < 0.6 and _live.has(v.id) and quarter.build_next(v):
+		# Сперва крыша взамен порушенной, а потом улица: иначе трое новосёлов ночуют у костра и кладут церковь.
+		if _lost(v) < 0 and G.rng.randf() < 0.6 and _live.has(v.id) and quarter.build_next(v):
 			if v.get("crew"):
 				(v.crew as Crew).begin("lot")
 			G.say(Lang.t("%s: строят новый дом") % v.name, "ok")
@@ -610,9 +653,14 @@ func _grow(v: Dictionary) -> void:
 					f.ignite()
 	if G.rng.randf() < 0.25:
 		_hearths(v)
-	if G.rng.randf() < 0.05:
+	var roofs := dwellings(v).size()
+	if G.rng.randf() < 0.05 or int(_roofs.get(v.id, roofs)) != roofs:
 		_people(v)
 		Ages.adopt(v)
+	_roofs[v.id] = roofs
+
+
+var _roofs := {}  # место -> сколько в нём было жилья: прибавилось или убыло - пора глянуть, кто где живёт
 
 
 ## Сказать игроку, что строят.
@@ -860,7 +908,8 @@ static func crowd(v: Dictionary) -> int:
 	var n := 0
 	for l: Array in v.get("lots", []):
 		n += int((l[4] as String)[0] != "p")
-	return 26 + 2 * n
+	# У площади тоже живут: поставили там новые дома - есть кому в них селиться.
+	return mini(maxi(26, 2 * (G.folk.homes(v) - Ruins.alive(v))), 60) + 2 * n
 
 
 ## Прошло dt суток: припасы и люди, см. Larder и Kin.
@@ -916,10 +965,10 @@ func _next_kind(v: Dictionary) -> String:
 	var own := elder.steward.next(v)
 	if own != "":
 		return own
+	if _lost(v) >= 0:
+		return "rebuild"  # сперва крыша погорельцам, и на том же месте, а огород и барак подождут
 	if v.get("want") is String and Fate.fits(v, v.want):
 		return Fate.grant(v)
-	if _lost(v) >= 0:
-		return "rebuild"
 	if v.get("extra", false) and (v.done as Array).size() > 1:
 		v.extra = false
 		v.gift = float(v.gift) - GIFT
@@ -1208,11 +1257,11 @@ func _shore(v: Dictionary) -> bool:
 
 
 ## Свободное место под дом: по кольцам вокруг огня, где ровнее. INF - места нет.
-func _find_place(v: Dictionary, half: float, big: bool, gap := 0.0, deep := 0.0, steep := 2.4) -> Vector3:
-	var best := Vector3.INF
-	var bs := 1e9
-	for ring: float in ([10.5, 17.5, 25.0, 32.0] if not big else [25.0, 32.0, 38.0]) + ([38.0] if v.get("town", false) else []) + ([45.0, 52.0, 59.0] if v.get("city", false) else []):
+static func _find_place(v: Dictionary, half: float, big: bool, gap := 0.0, deep := 0.0, steep := 2.4) -> Vector3:
+	var thin := []
+	for ring: float in ([10.5, 17.5, 25.0, 32.0] if not big else [25.0, 32.0, 38.0]) + ([38.0] if v.get("town", false) else []) + ([45.0, 52.0, 59.0] if v.get("city", false) else [45.0, 52.0]):  # дальние кольца - когда ближе всё занято: лучше дом на отшибе, чем никакого
 		var seats := 9 if ring < 40.0 else 15 if ring < 50.0 else 19
+		var fits: Array = []  # [оценка, место]
 		for q in seats:
 			var a: float = v.a0 + (q + (0.5 if ring > 15.0 and ring < 20.0 else 0.0)) * TAU / seats
 			var p := Vector3(v.p.x + cos(a) * ring, 0, v.p.z + sin(a) * ring)
@@ -1225,15 +1274,45 @@ func _find_place(v: Dictionary, half: float, big: bool, gap := 0.0, deep := 0.0,
 			if busy or G.world.water_level(p.x, p.z) > -900.0 or Graves.taken(v, p.x, p.z, half) or v.has("hist") and (Layout.onto(v, p.x, p.z, half - 0.6) or v.get("acres", []).any(func(e: Array) -> bool: return Acres.spot(e).near(G.flat(p), half))):
 				continue
 			var s := _slope(p, half)
-			if s.y - s.x > steep or Layout.holed(G.flat(p), half) or deep > 0.0 and not firm(p, 1.3, deep):
-				continue
-			var score := (s.y - s.x) * 5.0 + ring * 0.5
-			if score < bs:
-				bs = score
-				best = Vector3(p.x, s.y, p.z)
-		if best != Vector3.INF:
-			break
-	return best
+			if steep < 2.0 and absf(_porch_top(v, p) - (s.x + s.y) * 0.5) > 0.45:
+				continue  # сойти с крыльца некуда: склон поднимается к самой двери или уходит из-под лестницы
+			if s.y - s.x <= steep and (ring < 30.0 or _reached(v.p, p)):
+				fits.append([(s.y - s.x) * 5.0 + ring * 0.5, Vector3(p.x, s.y, p.z)])
+		# Пустоту под землёй щупать дорого: пробуем с лучшего места, и первое цельное - то самое.
+		fits.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		for q: Array in fits:
+			var p: Vector3 = q[1]
+			if not Layout.holed(G.flat(p), half) and (deep <= 0.0 or firm(p, 1.3, deep)):
+				return p
+			thin.append(p)
+	# Глубокой породы нет нигде: дому без подпола хватит и полутора метров цельной земли под ним самим.
+	for p: Vector3 in thin if deep <= 0.0 else []:
+		if [Vector2.ZERO, Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)].all(func(e: Vector2) -> bool: return not G.world.hollow(p.x + e.x * half * 0.8, p.z + e.y * half * 0.8, 1.5)):
+			return p
+	return Vector3.INF
+
+
+## Дойдёт ли пеший от костра до этого места: по дороге нет ни обрыва, ни воды, ни провала. Издали ровная площадка бывает и на утёсе.
+static func _reached(from: Vector3, to: Vector3) -> bool:
+	var n := ceili(G.flat(from).distance_to(G.flat(to)) / 2.0)
+	var was: float = G.world.top(from.x, from.z)
+	for i in n:
+		var q := from.lerp(to, (i + 1.0) / n)
+		var y: float = G.world.top(q.x, q.z)
+		if absf(y - was) > 1.6 or G.world.water_level(q.x, q.z) > y + 0.5:
+			return false
+		was = y
+	return true
+
+
+## Какова земля там, где кончается лестница свайного дома: он стоит лицом к огню.
+static func _porch_top(v: Dictionary, p: Vector3) -> float:
+	var to := (((v.p as Vector3) - p) * Vector3(1, 0, 1)).normalized()
+	var top := -INF
+	for r: float in [5.6, 6.8]:
+		var o := p + to * r
+		top = maxf(top, G.world.top(o.x, o.z))
+	return top
 
 
 ## Цельная ли земля под местом на deep вглубь: над пещерой колодец и погреб не копают.
@@ -1324,6 +1403,103 @@ func drawing(v: Dictionary, k: String, i: int) -> Array:
 	return [list, plinth]
 
 
+## Где встать этой постройке: [место, полуширина, дом из каталога, на сваях ли, большая ли]. Ничего не ставит и не меняет.
+## again - номер прежнего участка, если дом поднимают на старом месте.
+static func _seat_for(v: Dictionary, k: String, i: int, again := -1) -> Array:
+	var big := k in ["hall", "barrack", "tall", "tower3", "manor", "stone2", "stone3", "pub", "block", "belfry", "store_big", "store_craft"]
+	var half := 5.2 if k.begins_with("store_") else 4.0 if k.begins_with("shop_") else 4.4 if big else 3.8 if k == "store" else 3.4 if k == "barn" else 3.4 if k in ["house", "rich", "market", "sober"] else 2.4
+	var book := Houses.yard(v, k, i)
+	if book != "":
+		half = maxf(half, Houses.size(Houses.id_of(book)).x * 0.5 + 0.4)
+	var deep := float({"well": 7.0, "cellar": 4.5}.get(k, 0.0))
+	var piled: bool = v.style == "stilt" and k == "house" or book != "" and Houses.BOOK[Houses.id_of(book)].has("lift")
+	var best := Vector3.INF
+	var known: Array = v.get("sited", [])
+	if again >= 0:
+		best = G.vec(v.plots[again])
+	elif i < known.size() and not (known[i] as Array).is_empty() and known[i][0] == k:
+		# Место выбрали, когда игрок только подходил, и дом там уже видели издали.
+		best = G.vec(known[i][1])
+		for o: Array in v.plots:
+			if G.flat(G.vec(o)).distance_to(G.flat(best)) < 6.0:
+				best = Vector3.INF
+				break
+	if best == Vector3.INF and piled:
+		best = _find_place(v, half, big, 8.6 if book != "" else 0.0, deep, 1.2)  # на круче лестница свайного дома упёрлась бы в склон
+	if best == Vector3.INF:
+		best = _find_place(v, half, big, 8.6 if book != "" else 0.0, deep)
+	return [best, half, book, piled, big]
+
+
+var _ahead: Array[Dictionary] = []  # места впереди, где ещё не были: выбираем, где встанут дома
+var _shades := {}  # место -> его тень: растёт в уме, ничего не ставя
+
+
+## Пока до нового места далеко, выбрать, где встанут его постройки: издали видно те же дома на тех же местах, что и вблизи.
+## За вызов - одна постройка, место ей ищет рабочий поток. true - больше делать нечего.
+func _foresee(v: Dictionary) -> bool:
+	if v.get("born", false) or v.has("sited"):
+		_shades.erase(v.id)
+		return true
+	if not v.has("streets") and not quarter.lay_soon(v):
+		return false  # улицы ещё размечает рабочий поток
+	if not _shades.has(v.id):
+		var q := v.duplicate()
+		for k: String in ["done", "plots"]:
+			q[k] = (v[k] as Array).duplicate()
+		for k: String in ["yards", "knows"]:
+			q[k] = (v.get(k, {}) as Dictionary).duplicate()
+		for k: String in ["lots", "acres", "streets", "ways", "graves"]:
+			if v.has(k):
+				q[k] = v[k].duplicate(true)  # читать их будет рабочий поток, а здесь они тем временем меняются
+		q.hist = 1
+		q.sites = []
+		q.full = Ages.size_now(q)
+		_shades[v.id] = q
+	var s: Dictionary = _shades[v.id]
+	if s.get("busy", false):
+		return false
+	var i: int = s.plots.size()
+	if i >= int(s.full):
+		v.sited = s.sites
+		_shades.erase(v.id)
+		return true
+	Ages.clock = G.sky.time * (i + 1.0) / float(s.full)
+	Ages.adopt(s)
+	var k := _next_kind(s)
+	Ages.clock = -1.0
+	if k == "":
+		s.full = i
+		return false
+	s.done.append(k)
+	var at: Vector3 = s.get("fire", s.p)
+	var site := []
+	if k == "fire":
+		at = Vector3(s.p.x, G.world.top(s.p.x, s.p.z), s.p.z)
+		s.fire = at
+	elif not (k in ["pier", "port", "wharf", "annex", "rebuild", "loft", "wall"] or FLEET.has(k)):
+		s.busy = true
+		G.job(func() -> void:
+			var seat := Folk._seat_for(s, k, i)
+			(func() -> void:
+				s.busy = false
+				if seat[0] == Vector3.INF:
+					Folk._sat(s, at, [])
+					return
+				if seat[2] != "":
+					s.yards[str(i)] = seat[2]
+				Folk._sat(s, seat[0], [k, G.arr(seat[0])])).call_deferred(), false, s.p, false)
+		return false
+	_sat(s, at, site)
+	return false
+
+
+static func _sat(s: Dictionary, at: Vector3, site: Array) -> void:
+	s.plots.append(G.arr(at))
+	s.sites.append(site)
+	s.pop = maxi(int(s.pop), Layout.souls(s))
+
+
 func _start_next(v: Dictionary) -> void:
 	var k := _next_kind(v)
 	if k == "":
@@ -1358,26 +1534,17 @@ func _start_next(v: Dictionary) -> void:
 		v.site = v.fire
 		_roads(v)
 		return
-	var big := k in ["hall", "barrack", "tall", "tower3", "manor", "stone2", "stone3", "pub", "block", "belfry", "store_big", "store_craft"]
-	var half := 5.2 if k.begins_with("store_") else 4.0 if k.begins_with("shop_") else 4.4 if big else 3.8 if k == "store" else 3.4 if k == "barn" else 3.4 if k in ["house", "rich", "market", "sober"] else 2.4
-	var book := Houses.yard(v, k, i)
-	if book != "":
-		half = maxf(half, Houses.size(Houses.id_of(book)).x * 0.5 + 0.4)
-	var deep := float({"well": 7.0, "cellar": 4.5}.get(k, 0.0))
-	var piled: bool = v.style == "stilt" and k == "house" or book != "" and Houses.BOOK[Houses.id_of(book)].has("lift")
-	var best := Vector3.INF
-	if again >= 0:
-		best = G.vec(v.plots[again])
-	else:
-		if piled:
-			best = _find_place(v, half, big, 8.6 if book != "" else 0.0, deep, 1.2)  # на круче лестница свайного дома упёрлась бы в склон
-		if best == Vector3.INF:
-			best = _find_place(v, half, big, 8.6 if book != "" else 0.0, deep)
+	var seat := _seat_for(v, k, i, again)
+	var best: Vector3 = seat[0]
+	var half: float = seat[1]
+	var book: String = seat[2]
+	var piled: bool = seat[3]
+	var big: bool = seat[4]
 	if k == "belfry" and v.has("church"):
 		best = G.vec(v.church)
 		v.erase("church")
 	if best == Vector3.INF:
-		v.plots.append(G.arr(v.fire))  # место занято: номера участков и построек должны совпадать
+		_no_room(v)
 		return
 	v.plots.append(G.arr(best))
 	var yaw := atan2(best.x - v.p.x, best.z - v.p.z)  # фасадом к огню
@@ -1394,6 +1561,8 @@ func _start_next(v: Dictionary) -> void:
 		y = (s.x + s.y) * 0.5
 	if k == "tower":
 		y = s.x + 0.4
+	if piled:
+		y = clampf(_porch_top(v, best) - 0.1, y, maxf(y, minf(y + 0.6, s.x + 0.85)))  # сваи повыше, чтобы нижняя ступень не ушла в склон, но до земли с низкой стороны достают
 	var t := Transform3D(Basis(Vector3.UP, yaw), Vector3(best.x, y, best.z))
 	if plinth:
 		var h := s.y - s.x + 0.7
@@ -1402,6 +1571,8 @@ func _start_next(v: Dictionary) -> void:
 		list.push_front(Blueprint._p("block", Vector3(0, -h * 0.5, 0), Vector3(base.x, h, base.y)))
 		if book == "":
 			list.append(Blueprint._p("block", Vector3(-0.05, -h * 0.5 - 0.14, -base.y * 0.5 - 0.35), Vector3(1.4, h, 0.9)))
+			if k in ["tall", "tower3", "manor"] and (s.y - s.x > 0.5 or _stoop(k, t, Blueprint.storey(_mat(v, k), _tall(v, k))) > 0.42):
+				list.append_array(_landing(k, t, h, Blueprint.storey(_mat(v, k), _tall(v, k))))
 		else:
 			list.append_array(_steps(book, t, h, base))
 	for q: Array in list:
@@ -1447,6 +1618,63 @@ func dig_out(v: Dictionary, most := 99) -> void:
 		G.terrain.dig(G.vec(q[0]), float(q[1]), 0.9)
 	if pit.is_empty():
 		v.erase("pit")
+
+
+## Места под постройку нет. Дом, которого нет, в построенных не числится: берутся за следующее. Трём подряд негде встать -
+## вокруг всё занято, и новую стройку несколько суток не начинают.
+func _no_room(v: Dictionary) -> void:
+	v.done[-1] = "mend"  # номера участков и построек должны совпадать, а такую запись в счёт не берут
+	v.plots.append(G.arr(v.fire))
+	var n: int = v.done.size()
+	for i in range(n - 3, n):
+		if i < 0 or v.done[i] != "mend" or G.vec(v.plots[i]).distance_to(v.fire) > 0.5:
+			return
+	(v.done as Array).resize(n - 3)
+	(v.plots as Array).resize(n - 3)
+	if _live.has(v.id) and v.get("seen", false) and not v.has("tight"):
+		G.say(Lang.t("%s: строить больше негде, вокруг всё занято") % v.name)
+	v.tight = snappedf(Ages.now(), 0.01)
+
+
+## Насколько земля у низа наружной лестницы ниже её начала.
+func _stoop(k: String, t: Transform3D, step: float) -> float:
+	var front := -(5.8 if k == "manor" else 4.6) * 0.5
+	var foot := (7.6 if k == "manor" else 6.0) * 0.5 - 0.90 - step * 0.98
+	var worst := 0.0
+	for q: Vector2 in [Vector2(foot - 0.9, front - 2.6), Vector2(foot - 1.5, front - 2.11)]:
+		var low := t * Vector3(q.x, 0, q.y)
+		worst = maxf(worst, t.origin.y - 0.14 - G.world.top(low.x, low.z))
+	return worst
+
+
+## На склоне под галереей высокого дома - каменная площадка от порога до низа лестницы, см. Doorway.of: иначе жилец шагал бы
+## с порога в пустоту. С площадки на землю сходят по ступени.
+func _landing(k: String, t: Transform3D, h: float, step: float) -> Array:
+	var front := -(5.8 if k == "manor" else 4.6) * 0.5
+	var foot := (7.6 if k == "manor" else 6.0) * 0.5 - 0.90 - step * 0.98
+	var left := foot - 1.35
+	var out := [Blueprint._p("block", Vector3((left - 0.75) * 0.5, -h * 0.5 - 0.14, front - 0.85), Vector3(-0.75 - left, h, 1.0)),
+		Blueprint._p("block", Vector3((left + foot - 0.35) * 0.5, -h * 0.5 - 0.14, front - 1.68), Vector3(1.0, h, 0.66))]
+	var drop := _stoop(k, t, step)
+	if drop > 0.3 and drop <= 0.6:
+		out.append(Blueprint._p("block", Vector3(foot - 0.9, -h * 0.5 - 0.14 - drop * 0.5, front - 2.24), Vector3(1.0, h, 0.46)))
+	elif drop > 0.6:
+		# Уступ выше шага: от площадки у низа лестницы до самой земли идут каменные ступени, навстречу тому, кто поднимается.
+		var mid := front - 2.11
+		var top := -0.14
+		var x := foot - 0.88
+		var wide := 1.05
+		for i in 12:
+			var o := t * Vector3(x, 0, mid)
+			var down := maxf(0.3, t.origin.y + top - G.world.top(o.x, o.z) + 0.2)
+			out.append(Blueprint._p("block", Vector3(x, top - down * 0.5, mid), Vector3(wide, down, 1.1)))
+			var e := t * Vector3(x - wide * 0.5 - 0.3, 0, mid)
+			if t.origin.y + top - G.world.top(e.x, e.z) < 0.34:
+				break
+			x -= wide * 0.5 + 0.17
+			wide = 0.34
+			top -= 0.27
+	return out
 
 
 ## Цоколь под крыльцом дома из каталога и ступени от него до земли.
@@ -1586,7 +1814,7 @@ func _someone(at: Vector3, r: float) -> bool:
 	return people.any(func(q: Variant) -> bool: return is_instance_valid(q) and not (q as Person).dead and absf((q as Person).global_position.y - at.y) < 3.2 and G.flat((q as Person).global_position).distance_to(G.flat(at)) < r)
 
 
-func _slope(p: Vector3, r: float) -> Vector2:
+static func _slope(p: Vector3, r: float) -> Vector2:
 	var lo := 1e9
 	var hi := -1e9
 	for x: float in [-1.0, 0.0, 1.0]:
@@ -1729,7 +1957,7 @@ func _port_known(v: Dictionary) -> bool:
 			var got := Port.scout(job)
 			(func() -> void:
 				_scouting.erase(v.id)
-				v.port_site = got).call_deferred())
+				v.port_site = got).call_deferred(), false, Vector3.INF, false)
 	return false
 
 
@@ -2039,6 +2267,7 @@ func _people(v: Dictionary, most := 99) -> bool:
 	var homes_at := elder.vacant(v, dwellings(v))
 	if homes_at.is_empty() and (v.get("lost", {}) as Dictionary).has(CAMP):
 		homes_at.append(G.vec(v.lost[CAMP].at))
+	_resettle(v, here.values(), homes_at)
 	var cap: int = [5, 8, 14][clampi(G.opt.get("quality", 1), 0, 2)]
 	var away: Array = lumber.away(v) if v.has("cut") else []
 	var list := Kin.of(v).duplicate()
@@ -2092,6 +2321,26 @@ func _people(v: Dictionary, most := 99) -> bool:
 		_step_out(q, v.fire + Vector3(cos(i * 2.1), 0, sin(i * 2.1)) * 3.0)
 		people.append(q)
 	return false
+
+
+## Чьего дома больше нет - сняли, перенесли или дали место у огня, пока крыши не было, - тот живёт отныне там, где свободнее, а не
+## ложится на голую землю. Идёт туда сам, как стемнеет.
+func _resettle(v: Dictionary, here: Array, homes_at: Array) -> void:
+	if homes_at.is_empty():
+		return
+	var all := dwellings(v) + homes_at
+	var load := homes_at.map(func(_h: Vector3) -> int: return 0)
+	var out: Array[Person] = []
+	for q: Person in here:
+		if all.any(func(h: Vector3) -> bool: return G.flat(h).distance_to(G.flat(q.home)) < 1.5):
+			for i in homes_at.size():
+				load[i] += int((homes_at[i] as Vector3).distance_to(q.home) < 1.5)
+		elif not q.guest and q.brain == null and q.state != "sleep":
+			out.append(q)
+	for q in out:
+		var i := load.find(load.min())
+		load[i] += 1
+		q.home = (homes_at[i] as Vector3) + Vector3(0, 0.4, 0)
 
 
 ## Житель у костра. Если это место на виду, он выходит из своего дома, а нет - из-за стены или из-за околицы.
