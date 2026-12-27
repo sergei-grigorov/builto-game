@@ -51,8 +51,8 @@ func state(fresh := false) -> String:
 	return _state
 
 
-## Сверить сруб с тем, каким его ставили. Чего нет - в список на починку, а note = false - только посчитать. Возвращает долю недостающего.
-func survey(v: Dictionary, note := true) -> float:
+## Сверить сруб с тем, каким его ставили. Чего нет - в список на починку. Возвращает долю недостающего.
+func survey(v: Dictionary) -> float:
 	if not v.has("prison"):
 		return 0.0
 	var t := Transform3D(Basis(Vector3.UP, float(v.prison[1])), G.vec(v.prison[0]))
@@ -71,11 +71,9 @@ func survey(v: Dictionary, note := true) -> float:
 		if (have.get(q[0], []) as Array).any(func(p: Build.Piece) -> bool: return p.xf.origin.distance_squared_to(xf.origin) < 0.01 and absf(p.size.x - (q[2] as Vector3).x) < 0.12):
 			continue
 		no += 1
-		if not note:
-			continue
 		var d: Dictionary = (q[3] as Dictionary).duplicate()
 		d.folk = 1
-		Outcry.lose(v, [q[0], xf, q[2], d], true, not v.has("haven"))  # сгоревшее никто не крал
+		Outcry.lose(v, [q[0], xf, q[2], d], true)
 	return float(no) / maxi(all, 1)
 
 
@@ -196,8 +194,6 @@ func _put(q: Person) -> void:
 func _next(q: Person) -> bool:
 	var t := j._frame()
 	var v := village()
-	if j.blaze.hot(v):
-		return false  # в огонь за хламом не лезут
 	if _shaken():
 		return true
 	if j.gate.is_empty() and not j.on.get("open", false):
