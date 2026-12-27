@@ -857,6 +857,11 @@ class Deck extends Farewell.Rite:
 				b.stride = 0.9
 				q.state = "walk"
 				return
+		if h.part == "caller":
+			var o := _land.rail()
+			if _arrive(b, q, o, -signf(o.x) * PI * 0.5, dt, 1.9):
+				_land.shout(q)
+			return
 		if stage == "aloft":
 			var o := _low + Vector3(-0.5 if h.part == "front" else 0.5, 0, 1.1)
 			if _arrive(b, q, o, 0.0, dt, 1.7) and _up:

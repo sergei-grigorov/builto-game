@@ -40,6 +40,7 @@ static var _people: Dictionary = {}
 static var _mats: Dictionary = {}
 static var _icons: Dictionary = {}
 static var meta: Dictionary = {}
+static var _jobs: Array[int] = []
 
 
 static func load_art() -> void:
@@ -325,9 +326,14 @@ static func _slab(m: Mesh, rows := false, round := Vector3.ZERO) -> ArrayMesh:
 	return st.commit()
 
 
-## Работа в фоновом потоке, см. Mill. long - долгое дело (судно целиком): идёт своей очередью и не держит землю с травой.
+## Работа в фоновом потоке. Законченные задачи надо забирать, иначе движок хранит их вечно.
+## long - долгое дело (судно целиком): идёт своей очередью и не держит землю с травой.
 static func job(fn: Callable, long := false) -> void:
-	Mill.add(fn, Mill.LONG if long else Mill.PLAIN)
+	for i in range(_jobs.size() - 1, -1, -1):
+		if WorkerThreadPool.is_task_completed(_jobs[i]):
+			WorkerThreadPool.wait_for_task_completion(_jobs[i])
+			_jobs.remove_at(i)
+	_jobs.append(WorkerThreadPool.add_task(fn, long))
 
 
 static var _scrap: Array = []
@@ -347,8 +353,8 @@ static var _urgent: Array[Callable] = []
 static var _racing := 0
 
 
-## Срочная мелочь для того, что у самых глаз (дом рядом, его окна): идёт впереди земли и травы. Но не вся сразу: быстрых
-## ядер мало, и они нужны самому кадру.
+## Срочная мелочь для того, что у самых глаз (дом рядом, его окна): идёт впереди земли и травы. Но не вся сразу: физика считает на тех же
+## потоках, и, пока они все заняты, кадр стоит.
 static func rush(fn: Callable) -> void:
 	_urgent.append(fn)
 	_race()
@@ -358,9 +364,9 @@ static func _race() -> void:
 	while _racing < (1 if OS.get_processor_count() < 6 else 2) and not _urgent.is_empty():
 		_racing += 1
 		var fn: Callable = _urgent.pop_front()
-		Mill.add(func() -> void:
+		job(func() -> void:
 			fn.call()
-			_raced.call_deferred(), Mill.RUSH)
+			_raced.call_deferred(), true)
 
 
 static func _raced() -> void:
@@ -406,31 +412,14 @@ static func spent(since: int) -> void:
 	_took += Time.get_ticks_usec() - since
 
 
-static var _cost: Dictionary = {}  # дело, которое не разделить, -> сколько мкс оно заняло на этой машине
-static var _late: Dictionary = {}  # дело -> сколько кадров подряд ему не хватало места
-
-
-## Поместится ли в этот кадр неделимое дело, судя по тому, сколько оно заняло здесь в прошлый раз: телефон в несколько раз медленнее
-## машины, на которой его меряли. Одно в кадре можно всегда, дольше шести кадров не ждёт никто. since - начало ещё не записанной работы.
-static func room(what: StringName, since := 0) -> bool:
-	spare(0)
-	var had := _took + (Time.get_ticks_usec() - since if since > 0 else 0)
-	var wait := int(_late.get(what, 0))
-	if had < 700 or had + int(_cost.get(what, 0)) <= SHARE or wait >= 6:
-		_late.erase(what)
-		return true
-	_late[what] = wait + 1
-	return false
-
-
-static func cost(what: StringName, since: int) -> void:
-	_cost[what] = maxi(Time.get_ticks_usec() - since, int(int(_cost.get(what, 0)) * 0.9))
-
-
-## Осталось ли что-нибудь в работе. Стоя ждать нельзя: рабочий поток сам ждёт кадра, когда отдаёт сетку видеосерверу, и оба встали бы
-## навсегда. Поэтому дают пройти кадру и спрашивают снова.
+## Забрать всё, что досчитано. Стоя ждать нельзя: рабочий поток сам ждёт кадра, когда отдаёт сетку видеосерверу, и оба встали бы
+## навсегда. Возвращает, осталось ли что-нибудь в работе: тогда дают пройти кадру и спрашивают снова.
 static func finish_jobs() -> bool:
-	return Mill.busy() or not _urgent.is_empty()
+	for i in range(_jobs.size() - 1, -1, -1):
+		if WorkerThreadPool.is_task_completed(_jobs[i]):
+			WorkerThreadPool.wait_for_task_completion(_jobs[i])
+			_jobs.remove_at(i)
+	return not _jobs.is_empty() or not _urgent.is_empty()
 
 
 ## Отпустить всё, что держит мир. Без этого связка с ядром выгружается раньше своих объектов.
@@ -456,7 +445,6 @@ static func clear() -> void:
 
 ## Перед выходом: шрифты и модели из общих полей должны уйти раньше движка.
 static func bye() -> void:
-	Mill.close()
 	clear()
 	_mold = null
 	if _mold_id.is_valid():
@@ -538,7 +526,7 @@ static func shared(m: Mesh) -> Mesh:
 	if not m is ArrayMesh or m.get_surface_count() != 1 or (m as ArrayMesh).surface_get_format(0) & (Mesh.ARRAY_FORMAT_INDEX | Mesh.ARRAY_FORMAT_CUSTOM0):
 		return m
 	var a := m.surface_get_arrays(0)
-	if a.is_empty() or not a[Mesh.ARRAY_VERTEX] is PackedVector3Array or (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() < 9:
+	if (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() < 9:
 		return m
 	var st := SurfaceTool.new()
 	st.create_from_arrays(a)
@@ -565,12 +553,6 @@ const PAINTS: Dictionary = {
 	"rock": {"ground": "ground", "noise_map": "noise", "lumps": "lumps"},
 	"terrain_far": {"ground": "ground", "noise_map": "noise"},
 	"water": {"noise_map": "noise"},
-	"water_hull": {"noise_map": "noise"},
-	"water_mid": {"noise_map": "noise"},
-	"water_mid_hull": {"noise_map": "noise"},
-	"water_mid_thick": {"noise_map": "noise"},
-	"water_far": {"noise_map": "noise"},
-	"water_far_thick": {"noise_map": "noise"},
 	"bilge": {"noise_map": "noise"},
 	"lava": {"noise_map": "noise"},
 	"sky": {"clouds": "clouds"},
@@ -610,11 +592,8 @@ static func mat(name: String) -> ShaderMaterial:
 				m.set_shader_parameter("reach", 34.0)
 			"ink:hand":
 				m.set_shader_parameter("width", 1.15)
-		# Плотное рисуем спереди назад, насколько это известно заранее: руки, вещи, земля под ними, глубокая вода, даль. Закрытую точку
-		# видеочип не считает. Движок начинает с меньших чисел.
-		m.render_priority = -10 if name.ends_with(":hand") else 20 if base in ["turf", "bare", "edge", "rock", "terrain"] else 30 if base.ends_with("_thick") else 40 if base == "terrain_far" else 0
-		if name.ends_with(":fine"):
-			m.render_priority = 19  # мелкая сетка у ног лежит на той же земле, см. Bumps: сперва она, и закрытое под ней не красится второй раз
+		# Плотное рисуем спереди назад, насколько это известно заранее: руки, вещи, земля под ними, даль. Закрытую точку видеочип не считает.
+		m.render_priority = 10 if name.ends_with(":hand") else -20 if base in ["turf", "bare", "edge", "rock", "terrain"] else -30 if base == "terrain_far" else 0
 		_mats[name] = m
 		if INK.has(name) and opt.get("ink", false):
 			m.next_pass = mat(INK[name])
@@ -677,33 +656,6 @@ static func icon(id: String) -> Texture2D:
 	return _icons[id]
 
 
-## Краска или другая настройка узла для шейдера, и память о ней. Спросить её обратно у видеосервера - значит ждать, пока он
-## дорисует кадр, поэтому спрашивают у нас: dyed отдаёт пусто, если не красили.
-static func dye(n: GeometryInstance3D, k: String, v: Variant) -> void:
-	n.set_instance_shader_parameter(k, v)
-	n.set_meta("dye_" + k, v)
-
-
-static func dyed(n: GeometryInstance3D, k: String) -> Variant:
-	return n.get_meta("dye_" + k) if n.has_meta("dye_" + k) else null  # пустой ответ по умолчанию движок считает ошибкой
-
-
-## Множество одинаковых вещей одной сеткой. Сглаживать движение каждой между шагами физики движок взялся бы из главного потока, а при
-## отдельном потоке отрисовки так нельзя: данные пропали бы. Нам это и не нужно: вещи стоят, а всё множество плывёт вместе с хозяином.
-static func many() -> MultiMeshInstance3D:
-	var n := MultiMeshInstance3D.new()
-	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	return n
-
-
-## Слой надписей и кнопок. Их движок тоже сглаживал бы из главного потока, и на том же списке споткнулись бы оба.
-static func sheet(layer: int) -> CanvasLayer:
-	var n := CanvasLayer.new()
-	n.layer = layer
-	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	return n
-
-
 static func model(name: String, parent: Node, shadow := true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh(name)
@@ -739,7 +691,7 @@ static func item_model(st: Dictionary, parent: Node, shadow := true) -> MeshInst
 	var k: float = d.get("dark", 1.0)
 	if k < 1.0:
 		k = lerpf(k, 1.0, 0.45)
-		dye(mi, "tint", Color(k, k * 0.90, k * 0.80))
+		mi.set_instance_shader_parameter("tint", Color(k, k * 0.90, k * 0.80))
 	if d.has("part") and not d.part.get("real", false) and str(d.m).begins_with("p_"):
 		var s: Vector3 = d.part.size
 		if st.has("l"):

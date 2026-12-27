@@ -1103,7 +1103,7 @@ class Hand extends Brain:
 	func walk(q: Person, p: Vector3, sp: float) -> Array:
 		var v := Brain.to(q, p)
 		if v.length() < 3.5 and v.length() > 0.3:
-			_slow += q.lived
+			_slow += q.get_physics_process_delta_time()
 			if _slow > 5.0:
 				# Мешает соседний крест, куча земли, плетень: протискивается боком.
 				_slow = 0.0

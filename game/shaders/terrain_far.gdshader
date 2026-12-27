@@ -66,5 +66,5 @@ void fragment() {
 	mediump float steep = clamp((0.78 - n.y + rag * 0.22) * 7.0 + 0.3, 0.0, 1.0) * far;
 	c = mix(c, vec3(0.62, 0.58, 0.60), steep * step(layer, 4.5));
 	c = mix(c, vec3(0.93, 0.96, 1.0), st(-6.0, 6.0, place.y - 62.0 + rag * 38.0) * far);
-	ALBEDO = mix(shine(c, max(light, vec3(0.0)), kind.z * 0.90), lin(vec3(0.17, 0.12, 0.12)), st(0.02, 0.3, sunk));
+	ALBEDO = mix(shine(c, light, kind.z * 0.90), lin(vec3(0.17, 0.12, 0.12)), st(0.02, 0.3, sunk));
 }

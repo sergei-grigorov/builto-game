@@ -33,8 +33,6 @@ var _again: Dictionary = {}  # куски, которым сменили оде�
 var _under := false
 var _deep_done := false  # пещеры под загруженной землёй уже просмотрены
 var _lava: Dictionary = {}
-var _bare: Array = []  # куски, которым ещё не посчитан заслон, см. _shield: [кусок, место, сетка, ответ ядра]
-var _shielding := false
 var bumps := Bumps.new(self)
 var magma: Magma
 var horizon: Horizon
@@ -230,15 +228,17 @@ func _build(items: Array, chunk: Variant = null) -> void:
 			var land := PackedVector3Array()
 			var ore: ArrayMesh = null
 			var stones: Array = []
+			var cover: Array = []
 			if not a.is_empty():
 				var at := Vector3(q[0]) * CHUNK * (0.5 if q[1] else 1.0)
 				mesh = _mesh(a)
 				land = a[5]
 				ore = Ores.build(w, at, a)
+				cover = Cover.land(a)
 				if rocks:
 					stones = Bumps.prepare(w, a, mesh, at, q[1], eye, feet)
 			_lock.lock()
-			batch.got.append([q[0], q[1], q[2], mesh, land, ore, stones, a])
+			batch.got.append([q[0], q[1], q[2], mesh, land, ore, stones, cover])
 			batch.left -= 1
 			if batch.left == 0:
 				_done.append(batch)
@@ -331,8 +331,6 @@ func _process(dt: float) -> void:
 			_start(k)
 		else:
 			_again.erase(k)
-	if _running == 0 and _want.is_empty() and not _shielding and not _bare.is_empty():
-		_shield(_bare.pop_back())
 	_lock.lock()
 	var raw := _done
 	_done = []
@@ -342,7 +340,7 @@ func _process(dt: float) -> void:
 	_tiles_got = _tiles_got.slice(land.size())
 	_lock.unlock()
 	for q: Array in land:
-		_tile_done(q[0], q[1], q[2], q[3])
+		_tile_done(q[0], q[1], q[2])
 	for b: Dictionary in raw:
 		_knead(b)
 	var n := 0
@@ -441,7 +439,7 @@ func _apply(batch: Dictionary) -> bool:
 	return any
 
 
-func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: Array[ConcavePolygonShape3D], ore: ArrayMesh = null, stones: Array = [], raw: Array = []) -> void:
+func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: Array[ConcavePolygonShape3D], ore: ArrayMesh = null, stones: Array = [], cover: Array = []) -> void:
 	if mesh == null:
 		_free_piece(q)
 		return
@@ -458,8 +456,7 @@ func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: Array[ConcavePol
 	Bumps.lay(q.mi, stones)
 	if q.get("cover") != null:
 		(q.cover as Node).free()
-	q.cover = null
-	_bare.append([q, at, mesh, raw])
+	q.cover = Cover.hang(self, Cover.form(cover), Transform3D(Basis.IDENTITY, at)) if not cover.is_empty() else null
 	if ore:
 		var o := MeshInstance3D.new()
 		o.mesh = ore
@@ -471,23 +468,6 @@ func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: Array[ConcavePol
 	for i in mats.size():
 		q.mi.set_surface_override_material(i, G.mat(mats[i]))
 	_body(q, at, shape)
-
-
-## Заслон куска считается, когда со срочным разошлись: проверок породы в нём тысячи, и вместе с сеткой они задержали бы саму
-## землю. Пока его нет, рисуется чуть больше. Кусок за это время перестроили - ответ уже не нужен.
-func _shield(e: Array) -> void:
-	var fits := func() -> bool: return is_instance_valid(e[0].mi) and (e[0].mi as MeshInstance3D).mesh == e[2]
-	if not fits.call():
-		return
-	_shielding = true
-	var w := G.world
-	G.job(func() -> void:
-		var got := Cover.land(w, e[1], e[3])
-		(func() -> void:
-			_shielding = false
-			if fits.call() and not (got[1] as PackedInt32Array).is_empty():
-				e[0].cover = Cover.hang(self, Cover.form(got), Transform3D(Basis.IDENTITY, e[1]))
-		).call_deferred())
 
 
 ## Поставить землю под ноги: формы уже вылеплены, см. G.ripen.
@@ -551,13 +531,12 @@ func _tiles_around(p: Vector3) -> void:
 			var w := G.world
 			G.job(func() -> void:
 				var a: Array = w.build_far(q[1] * q[0], q[2] * q[0], q[0], q[3])
-				var wet := Water.far_mesh(a, q[0])
 				_lock.lock()
-				_tiles_got.append([k, q, a, wet])
+				_tiles_got.append([k, q, a])
 				_lock.unlock())
 
 
-func _tile_done(k: String, q: Array, a: Array, wet: Array) -> void:
+func _tile_done(k: String, q: Array, a: Array) -> void:
 	_tile_wait.erase(k)
 	if G.world == null or _tiles.has(k):
 		return
@@ -570,7 +549,7 @@ func _tile_done(k: String, q: Array, a: Array, wet: Array) -> void:
 	mi.custom_aabb = m.get_aabb().grow(2.0)
 	add_child(mi)
 	_tiles[k] = mi
-	G.water.far_tile(mi, wet, q[0])
+	G.water.far_tile(mi, a, q[0])
 
 
 func _update_rects() -> void:

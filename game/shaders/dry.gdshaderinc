@@ -7,8 +7,8 @@ uniform sampler2D hull0 : repeat_disable, filter_linear, hint_default_black;
 uniform sampler2D hull1 : repeat_disable, filter_linear, hint_default_black;
 uniform sampler2D hull2 : repeat_disable, filter_linear, hint_default_black;
 
-/// q - точка в осях корпуса i: перевод линейный, поэтому считается в вершинах.
-bool hold(int i, vec3 q) {
+bool hold(int i, vec3 at) {
+	vec3 q = (hull_inv[i] * vec4(at, 1.0)).xyz;
 	bool keel = hull_kind[i] > 0.5;
 	vec2 m = (vec2(q.x, keel ? q.y : q.z) - hull_box[i].xy) * hull_box[i].zw;
 	if (m.x < 0.0 || m.y < 0.0 || m.x > 1.0 || m.y > 1.0) return false;

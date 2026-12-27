@@ -78,7 +78,7 @@ static func _parts(what: String, r: float) -> Array:
 
 static func _hang(t: Quarter.Town, i: int, q: Dictionary, at: Transform3D) -> void:
 	for p: Array in _parts(q.what, q.r):
-		var n := G.many()
+		var n := MultiMeshInstance3D.new()
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = _mesh[p[0]]
