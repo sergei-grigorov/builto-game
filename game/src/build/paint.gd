@@ -55,7 +55,7 @@ static func over(c: Color, m: Mesh, key: String) -> Color:
 	if m == null:
 		return c
 	if G.peek(_avg, key) == null:
-		learn(key, null if m.has_meta("tone") else m.surface_get_arrays(0)[Mesh.ARRAY_COLOR], m)
+		learn(key, m.surface_get_arrays(0)[Mesh.ARRAY_COLOR], m)
 	var g: Vector3 = G.peek(_avg, key)
 	return Color(clampf(c.r / maxf(g.x, 0.12), 0.05, 4.0), clampf(c.g / maxf(g.y, 0.12), 0.05, 4.0), clampf(c.b / maxf(g.z, 0.12), 0.05, 4.0))
 
@@ -84,10 +84,9 @@ static func half(name_: String, face: int, front: bool) -> String:
 	var m := G.mesh(name_)
 	var out := ArrayMesh.new()
 	for s in m.get_surface_count():
-		var a := Quarter._lists(m) if s == 0 else m.surface_get_arrays(s)
+		var a := m.surface_get_arrays(s)
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _cut(a, face, front))
-	learn(key, null if m.has_meta("tone") else m.surface_get_arrays(0)[Mesh.ARRAY_COLOR], m)
-	out.set_meta("kinds", G.kinds(m))
+	learn(key, m.surface_get_arrays(0)[Mesh.ARRAY_COLOR], m)
 	G.keep_mesh(key, out)
 	return key
 

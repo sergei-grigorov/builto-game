@@ -542,5 +542,5 @@ static func coil(n: int) -> Mesh:
 				var t := i * TAU / 18.0
 				p.append(Vector3(sin(t) * wide + 0.010 * (k - n * 0.5), cos(t) * long - long, (k - (n - 1) * 0.5) * 0.026 + sin(t * 2.0) * 0.006))
 			Props.cord(s, p, 0.0125, Shaped.ROPE)
-		G.keep_mesh(id, G.sewn(Shaped._arrays(s)))
+		G.keep_mesh(id, Shaped.to_mesh(s))
 	return G.mesh(id)
