@@ -279,7 +279,11 @@ def pair(spec):
     if what == "shoot":  # «пара: <дерево> shoot wsu_look2» - одна съёмка обеими играми подряд на одной машине
         global ROOT
         here, out = ROOT, 0
-        for n, g in [("до", os.path.dirname(old)), ("после", here)] if old else [("после", here)]:
+        turns = [("до", os.path.dirname(old)), ("после", here)] if old else [("после", here)]
+        if "abba" in letters:  # до, после, после, до: чтобы прогретая машина не досталась одной стороне
+            letters.remove("abba")
+            turns = [(f"{n}_{i // 2 + 1}", g) for i, (n, g) in enumerate(turns + turns[::-1])]
+        for n, g in turns:
             ROOT = g
             out += shoot(" ".join(letters))
             os.rename("/tmp/shots", f"{LOGS}/{n}")
