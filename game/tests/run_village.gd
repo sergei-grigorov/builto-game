@@ -85,34 +85,20 @@ func run(t: Node, seed_v: int) -> void:
 	var lots0: Array = (v.get("lots", []) as Array).duplicate(true)
 	var most := 0  # сколько деталей было в чертеже начатой стройки
 	var laid := 0
-	var first := -1
-	var from_ms := Time.get_ticks_msec()
 	v.work = 3.0
 	G.sky.time = floorf(G.sky.time) + 0.4
-	var walk: GDScript = load("res://tests/run_walk.gd")
-	var book := {}
-	var piles := PackedStringArray()
 	for i in 140:  # до леса и обратно бывает далеко, а в дождь не работают
-		for k in 8:
-			await t.sec(0.25)
-			walk.tally(book, v, 0.25)
-		if i % 10 == 0 and v.get("crew"):
-			piles.append("%.0f/%d" % [(v.crew as Crew).pile, most - (v.queue as Array).size()])
+		await t.sec(2.0)
 		G.sky.rain = 0.0
 		var left := (v.queue as Array).size()
 		most = maxi(most, left)
 		if most == 0 and i % 5 == 4:
 			v.work = 3.0  # начали с огорода, там класть нечего: берутся за следующее
 		laid = maxi(laid, most - left)
-		if laid > 0 and first < 0:
-			first = i
-		if first >= 0 and i > maxi(40, first + 30):
-			break  # первая деталь - ещё не скорость: смотрим минуту после неё
+		if i > 40 and laid > 0:
+			break
 	t.ok(v.done.size() > n0 or v.has("lot") or (v.get("lots", []) as Array).any(func(l: Array) -> bool: return int(l[6]) == 1 and not (l as Array) in lots0), "начали строить: %s" % ("двор на улице" if v.has("lot") else str(v.done[-1])))
 	t.ok(laid > 0, "кладут по детали: %d из %d" % [laid, most])
-	print("    первая деталь через %d с, всего смотрели %.0f с" % [first * 2 + 2, (Time.get_ticks_msec() - from_ms) * 0.001])
-	print("    материал/уложено раз в 20 с: ", " ".join(piles))
-	walk.told(book, v)
 	if v.has("site"):
 		var s: Vector3 = v.site
 		await t.put(t.ground(s.x + 9, s.z + 5) + Vector3(0, 0.5, 0))

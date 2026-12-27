@@ -117,6 +117,11 @@ def plan():
             w = [i for i in w if not re.fullmatch(r"x\d+", i)]
             sans += [{"kind": kind, "engine": san[1], "args": "--menu" if what == "menu" else " ".join(["--auto", what, *w]), "name": "_".join([kind, what, *w[1:], str(i + 1)])} for i in range(times)]
         f.write("sans=" + json.dumps(sans, ensure_ascii=False) + "\n")
+        # «движок: да» - собрать оба движка с проверкой, «движок: linux android» - названные; «годот: 5207 имя» - взять движок, собранный тем запуском
+        eng = re.search(r"^движок: +([\w ]+)$", text, re.M)
+        f.write("engines=" + json.dumps([] if not eng else ["asan", "tsan"] if eng[1].strip() == "да" else eng[1].split()) + "\n")
+        mine = re.search(r"^годот: +(\d+ +[\w.-]+)$", text, re.M)
+        f.write("mine=" + (mine[1] if mine else "") + "\n")
 
 
 def threads(pid):
@@ -382,6 +387,8 @@ def cores_on():
     """Упавшая игра оставляет слепок памяти: по нему снимут следы всех потоков."""
     os.makedirs(CORES, exist_ok=True)
     os.chmod(CORES, 0o777)
+    # Отладчик ставим до игры и без лишнего: после неё он тянет новую libc, и слепок с ней расходится.
+    subprocess.run("sudo apt-mark hold libc6 libc-bin mesa-vulkan-drivers libllvm20 > /dev/null; sudo apt-get install -y -q --no-install-recommends gdb > /tmp/gdb.log 2>&1 || tail -5 /tmp/gdb.log", shell=True, check=False)
     subprocess.run(["sudo", "sysctl", "-qw", f"kernel.core_pattern={CORES}/core.%e.%p"], check=False)
     subprocess.run(["sudo", "prlimit", "--pid", str(os.getpid()), "--core=unlimited:unlimited"], check=False)
     r = subprocess.run("dpkg-query -W -f='${Package} ${Version}; ' mesa-vulkan-drivers 'libllvm*' 2>/dev/null; nproc; grep -m1 'model name' /proc/cpuinfo", shell=True, capture_output=True, text=True)
@@ -395,7 +402,9 @@ def read_cores(to, tag):
     if not found:
         print("СЛЕПКА НЕТ", flush=True)
         return
-    subprocess.run("(sudo apt-get install -y -q gdb || (sudo apt-get update -q; sudo apt-get install -y -q gdb)) > /tmp/gdb.log 2>&1", shell=True, check=False)
+    # Имена функций рисовальщика: пакет с ними лежит отдельно от обычных и нужен только упавшему.
+    subprocess.run("(sudo apt-get install -y -q ubuntu-dbgsym-keyring; echo 'deb [signed-by=/usr/share/keyrings/ubuntu-dbgsym-keyring.gpg] http://ddebs.ubuntu.com noble-updates main universe' | sudo tee /etc/apt/sources.list.d/ddebs.list; sudo apt-get update -q; "
+                   "sudo apt-get install -y -q --no-install-recommends mesa-vulkan-drivers-dbgsym=$(dpkg-query -W -f='${Version}' mesa-vulkan-drivers)) > /tmp/gdb.log 2>&1; tail -3 /tmp/gdb.log; ls -la /lib/x86_64-linux-gnu/libc.so.6", shell=True, check=False)
     open("/tmp/core.gdb", "w", encoding="utf-8").write(GDB)
     for i, q in enumerate(found):
         out = f"{to}/{tag}_gdb{i or ''}.txt"
@@ -480,6 +489,39 @@ def once(what, seed, nth, *more):
     return 0 if end and not fails and not errs else 1
 
 
+def vmrace(times):
+    """Опыт tools/ci/shoot/engine: 30000 функций, каждую два потока зовут первый раз разом. Счёт падений и следы первых трёх."""
+    import shutil
+    at, shots = "/tmp/vmrace", "/tmp/shots"
+    os.makedirs(shots, exist_ok=True)
+    shutil.copytree(f"{HERE}/shoot/engine", at, dirs_exist_ok=True)
+    heap_works()
+    cores_on()
+    print("ДВИЖОК", subprocess.run([GODOT, "--version"], capture_output=True, text=True).stdout.strip(), flush=True)
+    subprocess.run([sys.executable, "-I", f"{at}/gen.py", "30000"], cwd=at, check=True)
+    down = trash = 0
+    for i in range(times):
+        log = f"{shots}/vmrace_{i + 1:02}.log"
+        with open(log, "wb") as f:
+            try:
+                code = subprocess.run([*HEAP, GODOT, "--headless", "--path", at, "--script", "res://run.gd"], stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=600).returncode
+            except subprocess.TimeoutExpired:
+                code = None
+        text = open(log, encoding="utf-8", errors="replace").read()
+        bad = re.search(r"bad=(\d+) of (\d+)", text)
+        fell = code != 0 or not bad
+        down += fell
+        trash += bool(bad and int(bad[1]))
+        why = next((q for q in text.splitlines() if re.search(r"malloc|free\(\)|corrupt|crashed with|Aborted|Segm|double", q)), "")
+        print(f"ОПЫТ {i + 1}: код {code}, {bad[0] if bad else 'не дошёл'} {why[:140]}", flush=True)
+        if fell and down <= 3:
+            read_cores(shots, f"vmrace_{i + 1:02}")
+        for q in os.listdir(CORES):
+            os.remove(f"{CORES}/{q}")
+    print(f"СНЯТО|vmrace|заходов {times}|упало {down}|с мусором в ответах {trash}", flush=True)
+    return 0
+
+
 def shoot(name):
     """Живая игра с окном: дождаться её, дать приказ снять, забрать кадры."""
     import glob
@@ -488,6 +530,8 @@ def shoot(name):
     near()
     if name == "script":  # «script x.gd список.txt» - без мира: по запуску на строку списка, это слова после «--»
         return sheets(*extra)
+    if name == "vmrace":  # «vmrace 20 ~linux» - опыт без игры: два потока впервые выполняют одно и то же действие; столько заходов подряд
+        return vmrace(int(extra[0]))
     if name == "run":  # «run play 11 буквы» - обычный прогон, но с окном
         return window(*extra)
     live, shots = "/tmp/live_ci", "/tmp/shots"
