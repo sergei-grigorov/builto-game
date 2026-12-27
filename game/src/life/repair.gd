@@ -1641,15 +1641,7 @@ func work(q: Person) -> Array:
 		var p := y.xf * (l.at as Vector3)
 		return p.y - G.world.top(p.x, p.z) > Scaffold.LOW)
 	if not s.scaf.is_empty() and s.scaf.has("parts"):
-		var up := Scaffold._raise(s, q)
-		if not up.is_empty() or not s.scaf.has("parts"):
-			return up
-		# Последние жерди ставят другие: берётся за пробоину там, где леса уже готовы.
-		for l: Dictionary in list:
-			var p := y.xf * (l.at as Vector3)
-			if not _busy.has(l.key) and Scaffold.done_by(s.scaf, p) and (not l in high or not Scaffold.stand(y, p).is_empty()):
-				return _shore(q, y, l)
-		return []
+		return Scaffold._raise(s, q)
 	if not high.is_empty() and Scaffold.standing(y.rid, y.xf.origin, y.len()).is_empty():
 		var right := high.any(func(l: Dictionary) -> bool: return int(l.side) > 0)
 		var left := high.any(func(l: Dictionary) -> bool: return int(l.side) < 0)
@@ -1662,12 +1654,7 @@ func work(q: Person) -> Array:
 			continue
 		return _shore(q, y, l)
 	if not _busy.is_empty():
-		# Последнюю доску пришивает другой: пока снимают перила там, где людей уже нет, а лестницы и настил не трогают.
-		if not woods or Scaffold.standing(y.rid, y.xf.origin, y.len()).is_empty():
-			return []
-		if not s.scaf.has("rid"):
-			s.scaf = {"rid": y.rid, "at": y.xf.origin, "l": 40.0}
-		return Scaffold._strike(s, q, list.map(func(l: Dictionary) -> Vector3: return y.xf * (l.at as Vector3)))
+		return []
 	unbag(y)
 	if woods and not Scaffold.standing(y.rid, y.xf.origin, y.len()).is_empty():
 		if not s.scaf.has("rid"):
@@ -1720,7 +1707,6 @@ func _shore(q: Person, y: Yard.Ship, l: Dictionary) -> Array:
 		G.snd.at("nail", at, -4.0)})
 	var due := {"plank": n}
 	for i in steps.size():
-		steps[i].hole = true
 		steps[i].undo = undo
 		steps[i].due = due
 	return steps

@@ -119,15 +119,8 @@ func _follow(s: Squad, limit: int, stop := Callable()) -> Dictionary:
 	var v: Dictionary = G.folk.villages.get(s.trade.now.get("v", ""), {})
 	var st := ""
 	var book := _book(v, s)
-	var still := 0.0
 	for i in limit:
-		# Деревня носит товар и без нас, поэтому счёт берём кадр за кадром: до торга и сразу после.
-		var till := G.sky.time + 0.5 / Sky3D.DAY
-		while G.sky.time < till and str(s.trade.now.get("st", "")) == st:
-			book = _book(v, s)
-			await T.get_tree().physics_frame
-		if st == "":
-			await T.sec(0.5)
+		await T.sec(0.5)
 		var gone := maxf(1.5, (G.sky.time - clock) * Sky3D.DAY)
 		clock = G.sky.time
 		if s.trade.now.is_empty():
@@ -140,19 +133,11 @@ func _follow(s: Squad, limit: int, stop := Callable()) -> Dictionary:
 			seen.sum[n.st] = [book, next, n.duplicate(true)]
 			st = n.st
 		book = next
-		# Меряем самого человека: запись о походе может отстать от него.
-		var men: Array = s.trade.men()
-		var lead: Person = s.person(men[0]) if not men.is_empty() else null
-		var p := lead.global_position if lead else G.vec(n.at)
-		if lead and n.st in ["out", "home"]:
-			still = 0.0 if was == Vector3.INF or G.flat(p).distance_to(G.flat(was)) > 0.4 else still + gone
-			if still > 9.0:
-				still = -60.0
-				print("      стоит: %s, тревога %s, путь %d, дорожка %d, шагов %d, обход воды %d, запись в %.1f м от него" % [lead.state, lead.alarm.get("do", "-"), lead._path.size(), lead._way.size(), lead._steps.size(), lead._bank.size(), G.flat(p).distance_to(G.flat(G.vec(n.at)))])
+		var p := G.vec(n.at)
 		if was != Vector3.INF:
 			var d := G.flat(p).distance_to(G.flat(was))
 			if d > 5.0:
-				print("      шаг %.1f м за %.1f с, человек %s, тревога %s, запись в %.1f м от него" % [d, gone, lead.state if lead else "нет", lead.alarm.get("do", "-") if lead else "-", G.flat(p).distance_to(G.flat(G.vec(n.at)))])
+				print("      шаг %.1f м за %.1f с" % [d, gone])
 			seen.jump = maxf(seen.jump, d / gone * 1.5)
 		was = p
 		var who: Array = s.trade.men()
@@ -174,7 +159,7 @@ func _follow(s: Squad, limit: int, stop := Callable()) -> Dictionary:
 
 ## Счёт на этот миг: запас отряда и склад деревни.
 func _book(v: Dictionary, s: Squad) -> Dictionary:
-	return {"s": s.store.duplicate(), "v": (v.get("stock", {}) as Dictionary).duplicate(), "all": Errand.goods(v), "coins": int(v.get("coins", 0))}
+	return {"s": s.store.duplicate(), "v": (v.get("stock", {}) as Dictionary).duplicate(), "coins": int(v.get("coins", 0))}
 
 
 func _trip(v: Dictionary, s: Squad) -> void:
@@ -204,12 +189,8 @@ func _trip(v: Dictionary, s: Squad) -> void:
 	var b: Array = seen.sum.home
 	var earn := int(b[2].sold) - int(b[2].spent)
 	T.ok(earn != 0 and int(b[2].coin) == int(a[2].coin) + earn and int(b[0].coins) - int(b[1].coins) == earn, "монеты сошлись: продали на %d, купили на %d, у деревни убыло %d" % [int(b[2].sold), int(b[2].spent), int(b[0].coins) - int(b[1].coins)])
-	# Деревне нужно двенадцать шкур, и свою охотник мог принести раньше: чего не взяли, несут обратно.
-	var left := int((b[2]["load"] as Dictionary).get("hide", 0))
-	var rope := int((b[2].got as Dictionary).get("rope", 0))
-	T.ok(rope == mini(4, int(b[0].all.get("rope", 0))) and rope > 0, "верёвок купили, сколько просили и сколько было: %d из %d" % [rope, int(b[0].all.get("rope", 0))])
-	T.ok(int(b[1].v.get("hide", 0)) - int(b[0].v.get("hide", 0)) == int(sell.hide) - left and left <= int(b[0].v.get("hide", 0)) and int(b[0].all.get("rope", 0)) - int(b[1].all.get("rope", 0)) == rope, "товар перешёл из рук в руки: %s -> %s" % [b[0].v, b[1].v])
-	T.ok(s.count("rope") == rope and s.count("coin") == 40 + earn, "в запасе верёвок %d, монет %d" % [s.count("rope"), s.count("coin")])
+	T.ok(int(b[1].v.get("hide", 0)) - int(b[0].v.get("hide", 0)) == int(sell.hide) and int(b[0].v.get("rope", 0)) - int(b[1].v.get("rope", 0)) == 4, "товар перешёл из рук в руки: %s -> %s" % [b[0].v, b[1].v])
+	T.ok(s.count("rope") == 4 and s.count("coin") == 40 + earn, "в запасе верёвок %d, монет %d" % [s.count("rope"), s.count("coin")])
 
 
 func _saved(v: Dictionary, s: Squad) -> void:

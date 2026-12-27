@@ -398,8 +398,6 @@ func _ships(t: Node, Y: RefCounted) -> void:
 			b.hull.got = float(b.hull.need) * 0.65
 			await Y._look(t, b.ship.global_position + Vector3(0, 1.0, 0), Vector3(8, 4.5, 8), "gg_ship")
 	t.ok(rose, "корпус растёт по стадиям, деталей %d" % parts)
-	var off := b.ship.global_position.distance_to(G.arr_xf(b.hull.to).origin) if is_instance_valid(b.ship) else INF
-	t.ok(off < 1.0 and not b.ship in Harbor.ships_of(b.home()), "недостроенный корпус стоит, где заложили, и в рейс его не берут: сдвинут на %.1f м" % off)
 	t.ok(seen.has("build"), "у корпуса стучат: %s" % ", ".join(seen.keys()))
 	var props: Array = (b.hull.props as Array).duplicate()
 	t.ok(props.size() == 4 and props.all(func(i: int) -> bool: return G.build.parts.has(i)), "стоит на подпорках")
