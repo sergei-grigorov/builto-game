@@ -252,6 +252,16 @@ static func lump(id: String) -> ArrayMesh:
 	return had
 
 
+const LUMP := 0.95  # во сколько раз глыба с рудой больше обычной
+
+
+## Слепить заранее всё, что понадобится drop для этих кусков: модель глыбы и её форму. Зовут из рабочего потока.
+static func ready(all: Array[Dictionary]) -> void:
+	for q in all:
+		if float(q.s) > 0.35:
+			G.ripen([LooseItem.hull(lump(KIND[q.m][0]), LUMP)])
+
+
 ## Вывалить кусок: мелкий - рудой, крупный - глыбой, которую ещё колоть.
 static func drop(q: Dictionary, from: Vector3) -> void:
 	take(q.c)
@@ -261,11 +271,11 @@ static func drop(q: Dictionary, from: Vector3) -> void:
 	var v := to * 1.1 + Vector3(0, 0.5, 0)
 	Fx.burst(q.p, KIND[q.m][1], 8, 2.0, 0.05)
 	if float(q.s) > 0.35:
-		G.loose.spawn({"id": "boulder", "n": 1, "s": 0.95, "ore": id}, Transform3D(Basis(Vector3.UP, G.rng.randf() * TAU), p), v)
+		G.loose.spawn({"id": "boulder", "n": 1, "s": LUMP, "ore": id}, Transform3D(Basis(Vector3.UP, G.rng.randf() * TAU), p), v)
 		G.snd.at("thud", p)
 	else:
 		for i in worth(q.s):
-			if from.distance_to(p) > Spill.CLEAR:
+			if i > 0 or from.distance_to(p) > Spill.CLEAR:  # первый - сразу, остальные по одному за кадр
 				G.loose.later({"id": id, "n": 1}, p + to * 0.1 * i, v, false, true)
 			else:
 				G.loose.spawn({"id": id, "n": 1}, Transform3D(Basis(Vector3.UP, G.rng.randf() * TAU), p + to * 0.1 * i), v)

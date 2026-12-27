@@ -1022,8 +1022,9 @@ func _boulders(at: Vector3, rr: float, vol: float) -> void:
 		var p := at + Vector3(cos(a) * r, G.rng.randf_range(-0.1, 0.35) * rr, sin(a) * r)
 		G.tree.create_timer(0.06 + G.rng.randf() * 0.5).timeout.connect(func() -> void:
 			if G.game:
-				var b := G.loose.spawn({"id": "boulder", "n": 1, "s": snappedf(s, 0.01)}, Transform3D(Basis.from_euler(Vector3(G.rng.randf(), G.rng.randf(), G.rng.randf()) * TAU), p), Vector3(0, -1.5, 0))
-				b.angular_velocity = Vector3(G.rng.randf_range(-2, 2), 0, G.rng.randf_range(-2, 2)))
+				G.loose.next(func() -> void:
+					var b := G.loose.spawn({"id": "boulder", "n": 1, "s": snappedf(s, 0.01)}, Transform3D(Basis.from_euler(Vector3(G.rng.randf(), G.rng.randf(), G.rng.randf()) * TAU), p), Vector3(0, -1.5, 0))
+					b.angular_velocity = Vector3(G.rng.randf_range(-2, 2), 0, G.rng.randf_range(-2, 2))))
 	# Формы глыб лепит рабочий поток, пока они ещё держатся.
 	var rock := G.mesh(Items.get_def("boulder").get("m", "boulder"))
 	G.job(func() -> void: G.ripen(sizes.map(func(s: float) -> Shape3D: return LooseItem.hull(rock, s))), false, at)

@@ -241,7 +241,7 @@ class Rite extends Node3D:
 			if _deck:
 				reparent(_deck)
 			for b: String in ["hips", "chest", "head", "armL", "armR", "legL", "legR"]:
-				_was[b] = _sk.get_bone_pose_rotation(_sk._idx[b])
+				_was[b] = _sk.turned(b)
 		reset_physics_interpolation()
 
 	## Тело принесли с судна: оно уже на доске и под парусиной.
@@ -273,7 +273,7 @@ class Rite extends Node3D:
 		_sk.position.y = 0.12 * k
 		for b: String in _was:
 			var to := {"head": Vector3(0.05, 0.25, 0.08), "armL": Vector3(0.15, 0, -0.45), "armR": Vector3(0.25, 0, 0.35), "legL": Vector3(0, 0, -0.10), "legR": Vector3(0.06, 0, 0.12)}.get(b, Vector3.ZERO) as Vector3
-			_sk.set_bone_pose_rotation(_sk._idx[b], (_was[b] as Quaternion).slerp(Quaternion.from_euler(to), k))
+			_sk.turn_to(_sk._idx[b], (_was[b] as Quaternion).slerp(Quaternion.from_euler(to), k))
 		if _drop < 1.0 or _deck or _wet:
 			return
 		_slope()

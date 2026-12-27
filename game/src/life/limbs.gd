@@ -28,6 +28,15 @@ func setup(name: String, bones: Array, parents: Dictionary, material: String) ->
 			set_bone_parent(b, q)
 		set_bone_rest(b, Transform3D(Basis.IDENTITY, joints[b] - (joints[q] if q >= 0 else Vector3.ZERO)))
 	reset_bone_poses()
+	_now.clear()
+	_put.clear()
+	_at.clear()
+	_stood.clear()
+	for b in bones.size():
+		_now.append(Quaternion.IDENTITY)
+		_put.append(Quaternion.IDENTITY)
+		_at.append(get_bone_rest(b).origin)
+		_stood.append(get_bone_rest(b).origin)
 	mi = MeshInstance3D.new()
 	mi.mesh = m
 	mi.material_override = G.mat(material)
@@ -42,17 +51,75 @@ func joint(b: String) -> Vector3:
 	return joints[_idx[b]]
 
 
+# Поза считается здесь, а скелету отдаётся, когда разницу видно. Любая тронутая кость заставляет движок заново сложить весь скелет, вещи в руках
+# и шкуру на видеочипе, а дыхание стоящего поодаль - сотые доли точки экрана. Ошибка не копится: сглаживание идёт по своей позе, не по отданной.
+var _now: Array[Quaternion] = []  # поза, какая должна быть
+var _put: Array[Quaternion] = []  # какая отдана скелету
+var _at: PackedVector3Array  # то же про места костей
+var _stood: PackedVector3Array
+var _fine := 0.0  # четверть точки экрана на таком удалении, рад и м; 0 - удаление неизвестно, отдаётся всё
+var _late := false  # есть неотданное
+var _late_fine := 0.0  # при какой точности придержано
+var _moved := -1  # кадр, в котором скелет уже тронут: остальные кости идут следом сразу
+
+
 ## Повернуть кость; k - насколько быстро, 1 - сразу.
 func pose(b: String, r: Vector3, k: float) -> void:
 	var i: int = _idx[b]
-	set_bone_pose_rotation(i, get_bone_pose_rotation(i).slerp(Quaternion.from_euler(r), k) if k < 1.0 else Quaternion.from_euler(r))
+	turn_to(i, _now[i].slerp(Quaternion.from_euler(r), k) if k < 1.0 else Quaternion.from_euler(r))
+
+
+## Поставить кость в этот поворот.
+func turn_to(i: int, q: Quaternion) -> void:
+	_now[i] = q
+	if _fine > 0.0 and _moved != Engine.get_process_frames():
+		if (q - _put[i]).length_squared() < _fine * _fine * 0.25:  # разность кватернионов - половина угла
+			_hold()
+			return
+		_moved = Engine.get_process_frames()
+		settle()
+	_put[i] = q
+	set_bone_pose_rotation(i, q)
+
+
+## Как повёрнута кость.
+func turned(b: String) -> Quaternion:
+	return _now[_idx[b]]
+
+
+func _hold() -> void:
+	if not _late:
+		_late = true
+		_late_fine = _fine
+
+
+## Отдать скелету всё придержанное.
+func settle() -> void:
+	if not _late:
+		return
+	_late = false
+	for i in _now.size():
+		if _put[i] != _now[i]:
+			_put[i] = _now[i]
+			set_bone_pose_rotation(i, _now[i])
+		if _stood[i] != _at[i]:
+			_stood[i] = _at[i]
+			set_bone_pose_position(i, _at[i])
 
 
 ## Сдвиг кости от её места - для приседа и подскока.
 func shift(b: String, v: Vector3, k: float) -> void:
 	var i: int = _idx[b]
-	var rest := get_bone_rest(i).origin + v
-	set_bone_pose_position(i, get_bone_pose_position(i).lerp(rest, k))
+	var p := _at[i].lerp(get_bone_rest(i).origin + v, k)
+	_at[i] = p
+	if _fine > 0.0 and _moved != Engine.get_process_frames():
+		if p.distance_squared_to(_stood[i]) < _fine * _fine:
+			_hold()
+			return
+		_moved = Engine.get_process_frames()
+		settle()
+	_stood[i] = p
+	set_bone_pose_position(i, p)
 
 
 ## Без шкуры: у кого она пухлая, руном, под ней другое тело. Мясо красное.
@@ -76,6 +143,9 @@ func _wait() -> void:
 
 ## Близко ли глаза. Обратно к простому телу - на пару шагов дальше, чем к подробному: на границе никто не мигает.
 func near(dist: float, edge: float) -> void:
+	_fine = dist * deg_to_rad(G.player.camera.fov) / 4320.0  # 1080 строк на экран, четверть строки
+	if _late and _fine < _late_fine * 0.5:
+		settle()  # подошли ближе, а позу больше никто не меняет: лежит или спит
 	var cast := dist < Shade.REACH + 5.0  # дальше тень растаяла: в снимок теней такое тело не идёт
 	var want := (0 if shut else 1) | (Shade.LIVE if cast else 0)
 	if want != mi.layers:
@@ -148,6 +218,7 @@ func fine() -> Mesh:
 
 ## Тело в этой позе гранями, по три точки. m - подробное или простое тело тех же костей.
 func still(m: Mesh) -> PackedVector3Array:
+	settle()
 	var out := PackedVector3Array()
 	var to: Array[Transform3D] = []
 	for b in names.size():

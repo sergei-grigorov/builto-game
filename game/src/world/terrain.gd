@@ -706,6 +706,7 @@ func dig_soon(p: Vector3, r: float, hard: float, done: Callable) -> void:
 				if w.density(q.p) < -float(q.s) * 0.3:
 					loose.append(q)
 			wet = w.flood(p.x, p.z, r + 1.0)
+			Ores.ready(loose)
 		(func() -> void:
 			var t: Variant = instance_from_id(me)
 			if t != null and G.world == w:
@@ -721,10 +722,10 @@ func _dug(no: int, p: Vector3, r: float, d: Dictionary, ores: Array[Dictionary],
 			soon(func() -> void: Ores.drop(q, G.player.eye() if G.player else p))
 		soon(func() -> void:
 			G.build.ground_changed(p, r + 1.5)
-			G.water.wash(wet, p)
 			G.loose.undercut(p, r + 0.6))
+		soon(func() -> void: G.water.wash(wet, p))
+		soon(func() -> void: G.flora.ground_changed(p, r))
 		soon(func() -> void:
-			G.flora.ground_changed(p, r)
 			if G.folk:
 				G.folk.graves.ground_changed(p, r))
 	if done.is_valid():

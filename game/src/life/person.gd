@@ -293,6 +293,10 @@ func title() -> String:
 	return "%s, %s" % [pname, {"farmer": Lang.t("земледелец"), "builder": Lang.t("строитель"), "trader": Lang.t("торговец"), "smith": Lang.t("кузнец"), "hunter": Lang.t("охотник"), "fisher": Lang.t("рыбак"), "weaver": Lang.t("ткач")}.get(role, Lang.t("житель")) if not woman else {"farmer": Lang.t("земледелица"), "builder": Lang.t("строитель"), "trader": Lang.t("торговка"), "smith": Lang.t("кузнец"), "hunter": Lang.t("охотница"), "fisher": Lang.t("рыбачка"), "weaver": Lang.t("ткачиха")}.get(role, Lang.t("жительница"))]
 
 
+const DOING := {"chop": "axe", "cut": "axe", "dig": "pick", "ore": "pick", "saw": "saw", "build": "hammer", "forge": "hammer", "paint": "brush"}
+const TRADE := {"farmer": "hoe", "builder": "hammer", "smith": "hammer", "hunter": "axe"}
+
+
 func _want_tool() -> String:
 	if not alarm.is_empty():
 		return str(alarm.tool)
@@ -305,12 +309,12 @@ func _want_tool() -> String:
 	if not _steps.is_empty() and _on and _steps[0].has("tool"):
 		return Folk.arm(village, _steps[0].tool)
 	if not _steps.is_empty():
-		return Folk.arm(village, {"chop": "axe", "cut": "axe", "dig": "pick", "ore": "pick", "saw": "saw", "build": "hammer", "forge": "hammer", "paint": "brush"}.get(_steps[0].do, "")) if _on and _steps[0].do != "aim" else "bow" if _steps[0].has("track") else ""
+		return Folk.arm(village, DOING.get(_steps[0].do, "")) if _on and _steps[0].do != "aim" else "bow" if _steps[0].has("track") else ""
 	if state != "work":
 		return "torch" if G.sky.is_night() and state == "walk" else ""
 	if _deed != "":
 		return ""
-	return "rod" if role == "fisher" else Folk.arm(village, {"farmer": "hoe", "builder": "hammer", "smith": "hammer", "hunter": "axe"}.get(role, ""))
+	return "rod" if role == "fisher" else Folk.arm(village, TRADE.get(role, ""))
 
 
 var hover := 0.0  # сколько ещё ждать, пока под ногами появится мостовая
@@ -768,7 +772,7 @@ func _physics_process(dt: float) -> void:
 				global_position = Vector3(p2.x, maxf(G.world.surface(p2.x, p2.z, p2.y + 1.0), Dockside.pave(p2) if p2.y > Dockside.pave(p2) - 2.0 else -INF) if _gate.is_empty() or not Doorway.inside(_gate, p2) else p2.y, p2.z)
 		var y := global_position.y
 		var up := not _gate.is_empty() and _gate_home == home and Doorway.inside(_gate, global_position)
-		if sp > 0.0 and not up and d < 70.0 and G.water.level(global_position) < -900.0:
+		if sp > 0.0 and not up and d < 70.0 and _level < -900.0:
 			# И двое на ходу не идут друг в друге: издали это тоже видно. На пирсе и в воде вбок не берут.
 			var e := _elbow(dt, 0.4, true)
 			if e != Vector3.ZERO:
@@ -911,6 +915,7 @@ const DRAFT := 1.10  # насколько погружён пловец, счи�
 const HIPS := 0.68  # высота таза над подошвами в мерках тела
 
 var _wet := 0.0  # сколько воды над подошвами
+var _level := -999.0  # где здесь вода, как спрашивал последний раз
 var _afloat := false
 var _swim := 0.0  # 0 - на ногах, 1 - лёг на воду
 var _lean := 0.6
@@ -928,7 +933,7 @@ const LEDGE := 0.8  # с настила выше этого не шагают и
 ## Идёт по пирсу или мосткам, а впереди вода: берёт вдоль края. Прохода нет долго - пусть прыгает, иначе простоит до вечера.
 func _brink(dir: Vector3, dt: float) -> Vector3:
 	var p := global_position
-	var l := G.water.level(p)
+	var l := _level  # спросил только что, см. _wade
 	var bed := G.world.top(p.x, p.z)
 	if _afloat or l < -900.0 or p.y < l + 0.15 or bed > l - 0.7 and p.y - bed < LEDGE:
 		_edge_t = 0.0
@@ -977,6 +982,7 @@ func _pier_up(dt: float) -> bool:
 ## Вода по пояс замедляет, глубже - плывёт. Возвращает, как быстро идёт на самом деле.
 func _wade(sp: float, dt: float) -> float:
 	var l := G.water.level(global_position)
+	_level = l
 	_wet = l - global_position.y if l > -900.0 else 0.0
 	_dry_t -= dt
 	if _wet < 0.45:
@@ -1111,6 +1117,37 @@ func _jostle(dir: Vector3, sp: float, e: Vector3) -> Array:
 	return [to.normalized() * dir.length() if to.length() > 0.05 else dir, sp]
 
 
+const YARD := ROUND + 0.5  # клетка: за кадр никто не уйдёт дальше запаса
+
+static var _yards: Dictionary = {}  # клетка -> кто в ней и в соседних
+static var _yards_at := -1
+
+
+## Кто может оказаться ближе ROUND. Всех раскладывает по клеткам первый, кто спросил в этом кадре: раньше каждый перебирал каждого, и в
+## городке это тысячи проверок за секунду ради двух-трёх соседей.
+static func _beside(p: Vector3) -> Array:
+	if _yards_at != Engine.get_process_frames():
+		_yards_at = Engine.get_process_frames()
+		_yards.clear()
+		for q: Variant in G.folk.people:
+			if not is_instance_valid(q) or not (q as Person).is_inside_tree():
+				continue
+			var at := (q as Person).global_position
+			var c := Vector2i(floori(at.x / YARD), floori(at.z / YARD))
+			if _yards.has(c):
+				(_yards[c] as Array).append(q)
+			else:
+				_yards[c] = [q]
+	var me := Vector2i(floori(p.x / YARD), floori(p.z / YARD))
+	var out: Array = []
+	for x in range(-1, 2):
+		for z in range(-1, 2):
+			var l: Variant = _yards.get(me + Vector2i(x, z))
+			if l != null:
+				out.append_array(l)
+	return out
+
+
 ## Двое не занимают одно место: чуть расходятся, не поворачиваясь. Отдаёт, куда посторониться, 0..1.
 func _elbow(dt: float, every := 0.18, go := false) -> Vector3:
 	_crowd_t -= dt
@@ -1123,14 +1160,14 @@ func _elbow(dt: float, every := 0.18, go := false) -> Vector3:
 		return _crowd
 	var fwd := Vector3(-sin(_yaw), 0, -cos(_yaw))
 	var me := global_position
-	for q in G.folk.people:
-		if q == self or not is_instance_valid(q) or q._lying or q.collision_layer == 0 or not q.is_inside_tree():
+	for q: Variant in _beside(me):
+		if not is_instance_valid(q) or q == self or q._lying or q.collision_layer == 0 or not q.is_inside_tree():
 			continue
-		var d := me - q.global_position
+		var d: Vector3 = me - q.global_position
 		if absf(d.x) >= ROUND or absf(d.z) >= ROUND or absf(d.y) > 1.2:
 			continue  # почти все: каждого проверяет каждый, и расспрашивать дальних незачем
 		d.y = 0.0
-		var still := go and not q._goes()
+		var still: bool = go and not q._goes()
 		if still and G.flat(_path_to - q.global_position).length() > 0.9:
 			# Впереди стоят, сидят или работают: обходит заранее. Кто идёт к этому самому человеку, тот не сворачивает.
 			var far := -d.dot(fwd)
@@ -1916,14 +1953,29 @@ func _shut() -> void:
 	_ajar_t = 0.0
 
 
+static var _pens: Array[Vector3] = []  # загоны деревни, о которой спрашивали последней
+static var _pens_of: Dictionary = {}
+static var _pens_at := -1
+
+
+## Где в деревне загоны. Участки перебирает первый, кто спросил в этом кадре, остальным ответ готов.
+static func _pens_in(v: Dictionary) -> Array[Vector3]:
+	if _pens_at != Engine.get_process_frames() or not is_same(_pens_of, v):
+		_pens_at = Engine.get_process_frames()
+		_pens_of = v
+		_pens = []
+		var done_: Array = v.get("done", [])
+		for i in mini(done_.size(), (v.get("plots", []) as Array).size()):
+			if done_[i] == "pen":
+				_pens.append(G.vec(v.plots[i]))
+	return _pens
+
+
 ## Загон обходят стороной, а не тычутся в жерди. Кому надо внутрь или наружу, перелезает.
 func _past_pens(dir: Vector3) -> Vector3:
-	var done_: Array = village.get("done", [])
 	var climb := false
-	for i in mini(done_.size(), (village.get("plots", []) as Array).size()):
-		if done_[i] != "pen":
-			continue
-		var me := (global_position - G.vec(village.plots[i])) * Vector3(1, 0, 1)
+	for at: Vector3 in _pens_in(village):
+		var me := (global_position - at) * Vector3(1, 0, 1)
 		var go := me + dir * Vector3(1, 0, 1)
 		if me.length() > 30.0:
 			continue
@@ -2999,8 +3051,8 @@ func _bind(dist: float) -> void:
 		_sk.add_child(at)
 		at.bone_name = "chest"
 		_cord = Cords.node(Cords.theirs(_sk), at)
-	var r := _sk.get_bone_pose_rotation(_sk.find_bone("armR")).get_euler()
-	var l := _sk.get_bone_pose_rotation(_sk.find_bone("armL")).get_euler()
+	var r := _sk.turned("armR").get_euler()
+	var l := _sk.turned("armL").get_euler()
 	_cord.visible = dist < 30.0 and absf(r.z + Cords.FOLD) < 0.05 and absf(l.z - Cords.FOLD) < 0.05 and absf(r.x - l.x) < 0.05 and absf(r.y) + absf(l.y) < 0.05
 	_cord.transform = Transform3D(Basis(Vector3.RIGHT, r.x), Vector3(0, Cords.SHOULDER.y * Cords.BIG, 0) - _sk.joint("chest"))
 
@@ -3063,10 +3115,9 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 		return
 	var hews := _afloat and brain != null and brain.task == "hew" and sp < 0.2  # рубит борт, держась на воде
 	var w := _want_tool() if _swim < 0.3 or hews else ""
-	if w == "":
-		_tool.mesh = null
-	elif G.mesh(Items.get_def(w).get("m", w)) != _tool.mesh:
-		_tool.mesh = G.mesh(Items.get_def(w).get("m", w))
+	var held: Mesh = null if w == "" else G.mesh(Items.get_def(w).get("m", w))
+	if held != _tool.mesh:
+		_tool.mesh = held
 	_pail(w.begins_with("bucket"))
 	_blaze(w == "torch")
 	_work += dt

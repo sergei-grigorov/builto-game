@@ -1,6 +1,7 @@
 extends RefCounted
 ## Куда уходит кадр в маленьком городке и в лесу. Буквы: p - процессор по функциям, без экрана, движку нужен ключ -d (к вводу подать «yes c»);
 ## c - сколько всего считает главный поток, стоя и на бегу; e - сколько из этого уходит без каждой части игры и сколько чего движок ведёт;
+## n - кто держит множественные сетки и во что обошлось бы слить их по участкам; f - соседи по клеткам те же, что перебором, и сколько скелетов тронуто;
 ## d - вызовы и треугольники по видам и подготовка кадра, в окне; s - один застывший кадр краской clean и прежней built, в окне. Разбирает tests/towncost.py.
 
 var T: Node
@@ -171,6 +172,83 @@ func _e(where: String) -> void:
 		var d := (was + now) * 0.5 - q
 		print("БЕЗ %s, %s: работа легче на %.2f, шаг на %.2f; сам кадр гулял на %.2f" % [where, k, d.x, d.y, absf(was.x + was.y - now.x - now.y)])
 		was = now
+
+
+## Кто держит множественные сетки, сколько из них в кадре и сколько в каждой вещей. У построек - сколько вызовов и памяти вышло бы, слей все
+## сетки одной краски на участке в одну.
+func _n(where: String) -> void:
+	var own := {}
+	var fused := {}
+	for n: MultiMeshInstance3D in T.get_tree().root.find_children("*", "MultiMeshInstance3D", true, false):
+		var mm := n.multimesh
+		if mm == null or mm.mesh == null:
+			continue
+		var up: Node = n.get_parent()
+		while up and up.get_script() == null:
+			up = up.get_parent()
+		var k: String = (up.get_script() as Script).resource_path.get_file() if up else "?"
+		if not own.has(k):
+			own[k] = [0, 0, 0, 0, 0]
+		var count := mm.instance_count if mm.visible_instance_count < 0 else mm.visible_instance_count
+		own[k][0] += 1
+		own[k][1] += int(n.is_visible_in_tree())
+		own[k][2] += int(count == 1)
+		own[k][3] += count
+	for k: Vector3i in G.build._regions:
+		var r: Dictionary = G.build._regions[k]
+		for m: String in r.mm:
+			var n: MultiMeshInstance3D = r.mm[m]
+			if not n.is_visible_in_tree() or n.multimesh.mesh == null:
+				continue
+			var mat := n.material_override as ShaderMaterial
+			var paint := mat.shader.resource_path.get_file() if mat and mat.shader else "?"
+			var verts := 0
+			for s in n.multimesh.mesh.get_surface_count():
+				verts += (n.multimesh.mesh as ArrayMesh).surface_get_array_len(s) if n.multimesh.mesh is ArrayMesh else 0
+			var at := "%s, подробность %d" % [paint, int(r.get("lod", 0))]
+			if not fused.has(at):
+				fused[at] = [0, {}, 0]
+			fused[at][0] += 1
+			fused[at][1][k] = true
+			fused[at][2] += verts * n.multimesh.instance_count
+	var top := own.keys()
+	top.sort_custom(func(a: String, b: String) -> bool: return own[a][0] > own[b][0])
+	for k: String in top:
+		print("СЕТКИ %s, %s: %d, видно %d, с одной вещью %d, вещей %d" % [where, k, own[k][0], own[k][1], own[k][2], own[k][3]])
+	for at: String in fused:
+		print("СЛИТЬ %s, %s: сеток %d -> %d, вершин %d тыс., это %.1f МБ" % [where, at, fused[at][0], (fused[at][1] as Dictionary).size(), int(fused[at][2]) / 1000, int(fused[at][2]) * 32.0 / 1048576.0])
+
+
+## Соседи по клеткам обязаны быть те же, что перебором всех, а придержанная поза - не дальше четверти точки от настоящей.
+func _f(where: String) -> void:
+	var lost := 0
+	var pairs := 0
+	var off := 0.0
+	var touched := 0
+	var seen := 0
+	var was := {}
+	for i in 240:
+		await T.get_tree().physics_frame
+		for p: Person in G.folk.people:
+			if not is_instance_valid(p) or not p.is_inside_tree():
+				continue
+			var near := Person._beside(p.global_position)
+			for q: Person in G.folk.people:
+				if is_instance_valid(q) and q.is_inside_tree() and absf(p.global_position.x - q.global_position.x) < Person.ROUND and absf(p.global_position.z - q.global_position.z) < Person.ROUND:
+					pairs += 1
+					lost += int(not q in near)
+			var sk := p._sk
+			var now := sk._put.duplicate()
+			if p._posed == Engine.get_process_frames():
+				seen += 1
+				touched += int(was.get(p.get_instance_id(), []) != now)
+			was[p.get_instance_id()] = now
+			for b in sk._now.size():
+				if sk._fine > 0.0:
+					off = maxf(off, (sk._now[b] - sk._put[b]).length() * 2.0 / maxf(sk._fine, sk._late_fine))
+	T.ok(lost == 0, "%s: соседей по клеткам столько же, сколько перебором: пар %d, потеряно %d" % [where, pairs, lost])
+	T.ok(off < 1.1, "%s: придержанная поза отстаёт не больше чем на четверть точки: %.2f от неё" % [where, off])
+	print("СКЕЛЕТЫ %s: поз посчитано %d, скелетов тронуто %d" % [where, seen, touched])
 
 
 func _pace() -> Vector2:

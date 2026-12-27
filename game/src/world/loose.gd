@@ -36,10 +36,18 @@ func real(st: Dictionary, p: Vector3, vel: Vector3, own: bool) -> void:
 	_soon.append([st, p, vel, own])
 
 
+## Родить тело не раньше, чем подойдёт очередь: сколько бы их ни просили разом, за кадр - одно на всех.
+func next(fn: Callable) -> void:
+	_soon.append([fn])
+
+
 func _shed() -> void:
 	if _soon.is_empty():
 		return
 	var q: Array = _soon.pop_front()
+	if q[0] is Callable:
+		(q[0] as Callable).call()
+		return
 	var b := drop(q[0], q[1], q[2])
 	if q[3]:
 		b.set_meta("own", true)
@@ -268,6 +276,8 @@ func save() -> Array:
 			out.append([b.st, G.xf_arr(b.global_transform), b.freeze, b.has_meta("own")])
 	out.append_array(spill.save())
 	for q in _soon:
+		if q[0] is Callable:
+			continue  # глыба обвала ещё держится в своде
 		out.append([q[0], G.xf_arr(Transform3D(Basis.IDENTITY, q[1])), false, q[3]])
 	for q in _far:
 		out.append([q.st, G.xf_arr(q.xf), q.get("still", false), q.get("own", false)])

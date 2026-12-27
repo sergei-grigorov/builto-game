@@ -30,6 +30,8 @@ func run(t: Node, seed_v: int) -> void:
 class Beat:
 	extends Node
 	var ms: Array[float] = []
+	var did: Array[String] = []  # что случилось за этот кадр
+	var _had := {}
 	var _was := 0
 	var _lone := 0
 
@@ -43,6 +45,21 @@ class Beat:
 		ms.append((now - _was - (Mill.lone - _lone)) / 1000.0)
 		_was = now
 		_lone = Mill.lone
+		did.append(_news())
+		_was = BuiltoStructure.cpu_time()  # сам осмотр в счёт не идёт
+
+	## Чем этот кадр отличается от прошлого.
+	func _news() -> String:
+		var now := {"вещей": G.loose.get_child_count(), "очередь вещей": G.loose._soon.size(), "россыпь": G.loose.spill._bits.size(), "дел после обвала": G.terrain._after.size(), "земля в работе": G.terrain._running, "частиц": G.game.get_child_count(), "шагов": Engine.get_physics_frames() - int(_had.get("шаг", 0))}
+		var out: Array[String] = []
+		for k: String in now:
+			if k == "шагов":
+				out.append("шагов %d" % now[k])
+			elif now[k] != _had.get(k, now[k]):
+				out.append("%s %d -> %d" % [k, _had[k], now[k]])
+		_had = now
+		_had["шаг"] = Engine.get_physics_frames()
+		return ", ".join(out)
 
 
 ## Снять кадры, пока идёт what. Отдаёт [средний, девять из десяти, худшие три].
@@ -55,6 +72,11 @@ func _watch(name: String, what: Callable) -> Array:
 	T.add_child(b)
 	await what.call()
 	var ms := b.ms.slice(1)
+	var did := b.did.slice(1)
+	var order := range(ms.size())
+	order.sort_custom(func(x: int, y: int) -> bool: return ms[x] > ms[y])
+	for i: int in order.slice(0, 4):
+		print("    долгий кадр %s: %d-й, %.1f мс; %s" % [name, i, ms[i], did[i]])
 	b.queue_free()
 	if dbg:
 		print("ПРОФИЛЬ %s: кадров %d, шагов %d, главный поток %.0f мс, из них за рабочих %.0f мс" % [name, Engine.get_process_frames() - int(from[0]), Engine.get_physics_frames() - int(from[1]), (BuiltoStructure.cpu_time() - int(from[2])) / 1000.0, (Mill.lone - int(from[3])) / 1000.0])
@@ -159,16 +181,19 @@ func _h() -> void:
 	T.ok(taken.x + taken.y >= 45, "мелочь поодаль летит россыпью: %d" % (taken.x + taken.y))
 	var most := 0.0
 	var was := {}
-	for i in 240:
+	for i in 600:
 		await T.get_tree().process_frame
 		for b: Spill.Bit in S._bits:
 			var at := S._pose(b).origin
 			if was.has(b):
-				most = maxf(most, at.distance_to(was[b]))
-			was[b] = at
+				# Под съёмкой кадр длится десятую долю секунды, и пролетает она за него честный метр: скачок - то, что быстрее падения.
+				most = maxf(most, at.distance_to(was[b][0]) - 9.0 * (b.gone - float(was[b][1])))
+			was[b] = [at, b.gone]
+		if S.count().x == 0:
+			break  # легли: дальше они по одной становятся вещами, и считать станет нечего
 	was.clear()
 	T.ok(S.count().x == 0, "все легли: летит ещё %d" % S.count().x)
-	T.ok(most < 0.6, "без скачков: за кадр не дальше %.2f м" % most)
+	T.ok(most < 0.25, "без скачков: быстрее падения за кадр не дальше чем на %.2f м" % most)
 	var sunk := 0
 	var hung := 0
 	var spots := []
