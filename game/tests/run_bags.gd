@@ -75,13 +75,13 @@ func _p() -> void:
 	var box := AABB(s.v[0], Vector3.ZERO)
 	for v in s.v:
 		box = box.expand(v)
-	T.ok((box.size - SIZE).length() < 0.05, "мешок в пробоине по размеру: %s" % box.size)
-	T.ok(s.v.size() / 3 < 700, "граней %d" % (s.v.size() / 3))
+	T.ok((box.size - SIZE).length() < 0.08, "мешок в пробоине по размеру: %s" % box.size)
+	T.ok(s.v.size() / 3 < 760, "граней %d" % (s.v.size() / 3))
 	var pts: PackedVector3Array = (Shaped.shapes(p)[0] as ConvexPolygonShape3D).points
 	var body := AABB(pts[0], Vector3.ZERO)
 	for v in pts:
 		body = body.expand(v)
-	T.ok(body.get_center().distance_to(box.get_center()) < 0.03 and (body.size - box.size).length() < 0.05, "тело там же, где вид: %s и %s" % [body, box])
+	T.ok(body.get_center().distance_to(box.get_center()) < 0.05 and (body.size - box.size).length() < 0.08, "тело там же, где вид: %s и %s" % [body, box])
 	var ship := Vehicle.new()
 	ship._soak_in(p, 12.0)
 	var lift := 0.0

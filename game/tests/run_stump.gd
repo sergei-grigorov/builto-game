@@ -165,25 +165,39 @@ func _p() -> void:
 	T.ok(stale == 0, "у ног нет клеток, слепленных вокруг прежнего пня: %d" % stale)
 	var deep := was - G.world.top(at.x, at.z)
 	T.ok(deep > 0.15 and G.world.material(Vector3(at.x, G.world.top(at.x, at.z) - 0.1, at.z)) == 2, "яма глубиной %.2f, дно земляное" % deep)
+	# Столбцы земли стоят через полметра, и ядро отдаёт высоту ближайшего: крутизна - между соседними, а не на стыке двух.
 	var steep := 0.0
-	for i in 16:
-		var d := Vector3(cos(i * TAU / 16.0), 0, sin(i * TAU / 16.0))
-		for k in 12:
-			var p := at + d * k * 0.12
-			var q := at + d * (k + 1) * 0.12
-			steep = maxf(steep, (G.world.top(q.x, q.z) - G.world.top(p.x, p.z)) / 0.12)
-	T.ok(steep < 1.1, "края покатые: круче всего %.2f" % steep)
+	var c0 := Vector2(roundf(at.x * 2.0), roundf(at.z * 2.0)) * 0.5
+	for i in range(-4, 5):
+		for j in range(-4, 5):
+			var h := G.world.top(c0.x + i * 0.5, c0.y + j * 0.5)
+			steep = maxf(steep, maxf(absf(G.world.top(c0.x + i * 0.5 + 0.5, c0.y + j * 0.5) - h), absf(G.world.top(c0.x + i * 0.5, c0.y + j * 0.5 + 0.5) - h)) * 2.0)
+	var lip := 0
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			var a: Array = G.world.rims(Flora.cell(at).x + dx, Flora.cell(at).y + dz)
+			for v: Vector3 in (a[Mesh.ARRAY_VERTEX] if a.size() > Mesh.ARRAY_VERTEX and a[Mesh.ARRAY_VERTEX] != null else PackedVector3Array()):
+				lip += int(Vector2(v.x + (Flora.cell(at).x + dx) * Terrain.CHUNK - at.x, v.z + (Flora.cell(at).y + dz) * Terrain.CHUNK - at.z).length() < 3.0)
+	T.ok(lip == 0, "дёрн не свисает над ямкой козырьком: вершин %d" % lip)
+	T.ok(steep < 0.9, "края покатые: круче всего %.2f" % steep)
 	_wipe()
 
 
-## Насколько концы и середина бревна выше земли или настила под ними.
+## Насколько бревно не достаёт до опоры: меряем низ каждой половины до земли, постройки или вещи под ним. Лежачее касается обеими.
 func _gap(b: LooseItem) -> float:
-	var out := INF
-	for x: float in [-0.45, -0.25, 0.0, 0.25, 0.45]:
-		var p := b.global_transform * Vector3(b.size().x * x, 0, 0)
-		var h := G.ray(p, p - Vector3(0, 4, 0), G.SOLID | G.LAYER_LOOSE, [b.get_rid()])
-		out = minf(out, p.y - (h.position as Vector3).y - b.size().y * 0.5 if not h.is_empty() else 4.0)
-	return out
+	var r := b.size().y * 0.47
+	var side := b.global_basis.x.cross(Vector3.UP).normalized()
+	var best := [INF, INF]
+	for i in range(-25, 26):
+		var x := i / 50.0 * 0.98
+		for z: float in [-0.6, -0.3, 0.0, 0.3, 0.6]:
+			var p := b.global_transform * Vector3(b.size().x * x, 0, 0) + side * r * z
+			var h := G.ray(p, p - Vector3(0, 4, 0), G.SOLID | G.LAYER_LOOSE, [b.get_rid()])
+			var g: float = p.y - (h.position as Vector3).y - r * sqrt(1.0 - z * z) if not h.is_empty() else 4.0
+			for k in 2:
+				if x * (k * 2 - 1) > -0.08:
+					best[k] = minf(best[k], g)
+	return maxf(best[0], best[1])
 
 
 ## Насколько глубоко бревно вошло в постройку, м. Меряем сами, а не спрашиваем у игры.
@@ -230,7 +244,7 @@ func _l() -> void:
 	G.flora.grub(it.id)
 	await T.sec(1.0)
 	await T.till(func() -> bool: return b.freeze, 20.0)
-	T.ok(maxf(_ends(b)[0], _ends(b)[1]) < 0.25, "пень выкорчевали - бревно легло: концы над землёй %s" % [_ends(b)])
+	T.ok(_gap(b) < 0.05, "пень выкорчевали - бревно легло на край ямы: до опоры %.3f, концы над землёй %s" % [_gap(b), _ends(b)])
 	b.queue_free()
 	# Лежало на земле, а землю выкопали.
 	var g := o + Vector3(4, 0, 0)
@@ -241,7 +255,7 @@ func _l() -> void:
 		G.terrain.dig(Vector3(g.x + x, y - 0.4, g.z), 0.75, 0.9)
 	await T.sec(1.5)
 	await T.till(func() -> bool: return b.freeze, 20.0)
-	T.ok(b.global_position.y < y - 0.2, "землю выкопали - бревно опустилось на %.2f" % (y - b.global_position.y))
+	T.ok(b.global_position.y < y - 0.2 and _gap(b) < 0.05, "землю выкопали - бревно опустилось на %.2f" % (y - b.global_position.y))
 	b.queue_free()
 	# В записи: лежало на том, чего больше нет.
 	var s := o + Vector3(-5, 0, 0)
@@ -254,8 +268,8 @@ func _l() -> void:
 			got = c
 	T.ok(got != null, "бревно из записи вернулось")
 	if got:
-		await T.till(func() -> bool: return got.freeze and _gap(got) < 0.1, 25.0)
-		T.ok(_gap(got) < 0.1, "из записи не висит: %.2f над опорой" % _gap(got))
+		await T.till(func() -> bool: return got.freeze and _gap(got) < 0.05, 25.0)
+		T.ok(_gap(got) < 0.05, "из записи не висит: %.2f над опорой" % _gap(got))
 		# Лежит надёжно - обход его больше не трогает.
 		var at := got.global_position
 		var woke := 0
@@ -271,19 +285,22 @@ func _l() -> void:
 	for turn: float in [0.0, 0.5, -0.7]:
 		var from := f + Vector3(sin(turn), 0, cos(turn)) * 4.4
 		var tree := {"k": FloraDefs.TREE_KIND["oak"], "id": "f%d" % (Time.get_ticks_usec() % 100000000), "p": Vector3(from.x, G.world.top(from.x, from.z), from.z), "s": 1.0, "a": 0.0, "t": 0.3}
-		var n0 := G.loose.get_child_count()
+		var had := {}  # не по счёту детей: прежнее бревно уходит в конце кадра, и новое встаёт на его место в списке
+		for c: Node in G.loose.get_children():
+			had[c.get_instance_id()] = true
 		G.flora.fell(tree, f - from, false)
 		await T.till(func() -> bool: return not G.flora.falling(), 14.0)
 		var last: LooseItem = null
-		for i in range(n0, G.loose.get_child_count()):
-			var c := G.loose.get_child(i) as LooseItem
-			if c and c.st.has("l"):
+		for q: Node in G.loose.get_children():
+			var c := q as LooseItem
+			if c and not had.has(c.get_instance_id()) and c.st.has("l"):
 				last = c
-		T.ok(last != null, "дерево дало бревно")
+		T.ok(last != null, "дерево дало бревно: поворот %.1f, ещё падает %s, вещей %d, убрано вдаль %d" % [turn, G.flora.falling(), G.loose.get_child_count(), G.loose._far.size()])
 		if last:
 			await T.till(func() -> bool: return last.freeze, 20.0)
 			T.ok(_in(last) < 0.12, "сквозь фундамент не лежит: вошло на %.2f" % _in(last))
-			T.ok(_gap(last) < 0.12, "и не висит: %.2f" % _gap(last))
+			await T.till(func() -> bool: return last.freeze and _gap(last) < 0.05, 15.0)
+			T.ok(_gap(last) < 0.05, "и не висит: до опоры %.3f, концы %s" % [_gap(last), _ends(last)])
 			last.queue_free()
 	# Старое, застрявшее в фундаменте, выкладывается наружу.
 	b = _log(f + Vector3(2.0, 0.3, 0), 3.0)
@@ -370,5 +387,8 @@ func _s() -> void:
 		await Y._look(T, o + Vector3(0.6, 0.2, 0), Vector3(0.4, 1.9, 2.6), "st_grub%d" % k)
 	await T.sec(4.0)
 	await Y._look(T, o + Vector3(0.6, 0.2, 0), Vector3(0.4, 1.9, 2.6), "st_log1")
+	print("    бревно у ямы: до опоры %.3f, концы над землёй %s" % [_gap(b), _ends(b)])
+	b.queue_free()
 	await Y._look(T, o, Vector3(0.9, 1.3, 1.2), "st_pit")
+	await Y._look(T, o, Vector3(-1.6, 1.0, 1.4), "st_pit1")
 	_wipe()

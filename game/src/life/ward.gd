@@ -76,6 +76,12 @@ func inner() -> bool:
 	return _in
 
 
+## Вскрыты ли стена или пол: есть ли узнику дорога наружу мимо двери.
+func breach() -> bool:
+	var v := village()
+	return survey(v, false) > 0.0 or v.has("dug") or j.hole() > 0.4
+
+
 ## Сверить сруб с тем, каким его ставили. Чего нет - в список на починку, а note = false - только посчитать. Возвращает долю недостающего.
 func survey(v: Dictionary, note := true) -> float:
 	if not v.has("prison"):
@@ -225,8 +231,8 @@ func _next(q: Person) -> bool:
 		return false  # в огонь за хламом не лезут
 	if _shaken():
 		return true
-	if j.gate.is_empty() and not j.on.get("open", false):
-		return false  # заперто: внутрь ради уборки не лезут
+	if not j.on.get("open", false):
+		return false  # заперто или запирают: внутрь ради уборки не лезут
 	var me := j.inside(G.player.global_position)
 	var list := junk()
 	if not list.is_empty() and not me:

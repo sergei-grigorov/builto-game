@@ -340,6 +340,7 @@ func _physics_process(dt: float) -> void:
 				_calm = 0.0
 				return
 			freeze = true
+			physics_material_override = null
 			_lain = global_position if _tended else Vector3.INF
 			_settle()
 	else:
@@ -373,7 +374,13 @@ func settled_ground() -> bool:
 	return true
 
 
-## Держат ли его с обеих сторон от середины. Щупаем самой его формой на ладонь ниже.
+const FEEL := 0.04  # на столько ниже щупаем опору
+
+var _aside := Vector3.ZERO  # куда его отпирает стена, к которой оно прижалось
+
+
+## Держат ли его с обеих сторон от середины. Щупаем самой его формой чуть ниже. Стена сбоку - не опора: бревно, заклиненное концом о
+## фундамент, висит.
 func held() -> bool:
 	var cs: CollisionShape3D = null
 	for c: Node in get_children():
@@ -384,10 +391,19 @@ func held() -> bool:
 		return true
 	var u := PhysicsShapeQueryParameters3D.new()
 	u.shape = cs.shape
-	u.transform = cs.global_transform.orthonormalized().translated(Vector3(0, -0.07, 0))
+	u.transform = cs.global_transform.orthonormalized().translated(Vector3(0, -FEEL, 0))
 	u.collision_mask = collision_mask & ~G.LAYER_BODY
 	u.exclude = [get_rid()]
-	var pts := get_world_3d().direct_space_state.collide_shape(u, 32)
+	var all := get_world_3d().direct_space_state.collide_shape(u, 32)
+	var pts := PackedVector3Array()
+	_aside = Vector3.ZERO
+	for i in range(0, all.size() - 1, 2):
+		var push := all[i + 1] - all[i]
+		if push.length() < 0.001 or absf(push.y) > push.length() * 0.5:
+			pts.append(all[i])
+		else:
+			push.y = 0.0
+			_aside += push * signf(push.dot(global_position - all[i]))
 	if pts.is_empty():
 		return G.water.level(global_position) > global_position.y - _size.y
 	var a := along()
@@ -413,7 +429,15 @@ func _uneasy() -> bool:
 		way = way.normalized() if way.length() > 0.02 else Vector3(cos(mass * 7.0 + _fidgets), 0, sin(mass * 7.0 + _fidgets))
 		angular_velocity += Vector3.UP.cross(way) * signf(a.y) * 2.2
 		return true
-	return settled_ground() and not held()
+	if not settled_ground() or held():
+		return false
+	# Заклинило: трение о стену пропадает, и бревно сползает на землю.
+	if physics_material_override == null:
+		physics_material_override = PhysicsMaterial.new()
+		physics_material_override.friction = 0.05
+	if _aside.length() > 0.001:
+		linear_velocity += _aside.normalized() * 0.4
+	return true
 
 
 var _way: Array = []  # [откуда, куда, доля пути]: застрявшее в стене выходит из неё на глазах, а не перескакивает
@@ -640,6 +664,7 @@ func wake() -> void:
 	_calm = 0.0
 	_lay_t = 0.0
 	_fidgets = 0
+	physics_material_override = null
 	_way = []
 	_tended = false
 	_lain = Vector3.INF

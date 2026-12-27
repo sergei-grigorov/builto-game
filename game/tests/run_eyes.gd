@@ -49,12 +49,14 @@ func _publics(half: int) -> void:
 		if half >= 0 and no % 2 != half:
 			continue
 		var f := Transform3D(Basis.IDENTITY, at)
-		var made := Publics.stand(k, f, "wood" if no % 4 < 2 else "stone")
+		var style := "wood" if no % 4 < 2 else "stone"
+		var made := Publics.stand(k, f, style)
 		await T.sec(1.0)
-		var size: Vector2 = Publics.size_of(k)
+		var key := Publics.key_of(k, style)
+		var size: Vector2 = Publics.size_of(key)
 		var r := maxf(size.x, size.y)
 		await _eye(at + Vector3(r * 0.55 + 2.5, 2.4, -r * 0.6 - 3.5), at + Vector3(0, float(Publics.T[k].get("tall", 5.0)) * 0.38, 0), k + "_out", 1.2)
-		var way: Array = pub._enter(k, f)
+		var way: Array = pub._enter(key, f)
 		if way.size() == 2:
 			var o: Vector3 = way[1] + Vector3(0, 1.65, 0)
 			await _eye(o, at + Vector3(size.x * 0.3, 1.1, size.y * 0.35), k + "_in1")

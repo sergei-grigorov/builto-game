@@ -493,7 +493,8 @@ bool World::hollow(float x, float z, float deep) const {
     const std::shared_lock lock(mutex_);
     const std::int32_t ix = near_point(x), iz = near_point(z);
     const float px = fl(ix) * VOX, pz = fl(iz) * VOX;
-    // Своды подходят к траве только там, где открыты ворота: остальное место отсекаем одной пробой шума.
+    // Своды подходят к траве только там, где открыты ворота: остальное место отсекаем одной пробой
+    // шума.
     const bool cave = gen_.shallow(px, pz, deep);
     if (!cave && edits_.empty())
         return false;
@@ -1224,7 +1225,8 @@ EditResult World::dent(Vec3 p, float r, float deep) {
     EditResult out;
     const std::unique_lock lock(mutex_);
     r = std::max(r, 0.45F); // столбцы стоят через полметра: в круг поменьше не попал бы ни один
-    const float reach = r + 0.45F; // края покатые: до дна земля сходит плавно, а не ступенькой в один столбик
+    const float reach =
+        r + 0.45F; // края покатые: до дна земля сходит плавно, а не ступенькой в один столбик
     for (std::int32_t z = cell((p.z - reach) / VOX); z <= cell((p.z + reach) / VOX) + 1; ++z)
         for (std::int32_t x = cell((p.x - reach) / VOX); x <= cell((p.x + reach) / VOX) + 1; ++x) {
             const float dx = fl(x) * VOX - p.x, dz = fl(z) * VOX - p.z;
@@ -1602,8 +1604,8 @@ void blur(std::vector<float>& g) {
 /// Где копали и насыпали: kept - сколько дёрна осталось (край на половине), drop - на сколько земля
 /// ушла вниз. grit - песок ли сверху там, где земля не прежняя, fresh - насколько она не прежняя.
 bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
-                 std::vector<float>& drop, std::vector<float>* grit,
-                 std::vector<float>* fresh) const {
+                 std::vector<float>& drop, std::vector<float>* grit, std::vector<float>* fresh,
+                 std::vector<float>* mold) const {
     const std::shared_lock lock(mutex_);
     bool touched = false;
     for (const auto& [k, e] : edits_)
@@ -1615,7 +1617,7 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
     constexpr int V = CN + 7; // столбики породы с запасом
     const std::int32_t bx = near_point(x0) - 2, bz = near_point(z0) - 2;
     std::vector<Column> cols(V * V);
-    std::vector<float> live(V * V, 1.0F), sunk(V * V), sand(V * V);
+    std::vector<float> live(V * V, 1.0F), sunk(V * V), sand(V * V), soil(V * V);
     std::vector<bool> hit(V * V);
     const auto vid = [](int i, int j) { return static_cast<std::size_t>(j * V + i); };
     bool any = false;
@@ -1633,6 +1635,7 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
                 continue;
             hit[vid(i, j)] = any = true;
             sand[vid(i, j)] = top == M_SAND ? 1.0F : 0.0F;
+            soil[vid(i, j)] = top == M_LOOSE && y < h + 0.05F ? 1.0F : 0.0F;
             sunk[vid(i, j)] = h - y;
             if (top != M_TURF || h - y > 0.25F)
                 live[vid(i, j)] = 0;
@@ -1649,7 +1652,7 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
                         v = (z0 + fl(j) * LSTEP) / VOX - fl(bz);
             const int iu = std::clamp(static_cast<int>(std::lround(u)), 1, V - 2),
                       iv = std::clamp(static_cast<int>(std::lround(v)), 1, V - 2);
-            float w = 0, most = 0, dug = 0, gold = 0;
+            float w = 0, most = 0, dug = 0, gold = 0, crumbs = 0;
             bool near = false;
             for (int q = iv - 1; q <= iv + 1; ++q)
                 for (int r = iu - 1; r <= iu + 1; ++r) {
@@ -1658,6 +1661,7 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
                     if (hit[vid(r, q)]) {
                         dug += one;
                         gold += one * sand[vid(r, q)];
+                        crumbs += one * soil[vid(r, q)];
                     }
                     near = near || hit[vid(r, q)];
                     // Чуть осевший дёрн рядом с ямой цел: режем его только там, где земля и правда
@@ -1671,6 +1675,8 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
                 (*grit)[lid(i, j)] = gold / dug;
                 (*fresh)[lid(i, j)] = clamp01(dug);
             }
+            if (mold != nullptr)
+                (*mold)[lid(i, j)] = clamp01(crumbs);
             // Насколько поверхность здесь ниже прежней: край ямы там, где земля пошла вниз.
             const int a = std::clamp(static_cast<int>(u), 0, V - 2),
                       c = std::clamp(static_cast<int>(v), 0, V - 2);
@@ -1699,6 +1705,13 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
             kept[lid(i, j)] =
                 most > 0.05F ? clamp01(0.5F + (edge - down) / std::clamp(most * 1.2F, 0.12F, 0.5F))
                              : w;
+            // Вырванный дёрн рваный: край у рыхлой ямки гуляет, а не идёт ровным кругом.
+            if (crumbs > 0)
+                kept[lid(i, j)] =
+                    clamp01(kept[lid(i, j)] +
+                            0.34F * smooth(0, 0.25F, crumbs) * smooth(0.02F, 0.10F, down) *
+                                noise2((x0 + fl(i) * LSTEP) / 0.60F, (z0 + fl(j) * LSTEP) / 0.60F,
+                                       gen_.seed() + 139));
             // А где у ямы лежит насыпь, дёрна не видно: земля там выше прежней.
             if (down < -0.05F)
                 kept[lid(i, j)] = std::min(kept[lid(i, j)], clamp01(0.5F + (0.13F + down) / 0.16F));
@@ -1777,8 +1790,8 @@ std::vector<std::uint8_t> World::lawn(std::int32_t cx, std::int32_t cz) const {
 
 MeshData World::rims(std::int32_t cx, std::int32_t cz) const {
     MeshData m;
-    std::vector<float> kept(LN * LN, 1.0F), drop(LN * LN);
-    if (!pits(cx, cz, kept, drop))
+    std::vector<float> kept(LN * LN, 1.0F), drop(LN * LN), mold(LN * LN);
+    if (!pits(cx, cz, kept, drop, nullptr, nullptr, &mold))
         return m;
     blur(kept);
     const float x0 = fl(cx) * CHUNK, z0 = fl(cz) * CHUNK;
@@ -1810,6 +1823,10 @@ MeshData World::rims(std::int32_t cx, std::int32_t cz) const {
         const float deep = std::max(at(drop, u + ox * 1.6F, v + oz * 1.6F),
                                     at(drop, u + ox * 2.6F, v + oz * 2.6F));
         float fat = smooth(0.05F, 0.36F, deep);
+        // Козырёк бывает у подрезанного дёрна. Из рыхлой ямки его вырвали с корнем: край сходит
+        // полого.
+        fat *= 1 - smooth(0.08F, 0.30F,
+                          std::max(at(mold, u, v), at(mold, u + ox * 1.6F, v + oz * 1.6F)));
         const float x = x0 + (u - fl(LM) + 0.5F) * LSTEP, z = z0 + (v - fl(LM) + 0.5F) * LSTEP;
         const Column c = gen_.column(x, z);
         if (fat < 0.02F || c.height < 0.3F)
@@ -1976,14 +1993,24 @@ void World::clods(std::int32_t cx, std::int32_t cz, std::vector<float>& out) con
                     z = fl(cz) * CHUNK + (fl(i / N) + b) * step;
         const float y = surface_nl(x, z, gen_.height(x, z) + 5.0F);
         const Mat m = point_m(near_point(x), near_point(y - 0.12F), near_point(z));
-        const bool soil = m == M_LOOSE, scree = m == M_GRAVEL;
+        const float lot = hash01(cx, cz, i * 6 + 2, sd);
+        bool soil = m == M_LOOSE, crumb = false;
+        const bool scree = m == M_GRAVEL;
+        // Крошки земли раскиданы и по траве у самого края рыхлого.
+        for (int k = 0; k < 4 && !soil && m == M_TURF && lot < 0.40F; ++k)
+            soil = crumb =
+                point_m(near_point(x + (k < 2 ? 0.45F - 0.9F * fl(k) : 0.0F)),
+                        near_point(y - 0.25F),
+                        near_point(z + (k > 1 ? 0.45F - 0.9F * fl(k - 2) : 0.0F))) == M_LOOSE;
         if (!soil && !scree)
             continue;
-        if (hash01(cx, cz, i * 6 + 2, sd) > (soil ? 0.66F : 0.88F))
+        if (lot > (soil ? 0.66F : 0.88F))
             continue;
         const float r = hash01(cx, cz, i * 6 + 3, sd), t = hash01(cx, cz, i * 6 + 4, sd),
                     turn = 6.2831853F * hash01(cx, cz, i * 6 + 5, sd);
-        const float half = soil ? 0.055F + 0.11F * r * r : 0.05F + 0.10F * r * r;
+        const float half = crumb  ? 0.022F + 0.035F * r
+                           : soil ? 0.055F + 0.11F * r * r
+                                  : 0.05F + 0.10F * r * r;
         // Высота между столбиками породы - плавная, как у самой сетки.
         const float u = x / VOX, v = z / VOX, u0 = std::floor(u), v0 = std::floor(v);
         float h4 = 0;

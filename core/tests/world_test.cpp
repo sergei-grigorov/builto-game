@@ -1,9 +1,9 @@
-#include <atomic>
-#include <chrono>
-#include <thread>
 #include "builto/relief.hpp"
 #include "builto/thin.hpp"
 #include "builto/world.hpp"
+#include <atomic>
+#include <chrono>
+#include <thread>
 
 #include <algorithm>
 #include <array>
@@ -588,6 +588,27 @@ TEST_CASE("Валун выворотили: ямка с голым дном по
     }
 }
 
+TEST_CASE("Рыхлая ямка от пня: ни козырька, ни ровного круга, края пологие") {
+    World w(7);
+    w.set_soft(true);
+    const Vec3 p = meadow(w);
+    w.dent(p, 0.7F, 0.32F);
+    const auto cx = static_cast<std::int32_t>(std::floor(p.x / CHUNK)),
+               cz = static_cast<std::int32_t>(std::floor(p.z / CHUNK));
+    for (int k = 0; k < 9; ++k)
+        CHECK(w.rims(cx + k % 3 - 1, cz + k / 3 - 1).idx.empty());
+    // Столбцы земли стоят через полметра: крутизна - между соседними.
+    float steep = 0;
+    for (int j = -4; j <= 4; ++j)
+        for (int i = -4; i < 4; ++i) {
+            const float a = static_cast<float>(i) * VOX, b = static_cast<float>(j) * VOX;
+            steep = std::max(
+                {steep, std::fabs(w.top(p.x + a + VOX, p.z + b) - w.top(p.x + a, p.z + b)) / VOX,
+                 std::fabs(w.top(p.x + b, p.z + a + VOX) - w.top(p.x + b, p.z + a)) / VOX});
+        }
+    CHECK(steep < 0.85F);
+}
+
 TEST_CASE("Карта дёрна: на лугу трава, на дороге её нет, у ямы край и свисающий валик") {
     World w(7);
     w.set_soft(true);
@@ -861,7 +882,8 @@ TEST_CASE("Пустота у самой травы: вход в пещеру, т
         for (float z = -400; z < 400; z += 7) {
             const bool empty = w.hollow(x, z, 2.5F);
             natural += empty ? 1 : 0;
-            if (w.gen().height(x, z) > 4 && w.top(x, z) < w.gen().height(x, z) - 3 && w.gen().column(x, z).rock < 0.1F) {
+            if (w.gen().height(x, z) > 4 && w.top(x, z) < w.gen().height(x, z) - 3 &&
+                w.gen().column(x, z).rock < 0.1F) {
                 ++open;
                 CHECK(empty);
             }

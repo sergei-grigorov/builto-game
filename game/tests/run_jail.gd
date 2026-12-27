@@ -13,6 +13,20 @@ func _stand(p: Vector3) -> void:
 	G.player.reset_physics_interpolation()
 
 
+## Побег сквозь стену: бревна нет, узник снаружи. Чтобы не ждать починки, жители тут же ставят бревно на место.
+func _break_out(v: Dictionary) -> void:
+	for id: int in (J.on.ids as Array).duplicate():
+		var q: Build.Piece = G.build.parts.get(id)
+		if q and q.item == "log" and not q.data.has("gate") and q.xf.origin.y > G.vec(J.on.at).y + 0.5:
+			(J.on.ids as Array).erase(id)
+			G.build.remove(id)
+			break
+	_stand(G.vec(J.on.post) + Vector3(2, 0.3, 0))
+	await T.sec(0.1)
+	J.ward.survey(v)
+	G.folk.outcry.heal(v, 9.0)
+
+
 ## Дойти ногами: стик вперёд, лицом к точке; упёрся - обойти сбоку. Возвращает, дошёл ли.
 func _walk(to: Vector3, near := 0.7, limit := 60.0) -> bool:
 	var P := G.player
@@ -396,8 +410,7 @@ func run(t: Node, seed_v: int) -> void:
 	P.bag.take("axe_stone", 1)
 	J._open(false)
 	await t.sec(2.0)
-	_stand(G.vec(J.on.post) + Vector3(2, 0.3, 0))
-	await t.sec(0.1)
+	await _break_out(v)
 	t.ok(J.on.out or J.on.has("nab") or J.on.get("tied", false), "заметили, что снаружи")
 	for i in 25:
 		await t.sec(1.0)
@@ -411,7 +424,7 @@ func run(t: Node, seed_v: int) -> void:
 	P.health = 100.0
 	t.ok(await _enter() and await _tidy() and J.inside(P.global_position), "вернулся в камеру ногами")
 	await t.sec(2.0)
-	_stand(G.vec(J.on.post) + Vector3(2, 0.3, 0))
+	await _break_out(v)
 	for i in 25:
 		await t.sec(1.0)
 		if J.on.has("go"):

@@ -517,6 +517,11 @@ func _open(yes: bool) -> void:
 	G.snd.at("creak2", (gate.t as Transform3D) * OUT, -4.0)
 
 
+## Открыта ли дверь на деле. on.open - чего хочет стражник: створку уже толкнули, а пройти ещё можно.
+func ajar() -> bool:
+	return on.get("open", false) or not gate.is_empty()
+
+
 func _swing(dt: float) -> void:
 	if gate.is_empty():
 		return
@@ -942,15 +947,15 @@ func tick(dt: float) -> void:
 	on.left = float(on.left) - gone
 	on.look = float(on.look) - gone
 	if not inside(p.global_position):
-		if on.get("open", false) and is_instance_valid(guard) and G.flat(guard.global_position - at).length() < 14.0:
-			# Дверь открыл стражник: зашёл зарыть, забить, вынести. Шагнуть наружу - не побег, постоит у столба.
+		if ajar() or not ward.breach():
+			# Дверь открыл стражник: зашёл зарыть, забить, вынести. Шагнуть наружу - не побег, постоит у столба. И пока створку
+			# только закрывают, она открыта. А побег через стену - это когда стена или пол вскрыты.
 			_send("yard", on.get("why", ""))
 			on.nigh = 0.0  # только что вышел из камеры
 			G.say(Lang.t("Стражник: Далеко не уходи. Стой у столба, пока не кончу"), "bad")
 			return
 		on.out = true
-		if not on.get("open", false):
-			on.wall = true
+		on.wall = true
 		_lay_out()
 		G.say(Lang.t("Ты снаружи! Вещи лежат у поста, но стражник рядом"), "ok")
 		_eyes = 0.0
@@ -2479,7 +2484,7 @@ class Watch extends Brain:
 		var c := jail.ward.step(q, dt)
 		if not c.is_empty():
 			return c
-		if not jail.ward.inner() or jail.on.get("open", false) or not jail.gate.is_empty() or jail.blaze.hot(jail.ward.village()):
+		if not jail.ward.inner() or jail.on.get("open", false) or jail.blaze.hot(jail.ward.village()):
 			return []
 		var side := jail._frame() * (OUT + Vector3(1.6, 0, -0.2))
 		_near += dt
@@ -2634,9 +2639,10 @@ class Watch extends Brain:
 	func _check(_q: Person) -> void:
 		var on: Dictionary = jail.on
 		var v: Dictionary = G.folk.villages[on.v]
-		if on.out or not jail.inside(G.player.global_position):
+		if not on.out and not jail.inside(G.player.global_position):
+			return  # только что шагнул за порог: побег ли это, решают в tick
+		if on.out:
 			G.say(Lang.t("Стражник: Пусто! Утёк!"), "bad")
-			on.out = true
 			G.folk.outcry.deed("flee", G.vec(on.at))
 			jail.alarm(v, false)
 			return

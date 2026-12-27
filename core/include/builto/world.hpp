@@ -14,8 +14,9 @@
 
 namespace builto {
 
-/// Замок «читают многие, меняет один», где меняющий не ждёт вечно. Обычный пускает новых читателей, пока хоть один внутри: рабочие потоки
-/// перебирают столбцы без остановки, и главный поток, которому надо копнуть или покрасить землю, стоял бы целые кадры.
+/// Замок «читают многие, меняет один», где меняющий не ждёт вечно. Обычный пускает новых читателей,
+/// пока хоть один внутри: рабочие потоки перебирают столбцы без остановки, и главный поток,
+/// которому надо копнуть или покрасить землю, стоял бы целые кадры.
 class Turnstile {
 public:
     void lock() {
@@ -25,7 +26,8 @@ public:
     }
     void unlock() { gate_.unlock(); }
     void lock_shared() {
-        // Кто уже читает, вложенного чтения не ждёт: иначе он и меняющий встали бы друг против друга.
+        // Кто уже читает, вложенного чтения не ждёт: иначе он и меняющий встали бы друг против
+        // друга.
         if (inside_ == 0)
             while (waiting_.load() > 0)
                 std::this_thread::yield();
@@ -204,7 +206,8 @@ private:
     void clods(std::int32_t cx, std::int32_t cz, std::vector<float>& out) const;
     void pebbles(std::int32_t cx, std::int32_t cz, std::vector<float>& out) const;
     bool pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept, std::vector<float>& drop,
-              std::vector<float>* grit = nullptr, std::vector<float>* fresh = nullptr) const;
+              std::vector<float>* grit = nullptr, std::vector<float>* fresh = nullptr,
+              std::vector<float>* mold = nullptr) const;
     [[nodiscard]] float road_share(float x, float z) const;
     /// Лежит ли здесь дёрн или снег на нетронутой земле: 0,5 - край, у скал, пляжей и круч -
     /// меньше.

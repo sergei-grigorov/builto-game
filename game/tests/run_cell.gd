@@ -1,6 +1,6 @@
 extends RefCounted
 ## Острог по замечаниям с телефона: место без пней, а в стоящем срубе пень и бугры убирают на глазах (p), метка с первого кадра там, куда
-## идти (m), постоял у двери, отошёл и вернулся - не побег, а ушёл далеко - побег (o), в тесной камере стражник не лезет лицом в лицо (c),
+## идти (m), постоял у двери, отошёл и вернулся - не побег, а ушёл далеко - побег (o), вышел, пока дверь закрывают (w), в тесной камере стражник не лезет лицом в лицо (c),
 ## монеты в долге от этого не растут (d). Мир и люди - из run_rogue.
 
 var T: Node
@@ -14,7 +14,7 @@ func run(t: Node, seed_v: int) -> void:
 	T = t
 	R = load("res://tests/run_rogue.gd").new()
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "pmocd"
+	var only: String = a[3] if a.size() > 3 else "pmowcd"
 	if not await R.ready(t, seed_v):
 		return
 	J = R.J
@@ -85,12 +85,14 @@ func _p() -> void:
 		G.flora.rebuild_at(a)
 	var f := await _hut()
 	_stump("cell_b", f * Vector3(0.6, 0, 0.7))
-	for i in 12:
-		G.terrain.pour(f * Vector3(-0.9, 0.1 + 0.05 * i, 0.3), 0.12, 2)
-	await T.sec(1.0)
 	var hump := f * Vector3(-0.9, 0, 0.3)
+	for i in 60:
+		if G.world.top(hump.x, hump.z) - f.origin.y > 0.55:
+			break
+		G.terrain.pour(Vector3(hump.x, G.world.top(hump.x, hump.z), hump.z), 0.12, 2)
+	await T.sec(1.0)
 	var high := G.world.top(hump.x, hump.z) - f.origin.y
-	_ok(high > 0.35, "в камере бугор %.2f м и пень" % high)
+	_ok(high > 0.45, "в камере бугор %.2f м и пень" % high)
 	J.lock(v)
 	_ok(G.flora.stumps.has("cell_b"), "сам собой пень не исчез")
 	_ok(J.on.get("go", "") == "yard" and _marked(J.hold_at()), "сруб не готов - сразу зовут к столбу: %s" % J.on.get("go", "-"))
@@ -137,17 +139,28 @@ func _o() -> void:
 	_ok(await R._jailed(), "сидит")
 	if J.on.is_empty() or J.on.has("go"):
 		return
+	# Сруб теперь точно исправен. Приводят снова: дверь отпирает стражник и идёт осматривать.
+	await R._calm()
+	J.lock(v)
 	var f := J._frame()
-	_junk(f)
-	J._open(true)
-	J.guard.global_position = f * (Jail.OUT + Vector3(1.6, 0.2, -0.2))
-	await T.sec(1.2)
+	P.health = 100.0
+	_ok(J.on.get("go", "") == "in", "ведут в камеру")
+	await R.W._walk(f * (Jail.OUT + Vector3(0, 0, -0.8)), 0.6, 90.0)
+	var w: float = await R._wait(func() -> bool: return J.on.get("open", false) and float(J.gate.get("k", 0.0)) > 0.9, 60.0)
+	_ok(w >= 0.0, "стражник отпер: %.0f с" % w)
+	await R.W._walk(f * Vector3(0, 0, -0.5), 0.5, 10.0)
+	_ok(J.inside(P.global_position) and int(J.on.get("scan", 4)) < 4, "вошёл, а сруб ещё осматривают: %d" % int(J.on.get("scan", 4)))
+	await R.W._walk(f * (Jail.OUT + Vector3(0, 0, -0.6)), 0.5, 10.0)
+	_ok(not J.on.out and not J.on.has("nab") and P.health > 99.0, "вышел посреди осмотра - не побег")
+	_junk(f)  # а в камере нашлось лишнее
+	await R.W._walk(f * Vector3(0, 0, -0.5), 0.5, 10.0)
+	_ok(not J.on.out and not J.on.has("nab") and P.health > 99.0, "и зашёл обратно")
+	w = await R._wait(func() -> bool: return J.on.get("go", "") == "yard", 60.0)
+	_ok(w >= 0.0 and J.ajar(), "осмотрели, нашли хлам: ждать снаружи, дверь открыта, %.0f с" % w)
 	var left := float(J.on.left)
 	var rep := int(v.rep)
 	var blows := J.goad.blows
 	P.health = 100.0
-	R._moved = 4
-	await P.get_tree().physics_frame
 	await R.W._walk(f * (Jail.OUT + Vector3(0, 0, -0.6)), 0.5, 15.0)
 	_ok(not J.on.out and not J.on.has("nab"), "вышел за открытую дверь - не побег")
 	_ok(J.on.get("go", "") == "yard" and _marked(J.hold_at()), "велено постоять у столба")
@@ -176,6 +189,27 @@ func _o() -> void:
 	var t: float = await R._wait(func() -> bool: return J.on.has("go") and not J.on.has("nab"), 60.0)
 	_ok(t >= 0.0 and int(v.rep) < rep and float(J.on.left) > left, "настоящий побег: поймали за %.0f с, имя %d, срок %.2f -> %.2f" % [t, int(v.rep), left, float(J.on.left)])
 	_ok(P.health > 99.0, "стоял и не бежал - не били: здоровье %.0f" % P.health)
+
+
+## Стражник зарыл яму и уже закрывает дверь, а узник успел шагнуть за порог.
+func _w() -> void:
+	_ok(await R._jailed(), "сидит")
+	if J.on.is_empty() or J.on.has("go"):
+		return
+	var f := J._frame()
+	var at := f * Vector3(1.2, 0, 0.4)
+	at.y = G.world.top(at.x, at.z)
+	P.acts._dig(at, Vector3.UP, 0.3, 0.6)
+	await T.sec(0.5)
+	J.on.look = 0.0
+	var t: float = await R._wait(func() -> bool: return J.on.get("open", false), 40.0)
+	_ok(t >= 0.0, "стражник отпер, чтобы зарыть: %.0f с" % t)
+	t = await R._wait(func() -> bool: return not J.on.get("open", false) and not J.gate.is_empty(), 90.0)
+	_ok(t >= 0.0 and not v.has("dug"), "зарыл и закрывает: %.0f с" % t)
+	P.health = 100.0
+	await T.put(f * (Jail.OUT + Vector3(0, 0.2, -0.4)))
+	await T.sec(1.0)
+	_ok(not J.on.out and not J.on.has("nab") and P.health > 99.0 and J.on.has("go"), "вышел, пока дверь закрывали, - не побег: велено %s" % J.on.get("go", "-"))
 
 
 ## Уйти от столба далеко и подождать, пока хватятся.

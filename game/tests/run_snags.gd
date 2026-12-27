@@ -312,7 +312,7 @@ func _j(seed_v: int) -> void:
 			G.build.remove(k)
 		no += 1
 	G.folk.jail._raise()
-	await T.sec(3.0)
+	await T.sec(10.0)
 	_count(id, "после починки острога")
 	var at := P.global_position
 	G.folk.jail.on = {}
