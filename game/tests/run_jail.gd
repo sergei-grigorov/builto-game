@@ -435,7 +435,7 @@ func run(t: Node, seed_v: int) -> void:
 	F.gossip.bad(v, "steal", 3)
 	t.ok(v.has("banned"), "выгнали за воровство")
 	v.queue = []  # стройки нет: раньше выгнанного тут же объявляли в розыск, и встречал его не человек с окриком, а стражник
-	await t.put(v.p + Vector3(8, 1.0, 8))
+	await t.put(t.open(v.p + Vector3(16, 1.0, 14)))  # на улице, а не внутри чужой постройки, куда он не входил
 	await t.sec(5.0)
 	for i in 60:
 		if is_instance_valid(J._seek) and J._seek.brain is Jail.Usher and J._seek.brain._said:

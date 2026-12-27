@@ -2728,6 +2728,22 @@ class Craft:
 # --- запись
 
 
+## Рейс, чьё судно пишут строкой: по чертежу и месту.
+static func _by_row(t: Dictionary) -> bool:
+	if not t.get("tramp", false) or str(t.plan) == "" or t.get("wreck", false) or not is_instance_valid(t.ship):
+		return false
+	var s: Vehicle = t.ship
+	return not s.lost and s.has_meta("plan") and s.has_meta("tramp")
+
+
+## Это судно после загрузки соберут по чертежу, деталями его писать не надо: иначе их станет два. Одних меток мало: рейса может уже
+## не быть, и тогда судно не записал бы никто.
+func by_plan(s: Vehicle) -> bool:
+	if not s.has_meta("plan") or not s.has_meta("tramp"):
+		return false
+	return is_same(_laying.get("v"), s) or G.folk.harbor.trips.any(func(t: Dictionary) -> bool: return is_same(t.get("ship"), s) and _by_row(t))
+
+
 func save() -> Dictionary:
 	while not _outfit.is_empty():
 		_fit_out()  # судно без половины припаса в запись не ложится
@@ -2736,7 +2752,7 @@ func save() -> Dictionary:
 		var q := t.duplicate(true)
 		q.erase("busy")
 		q.erase("view")
-		return q), "trips": G.folk.harbor.trips.filter(func(t: Dictionary) -> bool: return t.get("tramp", false) and t.plan != "" and not t.get("wreck", false) and is_instance_valid(t.ship)).map(func(t: Dictionary) -> Dictionary:
+		return q), "trips": G.folk.harbor.trips.filter(_by_row).map(func(t: Dictionary) -> Dictionary:
 		var q := t.duplicate()
 		q.erase("ship")
 		q.erase("hold")

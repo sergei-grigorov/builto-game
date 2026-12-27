@@ -408,7 +408,8 @@ func mend(crew: Crew, q: Person) -> Array:
 			hands[h.who] = true
 	if hands.size() >= HANDS:
 		return []
-	var free: Array = list.filter(func(h: Dictionary) -> bool: return int(h.get("busy", 0)) <= now)
+	var hot := G.folk.jail.blaze.hot(v)  # в горящую стену брёвен не вставляют
+	var free: Array = list.filter(func(h: Dictionary) -> bool: return int(h.get("busy", 0)) <= now and not (h.j and hot))
 	if free.is_empty():
 		return []
 	free.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.j and not b.j if a.j != b.j else G.arr_xf(a.x).origin.y < G.arr_xf(b.x).origin.y)

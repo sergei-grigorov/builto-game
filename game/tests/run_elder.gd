@@ -739,7 +739,13 @@ func _helm() -> void:
 	T.ok(off <= Voyage.HOME or E.voyage.give_back() != "", "вдали от дома не вернёшь: до него %.0f м" % off)
 	_ship.global_transform = at
 	_ship.linear_velocity = Vector3.ZERO
-	await T.sec(1.0)
+	# Паруса ещё стоят: сперва велят остановиться, на ходу судно не сдать.
+	print("    ", c.command("stop"))
+	for i in 60:
+		await T.sec(1.0)
+		if _ship.linear_velocity.length() < 0.8:
+			break
+	T.ok(_ship.linear_velocity.length() < 1.5, "по приказу встали: ход %.1f, до дома %.0f м" % [_ship.linear_velocity.length(), Vector2(v.shore[0], v.shore[1]).distance_to(G.flat(_ship.global_position))])
 	var bread := int(v.stock.get("bread", 0))
 	G.sky.time = floorf(G.sky.time) + 1.34  # ночью не разгружают
 	print("    перед сдачей в трюме хлеба %d, запас команды %s" % [Hold.count(_ship, "bread"), c.store])
@@ -754,7 +760,7 @@ func _helm() -> void:
 	Engine.time_scale = 1.0
 	var last := G.folk.freight.of_ship(_ship)
 	print("    после сдачи: час %.1f, заказ %s, склад %s" % [G.sky.hour(), last.lots.map(func(l: Dictionary) -> Dictionary: return l.duplicate()) if last else "закрыт", v.stock])
-	T.ok(_ship.folk == str(v.id) and int(v.pop) == 12 and c.mates.is_empty(), "люди сошли на берег: в деревне снова %d" % int(v.pop))
+	T.ok(_ship.folk == str(v.id) and int(v.pop) >= 12 and c.mates.is_empty(), "люди сошли на берег: в деревне снова %d" % int(v.pop))  # за эти дни кто-то мог и поселиться
 	T.ok(int(v.stock.get("bread", 0)) > bread, "хлеб из трюма вынесли на склад: %d -> %d" % [bread, int(v.stock.get("bread", 0))])
 
 

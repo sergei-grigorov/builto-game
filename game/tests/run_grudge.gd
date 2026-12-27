@@ -17,12 +17,17 @@ func run(t: Node, seed_v: int) -> void:
 	var only: String = a[3] if a.size() > 3 else "kabspfhdcl"
 	v = load("res://tests/run_towns.gd").alive(10)
 	for q in G.folk.around(v.p, 4):
-		if pal.is_empty() and not is_same(q, v):
+		if pal.is_empty() and not is_same(q, v) and not q.has("empty") and not q.get("wild", false):
 			pal = q
+	if pal.is_empty():
+		pal = G.folk.around(v.p, 4).filter(func(q: Dictionary) -> bool: return not is_same(q, v))[0]
 	Ages.hurry(pal)
 	pal.born = true
 	pal.seen = true
+	if Kin.size(pal) < 7:
+		Kin.found(pal, 7)  # в хуторе людей горстка: разойдутся посреди проверки, и войны как не было
 	pal.pop = maxi(int(pal.pop), 7)
+	pal.doom = 1e9
 	await t.put(v.p + Vector3(9, 1.0, 12))
 	await t.sec(6.0)
 	v.pop = 10
@@ -121,6 +126,8 @@ func _begin(t: Node, lvl: int) -> Grudge.Row:
 		print("    люди: ", G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == v).map(func(q: Person) -> Array: return [q.state, q.brain, q.hp, q.kid, q.guest, q._steps.size()]))
 	else:
 		t.ok(true, "вышли к игроку")
+	if g.row == null:
+		print("    враг %s: людей %d, брошен %s, уходят %s" % [pal.name, Kin.size(pal), pal.has("empty"), pal.has("ebb")])
 	return G.folk.grudge.row
 
 
