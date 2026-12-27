@@ -21,8 +21,7 @@ static var tally: Variant = null  # словарь - считать, что ск
 ## Поток на каждое ядро, кроме двух, занятых кадром.
 static func _hire() -> void:
 	_over = false
-	# Без экрана рисует заглушка движка: сетки в ней заводят без замка, и чем больше потоков, тем чаще прогон падает на ровном месте.
-	var n := 2 if DisplayServer.get_name() == "headless" else clampi(OS.get_processor_count() - 2, 3, 6)
+	var n := 4 if DisplayServer.get_name() == "headless" else clampi(OS.get_processor_count() - 2, 3, 6)
 	_half = n / 2
 	for i in n:
 		var t := Thread.new()

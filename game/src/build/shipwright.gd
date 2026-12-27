@@ -102,9 +102,7 @@ static func parts(name: String, stage := 3) -> Array:
 	var had: Array = _kept.get(key, [])
 	_lock.unlock()
 	if had.is_empty():
-		had = Baked.plan(name) if stage == 3 else []
-		if had.is_empty():
-			had = _draw(name, stage)
+		had = _draw(name, stage)
 		_lock.lock()
 		if _kept.size() > 24:
 			_kept.erase(_kept.keys()[0])

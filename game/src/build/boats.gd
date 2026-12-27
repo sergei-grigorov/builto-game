@@ -209,27 +209,23 @@ static func mesh(kind: String, near: bool) -> ArrayMesh:
 	var had: ArrayMesh = _mesh.get(key)
 	_lock.unlock()
 	if had == null:
-		had = Baked.mesh("boat/%s_%s" % key, _mould.bind(kind, near))
+		var all := Shaped.Soup.new()
+		for q: Array in Dinghy.sample(kind):
+			var d: Dictionary = q[3]
+			if not Shaped.of(d) or not near and d.form in ["rib", "ballast", "bag", "lock", "grate", "kit", "oars"]:
+				continue
+			var s := Shaped.soup(q[0], q[2], d, true, not near)
+			var t: Transform3D = q[1]
+			all.v.append_array(t * s.v)
+			all.n.append_array(Transform3D(t.basis, Vector3.ZERO) * s.n)
+			all.c.append_array(s.c)
+			all.uv.append_array(s.uv)
+			all.uv2.append_array(s.uv2)
+		had = Shaped.stepped(all) if near else Shaped.to_mesh(all)
 		_lock.lock()
 		_mesh[key] = had
 		_lock.unlock()
 	return had
-
-
-static func _mould(kind: String, near: bool) -> ArrayMesh:
-	var all := Shaped.Soup.new()
-	for q: Array in Dinghy.sample(kind):
-		var d: Dictionary = q[3]
-		if not Shaped.of(d) or not near and d.form in ["rib", "ballast", "bag", "lock", "grate", "kit", "oars"]:
-			continue
-		var s := Shaped.soup(q[0], q[2], d, true, not near)
-		var t: Transform3D = q[1]
-		all.v.append_array(t * s.v)
-		all.n.append_array(Transform3D(t.basis, Vector3.ZERO) * s.n)
-		all.c.append_array(s.c)
-		all.uv.append_array(s.uv)
-		all.uv2.append_array(s.uv2)
-	return Shaped.stepped(all) if near else Shaped.to_mesh(all)
 
 
 static func make(p: Build.Piece) -> Boats:

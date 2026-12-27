@@ -712,20 +712,12 @@ static func _add(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArr
 
 static func model(key: String) -> Array:
 	if not _mesh.has(key):
-		var got: Variant = Baked.take(_pack_of(key), key)
-		if got == null:
-			var list := pieces(key)
-			got = [_make(key, list), Cover.of(list)]
-		for m: ArrayMesh in got[0]:
+		var list := pieces(key)
+		_mesh[key] = _make(key, list)
+		for m: ArrayMesh in _mesh[key]:
 			_painted(m)
-		_leaves[key] = got[1]
-		_mesh[key] = got[0]
+		_leaves[key] = Cover.of(list)
 	return _mesh[key]
-
-
-## В какой связке лежит модель, испечённая при сборке, см. Baked. Стройки и развалины не пекут: их лепят из целого дома.
-static func _pack_of(key: String) -> String:
-	return "" if Ruins.stage(key) >= 0 else "model/p" + key.substr(1).get_slice(".", 0) if Publics.is_key(key) else "model/h" + Houses.id_of(key) if Houses.has(key) else ""
 
 
 static func _cover(key: String) -> ArrayOccluder3D:
@@ -781,17 +773,6 @@ static func cook(key: String) -> bool:
 	if _cooking != "":
 		return false
 	var whole := Ruins.plain(key)
-	if Baked.has(_pack_of(key), key):
-		_cooking = key
-		G.job(func() -> void:
-			var got: Array = Baked.take(_pack_of(key), key)
-			(func() -> void:
-				for m: ArrayMesh in got[0]:
-					_painted(m)
-				_leaves[key] = got[1]
-				_mesh[key] = got[0]
-				_cooking = "").call_deferred())
-		return false
 	if Publics.is_key(whole) and not Publics.ready(whole):
 		return false
 	if Ruins.stage(key) == 0:

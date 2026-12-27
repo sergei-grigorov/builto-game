@@ -103,56 +103,44 @@ static func figure(s: Shaped.Soup, at: Vector3, yaw: float, stand: bool, i: int)
 
 static func _figures(seats: Array[Vector3]) -> ArrayMesh:
 	if _dolls == null:
-		_dolls = Baked.mesh("boat/dolls", _mold_figures.bind(seats))
+		var s := Shaped.Soup.new()
+		figure(s, seats[0], PI, false, 1)
+		figure(s, seats[1], 0.0, false, 3)
+		_dolls = Shaped.to_mesh(s)
 	return _dolls
-
-
-static func _mold_figures(seats: Array[Vector3]) -> ArrayMesh:
-	var s := Shaped.Soup.new()
-	figure(s, seats[0], PI, false, 1)
-	figure(s, seats[1], 0.0, false, 3)
-	return Shaped.to_mesh(s)
 
 
 static func _mast() -> ArrayMesh:
 	if _sails == null:
-		_sails = Baked.mesh("boat/mast", _mold_mast)
+		var s := Shaped.Soup.new()
+		Props.bar(s, Vector3(0, 0.05, -0.75), Vector3(0, 3.5, -0.75), 0.05, 0.05, Shaped.SAPWOOD, 12.0)
+		Props.bar(s, Vector3(0.05, 0.95, -1.25), Vector3(0.05, 3.7, 1.15), 0.03, 0.03, Shaped.SAPWOOD, 12.0)
+		var a := Vector3(0.07, 0.98, -1.22)
+		var b := Vector3(0.07, 3.62, 1.08)
+		var c := Vector3(0.42, 0.72, 1.30)
+		var m := Vector3(0.50, 1.55, 0.45)  # ткань надута ветром
+		for k: float in [1.0, -1.0]:
+			for q: Array in [[a, b, m], [b, c, m], [c, a, m]]:
+				var n: Vector3 = ((q[1] - q[0]) as Vector3).cross(q[2] - q[0]).normalized()
+				s.tri(q[0], q[1], q[2], n * (k if n.x > 0.0 else -k), Color("efe2c4"), 15.0, Vector3(-k * 3.0, 1.6, 0))
+		Props.bar(s, c, Vector3(0.1, 0.45, 2.3), 0.012, 0.012, Color("a98a5c"), 15.0)
+		_sails = Shaped.to_mesh(s)
 	return _sails
-
-
-static func _mold_mast() -> ArrayMesh:
-	var s := Shaped.Soup.new()
-	Props.bar(s, Vector3(0, 0.05, -0.75), Vector3(0, 3.5, -0.75), 0.05, 0.05, Shaped.SAPWOOD, 12.0)
-	Props.bar(s, Vector3(0.05, 0.95, -1.25), Vector3(0.05, 3.7, 1.15), 0.03, 0.03, Shaped.SAPWOOD, 12.0)
-	var a := Vector3(0.07, 0.98, -1.22)
-	var b := Vector3(0.07, 3.62, 1.08)
-	var c := Vector3(0.42, 0.72, 1.30)
-	var m := Vector3(0.50, 1.55, 0.45)  # ткань надута ветром
-	for k: float in [1.0, -1.0]:
-		for q: Array in [[a, b, m], [b, c, m], [c, a, m]]:
-			var n: Vector3 = ((q[1] - q[0]) as Vector3).cross(q[2] - q[0]).normalized()
-			s.tri(q[0], q[1], q[2], n * (k if n.x > 0.0 else -k), Color("efe2c4"), 15.0, Vector3(-k * 3.0, 1.6, 0))
-	Props.bar(s, c, Vector3(0.1, 0.45, 2.3), 0.012, 0.012, Color("a98a5c"), 15.0)
-	return Shaped.to_mesh(s)
 
 
 ## Поплавки сети полукругом от борта.
 static func _floats() -> ArrayMesh:
 	if _nets == null:
-		_nets = Baked.mesh("boat/floats", _mold_floats)
+		var s := Shaped.Soup.new()
+		var last := Vector3(0.7, 0.35, 0.6)
+		for i in 11:
+			var a := PI * (i / 10.0)
+			var p := Vector3(1.0 + sin(a) * 4.6, 0.10, 0.6 - cos(a) * 3.2) + Vector3(0, 0.08, 0)
+			Props.bar(s, last, p, 0.012, 0.012, Color("8d7a55"), 15.0)
+			Props.bar(s, p - Vector3(0.11, 0, 0), p + Vector3(0.11, 0, 0), 0.08, 0.08, Color("d9573a") if i % 2 else Color("f0e4c8"), 15.0)
+			last = p
+		_nets = Shaped.to_mesh(s)
 	return _nets
-
-
-static func _mold_floats() -> ArrayMesh:
-	var s := Shaped.Soup.new()
-	var last := Vector3(0.7, 0.35, 0.6)
-	for i in 11:
-		var a := PI * (i / 10.0)
-		var p := Vector3(1.0 + sin(a) * 4.6, 0.10, 0.6 - cos(a) * 3.2) + Vector3(0, 0.08, 0)
-		Props.bar(s, last, p, 0.012, 0.012, Color("8d7a55"), 15.0)
-		Props.bar(s, p - Vector3(0.11, 0, 0), p + Vector3(0.11, 0, 0), 0.08, 0.08, Color("d9573a") if i % 2 else Color("f0e4c8"), 15.0)
-		last = p
-	return Shaped.to_mesh(s)
 
 
 func place() -> Vector3:

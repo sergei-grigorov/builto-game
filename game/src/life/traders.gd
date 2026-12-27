@@ -81,9 +81,7 @@ static func parts(plan: String, stage := 3) -> Array:
 	var had: Array = _kept.get(plan, [])
 	_lock.unlock()
 	if had.is_empty():
-		had = Baked.plan(plan)
-		if had.is_empty():
-			had = Whole.list(Kinds.order(plan.trim_prefix(MARK)))
+		had = Whole.list(Kinds.order(plan.trim_prefix(MARK)))
 		_lock.lock()
 		if _kept.size() > 5:
 			_kept.erase(_kept.keys()[0])
