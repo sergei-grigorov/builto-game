@@ -381,7 +381,8 @@ func _climb_up(t: Node, v: Dictionary, w: Dictionary) -> void:
 		await t.sec(0.5)
 		if ship.side_ladder:
 			calm = maxf(calm, ship.side_ladder._calm)
-			if not ship.side_ladder.pieces.is_empty():
+			# Ещё висит прежний, причальный, и его как раз тянут наверх: это не в счёт.
+			if not ship.side_ladder.pieces.is_empty() and ship.side_ladder._job != "up":
 				break
 		fast = maxf(fast, G.flat(ship.linear_velocity).length())
 	print("    спокойно стояло до %.1f с, ход до %.2f м/с, дело у трапа «%s»" % [calm, fast, ship.side_ladder._job if ship.side_ladder else "-"])
@@ -426,6 +427,7 @@ func _climb_up(t: Node, v: Dictionary, w: Dictionary) -> void:
 	if P.deck != ship:
 		print("    застрял: в осях судна ", ship.to_local(P.global_position).snappedf(0.1), " трап ", p.xf.origin.snappedf(0.1), " борт ", p.data.side, " лезет ", P.climbing, " в воде ", P.in_water, " трапов ", ship.side_ladder.pieces.size() if ship.side_ladder else -1)
 	t.ok(tr.told and float(tr.hail) > 0.0, "судно ждёт, что скажет человек")
+	print("    рейс: в деле %s, нога %s, на мели %.3f, садилось %d, на сухом %.1f с, сколько уже на борту %.1f с, глубина %.1f при нужной %.1f, точек пути %d" % [tr in H.trips, tr.leg, float(tr.stuck), int(tr.get("hits", 0)), float(tr.get("dry", 0.0)), float(tr.get("board", 0.0)), Seaway.depth(ship.global_position), float(tr.need), (tr.way as Array).size()])
 	# Судно дрейфует и качается, поэтому место человека смотрим в осях судна.
 	var was := ship.to_local(P.global_position)
 	await t.till(func() -> bool: return tr.get("lift", false), 16.0)
