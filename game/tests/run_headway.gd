@@ -66,6 +66,10 @@ func _go(q: Array, w: Array, s: Vector3) -> void:
 		G.sky.time = 3.42
 		most = maxf(most, G.flat(v.linear_velocity).length())
 		P.global_position = v.global_position + Vector3(0, 12, 16)
+		if w[0] == "в лоб" and (Engine.get_physics_frames() - tick) % (4 * Engine.physics_ticks_per_second) < 32:
+			var h := c.person(c.mates[0])
+			var hb := h.brain as Mate if h else null
+			print("        %d с: нос к курсу %.0f°, крутит %.2f, руль %.2f, ход %.2f вперёд %.2f, к цели %.0f м, галс %s ещё %.0f с, паруса %.1f" % [(Engine.get_physics_frames() - tick) / Engine.physics_ticks_per_second, rad_to_deg(angle_difference(yaw, v.global_rotation.y)), v.angular_velocity.y, v._steer, G.flat(v.linear_velocity).length(), v.linear_velocity.dot(-v.global_basis.z), (v.global_position - from).dot(Vector3(-sin(yaw), 0, -cos(yaw))), hb._board if hb else 0.0, hb._board_t if hb else 0.0, v.rig.spars.map(func(p: Build.Piece) -> float: return float(p.data.get("up", 0.0))).max()])
 	print("      шагов физики %d за %.0f с" % [Engine.get_physics_frames() - tick, (Time.get_ticks_msec() - t0) * 0.001])
 	var fw := Vector3(-sin(yaw), 0, -cos(yaw))
 	var way := (v.global_position - from).dot(fw)

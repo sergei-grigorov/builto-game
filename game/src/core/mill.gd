@@ -4,52 +4,118 @@ extends RefCounted
 ## ему нечего рисовать, он берётся за чужое дело, и кадр стоит, пока он лепит дом. А отпуская законченное дело, движок держит замок,
 ## который нужен и отрисовке: уйди с делом последняя ссылка на сетку - игра встала бы навсегда. Поэтому в общие потоки ничего не отдаём.
 
-enum {PLAIN, LONG, RUSH, QUICK}  # земля с травой; судно целиком; то, что у самых глаз; короткое, чего ждут люди, - дорога
-static var _lines: Array[Array] = [[], [], [], []]
-static var _bells: Array[Semaphore] = [Semaphore.new(), Semaphore.new(), Semaphore.new(), Semaphore.new()]
+enum {PLAIN, LONG, RUSH, QUICK}  # земля с травой, дома; судно целиком, фарватер; то, что у самых глаз; короткое, чего ждут люди, - дорога
+const NEAR: Array[float] = [20.0, 50.0, 110.0, 250.0]  # чем ближе к игроку, тем раньше возьмут, м
+static var _pot: Array[Array] = [[], [], [], [], [], [], []]  # один котёл на все потоки, по нужде: срочное, четыре дали, за ними и долгое
+static var _slow := 0  # сколько потоков сейчас заняты долгим
+static var _half := 1  # и сколько можно
+static var _eye := Vector3.INF
+static var _bell := Semaphore.new()
 static var _lock := Mutex.new()
 static var _hands: Array[Thread] = []
-static var _left := 0  # сколько дел в очереди и в работе
+static var _left := 0  # сколько дел в котле и в работе
 static var _over := false
+static var tally: Variant = null  # словарь - считать, что сколько занимает: место в коде -> [раз, мкс, самое долгое, ждали]; только для проверок
 
 
-## Быстрых ядер на телефоне два, и оба заняты кадром: на обычные дела два потока, на слабой машине один.
-static func add(fn: Callable, line: int) -> void:
+## Поток на каждое ядро, кроме двух, занятых кадром.
+static func _hire() -> void:
+	_over = false
+	var n := 4 if DisplayServer.get_name() == "headless" else clampi(OS.get_processor_count() - 2, 3, 6)
+	_half = n / 2
+	for i in n:
+		var t := Thread.new()
+		t.start(_work)
+		_hands.append(t)
+
+
+## at - где это в мире, если известно.
+static func add(fn: Callable, kind: int, at := Vector3.INF) -> void:
 	if _hands.is_empty():
-		_over = false
-		var alone := DisplayServer.get_name() == "headless"  # запасной рисовальщик движка не терпит, когда сетки заводят сразу несколько потоков
-		for q: int in [PLAIN, LONG, RUSH, QUICK]:
-			for i in 1 if q == QUICK or q == PLAIN and OS.get_processor_count() < 6 or alone else 2:
-				var t := Thread.new()
-				t.start(_work.bind(q))
-				_hands.append(t)
+		_hire()
+	var from := ""
+	if tally != null:
+		for q: Dictionary in get_stack():
+			if not q.source.ends_with("mill.gd") and q.function != "job" and not q.function in ["rush", "_race", "_raced"]:
+				from = "%s:%d" % [q.source.get_file(), q.line]
+				break
 	_lock.lock()
-	_lines[line].append([fn])
-	_left += 1
+	if not _over:  # закрываемся - новых не берём: дело может само звать следующее
+		_pot[_need(kind, at)].append([fn, kind == LONG, from, Time.get_ticks_usec()])
+		_left += 1
 	_lock.unlock()
-	_bells[line].post()
+	_bell.post()
 
 
-static func _work(line: int) -> void:
+static func _need(kind: int, at: Vector3) -> int:
+	if kind in [RUSH, QUICK]:
+		return 0
+	if at == Vector3.INF or _eye == Vector3.INF:
+		return 6 if kind == LONG else 3
+	var d := G.flat(at).distance_to(G.flat(_eye))
+	for i in NEAR.size():
+		if d < NEAR[i]:
+			return i + 1
+	return 5
+
+
+## Где игрок.
+static func look(eye: Vector3) -> void:
+	_lock.lock()
+	_eye = eye
+	_lock.unlock()
+
+
+## Самое нужное из котла, пусто - взять нечего. Под замком. Пока есть неделимые дела на секунды, они занимают не больше половины потоков.
+static func _take() -> Array:
+	for q in _pot:
+		if q.is_empty():
+			continue
+		if not q[0][1]:
+			return q.pop_front()
+		if _slow < _half:
+			return q.pop_front()
+		for i in range(1, q.size()):
+			if not q[i][1]:
+				return q.pop_at(i)
+	return []
+
+
+## Закончив, поток сразу смотрит, нет ли ещё дела, и спит, только когда взять нечего.
+static func _work() -> void:
 	while true:
-		_bells[line].wait()
 		_lock.lock()
-		var box: Array = [] if _lines[line].is_empty() else _lines[line].pop_front()
+		var box := _take()
+		var long: bool = not box.is_empty() and box[1]
+		_slow += int(long)
 		var over := _over
 		_lock.unlock()
 		if not box.is_empty():
 			_do(box)
 			box.clear()  # всё, что дело держало, уходит здесь, без замка: сетка при этом зовёт видеосервер
 			_lock.lock()
+			_slow -= int(long)
 			_left -= 1
 			_lock.unlock()
 		elif over:
 			return
+		else:
+			_bell.wait()
 
 
 ## Отдельной функцией, чтобы и в черновых ячейках потока от дела ничего не осталось: оно держит мир.
 static func _do(box: Array) -> void:
+	var t := Time.get_ticks_usec()
 	(box[0] as Callable).call()
+	if tally != null:
+		var us := Time.get_ticks_usec() - t
+		_lock.lock()
+		var q: Array = tally.get_or_add(box[2], [0, 0, 0, 0])
+		q[0] += 1
+		q[1] += us
+		q[2] = maxi(q[2], us)
+		q[3] = maxi(q[3], t - int(box[3]))
+		_lock.unlock()
 
 
 static func busy() -> bool:
@@ -65,18 +131,17 @@ static func close() -> void:
 		return
 	var rest := []
 	_lock.lock()
-	for l: Array in _lines:
+	for l in _pot:
 		rest.append_array(l)
 		_left -= l.size()
 		l.clear()
+	_over = true
 	_lock.unlock()
 	rest.clear()
 	while busy():
 		RenderingServer.force_sync()
 		OS.delay_msec(1)
-	_over = true
-	for i in _bells.size():
-		_bells[i].post(2)
+	_bell.post(_hands.size())
 	for t in _hands:
 		t.wait_to_finish()
 	_hands.clear()

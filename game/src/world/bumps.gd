@@ -220,4 +220,4 @@ func _grow(mi: MeshInstance3D, rock: Dictionary, eye: Vector3, r: float) -> void
 			if t.is_empty():
 				rock.bare[c] = hash(walls)  # у стены здесь травы нет
 			_done.append([key, node, t])
-			_lock.unlock())
+			_lock.unlock(), false, mi.position + Vector3(c) * CELL)

@@ -55,10 +55,96 @@ static func near(at: Vector3, to: Vector3) -> Array:
 	for f in G.fires.list:
 		if f.host == null and not f.boxed() and G.flat(f.global_position).distance_squared_to(mid) < FAR * FAR:
 			_sift(out, [_slab(Transform3D(Basis.IDENTITY, f.global_position), 0.42, 0.42, "")], mid, end, at.y)
+	_sift(out, heaps(), mid, end, at.y)
 	if out.size() > MOST:
 		out.sort_custom(func(a: Array, b: Array) -> bool: return Route.gap(a, at) < Route.gap(b, at))
 		out.resize(MOST)
 	return out
+
+
+static var _own := {}  # участок -> [какой он был, следы, когда можно пересчитать]
+
+
+## Стены, изгороди и прочее деревенское у дороги, кроме домов и стройки (их следы - в known): загон, ограда, острог, прилавок.
+## Проходы и ворота остаются: каждая стенка - свой след. За вызов пересчитывает не больше одного участка.
+static func folk(v: Dictionary, known: Array, at: Vector3, to: Vector3) -> Array:
+	var out := []
+	var mid := G.flat(at)
+	var end := G.flat(to)
+	if mid.distance_to(end) > FAR * 0.6:
+		end = mid + (end - mid).normalized() * FAR * 0.6
+	var seen := {}
+	var now := Time.get_ticks_msec()
+	var fresh := true
+	for i in ceili(mid.distance_to(end) / 8.0) + 1:
+		var p := mid.move_toward(end, i * 8.0)
+		var c := Build.region_of(Vector3(p.x, at.y, p.y))
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				for dy in range(-1, 2):
+					var k := c + Vector3i(dx, dy, dz)
+					if seen.has(k):
+						continue
+					seen[k] = true
+					var r: Variant = G.build._regions.get(k)
+					if r == null or (r.ids as Array).size() == (r.free as Array).size():
+						continue
+					var m: Array = _own.get(k, [])
+					if fresh and (m.is_empty() or m[0] != r.rev and now > int(m[2])):
+						fresh = false
+						m = [r.rev, _region(_apart(v, r.ids)), now + 5000]
+						_own[k] = m
+					if not m.is_empty():
+						_sift(out, m[1], mid, end, at.y)
+	# Стройка целиком - один след. Но кто внутри неё или идёт внутрь, тому нужны сами стенки.
+	known = known.filter(func(h: Array) -> bool: return Route.gap(h, at) >= -0.02 and Route.gap(h, to) >= -0.02)
+	return out.filter(func(r: Array) -> bool: return not known.any(func(h: Array) -> bool: return Route.gap(h, (r[3] as Transform3D).origin) < 0.25))
+
+
+## Деревенские детали участка, что стоят не в доме.
+static func _apart(v: Dictionary, ids: Array) -> Array:
+	var homes: Array[Vector3] = []
+	var done: Array = v.get("done", [])
+	var plots: Array = v.get("plots", [])
+	for i in mini(done.size(), plots.size()):
+		if not done[i] in Route.OPEN:
+			homes.append(G.vec(plots[i]))
+	return ids.filter(func(id: int) -> bool:
+		var p: Build.Piece = G.build.parts.get(id)
+		return p != null and p.folk > 0 and p.v == null and p.item != "door" and not p.data.has("gate") and not homes.any(func(o: Vector3) -> bool: return G.flat(o - p.xf.origin).length() < 5.0))
+
+
+static var _heap := []
+static var _heap_t := 0
+
+
+## Высокое на земле, что не часть постройки: кучи брёвен, ящики. Что ниже Person.STEP, перешагивают. Положили или убрали - видно
+## через секунду.
+static func heaps() -> Array:
+	var now := Time.get_ticks_msec()
+	if now < _heap_t:
+		return _heap
+	_heap_t = now + 1000
+	var all := []
+	for n: Node in G.loose.get_children():
+		var b := n as LooseItem
+		if b == null or b.is_queued_for_deletion() or b.linear_velocity.length_squared() > 0.1 or all.size() > 80:
+			continue
+		var xf := b.global_transform
+		if xf.origin.distance_squared_to(G.player.global_position) > 3600.0:
+			continue
+		var s := b._size * 0.5
+		var tall := absf(xf.basis.x.y) * s.x + absf(xf.basis.y.y) * s.y + absf(xf.basis.z.y) * s.z
+		var g := G.world.top(xf.origin.x, xf.origin.z)
+		if xf.origin.y + tall - g < Person.STEP or xf.origin.y - tall - g > 1.4:
+			continue
+		var x := ((xf.basis.x if absf(xf.basis.x.y) < 0.7 else xf.basis.z) * Vector3(1, 0, 1)).normalized()
+		var z := x.cross(Vector3.UP)
+		var hx := absf(xf.basis.x.dot(x)) * s.x + absf(xf.basis.y.dot(x)) * s.y + absf(xf.basis.z.dot(x)) * s.z
+		var hz := absf(xf.basis.x.dot(z)) * s.x + absf(xf.basis.y.dot(z)) * s.y + absf(xf.basis.z.dot(z)) * s.z
+		all.append(_slab(Transform3D(Basis(x, Vector3.UP, z), Vector3(xf.origin.x, g, xf.origin.z)), hx, hz, ""))
+	_heap = _lump(all)
+	return _heap
 
 
 static func _slab(xf: Transform3D, hx: float, hz: float, kind: String) -> Array:

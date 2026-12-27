@@ -170,7 +170,7 @@ static func beside(v: Vehicle, k: int, far := 0.85) -> Vector3:
 	var me := spot(v)
 	var l := Berth.level_at(v, me.y)
 	var found := []
-	for r: float in [far, far * 0.7]:
+	for r: float in [far, far * 0.7, 1.7, 2.1]:  # вплотную не встать - шаг-полтора, лишь бы в том же помещении
 		for i in 8:
 			var a := PI * ((i + 1) / 2) * 0.25 * (1.0 if i % 2 else -1.0)
 			var p := me + Vector3(sin(a), 0, cos(a)) * r

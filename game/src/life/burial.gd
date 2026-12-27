@@ -485,7 +485,9 @@ class Deck extends Farewell.Rite:
 		if _land and stage == "heave":
 			_land.cancel()
 		if rec.get("sewn", false):
-			transform = Transform3D(Basis.IDENTITY, _mid + Vector3(0, 0.24, 0))
+			# Опускают там, где стоят, а не переносят назад: дальше тело ждёт здесь.
+			var x := maxf(0.2, absf(_edge.x) - 0.9) if _edge != Vector3.ZERO else absf(_mid.x)
+			_mid = Vector3(clampf(transform.origin.x, -x, x), _mid.y, transform.origin.z)
 			_go("rest")
 			return
 		transform.origin.y = _mid.y + 0.05 if _laid else transform.origin.y
@@ -546,6 +548,8 @@ class Deck extends Farewell.Rite:
 					_free_hands()
 					_go("rest")
 			"rest":
+				if _mid != Vector3.INF:
+					transform = transform.interpolate_with(Transform3D(Basis.IDENTITY, _mid + Vector3(0, 0.24, 0)), 1.0 - exp(-dt * 3.0))
 				_watch()
 			"heave":
 				if not _lifted(f, r):
@@ -857,6 +861,11 @@ class Deck extends Farewell.Rite:
 				b.stride = 0.9
 				q.state = "walk"
 				return
+		if h.part == "caller":
+			var o := _land.rail()
+			if _arrive(b, q, o, -signf(o.x) * PI * 0.5, dt, 1.9):
+				_land.shout(q)
+			return
 		if stage == "aloft":
 			var o := _low + Vector3(-0.5 if h.part == "front" else 0.5, 0, 1.1)
 			if _arrive(b, q, o, 0.0, dt, 1.7) and _up:
