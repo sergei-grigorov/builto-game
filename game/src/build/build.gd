@@ -1282,9 +1282,20 @@ static func _husk(mesh: Mesh) -> Array:
 	if mesh.get_surface_count() == 1:
 		var d := RenderingServer.mesh_get_surface(mesh.get_rid(), 0)
 		var l: Array = d.get("lods", [])
+		var a: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if not l.is_empty() else PackedVector3Array()
 		for i in l.size():
-			out.append([float(l[i].edge_length), Shaped.lean(mesh, i + 1).get_faces()])
+			out.append([float(l[i].edge_length), _corners(a, l[i].index_data)])
 	mesh.set_meta("husk", out)
+	return out
+
+
+## Углы граней по номерам точек, как их держит видеочип.
+static func _corners(v: PackedVector3Array, raw: PackedByteArray) -> PackedVector3Array:
+	var short := v.size() <= 65536
+	var out := PackedVector3Array()
+	out.resize(raw.size() / (2 if short else 4))
+	for i in out.size():
+		out[i] = v[raw.decode_u16(i * 2) if short else raw.decode_u32(i * 4)]
 	return out
 
 
