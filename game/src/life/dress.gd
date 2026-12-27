@@ -383,7 +383,7 @@ static func look(v: Dictionary, i: int, role: String, wear := "", suit_ := {}, k
 	var face: String = "girl" if kid and woman else "boy" if kid else ["woman0", "woman1", "woman0"][s / 23 % 3] if woman else "smith" if role == "smith" and wear == "" else ["man0", "man1", "man2", "sailor"][s / 23 % 4]
 	var locks := "wig" if o.get("wig", false) and not woman else "crown" if face == "smith" else "braid" if woman and s / 29 % 2 == 0 or kid and woman else "w" if woman else "m"
 	return {"name": key(o.set, woman, face, locks, o.hn, kid, o.get("cane", false)), "far": key(o.set, woman, "boy" if kid else "woman0" if woman else "man0" if face in ["man0", "man2"] else "man1", "wig" if locks == "wig" else "w" if woman else "m", o.hn, kid) + "_far",
-		"skin": skin, "hair": hair, "hat": Color(str(o.hat)), "shirt": Color(str(o.top)), "pants": Color(str(o.legs)), "sign": sign_of(o), "hn": o.hn}
+		"skin": skin, "hair": hair, "hat": Color(str(o.hat)), "shirt": Color(str(o.top)), "pants": Color(str(o.legs)), "sign": sign_of(o)}
 
 
 ## Прежнее тело: когда нарядов нет.

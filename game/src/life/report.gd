@@ -533,7 +533,7 @@ static func scenery(p: Vector3) -> Dictionary:
 ## Последняя глубокая вода перед этим берегом.
 static func landing(v: Vehicle, p: Vector3) -> Vector3:
 	var c := v.global_position
-	var need := v.draft() + 0.6
+	var need := v.draft() + 0.8
 	var out := c
 	for i in 40:
 		var q := c.lerp(p, i / 39.0)

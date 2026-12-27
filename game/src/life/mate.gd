@@ -1495,7 +1495,7 @@ func _shoal(want: float, fw: Vector3, dt: float) -> float:
 		return want if _alt == INF else _alt
 	_shoal_t = 0.5
 	# Шлюпке с осадкой по колено метр под килем ни к чему: иначе она к берегу не подойдёт вовсе. По дороге, что капитан промерил, - тоже.
-	var need := ship.draft() + (0.35 if not Pilot._way_of(self).is_empty() else clampf(0.35 + (ship._len - 7.0) * 0.05, 0.35, 0.6))
+	var need := ship.draft() + (0.35 if not Pilot._way_of(self).is_empty() else clampf(0.35 + (ship._len - 7.0) * 0.14, 0.35, 0.9))
 	var way := maxf(0.0, ship.linear_velocity.dot(fw))
 	var far := ship._len * 0.5 + 12.0 + way * clampf(ship._len * 0.6, 7.0, 16.0)
 	var here := _deep(Vector3.ZERO, 0.0)
@@ -1610,7 +1610,6 @@ func _hauled(_dt: float) -> bool:
 		return ship.kedge.ready()
 	if DeckLine.able(ship) == 0:
 		return true  # на борту один рулевой, он и толкает
-	ship.rig.slack()
 	var l := DeckLine.hold(ship, "pole", ship.pilot.shove)
 	l.draw()
 	return l.count() > 0 or Time.get_ticks_msec() - l.since > 20000
