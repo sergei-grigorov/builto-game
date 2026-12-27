@@ -562,15 +562,7 @@ static func lose(v: Dictionary, n: int, floor_ := 4, why := "raid") -> int:
 	return k
 
 
-## Дома ли он и свободен: не в лесу с артелью и не занят на улице чужим делом. Кого не видно, тот в доме.
-static func idle(v: Dictionary, i: int) -> bool:
-	if v.has("cut") and i in G.folk.lumber.away(v):
-		return false
-	var q := body(v, i)
-	return q == null or q.brain == null and not q.guest
-
-
-## Люди в дорогу: кто стоит рядом - тех и забираем, остальных по списку, а кто в лесу или занят - последними. Не меньше одного мужчины и одной женщины в ватаге, если есть.
+## Люди в дорогу: кто стоит рядом - тех и забираем, остальных по списку. Не меньше одного мужчины и одной женщины в ватаге, если есть.
 static func crowd(v: Dictionary, n: int) -> Array:
 	var all := ids(v)
 	var near: Array[int] = []
@@ -578,8 +570,7 @@ static func crowd(v: Dictionary, n: int) -> Array:
 		if is_instance_valid(q) and is_same((q as Person).village, v) and not (q as Person).guest and not (q as Person).kid and (q as Person).brain == null and (q as Person).index in all:
 			near.append((q as Person).index)
 	var boss := Elder.chief(v)
-	var rest := all.filter(func(i: int) -> bool: return not i in near)
-	all = near + rest.filter(func(i: int) -> bool: return idle(v, i)) + rest.filter(func(i: int) -> bool: return not idle(v, i))
+	all = near + all.filter(func(i: int) -> bool: return not i in near)
 	if boss in all and all.size() > n:
 		all.erase(boss)
 	var out := []
