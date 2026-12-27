@@ -89,20 +89,14 @@ func run(t: Node, seed_v: int) -> void:
 	var seen := 0
 	var from_ms := Time.get_ticks_msec()
 	v.work = 3.0
-	G.sky.time = floorf(G.sky.time) + 0.312  # полвосьмого утра: в полдень артель на час уходит обедать, и темп был бы не её
+	G.sky.time = floorf(G.sky.time) + 0.4
 	var walk: GDScript = load("res://tests/run_walk.gd")
 	var book := {}
 	var piles := PackedStringArray()
-	var days := {}  # строитель -> что делал, раз в четыре секунды игры
 	for i in 140:  # до леса и обратно бывает далеко, а в дождь не работают
 		for k in 8:
 			await t.sec(0.25)
 			walk.tally(book, v, 0.25)
-		if i % 2 == 0 and v.get("crew"):
-			for o: Variant in G.folk.people:
-				if is_instance_valid(o) and is_same((o as Person).village, v) and not (o as Person).kid and (v.crew as Crew).lays(o):
-					var w: Array = days.get_or_add("%s №%d" % [o.role, o.index], [])
-					w.append("%d с: %s, _t %.0f, до стройки %.0f" % [i * 2, walk.busy(o, v), o._t, G.flat(o.global_position - (v.get("site", v.fire) as Vector3)).length()])
 		if i % 10 == 0 and v.get("crew"):
 			piles.append("%.0f/%d" % [(v.crew as Crew).pile, most - (v.queue as Array).size()])
 		G.sky.rain = 0.0
@@ -121,9 +115,6 @@ func run(t: Node, seed_v: int) -> void:
 	# Время здесь игровое: на машине без видеочипа кадров мало, и по часам на стене проверка идёт втрое дольше.
 	var pace := (laid - 1) / maxf(0.1, (seen - first) * 2.0 / 60.0) if first >= 0 else 0.0
 	t.ok(pace > 3.0, "стройка не стоит: первая деталь через %d с игры, дальше %.1f в минуту игры; по часам на стене %.0f с" % [first * 2 + 2, pace, (Time.get_ticks_msec() - from_ms) * 0.001])
-	print("    кончили в %.1f ч; строители, пока было что класть:" % G.sky.hour())
-	for k: String in days:
-		print("      ", k, ": ", " | ".join(days[k]))
 	print("    материал/уложено раз в 20 с: ", " ".join(piles))
 	walk.told(book, v)
 	if v.has("site"):

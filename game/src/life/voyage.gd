@@ -371,10 +371,11 @@ func _decide() -> void:
 ## Капитан сам ведёт судно к причалу. Любой приказ о курсе отменяет заход.
 func put_in(c: Squad, v: Dictionary) -> void:
 	if is_instance_valid(c.vessel):
-		if c.vessel._len > 32.0:
+		var at := Harbor.haven(v, c.vessel._len, c.vessel.draft() + 0.2, c.vessel.global_position)
+		if c.vessel._len > 32.0 or at == Vector3.INF:
 			G.say(c.roads(v), "ok")  # такому судну в порту тесно: встаёт на рейде
 			return
-		sail_to(c, Harbor.dock(v, c.vessel._len), Lang.t("на порт %s") % v.name, str(v.id))
+		sail_to(c, at, Lang.t("на порт %s") % v.name, str(v.id))  # причал мелок - на рейд
 
 
 ## То же к любому месту на воде.

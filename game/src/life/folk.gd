@@ -341,6 +341,7 @@ func _physics_process(dt: float) -> void:
 
 
 func _exit_tree() -> void:
+	Settlers.aboard.clear()
 	throng.clear()
 	deckhands.clear()
 	shore.clear()
@@ -964,10 +965,10 @@ func _next_kind(v: Dictionary) -> String:
 	var own := elder.steward.next(v)
 	if own != "":
 		return own
-	if _lost(v) >= 0:
-		return "rebuild"  # сперва крыша погорельцам, и на том же месте, а огород и барак подождут
 	if v.get("want") is String and Fate.fits(v, v.want):
 		return Fate.grant(v)
+	if _lost(v) >= 0:
+		return "rebuild"
 	if v.get("extra", false) and (v.done as Array).size() > 1:
 		v.extra = false
 		v.gift = float(v.gift) - GIFT
