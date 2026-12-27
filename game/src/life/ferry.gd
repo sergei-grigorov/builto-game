@@ -124,13 +124,13 @@ func _hire(_F: Freight) -> int:
 	if door == Vector3.INF:
 		return 0
 	for i in 2:
-		G.folk.dockside._hire.append([self, func() -> void:
-			if done:
+		G.folk.dockside._hire.append(func() -> void:
+			if not is_instance_valid(self) or done:
 				return
 			var w := Rower.new()
 			w.boat = self
 			w.i = i * 2
-			men.append(Brain.spawn(b, 300 + slot * 2 + i, "fisher", door, w))])
+			men.append(Brain.spawn(b, 300 + slot * 2 + i, "fisher", door, w)))
 	return 2
 
 
@@ -176,7 +176,8 @@ func what() -> String:
 
 func _quay() -> Vector3:
 	var p: Vector3 = spot[0]
-	return Vector3(p.x, Dockside.mirror(p) - 0.12, p.z)
+	var l := G.world.water_level(p.x, p.z)
+	return Vector3(p.x, (l if l > -900.0 else p.y) - 0.12, p.z)
 
 
 func _quay_yaw() -> float:
@@ -260,7 +261,7 @@ func _physics_process(dt: float) -> void:
 
 
 func work(dt: float) -> void:
-	var off := o.over or o.gone or Dockside.dead(o.v) or not is_instance_valid(ship) or ship.lost
+	var off := o.over or o.gone or not is_instance_valid(ship) or ship.lost
 	_wait += dt
 	match _step:
 		"crew":
@@ -589,7 +590,8 @@ func drop() -> void:
 		if (q as Person).brain is Rower and (((q as Person).brain as Rower).aboard or not (q as Person).brain.ghost):
 			((q as Person).brain as Rower).leave(q, bank())
 		else:
-			(q as Person).depart()
+			G.folk.people.erase(q)
+			(q as Person).queue_free()
 	men.clear()
 	queue_free()
 
@@ -610,7 +612,8 @@ class Rower extends Tender.Oarsman:
 		q._get_up()
 		q.collision_layer = G.LAYER_BODY
 		if aboard:
-			Boarding.send(q, Boarding.beside(to, i) + Vector3(0, 0.05, 0))
+			q.global_position = to + Vector3(i * 0.6 - 0.5, 0.3, 0)
+			q.reset_physics_interpolation()
 		q.state = "idle"
 		aboard = false
 		off = true
@@ -640,6 +643,5 @@ class Rower extends Tender.Oarsman:
 		var go := q._follow(dt)
 		if q._steps.is_empty():
 			aboard = true
-			Boarding.send(q, f.seat(i)[0], f)
 			G.snd.any("creak", 3, f.global_position, -12.0)
 		return [go, 1.8 if go != Vector3.ZERO else 0.0]

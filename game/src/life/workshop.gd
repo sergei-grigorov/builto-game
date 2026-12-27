@@ -13,7 +13,6 @@ const GAME: Array[String] = ["meat", "hide", "bone", "fat"]
 const FIRM: Array[String] = ["anvil", "workbench", "loom", "rack", "quern"]
 const HOT := 380  # жарче этого костёр не даст: нужна плавильня
 const SMELTER := 28  # камней в плавильне
-const LOAD := 5  # ударов работы на одну ношу камня
 const NEAR := 26.0  # так далеко от склада верстак ещё свой
 const FREE: Array[String] = ["own", "stay", "follow", "stock", "log", "stone", "food", "fiber", "plank", "plant"]
 
@@ -536,29 +535,15 @@ static func _smelter(s: Squad) -> Array:
 		return []
 	var key := "smelt %d" % s.get_instance_id()
 	var put := [0]
-	var out := []
-	for i in 3:
-		# Камень носят от кучи: принёс, уложил, пошёл за следующим.
-		out.append(_grab(s, Rising.done.bind(key)))
-		out.append({"go": xf.origin - xf.basis.z * 1.5, "r": 1.4, "do": "build", "t": 14.0, "face": xf.origin, "carry": "stone", "undo": Rising.done.bind(key), "each": func() -> bool:
-			put[0] += 1
-			Rising.at(key, xf, "stone", Oven.of("oven_smelt").body, put[0] / (3.0 * LOAD))
-			return put[0] % LOAD == 0, "fn": Callable()})
-	out[-1].fn = func() -> void:
+	return [{"go": xf.origin - xf.basis.z * 1.5, "r": 1.4, "do": "build", "t": 40.0, "face": xf.origin, "carry": "", "undo": Rising.done.bind(key), "each": func() -> bool:
+		put[0] += 1
+		Rising.at(key, xf, "stone", Oven.of("oven_smelt").body, put[0] / 14.0)
+		return put[0] >= 14, "fn": func() -> void:
 		Rising.done(key)
 		if s.spend({"stone": SMELTER}):
 			var f := G.fires.make(xf.origin + Vector3(0, 0.02, 0), "oven_smelt", xf.basis.get_euler().y)
 			f.folk = true
-			G.snd.at("place_stone", xf.origin)
-	return out
-
-
-## Взять ношу камня из кучи у склада.
-static func _grab(s: Squad, undo := Callable()) -> Dictionary:
-	var out := {"go": s.depot, "r": 2.2, "do": "lift", "t": 1.2, "face": s.depot, "carry": "", "fn": Callable()}
-	if undo.is_valid():
-		out.undo = undo
-	return out
+			G.snd.at("place_stone", xf.origin)}]
 
 
 ## Свободное ровное место у склада.
@@ -593,19 +578,6 @@ static func _assemble(s: Squad, q: Person, o: Dictionary, men: Array, need: int)
 	var unit := int(o.got)
 	var me := (q.brain as Mate).m
 	var here: Dictionary = o.get_or_add("here", {})
-	if Oven.built(o.id):
-		# Каменщик кладёт то, что сам принёс; вдвоём носят и кладут каждый своё.
-		var laid := [0]
-		return [_grab(s), {"go": at, "r": 1.1, "do": "build", "t": 14.0, "face": c, "carry": "stone", "each": func() -> bool:
-			if int(o.got) != unit or not s.deals.any(func(x: Dictionary) -> bool: return is_same(x, o)):
-				return true
-			laid[0] += 1
-			o.work = float(o.work) + 1.15 / float(need) * Squad.zeal(me)
-			_show(s, o, c, float(o.work) / long)
-			if float(o.work) < long:
-				return laid[0] >= LOAD
-			_done(s, q, o, c)
-			return true, "fn": Callable()}]
 	return [{"go": at, "r": 1.1, "do": "forge" if w.get("at", "") == "anvil" else "build", "t": 240.0, "face": c, "carry": "", "undo": func() -> void: here.erase(me.name), "each": func() -> bool:
 		if int(o.got) != unit or not s.deals.any(func(x: Dictionary) -> bool: return is_same(x, o)):
 			return true
@@ -625,26 +597,13 @@ static func _key(o: Dictionary) -> String:
 	return "deal %s" % str(o.no)
 
 
-## Крупное видно с первых ударов: бревно на подкладках, кладка печи или рама верстака.
+## Крупное видно с первых ударов: бревно на подкладках или кладка печи.
 static func _show(s: Squad, o: Dictionary, c: Vector3, k: float) -> void:
 	var live := func() -> bool: return s.deals.any(func(x: Dictionary) -> bool: return is_same(x, o))
 	if Oven.built(o.id):
 		Rising.at(_key(o), Transform3D(Basis.IDENTITY, c), "stone", Oven.of(o.id).body, k, live)
 	elif Squad.BIG.has(o.id):
 		Rising.at(_key(o), Transform3D(Basis(Vector3.UP, 0.3), c), "log", Vector3(Squad.big_len(o.id, int(o.k)), 0.34, 0.34), k, live)
-	elif _joinery(o.id) and not str(way(s, o.id).get("at", "")) in FIRM:
-		var size: Vector3 = Items.get_def(o.id).part.size
-		var p := Vector3(c.x, G.world.top(c.x, c.z), c.z)
-		Rising.at(_key(o), Transform3D(Basis(Vector3.UP, 0.3), p), "frame", size, k, live)
-
-
-## Крупная мебель из досок и бруса: её собирают на земле, на виду.
-static func _joinery(id: String) -> bool:
-	var d := Items.get_def(id)
-	if not d.has("part") or not d.part.get("size") is Vector3 or Items.weight({"id": id, "n": 1}) <= 12.0:
-		return false
-	var size: Vector3 = d.part.size
-	return size.x > 0.6 and size.y > 0.4 and size.y < 2.2 and ways(id).any(func(w: Dictionary) -> bool: return w.how == "make" and (w.need.has("plank") or w.need.has("log") or w.need.has("beam")))
 
 
 ## Сколько секунд общей работы на одну штуку.

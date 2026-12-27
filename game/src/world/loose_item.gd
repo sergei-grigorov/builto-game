@@ -79,7 +79,7 @@ func setup(s: Dictionary, size: Vector3) -> void:
 		if G.player:
 			add_collision_exception_with(G.player)
 		body_shape_entered.connect(_strike)
-	G.dye(mi, "lift", clampf(0.55 - size.y, 0.0, 0.5))
+	mi.set_instance_shader_parameter("lift", clampf(0.55 - size.y, 0.0, 0.5))
 	var real: bool = not str(d.m).begins_with("p_")
 	if real and mi.mesh:
 		var a := mi.mesh.get_aabb()

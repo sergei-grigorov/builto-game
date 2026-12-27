@@ -655,7 +655,7 @@ func _away(need: float) -> void:
 	T.ok(P.deck == ship, "игрок остался на палубе")
 	await _order("Лечь в дрейф")
 	await _order("Отдать якорь")
-	await T.till(func() -> bool: return not is_instance_valid(ship) or ship.moored, 25.0)  # люди сперва идут к канату
+	await T.sec(4.0)
 	T.ok(ship.moored, "на якоре")
 
 

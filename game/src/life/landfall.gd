@@ -18,6 +18,7 @@ var road: Array[Vector3] = []  # по сходням, в осях судна
 var gang: Brow = null
 var _sent := false
 var _moor := false
+var _lost := 0  # сколько раз не дошёл с вопросом
 var _walked := 0.0
 var _miles := PackedFloat32Array()
 
@@ -44,8 +45,15 @@ func tick() -> String:
 		"shore":
 			return _sail()
 		"wait":
+			var now := G.folk.report.now
 			if G.sky.time > float(r.due):
 				r.ask = "sea"
+			elif str(now.get("key", "")) == _key():
+				if str(now.step) == "say":
+					r.heard = true
+			elif not r.has("heard"):
+				r.ask = ""  # не дошёл до капитана: спросят ещё раз
+				_lost += 1
 		_:
 			var by := near()
 			if G.sky.time > float(r.due) or s.host != null or s.mates.size() < 2:
@@ -164,15 +172,20 @@ static func haven(c: Vector3, need: float) -> Dictionary:
 	return {}
 
 
+func _key() -> String:
+	return "burial %d" % int(d.rec.id)
+
+
 func _ask() -> void:
 	var s := d.crew
 	var text := Lang.t("Капитан, на палубе лежит %s. Похороним на берегу или в море?") % d.who
 	var acts := [[Lang.t("На берег"), func() -> void: decide("shore")], [Lang.t("В море"), func() -> void: decide("sea")]]
-	if G.folk.report.tell(s, "burial %d" % int(d.rec.id), text, false, acts):
+	if _lost < 2 and G.folk.report.tell(s, _key(), text, false, acts):
 		d.rec.ask = "wait"
-	elif Report.mine() != s and G.player.active and not G.player.dead and G.player.global_position.distance_to(s.vessel.global_position) < HEAR + s.vessel._len * 0.5:
-		# Капитан на причале или на берегу рядом: старший окликает его с палубы.
+	elif (_lost >= 2 or Report.mine() != s) and G.player.active and not G.player.dead and G.player.global_position.distance_to(s.vessel.global_position) < HEAR + s.vessel._len * 0.5:
+		# Капитан на причале, на берегу рядом или к нему не пробраться: старший окликает его.
 		d.rec.ask = "wait"
+		d.rec.heard = true
 		_call = {"acts": acts, "ship": s.vessel, "until": Time.get_ticks_msec() + 40000}
 		for m: Dictionary in s.mates:
 			var q := s.person(m)
@@ -383,8 +396,8 @@ func _along(s: float) -> Vector3:
 
 ## Идут по сходням друг за другом. true - все на суше.
 func step(dt: float) -> bool:
-	_walked = minf(_miles[-1], _walked + dt * 0.9)
-	return _walked >= _miles[-1]
+	_walked += dt * 0.9
+	return _walked + GAP + 0.2 >= _miles[-1]  # передний в конце дороги, остальные за ним и тоже на суше
 
 
 ## Где на этой дороге идёт человек: первый, второй и те, кто за ними.

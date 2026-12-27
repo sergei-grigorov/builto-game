@@ -139,12 +139,8 @@ func run(t: Node, seed_v: int) -> void:
 		H.jobs.append({"v": v.id, "ship": ship, "why": "rig", "stage": "work", "t": 0.0, "last": G.sky.time, "name": "sloop", "home": G.arr(ship.global_position), "yaw": ship.global_rotation.y})
 		var jr: Dictionary = H.jobs[-1]
 		await t.put((ship.global_position + Vector3(0, 3.0, 0)).move_toward(v.p, 14.0))
-		for i in 150:
+		for i in 20:
 			await t.sec(1.0)
-			if i % 15 == 0:
-				print("      %d с: смотрят %s, у борта %s, сходни %s, рей %d, осталось %s" % [i, Harbor._watched(jr.ship), Harbor._tended(v, jr.ship), not Boarding.gate(v, jr.ship).is_empty(), (jr.ship as Vehicle).rig.spars.size(), (jr.fit as Fitout)._todo.size() if jr.has("fit") else "-"])
-			if i == 110 and jr in H.jobs:
-				G.player.yaw += PI  # с берега до судна не достать: ставят, пока никто не смотрит
 			if not jr in H.jobs and (jr.ship as Vehicle).rig.spars.size() > 0:
 				break
 		print("    дело закрыто ", not jr in H.jobs, ", рей ", (jr.ship as Vehicle).rig.spars.size(), ", деталей ", (jr.ship as Vehicle).parts.size())

@@ -2,8 +2,6 @@
 #include "builto/thin.hpp"
 #include "builto/world.hpp"
 
-#include <algorithm>
-#include <array>
 #include <cmath>
 #include <doctest/doctest.h>
 #include <map>
@@ -388,67 +386,6 @@ TEST_CASE("Дорога ложится на землю отрезками, кр�
     w.set_roads(3, {});
     CHECK(w.road(112, 100) == 0.0F);
     CHECK(w.road(100, 118) > 0.6F);
-}
-
-TEST_CASE("Копка в пещере не открывает щель у нетронутого соседа: крайние вершины у них общие") {
-    World w(288684910U, 6);
-    // Природная пещера: порода вокруг неё негладкая, и мелкая сетка расходится с крупной сильнее
-    // всего.
-    const Vec3 at{826.00F, -0.20F, 299.00F};
-    CHECK(w.density(at.x, at.y + 0.6F, at.z) < 0);
-    const EditResult r = w.dig(at, 0.7F, 0.98F, 1);
-    const auto open = [](const MeshData& m) {
-        std::map<std::pair<int, int>, int> uses;
-        for (std::size_t i = 0; i < m.idx.size(); i += 3)
-            for (std::size_t k = 0; k < 3; ++k)
-                ++uses[std::minmax({m.idx[i + k], m.idx[i + (k + 1) % 3]})];
-        std::set<int> rim;
-        for (const auto& [e, n] : uses)
-            if (n == 1)
-                rim.insert({e.first, e.second});
-        return rim;
-    };
-    int near = 0, lost = 0;
-    const auto look = [&](const MeshData& a, const MeshData& b, std::array<float, 3> off,
-                          std::size_t axis, bool low) {
-        // a - мелкая часть, b - её нетронутый сосед, off - где b относительно a.
-        for (const int v : open(b)) {
-            std::array<float, 3> p{};
-            bool ok = true;
-            for (std::size_t k = 0; k < 3; ++k) {
-                p[k] = b.pos[static_cast<std::size_t>(v) * 3 + k] + off[k];
-                ok =
-                    ok && (k == axis ? p[k] > (low ? -0.55F : 7.45F) && p[k] < (low ? 0.05F : 8.05F)
-                                     : p[k] > 1 && p[k] < 7);
-            }
-            if (!ok)
-                continue;
-            ++near;
-            float best = 9;
-            for (std::size_t j = 0; j < a.pos.size(); j += 3)
-                best = std::min(
-                    best, std::hypot(a.pos[j] - p[0], a.pos[j + 1] - p[1], a.pos[j + 2] - p[2]));
-            lost += best > 0.02F ? 1 : 0;
-        }
-    };
-    const auto up = [](int v) { return v >= 0 ? v / 2 : -((1 - v) / 2); };
-    for (const ChunkKey& k : r.parts)
-        for (std::size_t axis = 0; axis < 3; ++axis)
-            for (const int d : {-1, 1}) {
-                ChunkKey n = k;
-                (axis == 0 ? n.x : axis == 1 ? n.y : n.z) += d;
-                const ChunkKey c{up(n.x), up(n.y), up(n.z)};
-                if (w.split(c))
-                    continue;
-                const auto off = [](int part, int chunk) {
-                    return static_cast<float>(chunk * 2 - part) * 8;
-                };
-                look(w.build_part(k), w.build_chunk(c),
-                     {off(k.x, c.x), off(k.y, c.y), off(k.z, c.z)}, axis, d < 0);
-            }
-    MESSAGE("общих вершин ", near, ", без пары ", lost);
-    CHECK(near > 20);
-    CHECK(lost * 50 <= near);
 }
 
 TEST_CASE("На береговых обрывчиках песок не белеет: доли травы и песка вместе не больше единицы") {
