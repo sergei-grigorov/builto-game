@@ -31,10 +31,6 @@ var _step_at := 0  # когда начался первый шаг физики 
 var _step_n := 0
 var _phys := Vector2.ZERO  # шаги физики за замер: мс и сколько их; они идут до расчётов кадра
 var _phys_now := Vector2.ZERO  # то же за этот кадр
-var _apart := Options.apart()
-var _done := 0  # когда закончились расчёты этого кадра
-var _beat := 0
-var _asked := 0  # сколько раз за замер спросили видеочип
 
 
 static func run() -> void:
@@ -44,10 +40,10 @@ static func run() -> void:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	process_priority = 100000  # последним в кадре: после него расчётов нет
 	_same = Lang.t("как есть, 75%")
 	_empty = Lang.t("совсем пусто")
-	_layer = G.sheet(20)
+	_layer = CanvasLayer.new()
+	_layer.layer = 20
 	add_child(_layer)
 	_label = Kit.label(Lang.t("Замер..."), 17, Kit.IV, true)
 	_label.position = Vector2(40, 200)
@@ -234,7 +230,7 @@ func _still() -> Callable:
 static func _backwards() -> Callable:
 	var turn := func() -> void:
 		for m: ShaderMaterial in G._mats.values():
-			if absi(m.render_priority) in [10, 20, 30, 40]:
+			if absi(m.render_priority) >= 10 and absi(m.render_priority) <= 40:  # небо и плёнка на стекле - по краям, их не трогаем
 				m.render_priority = -m.render_priority
 	turn.call()
 	return turn
@@ -316,31 +312,14 @@ func _water() -> Array:
 	return out
 
 
-## Перед отрисовкой прошлый кадр уже дорисован, и видеочип отвечает сразу. Спрашивать в расчётах нельзя: отдельный поток отрисовки
-## занят, и замер сам ставил бы главный поток в очередь за ним.
 func _pre() -> void:
-	var now := Time.get_ticks_usec()
 	if _t > _ready_at:
-		# При отдельном потоке «вывод» - сколько главный ждал, пока тот дорисует прошлый кадр.
-		_logic += (_done if _apart else now) - _at
-		if _apart:
-			_draw += now - _done
-		_beat += 1
-		if _i >= 0 and (_asked == 0 or _beat % 5 == 0):
-			_ask()
-	_at = now
-
-
-func _ask() -> void:
-	_asked += 1
-	_gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
-	var s: Shade = G.sky._shade
-	for v: SubViewport in ([s] if s.drawn else []) + ([s._still] if s.shot else []):
-		_dark += RenderingServer.viewport_get_measured_render_time_gpu(v.get_viewport_rid())
+		_logic += Time.get_ticks_usec() - _at
+	_at = Time.get_ticks_usec()
 
 
 func _post() -> void:
-	if _t > _ready_at and not _apart:
+	if _t > _ready_at:
 		_draw += Time.get_ticks_usec() - _at
 
 
@@ -354,19 +333,20 @@ func _process(dt: float) -> void:
 	if _i >= 0 and _i < _steps.size() and _t > _ready_at:
 		_n += 1
 		_phys += _phys_now
-	_done = Time.get_ticks_usec()
+		_gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+		var s: Shade = G.sky._shade
+		for v: SubViewport in ([s] if s.drawn else []) + ([s._still] if s.shot else []):
+			_dark += RenderingServer.viewport_get_measured_render_time_gpu(v.get_viewport_rid())
 	if _i >= 0 and _t < _ready_at + LONG:
 		return
 	if _i >= 0:
 		var k := float(maxi(1, _n))
-		var a := float(maxi(1, _asked))
-		_rows.append([_steps[_i][0], (_t - _ready_at) * 1000.0 / k, _gpu / a, _dark / a, _logic / k / 1000.0, _draw / k / 1000.0, _drawn(RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), _drawn(RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000, _phys.x / k, _phys.y / k])
+		_rows.append([_steps[_i][0], (_t - _ready_at) * 1000.0 / k, _gpu / k, _dark / k, _logic / k / 1000.0, _draw / k / 1000.0, _drawn(RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), _drawn(RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000, _phys.x / k, _phys.y / k])
 		if _undo.is_valid():
 			_undo.call()
 	_i += 1
 	_t = 0.0
 	_n = 0
-	_asked = 0
 	_gpu = 0.0
 	_dark = 0.0
 	_logic = 0.0
@@ -419,7 +399,6 @@ func _finish() -> void:
 	set_process(false)
 	var win := DisplayServer.window_get_size()
 	var text := Lang.t("Замер Builto %s, %s, %dx%d, качество %d, вызовов %d, треугольников %d тыс.\n") % [ProjectSettings.get_setting("application/config/version"), RenderingServer.get_video_adapter_name(), win.x, win.y, int(G.opt.quality), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000]
-	text += Lang.t("Поток отрисовки: отдельный\n") if _apart else Lang.t("Поток отрисовки: общий\n")
 	text += "\n".join(_told())
 	print(text)
 	DisplayServer.clipboard_set(text)

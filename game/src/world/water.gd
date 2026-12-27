@@ -214,8 +214,7 @@ func tint(sun: Vector3, fill: Vector3, dir: Vector4, low: Color, fog: Vector4, s
 	var b := Vector3(0.275, 0.590, 0.690).lerp(Vector3(0.08, 0.21, 0.43), g)
 	var c := Vector3(0.185, 0.420, 0.610).lerp(Vector3(0.04, 0.12, 0.34), g)
 	var warm := ((sun + fill) / Vector3(1.03, 1.0, 0.96)).lerp(Vector3.ONE, g)
-	var sky := low.srgb_to_linear()
-	var up := Vector3(sky.r, sky.g, sky.b) * Vector3(0.66, 0.94, 1.12).lerp(Vector3(0.96, 0.92, 0.98), dusk)
+	var up := Vector3(low.r, low.g, low.b) * Vector3(0.66, 0.94, 1.12).lerp(Vector3(0.96, 0.92, 0.98), dusk)
 	var brink := _lin(Vector3(0.660, 0.840, 0.700).lerp(Vector3(0.22, 0.34, 0.44), g))
 	var froth := _lin(Vector3(0.985, 0.985, 0.960)) * lamp.max(Vector3.ONE * 0.12)
 	var set_ := {

@@ -14,11 +14,13 @@ func tone() -> void:
 	for n: Node in find_children("*", "MeshInstance3D", true, false):
 		var m := n as MeshInstance3D
 		if m.material_override == G.mat("solid"):
-			G.dye(m, "tint", Paint.over(Color(str(piece.data.paint)), m.mesh, "door") if piece.data.has("paint") else Color.WHITE)
+			m.set_instance_shader_parameter("tint", Paint.over(Color(str(piece.data.paint)), m.mesh, "door") if piece.data.has("paint") else Color.WHITE)
 
 
 func setup(p: Build.Piece) -> void:
 	piece = p
+	if p.data.has("paint"):
+		tone.call_deferred()
 	transform = p.xf
 	var poly := PackedVector2Array()
 	for q: Array in p.data.poly:
@@ -28,68 +30,41 @@ func setup(p: Build.Piece) -> void:
 	_swing = -1.0 if p.data.get("left", false) else 1.0
 	for q in poly:
 		hinge = minf(hinge * _swing, q.x * _swing) * _swing
-	# Полотно - само тело: петля, форма и поворот у него одни. Рамы и стекла пока нет, см. look.
+	_leaf = Node3D.new()
+	_leaf.position.x = hinge if door else 0.0
+	add_child(_leaf)
+	var off := Vector3(-_leaf.position.x, 0, 0)
+	var frame := MeshInstance3D.new()
+	_frame = frame
+	Shade.cast(frame, true)
+	frame.material_override = G.mat("solid")
+	add_child(frame)
+	var mi := MeshInstance3D.new()
+	_dress(p, poly, door, off, frame, mi)
+	if door:
+		mi.material_override = G.mat("solid")
+		Shade.cast(mi, true)
+	else:
+		mi.material_override = G.mat("glass")
+		Shade.cast(mi, false)
+	_leaf.add_child(mi)
 	_body = StaticBody3D.new()
 	_body.collision_layer = G.LAYER_BUILD
 	_body.collision_mask = 0
 	_body.set_meta("pid", p.id)
-	_leaf = _body
-	_leaf.position.x = hinge if door else 0.0
-	var off := Vector3(-_leaf.position.x, 0, 0)
-	var own := _body.create_shape_owner(_body)
-	var lo := Vector2.INF
-	var hi := -Vector2.INF
+	var cs := CollisionShape3D.new()
+	var cv := ConvexPolygonShape3D.new()
+	var pts := PackedVector3Array()
 	for q in poly:
-		lo = lo.min(q)
-		hi = hi.max(q)
-	if _square(poly, lo, hi):
-		_body.shape_owner_set_transform(own, Transform3D(Basis.IDENTITY, Vector3((lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5, 0) + off))
-		_body.shape_owner_add_shape(own, G.build._shape(Vector3(snappedf(hi.x - lo.x, 0.001), snappedf(hi.y - lo.y, 0.001), 0.08)))
-	else:
-		var cv := ConvexPolygonShape3D.new()
-		var pts := PackedVector3Array()
-		for q in poly:
-			pts.append(Vector3(q.x, q.y, 0.04) + off)
-			pts.append(Vector3(q.x, q.y, -0.04) + off)
-		cv.points = pts
-		_body.shape_owner_add_shape(own, cv)
-	add_child(_leaf)
+		pts.append(Vector3(q.x, q.y, 0.04) + off)
+		pts.append(Vector3(q.x, q.y, -0.04) + off)
+	cv.points = pts
+	cs.shape = cv
+	_body.add_child(cs)
+	_leaf.add_child(_body)
 	if p.data.get("open", false):
 		_angle = 1.7
 		_leaf.rotation.y = _angle * _swing
-
-
-static func _square(poly: PackedVector2Array, lo: Vector2, hi: Vector2) -> bool:
-	if poly.size() != 4:
-		return false
-	for q in poly:
-		if minf(absf(q.x - lo.x), absf(q.x - hi.x)) > 0.002 or minf(absf(q.y - lo.y), absf(q.y - hi.y)) > 0.002:
-			return false
-	return true
-
-
-## Рама и полотно. Поодаль вместо них общая на участок простая модель, поэтому заводим их, только когда подошли: окон в высоком доме
-## полсотни, и все эти узлы разом входили в мир.
-func look() -> void:
-	if _frame:
-		return
-	var p := piece
-	var poly := PackedVector2Array()
-	for q: Array in p.data.poly:
-		poly.append(Vector2(q[0], q[1]))
-	var door := p.item != "window"
-	var off := Vector3(-_leaf.position.x, 0, 0)
-	_frame = MeshInstance3D.new()
-	Shade.cast(_frame, true)
-	_frame.material_override = G.mat("solid")
-	var mi := MeshInstance3D.new()
-	_dress(p, poly, door, off, _frame, mi)
-	mi.material_override = G.mat("solid" if door else "glass")
-	Shade.cast(mi, door)
-	add_child(_frame)
-	_leaf.add_child(mi)
-	if p.data.has("paint") and not raw:
-		tone()
 
 
 var _frame: MeshInstance3D

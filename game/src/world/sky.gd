@@ -32,7 +32,6 @@ var _flakes: CPUParticles3D
 var _flash := 0.0
 var _drift := 0.0
 var _cave := 0.0
-var _shut := 0.0  # насколько над головой закрыто
 var _tick := 0.0
 var _temp_col := {}
 var _shelter := false
@@ -361,8 +360,7 @@ func _apply() -> void:
 	elif G.player and G.player.deep > 3.0:
 		var k := clampf((G.player.deep - 3.0) / 6.0, 0.0, 1.0)
 		_cave = lerpf(_cave, k * G.player.closed_in, 0.25)
-		_shut = lerpf(_shut, G.player.closed_in, 0.25)
-		k *= _shut * (0.45 + 0.55 * _cave)  # темнеет от свода над головой, а не от глубины: в открытую яму светит небо
+		k *= 0.45 + 0.55 * _cave
 		shade = shade.lerp(Vector3(0.050, 0.052, 0.064), k)
 		fog_c = fog_c.lerp(Color("121018"), _cave)
 		end = lerpf(end, 30.0, _cave)
@@ -371,7 +369,6 @@ func _apply() -> void:
 		cam_low = _cave
 	else:
 		_cave = 0.0
-		_shut = 0.0
 	_amb = Vector4(shade.x, shade.y, shade.z, _amb.w)
 	_room = clampf(1.06 - (shade.y + sun.y * 0.7) * 1.15, 0.18, 1.0)
 	sun += Vector3.ONE * _flash * 1.5

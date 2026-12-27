@@ -409,10 +409,7 @@ func _war() -> void:
 	T.ok(E.ties.march(v, w) != "", "без объявления в поход не идут")
 	T.ok(E.ties.declare(v, w) == "" and G.folk.war.at_war(v, w), "война объявлена")
 	T.ok(E.ties.trade(v, w, {"rope": 1}, {}) != "", "с врагом не торгуют")
-	T.ok(E.ties.peace(v, w, 0) == "" and G.folk.war.at_war(v, w), "мира просит гонец, до ответа ещё воюем")
-	for t: Dictionary in G.folk.trek.list.duplicate():
-		if t.has("deal") and t.deal.what == "peace":
-			G.folk.trek._drop(t)
+	T.ok(E.ties.peace(v, w, 0) != "" or not G.folk.war.at_war(v, w), "мира просить рано или согласны")
 	if not G.folk.war.at_war(v, w):
 		G.folk.war.declare(v, w, "проверка")
 	var no := E.ties.march(v, w)
@@ -441,9 +438,7 @@ func _war() -> void:
 	v.erase("peace_at")
 	v.coins = 200
 	no = E.ties.peace(v, w, 80)
-	T.ok(no == "" and int(v.coins) == 120, "гонец понёс дары: %s" % no)
-	await _hasten(60, func() -> bool: return not G.folk.trek.list.any(func(t: Dictionary) -> bool: return t.has("deal")))
-	T.ok(not G.folk.war.at_war(v, w), "вернулся с миром")
+	T.ok(no == "" and not G.folk.war.at_war(v, w), "мир с дарами: %s" % no)
 	v.pop = 9
 
 

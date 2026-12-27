@@ -429,7 +429,7 @@ func _rest(f: Dictionary, r: Dictionary, q: Person, i: int) -> Array:
 		q.state = "walk"
 		q._yaw = atan2(-way.x, -way.z)
 		q.stroll = 1.1
-		q.global_position += way.limit_length(1.1 * q.lived)
+		q.global_position += way.limit_length(1.1 * q.get_physics_process_delta_time())
 		q.velocity = Vector3.ZERO
 		return [Vector3.INF, 0.0]
 	q.stroll = 0.0

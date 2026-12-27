@@ -679,7 +679,7 @@ class Rows extends StaticBody3D:
 		if m == null:
 			if list.is_empty():
 				return
-			m = G.many()
+			m = MultiMeshInstance3D.new()
 			m.multimesh = MultiMesh.new()
 			m.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 			m.multimesh.mesh = Graves.cross(n == "cross1") if n.begins_with("cross") else Graves.mound(n == "green")
