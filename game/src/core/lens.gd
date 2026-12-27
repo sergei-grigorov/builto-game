@@ -5,7 +5,7 @@ extends SubViewport
 ## сглаживает в промежуточную картинку и третьим проходом растягивает. А у окна в свой размер цвет готов сразу. Камера, лучи и мышь
 ## остаются у главного окна: ему выключен только показ.
 
-static var on := false  # пока выбирает замер, см. Bench
+static var on := true  # прежний путь остался для сравнения в замере, см. Bench
 static var share: float = ProjectSettings.get_setting("rendering/scaling_3d/scale", 1.0)  # чёткость: какая доля экрана рисуется
 static var fine := 1.0  # во сколько раз грубее брать сетки
 static var kind := 1  # сглаживание, см. Options.smooth

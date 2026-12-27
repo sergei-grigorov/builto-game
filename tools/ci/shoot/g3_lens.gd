@@ -117,14 +117,60 @@ func go(t: Node, _f: Vector3, _y: RefCounted) -> void:
 	look(h * Vector3(0.6, 1.9, -1.2), h * Vector3(-1.0, 1.0, 1.5))
 	await T.sec(12.0)
 	await pair("inside")
-	# Окно на ходу: игрок поворачивается, надписи и луч камеры на месте, выход из режима возвращает всё как было.
 	mode("lens")
-	await T.sec(0.5)
-	var cam := T.get_viewport().get_camera_3d()
-	print("ОКНО камера %s, размер %s при окне %s, показ главного выключен %s, луч %s" % [cam != null, Lens.view().size, T.get_tree().root.size, T.get_tree().root.disable_3d, cam.project_ray_normal(T.get_viewport().get_visible_rect().size * 0.5).snappedf(0.01)])
+	await T.sec(1.0)
 	G.hud.visible = true
+	var cam := T.get_viewport().get_camera_3d()
+	print("ЖИВО камера %s, размер %s при окне %s, показ главного выключен %s" % [cam != null, Lens.view().size, T.get_tree().root.size, T.get_tree().root.disable_3d])
 	(await pic()).save_jpg("/tmp/shots/g3_lens_hud.jpg", 0.9)
+	# Отставание: повернули камеру - тот же кадр обязан показать новое, иначе мир едет за надписями.
+	for m: String in ["fxaa", "lens"]:
+		mode(m)
+		await T.sec(2.0)
+		T.get_tree().paused = true
+		Engine.time_scale = 0.0
+		var home := cam.global_transform
+		await cost(6)
+		cam.global_transform = home.rotated_local(Vector3.UP, 0.2)
+		await RenderingServer.frame_post_draw
+		var one := T.get_viewport().get_texture().get_image()
+		one.convert(Image.FORMAT_RGB8)
+		var two: Image = await pic()
+		cam.global_transform = home
+		print("ЖИВО поворот, %s: первый кадр против устоявшегося %s" % [m, differ(one, two)])
+		Engine.time_scale = 1.0
+		T.get_tree().paused = false
+	mode("lens")
+	for s: float in [1.0, 0.5, 0.8]:
+		Lens.share = s
+		Lens.fit()
+		await pic()
+		print("ЖИВО чёткость %s: окно %s, порог сеток %s" % [s, Lens.view().size, Lens.view().mesh_lod_threshold])
+	Options.smooth(2)
+	print("ЖИВО качество 2: msaa ", Lens.view().msaa_3d, ", главное ", T.get_tree().root.msaa_3d, " ", T.get_tree().root.screen_space_aa)
+	Options.smooth(1)
+	# Снимок сохранения.
+	var was_path: String = G.saver.path
+	G.saver.path = "/tmp/shots"
+	G.saver.shot()
+	G.saver.path = was_path
+	# Под водой и у воды.
+	var P := G.player
+	for i in 4000:
+		var q := v + Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * (20.0 + i * 0.4)
+		var l := G.world.water_level(q.x, q.z)
+		if l > -900.0 and G.world.top(q.x, q.z) < l - 3.0:
+			look(Vector3(q.x, l + 1.2, q.z), Vector3(q.x + 5, l, q.z + 3))
+			await ready_()
+			(await pic()).save_jpg("/tmp/shots/g3_lens_water.jpg", 0.9)
+			P.global_position = Vector3(q.x, l - 1.6 - P._eye, q.z)
+			await T.sec(3.0)
+			(await pic()).save_jpg("/tmp/shots/g3_lens_under.jpg", 0.9)
+			break
 	mode("fxaa")
 	await T.sec(0.5)
-	print("ОКНО вернулось: ", Lens.view() == T.get_tree().root, " ", not T.get_tree().root.disable_3d, " ", T.get_tree().root.scaling_3d_scale)
+	print("ЖИВО вернулось: ", Lens.view() == T.get_tree().root, " ", not T.get_tree().root.disable_3d, " ", T.get_tree().root.scaling_3d_scale)
+	mode("lens")
+	await T.sec(0.3)
+	print("ЖИВО снова своё: ", Lens.view() != T.get_tree().root)
 	print("ГОТОВО")

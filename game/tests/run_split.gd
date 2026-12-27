@@ -44,7 +44,8 @@ func _light() -> void:
 	Engine.max_fps = 0
 	Engine.max_physics_steps_per_frame = 3
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	T.get_tree().root.scaling_3d_scale = 0.35  # видеочипа нет, рисует процессор: чем меньше точек, тем ближе к телефону
+	Lens.share = 0.35  # видеочипа нет, рисует процессор: чем меньше точек, тем ближе к телефону
+	Lens.fit()
 	G.sky._shade.setup(false, 512)
 
 
