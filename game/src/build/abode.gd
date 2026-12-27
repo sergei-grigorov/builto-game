@@ -383,7 +383,7 @@ func _fresh(lv: Array) -> void:
 		var got := tiers.map(func(t: Dictionary) -> Array: return [Shaped.to_mesh(t.s), t.box, t.get("beds", [])])
 		(func() -> void:
 			if is_instance_valid(me):
-				me._done(got, goods)).call_deferred())
+				me._done(got, goods)).call_deferred(), false, ship.global_position)
 
 
 func _done(got: Array, goods: Dictionary) -> void:

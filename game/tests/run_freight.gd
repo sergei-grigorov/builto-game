@@ -66,7 +66,7 @@ func _city() -> Dictionary:
 	K.era = {"brick": true, "iron": true, "tiles": true, "ship": true, "hull1": true, "hull2": true, "hull3": true, "hull4": true, "sail": true}
 	var w := {}
 	for q in K.around(G.player.global_position, 8):
-		if w.is_empty() and q.style in ["wood", "stone"] and K._shore(q) and Harbor.water(q, 16.0) > 1.4 and not Port.site(K._shore_xf(q), K._port_side(q)).is_empty():
+		if w.is_empty() and q.style in ["wood", "stone"] and K._shore(q) and Harbor.water(q, 16.0) > 1.4 and not Port.scout(K._port_job(q)).is_empty():
 			w = q
 	T.ok(not w.is_empty(), "место: %s" % w.get("name", "-"))
 	if w.is_empty():
@@ -94,6 +94,9 @@ func _city() -> Dictionary:
 func _berth(w: Dictionary, plan: String, only := "b") -> Vehicle:
 	var c: Dictionary = Shipwright.PLANS[plan]
 	var spot := G.folk.dockside.place(w, float(c.l), float(c.k), Dockside.DEEP[plan], only)
+	if spot.is_empty():
+		var p := Dockside._port(w)
+		print("    нужно длина ", c.l, " ширина ", c.k, " глубина ", Dockside.DEEP[plan], ", заняты ", G.folk.dockside.ships_at(w.id).size() + G.folk.dockside.far_at(w.id).size(), ", причалы ", (p.get("berths", []) as Array).map(func(q: Dictionary) -> String: return "глубина %.1f длина %.1f" % [float(q.deep), float(q.l)]))
 	T.ok(not spot.is_empty(), "%s: место %s" % [plan, spot.get("slot", "-")])
 	if spot.is_empty():
 		return null

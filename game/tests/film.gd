@@ -56,6 +56,12 @@ func rite(get_r: Callable, tag: String, limit: int) -> void:
 	var last := ""
 	var n := 0
 	var end := Time.get_ticks_msec() + limit * 1000
+	var told := [""]
+	var tell := func(r: Farewell.Rite) -> void:
+		var d := r as Burial.Deck
+		if d and d._land and d._land.why != told[0]:
+			told[0] = d._land.why
+			print("  ждут: ", told[0], ", вопрос ", d.rec.get("ask", "-"), ", день %.2f" % G.sky.time)
 	while Time.get_ticks_msec() < end:
 		var r: Farewell.Rite = get_r.call()
 		if r == null or r.stage == "left":
@@ -71,6 +77,7 @@ func rite(get_r: Callable, tag: String, limit: int) -> void:
 				r = get_r.call()
 				if r == null or r.stage != was:
 					break
+				tell.call(r)
 			Engine.time_scale = 1.0
 			RenderingServer.render_loop_enabled = true
 			continue

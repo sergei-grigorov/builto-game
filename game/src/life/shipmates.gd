@@ -131,6 +131,7 @@ func _physics_process(dt: float) -> void:
 			if _t > 1.5:
 				_drape_over()
 				_cloth.scale.y = clampf((_t - 1.5) / 7.0, 0.05, 1.0)
+				_covered()
 			if _t > 10.0:
 				_go("grip")
 		"grip":

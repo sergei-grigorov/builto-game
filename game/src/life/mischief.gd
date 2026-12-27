@@ -146,7 +146,7 @@ static func _rummage(c: Court, b: Mate, q: Person, face: Vector3) -> bool:
 	b.task = {"steal": "lift", "break": "stab"}.get(d.k, "eat")
 	if face != Vector3.INF:
 		var f := face - q.global_position
-		q._yaw = lerp_angle(q._yaw, atan2(-f.x, -f.z), 0.15)
+		q._yaw = lerp_angle(q._yaw, atan2(-f.x, -f.z), q.lag(0.15))
 	if float(d.t) < TAKE:
 		return false
 	if d.k == "steal":
@@ -168,7 +168,7 @@ static func _pal(c: Court, b: Mate, q: Person) -> Array:
 
 static func _swing(b: Mate, q: Person, o: Person) -> void:
 	var f := o.global_position - q.global_position
-	q._yaw = lerp_angle(q._yaw, atan2(-f.x, -f.z), 0.2)
+	q._yaw = lerp_angle(q._yaw, atan2(-f.x, -f.z), q.lag(0.2))
 	if not b.post.is_empty() and is_instance_valid(b.ship):
 		b.post.yaw = q._yaw - b.ship.global_rotation.y
 	q.state = "work"
@@ -207,7 +207,7 @@ static func _caught(c: Court, b: Mate, q: Person) -> Array:
 	b.task = ""
 	b.stride = 0.0
 	var f := G.player.global_position - q.global_position
-	q._yaw = lerp_angle(q._yaw, atan2(-f.x, -f.z), 0.15)
+	q._yaw = lerp_angle(q._yaw, atan2(-f.x, -f.z), q.lag(0.15))
 	if not b.post.is_empty() and is_instance_valid(b.ship):
 		b.post.yaw = q._yaw - b.ship.global_rotation.y
 	if float(c.deed.t) > WAIT and G.hud.name_open != "court":

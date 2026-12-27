@@ -4,11 +4,13 @@ class_name Climb
 
 const REACH := 0.72
 const STEP := 1.1  # до реи с вант дотягиваются дальше: сами тянутся к ней
+const LEAN := 0.98  # с палубы до вант тянутся через планширь, а кто уже на них, того качка не стряхнёт
 const WET := 1.9  # из воды хватаются за вант-путенсы под русленем и подтягиваются
 const OVER := 0.2  # до этой доли пути поднимаются по наружной стороне вант, выше перелезают внутрь, к мачте
 
 
-static func find(c: Vector3, rigs := true, wet := false, nets := true) -> Dictionary:
+## held - уже держится за ванты.
+static func find(c: Vector3, rigs := true, wet := false, nets := true, held := false) -> Dictionary:
 	var best := {}
 	var bd := WET if wet else REACH
 	for id in G.build.structure.near(c, 1.2):
@@ -25,7 +27,11 @@ static func find(c: Vector3, rigs := true, wet := false, nets := true) -> Dictio
 		for p: Build.Piece in v.climbs:
 			if not nets and p.data.get("form", "") == "net":
 				continue
-			var q := _try(p, v.global_transform * p.xf, c, WET if wet and p.data.get("form", "") == "net" else REACH)
+			var net: bool = p.data.get("form", "") == "net"
+			var near := net and not wet and (held or G.player.deck == v)
+			var q := _try(p, v.global_transform * p.xf, c, WET if wet and net else LEAN if near else REACH)
+			if near and not q.is_empty():
+				q.d = float(q.d) * REACH / LEAN  # лестница рядом по-прежнему ближе
 			if not q.is_empty() and q.d < bd:
 				bd = q.d
 				best = q
@@ -71,7 +77,7 @@ static func next(c: Vector3, was: Dictionary, stick: Vector2, rigs: bool, wet :=
 			var y := yard(c, STEP)
 			if not y.is_empty():
 				return y
-		return find(c, false, wet or was.get("out", false))
+		return find(c, false, wet or was.get("out", false), true, true)
 	if was.has("along"):
 		if absf(stick.y) > 0.5 and not side:
 			var q := find(c, false)
@@ -122,7 +128,7 @@ static func _try(p: Build.Piece, xf: Transform3D, c: Vector3, reach := REACH) ->
 		# А кто поднимается из воды, висит снаружи, пока не минует планширь.
 		if n.dot(xf.basis.z * float(p.data.side)) > 0.0:
 			n = -n
-		var out := t < OVER and (reach > REACH or (o.z - at.z) * float(p.data.side) > 0.0)
+		var out := t < OVER and (reach >= WET or (o.z - at.z) * float(p.data.side) > 0.0)
 		return {"at": xf * at, "n": -n if out else n, "up": (xf.basis * (hi - lo)).normalized(), "t": t, "d": d, "net": true, "out": out}
 	else:
 		return {}

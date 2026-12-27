@@ -13,7 +13,7 @@ static var on := true  # замер выключает и смотрит, ско
 
 ## Включить счёт заслонов у главного вида. Карты теней смотрят своими камерами, их это не касается.
 static func apply() -> void:
-	G.tree.root.use_occlusion_culling = on
+	Lens.view().use_occlusion_culling = on
 
 
 const NEAR := 0.16  # видеочип режет картинку в пяти сантиметрах от глаз, у края экрана - вдвое дальше
@@ -31,8 +31,8 @@ static func watch(eye: Vector3) -> void:
 		_probe.collision_mask = G.LAYER_BUILD | G.LAYER_TERRAIN
 	_probe.transform.origin = eye
 	var clear := G.player.get_world_3d().direct_space_state.intersect_shape(_probe, 1).is_empty()
-	if G.tree.root.use_occlusion_culling != clear:
-		G.tree.root.use_occlusion_culling = clear
+	if Lens.view().use_occlusion_culling != clear:
+		Lens.view().use_occlusion_culling = clear
 
 
 static func fits(item: String, size: Vector3, data: Dictionary) -> bool:
