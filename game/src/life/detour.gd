@@ -1,6 +1,6 @@
 class_name Detour
 ## Что ещё нельзя пройти насквозь, кроме домов: заложенное судно, шалаши и палатки, козлы, изгороди и постройки игрока, лодки и
-## плоты на берегу, штабеля у воды, огонь, ямы (Pits). Людям это даёт следы для Route - обходят заранее и с ближней стороны.
+## плоты на берегу, штабеля у воды, огонь. Людям это даёт следы для Route - обходят заранее и с ближней стороны.
 ##
 ## След: [обратное место, полуширина, полуглубина, место, дверь (нет), род, высота земли]. Род: ship, hut или пусто.
 ## Следы построек считаются по участкам 16 м и живут, пока участок не тронут: на ходу здесь только выборка.
@@ -60,7 +60,6 @@ static func near(at: Vector3, to: Vector3) -> Array:
 		if f.host == null and not f.boxed() and G.flat(f.global_position).distance_squared_to(mid) < FAR * FAR:
 			_sift(out, [_slab(Transform3D(Basis.IDENTITY, f.global_position), 0.42, 0.42, "")], mid, end, at.y)
 	_sift(out, heaps(), mid, end, at.y)
-	_sift(out, Pits.near(at, to), mid, end, at.y)
 	if out.size() > MOST:
 		out.sort_custom(func(a: Array, b: Array) -> bool: return Route.gap(a, at) < Route.gap(b, at))
 		out.resize(MOST)

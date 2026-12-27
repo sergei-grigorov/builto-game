@@ -31,7 +31,7 @@ func run(t: Node, seed_v: int) -> void:
 			var gone := -1
 			var made := 0.0  # сколько прошло своим ходом: у мели идут галсами и к началу возвращаются
 			var last := at
-			for i in (36 if v._len < 24.0 else 60):  # большому сперва завозят верп шлюпкой
+			for i in 36:
 				await t.sec(5.0)
 				made += G.flat(v.global_position - last).length()
 				last = v.global_position

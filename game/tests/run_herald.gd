@@ -35,8 +35,15 @@ func run(t: Node, seed_v: int) -> void:
 	v.pop = maxi(int(v.pop), 9)
 	F._people(v)
 	await t.sec(4.0)
+	Mill.tally = {}
 	for c: String in only:
 		await _side(c)
+	for k: String in Mill.tally:
+		if k.begins_with("person.gd"):
+			var e: Array = Mill.tally[k]
+			print("    дорога в потоке, %s: раз %d, в среднем %.2f мс, самое долгое %.1f мс, ждали %s" % [k, int(e[0]), float(e[1]) / maxf(1.0, float(e[0])) * 0.001, float(e[2]) * 0.001, e[3]])
+			T.ok(float(e[2]) < 60000.0, "поиск дороги короткий: %.1f мс" % (float(e[2]) * 0.001))
+	Mill.tally = null
 	_wipe()
 
 

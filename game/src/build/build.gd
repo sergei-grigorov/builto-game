@@ -1112,9 +1112,6 @@ func _finish(j: Dictionary) -> void:
 		logs = logs.merged(j.logs)
 		j.logs = {}
 	r.hewn = Build.show_hewn(self, logs, j.hewn)
-	for k: Variant in j.forms:
-		# Пока участок готовили, стапель мог опустеть: детали уже на судне, и рисует их оно.
-		j.forms[k] = (j.forms[k] as Array).filter(func(p: Piece) -> bool: return is_same(parts.get(p.id), p))
 	r.forms = Shaped.show(self, r.get("forms", {}), j.forms)
 	var cast := {}
 	for m: String in groups.keys():
@@ -1998,7 +1995,6 @@ func doom(id: int, t: float, push := Vector3.ZERO) -> void:
 
 
 func ground_changed(p: Vector3, r: float) -> void:
-	Pits.touch(p, r)
 	for id in structure.near(p, r):
 		var q: Piece = parts.get(id)
 		if q:

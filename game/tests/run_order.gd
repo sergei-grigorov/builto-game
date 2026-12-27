@@ -14,7 +14,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.set_weather("clear", 90.0)
 	G.sky.wind = 0.1
 	G.sky.time = 3.35
-	vil = load("res://tests/run_towns.gd").alive(8)
+	vil = G.folk.around(G.player.global_position, 3)[0]
 	var a := OS.get_cmdline_user_args()
 	var only: String = a[3] if a.size() > 3 else "tlrsc"
 	_rules(t)
@@ -573,8 +573,6 @@ func _riot(t: Node) -> void:
 	await spoil(t, s)
 	G.sky.time += 0.25
 	await t.sec(1.5)
-	for o: Dictionary in s.mates.slice(1):
-		o.stale = 1.6  # кто верен, решает нрав, а нам нужен бунт, где недовольных больше
 	var had := s.mates.size()
 	var food := s.count("bread")
 	var d := s.save()

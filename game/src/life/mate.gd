@@ -1487,8 +1487,8 @@ func _shoal(want: float, fw: Vector3, dt: float) -> float:
 	if _alt != INF and _clear(_alt, far) >= need and _sails_to(_alt):
 		return _alt
 	for i in range(1, 16):
-		if i == 2 and _board_t > 0.0:
-			# На этом галсе мелко, и чуть в стороне тоже: ложатся на другой. Уваливать дальше - терять всё, что вышли к ветру.
+		if i == 5 and _board_t > 0.0:
+			# На этом галсе мелко, и рядом с ним тоже: ложатся на другой, а не кружат.
 			var w := Vehicle.wind_dir()
 			var other := wrapf(atan2(w.x, w.z) - _wide() * _board, -PI, PI)
 			if _clear(other, far) >= need:

@@ -19,22 +19,6 @@ static func make(tier: int, style := "") -> Dictionary:
 	return {"v": v, "c": v.p, "r": radius(v)}
 
 
-## Живая деревня рядом для проверок, где нужны руки и дома: не хутор на два двора, если есть место крупнее, и людей не
-## меньше least. fit - что ещё от неё нужно, far - на сколько клеток искать. Пусто - такой нет.
-static func alive(least := 8, fit := Callable(), far := 6) -> Dictionary:
-	var all := G.folk.around(G.player.global_position, far).filter(func(q: Dictionary) -> bool: return not q.get("wild", false) and not q.has("empty") and not q.get("city", false) and not Fate.holds(q))
-	for tier: int in [1, 0, 2]:
-		for q: Dictionary in all:
-			if Fate.birth(q) != tier or fit.is_valid() and not fit.call(q):
-				continue
-			Ages.hurry(q)
-			if q.has("empty") or tier > 0 and (q.done as Array).size() < 6:
-				continue
-			q.pop = maxi(int(q.pop), least)
-			return q
-	return {}
-
-
 static func radius(v: Dictionary) -> float:
 	var r: float = Layout.CORE[Layout.tier(v)]
 	for l: Array in v.get("lots", []):

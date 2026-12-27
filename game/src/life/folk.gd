@@ -239,7 +239,7 @@ func _find(c: Vector2i, n: int, was: Array) -> Dictionary:
 				continue
 			# У реки селятся охотнее, в чаще - почти никогда.
 			cost += 0.0 if farm else (0.0 if by else 2.2) + (3.0 if q.biome in [3, 4, 8] and not by else 0.0)
-		if cost < bs and not (near and Layout.holed(Vector2(x, z), 32.0)):
+		if cost < bs and not (near and Layout.holed(Vector2(x, z), 24.0)):
 			bs = cost
 			best = {"x": x, "z": z, "b": q.biome, "y": q.height}
 	if near and not farm and not best.is_empty() and best.b in [3, 4, 8] and not _by_river(best.x, best.z) and r.randf() < 0.62:
