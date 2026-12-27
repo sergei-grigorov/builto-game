@@ -309,9 +309,25 @@ func _tent(t: Node, v: Dictionary) -> void:
 	G.sky.time = floorf(G.sky.time) + 1.42
 	await t.till(func() -> bool: return _men(v).size() > 3, 60.0)
 	await t.sec(6.0)
+	# Здесь смотрят, как спят в чуме, а не как отбиваются ночью от зверя: хищников уводим.
+	var beasts := G.fauna.list.filter(func(c: Creature) -> bool: return Defend.wild(c))
+	for c: Creature in beasts:
+		G.fauna.list.erase(c)
+		c.queue_free()
+	print("    хищников рядом было %d: %s" % [beasts.size(), beasts.map(func(c: Creature) -> String: return "%s %.0f м" % [c.kind, c.global_position.distance_to(v.fire)])])
 	G.sky.time = floorf(G.sky.time) + 0.93
 	var huts: Array = G.folk.dwellings(v)
-	await t.till(func() -> bool: return _men(v).all(func(q: Person) -> bool: return q._lying), 70.0)
+	var trace := {}
+	var t0 := Time.get_ticks_msec()
+	await t.till(func() -> bool:
+		for q: Person in _men(v):
+			var w: Array = trace.get_or_add(q.get_instance_id(), [])
+			if Time.get_ticks_msec() - t0 > w.size() * 8000:
+				w.append("%s %.0f м, цель от дома %.0f, _t %.0f, углов %d, тупик %.0f%s%s" % [q.state, G.flat(q.global_position - q.home).length(), G.flat(q._goal - q.home).length(), q._t, q._path.size(), q._vain, ", вода" if q._afloat else "", ", дело " + str(q._steps[0].get("do", "")) if not q._steps.is_empty() else ", тревога " + str(q.alarm.do) if not q.alarm.is_empty() else ", " + q.brain.label(q).replace("\n", " ") if q.brain else ""] + " в %.1f ч" % G.sky.hour())
+		return _men(v).all(func(q: Person) -> bool: return q._lying), 70.0)
+	for q: Person in _men(v):
+		if not q._lying:
+			print("      не лёг %s, дом выше костра на %.1f, до костра %.0f м: %s" % [q.role, q.home.y - (v.fire as Vector3).y, G.flat(q.home - (v.fire as Vector3)).length(), " | ".join(trace.get(q.get_instance_id(), []))])
 	var lie := _men(v).filter(func(q: Person) -> bool: return q._lying)
 	print("    чумов ", huts.size(), " людей ", _men(v).size(), " на ногах: ", _men(v).filter(func(q: Person) -> bool: return not q._lying).map(func(q: Person) -> Array: return [q.role, q.kid, q.state, snappedf(G.flat(q.global_position - q.home).length(), 0.1), q.brain != null, q._t]))
 	t.ok(lie.size() >= _men(v).size() - 1, "ночью легли: %d из %d" % [lie.size(), _men(v).size()])
