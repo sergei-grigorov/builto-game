@@ -108,6 +108,15 @@ def plan():
         shoots = re.search(r"^снять: +(.*)$", text, re.M)
         f.write("shoots=" + json.dumps([q.strip() for q in shoots[1].split(";") if q.strip()] if shoots else [], ensure_ascii=False) + "\n")
         f.write("pairs=" + json.dumps(two, ensure_ascii=False) + "\n")
+        # «сан: 5207 asan split 7 g x4; tsan menu» - заходы под проверкой адресов или гонок; число - запуск, в котором собран движок («движок: да»)
+        san = re.search(r"^сан: +(\d+) +(.*)$", text, re.M)
+        sans = []
+        for q in san[2].split(";") if san else []:
+            kind, what, *w = q.split()
+            times = next((int(i[1:]) for i in w if re.fullmatch(r"x\d+", i)), 1)
+            w = [i for i in w if not re.fullmatch(r"x\d+", i)]
+            sans += [{"kind": kind, "engine": san[1], "args": "--menu" if what == "menu" else " ".join(["--auto", what, *w]), "name": "_".join([kind, what, *w[1:], str(i + 1)])} for i in range(times)]
+        f.write("sans=" + json.dumps(sans, ensure_ascii=False) + "\n")
 
 
 def threads(pid):
@@ -336,6 +345,14 @@ def window(what, seed=SEED, *more):
     return max([once(what, seed, f"_{i + 1}" if times else "", *more) for i in range(max(1, times))])
 
 
+def keep_core(to):
+    """Упало - положить рядом с журналом ту самую связку: без неё адреса libbuilto в следе не прочесть."""
+    import glob
+    import shutil
+    for q in glob.glob(f"{ROOT}/game/native/bin/*linux*.so"):
+        shutil.copy(q, to)
+
+
 def heap_works():
     """Ловит ли строгая куча порчу на этой машине: запись за край блока обязана кончиться «free(): invalid pointer» и кодом -6."""
     bad = ("import ctypes; c = ctypes.CDLL(None); c.malloc.restype = ctypes.c_void_p; c.malloc.argtypes = [ctypes.c_size_t]; c.free.argtypes = [ctypes.c_void_p]; "
@@ -393,6 +410,7 @@ def once(what, seed, nth, *more):
     if code not in (0, None):
         with open(log, "ab") as g:
             g.write(f"\nКОД ВЫХОДА {code}\n".encode())
+        keep_core(shots)
     fails = re.findall(r"^ +FAIL.*$", text, re.M)
     errs = errors(text)
     print(f"СНЯТО|{name}|кадров {len(pics)}|{'дошёл' if end else 'не дошёл до конца'}{', ' + why if why else ''}, код {code}|провалов {len(fails)}|всего {int(time.monotonic() - t)} с|{'; '.join(errs)[:400]}", flush=True)
@@ -450,6 +468,8 @@ def shoot(name):
             except subprocess.TimeoutExpired:
                 pass
         code = p.poll()
+        if code not in (0, None):
+            keep_core(shots)
         try:
             os.killpg(p.pid, signal.SIGKILL)
         except ProcessLookupError:

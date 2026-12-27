@@ -414,7 +414,7 @@ func _burst(p: Build.Piece) -> void:
 	Fx.burst(at, Color("b98a58"), 14, 3.0)
 	_free_part(p)
 	if G.rng.randf() < 0.7:
-		G.loose.spawn({"id": p.item, "n": 1} if p.fix != "" and p.fix != "lamp" else G.build.stack_of(p), global_transform * p.xf, linear_velocity + Vector3(0, 1, 0))
+		G.loose.spawn({"id": p.item, "n": 1} if p.fix != "" and not p.fix in ["lamp", "lashed"] else G.build.stack_of(p), global_transform * p.xf, linear_velocity + Vector3(0, 1, 0))
 
 
 ## keep - деталь тут же вернут в другом виде, судно не пропадёт.
@@ -2263,7 +2263,7 @@ func save() -> Dictionary:
 		if p.nailed:
 			x.nail = true
 		out.append([p.item, G.xf_arr(p.xf), G.arr(p.size), x, snappedf(p.hp, 0.1)])
-	var d := {"xf": G.xf_arr(global_transform), "water": water, "rooms": bilge.rooms.map(func(r: Dictionary) -> float: return snappedf(r.water, 0.001)), "moored": moored, "trap": trap, "held": held, "sunk": sunk, "folk": folk,  "on": [stowed.get_index(), G.xf_arr(_berth)] if stowed and is_instance_valid(stowed) else [], "parts": out}
+	var d := {"xf": G.xf_arr(global_transform), "water": water, "rooms": bilge.rooms.map(func(r: Dictionary) -> float: return snappedf(r.water, 0.001)), "moored": moored, "trap": trap, "held": held, "sunk": sunk, "folk": folk,  "on": [G.game.hulls().find(stowed), G.xf_arr(_berth)] if stowed and is_instance_valid(stowed) else [], "parts": out}
 	if _down > 0:
 		d.down = [_down, G.arr(berth) if berth != Vector3.INF else [], berth_by.map(func(p: Vector3) -> Array: return G.arr(p))]
 	if kind != "":

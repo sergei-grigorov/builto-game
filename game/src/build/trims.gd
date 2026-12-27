@@ -56,7 +56,7 @@ static func ready(tag_: String) -> String:
 		G.keep(_size, name, got[0])
 		var m := G.sewn(got[1], true)
 		if far:
-			m.set_meta("husk", [[0.0, got[1][Mesh.ARRAY_VERTEX]]])
+			G.note(m, "husk", [[0.0, got[1][Mesh.ARRAY_VERTEX]]])
 		G.keep_mesh(name + ("_far" if far else ""), m)
 	return name
 
