@@ -2304,12 +2304,12 @@ func _curb(t: Town, i: int, melt := false) -> void:
 	if not G.player.active:
 		_lay_curb(t, i, _visible_stones(key, f), melt)
 		return
-	var one: Node = t.fine.get(i)
+	var id := (t.fine[i] as Node).get_instance_id() if t.fine.get(i) != null else 0  # делу - номер, а не узел: см. G.rush
 	G.rush(func() -> void:
 		var open := _visible_stones(key, f)
 		(func() -> void:
 			# Пока считали, модель могли сменить или убрать: у новой камни свои.
-			if is_instance_valid(t.node) and is_instance_valid(one) and is_same(t.fine.get(i), one) and not t.curb.has(i):
+			if is_instance_valid(t.node) and is_instance_id_valid(id) and is_same(t.fine.get(i), instance_from_id(id)) and not t.curb.has(i):
 				_lay_curb(t, i, open, melt)).call_deferred())
 
 
@@ -2346,10 +2346,12 @@ func _steps(t: Town, i: int, curb: MultiMeshInstance3D) -> void:
 	var l: Array = (t.v.lots[i] as Array).duplicate()
 	if int(l[6]) != 1:
 		return
+	var id := curb.get_instance_id()  # делу - номер, а не узел: см. G.rush
 	G.rush(func() -> void:
 		var list := pieces(l[4], i)
 		(func() -> void:
-			if not is_instance_valid(curb) or not is_instance_valid(t.node) or curb.is_queued_for_deletion():
+			var c := instance_from_id(id) as Node
+			if c == null or not is_instance_valid(t.node) or c.is_queued_for_deletion():
 				return
 			var front := _front(l, list, i, t.v.lots)
 			if front.is_empty():
@@ -2357,10 +2359,11 @@ func _steps(t: Town, i: int, curb: MultiMeshInstance3D) -> void:
 			G.rush(func() -> void:
 				var m := bake(front)
 				(func() -> void:
-					if not is_instance_valid(curb) or curb.is_queued_for_deletion() or t.curb.get(i) != curb:
+					var o := instance_from_id(id) as Node
+					if o == null or o.is_queued_for_deletion() or t.curb.get(i) != o:
 						return
 					var n := _still(t, m, xf(l) * SNUG)
-					n.reparent(curb)
+					n.reparent(o)
 					if G.player.active:
 						Melt.show(n)).call_deferred())).call_deferred())
 

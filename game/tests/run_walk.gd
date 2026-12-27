@@ -323,15 +323,8 @@ func _site(t: Node, v: Dictionary) -> void:
 	var lay := 0.0
 	var t0 := Time.get_ticks_msec()
 	var shots := 0
-	var book := {}
-	var piles := PackedStringArray()
-	var was_ms := t0
 	while Time.get_ticks_msec() - t0 < 150000 and not (v.queue as Array).is_empty():
 		await t.sec(0.2)
-		tally(book, v, (Time.get_ticks_msec() - was_ms) * 0.001)
-		was_ms = Time.get_ticks_msec()
-		if was_ms - t0 > piles.size() * 15000:
-			piles.append("%.0f/%d" % [c.pile, need - (v.queue as Array).size()])
 		if (v.queue as Array).size() < need and c.pile < 6.0:
 			c.pile = 12.0  # чтобы стройка не ждала брёвен
 		elif Time.get_ticks_msec() - t0 > 40000:
@@ -375,8 +368,6 @@ func _site(t: Node, v: Dictionary) -> void:
 	lay = need - (v.queue as Array).size()
 	print("    за %.0f с положено %d деталей из %d; внутри %s, в воздухе %s, топтались %s" % [(Time.get_ticks_msec() - t0) / 1000.0, lay, need, inside.values(), air.values(), stuck.values()])
 	t.ok(lay > 12, "дом растёт: %d деталей" % lay)
-	print("    материал/уложено раз в 15 с: ", " ".join(piles))
-	told(book, v)
 	if lay <= 12:
 		print("    до костра %.0f м, материала %.0f, ступень %s, первая деталь %s, люди: %s" % [G.flat(o - f).length(), c.pile, v.get("stage", ""), str((v.queue as Array)[0][0]), _men(v).map(func(q: Person) -> String: return "%s %s %s" % [q.role, last.get(q.get_instance_id(), "?"), q.brain.label(q).split("\n")[0] if q.brain else ""])])
 	t.ok(inside.values().all(func(s: float) -> bool: return s < 2.5), "внутрь стен с ношей не лезут")
@@ -516,70 +507,3 @@ func _camp(t: Node, v: Dictionary) -> void:
 	q._get_up()
 	q.state = "idle"
 	t.ok(not q._pad.visible and q._sk.rotation == Vector3.ZERO, "встал: подстилка убрана")
-
-
-# --- чем заняты люди
-
-
-## Чем человек занят сейчас. Чьё это поручение, видно по тому, кто его выдал.
-static func busy(q: Person, v: Dictionary) -> String:
-	if q.brain != null:
-		var sc: Script = q.brain.get_script()
-		var n := str(sc.get_global_name())
-		return "разум " + (n if n != "" else q.brain.label(q).replace("\n", " "))
-	if not q.alarm.is_empty():
-		return "тревога"
-	if q._steps.is_empty():
-		if q.state == "walk" and q._post != Vector3.INF:
-			return "идёт к своей работе"
-		return {"work": "своя работа", "walk": "гуляет", "idle": "стоит", "sit": "сидит", "sleep": "спит"}.get(q.state, q.state)
-	var how := "" if q._on else ", в пути"
-	var does := q._steps.map(func(e: Dictionary) -> String: return str(e.get("do", "")))
-	var who := ""
-	for e: Dictionary in q._steps:
-		var fn: Variant = e.get("fn")
-		if who == "" and fn is Callable and (fn as Callable).is_valid() and (fn as Callable).get_object() != null:
-			var sc: Variant = (fn as Callable).get_object().get_script()
-			who = str((sc as Script).get_global_name()) if sc is Script else ""
-	if q._steps.any(func(e: Dictionary) -> bool: return e.has("track")) or "aim" in does:
-		return "охота" + how
-	if "build" in does:
-		return "кладёт" + how
-	if who == "Crew" or who == "":
-		var c: Variant = v.get("crew")
-		var goal := Vector3.INF
-		for e: Dictionary in q._steps:
-			if e.get("do", "") == "drop" and e.get("go", Vector3.INF) != Vector3.INF:
-				goal = e.go
-		var home := is_instance_valid(c) and goal != Vector3.INF and (c as Crew).placed() and G.flat(goal).distance_to(G.flat((c as Crew).store())) < 4.0
-		return ("несёт на стройку" if home and q._load.visible else "за материалом" if home else "Crew " + "+".join(does)) + how
-	return "%s %s%s" % [who, "+".join(does), how]
-
-
-static func tally(book: Dictionary, v: Dictionary, dt: float) -> void:
-	var seen := 0
-	for q: Variant in G.folk.people:
-		if not is_instance_valid(q) or not is_same((q as Person).village, v) or (q as Person).kid:
-			continue
-		if (q as Person).guest and not (q as Person).brain is Lumber.Woodsman:
-			continue
-		seen += 1
-		var k := busy(q, v)
-		var row: Dictionary = book.get_or_add(k, {})
-		row[(q as Person).role] = float(row.get((q as Person).role, 0.0)) + dt
-	if int(v.pop) > seen:
-		var row: Dictionary = book.get_or_add("не на виду (в лесу %d)" % (G.folk.lumber.away(v).size() if v.has("cut") else 0), {})
-		row["все"] = float(row.get("все", 0.0)) + dt * (int(v.pop) - seen)
-
-
-static func told(book: Dictionary, v: Dictionary) -> void:
-	var sums := {}
-	var all := 0.0
-	for k: String in book:
-		sums[k] = (book[k] as Dictionary).values().reduce(func(a: float, b: float) -> float: return a + b, 0.0)
-		all += float(sums[k])
-	var keys := sums.keys()
-	keys.sort_custom(func(a: String, b: String) -> bool: return float(sums[a]) > float(sums[b]))
-	print("    занятия взрослых, всего %.1f человеко-минут, жителей %d, еды на %.1f дня, лесоповал %s, рядом вырублено %s:" % [all / 60.0, int(v.pop), Larder.days(v), v.has("cut"), v.has("bare")])
-	for k: String in keys:
-		print("      %4.1f мин %3.0f%%  %s: %s" % [float(sums[k]) / 60.0, 100.0 * float(sums[k]) / maxf(0.001, all), k, ", ".join((book[k] as Dictionary).keys().map(func(r: String) -> String: return "%s %.1f" % [r, float(book[k][r]) / 60.0]))])
