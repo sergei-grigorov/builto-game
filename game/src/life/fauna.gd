@@ -199,7 +199,7 @@ func _process(dt: float) -> void:
 				_pets.append(c.save())
 			list.remove_at(i)
 			c.queue_free()
-		elif not c.tame and not c.dead and not c.state in ["hunt", "warn"] and built(c.global_position, 0.7):  # кто гонится, не исчезает за спиной
+		elif not c.tame and not c.dead and built(c.global_position, 0.7):
 			_evict(c)
 		elif not c.tame and not c.dead:
 			wild += 1

@@ -10,15 +10,17 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.set_weather("clear", 90.0)
 	G.sky.time = 3.5
 	var F := G.folk
+	var v: Dictionary = {}
 	for q in F.around(G.player.global_position, 3):
-		if q.style in ["wood", "stone"]:
-			_near.append(q)
-	_near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.has("hist")) < int(b.has("hist")))
-	var v := await _roomy(t, false)
+		if q.style in ["wood", "stone"] and v.is_empty():
+			v = q
+	await t.put(v.p + Vector3(40, 1, 0))
+	await t.sec(5.0)
+	v.pop = 14
+	(v.queue as Array).clear()
 	F.era = {"brick": true, "iron": true, "tiles": true}
 	var flats := []
 	await _ways(t, H, v)
-	v = await _roomy(t, true)
 	for k: String in ["house", "tall", "tower3", "stone2"]:
 		v.erase("next")
 		H._start(F, v, k)
@@ -28,7 +30,6 @@ func run(t: Node, seed_v: int) -> void:
 		for p: Vector3 in n:
 			flats.append([k, p])
 	print("    квартир: ", flats.size())
-	t.ok(flats.size() >= 5, "домам хватило места: квартир %d" % flats.size())
 	var c := G.vec(v.plots[-3]).lerp(G.vec(v.plots[-1]), 0.5)
 	await t.put(c + Vector3(0, 14.0, 0))
 	G.player.set_physics_process(false)
@@ -44,8 +45,6 @@ func run(t: Node, seed_v: int) -> void:
 			q.global_position = q.home
 			q.state = "sleep"
 			who.append(q)
-	var names := who.map(func(q: Person) -> Array: return [q.pname, q.index])
-	var seen := {}  # кого за каким делом видели в последний раз
 	G.sky.time = 4.0 + 5.3 / 24.0
 	await t.sec(3.0)
 	for i in who.size():
@@ -60,10 +59,7 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(0.1)
 		G.sky.time = 4.0 + 8.3 / 24.0
 		for i in who.size():
-			if not is_instance_valid(who[i]):
-				continue
 			var q: Person = who[i]
-			seen[q.index] = "%s, %s, шаги %s, гость %s" % [(q.brain.get_script() as Script).get_global_name() if q.brain else "житель", q.state, q._steps.map(func(e: Dictionary) -> String: return str(e.get("do", ""))), q.guest]
 			var p := q.global_position
 			var h := p.y - G.world.top(p.x, p.z)
 			if q.velocity.y < -5.5:
@@ -77,7 +73,7 @@ func run(t: Node, seed_v: int) -> void:
 		if down.size() == who.size():
 			break
 	for i in who.size():
-		if not down.has(i) and is_instance_valid(who[i]):
+		if not down.has(i):
 			var q: Person = who[i]
 			print("      ", q.brain, " ", G.terrain.loaded(q.global_position), " ", q.is_physics_processing(), " ", q._lying, " ", q.dead, " ", q._t, " ", q.is_inside_tree(), " ", q.guest)
 			print("    не вышел ", flats[i][0], ": ", q.state, " ", q.global_position - q.home, " цель ", q._goal - q.global_position)
@@ -88,30 +84,11 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(_open(c) <= held, "двери за собой закрывают: открыто %d, проходят сейчас %d" % [_open(c), held])
 	# Вечер.
 	var up := {}
-	var lost := 0
 	for s in 900:
 		G.sky.time = 4.0 + 23.2 / 24.0
 		await t.sec(0.1)
-		for i in range(who.size() - 1, -1, -1):
-			if not is_instance_valid(who[i]):
-				# Ушёл с глаз за делом: ночь смотрим по остальным. А вот пропасть без причины никто не должен.
-				var no: int = names[i][1]
-				var why := ""
-				if F.lumber.list.any(func(e: Dictionary) -> bool: return e.v == v.id and (e.who as Array).any(func(x: Variant) -> bool: return int(x) == no)):
-					why = "ушёл за лесом"
-				elif Kin.rec(v, no).is_empty():
-					why = "в деревне больше не живёт, ватаг в пути %d" % F.exodus.bands.size()
-				elif F.trek.list.any(func(e: Dictionary) -> bool: return str(e.get("from", "")) == str(v.id)):
-					why = "путники из деревни в дороге"
-				print("    пропал из виду: %s №%d из %s, видели: %s, причина: %s" % [names[i][0], no, flats[i][0], seen.get(no, "-"), why if why != "" else "не ясна"])
-				lost += int(why == "")
-				names.remove_at(i)
-				who.remove_at(i)
-				flats.remove_at(i)
-				up.clear()
 		for i in who.size():
 			var q: Person = who[i]
-			seen[q.index] = "%s, %s, шаги %s, %.0f м от игрока, гость %s" % [(q.brain.get_script() as Script).get_global_name() if q.brain else "житель", q.state, q._steps.map(func(e: Dictionary) -> String: return str(e.get("do", ""))), q.global_position.distance_to(G.player.global_position), q.guest]
 			if s == 0:
 				q._t = 0.0
 				q._steps.clear()
@@ -131,8 +108,7 @@ func run(t: Node, seed_v: int) -> void:
 				if b:
 					near[b.item] = (b.xf.origin - q.global_position).snappedf(0.1)
 			print("    не дошёл ", flats[i][0], ": ", q.state, " ", (q.global_position - q.home).snappedf(0.1), " рядом ", near, " ", q._dodge, " ", G.ray(q.global_position + Vector3(0, 0.6, 0), q.global_position + Vector3(0, 0.6, 0) + ((q._goal - q.global_position) * Vector3(1, 0, 1)).normalized() * 1.5, q.collision_mask, [q.get_rid()]))
-	t.ok(lost == 0, "без причины никто не пропал: %d" % lost)
-	t.ok(up.size() == who.size() and who.size() >= 3, "к ночи поднялись и легли %d из %d" % [up.size(), who.size()])
+	t.ok(up.size() == who.size(), "к ночи поднялись и легли %d из %d" % [up.size(), who.size()])
 
 
 func _open(c: Vector3) -> int:
@@ -142,23 +118,6 @@ func _open(c: Vector3) -> int:
 		if q and q.item == "door" and q.data.get("open", false):
 			n += 1
 	return n
-
-
-var _near: Array = []  # деревни вокруг: хутор мал, всем видам домов на одном тесно
-
-
-## Деревня, где ещё есть место под большой дом. fresh - та, где проверка пока не строила.
-func _roomy(t: Node, fresh: bool) -> Dictionary:
-	if fresh:
-		_near.pop_front()
-	while _near.size() > 1 and G.folk._find_place(_near[0], 4.4, true) == Vector3.INF:
-		_near.pop_front()
-	var v: Dictionary = _near[0]
-	await t.put(v.p + Vector3(40, 1, 0))
-	await t.sec(5.0)
-	v.pop = 14
-	(v.queue as Array).clear()
-	return v
 
 
 ## Дорожка у каждого вида домов: под ногами опора, а на пути ни столбов, ни стен.
@@ -171,10 +130,6 @@ func _ways(t: Node, H: RefCounted, v: Dictionary) -> void:
 		if trace and not m in ["house", "loft"]:
 			continue
 		var k := m.get_slice("/", 0)
-		if k != "loft" and F._find_place(v, 4.4, true) == Vector3.INF:
-			v = await _roomy(t, false)
-			was = v.style
-			knows = v.knows
 		v.knows = knows.duplicate()
 		if m.ends_with("log"):
 			(v.knows as Dictionary).erase("brick")
@@ -182,9 +137,6 @@ func _ways(t: Node, H: RefCounted, v: Dictionary) -> void:
 		H._start(F, v, "house" if k == "stilt" else k)
 		var made: Array = (v.queue as Array).duplicate(true)
 		F._finish(v)
-		if k == "loft" and (v.get("loft", {}) as Dictionary).is_empty():
-			print("    надстраивать нечего: дома каталога кладут заново целиком")
-			continue
 		var i: int = v.plots.size() - 1 if k != "loft" else int((v.loft as Dictionary).keys()[0])
 		var at := G.vec(v.plots[i])
 		await t.put(at + Vector3(0, 16.0, 0))

@@ -66,7 +66,7 @@ static func fascia_mesh(kind: String) -> String:
 	_art(s, side[0], Vector3(-0.62, 0.0, -0.045), -1.0)
 	_art(s, kind, Vector3(-0.02, 0.0, -0.045), -1.0)
 	_art(s, side[1], Vector3(0.58, 0.0, -0.045), -1.0)
-	G.keep_mesh(name, G.sewn(Shaped._arrays(s)))
+	G.keep_mesh(name, Shaped.to_mesh(s))
 	return name
 
 
@@ -202,7 +202,7 @@ static func sign_mesh(kind: String) -> String:
 		Props.bar(s, c + Vector3(0.46 * e, -0.29, 0), c + Vector3(0.46 * e, 0.29, 0), 0.05, 0.032, Color("5a3720"), 12.0)
 	for e: float in [-1.0, 1.0]:
 		_art(s, kind, c + Vector3(0, 0, 0.045 * e), e)
-	G.keep_mesh(name, G.sewn(Shaped._arrays(s)))
+	G.keep_mesh(name, Shaped.to_mesh(s))
 	return name
 
 

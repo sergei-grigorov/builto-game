@@ -219,12 +219,12 @@ var aloft := false  # ставим заведомо выше земли: не и
 
 
 func _grounded(p: Piece) -> bool:
+	if aloft:
+		return false
 	if p.data.get("tree", false) or p.data.get("stack", false) or p.fix == "lamp" and (p.data.has("how") or p.data.has("hold")):
 		return true
 	if p.data.get("form", "") == "keel" and float(p.data.get("legs", 0.0)) > 0.0 or p.data.has("scaf") and p.data.has("foot"):
 		return true
-	if aloft:
-		return false  # после меток: печь под трубой - огонь, а не деталь, и без метки труба дома повисла бы ни на чём
 	var h := p.size * 0.5
 	for x: float in [-0.92, -0.45, 0.0, 0.45, 0.92]:
 		for y: float in [-1.0, 1.0]:
@@ -295,7 +295,6 @@ func place(p: Piece, calm := false) -> int:
 	if p.folk == 0 or data.has("trek") or data.has("tent"):
 		r.free.append(p.id)  # не деревенское: такое люди обходят, см. Detour
 		r.rev += 1
-	r.walls += 1  # по этим числам Detour узнаёт, что стены на участке уже другие: rev - не деревенские, walls - любые
 	if data.get("form", "") == "keel":
 		keels.append(p.id)
 	if data.has("lot"):
@@ -313,10 +312,8 @@ func place(p: Piece, calm := false) -> int:
 			_hush(r)
 	if not calm:
 		_dirty[p.id] = true
-	if G.world != null and Flora.low(p):
-		r.low[p.id] = true
-		if G.flora and G.player and G.player.active:
-			G.flora.floor_laid(p.xf.origin)
+	if G.flora and G.player and G.player.active and Flora.low(p):
+		G.flora.floor_laid(p.xf.origin)
 	return p.id
 
 
@@ -393,7 +390,7 @@ func waits(p: Vector3) -> bool:
 
 func _region(k: Vector3i) -> Dictionary:
 	if not _regions.has(k):
-		_regions[k] = {"k": k, "ids": [], "live": false, "body": null, "bodies": [], "mm": {}, "sums": {}, "dirty": false, "lod": 0, "free": [], "low": {}, "rev": 0, "walls": 0}
+		_regions[k] = {"k": k, "ids": [], "live": false, "body": null, "bodies": [], "mm": {}, "sums": {}, "dirty": false, "lod": 0, "free": [], "rev": 0}
 		if G.player and _region_dist(k) < 5.0 * REGION:
 			_wake_region(k)
 	return _regions[k]
@@ -408,21 +405,6 @@ func _region_gap(k: Vector3i) -> float:
 	var lo := Vector3(k) * REGION
 	var p := G.player.global_position
 	return p.distance_to(p.clamp(lo, lo + Vector3.ONE * REGION))
-
-
-## То же по земле, без высоты.
-func _flat_gap(k: Vector3i) -> float:
-	var lo := Vector2(k.x, k.z) * REGION
-	var p := G.flat(G.player.global_position)
-	return p.distance_to(p.clamp(lo, lo + Vector2.ONE * REGION))
-
-
-## Чья очередь рисоваться. Дом, что ещё стоит моделью, сменится только весь сразу: его верхние этажи ждать наравне с далёкими
-## домами не должны.
-func _queue_gap(k: Vector3i, want: bool) -> float:
-	if want:
-		return _flat_gap(k) + absf(k.y * REGION - G.player.global_position.y) * 0.05
-	return _region_dist(k) if _region_gap(k) > CLOSE else _region_gap(k)
 
 
 static var skins := true  # выключают только в замере, чтобы сравнить цену
@@ -463,8 +445,8 @@ func _wake_region(k: Vector3i) -> void:
 	if G.player:
 		_refine(k, r)  # сразу в том виде, что нужен отсюда: иначе дальний участок собирался бы дважды
 	r.body = _slab(r, k)
-	if G.player and G.player.active and r.ids.size() > 40 and _region_gap(k) > 24.0:
-		# Дойти сюда - секунды: тела и окна встают по частям, см. _rouse. Ближе двух десятков метров по стенам уже ходят и люди.
+	if _region_dist(k) > 2.5 * REGION and r.ids.size() > 40 and G.player.active:
+		# Далеко, спешить некуда: встаёт по частям, см. _rouse.
 		_waking.append([k, (r.ids as Array).duplicate(), 0])
 		r.waking = true
 		_hush(r)
@@ -936,9 +918,6 @@ func _gather(j: Dictionary, until: float) -> bool:
 		i += 1
 		if p == null:
 			continue
-		if until != INF and not _ripe(p):
-			i -= 1
-			break
 		if p.node != null:
 			j.nodes.append(p.node)
 			if p.node is Fitted:
@@ -984,43 +963,6 @@ func _gather(j: Dictionary, until: float) -> bool:
 				groups[q[0]] = (q[1] as PackedFloat32Array).duplicate()
 	j.i = i
 	return i >= ids.size()
-
-
-## Полы у земли в этом круге: участки помнят их сами. Перебирать ради них все детали улицы стоило десятка миллисекунд на плитку травы.
-func low_near(c: Vector3, r: float) -> Array[Piece]:
-	var out: Array[Piece] = []
-	var a := region_of(c - Vector3(r + 3.0, 14.0, r + 3.0))
-	var b := region_of(c + Vector3(r + 3.0, 14.0, r + 3.0))
-	for x in range(a.x, b.x + 1):
-		for z in range(a.z, b.z + 1):
-			for y in range(a.y, b.y + 1):
-				for id: int in _regions.get(Vector3i(x, y, z), {}).get("low", {}):
-					var p: Piece = parts.get(id)
-					if p != null and G.flat(p.xf.origin - c).length() < r + maxf(p.size.x, p.size.z) * 0.5:
-						out.append(p)
-	return out
-
-
-## Готова ли отделка этой детали. Нет - её лепит рабочий поток, а участок подождёт: в кадре первая черепица или вывеска стоила до 18 мс.
-static func _ripe(p: Piece) -> bool:
-	if p.item == "plank" and p.data.has("shop"):
-		return _cut_out("p_%s_%s" % ["fascia" if p.data.has("flat") else "sign", p.data.shop], (ShopPlan.fascia_mesh if p.data.has("flat") else ShopPlan.sign_mesh).bind(str(p.data.shop)))
-	var tag: String = Trims.face(p.data.skin) if p.data.has("skin") else str(p.data.get("trim", ""))
-	return tag == "" or _cut_out("p_tr_" + tag, Trims.ready.bind(tag))
-
-
-static var _cutting := {}  # какую отделку сейчас лепят
-
-
-static func _cut_out(name: String, fn: Callable) -> bool:
-	if G.has_mesh(name):
-		return true
-	if not _cutting.has(name):
-		_cutting[name] = true
-		G.rush(func() -> void:
-			fn.call()
-			(func() -> void: _cutting.erase(name)).call_deferred())
-	return false
 
 
 static func _tone(p: Piece) -> String:
@@ -1154,9 +1096,6 @@ func _finish(j: Dictionary) -> void:
 		logs = logs.merged(j.logs)
 		j.logs = {}
 	r.hewn = Build.show_hewn(self, logs, j.hewn)
-	for k: Variant in j.forms:
-		# Пока участок готовили, стапель мог опустеть: детали уже на судне, и рисует их оно.
-		j.forms[k] = (j.forms[k] as Array).filter(func(p: Piece) -> bool: return is_same(parts.get(p.id), p))
 	r.forms = Shaped.show(self, r.get("forms", {}), j.forms)
 	var cast := {}
 	for m: String in groups.keys():
@@ -1318,27 +1257,15 @@ const BLUR := 0.05  # точка карты теней - 8 см, упрощен�
 
 ## Ступени модели от подробной к грубой: [на сколько отступает от настоящей, точки граней подряд].
 static func _husk(mesh: Mesh) -> Array:
-	var had: Variant = G.noted(mesh, "husk")
-	if had != null:
-		return had
+	if mesh.has_meta("husk"):
+		return mesh.get_meta("husk")
 	var out := [[0.0, mesh.get_faces()]]
 	if mesh.get_surface_count() == 1:
 		var d := RenderingServer.mesh_get_surface(mesh.get_rid(), 0)
 		var l: Array = d.get("lods", [])
-		var a: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if not l.is_empty() else PackedVector3Array()
 		for i in l.size():
-			out.append([float(l[i].edge_length), _corners(a, l[i].index_data)])
-	G.note(mesh, "husk", out)
-	return out
-
-
-## Углы граней по номерам точек, как их держит видеочип.
-static func _corners(v: PackedVector3Array, raw: PackedByteArray) -> PackedVector3Array:
-	var short := v.size() <= 65536
-	var out := PackedVector3Array()
-	out.resize(raw.size() / (2 if short else 4))
-	for i in out.size():
-		out[i] = v[raw.decode_u16(i * 2) if short else raw.decode_u32(i * 4)]
+			out.append([float(l[i].edge_length), Shaped.lean(mesh, i + 1).get_faces()])
+	mesh.set_meta("husk", out)
 	return out
 
 
@@ -1598,12 +1525,10 @@ func remove(id: int, burnt := false) -> void:
 		_shaken.append([p.xf.origin, p.size.length() * 0.5 + 1.8, Engine.get_physics_frames() + 2])
 	var r: Dictionary = _regions[p.rk]
 	r.ids.erase(id)
-	r.low.erase(id)
 	keels.erase(id)
 	if r.free.has(id):
 		r.free.erase(id)
 		r.rev += 1
-	r.walls += 1
 	if r.live:
 		if p.owner_id >= 0:
 			p.body.remove_shape_owner(p.owner_id)
@@ -1656,8 +1581,6 @@ func touch_region(p: Piece) -> void:
 func stack_of(p: Piece) -> Dictionary:
 	if p.fix == "lamp":
 		return Lamps.stack(p)
-	if p.fix == "lashed" and p.data.has("st"):
-		return (p.data.st as Dictionary).duplicate(true)  # увязанный груз - это сам груз, со всем, что внутри
 	var st := {"id": p.item, "n": 1}
 	if p.data.has("scaf"):
 		st.n = int(p.data.get("n", 1))
@@ -2055,7 +1978,6 @@ func doom(id: int, t: float, push := Vector3.ZERO) -> void:
 
 
 func ground_changed(p: Vector3, r: float) -> void:
-	Pits.touch(p, r)
 	for id in structure.near(p, r):
 		var q: Piece = parts.get(id)
 		if q:
@@ -2116,14 +2038,7 @@ func _patrol() -> void:
 		if i > 0 and float(asleep[i][0]) > 2.5 * REGION and Time.get_ticks_usec() > until:
 			break
 		_wake_region(asleep[i][1])
-		var up: Dictionary = _regions[asleep[i][1]]
-		# Дома города до поры стоят моделями: рисовать их участок одним махом, на весь кадр, незачем.
-		var town := _towns_only(up)
-		# Остальное в игре тоже встаёт по частям, ближнее первым: сразу целиком - только то, до чего рукой подать.
-		var near: bool = town or G.player.active and _region_gap(asleep[i][1]) > CLOSE
-		up.calm = near or float(asleep[i][0]) > 2.5 * REGION
-		if near and float(asleep[i][0]) <= 2.5 * REGION:
-			up.want = true
+		_regions[asleep[i][1]].calm = float(asleep[i][0]) > 2.5 * REGION
 		if i > 0 and Time.get_ticks_usec() > until + 5000:
 			break
 
@@ -2175,7 +2090,7 @@ func _process(dt: float) -> void:
 		if r.get("calm", false):
 			# Из тех, что могут подождать, первым идёт ближний: под ногами подробность нужнее.
 			if _slow.is_empty() and not r.has("waking") and (r.get("want", false) or Engine.get_process_frames() - int(r.get("hot", -9)) > 2):
-				var d := _queue_gap(k, r.get("want", false))
+				var d := _region_dist(k) if _region_gap(k) > CLOSE else _region_gap(k)
 				if d < best:
 					best = d
 					next = k
@@ -2213,7 +2128,7 @@ func _process(dt: float) -> void:
 		if not (_regions.has(k) and _regions[k].live):
 			_drop_held(k)
 			continue
-		var d := _queue_gap(k, _held[k].want)
+		var d := _region_dist(k) if _region_gap(k) > CLOSE else _region_gap(k)
 		var carved := _carve(_held[k])  # спрашиваем каждого: так все резцы заняты сразу
 		if d < best and carved and not (_held[k].nodes as Array).any(func(n: Variant) -> bool: return is_instance_valid(n) and n is Fitted and (n as Fitted).raw):
 			best = d
@@ -2226,7 +2141,7 @@ func _process(dt: float) -> void:
 	if done != null:
 		began = Time.get_ticks_usec()
 		var j: Dictionary = _held[done]
-		var near: bool = best <= CLOSE or j.want and _flat_gap(done) < CLOSE * 2.0  # здесь дом ещё стоит моделью
+		var near: bool = best <= CLOSE or j.want and _region_gap(done) < CLOSE * 2.0  # здесь дом ещё стоит моделью
 		if _prepare(j, began + (G.spare(4000, 3000) if near else G.spare(2000, 1000))) and (near or G.room(&"участок", began)):
 			_held.erase(done)
 			j.now = false

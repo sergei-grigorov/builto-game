@@ -5,7 +5,7 @@ extends RefCounted
 ## Дороги приходят от соседей и сами становятся улицами. Считается в рабочем потоке и только для мест, которых игрок ещё не видел:
 ## стоящие поселения (без v.hist) размечает прежний Quarter.plan.
 
-const YARDS: Array = [[2, 4], [8, 26], [50, 110], [150, 190]]  # дворов: хутор, деревня, село или городок, город
+const YARDS: Array = [[2, 4], [10, 40], [50, 120], [150, 190]]  # дворов: хутор, деревня, село или городок, город
 const OWN: Array[int] = [4, 6, 9, 10]  # сколько из них стоит у луга отдельными постройками, см. Folk._find_place
 const CORE: Array[float] = [21.0, 25.0, 30.0, 35.0]  # луг или площадь: здесь ставит дома Folk
 const ROAD: Array[float] = [1.5, 1.9, 2.5, 2.8]  # половина ширины главной улицы
@@ -82,7 +82,7 @@ static func road(a: Vector2, b: Vector2) -> PackedVector2Array:
 		for x in n.x + 1:
 			var p := lo + Vector2(x, y) * STEP
 			h[y * (n.x + 1) + x] = w.height(p.x, p.y)
-			if wet(p.x, p.y, 0.25) or hole(p.x, p.y):
+			if wet(p.x, p.y, 0.25):
 				g.set_point_solid(Vector2i(x, y))
 	for y in n.y + 1:
 		for x in n.x + 1:
@@ -130,41 +130,6 @@ static func wet(x: float, z: float, dry: float) -> bool:
 	return l > -900.0 and l > G.world.height(x, z) - dry
 
 
-## Открыт ли здесь вход в пещеру или вырыта яма. Тонкая корка над пустотой - тот же вход: в полуметре земли сетка уже дырявая, и рядом
-## со входом свод всегда такой.
-static func hole(x: float, z: float) -> bool:
-	return G.world.hollow(x, z, 2.5)
-
-
-## То же под всей постройкой: пробы через метр, вход в пещеру бывает уже дома. spare - запас: ставят строже, чем потом
-## проверяют, иначе между пробами остался бы тонкий край свода.
-static func over_hole(o: Spot, spare := 0.8) -> bool:
-	var f := Vector2(sin(o.yaw), cos(o.yaw))
-	var n := ceili(o.h.x * 2.0 + 1.0)
-	var m := ceili(o.h.y * 2.0 + 1.0)
-	for i in n + 1:
-		for k in m + 1:
-			var p := o.c + o.x * (2.0 * i / n - 1.0) * (o.h.x + 0.5) + f * (2.0 * k / m - 1.0) * (o.h.y + 0.5)
-			if G.world.hollow(p.x, p.y, 2.5 + spare):
-				return true
-	return false
-
-
-## Нет ли провала ближе r: пробы через четыре метра, вход уже четырёх метров почти не бывает.
-static func holed(c: Vector2, r: float) -> bool:
-	if hole(c.x, c.y):
-		return true
-	var ring := 4.0
-	while ring <= r:
-		var n := ceili(TAU * ring / 4.0)
-		for i in n:
-			var a := TAU * i / n
-			if hole(c.x + cos(a) * ring, c.y + sin(a) * ring):
-				return true
-		ring += 4.0
-	return false
-
-
 ## Улица сама ищет, где ровнее: шаг за шагом, понемногу сворачивая. Упёрлась в воду или кручу - кончилась.
 static func grow(from: Vector2, dir: Vector2, long: float, rnd: RandomNumberGenerator, used: Array) -> PackedVector2Array:
 	var out := PackedVector2Array([from])
@@ -179,7 +144,7 @@ static func grow(from: Vector2, dir: Vector2, long: float, rnd: RandomNumberGene
 			var e := d.rotated(a + bend)
 			var q := p + e * 8.0
 			var f := p + e * 15.0
-			if wet(q.x, q.y, 0.4) or wet(f.x, f.y, 0.1) or hole(q.x, q.y) or absf(G.world.height(q.x, q.y) - h) > 2.4:
+			if wet(q.x, q.y, 0.4) or wet(f.x, f.y, 0.1) or absf(G.world.height(q.x, q.y) - h) > 2.4:
 				continue
 			var s := absf(G.world.height(q.x, q.y) - h) + absf(G.world.height(f.x, f.y) - h) * 0.4 + absf(a) * 2.5
 			if s < bs:
@@ -450,7 +415,7 @@ static func _link(ring: Street, d: float, kind: String, job: Dictionary, taken: 
 				return
 			lo = minf(lo, G.world.height(q.x, q.y))
 			hi = maxf(hi, G.world.height(q.x, q.y))
-	if hi - lo > 3.4 or over_hole(o):
+	if hi - lo > 3.4:
 		return
 	taken.append(o)
 	# Звенья идут за склоном: каждое стоит на средней высоте, а не на верхней.
@@ -612,18 +577,18 @@ static func clear(o: Spot, streets: Array[Street], taken: Array[Spot], used: Arr
 
 
 ## Сухо ли и ровно ли под постройкой: [высота пола, глубина цоколя] или пусто.
-static func level(o: Spot, big := false, spare := 0.8) -> Array:
+static func level(o: Spot, big := false) -> Array:
 	var lo := 1e9
 	var hi := -1e9
-	for i in 5:  # не только углы: лужа или горб бывают и посередине
-		for k in 5:
-			var p := o.c + o.x * (i * 0.5 - 1.0) * o.h.x + Vector2(sin(o.yaw), cos(o.yaw)) * (k * 0.5 - 1.0) * o.h.y
+	for i in 3:
+		for k in 3:
+			var p := o.c + o.x * (i - 1) * o.h.x + Vector2(sin(o.yaw), cos(o.yaw)) * (k - 1) * o.h.y
 			var h := G.world.height(p.x, p.y)
 			if wet(p.x, p.y, 0.5):
 				return []
 			lo = minf(lo, h)
 			hi = maxf(hi, h)
-	if hi - lo > (2.8 if big else 1.5) or over_hole(o, spare):
+	if hi - lo > (2.8 if big else 1.5):
 		return []
 	return [snappedf(hi + 0.10, 0.01), snappedf(hi - lo + 0.7, 0.1)]
 

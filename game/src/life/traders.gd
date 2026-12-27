@@ -51,9 +51,8 @@ static func of(plan: String) -> Dictionary:
 
 
 static func line(plan: String) -> float:
-	var had: Variant = G.peek(_line, plan)
-	if had != null:
-		return had
+	if _line.has(plan):
+		return _line[plan]
 	if plan.begins_with(MARK):
 		return -float(of(plan).draw) - Shaped.KEEL.x * 0.5
 	return float(Dockside.LINE.get(plan, 0.0))
@@ -82,9 +81,7 @@ static func parts(plan: String, stage := 3) -> Array:
 	var had: Array = _kept.get(plan, [])
 	_lock.unlock()
 	if had.is_empty():
-		had = Baked.plan(plan)
-		if had.is_empty():
-			had = Whole.list(Kinds.order(plan.trim_prefix(MARK)))
+		had = Whole.list(Kinds.order(plan.trim_prefix(MARK)))
 		_lock.lock()
 		if _kept.size() > 5:
 			_kept.erase(_kept.keys()[0])
@@ -116,7 +113,7 @@ static func sit(plan: String, v: Vehicle) -> void:
 			lo = y
 		else:
 			hi = y
-	G.keep(_line, plan, -lo)
+	_line[plan] = -lo
 
 
 static func spawn(plan: String, at: Transform3D, stage := 3) -> Vehicle:
@@ -124,53 +121,13 @@ static func spawn(plan: String, at: Transform3D, stage := 3) -> Vehicle:
 		return Shipwright.spawn(plan, at, stage)
 	var v := Vehicle.new()
 	v.transform = at
-	for p in _fit(v, plan, stage):
+	for p in v.assemble(parts(plan, stage), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)):
 		v._shape(p)
-	return stand(v, at)
-
-
-## Корпус и обмер по чертежу. Отдаёт детали, которым нужны свои узлы.
-static func _fit(v: Vehicle, plan: String, stage: int) -> Array[Build.Piece]:
-	var later := v.assemble(parts(plan, stage), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO))
 	if stage == 3:
 		sit(plan, v)
-	return later
-
-
-## Собранное судно встаёт в мир.
-static func stand(v: Vehicle, at: Transform3D) -> Vehicle:
-	v.transform = at
-	v.lost = false
 	G.game.vehicles.add_child(v)
 	v.reset_physics_interpolation()
 	return v
-
-
-## То же судно, но строит его рабочий поток, а узлы пушек и фонарей ставятся понемногу за кадр: разом это десятки миллисекунд.
-## fn получает его в главном потоке ещё не в мире: либо stand(), либо free().
-static func raise(plan: String, stage: int, fn: Callable) -> void:
-	var v := Vehicle.new()
-	v.lost = true  # пока не готово, для мира его нет
-	G.job(func() -> void:
-		var later := _fit(v, plan, stage)
-		v.bilge.picture()
-		G.ripen(v.solids())
-		_furnish.call_deferred(v, later, fn), true, Vector3.INF, true)
-
-
-static func _furnish(v: Vehicle, later: Array[Build.Piece], fn: Callable) -> void:
-	while not later.is_empty() and fn.is_valid():
-		var u := Time.get_ticks_usec()
-		var most := G.spare(1500, 400)
-		while not later.is_empty() and Time.get_ticks_usec() - u < most:
-			v._shape(later.pop_back())
-		G.spent(u)
-		if not later.is_empty():
-			await G.tree.process_frame
-	if fn.is_valid():
-		fn.call(v)
-	else:
-		v.free()  # пока строили, мир закрыли
 
 
 # --- кого ждать

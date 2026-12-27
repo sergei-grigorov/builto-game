@@ -59,20 +59,6 @@ func _unship(s: Vector3) -> void:
 	var p: Build.Piece = Boats.on(v)[-1]
 	var was := v.global_transform * p.xf.origin
 	var b := Boats.unship(v, p)
-	# Ни на кадр не пропадает: ни сама лодка на палубе, ни её вид в руках гребцов, см. Lighter._dress.
-	var body := Node3D.new()
-	v.add_child(body)
-	Rowing.copy(b, body)
-	var least := [1000, 1000]
-	var frames := 0
-	while frames < 600 and (frames < 30 or not b.formed() or body.get_children().any(func(q: Node) -> bool: return q is Rowing.Later)):
-		least[0] = mini(least[0], _seen(b) if b.visible else 0)
-		least[1] = mini(least[1], _seen(body))
-		frames += 1
-		await T.get_tree().process_frame
-	T.ok(least[0] > 0 and least[1] > 0, "корпус виден с первого кадра: на палубе сеток %d, у гребцов %d" % least)
-	T.ok(b.formed() and b.guise == null and _seen(body) > 0, "свой корпус встал на место прежнего вида через %d кадров" % frames)
-	body.queue_free()
 	await T.sec(1.0)
 	T.ok(Boats.on(v).size() == n - 1 and b.stowed == v and b.global_position.distance_to(was) < 0.6, "шлюпка стала лодкой на том же месте: %.2f м" % b.global_position.distance_to(was))
 	T.ok(Dinghy.stock(b) == "dinghy" and b.rows.size() == 2, "она по образцу «%s», вёсел пар %d" % [Dinghy.stock(b), b.rows.size()])
@@ -96,11 +82,6 @@ func _unship(s: Vector3) -> void:
 	b.lost = true
 	b.queue_free()
 	await T.sec(1.0)
-
-
-## Сколько сеток видно, вёсла не в счёт.
-func _seen(n: Node) -> int:
-	return n.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.mesh != null and m.is_visible_in_tree() and not m.is_queued_for_deletion() and not m.get_parent() is Rowing).size()
 
 
 func _ashore(_s: Vector3) -> void:

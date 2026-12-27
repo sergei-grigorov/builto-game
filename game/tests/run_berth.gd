@@ -210,13 +210,6 @@ func _ferry(t: Node, Y: RefCounted, O: RefCounted, vil: Dictionary) -> void:
 			print("      запас ", s.store, " шлюпки ", s.boats.map(func(l: Lighter) -> String: return "%s %d кг" % [l._step, int(l.weight())]), " ", s.mates.map(func(m: Dictionary) -> String: return m.job))
 		if not s.ashore and s.boats.is_empty():
 			break
-	# Привезённое люди сносят в трюм на руках: ждут, пока последний дойдёт.
-	for i in 90:
-		if not s.mates.any(func(m: Dictionary) -> bool: return m.has("tote")):
-			break
-		await t.sec(2.0)
-		G.sky.time = floorf(G.sky.time) + 0.45
-	print("      на руках осталось ", s.mates.filter(func(m: Dictionary) -> bool: return m.has("tote")).map(func(m: Dictionary) -> String: return "%s %s" % [m.name, m.tote]))
 	Engine.time_scale = 1.0
 	t.ok(Hold.count(v, "stone") >= 60 and Hold.count(v, "bread") >= 40, "в трюме камень %d, хлеб %d, бревно %d, волокно %d" % [Hold.count(v, "stone"), Hold.count(v, "bread"), Hold.count(v, "log"), Hold.count(v, "fiber")])
 	t.ok(not s.ashore and s.boats.is_empty(), "все на борту")
@@ -301,9 +294,7 @@ func _by_hand(t: Node, Y: RefCounted, O: RefCounted, vil: Dictionary) -> void:
 			await t.put(v.global_transform * Vector3(p.xf.origin.x + d.x, float(lv[0].y) + 0.1, p.xf.origin.z + d.y))
 			await t.sec(0.5)
 			await t.aim(v.global_transform * (p.xf.origin + Vector3(0, p.size.y * 0.35 if p.fix != "sling" else -0.1, 0)))
-			# «Снять» предлагают и соседней вещи: нужна именно эта.
-			var h: Dictionary = P.acts.hit
-			if t.has_act("Снять") >= 0 and h.get("collider") == v and is_same(v.piece_at(h.shape), p):
+			if t.has_act("Снять") >= 0:
 				break
 		var was := v.parts.size()
 		var off: bool = await t.do("Снять")
@@ -311,9 +302,6 @@ func _by_hand(t: Node, Y: RefCounted, O: RefCounted, vil: Dictionary) -> void:
 			if v.parts.size() < was:
 				break
 			await t.sec(0.2)
-		if P.bag.count(p.item) != 1 or p in v.parts:
-			var h: Dictionary = P.acts.hit
-			print("    ", q[0], ": нажато ", off, ", деталей ", was, " -> ", v.parts.size(), ", ещё на судне ", p in v.parts, ", в прицеле ", v.piece_at(h.shape).item if h.get("collider") == v and v.piece_at(h.shape) else str(h.get("collider")), ", действия ", t.names().replace("\n", " / "), ", в сумке ", P.bag.slots.filter(func(e: Dictionary) -> bool: return not e.is_empty()).map(func(e: Dictionary) -> String: return "%s %d" % [e.id, int(e.n)]))
 		t.ok(off and v.parts.size() == was - 1 and P.bag.count(p.item) == 1, "%s: снимается в руки" % q[0])
 		P.bag.take(p.item, 9)
 		if not off:

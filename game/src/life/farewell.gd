@@ -91,7 +91,7 @@ func tick(dt: float) -> void:
 		if r.crew == null and not r.mine and not r.v.is_empty() and not r.stage in ["lie", "left", "home"]:  # носилки у стены новым проводам не помеха
 			busy[r.v.id] = true
 	for r in list.duplicate():
-		if r.stage in ["lie", "broken"]:
+		if r.stage == "lie":
 			r.wait(0.5, busy, list.size() > MOST)
 
 
@@ -302,10 +302,7 @@ class Rite extends Node3D:
 	func wait(dt: float, busy: Dictionary, spare: bool) -> void:
 		_rest += dt
 		if crew:
-			if stage == "broken":
-				_resume()
-			else:
-				_muster()
+			_muster()
 			return
 		if _wet:
 			_body.position.y = -maxf(0.0, _rest - 3.0) * 0.12  # уходит под воду
@@ -391,57 +388,11 @@ class Rite extends Node3D:
 
 	## Он уже в могиле: в записи стоит крест, а не тело.
 	func settled() -> bool:
-		return stage in ["lower", "fill", "broken", "cross", "stand", "home", "left"]
+		return stage in ["lower", "fill", "cross", "stand", "home", "left"]
 
 	func note(r: Dictionary) -> void:
 		r.at = G.arr(global_position)
 		r.yaw = global_basis.get_euler().y
-
-	var _back := []  # на чём прервали: [шаг, сколько прошло, откуда]
-
-	## Прерванное докончить. Никого больше нет или игрок ушёл - дальше это дело записи.
-	func _resume() -> void:
-		if _rest < 5.0:
-			return
-		var here := global_position
-		if _rest > 150.0 or not crew.burial.hands() or here.distance_to(G.player.global_position) > Burial.SHOW:
-			_finish()
-			return
-		var free := _able(here)
-		if free.is_empty() or _beasts(here):
-			return
-		solo = free.size() < 3
-		_take(free, ["spade", "k0"] if solo else ["front", "rear", "spade", "k0", "k1", "k2", "k3"])
-		_go(_back[0])
-		_t = _back[1]
-		_from = _back[2]
-
-	func _beasts(here: Vector3) -> bool:
-		return G.fauna.list.any(func(c: Variant) -> bool: return is_instance_valid(c) and not c.dead and c.state in ["hunt", "warn"] and c.global_position.distance_to(here) < 30.0)
-
-	## Свободные люди отряда рядом, ближние первыми.
-	func _able(here: Vector3) -> Array:
-		var free := []
-		for m: Dictionary in crew.mates:
-			var q := crew.person(m)
-			if q == null or not q.alarm.is_empty() or m.has("held") or m.has("foray") or crew._aboard(q) or q.global_position.distance_to(here) > 90.0:
-				continue
-			var b := q.brain as Mate
-			if (b.free_ashore() or b.on_sand()) and b.mourn == null and q.state != "sleep" and not q._steps.any(func(e: Dictionary) -> bool: return e.has("ride")):
-				free.append(q)
-		free.sort_custom(func(a: Person, b: Person) -> bool: return a.global_position.distance_squared_to(here) < b.global_position.distance_squared_to(here))
-		return free
-
-	func _take(free: Array, part: Array) -> void:
-		for i in mini(part.size(), free.size()):
-			var q: Person = free[i]
-			crew._free(q)
-			q._get_up()
-			var hand := Hand.new()
-			hand.rite = self
-			hand.part = part[i]
-			(q.brain as Mate).mourn = hand
-			hands[part[i]] = q
 
 	## Отряд: ждут, пока станет спокойно, потом двое-трое берутся за лопаты. Мало рук - могилу копают рядом с телом.
 	func _muster() -> void:
@@ -459,9 +410,17 @@ class Rite extends Node3D:
 		var h := G.sky.hour()
 		if h < 5.4 or h > 21.5 or Folk.storm() or crew.breaker.on() or crew.afloat:
 			return
-		if _beasts(here):
-			return
-		var free := _able(here)
+		for c in G.fauna.list:
+			if not c.dead and c.state in ["hunt", "warn"] and c.global_position.distance_to(here) < 30.0:
+				return
+		var free := []
+		for m: Dictionary in crew.mates:
+			var q := crew.person(m)
+			if q == null or not q.alarm.is_empty() or m.has("held") or m.has("foray") or crew._aboard(q) or q.global_position.distance_to(here) > 90.0:
+				continue
+			var b := q.brain as Mate
+			if (b.free_ashore() or b.on_sand()) and b.mourn == null and q.state != "sleep" and not q._steps.any(func(e: Dictionary) -> bool: return e.has("ride")):
+				free.append(q)
 		if free.is_empty():
 			return
 		if _gate.is_empty() and not _laid:
@@ -478,6 +437,7 @@ class Rite extends Node3D:
 		solo = free.size() < 3
 		slot = 0
 		v = own
+		free.sort_custom(func(a: Person, b: Person) -> bool: return a.global_position.distance_squared_to(here) < b.global_position.distance_squared_to(here))
 		var part := ["spade", "k0"] if solo else ["front", "rear", "spade", "k0", "k1", "k2", "k3"]
 		if solo and G.flat(_spot.origin).distance_to(G.flat(here)) > 5.0:
 			# Нести некому: копают тут же, где лежит.
@@ -486,7 +446,15 @@ class Rite extends Node3D:
 					var o := here + Vector3(cos(i * TAU / 8.0), 0, sin(i * TAU / 8.0)) * r
 					if G.flat(_spot.origin).distance_to(G.flat(here)) > 5.0 and Burial._fine(o, global_basis.orthonormalized()):
 						_spot = Transform3D(global_basis.orthonormalized(), Vector3(o.x, G.world.top(o.x, o.z), o.z))
-		_take(free, part)
+		for i in mini(part.size(), free.size()):
+			var q: Person = free[i]
+			crew._free(q)
+			q._get_up()
+			var hand := Hand.new()
+			hand.rite = self
+			hand.part = part[i]
+			(q.brain as Mate).mourn = hand
+			hands[part[i]] = q
 		_goal = _spot * Vector3(0, 0, -Farewell.GRIP)
 		_dug = 0.0
 		_got = _laid
@@ -541,12 +509,6 @@ class Rite extends Node3D:
 		if _cloth == null:
 			_cloth = Farewell._model(Farewell.shroud(), self)
 			_cloth.position.y = 0.03
-		_covered()
-
-	## Укрыт весь: под холстом его уже не видно, и ни рука, ни сапог наружу не торчат.
-	func _covered() -> void:
-		if is_instance_valid(_sk):
-			_sk.visible = _cloth == null or _cloth.scale.y < 0.97
 
 	## Чужого несут прочь из деревни, в сторону его дома.
 	func _away(from: Vector3) -> Vector3:
@@ -588,29 +550,14 @@ class Rite extends Node3D:
 
 	func halt(why := "") -> void:
 		broke = "%s: %s" % [stage, why]
-		if why in ["долго несут", "не собрались", "долго копают"]:
-			# Видно в проверках: кто где застрял и куда шёл.
-			for part: String in ["front", "rear", "spade"]:
-				var q := _man(part)
-				if q:
-					var to := _end(part == "front") if stage == "call" and part != "spade" else _goal if part == "front" else _spot.origin
-					broke += "; %s %s в %.1f м, выше на %.1f, %s, путь %d, вода %s" % [part, q.pname, G.flat(q.global_position).distance_to(G.flat(to)), G.world.top(to.x, to.z) - q.global_position.y, q.state, q._way.size(), G.world.water_level(to.x, to.z) > -900.0]
-			broke += "; вырыто %.1f" % _dug
-		if stage in ["lie", "left", "broken"]:
+		if stage in ["lie", "left"]:
 			return
 		if stage in ["stand", "home"]:
 			if stage == "stand" and crew:
 				_say()  # могила уже есть: запись закрывают и тогда, когда постоять не дали
 			_put_down()
 			return
-		if stage in ["fill", "cross"] and crew and crew.burial.hands():
-			# Отобьются - вернутся и докончат: ни холмик, ни крест сами не встанут.
-			_back = [stage, _t, _from]
-			_free_hands()
-			_rest = 0.0
-			stage = "broken"
-			return
-		if stage in ["fill", "cross", "broken"]:
+		if stage in ["fill", "cross"]:
 			_finish()  # он уже в земле: досыплют без нас
 			return
 		if _laid and not _deck:
@@ -672,7 +619,7 @@ class Rite extends Node3D:
 		if _drop < 1.0:
 			_fall(dt)
 			return
-		if stage in ["lie", "broken"]:
+		if stage == "lie":
 			return
 		_t += dt
 		if stage == "left":
@@ -787,7 +734,6 @@ class Rite extends Node3D:
 			_cloth.scale = Vector3(1.0, 0.05, 1.0)
 		if _cloth:
 			_cloth.scale.y = clampf((_t - 3.4) / 0.9, 0.05, 1.0)
-			_covered()
 		if _t > 4.8:
 			_laid = true
 			_go("carry")
@@ -1161,17 +1107,9 @@ class Hand extends Brain:
 			if _slow > 5.0:
 				# Мешает соседний крест, куча земли, плетень: протискивается боком.
 				_slow = 0.0
+				var y := G.world.top(p.x, p.z) + 0.04
 				q._gate = {}
-				q._way = PackedVector3Array()
-				var o := q.global_position
-				if absf(G.world.top(o.x, o.z) - o.y) < 0.9:
-					# По самой земле, шаг за шагом: на крутом берегу прямая ушла бы в склон, и оттуда выталкивало бы назад.
-					var n := maxi(1, ceili(v.length() / 0.4))
-					for i in range(1, n + 1):
-						var c := o.lerp(p, float(i) / n)
-						q._way.append(Vector3(c.x, G.world.top(c.x, c.z) + 0.04, c.z))
-				else:
-					q._way.append(Vector3(p.x, o.y, p.z))  # на полу или на мостках
+				q._way = PackedVector3Array([Vector3(p.x, y if absf(y - q.global_position.y) < 1.2 else q.global_position.y, p.z)])
 				q._exit = true
 				q._pause = 0.0
 				return [Vector3.ZERO, 0.0]

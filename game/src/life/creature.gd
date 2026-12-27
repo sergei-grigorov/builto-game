@@ -188,10 +188,10 @@ func saddle() -> Vector3:
 	return get_global_transform_interpolated().origin + Vector3(0, height() - 0.55 + float(G.meta.animals[kind].h) * 0.35, 0)
 
 
-## Если зверя засыпало или он провалился - наверх. Отдаёт место, куда выбираться, INF - всё в порядке. Выбираются шагом, а не скачком.
-static func _unstick(b: CharacterBody3D) -> Vector3:
+## Если зверя засыпало или он провалился - наверх.
+static func _unstick(b: CharacterBody3D) -> void:
 	if Engine.get_physics_frames() / 3 % 7 != b.get_instance_id() % 7:  # тройками шагов: живут и через два на третий
-		return Vector3.INF
+		return
 	var p := b.global_position + Vector3(0, 0.5, 0)
 	if G.world.density(p) > 0.25:
 		var up := G.world.surface(p.x, p.z, p.y + 6.0) + 0.1
@@ -201,9 +201,11 @@ static func _unstick(b: CharacterBody3D) -> Vector3:
 				for i in 8:
 					var o := p + Vector3(cos(i * TAU / 8.0), 0, sin(i * TAU / 8.0)) * r
 					if G.world.density(o) < 0.1 and G.world.density(o + Vector3(0, 0.9, 0)) < 0.1:
-						return Vector3(o.x, G.world.surface(o.x, o.z, p.y + 0.3) + 0.05, o.z)
-		return Vector3(p.x, up, p.z)
-	return Vector3.INF
+						b.global_position = Vector3(o.x, G.world.surface(o.x, o.z, p.y + 0.3) + 0.05, o.z)
+						b.velocity = Vector3.ZERO
+						return
+		b.global_position.y = up
+		b.velocity = Vector3.ZERO
 
 
 # --- разум
@@ -220,7 +222,6 @@ var _coast := Vector3.ZERO  # между своими шагами едет с �
 var _ahead := 0.0  # сколько времени уже проехал так
 var _span := STEP  # сколько из нынешнего шага осталось пройти
 var _ran := 0.0  # сколько метров уже проехал
-var _free := Vector3.INF  # куда выбирается из земли
 var _gait := -1.0  # с какой скоростью переставляет ноги между своими шагами
 var _posed := -1  # в каком кадре вставал в позу
 var _posed_step := 0
@@ -228,6 +229,8 @@ var _rest := 0.0  # когда снова проверить опору под �
 var _turn_t := 0.0
 var _shut := false  # закрыт холмом, домом или стеной
 var _shut_t := 0.0
+var _slow := 0.0
+var _half := false
 var _lain := 0.0
 
 
@@ -249,7 +252,7 @@ var _spin := 0.0  # на сколько доворачивается за шаг
 func _often() -> int:
 	if dead:
 		return 2 if unseen(self) else 1
-	if state in ["hunt", "flee"] or _free != Vector3.INF or _coast == Vector3.ZERO and velocity.length_squared() > 0.04:
+	if state in ["hunt", "flee"] or _coast == Vector3.ZERO and velocity.length_squared() > 0.04:
 		return 1
 	return 2 if global_position.distance_squared_to(G.player.global_position) < 64.0 and not unseen(self) else 3
 
@@ -268,12 +271,11 @@ static func slide(n: CharacterBody3D, dt: float) -> void:
 	n.velocity /= k
 
 
-## Ход, которым едут до следующего решения. Вверх и вниз - только по склону под ногами: в самом ходе есть ещё и прижим к полу, и
-## рывок на кочку, продолжать их нельзя - человека трясло бы.
-static func coast(n: CharacterBody3D, moved: Vector3, dt: float) -> Vector3:
+## Ход, которым едут до следующего решения. Со ступени и кочки поднимает рывком - по инерции вверх круче склона не едут.
+static func coast(moved: Vector3, dt: float) -> Vector3:
 	var v := moved / dt
-	var up := n.get_floor_normal()
-	return Vector3(v.x, -(up.x * v.x + up.z * v.z) / up.y if up.y > 0.5 else 0.0, v.z)
+	var h := G.flat(v).length()
+	return Vector3(v.x, clampf(v.y, -h, h), v.z)
 
 
 ## Стоит на месте и ничего не происходит: проверять опору каждый шаг незачем, хватит нескольких раз в секунду. left - сколько до проверки.
@@ -387,15 +389,7 @@ func _physics_process(dt: float) -> void:
 		_lie(dt)
 		return
 	_t -= dt
-	if _free == Vector3.INF:
-		_free = _unstick(self)
-	if _free != Vector3.INF:
-		velocity = Vector3.ZERO
-		global_position = global_position.move_toward(_free, 100.0 if unseen(self) else 1.6 * dt)
-		if global_position == _free:
-			_free = Vector3.INF
-		_animate(dt, 0.8)
-		return
+	_unstick(self)
 	_bite = maxf(0.0, _bite - dt)
 	_call -= dt
 	if _call < 0.0:
@@ -566,7 +560,7 @@ func _step(dir: Vector3, sp: float, dt: float) -> void:
 	slide(self, _span)
 	var gone := was.distance_to(global_position) + _ran
 	if is_on_floor() and not is_on_wall() and sp > 0.0:
-		_coast = coast(self, global_position - was, _span)
+		_coast = coast(global_position - was, _span)
 	_face()
 	if is_on_wall() and sp > 0.0 and gone < sp * dt * 0.5 and (is_on_floor() or _afloat):  # задел боком, но идёт - прыгать незачем
 		# Перескочить порог или выбраться на берег, а камень под водой проплыть поверху.
@@ -614,9 +608,7 @@ const LEGS: Array[String] = ["fl", "fr", "bl", "br"]
 
 func _animate(dt: float, sp: float) -> void:
 	_gait = sp
-	var dist := global_position.distance_to(G.player.global_position)
-	# Поодаль ноги переставляет через кадр: мелкого зверя так не разглядеть уже за два десятка шагов, крупного - дальше.
-	if Engine.get_process_frames() - _posed < (2 if dist > minf(LAZY, 12.0 + 34.0 * float(d.rad)) else 1):
+	if _posed == Engine.get_process_frames():
 		return
 	_posed = Engine.get_process_frames()
 	var tick := get_physics_process_delta_time()
@@ -627,12 +619,20 @@ func _animate(dt: float, sp: float) -> void:
 		_flinch = maxf(0.0, _flinch - dt * 3.6)
 		var j := sin(_flinch * _flinch * PI)
 		_body.rotation = Vector3(0.10 * j, 0.0, 0.16 * j * (1.0 if get_instance_id() % 2 == 0 else -1.0))
+	var dist := global_position.distance_to(G.player.global_position)
 	if unseen(self):
 		return
 	_look_out(dt, dist)
 	_sk.near(dist, 15.0)
 	if dist > 70.0 or _shut and dist > Shade.REACH + 5.0:
 		return
+	if dist > LAZY:
+		_slow += dt
+		_half = not _half
+		if _half:
+			return
+		dt = _slow
+	_slow = 0.0
 	var h := height() / maxf(0.3, _body.scale.y)
 	var tm := Time.get_ticks_msec() * 0.001 + float(get_instance_id() % 97)
 	var move := clampf(sp / maxf(0.25, float(d.w) * 0.6), 0.0, 1.0)
@@ -1017,15 +1017,11 @@ func _ooze(dt: float) -> bool:
 static var _hides: Dictionary = {}  # вид -> грани простого тела, по ним ищем место раны
 
 
-static func hide_of(k: String) -> TriangleMesh:
-	if not _hides.has(k):
-		_hides[k] = G.people("a_" + k + "_far").generate_triangle_mesh()
-	return _hides[k]
-
-
 ## Точка на шкуре, куда приходится удар со стороны from в точку to: [место, наружу].
 func _skin(from: Vector3, to: Vector3) -> Array:
-	var tm := hide_of(kind)
+	if not _hides.has(kind):
+		_hides[kind] = G.people("a_" + kind + "_far").generate_triangle_mesh()
+	var tm: TriangleMesh = _hides[kind]
 	var xf := _sk.mi.global_transform
 	var inv := xf.affine_inverse()
 	var out := (from - to).normalized() if from.distance_to(to) > 0.01 else Vector3.UP

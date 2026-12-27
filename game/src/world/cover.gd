@@ -91,45 +91,43 @@ const FIRM := 0.04  # насколько в глубине породы обяз
 ## org - где кусок. Под дёрном над подкопом, у кромки ямы и в тонком своде лист, опущенный с одной стороны, вышел бы с другой и закрыл бы
 ## стены: поэтому про каждый спрашиваем ядро, порода ли вокруг, и всё, что задевает воздух, не берём.
 static func land(w: BuiltoWorld, org: Vector3, a: Array) -> Array:
-	return w.land_cover(org, a, SINK, FIRM)
+	var v := PackedVector3Array()
+	var idx := PackedInt32Array()
+	for i in mini(a.size(), Terrain.KINDS.size()):
+		var part: Array = a[i]
+		if part.is_empty():
+			continue
+		var thin: PackedInt32Array = part[4]
+		if part.size() > 7:
+			for q: PackedInt32Array in part[7]:
+				if not q.is_empty() and q.size() < thin.size():
+					thin = q
+		var p: PackedVector3Array = part[0]
+		var n: PackedVector3Array = part[1]
+		var at := {}  # вершина ядра -> наша, -1 - в воздухе
+		for k in range(0, thin.size(), 3):
+			var tri := [0, 0, 0]
+			var ok := true
+			for e in 3:
+				var o := thin[k + e]
+				if not at.has(o):
+					var q := p[o] - n[o] * SINK
+					at[o] = v.size() if w.density(org + q) > FIRM else -1
+					if at[o] >= 0:
+						v.append(q)
+				tri[e] = at[o]
+				ok = ok and at[o] >= 0
+			if ok and w.density(org + (v[tri[0]] + v[tri[1]] + v[tri[2]]) / 3.0) > FIRM and w.density(org + (v[tri[0]] + v[tri[1]]) * 0.5) > FIRM and w.density(org + (v[tri[1]] + v[tri[2]]) * 0.5) > FIRM and w.density(org + (v[tri[2]] + v[tri[0]]) * 0.5) > FIRM:
+				idx.append_array(tri)
+	return [v, idx] if not idx.is_empty() else [PackedVector3Array(), idx]
 
 
-static var _pool: Array[ArrayOccluder3D] = []
-static var _last := 0  # с какого в прошлый раз искали
-static var _idle := 0  # сколько ссылок у заслона, который висит только в запасе: одна наша и сколько держит сам вопрос
-
-
-## Заслон из запаса: отслужившие не отпускаем, а берём снова. Список заслонов в движке без замка: новый в него вписывает главный поток,
-## а старый вычёркивает поток отрисовки, и два разом делили бы одно место, а счёт свободных сбивался бы до падения при выходе из мира.
 static func form(a: Array) -> ArrayOccluder3D:
 	if (a[0] as PackedVector3Array).is_empty():
 		return null
-	var o: ArrayOccluder3D = null
-	for i in _pool.size():
-		var k := (_last + i) % _pool.size()
-		if _uses(k) == _idle:
-			_last = k + 1
-			o = _pool[k]
-			break
-	if o == null:
-		_grow()
-		if _pool.size() == 1:
-			_idle = _uses(0)
-		o = _pool[-1]
-	var v: PackedVector3Array = a[0]
-	if v.size() % 4 == 3:
-		v.append(v[0])  # движок читает на 4 байта дальше списка: с лишней точкой это место ещё наше, а у большого заслона дальше чужая страница
-	o.set_arrays(v, a[1])
+	var o := ArrayOccluder3D.new()
+	o.set_arrays(a[0], a[1])
 	return o
-
-
-## Отдельной функцией: пока она не вышла, новый заслон держит и её черновая ячейка, и счёт ссылок вышел бы больше.
-static func _grow() -> void:
-	_pool.append(ArrayOccluder3D.new())
-
-
-static func _uses(k: int) -> int:
-	return _pool[k].get_reference_count()
 
 
 static func hang(parent: Node, o: Occluder3D, at := Transform3D()) -> OccluderInstance3D:

@@ -174,7 +174,7 @@ const BRAVE := 14  # на столько растёт имя там, где ус
 ## Капитан остался на гибнущем судне: добрая весть, идёт по всем деревням. Начинают её те, кто ближе.
 func brave(p: Vector3) -> void:
 	var id := "%x" % (randi() & 0xffffff)
-	var first: Array = G.folk.around(p, 2, true)
+	var first: Array = G.folk.around(p, 2)
 	if first.is_empty():
 		return
 	var a := {"id": id, "t": snappedf(G.sky.time, 0.01), "v": "", "at": [roundf(p.x), roundf(p.z)], "k": BRAVE, "what": "brave"}
@@ -334,7 +334,7 @@ func _walkers() -> void:
 				continue
 			if not there:
 				v = {}
-				for w in G.folk.around(q.global_position, 1, true):
+				for w in G.folk.around(q.global_position, 1):
 					if w.born and G.flat(w.p).distance_to(G.flat(q.global_position)) < PASS and not (w.get("told", {}) as Dictionary).has(m.tell.a):
 						v = w
 						break

@@ -52,7 +52,7 @@ func _runner(s: Squad, fast: bool) -> Dictionary:
 		if q == null or not q.brain is Mate:
 			continue
 		var b := q.brain as Mate
-		if b.mourn != null or not b.chore.is_empty() or b.haul != null or b.stow != null or b.trip != null or is_instance_valid(b.ferry) or q.state == "sleep" and not fast:
+		if not b.chore.is_empty() or b.haul != null or b.stow != null or b.trip != null or is_instance_valid(b.ferry) or q.state == "sleep" and not fast:
 			continue
 		if not q._steps.is_empty() and (b.shore or q._steps[0].has("ride")) or s.boats.any(func(l: Lighter) -> bool: return not l.seat(m).is_empty()):
 			continue  # на трапе или в шлюпке
@@ -195,20 +195,6 @@ func hand(b: Mate, q: Person, dt: float) -> bool:
 	return true
 
 
-## Суть срочного одной фразой: через дощатую дверь слышно только её.
-static func cry(key: String) -> String:
-	match key:
-		"foe":
-			return Lang.t("Капитан, пираты!")
-		"leak":
-			return Lang.t("Капитан, течь!")
-		"storm":
-			return Lang.t("Капитан, шторм идёт!")
-		"land":
-			return Lang.t("Капитан, земля!")
-	return Lang.t("Капитан, беда! Отоприте!")
-
-
 ## К игроку ведёт Knock: он знает трапы и двери, а здесь только слова. Заперто - просят отпереть.
 func _visit(q: Person, v: Vehicle, dt: float) -> bool:
 	if not now.has("visit"):
@@ -230,19 +216,11 @@ func _visit(q: Person, v: Vehicle, dt: float) -> bool:
 			"in":
 				_speak(q)
 			"shut":
-				# На засове: сквозь дверь не докладывают. Просит отпереть и ждёт, а отперли - входит и говорит. Срочное ждать не может:
-				# колотит и кричит суть, а подробности и ответ - когда отопрут.
-				now.pound = float(now.get("pound", 0.0)) - dt
-				if not now.has("asked") or now.fast and float(now.pound) <= 0.0:
-					now.pound = 9.0
-					G.snd.say(q, "ask", 2.0)
-					if now.fast:
-						for k in 3:
-							G.snd.at("place_wood2", q.global_position + Vector3(0, 1.2, 0), 1.0, 0.0, 0.2 * k)
-						G.say("%s: %s" % [now.m.name, cry(now.key)], "bad")
-					else:
-						G.say(Lang.t("%s: капитан, отоприте, дело есть") % now.m.name)
+				# На засове: сквозь дверь не докладывают. Просит отпереть и ждёт, а отперли - входит и говорит.
+				if not now.has("asked"):
 					now.asked = true
+					G.snd.say(q, "ask", 2.0)
+					G.say(Lang.t("%s: капитан, отоприте, дело есть") % now.m.name, "bad" if now.fast else "")
 	return true
 
 

@@ -77,7 +77,7 @@ func _ready() -> void:
 		[Lang.t("чёткость 100%"), func() -> Callable: return _scale(1.0)],
 		[Lang.t("чёткость 50%"), func() -> Callable: return _scale(0.5)],
 		[Lang.t("без сглаживания"), func() -> Callable: return _smooth(0)],
-		[Lang.t("прежнее сглаживание"), _direct, PAINT * 3.0],  # проход другого вида: все краски собираются заново
+		[Lang.t("сглаживание при растяжке"), func() -> Callable: return _lens(1), PAINT * 3.0],  # проход другого вида: все краски собираются заново
 		[Lang.t("сглаживание: двойные точки"), func() -> Callable: return _smooth(2), PAINT * 3.0],
 		[Lang.t("без теней"), func() -> Callable:
 			G.sky._shade.setup(false, 512)
@@ -161,13 +161,14 @@ func _smooth(kind: int) -> Callable:
 	return func() -> void: Options.smooth(int(G.opt.quality))
 
 
-## Мир рисует само главное окно: сглаживание и растяжка отдельными проходами, см. Lens.
-func _direct() -> Callable:
-	Lens.on = false
-	Lens.fit()
+## Мир в своём окне: растяжка и сглаживание одним проходом, см. Lens.
+func _lens(kind: int) -> Callable:
+	var was := Lens.on
+	Lens.on = true
+	Options.smooth(kind)
 	return func() -> void:
-		Lens.on = true
-		Lens.fit()
+		Lens.on = was
+		Options.smooth(int(G.opt.quality))
 
 
 func _hide(list: Array) -> Callable:

@@ -559,8 +559,6 @@ static func well() -> Array:
 		for i in 8:
 			var a := (i + (r % 2) * 0.5) * TAU / 8.0
 			out.append(_p("block", Vector3(cos(a) * 0.95, 0.13 + r * 0.27, sin(a) * 0.95), Vector3(0.74, 0.27, 0.28), -a + PI * 0.5, 0.0, {"ring": true}))
-	for k in 6:  # лестница по стенке шахты: по ней вылезает упавший
-		out.append(_p("ladder", Vector3(0, -4.3 + k * 0.98, -0.74), Vector3(0.56, 1.0, 0.08), 0.0, 0.0, {"shaft": true}))
 	for s: float in [-1.0, 1.0]:
 		out.append(["beam", Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), Vector3(s * 1.18, 1.0, 0)), Vector3(2.2, 0.14, 0.14), {}])
 	out.append(_p("beam", Vector3(0, 2.05, 0), Vector3(2.7, 0.13, 0.13)))

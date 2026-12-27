@@ -191,7 +191,6 @@ func tick(dt: float) -> void:
 			shop.last = G.sky.time
 			_man(v, i, shop)
 			_show(v, i, shop, me)
-			_wheel(v, shop)
 			if _slow < 0.0 and open_now():
 				_errand(v, shop)
 	if _slow < 0.0:
@@ -345,7 +344,7 @@ func deal(v: Dictionary, shop: Dictionary, get: Dictionary, give: Dictionary, ha
 			shop.shelf.erase(id)
 		G.folk.grudge.traded(v, id, ask(v, shop, id, int(get[id])))
 		if hand and id in Bespoke.HEAVY:
-			_set_out(v, shop, id, int(get[id]))
+			_set_out(shop, id, int(get[id]))
 		elif hand:
 			bag.gain({"id": id, "n": int(get[id])})
 	_praise(v, sum.buy + sum.sell)
@@ -356,51 +355,14 @@ func deal(v: Dictionary, shop: Dictionary, get: Dictionary, give: Dictionary, ha
 	return ""
 
 
-## Тяжёлое в руки не подать: выкатывают к мастерской. Купленное ждёт в записи лавки, пока его не прикатят.
-func _set_out(v: Dictionary, shop: Dictionary, id: String, n: int) -> void:
-	for i in n:
-		(shop.get_or_add("out", []) as Array).append([id, i])
-	_wheel(v, shop)
-	if shop.has("out"):
-		G.say(Lang.t("%s: сейчас выкатят к мастерской") % Items.title(id), "ok")
-
-
-var _wheels := {}  # лавка -> {q, late}: кто катит и сколько ещё ждать свободного человека
-
-
-## Катит свободный житель, на глазах - только руками. Бросил на полдороге - возьмётся другой.
-func _wheel(v: Dictionary, shop: Dictionary) -> void:
-	if not shop.has("out"):
-		return
-	var key := "%s %s" % [v.id, shop.at]
-	var r: Dictionary = _wheels.get_or_add(key, {"q": null, "late": G.sky.time + 0.1})
-	if is_instance_valid(r.q) and (r.q as Person)._steps.any(func(e: Dictionary) -> bool: return e.get("wheel", "") == key):
-		return
-	var id: String = shop.out[0][0]
+## Тяжёлое в руки не подать: выкатывают к мастерской.
+func _set_out(shop: Dictionary, id: String, n: int) -> void:
 	var s: Vector3 = Items.get_def(id).part.size
-	var at := Bespoke._yard(shop, s) + Shops.frame(shop).basis.z * -1.9 * int(shop.out[0][1])
-	at.y = G.world.top(at.x, at.z)
-	var put := func() -> void:
-		(shop.out as Array).pop_front()
-		if (shop.out as Array).is_empty():
-			shop.erase("out")
-		_wheels.erase(key)
-		G.loose.spawn({"id": id, "n": 1}, Transform3D(Basis(Vector3.UP, float(shop.yaw)), at + Vector3(0, s.y * 0.5 + 0.05, 0)), Vector3.ZERO)
-		G.snd.at("metal", at, -4.0)
-		G.say(Lang.t("%s: стоит у мастерской, забирай") % Items.title(id), "ok")
-	var from: Vector3 = Shops.frame(shop) * (ShopPlan.spots(int(shop.size)).door as Vector3)
-	var q: Person = null
-	for w: Person in Freight.idlers(v):
-		if q == null or w.global_position.distance_to(from) < q.global_position.distance_to(from):
-			q = w
-	if q == null:
-		if G.sky.time > float(r.late) and Rim.hidden(at):
-			put.call()
-		return
-	r.q = q
-	var side := at + (from - at).normalized() * 1.25
-	q.assign([{"go": from, "r": 1.4, "do": "lift", "t": 1.6, "face": from, "carry": "", "wait": 60.0, "fn": Callable(), "wheel": key},
-		{"go": side, "r": 0.7, "do": "drop", "t": 1.0, "face": at, "carry": "cannon" if id == "cannon" else Wares.look(id, 0), "wait": 120.0, "fn": put, "wheel": key}])
+	for i in n:
+		var p := Bespoke._yard(shop, s) + Shops.frame(shop).basis.z * -1.9 * i
+		p.y = G.world.top(p.x, p.z) + s.y * 0.5 + 0.05
+		G.loose.spawn({"id": id, "n": 1}, Transform3D(Basis(Vector3.UP, float(shop.yaw)), p), Vector3.ZERO)
+	G.say(Lang.t("%s: стоит у мастерской, забирай") % Items.title(id), "ok")
 
 
 ## Добрый покупатель - тоже знакомство: по крохам и не больше очка в сутки.
@@ -887,7 +849,7 @@ class Vendor extends Brain:
 				return [Vector3.INF, 0.0]
 			q.state = "walk"
 			bound = gate if d.length() > 8.0 else Vector3.INF
-			return [d, 1.7]  # дома обходит сам Person, второй раз за кадр не надо
+			return [q._bypass(d, dt) if d.length() > 3.0 else d, 1.7]
 		if _step(q, dt, 1.4):
 			return [Vector3.INF, 0.0]
 		q.velocity = Vector3.ZERO
@@ -972,4 +934,4 @@ class Vendor extends Brain:
 		if d.length() < 1.4 or _late > 90.0 and not Brain.seen(q.global_position + Vector3(0, 1, 0)):
 			done = true
 		q.state = "walk"
-		return [d, 1.6]  # дома обходит сам Person, второй раз за кадр не надо
+		return [q._bypass(d, dt) if d.length() > 3.0 else d, 1.6]

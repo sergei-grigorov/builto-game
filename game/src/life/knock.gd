@@ -77,9 +77,6 @@ static func bolt(d: Dictionary, i: int) -> int:
 	return int((d.get("bolt", {}) as Dictionary).get(str(i), 0))
 
 
-static var opened: PackedStringArray = []  # какие двери открывали: только для проверок
-
-
 ## Дверь переборки открыть или закрыть. smash - вышибли: створка сорвана с петли, пока её не починят.
 static func swing(p: Build.Piece, v: Vehicle, i: int, open: bool, smash := false) -> void:
 	var d := p.data.duplicate(true)
@@ -91,8 +88,6 @@ static func swing(p: Build.Piece, v: Vehicle, i: int, open: bool, smash := false
 			each[str(k)] = open if k == i else Shaped.ajar(p.data, k)
 		d.ajar = each
 		d.open = each.values().has(true)
-	if open and G.game.auto:
-		opened.append("%.0f с, дверь %d из %d, засовы %s, сорвали %s" % [Time.get_ticks_msec() * 0.001, i, doors.size(), d.get("bolt", {}), smash])
 	if open and d.has("bolt"):
 		(d.bolt as Dictionary).erase(str(i))
 	if smash:
@@ -275,11 +270,6 @@ static func _at_door(mind: Mate, q: Person, dt: float, c: Dictionary, g: Diction
 			c.times = int(c.times) + 1
 			G.snd.say(q, "ask", 2.0)
 			G.say(Lang.t("%s из-за двери: %s") % [q.pname, words], "bad" if how == CALL else "")
-		return
-	# В переборке бывает две двери. Заперся хоть на одну - значит, велел не входить: через соседнюю с докладом не лезут.
-	if how == POLITE and range(Shaped.doors_of(p.data).size()).any(func(i: int) -> bool: return bolt(p.data, i) != 0):
-		c.locked = true
-		q.state = "idle"
 		return
 	if bolt(p.data, g.i) == 0 and not barred(v, g):
 		swing(p, v, g.i, true)

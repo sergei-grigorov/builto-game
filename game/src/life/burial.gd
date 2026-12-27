@@ -123,7 +123,7 @@ func _return() -> void:
 	if list.any(func(r: Dictionary) -> bool: return r.has("trip") and not r.sea):
 		return
 	if G.folk.farewell.list.any(func(o: Variant) -> bool: return is_instance_valid(o) and (o as Farewell.Rite).crew == s and not o is Deck and not (o as Farewell.Rite).stage in ["left", "lie"]):
-		return  # и прерванное сперва докончат
+		return
 	_home = false
 	if s.sea and s.ashore and s.camp.is_empty() and is_instance_valid(s.vessel):
 		if _foot != Vector3.INF and _foot.distance_to(s.vessel.global_position) < s.vessel._len * 0.5 + 12.0:
@@ -394,8 +394,6 @@ class Deck extends Farewell.Rite:
 			if q == null or not crew._aboard(q) or not q.alarm.is_empty() or m.has("held") or m.role == "helm" and crew.go:
 				continue
 			var b := q.brain as Mate
-			if is_same(G.folk.report.now.get("m"), m):
-				continue  # идёт с докладом: к телу его не ставят, иначе не дойдёт
 			if b.ship == ship() and b.loose() and q.state != "sleep":
 				out.append(q)
 		var here := global_position
@@ -506,7 +504,6 @@ class Deck extends Farewell.Rite:
 			_cloth = Farewell._model(Farewell.shroud(), self)
 			_cloth.position.y = 0.05
 		_cloth.scale = Vector3(1.0, clampf(k, 0.04, 1.0), 1.0)
-		_covered()
 
 	func _physics_process(dt: float) -> void:
 		if _drop < 1.0:

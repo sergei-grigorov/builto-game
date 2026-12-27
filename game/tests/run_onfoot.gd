@@ -159,14 +159,12 @@ func _hired(v: Vehicle, s: Squad) -> void:
 	var out := (v.global_position - land) * Vector3(1, 0, 1)
 	G.player.set_physics_process(false)
 	G.player.global_position = land + out.normalized() * out.length() * 0.5 + Vector3(0, 6.0, 0)
-	var q := Brain.spawn(O.vil, 460, "farmer", land, Brain.new())
-	q.brain = null
+	var q := Brain.spawn(O.vil, 460, "farmer", land, null)
 	await T.sec(2.0)
 	s.hire(q)
 	var m: Dictionary = s.mates[-1]
 	T.ok(m.role != "" and (q.brain as Mate).afoot and not _aboard(v, q), "нанят на берегу: %s, до судна %.0f м" % [m.role, G.flat(q.global_position).distance_to(G.flat(v.global_position))])
-	var r := await _follow([q], func() -> bool: return is_instance_valid(q) and _aboard(v, q) and (q.brain as Mate).riding() and q.boarding == null, maxf(200.0, G.flat(q.global_position).distance_to(G.flat(v.global_position)) / 0.85 + 60.0))
-	T.ok(s.person(m) != null, "по дороге не пропал")
+	var r := await _follow([q], func() -> bool: return _aboard(v, q) and (q.brain as Mate).riding() and q.boarding == null, 200.0)
 	T.ok(r[0], "на палубе за %.0f с" % r[1])
 	T.ok(r[2] < LEAP, "добрался сам: %.2f м" % r[2])
 	G.player.set_physics_process(true)

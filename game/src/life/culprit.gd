@@ -1586,7 +1586,6 @@ class Post extends Mate:
 		if post.is_empty():
 			post = {"at": base, "yaw": 0.0}
 			_goal = {}
-		q.ride(ship)
 		q.global_position = ship.global_transform * (post.at as Vector3)
 		q._yaw = ship.global_rotation.y + float(post.yaw)
 		q.velocity = Vector3.ZERO

@@ -219,7 +219,6 @@ func _cabin() -> void:
 		if not Knock.door_to(v, b.post.at).is_empty():
 			continue
 		b.post.at = c.out
-	T.ok(Report.cry("foe") != Report.cry("leak"), "срочное кричат своей фразой: %s" % Report.cry("foe"))
 	for bar: bool in [false, true]:
 		R.now = {}
 		R._out.clear()
@@ -234,14 +233,11 @@ func _cabin() -> void:
 			_men()
 		var shut := not Knock.door_to(v, c.out).is_empty()
 		if bar and sent:
-			Knock.opened.clear()
-			var own := Knock.door_to(v, c.out)
-			print("    заперли: засов %s, номер двери %s, посыльный %s, изнутри %s" % [Knock.leaf(v, own).data.get("bolt", {}) if not own.is_empty() else "нет двери", own.get("i", -1), (s.person(R.now.m).brain as Mate).post.at if not R.now.is_empty() else "-", c.at])
 			await T.till(func() -> bool: return R.now.is_empty() or R.now.has("asked") or R.now.step == "say", 60.0)
 			await T.sec(3.0)
 			var d := Knock.door_to(v, c.out)
 			var o: Person = s.person(R.now.m) if not R.now.is_empty() else null
-			T.ok(R.now.get("step", "") == "go" and R.now.has("asked"), "на засове - просит отпереть, сквозь дверь не докладывает: шаг «%s», стоит %s, игрок %s, дверь %s, открывали %s" % [R.now.get("step", "-"), (o.brain as Mate).post.at if o else "-", Knock.spot(v), Knock.leaf(v, d).data.get("bolt", {}) if not d.is_empty() else "открыта", Knock.opened])
+			T.ok(R.now.get("step", "") == "go" and R.now.has("asked"), "на засове - просит отпереть, сквозь дверь не докладывает: шаг «%s», стоит %s, игрок %s, дверь %s" % [R.now.get("step", "-"), (o.brain as Mate).post.at if o else "-", Knock.spot(v), Knock.leaf(v, d).data.get("bolt", {}) if not d.is_empty() else "открыта"])
 			if not d.is_empty():
 				Knock.lock(Knock.leaf(v, d), v, d.i, 0)
 		var r := await _wait(90.0)

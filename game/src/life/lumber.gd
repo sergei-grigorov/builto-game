@@ -30,9 +30,8 @@ func tick(dt: float) -> void:
 			_seek = true
 			v.cut_at = G.sky.time
 			var full := _camps() + _worn
-			var at := {"p": v.p}
 			G.job(func() -> void:
-				var f := forest(at, full)
+				var f := forest(v, full)
 				(func() -> void:
 					_seek = false
 					if not v.has("cut"):
@@ -163,15 +162,13 @@ func _step(c: Dictionary, dt := 0.0) -> void:
 		men = _show(c, v, at, men)
 	elif not near and not men.is_empty() and men.all(func(q: Person) -> bool: return q.global_position.distance_to(G.player.global_position) > SHOW + 15.0):
 		for q: Person in men:
-			if q.brain is Woodsman:
-				q.brain.done = true
+			q.brain.done = true
 		_men.erase(c.id)
 	_heap(c, v, at, G.flat(G.vec(c.at)).distance_to(G.flat(G.player.global_position)) < SHOW and c.stage != "float")
 	if afloat:
 		if G.folk.caravan.step(f, dt):
 			for q: Person in men:
-				if q.brain is Woodsman:
-					G.folk.caravan.land(f, q, (q.brain as Woodsman).i)
+				G.folk.caravan.land(f, q, (q.brain as Woodsman).i)
 			c.t = G.sky.time
 			if c.stage == "float":
 				c.stage = "work"
@@ -231,13 +228,6 @@ func _walk_home(c: Dictionary, v: Dictionary, men: Array, sun: float) -> void:
 	var a := G.vec(c.at)
 	var b: Vector3 = v.fire
 	var way := maxf(1.0, G.flat(b - a).length())
-	# Кого по дороге отвлекло другое дело (набег, суд, похороны), тот дойдёт сам: артель ждёт только своих.
-	var busy := not men.is_empty()
-	men = men.filter(func(q: Person) -> bool: return q.brain is Woodsman)
-	if busy and men.is_empty():
-		if G.sky.time - float(c.t) > 2.0:
-			finish(c, v)
-		return
 	if not men.is_empty():
 		c.seen = true
 		if men.all(func(q: Person) -> bool: return (q.brain as Woodsman)._home and q._steps.is_empty()) or G.sky.time - float(c.t) > 2.0:

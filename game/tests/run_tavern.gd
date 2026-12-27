@@ -12,7 +12,9 @@ func run(t: Node, seed_v: int) -> void:
 	var P := G.player
 	var T := F.tavern
 	var v: Dictionary = {}
-	v = load("res://tests/run_towns.gd").roomy(3)
+	for q in F.around(P.global_position, 3):
+		if q.style in ["wood", "stone"] and v.is_empty():
+			v = q
 	await t.put(v.p + Vector3(30, 1, 0))
 	await t.sec(7.0)
 	v.pop = 14
@@ -160,7 +162,7 @@ func run(t: Node, seed_v: int) -> void:
 	# Решётка открыта, вещи отдают у поста, туда идут самому.
 	await t.sec(1.0)
 	await t.stand(G.vec(J.on.post) + Vector3(0, 0.5, 0))
-	await t.till(func() -> bool: return J.on.is_empty(), 25.0)
+	await t.till(func() -> bool: return J.on.is_empty(), 15.0)
 	await t.sec(1.0)
 	print("    выкуп: ", {"дело": J.on.get("go", "-"), "открыто": J.on.get("open"), "ищут": v.has("wanted"), "убитых": v.kills, "до поста": G.flat(P.global_position - G.vec(J.on.post)).length() if J.on.has("post") else -1.0, "мёртв": P.dead})
 	t.ok(J.on.is_empty() and not v.has("wanted") and int(v.kills) == 0 and P.bag.count("plank") < 100, "выкупился, досок осталось %d" % P.bag.count("plank"))

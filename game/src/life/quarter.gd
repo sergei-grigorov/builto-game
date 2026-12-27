@@ -11,7 +11,6 @@ const BARE: Array[float] = [56.0, 70.0, 100.0]  # ещё дальше - сама
 const NEAR := 34.0
 const AWAY := 56.0
 const INSIDE := 10.0  # до стены шесть метров: обстановку вносят сразу
-const SPARE := 2  # столько домов раскрываем сверх предела, если они прямо по дороге
 const CLOSE := 24.0  # до середины дома ближе - раскладываем и рисуем его без очереди
 const DEPTH := 6.0
 
@@ -267,7 +266,9 @@ static func _stone(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorA
 	if absf(off) < 0.8 * absf(t.basis.z.dot(Vector3(joints.far.x, 0, joints.far.y).abs())):
 		return false
 	var m := G.mesh(MASONRY[q[0]])
-	var a := _lists(m)
+	if not _arrays.has(m):
+		_arrays[m] = m.surface_get_arrays(0)
+	var a: Array = _arrays[m]
 	var place := Transform3D(t.basis * Basis.from_scale(s * Vector3(1.01, 1.01, 1.0)), t.origin)
 	var sides: Array[int] = [78 if off > 0.0 else 24]  # с какой вершины грань в сетке, см. G._pillow: торцы по 6, верх и низ, лица по 54
 	for e in 2:
@@ -351,17 +352,7 @@ static func lone(item: String, data: Dictionary) -> ArrayMesh:
 	var c := PackedColorArray()
 	var uv := PackedVector2Array()
 	_pane(v, n, c, uv, [item, Transform3D.IDENTITY, Vector3(Fitted.LONE.x, Fitted.LONE.y, 0.3), data])
-	var a := []
-	a.resize(Mesh.ARRAY_MAX)
-	a[Mesh.ARRAY_VERTEX] = v
-	a[Mesh.ARRAY_NORMAL] = n
-	a[Mesh.ARRAY_COLOR] = c
-	a[Mesh.ARRAY_TEX_UV] = uv
-	if v.size() < 600:
-		return G.sewn(a)
-	var m := _done(v, n, c, uv)
-	G._note(m, [a])
-	return m
+	return _done(v, n, c, uv)
 
 
 ## Где кончается стена и начинается свес крыши.
@@ -637,14 +628,14 @@ static func _parted(v: PackedVector3Array, n: PackedVector3Array, c: PackedColor
 		plain.append(simple)
 	im.generate_lods(60.0, -1.0, [])
 	var m := im.get_mesh()
-	G.note(m, "plain", plain)
+	m.set_meta("plain", plain)
 	return m
 
 
 ## Раздать краски частям модели: в рабочем потоке, где её лепят, материалов не трогаем.
 static func _painted(m: ArrayMesh) -> ArrayMesh:
-	var plain: Variant = G.noted(m, "plain")
-	if plain != null:
+	if m != null and m.has_meta("plain"):
+		var plain: Array[bool] = m.get_meta("plain")
 		for i in plain.size():
 			m.surface_set_material(i, G.mat("built" if plain[i] else "house"))
 	return m
@@ -652,7 +643,7 @@ static func _painted(m: ArrayMesh) -> ArrayMesh:
 
 ## Чем красить узел с этой сеткой: null - у частей краски свои.
 static func _coat(m: Mesh) -> Material:
-	return null if G.noted(m, "plain") != null else G.mat("house")
+	return null if m != null and m.has_meta("plain") else G.mat("house")
 
 
 static func _quad(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, t: Transform3D, w: float, h: float, col: Color, kind: float) -> void:
@@ -695,14 +686,10 @@ static func _roof_ends(v: PackedVector3Array, n: PackedVector3Array, c: PackedCo
 			uv.append(Vector2(kind + DULL, 0))
 
 
-## Точки сетки. Каждый раз спрашивать у видеочипа долго.
-static func _lists(m: Mesh) -> Array:
-	var a: Variant = G.peek(_arrays, m)
-	return a if a != null else G.keep(_arrays, m, m.surface_get_arrays(0))
-
-
 static func _add(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, m: Mesh, t: Transform3D, turn: Basis, tint: Color) -> void:
-	var a := _lists(m)
+	if not _arrays.has(m):
+		_arrays[m] = m.surface_get_arrays(0)  # каждый раз спрашивать у видеочипа долго
+	var a: Array = _arrays[m]
 	var mv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var mn: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 	var mc: PackedColorArray = a[Mesh.ARRAY_COLOR] if a[Mesh.ARRAY_COLOR] else PackedColorArray()
@@ -724,32 +711,18 @@ static func _add(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArr
 
 
 static func model(key: String) -> Array:
-	var had: Variant = G.peek(_mesh, key)
-	if had == null:
-		var got: Variant = Baked.take(_pack_of(key), key)
-		if got == null:
-			var list := pieces(key)
-			got = [_make(key, list), Cover.of(list)]
-		for m: ArrayMesh in got[0]:
+	if not _mesh.has(key):
+		var list := pieces(key)
+		_mesh[key] = _make(key, list)
+		for m: ArrayMesh in _mesh[key]:
 			_painted(m)
-		G.keep(_leaves, key, got[1])
-		had = G.keep(_mesh, key, got[0])
-	return had
-
-
-## Вылеплена ли модель.
-static func cooked(key: String) -> bool:
-	return G.peek(_mesh, key) != null
-
-
-## В какой связке лежит модель, испечённая при сборке, см. Baked. Стройки и развалины не пекут: их лепят из целого дома.
-static func _pack_of(key: String) -> String:
-	return "" if Ruins.stage(key) >= 0 else "model/p" + key.substr(1).get_slice(".", 0) if Publics.is_key(key) else "model/h" + Houses.id_of(key) if Houses.has(key) else ""
+		_leaves[key] = Cover.of(list)
+	return _mesh[key]
 
 
 static func _cover(key: String) -> ArrayOccluder3D:
 	if not _covers.has(key):
-		_covers[key] = Cover.form(G.peek(_leaves, key)) if G.peek(_leaves, key) != null else null
+		_covers[key] = Cover.form(_leaves[key]) if _leaves.has(key) else null
 	return _covers[key]
 
 
@@ -787,7 +760,6 @@ static func _sides(key: String, list: Array) -> Array:
 	return [bake(list, false, _foot(key) if (key[0] != "s" or Houses.has(key)) and not bare(key) and not Publics.is_key(key) else Vector2.ZERO, true, true), shell(key, list), bake(list, true), shell(key, list, true)] if n < 0 else [bake(list), _heap(list), _nothing(), _heap(list)]
 
 
-static var _unbaked: Dictionary = {}  # готовое есть в перечне, но не прочлось
 static var _cooking := ""  # какую модель сейчас лепит рабочий поток
 
 
@@ -796,33 +768,17 @@ static var _drafts: Dictionary = {}  # вид дома -> начерченные
 
 
 static func cook(key: String) -> bool:
-	if cooked(key):
+	if _mesh.has(key):
 		return true
 	if _cooking != "":
 		return false
 	var whole := Ruins.plain(key)
-	var baked := Baked.find(_pack_of(key), key) if not _unbaked.has(key) else []
-	if not baked.is_empty():
-		_cooking = key
-		G.job(func() -> void:
-			var got: Variant = Baked.read(_pack_of(key), baked, key)
-			(func() -> void:
-				if got == null:
-					_unbaked[key] = true  # не прочлось - слепим сами, как без готового
-					_cooking = ""
-					return
-				for m: ArrayMesh in got[0]:
-					_painted(m)
-				G.keep(_leaves, key, got[1])
-				G.keep(_mesh, key, got[0])
-				_cooking = "").call_deferred())
-		return false
 	if Publics.is_key(whole) and not Publics.ready(whole):
 		return false
 	if Ruins.stage(key) == 0:
 		if cook(whole):
 			model(key)
-		return cooked(key)
+		return _mesh.has(key)
 	# Чертёж дома на сотни деталей считает рабочий поток: в кадре каждый новый вид дома стоил рывка.
 	if not _drafts.has(key):
 		_cooking = key
@@ -830,7 +786,7 @@ static func cook(key: String) -> bool:
 			var list := pieces(whole)
 			(func() -> void:
 				_drafts[key] = {"list": list, "all": list + ([["ashlar"], ["block"], ["adobe"], ["log"], ["beam"]] if key != whole else []), "at": 0}
-				_cooking = "").call_deferred(), false, Vector3.INF, false)
+				_cooking = "").call_deferred())
 		return false
 	if not _ready_part(_drafts[key], 1200):
 		return false
@@ -844,10 +800,10 @@ static func cook(key: String) -> bool:
 		(func() -> void:
 			for m: ArrayMesh in made:
 				_painted(m)
-			G.keep(_leaves, key, leaves)
-			G.keep(_mesh, key, made)
+			_mesh[key] = made
+			_leaves[key] = leaves
 			if key != whole:
-				G.keep(Ruins._kept, key, list)
+				Ruins._kept[key] = list
 			_cooking = "").call_deferred())
 	return false
 
@@ -890,10 +846,12 @@ static func _ready_part(draft: Dictionary, us: int) -> bool:
 
 ## Числа готовой сетки спрашиваем у видеочипа один раз: это долго и можно только в главном потоке.
 static func _prime(m: Mesh, key: String) -> bool:
-	if m == null or G.peek(_arrays, m) != null and G.peek(_mean, key) != null:
+	if m == null or _arrays.has(m) and _mean.has(key):
 		return false
-	Paint.learn(key, _lists(m)[Mesh.ARRAY_COLOR], m)
-	G.keep(_mean, key, G.peek(Paint._avg, key))
+	if not _arrays.has(m):
+		_arrays[m] = m.surface_get_arrays(0)
+	Paint.learn(key, _arrays[m][Mesh.ARRAY_COLOR], m)
+	_mean[key] = Paint._avg[key]
 	return true
 
 
@@ -912,19 +870,13 @@ static func warm(us: int) -> bool:
 				continue
 			var m: String = d.part.mesh
 			var far := Build.far_mesh(id, m)
-			_cold.append_array([[far, m], [far, id], [far, far], [m, m], ["~", far]])
+			_cold.append_array([[far, m], [far, id], [far, far], [m, m]])
 			for i in int(d.part.get("vary", 0)):
-				_cold.append_array([[m + str(i), m + str(i)], ["~", Build.far_mesh(id, m + str(i))]])
+				_cold.append([m + str(i), m + str(i)])
 			if d.part.has("alt"):
-				_cold.append_array([[d.part.alt, d.part.alt], ["~", Build.far_mesh(id, d.part.alt)]])
-		for b: String in ["man0", "man1", "man2", "woman0", "woman1", "smith", "sailor", "captain", "guard", "boy", "girl"]:
+				_cold.append([d.part.alt, d.part.alt])
+		for b: String in ["man0", "man1", "man2", "woman0", "woman1", "smith", "sailor", "captain", "guard"]:
 			_cold.append(["", b])
-		for n: String in G._models:
-			if n.begins_with("a_") and (n.ends_with("_body") or n.ends_with("_wing") or n.begins_with("a_fish_") or n == "a_shark"):
-				_cold.append(["^", n])
-		for n: String in G._people:
-			if n.begins_with("a_") and n.ends_with("_far"):
-				_cold.append(["*", n.trim_prefix("a_").trim_suffix("_far")])
 		for k: String in Build.PEEL + ["p_awn0", "p_awn1", "p_awn2", "p_arc", "p_course", "p_cobble", "p_boards", "p_belt", "p_quoin", "p_plank2", "p_block_mid", "p_adobe_mid", "p_brick_mid"]:
 			for e: String in ["", "0", "1", "_l", "_r"]:
 				_cold.append([k + e, k + e])
@@ -933,35 +885,22 @@ static func warm(us: int) -> bool:
 		if Time.get_ticks_usec() > until:
 			return false
 		var q: Array = _cold.pop_back()
-		if q[0] == "~":
-			if G.has_mesh(q[1]):
-				Build._husk(G.mesh(q[1]))  # силуэт для сеток тени
-			continue
-		if q[0] == "^":
-			Coarse.mesh(q[1], Flock.NEAR)
-			Coarse.mesh(q[1], Flock.FAR)
-			continue
-		if q[0] == "*":
-			Creature.hide_of(q[1])
-			continue
-		if q[0] == "" and not G._people.has(q[1] + "_far"):
-			continue
 		if q[0] == "":
 			Figures.body_mesh(q[1])
 			Figures.body_mesh(q[1], true)
 			Figures.poses()
 		elif G.has_mesh(q[0]):
 			_prime(G.mesh(q[0]), q[1])
-	return Sight.warm(until)
+	return true
 
 
 static func _dye(paint: Variant, m: Mesh, key: String) -> Color:
 	if str(paint) == "":
 		return Color.WHITE
-	if G.peek(_mean, key) == null:
+	if not _mean.has(key):
 		_prime(m, key)
 	var c := Color(str(paint))
-	var g: Vector3 = G.peek(_mean, key)
+	var g: Vector3 = _mean[key]
 	return Color(clampf(c.r / maxf(g.x, 0.12), 0.05, 4.0), clampf(c.g / maxf(g.y, 0.12), 0.05, 4.0), clampf(c.b / maxf(g.z, 0.12), 0.05, 4.0))
 
 
@@ -1209,7 +1148,7 @@ func lay_soon(v: Dictionary) -> bool:
 		var got := _drawn(job)
 		(func() -> void:
 			_marking.erase(job.id)
-			_settled(v, job, got)).call_deferred(), false, Vector3.INF, false)
+			_settled(v, job, got)).call_deferred())
 	return false
 
 
@@ -1227,7 +1166,7 @@ func _ask(v: Dictionary) -> void:
 	var job := _job(v)
 	G.job(func() -> void:
 		var got := _drawn(job)
-		(func() -> void: _settled(v, job, got)).call_deferred(), false, Vector3.INF, false)
+		(func() -> void: _settled(v, job, got)).call_deferred())
 
 
 func _survey(v: Dictionary) -> void:
@@ -1235,8 +1174,8 @@ func _survey(v: Dictionary) -> void:
 	if v.has("hist"):
 		if not v.has("streets"):
 			var c := Vector2i(floori(v.p.x / Folk.CELL), floori(v.p.z / Folk.CELL))
-			for i in 9 * Folk.PLOT.size():
-				if not G.folk.ready_at(c + Vector2i(i % 3 - 1, i / 3 % 3 - 1), i / 9):
+			for i in 18:
+				if not G.folk.ready_at(c + Vector2i(i % 3 - 1, i / 3 % 3 - 1), i > 8):
 					return  # соседей ещё не знаем: куда вести дороги?
 		t.busy = true
 		var job := _job(v)
@@ -1245,7 +1184,7 @@ func _survey(v: Dictionary) -> void:
 			(func() -> void:
 				t.busy = false
 				if towns.get(job.id) == t:
-					_settled(v, job, got)).call_deferred(), false, Vector3.INF, false)
+					_settled(v, job, got)).call_deferred())
 		return
 	t.busy = true
 	var used := _used(v)
@@ -1276,7 +1215,7 @@ func _survey(v: Dictionary) -> void:
 			_frame(t)
 			tread(v)
 			G.flora.cleared(t.box)
-			t.dirty = true).call_deferred(), false, Vector3.INF, false)
+			t.dirty = true).call_deferred())
 
 
 ## Что уже занято: [x, z, радиус].
@@ -1665,23 +1604,10 @@ func _unfold(t: Town, me: Vector3) -> void:
 	t.drafts = _drawings
 	var most: int = [6, 10, 14][clampi(G.opt.get("quality", 1), 0, 2)]
 	var lots: Array = t.v.get("lots", [])
-	if t.real.size() > most:
-		var last := -1
-		var ld := CLOSE + 6.0
-		for i: int in t.real:
-			var e := _turn(lots[i], me)
-			if e > ld:
-				ld = e
-				last = i
-		if last >= 0:
-			_fold(t, last)  # раскрывали сверх предела, а мы уже мимо
-			t.drafts = -1
-			return
 	for q: Array in t.near:
 		if t.real.has(q[1]) or int(q[1]) >= lots.size() or int(lots[q[1]][6]) != 1 or not _sketched(lots[q[1]][4], q[1]):
 			continue
-		# Мимо которого вот-вот пробежим, тому места хватит и сверх предела: лишние уйдут, как только отстанут.
-		if t.real.size() >= most + (SPARE if float(q[0]) < CLOSE + 2.0 else 0):
+		if t.real.size() >= most:
 			# Мест нет: уступает самый дальний из раскрытых, если этот заметно ближе. Тому, у которого мы вот-вот окажемся, - сразу.
 			var far := -1
 			var fd := float(q[0]) + (2.0 if float(q[0]) < CLOSE + 4.0 else 5.0)
@@ -2094,7 +2020,7 @@ func _fold(t: Town, i: int, quick := false) -> void:
 	t.drop.append_array(r.ids)
 	if quick:
 		_clear(t, 1e9)
-	elif not t.fine.has(i) and cooked(t.v.lots[i][4]):
+	elif not t.fine.has(i) and _mesh.has(t.v.lots[i][4]):
 		# Модель - сразу: до ближайшей перерисовки вместо дома зияло бы пустое место.
 		t.fine[i] = _still(t, model(t.v.lots[i][4])[0], xf(t.v.lots[i]) * SNUG)
 		_curb(t, i)
@@ -2233,33 +2159,33 @@ func _till(t: Town, me: Vector3) -> void:
 		var id: String = t.v.id
 		var at: Vector3 = t.v.p
 		var bare: bool = cold == 1 or t.v.has("empty")
-		var own := list.duplicate(true)  # лепят рабочие потоки, а пашню тем временем могут прирезать
-		var parts: Array[Callable] = [func() -> ArrayMesh: return Acres.flat(own.filter(func(a: Array) -> bool: return int(a[5]) == 2), at, bare)]
-		for part in 3:
-			for a: Array in own:
-				parts.append(func() -> ArrayMesh:
-					if int(a[5]) == 2 or part == 1 and bare:
-						return null
-					return Acres.close(a, at, bare) if part == 0 else Acres.plants(a, at) if part == 1 else Acres.flat([a], at, bare))
-		G.batch(parts, func(all: Array) -> void:
-			_cooking = ""
-			if towns.get(id) != t:
-				return
-			for n: Variant in t.land:
-				if n is Node:
-					(n as Node).queue_free()
-			t.land = []
-			for i in all.size():
-				if all[i] == null or (all[i] as ArrayMesh).get_surface_count() < 1:
-					continue
-				var n := _still(t, all[i], Transform3D(Basis.IDENTITY, at))
-				if i > 0:
-					var part := (i - 1) / own.size()
-					if part == 2:
-						n.visibility_range_begin = Acres.NEAR  # издали лоскутом, рядом - вскопанная земля
-					else:
-						n.visibility_range_end = Acres.NEAR if part == 0 else 38.0
-				t.land.append(n), at)
+		G.job(func() -> void:
+			var all := [Acres.flat(list.filter(func(a: Array) -> bool: return int(a[5]) == 2), at, bare)]
+			for a: Array in list:
+				all.append(Acres.close(a, at, bare) if int(a[5]) != 2 else null)
+			for a: Array in list:
+				all.append(Acres.plants(a, at) if int(a[5]) != 2 and not bare else null)
+			for a: Array in list:
+				all.append(Acres.flat([a], at, bare) if int(a[5]) != 2 else null)
+			(func() -> void:
+				_cooking = ""
+				if towns.get(id) != t:
+					return
+				for n: Variant in t.land:
+					if n is Node:
+						(n as Node).queue_free()
+				t.land = []
+				for i in all.size():
+					if all[i] == null or (all[i] as ArrayMesh).get_surface_count() < 1:
+						continue
+					var n := _still(t, all[i], Transform3D(Basis.IDENTITY, at))
+					if i > 0:
+						var part := (i - 1) / list.size()
+						if part == 2:
+							n.visibility_range_begin = Acres.NEAR  # издали лоскутом, рядом - вскопанная земля
+						else:
+							n.visibility_range_end = Acres.NEAR if part == 0 else 38.0
+					t.land.append(n)).call_deferred())
 	for i in list.size():
 		var a: Array = list[i]
 		if int(a[5]) == 1:
@@ -2291,8 +2217,7 @@ func _still(t: Town, m: ArrayMesh, at: Transform3D) -> MultiMeshInstance3D:
 
 ## Камни вокруг цоколя у подробной модели. В саму модель они не входят: там их три ряда, а два нижних почти везде в земле, и половина всех
 ## граней дома рисовалась впустую. Кладём те, что видны, как у настоящего дома (Build.coat).
-## Какие видны, смотрит рабочий поток: это сотня камней по четыре точки земли, и у большого дома кадр вставал на 28 мс. melt - камни проступают.
-func _curb(t: Town, i: int, melt := false) -> void:
+func _curb(t: Town, i: int) -> void:
 	if t.curb.has(i):
 		(t.curb[i] as Node).queue_free()
 		t.curb.erase(i)
@@ -2300,21 +2225,8 @@ func _curb(t: Town, i: int, melt := false) -> void:
 	var key: String = l[4]
 	if Ruins.stage(key) > 0 or key[0] == "s" and not Houses.has(key) or bare(key) or Publics.is_key(key) or not G.has_mesh("p_curb_l"):
 		return
-	var f := xf(l) * SNUG
-	if not G.player.active:
-		_lay_curb(t, i, _visible_stones(key, f), melt)
-		return
-	var one: Node = t.fine.get(i)
-	G.rush(func() -> void:
-		var open := _visible_stones(key, f)
-		(func() -> void:
-			# Пока считали, модель могли сменить или убрать: у новой камни свои.
-			if is_instance_valid(t.node) and is_instance_valid(one) and is_same(t.fine.get(i), one) and not t.curb.has(i):
-				_lay_curb(t, i, open, melt)).call_deferred())
-
-
-static func _visible_stones(key: String, f: Transform3D) -> Array[Transform3D]:
 	var foot := _foot(key)
+	var f := xf(l) * SNUG
 	var open: Array[Transform3D] = []
 	for q: Transform3D in Build.clad("block", Transform3D(Basis.IDENTITY, Vector3(0, -0.85, 0)), Vector3(foot.x, 1.7, foot.y), {})[1]:
 		var x := f * q
@@ -2324,10 +2236,6 @@ static func _visible_stones(key: String, f: Transform3D) -> Array[Transform3D]:
 			low = minf(low, minf(G.world.height(p.x, p.z), G.world.top(p.x, p.z)))  # землю у дома могли и срезать
 		if x.origin.y > low - 0.28:
 			open.append(x)
-	return open
-
-
-func _lay_curb(t: Town, i: int, open: Array[Transform3D], melt: bool) -> void:
 	if open.is_empty():
 		return
 	var n := _still(t, _stones(), open[0])
@@ -2336,8 +2244,6 @@ func _lay_curb(t: Town, i: int, open: Array[Transform3D], melt: bool) -> void:
 		n.multimesh.set_instance_transform(k, open[k])
 	n.material_override = G.mat("built")
 	t.curb[i] = n
-	if melt:
-		Melt.show(n)
 	_steps(t, i, n)
 
 
@@ -2433,7 +2339,7 @@ func _draw(t: Town, me: Vector3) -> void:
 	var shut := {}
 	for i in lots.size():
 		var l: Array = lots[i]
-		if int(l[6]) != 1 or not cooked(l[4]) or t.real.has(i) and t.real[i].get("seen", false):
+		if int(l[6]) != 1 or not _mesh.has(l[4]) or t.real.has(i) and t.real[i].get("seen", false):
 			continue
 		var spot := _spot(t, i, l)
 		var f: Transform3D = spot.f
@@ -2454,8 +2360,10 @@ func _draw(t: Town, me: Vector3) -> void:
 				var late: bool = one == null and t.plain.has(i) and G.player.active
 				one = _still(t, model(l[4])[0], f * (OVER if late else SNUG))
 				t.fine[i] = one
-				_curb(t, i, late)
+				_curb(t, i)
 				if late:
+					if t.curb.has(i):
+						Melt.show(t.curb[i])
 					t.rising[i] = true
 					Melt.show(one, func() -> void:
 						one.multimesh.set_instance_transform(0, f * SNUG)

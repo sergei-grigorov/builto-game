@@ -49,7 +49,7 @@ static func ready() -> bool:
 
 ## Складывает ли ещё что-нибудь рабочий поток: с миром не прощаются, пока он не закончит.
 static func busy() -> bool:
-	return not _busy.is_empty() or not Figures._asked.is_empty()
+	return not _busy.is_empty()
 
 
 static func bye() -> void:
