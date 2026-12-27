@@ -175,12 +175,20 @@ static func found(v: Dictionary, most := 100000) -> void:
 	if n < int(v.full):
 		F._start_next(v)
 	clock = -1.0
+	# Место, которому выпала стройка, застают на последнем доме. Позже ждать нечего: хутор уже в своём потолке, новому дому не бывать.
+	var held: bool = most < 1000 and not v.get("wild", false) and n + 1 >= int(v.full) - MINOR and F.homes(v) > 1 and Fate.doom(v) > G.sky.time and _chosen(v) and (v.done as Array).size() > n and _big(v)
+	if held:
+		v.full = (v.done as Array).size()
 	Kin.found(v, Layout.souls(v) if v.has("hist") else mini(F.homes(v) * 2, 24))
 	if (v.done as Array).size() >= int(v.full) or (v.done as Array).size() == n or v.has("tight"):  # или места больше нет
 		Kin.found(v, 0, mini(int(v.pop) / 4, 12))
 		v.ready = true
 		v.erase("full")
 		v.erase("sited")
+	if held:
+		v.parted = true
+		_hold(v)
+		return
 	v.laying = "found"
 	_lay(v, most)
 
@@ -284,25 +292,52 @@ static func work(v: Dictionary, most := 100000) -> void:
 		_part(v)
 
 
-## Треть поселений застаёшь посреди стройки: дом уже поднят на треть или на две, люди работают.
+## Треть поселений застаёшь посреди стройки: дом уже поднят на треть или на две, люди работают. Очередь может дойти до пашни, колодца
+## или прилавка: недостроенными их не видно, поэтому такое доделывают и берутся за следующее, пока не дойдёт до дома.
 static func _part(v: Dictionary) -> void:
-	Fate.live(v)
+	var turn := int(v.get("parts", 0))
+	if turn == 0:
+		Fate.live(v)
 	v.parted = true
-	if v.get("wild", false) or not room(v) or not (v.queue as Array).is_empty() or absi(hash([v.id, int(G.sky.time / 2.0)])) % 100 > 36:
+	v.erase("parts")
+	if v.get("wild", false) or not room(v) or not (v.queue as Array).is_empty() or turn == 0 and not _chosen(v):
 		return
 	var F := G.folk
+	var was := (v.done as Array).size()
 	F._start_next(v)
-	var n := (v.queue as Array).size()
-	if n < 14 or Folk.FLEET.has(v.done[-1]):
-		if n > 0:
-			v.laying = "step"
+	if (v.done as Array).size() <= was:
+		return  # строить нечего или негде, см. Folk._no_room
+	if not _big(v):
+		v.laying = "step"
+		if turn < MINOR:
+			v.parts = turn + 1
+			v.erase("parted")  # ещё не всё: за следующее - когда доложат это
 		return
+	_hold(v)
+
+
+## Кому из поселений в эти дни выпало строиться: каждому третьему.
+static func _chosen(v: Dictionary) -> bool:
+	return absi(hash([v.id, int(G.sky.time / 2.0)])) % 100 <= 36
+
+
+## Видно ли эту постройку недостроенной: дом, а не прилавок и не судно.
+static func _big(v: Dictionary) -> bool:
+	return (v.queue as Array).size() >= 14 and not Folk.FLEET.has(v.done[-1])
+
+
+## Поднять постройку на треть или на две и так оставить: остальное доделает артель при игроке.
+static func _hold(v: Dictionary) -> void:
+	var n := (v.queue as Array).size()
 	v.plan = (v.queue as Array).duplicate()
 	v.stage = "build"
 	v.flaw = false
 	v.keep = int(n * (0.3 + 0.5 * float(absi(hash([v.id, v.done.size()])) % 100) / 100.0))
 	v.laying = "part"
 	v.pile = maxf(float(v.get("pile", 0.0)), 14.0)  # и материал у стройки уже лежит
+
+
+const MINOR := 4  # сколько мелочей подряд доделывают, прежде чем дойдёт до дома
 
 
 static func _work(v: Dictionary, most: int) -> void:
