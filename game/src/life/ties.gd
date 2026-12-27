@@ -157,11 +157,7 @@ func sail_on(t: Dictionary, s: Vehicle) -> String:
 		var at := Harbor.dock(G.folk.villages[to], s._len) if to != "" else G.vec(t.home)
 		var need := float(t.need)
 		_legs[t.id] = leg
-		# Причал порта, где стоят: сюда вошли, отсюда и выйдут, если от самого судна прохода не нашлось.
-		var here := Harbor.dock(G.folk.villages[t.to], s._len) if G.folk.villages.has(t.to) else from
-		G.ask(leg, "way", func() -> Array:
-			var way := Harbor.fairway(from, at, need)
-			return way if not way.is_empty() or here.distance_to(from) > 30.0 else Harbor.fairway(here, at, need))
+		G.ask(leg, "way", func() -> Array: return Harbor.fairway(from, at, need))
 		return "wait"
 	var leg: Dictionary = _legs[t.id]
 	if leg.way == null:
