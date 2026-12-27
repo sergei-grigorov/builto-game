@@ -457,10 +457,23 @@ func _climb_up(t: Node, v: Dictionary, w: Dictionary) -> void:
 	plumb.stop()
 	t.ok(ship.side_ladder.pieces.is_empty() and G.flat(ship.global_position).distance_to(G.flat(from)) > 4.0, "пошли дальше и подняли трап: прошли %.0f м, ход %.1f м/с" % [G.flat(ship.global_position).distance_to(G.flat(from)), G.flat(ship.linear_velocity).length()])
 	t.ok(float(swing[0]) < 0.5 or float(swing[1]) < 0.3 and int(swing[2]) > 0, "на месте разворачивают люди: повернули на %.1f рад, из них без рук %.1f, у шестов до %d" % swing)
-	t.ok(plumb.worst < Plumb.DROP, "корпус держит вода: вниз не быстрее %.1f м/с" % plumb.worst)
+	t.ok(plumb.worst < Plumb.DROP and plumb.high < Plumb.HIGH, "корпус держит вода: вниз не быстрее %.1f м/с, над водой не выше %.1f м" % [plumb.worst, plumb.high])
 	t.ok(P.deck == ship and not P.in_water, "человек на палубе: %s" % (ship.global_transform.affine_inverse() * P.global_position).snappedf(0.1))
 	P.deck = null
 	H.trips.clear()
+	# То же со своим судном: стоит с человеком на палубе, никем не ведомое.
+	var mine := _moor(v, "cutter", 3)
+	mine.folk = ""
+	await t.sec(4.0)
+	mine.moored = false
+	P.set_physics_process(true)
+	P.global_position = mine.global_transform * (Mate.on_deck(mine, Vector3.ZERO) + Vector3(0, 0.4, 0))
+	P.velocity = Vector3.ZERO
+	var own := Plumb.new(mine)
+	await t.sec(15.0)
+	own.stop()
+	t.ok(own.worst < Plumb.DROP and own.high < Plumb.HIGH, "и своё судно тоже: вниз не быстрее %.1f м/с, над водой не выше %.1f м, на палубе %s" % [own.worst, own.high, P.deck == mine])
+	P.deck = null
 
 
 func _moor(v: Dictionary, kind: String, stage: int) -> Vehicle:
@@ -482,7 +495,10 @@ func _moor(v: Dictionary, kind: String, stage: int) -> Vehicle:
 class Plumb:
 	const DROP := 2.0
 	var s: Vehicle
+	const HIGH := 1.5
 	var worst := 0.0  # быстрее всего вниз, м/с
+	var high := -INF  # выше всего над водой, м
+	var _met := false
 	var _log: Array[String] = []
 	var _was := ""
 	var _tail := 0
@@ -511,6 +527,15 @@ class Plumb:
 		var raw := G.world.water_level(p.x, p.z)
 		var vy := s.linear_velocity.y
 		worst = maxf(worst, -vy)
+		var over := p.y - G.water.level(p)
+		high = maxf(high, over)
+		if over > 1.0 and not _met:
+			_met = true
+			print("      корпус вышел из воды на %.2f, вверх %.2f; касается:" % [over, vy])
+			var b := PhysicsServer3D.body_get_direct_state(s.get_rid())
+			for i in b.get_contact_count():
+				var who := b.get_contact_collider_object(i)
+				print("        %s, слой %s, точка в осях судна %s, нормаль %s" % [(who as Node).name if who is Node else str(who), (who as CollisionObject3D).collision_layer if who is CollisionObject3D else -1, s.to_local(b.get_contact_collider_position(i)).snappedf(0.1), b.get_contact_local_normal(i).snappedf(0.1)])
 		var now := _marks()
 		var fresh := now != _was
 		if fresh and _shown < 40:

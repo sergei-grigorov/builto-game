@@ -1386,6 +1386,24 @@ func _sway(dt: float) -> void:
 	global_transform = Transform3D(global_basis.slerp(turn, k).orthonormalized(), p)
 
 
+var _to := Vector3.ZERO  # куда и как быстро судно ведёт тот, кто считает не в шаге физики
+var _to_k := 0.0
+var _yaw_to := 0.0
+var _yaw_k := 0.0
+var _led_at := -10  # в каком кадре вели
+
+
+## Вести судно из кадра, а не из шага физики: to - желаемый ход, k - как настойчиво, yaw - желаемый поворот, рад/с. Действует до
+## следующего кадра. Скорость тела из кадра не пишут: там она известна с прошлого шага, и запись отменяет в последнем шаге всё -
+## и вес, и воду. Судно, которое так «держали» каждый кадр, ровно всплывало в небо и потом падало.
+func lead(to: Vector3, k: float, yaw := 0.0, yaw_k := 0.0) -> void:
+	_to = to
+	_to_k = k
+	_yaw_to = yaw
+	_yaw_k = yaw_k
+	_led_at = Engine.get_process_frames()
+
+
 func _physics_process(dt: float) -> void:
 	if parts.is_empty():
 		return
@@ -1429,6 +1447,10 @@ func _physics_process(dt: float) -> void:
 	var up := global_basis.y
 	var sub_k := _buoy(dt)
 	_afloat = sub_k > 0.02
+	if Engine.get_process_frames() - _led_at <= 1:
+		apply_central_force(((_to - linear_velocity) * Vector3(1, 0, 1) * _to_k).limit_length(2.5) * mass)
+		if _yaw_k > 0.0:
+			angular_velocity.y = lerpf(angular_velocity.y, _yaw_to, minf(1.0, dt * _yaw_k))
 	if _slip > 0.0:
 		_slip -= dt
 		if sub_k > 0.25 or _slip <= 0.0:
