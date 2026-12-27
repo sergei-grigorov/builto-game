@@ -406,13 +406,46 @@ func _d(t: Node) -> void:
 	var woods := 0
 	var high := false
 	var shot := 0
+	var low := INF
+	var top := -INF
+	for i in 24:
+		var o: Vector3 = sh.xf.origin + Vector3(cos(i * TAU / 24.0), 0, sin(i * TAU / 24.0)) * 9.0
+		low = minf(low, G.world.top(o.x, o.z))
+		top = maxf(top, G.world.top(o.x, o.z))
+	var trees := 0
+	for k: Vector2i in G.flora._near:
+		for it: Dictionary in G.flora._near[k].items:
+			if FloraDefs.LIST[it.k].t == "tree" and not G.flora.gone.has(it.id) and G.flat((it.p as Vector3) - sh.xf.origin).length() < 16.0:
+				trees += 1
+	print("      МЕСТО киль ", sh.xf.origin.snappedf(0.1), " поворот ", snappedf(sh.xf.basis.get_euler().y, 0.01), ", земля вокруг от %.1f до %.1f, деревьев ближе 16 м %d, склад " % [low, top, trees], s.depot.snappedf(0.1))
+	Person.probe = {}
+	var spent := {}  # на что уходит время отряда, по две секунды на человека
+	var was := {}
 	for i in 600:
 		await t.sec(2.0)
+		for m: Dictionary in s.mates:
+			var w := s.person(m)
+			if w == null:
+				continue
+			var gone: float = w.global_position.distance_to(was.get(w.get_instance_id(), w.global_position))
+			was[w.get_instance_id()] = w.global_position
+			var k := "присел" if (w.brain as Mate)._rest > 0.0 else "без дела"
+			if not w._steps.is_empty():
+				k = "по лесам" if w._steps[0].has("ride") else str(w._steps[0].do) if w._on else "идёт" if gone > 0.8 else "стоит, шёл к %s" % w._steps[0].do
+				if gone <= 0.8 and k.begins_with("стоит") and not w._on and int(spent.get("показано", 0)) < 12:
+					spent["показано"] = int(spent.get("показано", 0)) + 1
+					print("      стоит: ", w.pname, " до цели %.1f м, радиус %.1f, путь %d точек, застрял %d раз, потерян %d, ноша %s, рядом с судном %.1f м" % [G.flat(w._steps[0].go - w.global_position).length(), float(w._steps[0].r), w._path.size(), w._path_v, int(w._steps[0].get("lost", 0)), w._load.visible, absf((sh.xf.affine_inverse() * w.global_position).z)])
+			spent[k] = int(spent.get(k, 0)) + 2
+		if i % 100 == 99:
+			print("      время людей к %d с: %s; склад в %.1f м" % [i * 2, spent, G.flat(s.depot - sh.xf.origin).length()])
+			spent = {"показано": 0}
+			print("      СЧЁТ к %d с: " % (i * 2), Person.probe.keys().map(func(k: String) -> String: return "%s %.0f" % [k, Person.probe[k]]))
+			Person.probe = {}
 		T._day()
 		woods = maxi(woods, T.all(sh.rid).size())
 		for m: Dictionary in s.mates:
 			var q := s.person(m)
-			if q and not q._steps.is_empty() and q._on and q._steps[0].do == "build" and not (q.brain as Mate).high.is_empty() and s.scaf.is_empty():
+			if q and not q._steps.is_empty() and q._on and q._steps[0].do == "build" and not (q.brain as Mate).high.is_empty() and q._steps[0].get("hole", false):
 				high = true
 				if shot == 0:
 					shot = 1
@@ -421,6 +454,7 @@ func _d(t: Node) -> void:
 					Engine.time_scale = 5.0
 		if not s.mates.any(func(m: Dictionary) -> bool: return m.job == "mend"):
 			print("    починили за ", i * 2, " с")
+			print("      время людей: ", spent)
 			break
 		if i % 100 == 99:
 			var now: Array = Scaffold.standing(sh.rid, sh.xf.origin, sh.len())

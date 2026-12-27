@@ -3,7 +3,6 @@ class_name Route
 ## Мелочь на дороге (жерди, пни, люди) обходят лучами сами жители, см. Person.
 
 const WIDE := 0.48  # сколько места житель оставляет до стены
-const HEAD := 1.8  # что ниже этого, в то упираются головой: край кровли над землёй - тоже стена
 const LOOK := 34.0  # дальше этого домами не интересуется
 const FRESH := 6.0  # секунд след дома считается прежним
 const OPEN: Array[String] = ["pen", "field", "pier", "wharf", "port", "wall", "ring", "cellar", "belfry", "block"]  # это не дома: насквозь или по своим правилам
@@ -150,34 +149,8 @@ static func posts(to: Vector3) -> Array:
 				foot.append(e)
 	if _posts.size() > 60:
 		_posts.clear()
-	var out: Array = _fuse(foot).filter(func(r: Array) -> bool: return gap(r, to) > 0.05)
+	var out: Array = Detour._lump(foot).filter(func(r: Array) -> bool: return gap(r, to) > 0.05)
 	_posts[key] = [_now() + FRESH, out]
-	return out
-
-
-## Детали встык - одна преграда, а два столба по краям прохода - две: слей их вместе, и проход закрылся бы, а с ним пропали бы и столбы.
-static func _fuse(foot: Array) -> Array:
-	foot.sort_custom(func(a: Array, b: Array) -> bool: return float(a[1]) * float(a[2]) > float(b[1]) * float(b[2]))
-	var out := []
-	for r: Array in foot:
-		var into := -1
-		var best := []
-		for i in out.size():
-			var o: Array = out[i]
-			var l := (o[0] as Transform3D) * (r[3] as Transform3D)
-			var h := Vector2(absf(l.basis.x.x) * float(r[1]) + absf(l.basis.z.x) * float(r[2]), absf(l.basis.x.z) * float(r[1]) + absf(l.basis.z.z) * float(r[2]))
-			var a := Vector2(minf(-float(o[1]), l.origin.x - h.x), minf(-float(o[2]), l.origin.z - h.y))
-			var z := Vector2(maxf(float(o[1]), l.origin.x + h.x), maxf(float(o[2]), l.origin.z + h.y))
-			if (z.x - a.x) * (z.y - a.y) > 4.0 * (float(o[1]) * float(o[2]) + float(r[1]) * float(r[2])) * 1.25 + 0.03:
-				continue
-			var c: Transform3D = (o[3] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3((a.x + z.x) * 0.5, 0, (a.y + z.y) * 0.5))
-			best = Detour._slab(c, (z.x - a.x) * 0.5, (z.y - a.y) * 0.5, r[5])
-			into = i
-			break
-		if into < 0:
-			out.append(r)
-		else:
-			out[into] = best
 	return out
 
 
@@ -261,7 +234,7 @@ static func _box(xf: Transform3D, list: Array) -> Array:
 		var h := Vector3(absf(l.basis.x.x) * s.x + absf(l.basis.y.x) * s.y + absf(l.basis.z.x) * s.z,
 			absf(l.basis.x.y) * s.x + absf(l.basis.y.y) * s.y + absf(l.basis.z.y) * s.z,
 			absf(l.basis.x.z) * s.x + absf(l.basis.y.z) * s.y + absf(l.basis.z.z) * s.z)
-		if l.origin.y + h.y < 0.30 or l.origin.y - h.y > HEAD or absf(l.origin.x) > 7.0 or absf(l.origin.z) > 7.0:
+		if l.origin.y + h.y < 0.30 or l.origin.y - h.y > 1.5 or absf(l.origin.x) > 7.0 or absf(l.origin.z) > 7.0:
 			continue
 		a = a.min(Vector2(l.origin.x - h.x, l.origin.z - h.z))
 		z = z.max(Vector2(l.origin.x + h.x, l.origin.z + h.z))
@@ -449,7 +422,7 @@ static func _by_corners(a: Vector3, b: Vector3, on: Dictionary, near: Array, wid
 				var p: Vector3 = (r[3] as Transform3D) * Vector3(s.x * (float(r[1]) + m), 0, s.y * (float(r[2]) + m))
 				var taken := false
 				for k in near.size():
-					if k != i and gap(near[k], p) < minf(0.34, wide - 0.06):
+					if k != i and gap(near[k], p) < minf(0.24, wide - 0.06):
 						by[k] = true  # угол упирается в соседа
 						taken = true
 				if taken:

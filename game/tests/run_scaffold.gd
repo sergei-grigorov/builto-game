@@ -50,6 +50,7 @@ func yard(s: Squad, l: float) -> Yard.Ship:
 	s.store = {"log": 900, "plank": 900, "stick": 900, "rope": 90}
 	if s.lay_slip(l) != "":
 		return null
+	s.site.slip.dir = (s.site.slip.dir as Vector3).rotated(Vector3.UP, 0.59)
 	for i in 60:
 		if not s.site.has("slip") or int(s.site.slip.done) >= int(s.site.slip.n):
 			break

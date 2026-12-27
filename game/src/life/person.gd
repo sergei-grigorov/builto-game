@@ -696,13 +696,8 @@ func _physics_process(dt: float) -> void:
 		if not _way.is_empty():
 			return
 		dir = go if go != Vector3.ZERO else dir
-		_balk(true, dt)
-		if _queued and _press <= 0.0:
+		if _queued:
 			sp = 0.0
-	if sp <= 0.0 and not _queued:
-		_balk(false, dt)
-	elif brain == null:
-		_balk(true, dt)
 	var aside := Vector3.ZERO
 	if d < 3.4 and not off:
 		var g := _give_way(dir, sp)
@@ -788,10 +783,10 @@ func _physics_process(dt: float) -> void:
 		velocity.y = clampf((_wet - DRAFT * scale.y) * 5.0, -1.5, 2.2)
 	_rest = 0.2
 	var was := global_position
-	var led := Creature.slide(self, _span)
+	Creature.slide(self, _span)
 	var gone := was.distance_to(global_position) + ran
 	if is_on_floor() and not is_on_wall() and sp > 0.0:
-		_coast = Creature.coast(self, global_position - was, _span, INF if led else maxf(sp, G.flat(velocity).length()))
+		_coast = Creature.coast(self, global_position - was, _span, maxf(sp, G.flat(velocity).length()))
 	_face()
 	if velocity.y < -2.5 and not is_on_floor():
 		var y := G.world.surface(global_position.x, global_position.z, global_position.y + 1.2)
@@ -1133,13 +1128,6 @@ func _give_way(dir: Vector3, sp: float) -> Array:
 	var u := dir.normalized()
 	if sp > 0.0 and u != Vector3.ZERO:
 		_aside = false
-		if _press > 0.0:
-			if r > 0.8 or u.dot(out) > 0.0:
-				return [dir, sp * 0.8, Vector3.ZERO]
-			if (me + dir).length() < 0.8:
-				return [Vector3.ZERO, 0.0, Vector3.ZERO]  # игрок стоит на самом месте: ближе уже некуда
-			var by := Vector3.UP.cross(out)
-			return [by * (1.0 if u.dot(by) >= 0.0 else -1.0) + out * 0.5, sp * 0.8, Vector3.ZERO]
 		var side := signf(u.dot(Vector3.UP.cross(out)))
 		var past := Vector3.UP.cross(out) * (side if side != 0.0 else 1.0)
 		if r < room:
@@ -1177,25 +1165,6 @@ func _give_way(dir: Vector3, sp: float) -> Array:
 			_yaw = lerp_angle(_yaw, atan2(me.x, me.z), lag(0.12))
 			return [q, clampf(run.length() * lerpf(1.25, 0.95, near), 1.2, 3.2), q]
 	return [dir, sp, Vector3.ZERO]
-
-
-var _balk_at := Vector3.INF
-var _balk_t := 0.0
-var _press := 0.0  # ждать больше не станет: проходит вплотную
-
-
-## Хочет идти, а стоит: ждёт, пока игрок уйдёт с дороги, или своей очереди у входа. Ждут недолго: пленного у костра с места не
-## сдвинешь, и к своей постели рядом с ним прошли бы только через сутки. want - ему есть куда идти.
-func _balk(want: bool, dt: float) -> void:
-	_press = maxf(0.0, _press - dt)
-	if not want or _balk_at == Vector3.INF or G.flat(global_position - _balk_at).length() > 0.5:
-		_balk_at = global_position
-		_balk_t = 0.0
-		return
-	_balk_t += dt
-	if _balk_t > (20.0 if _queued else 4.0):
-		_balk_t = 0.0
-		_press = 8.0
 
 
 const STEP := 0.47  # ниже этого вещь на земле перешагивают, выше - обходят
@@ -1592,6 +1561,8 @@ func _snag() -> int:
 
 ## Упёрся и стоит: сперва ищет другую дорогу, в третий раз на том же месте кладёт ношу и отходит.
 func _baffled() -> void:
+	if brain is Mate:
+		tally("упёрся")
 	if not _bank.is_empty():
 		_bank.clear()
 		_bank_t = 20.0
@@ -1662,6 +1633,8 @@ func _squeeze_out() -> bool:
 	var o := clear_spot(p + Vector3(0, 0.04, 0), 3.4)
 	if G.flat(o - p).length() < 0.4:
 		return false
+	if brain is Mate:
+		tally("выбрался из тесного")
 	_way = PackedVector3Array([o])
 	_gate = {}
 	_exit = true
@@ -1938,7 +1911,16 @@ func depart(out := false) -> void:
 	queue_free()
 
 
+static var probe := {}
+
+
+static func tally(k: String, n := 1.0) -> void:
+	probe[k] = float(probe.get(k, 0.0)) + n
+
+
 func _drop_steps() -> void:
+	if brain is Mate and not _steps.is_empty():
+		tally("бросил охапку на шаге %s" % _steps[0].do)
 	bearing = false
 	Person.undo(_steps)
 	Toil.clear(self)
@@ -1975,7 +1957,14 @@ static func _alike(a: Callable, b: Callable) -> bool:
 
 
 ## Один шаг: дойти, поработать, закончить. Возвращает, куда идти.
+var _was_at := Vector3.INF
+
+
 func _follow(dt: float) -> Vector3:
+	if brain is Mate:
+		if _was_at != Vector3.INF and global_position.distance_to(_was_at) < 1.0:
+			tally("прошёл м" + (" с ношей" if _load.visible else ""), global_position.distance_to(_was_at))
+		_was_at = global_position
 	var s: Dictionary = _steps[0]
 	if s.has("track") and not is_instance_valid(s.track):
 		_drop_steps()  # зверь ушёл совсем
