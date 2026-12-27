@@ -125,6 +125,7 @@ func _process(dt: float) -> void:
 				_build_cell(k)
 			quota -= 1
 	_show()
+	_far_step()
 	field.flush(_far, self, _at, dt, G.player == null or not G.player.active)
 	_fall(dt)
 	_veil_t -= dt
@@ -957,10 +958,11 @@ func cleared(box: AABB) -> void:
 	for k: Vector2i in _far.keys():
 		var c := Vector3((k.x + 0.5) * FAR, box.position.y + 1.0, (k.y + 0.5) * FAR)
 		if box.grow(FAR).has_point(c):
-			_far.erase(k)
-			field.touch()
-	if G.player:
-		_far_around(G.player.global_position)
+			_far_due[k] = true  # прежняя картинка стоит, пока не готова новая: лес не мигает
+	for k: Vector2i in _far_wait:
+		var c := Vector3((k.x + 0.5) * FAR, box.position.y + 1.0, (k.y + 0.5) * FAR)
+		if box.grow(FAR).has_point(c):
+			_far_late[k] = true
 
 
 ## Лежит ли деталь полом у самой земли.
@@ -1042,7 +1044,33 @@ func _far_around(p: Vector3) -> void:
 		for dz in range(-r, r + 1):
 			var k := Vector2i(c.x + dx, c.y + dz)
 			if not _far.has(k) and not _far_wait.has(k):
-				_ask_far(k)
+				_far_due[k] = true
+
+
+var _far_due: Dictionary = {}  # плитки, которые пора пересчитать
+
+
+## Собрать для потока, что вырублено вокруг плитки, у города стоит полмиллисекунды, а плиток полсотни: по одной-две за кадр, чего нет -
+## вперёд, ближние раньше.
+func _far_step() -> void:
+	if _far_due.is_empty():
+		return
+	var began := Time.get_ticks_usec()
+	var all: bool = G.player == null or not G.player.active
+	var c := Vector2.ZERO if G.player == null else G.flat(G.player.global_position) / FAR
+	while not _far_due.is_empty():
+		var best: Vector2i = _far_due.keys()[0]
+		var bs := INF
+		for k: Vector2i in _far_due:
+			var s := (Vector2(k) + Vector2.ONE * 0.5).distance_to(c) + (100.0 if _far.has(k) else 0.0)
+			if s < bs:
+				bs = s
+				best = k
+		_far_due.erase(best)
+		if not _far_wait.has(best) and bs < 100.0 + far_rings() * 2.0 + 2.0:
+			_ask_far(best)
+		if not all and Time.get_ticks_usec() - began > 500:
+			return
 
 
 func _ask_far(k: Vector2i) -> void:
