@@ -1526,11 +1526,6 @@ func _shoal(want: float, fw: Vector3, dt: float) -> float:
 				G.say(Lang.t("%s: впереди мелко, беру левее") % m.name if side > 0.0 else Lang.t("%s: впереди мелко, беру правее") % m.name)
 			_alt = yaw
 			return yaw
-	# Дорогу капитан промерил, а паруса по ней не несут: не бросают рейс посреди протоки, а ведут шестами.
-	if ship.pilot and not Pilot._way_of(self).is_empty() and ship.pilot.beg():
-		s.lee = true
-		_alt = INF
-		return want
 	s.go = false
 	_alt = INF
 	G.say(Lang.t("%s: кругом мель, дальше не пойдём! Ложимся в дрейф") % m.name, "bad")
