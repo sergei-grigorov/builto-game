@@ -128,35 +128,7 @@ func able() -> bool:
 	return pile + minf(c, gifts.have(Gifts.kin(v.queue[0][0]))) >= c
 
 
-var _call_t := 0.0
-var _called := {}  # кого уже звали -> когда можно снова
-
-
-## Появилось что класть или кончилось чем - свободных зовут сразу: сами они глянули бы на стройку, только догуляв до полуминуты.
-func _call(dt: float) -> void:
-	_call_t -= dt
-	if _call_t > 0.0:
-		return
-	_call_t = 0.7
-	var h := G.sky.hour()
-	if (v.queue as Array).is_empty() or not v.has("site") or v.get("stage", "") != "build" or h < 6.0 or h > 18.4 or Folk.storm():
-		return
-	var now := Time.get_ticks_msec()
-	if _called.size() > 60:
-		_called.clear()
-	for o: Variant in _at_home():
-		if not is_instance_valid(o):
-			continue
-		var q := o as Person
-		if q.brain != null or not q._steps.is_empty() or q._t < 2.0 or q.state == "sleep" or q._lying or q._talk > 0.0 or not q.alarm.is_empty() or not q._way.is_empty() or int(_called.get(q.get_instance_id(), 0)) > now:
-			continue
-		if lays(q) or short(q) and pile < minf(need(), ROOM):
-			_called[q.get_instance_id()] = now + 8000
-			q._t = 0.0
-
-
 func _process(dt: float) -> void:
-	_call(dt)
 	if not _seek.is_empty() and not _seek.has("done"):
 		G.flora.scout(_seek, _taken)
 	if v.has("site") and _spot_at != v.site and heap.amount() > 0:
@@ -230,7 +202,7 @@ func next(q: Person) -> Array:
 	var got := gifts.job(q) if not build else []
 	if not got.is_empty():
 		return got
-	if q.role == "smith" and Folk.tier(v) < Ages.metal(v) and G.rng.randf() < 0.6 and (not build or _at_home().any(func(o: Variant) -> bool: return is_instance_valid(o) and (o as Person).role == "builder")):
+	if q.role == "smith" and Folk.tier(v) < Ages.metal(v) and G.rng.randf() < 0.6 and (not build or _at_home().any(func(o: Person) -> bool: return o.role == "builder")):
 		return _forging(q)
 	if q.role == "hunter" and not build and not _taken.has("hunt") and Larder.want(v):
 		var trip := Larder.hunt(q, v.fire, 75.0, func(n: float) -> void:
@@ -271,14 +243,17 @@ const HANDS := {"farmer": 0, "weaver": 1, "fisher": 2, "trader": 3, "hunter": 4}
 
 
 ## Его ли дело сейчас класть. Дом заложен, материал в куче есть - плотник и кузнец строят, а брёвна, подарки и берег на остальных.
-## Мастеров дома меньше двух - недостающих заменяют те, кто остался.
+## Мастера в лесу или в походе - дом поднимают двое из тех, кто остался.
 func lays(q: Person) -> bool:
 	if not able():
 		return false
 	if q.role in MASTERS:
 		return true
-	_at_home()
-	return _subs.has(q.get_instance_id())
+	var home := _at_home()
+	if not q in home or home.any(func(o: Person) -> bool: return o.role in MASTERS):
+		return false
+	var before := home.filter(func(o: Person) -> bool: return int(HANDS.get(o.role, 3)) < int(HANDS.get(q.role, 3)) or int(HANDS.get(o.role, 3)) == int(HANDS.get(q.role, 3)) and o.index < q.index)
+	return before.size() < mini(2, maxi(1, home.size() - 1))
 
 
 ## Дом заложен, а класть не из чего: за брёвнами идут все, кто свободен, а не только плотник с крестьянином. Охотник кормит деревню.
@@ -289,43 +264,9 @@ func short(q: Person) -> bool:
 const MASTERS: Array[String] = ["builder", "smith"]
 
 
-const LOOK := 500  # мс: чаще деревню не пересчитывают
-
-var _home: Array[Person] = []
-var _subs := {}  # кто сейчас строит вместо мастеров
-var _home_till := 0
-
-
-## Взрослые, кто сейчас в деревне и сам себе хозяин. Спрашивает каждый житель и каждый носильщик, а людей обходят раз в полсекунды.
-func _at_home() -> Array[Person]:
-	var now := Time.get_ticks_msec()
-	if now < _home_till:
-		return _home
-	_home_till = now + LOOK
-	_home.clear()
-	_subs.clear()
-	var others: Array[Person] = []
-	var need := 2
-	for o: Variant in G.folk.people:
-		if not is_instance_valid(o):
-			continue
-		var q := o as Person
-		if q.guest or q.kid or q.dead or q.brain != null or not is_same(q.village, v):
-			continue
-		_home.append(q)
-		if not q.role in MASTERS:
-			others.append(q)
-		elif not q._steps.any(func(e: Dictionary) -> bool: return e.get("do", "") in ["forge", "ore"]):
-			need -= 1  # кузнец у горна - не строитель: строят двое, и на его место встаёт другой
-	if need < 1:
-		return _home
-	others.sort_custom(func(a: Person, b: Person) -> bool:
-		var x := int(HANDS.get(a.role, 3))
-		var y := int(HANDS.get(b.role, 3))
-		return x < y or x == y and a.index < b.index)
-	for q in others.slice(0, mini(need, maxi(1, others.size() - 1))):
-		_subs[q.get_instance_id()] = true
-	return _home
+## Взрослые, кто сейчас в деревне и сам себе хозяин.
+func _at_home() -> Array:
+	return G.folk.people.filter(func(o: Variant) -> bool: return is_instance_valid(o) and is_same((o as Person).village, v) and not (o as Person).guest and not (o as Person).kid and not (o as Person).dead and (o as Person).brain == null)
 
 
 ## Сперва развалины: пока на участке хлам, новый дом не поставить. Принесённым игроком заняты носильщики: см. Gifts.

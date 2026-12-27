@@ -35,7 +35,12 @@ func go(t: Node, _f: Vector3, Y: RefCounted) -> void:
 	for side: float in [1.0, -1.0]:
 		# На каждый разворот своё судно со своей командой.
 		for q: Dictionary in H.trips:
-			H._crew_off(q, true)  # команда уходит вместе с судном, а не остаётся в воде
+			H._crew_off(q, true)
+		# Судно убирают на глазах, и команду вместе с ним: иначе она осталась бы в воде.
+		for q: Variant in G.folk.people.duplicate():
+			if is_instance_valid(q) and (q as Person).global_position.distance_to(sea) < 100.0:
+				G.folk.people.erase(q)
+				(q as Person).queue_free()
 		for n: Node in G.game.vehicles.get_children():
 			if n is Vehicle and (n as Vehicle).global_position.distance_to(sea) < 90.0:
 				(n as Vehicle).lost = true

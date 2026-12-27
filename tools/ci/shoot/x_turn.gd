@@ -82,6 +82,7 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 	ship.folk = str(v.id)
 	ship.moored = true
 	await t.sec(4.0)
+	print("ПЕРЕД РЕЙСОМ бродит по счёту %s, физика %s, рейсов %s" % [ship.has_meta("tramp"), ship.is_physics_processing(), H.trips.map(func(q: Dictionary) -> bool: return q.get("tramp", false))])
 	H.trips.clear()
 	if not H.set_out(v, w, ship):
 		print("НЕТ рейса: ", v.name, " - ", w.name, ". ГОТОВО x_turn")
