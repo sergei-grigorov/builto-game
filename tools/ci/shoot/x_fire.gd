@@ -19,6 +19,11 @@ func clear(to: Vector3, p: Vector3) -> bool:
 	for e: Vector3 in [Vector3.ZERO, w, -w, w * 3.0, w * -3.0, Vector3(0, -1.0, 0)]:
 		if not G.ray(to.lerp(p, 0.12) + Vector3(0, 0.2, 0), p + e, G.LAYER_TERRAIN | G.LAYER_BUILD | G.LAYER_TREE | G.LAYER_VEHICLE).is_empty():
 			return false
+	if to.distance_to(p) > 8.0:
+		# Ель у самой камеры: ствол тонкий, а лапы закрывают полкадра.
+		for e: Vector3 in [w * 4.0, w * -4.0, w * 7.0, w * -7.0]:
+			if not G.ray(to.lerp(p, 0.45) + e, p + e, G.LAYER_TREE | G.LAYER_BUILD).is_empty() or not G.ray(to.lerp(p, 0.45) + e - Vector3(0, 1.8, 0), p + e - Vector3(0, 1.8, 0), G.LAYER_TREE).is_empty():
+				return false
 	return true
 ## Встать в far метрах от места, откуда его видно: сперва со стороны side.
 func look(to: Vector3, side: Vector3, far: float, up: float) -> void:
@@ -98,7 +103,7 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 				"well":
 					q = hand(func(h: Brigade.Hand, m: Person) -> bool: return h.hands == "empty" and h.task == "lift" and G.flat(m.global_position - o.spots[0]).length() < 1.5)
 					if q:
-						look((o.water.at as Vector3) + Vector3(0, 0.4, 0), (o.spots[0] - (o.water.at as Vector3)).cross(Vector3.UP), 4.0, 0.9)
+						look((o.water.at as Vector3) + Vector3(0, 0.4, 0), (q.global_position - (o.water.at as Vector3)).rotated(Vector3.UP, 1.2), 4.0, 0.9)
 				"chain":
 					q = hand(func(h: Brigade.Hand, _q: Person) -> bool: return h.hands == "full" and h.i > 0 and h.i < o.men.size() - 1)
 					if q:
@@ -106,18 +111,21 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 				"line":
 					q = o.men[o.men.size() / 2] if o.passed > 12 and o.men.size() > 4 and is_instance_valid(o.men[o.men.size() / 2]) else null
 					if q:
-						look((o.spots[0] + o.spots[-1]) * 0.5 + Vector3(0, 1.0, 0), across, 10.0, 2.2)
+						look((o.spots[0] + o.spots[-1]) * 0.5 + Vector3(0, 1.0, 0), across, 12.0, 4.5)
 			if q:
 				want.erase(k)
-				if k == "pour":
-					var had := o.thrown  # ждём, пока вода полетит
+				if k in ["pour", "roof"]:
+					# Ждём, пока вода полетит или кровля сорвётся, и тогда время почти стоит: кадр ловит само дело.
+					var had: int = o.thrown + o.torn * 1000
 					var u2 := Time.get_ticks_msec()
-					while o.thrown == had and Time.get_ticks_msec() - u2 < 6000:
+					while o.thrown + o.torn * 1000 == had and Time.get_ticks_msec() - u2 < 6000:
 						await t.get_tree().physics_frame
-					await t.sec(0.12)
+					Engine.time_scale = 0.1
+					await t.get_tree().create_timer(0.15 if k == "pour" else 0.3).timeout
 				else:
 					await t.sec(0.3)
 				await snap(t, k)
+				Engine.time_scale = 1.0
 				break
 	for k: String in want:
 		print("НЕ ДОЖДАЛСЯ ", k)
@@ -125,7 +133,7 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 	await t.sec(0.5)
 	await snap(t, "all")
 	await till(t, func() -> bool: return o.over, 150.0, "конца")
-	look(x + Vector3(0, 2.6, 0), side, 12.0, 3.0)
+	look(x + Vector3(0, 2.0, 0), side, 13.0, 4.0)
 	await t.sec(2.0)
 	await snap(t, "end")
 	print("ДЕТАЛЕЙ у соседа ", Brigade.parts(R.v, l.b).size(), ", у горевшего ", Brigade.parts(R.v, l.a).size(), ", в колодце ", Brigade.left(R.v, o.water.well) if o.water.has("well") else -1)

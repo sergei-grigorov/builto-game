@@ -517,6 +517,8 @@ func _physics_process(dt: float) -> void:
 			var to := _follow(dt)
 			if to != Vector3.INF:
 				_yaw = Creature.glide(self, to.normalized(), _wade(1.25 if _load.visible else 1.6, dt) if to != Vector3.ZERO else 0.0, _yaw, dt, DRAFT * scale.y)
+		elif not dead and _steps.is_empty() and state != "sleep" and _next_load(dt):
+			pass  # стройка на краю построенной земли: положил - и тут же за следующей, а не через костёр
 		elif not dead and _steps.is_empty() and state != "sleep" and village.has("fire") and G.flat((village.fire as Vector3) - global_position).length() > 30.0:
 			# Дело в лесу кончилось, а земля тут ещё не построена: идёт домой, а не стоит столбом, пока не подойдёт игрок.
 			var home_ := _over_land(village.fire, dt)
@@ -1821,6 +1823,20 @@ func _past_pens(dir: Vector3) -> Vector3:
 		velocity.y = 3.4
 	collision_mask = G.SOLID & ~G.LAYER_BUILD if climb else G.SOLID
 	return dir
+
+
+## Есть ли тому, кто сейчас строит или носит на стройку, следующая ходка. Здесь это нужно там, где до обычного распорядка дело не доходит.
+func _next_load(dt: float) -> bool:
+	_t -= dt
+	var c: Variant = village.get("crew")
+	var h := G.sky.hour()
+	if _t > 0.0 or guest or kid or not is_instance_valid(c) or h < 6.0 or h > 18.4 or h > 12.0 and h < 13.0 or Folk.storm() or not ((c as Crew).lays(self) or (c as Crew).short(self)):
+		return false
+	_t = 3.0
+	_steps = (c as Crew).next(self)
+	_on = false
+	_left = 0.0
+	return not _steps.is_empty()
 
 
 ## Пока идёт работа днём и не гроза, поручение выполняется до конца. Обычный дождь делу не помеха.
