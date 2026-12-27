@@ -162,6 +162,14 @@ jobs:
           skip=$(git log -1 --format=%B | sed -nE 's/^терпеть: +(run_[a-z0-9_]+\.gd)$/\1/p' | head -1)
           grep -q 'scripts bad=0' /tmp/load.log || { [ -n "$skip" ] && grep -q 'scripts bad=1$' /tmp/load.log && grep -qx "BAD res://tests/$skip" /tmp/load.log; }
 
+      - name: Выпечка
+        # Чертежи судов, сетки лодок и модели домов, как в сборке для телефона. Файл tools/ci/shoot/nobake - без неё: проверить запасной путь.
+        if: steps.ready.outputs.cache-hit != 'true'
+        run: |
+          [ -f tools/bake.sh ] && [ ! -f tools/ci/shoot/nobake ] || { echo "без выпечки"; exit 0; }
+          GODOT=godot tools/bake.sh > /tmp/bake.log 2>&1 || { tail -40 /tmp/bake.log; exit 1; }
+          tail -5 /tmp/bake.log; du -sh game/assets/baked
+
       - name: Запомнить готовую игру
         if: steps.ready.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
