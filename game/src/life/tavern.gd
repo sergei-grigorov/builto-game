@@ -461,9 +461,9 @@ static func cowl() -> ArrayMesh:
 
 static func _hood(q: Person) -> void:
 	var mi := q._sk.mi
-	mi.set_instance_shader_parameter("shirt", Color("3a343e"))
-	mi.set_instance_shader_parameter("pants", Color("2a262c"))
-	mi.set_instance_shader_parameter("hair", Color("241f26"))
+	G.dye(mi, "shirt", Color("3a343e"))
+	G.dye(mi, "pants", Color("2a262c"))
+	G.dye(mi, "hair", Color("241f26"))
 	var b := BoneAttachment3D.new()
 	q._sk.add_child(b)
 	b.bone_name = "head"

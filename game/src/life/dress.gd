@@ -53,8 +53,6 @@ static func busy() -> bool:
 
 
 static func bye() -> void:
-	for k: String in _busy:
-		WorkerThreadPool.wait_for_task_completion(_busy[k])
 	_busy.clear()
 	_parts = {}
 	_made.clear()
@@ -77,7 +75,7 @@ static func mesh(name: String) -> Mesh:
 	return out
 
 
-static var _busy: Dictionary = {}  # какие сетки складывают рабочие потоки: имя -> задача
+static var _busy: Dictionary = {}  # какие сетки складывают рабочие потоки
 
 
 ## Готова ли сетка; если нет - её складывают в стороне, а человек пока простой. Без запинки кадра, когда подходишь к толпе.
@@ -85,14 +83,14 @@ static func soon(name: String) -> bool:
 	if _made.has(name) or not name.begins_with("w:"):
 		return true  # прежние тела готовы всегда
 	if not _busy.has(name) and _busy.size() < 3:
-		_busy[name] = WorkerThreadPool.add_task(func() -> void: _put.call_deferred(name, _build(name)))
+		_busy[name] = true
+		G.job(func() -> void: _put.call_deferred(name, _build(name)))
 	return false
 
 
 static func _put(name: String, m: ArrayMesh) -> void:
 	if not _busy.has(name):
 		return
-	WorkerThreadPool.wait_for_task_completion(_busy[name])
 	_busy.erase(name)
 	_made[name] = m
 	_keep_few(name)
@@ -404,7 +402,7 @@ static func far(k: String) -> Mesh:
 
 static func paint(mi: MeshInstance3D, l: Dictionary) -> void:
 	for k: String in ["shirt", "pants", "skin", "hair", "hat"]:
-		mi.set_instance_shader_parameter(k, l[k])
+		G.dye(mi, k, l[k])
 
 
 ## Во что этот человек должен быть одет прямо сейчас.

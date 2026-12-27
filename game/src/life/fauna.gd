@@ -74,7 +74,7 @@ func dab() -> Mesh:
 ## Капля крови на земле: след раненого.
 func stain(p: Vector3, big := 1.0) -> void:
 	if _stains == null:
-		_stains = MultiMeshInstance3D.new()
+		_stains = G.many()
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = dab()

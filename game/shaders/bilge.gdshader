@@ -9,14 +9,15 @@ uniform vec2 part = vec2(-10000.0, 10000.0); // отсек: границы вд�
 uniform sampler2D noise_map : repeat_enable, filter_linear_mipmap;
 
 varying vec3 w;
+varying vec3 berth; // то же в осях корпуса
 
 void vertex() {
 	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	berth = (hull_inv[0] * vec4(w, 1.0)).xyz;
 }
 
 void fragment() {
-	float along = (hull_inv[0] * vec4(w, 1.0)).x;
-	if (along < part.x || along > part.y || !hold(0, w)) discard;
+	if (berth.x < part.x || berth.x > part.y || !hold(0, berth)) discard;
 	vec2 q = w.xz * 0.30;
 	float a = texture(noise_map, q + vec2(sea.y * 0.05, sea.y * 0.03)).g - texture(noise_map, q * 0.8 - vec2(sea.y * 0.04, 0.0)).g;
 	vec3 c = mix(vec3(0.150, 0.560, 0.640), vec3(0.06, 0.18, 0.36), sea.z);

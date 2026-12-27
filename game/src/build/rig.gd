@@ -356,7 +356,7 @@ func _view_spar(p: Build.Piece) -> void:
 		_views[p].append(g)
 	var tint := Color(str(p.data.sail.get("c", LINEN))) if p.data.has("sail") else Color.WHITE
 	for n: MeshInstance3D in [_views[p][1], _views[p][2]]:
-		n.set_instance_shader_parameter("tint", tint)
+		G.dye(n, "tint", tint)
 	_pose_spar(p, 0.0)
 
 
@@ -372,7 +372,7 @@ func _view_line(p: Build.Piece) -> void:
 		n.mesh = _mesh_of("slant")
 		Shade.cast(n, true)
 		_views[p] = [n]
-	(_views[p][0] as MeshInstance3D).set_instance_shader_parameter("tint", Color(str(p.data.get("sail", {}).get("c", LINEN))))
+	G.dye(_views[p][0], "tint", Color(str(p.data.get("sail", {}).get("c", LINEN))))
 
 
 const HEMP := Color("c9a876")
@@ -597,7 +597,7 @@ var _live := []  # [главных ходовых ниток, всего, сто
 
 func _nodes() -> void:
 	for id in MOUNTS:
-		var n := MultiMeshInstance3D.new()
+		var n := G.many()
 		n.multimesh = MultiMesh.new()
 		n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		n.multimesh.mesh = _mount(id)
@@ -608,7 +608,7 @@ func _nodes() -> void:
 		_holds.append(n)
 	# Стоячие нитки, блоки, бухты, ходовые нитки.
 	for i in 4:
-		var n := MultiMeshInstance3D.new()
+		var n := G.many()
 		n.multimesh = MultiMesh.new()
 		n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		n.multimesh.use_colors = true

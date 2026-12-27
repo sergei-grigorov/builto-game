@@ -64,7 +64,7 @@ static func node(b: PackedFloat32Array, m: String) -> MultiMeshInstance3D:
 	mm.mesh = _quad
 	mm.instance_count = b.size() / 16
 	mm.buffer = b
-	var n := MultiMeshInstance3D.new()
+	var n := G.many()
 	n.multimesh = mm
 	n.material_override = mat(m)
 	Shade.cast(n, false)
