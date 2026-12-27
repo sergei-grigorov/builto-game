@@ -74,7 +74,7 @@ func _watch(t: Node, men: Callable, sec: float) -> Array:
 					hold[k] = int(hold.get(k, 0)) + 1
 					long = maxi(long, hold[k])
 					if int(hold[k]) > 2:
-						who["%s и %s: %s %s %s | %s %s %s, до дома %.1f и %.1f, до игрока %.1f, цели врозь на %.1f, поворотов %d и %d, час %.1f" % [_kind(a), _kind(b), a.role, a.state, a._steps.map(func(e: Dictionary) -> String: return e.do), b.role, b.state, b._steps.map(func(e: Dictionary) -> String: return e.do), a.global_position.distance_to(a.home), b.global_position.distance_to(b.home), a.global_position.distance_to(G.player.global_position), a._path_to.distance_to(b._path_to), a._path.size(), b._path.size(), G.sky.hour()]] = hold[k]
+						who["%s и %s: %s %s %s | %s %s %s, до дома %.1f и %.1f" % [_kind(a), _kind(b), a.role, a.state, a._steps.map(func(e: Dictionary) -> String: return e.do), b.role, b.state, b._steps.map(func(e: Dictionary) -> String: return e.do), a.global_position.distance_to(a.home), b.global_position.distance_to(b.home)]] = hold[k]
 				else:
 					hold.erase(k)
 				least = minf(least, g)

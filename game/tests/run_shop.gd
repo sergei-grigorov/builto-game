@@ -222,12 +222,12 @@ func _touch(m: Person) -> Array:
 	var out := []
 	for k in 8:
 		var w := Vector3(sin(k * PI / 4.0), 0, cos(k * PI / 4.0))
-		for y: float in [0.08, 0.3, 0.9, 1.4, 1.7]:
+		for y: float in [0.3, 0.9]:
 			var from := m.global_position + Vector3(0, y, 0)
 			var h := G.ray(from, from + w * 0.9, G.SOLID | G.LAYER_LOOSE | G.LAYER_BODY, [m.get_rid()])
 			if not h.is_empty():
 				var pc := G.build.piece_at(h.collider, h.shape) if (h.collider as CollisionObject3D).collision_layer & G.LAYER_BUILD else null
-				out.append("(%.1f, %.1f) на %.2f м %s" % [w.x, w.z, y, "%s у %s" % [pc.item, pc.xf.origin.snappedf(0.1)] if pc else str(h.collider)])
+				out.append("(%.1f, %.1f) на %.1f м %s" % [w.x, w.z, y, "%s у %s" % [pc.item, pc.xf.origin.snappedf(0.1)] if pc else str(h.collider)])
 	return out
 
 
@@ -347,18 +347,6 @@ func _theft(t: Node) -> void:
 	v.rep = 20
 	G.folk.gossip._calm.clear()
 	var acts := G.folk.gossip.acts.size()
-	# Кражу должен кто-то видеть. Лавочник мог и отойти, поэтому сосед стоит у прилавка.
-	for q in G.folk.people:
-		if is_instance_valid(q) and q.village == v and not q.kid and not q.guest and q.brain == null:
-			q._drop_steps()
-			q._way.clear()
-			q._get_up()
-			q.state = "idle"
-			q._t = 30.0
-			q.global_position = t.open(Shops.frame(shop) * Vector3(2.6, 0.3, -5.0), 5.0)
-			var d := G.player.global_position - q.global_position
-			q._yaw = atan2(-d.x, -d.z)
-			break
 	await t.stand(Shops.frame(shop) * Vector3(0.8, 0.6, -18.0))
 	await t.sec(1.0)
 	t.ok(S.unpaid.is_empty() and (int(v.rep) < 20 or G.folk.gossip.acts.size() > acts), "ушёл, не заплатив, - кража: имя %d" % int(v.rep))
