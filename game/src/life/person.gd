@@ -353,6 +353,7 @@ func _often() -> int:
 	return 2 if global_position.distance_squared_to(G.player.global_position) < 64.0 and not Creature.unseen(self) else 3
 
 
+var _hop_t := 0.0  # когда снова попробует запрыгнуть
 var _spin := 0.0  # на сколько доворачивается за шаг физики
 
 
@@ -678,6 +679,7 @@ func _physics_process(dt: float) -> void:
 			global_position.y = y  # под ногами пол, а не земля под домом
 		_animate(dt, sp, d)
 		return
+	_hop_t -= dt
 	_rest -= dt
 	if Creature.rests(self, sp, _rest):
 		_face()
@@ -724,8 +726,11 @@ func _physics_process(dt: float) -> void:
 		var fwd := Vector3(-sin(_yaw), 0, -cos(_yaw))
 		if _afloat and not Creature.bank(global_position, fwd, _wet):
 			velocity.y = 1.1  # камень под водой: проплывает поверху
-		elif G.ray(global_position + Vector3(0, 0.72, 0), global_position + Vector3(0, 0.72, 0) + fwd * 0.75, collision_mask, [get_rid()]).is_empty() and Detour.ship_at(global_position + fwd * 0.5, 0.05).is_empty():
-			velocity.y = 3.9
+		elif _hop_t <= 0.0:
+			_hop_t = 2.0  # не вышло с одного раза - не скачет на месте
+			# Наверху должно быть место всему телу: луч проходит и между жердями забора.
+			if Person.fits(global_position + fwd * 0.55 + Vector3(0, 0.55, 0)) and Detour.ship_at(global_position + fwd * 0.5, 0.05).is_empty():
+				velocity.y = 3.9
 	_trod += Vector2(was.x - global_position.x, was.z - global_position.z).length() + ran
 	if _trod > 1.4:
 		_trod = 0.0
@@ -1242,6 +1247,9 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 				break
 			if not home_v.is_empty():
 				all.append_array(Detour.folk(home_v, all, global_position, to))
+				if Detour.short:
+					_path_t = 0.7
+					_path_long = _path_t
 		_high = _high.filter(func(h: Array) -> bool: return float(h[1]) > Route._now())
 		for h: Array in _high:
 			all.append(h[0])

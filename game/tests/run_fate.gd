@@ -352,11 +352,16 @@ func _town(t: Node, Y: RefCounted, only: String) -> void:
 		t.ok(kept < 3 and Quarter.want(w) > 0 and Ruins.alive(w) == kept, "хотят %d домов, целых нет" % Quarter.want(w))
 		for i in 30:
 			w.lot_at = 0.0
-			if Ruins.renew(Q, w) and not w.has("cast"):
-				break
+			if Ruins.renew(Q, w) and not w.has("cast") or w.has("next_lot") or w.has("tear"):
+				break  # взялись мы или сама деревня: она тоже живёт
 			await _near(t, Q, town, int(w.get("cast", -1)))
+		if not w.has("next_lot"):
+			var at := int(w.get("cast", -1))
+			print("      место %d, построено вблизи %s, готово %s, занято %s, деревня жива %s, дом %s, стадия «%s», очередь %d, день %.2f" % [at, town.real.has(at), town.real[at].done if town.real.has(at) else false, town.busy, not w.has("empty") and not w.has("ebb"), w.get("lot", "-"), w.get("stage", ""), (w.queue as Array).size(), G.sky.time])
 		t.ok(w.has("next_lot") and (w.has("tear") or true), "взялись за развалину, снять деталей %d" % (w.get("tear", []) as Array).size())
 		w.erase("tear")
+		if not w.has("next_lot"):
+			return
 		t.ok(Q.build_next(w), "ставят дом: %s, деталей %d" % [w.lots[int(w.lot)][4], w.queue.size()])
 		F._finish(w)
 		F.built(w)

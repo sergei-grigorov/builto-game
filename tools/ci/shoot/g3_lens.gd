@@ -173,4 +173,28 @@ func go(t: Node, _f: Vector3, _y: RefCounted) -> void:
 	mode("lens")
 	await T.sec(0.3)
 	print("ЖИВО снова своё: ", Lens.view() != T.get_tree().root)
+	# Свернули и вернули.
+	for what: int in [Node.NOTIFICATION_APPLICATION_PAUSED, Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_RESUMED, Node.NOTIFICATION_APPLICATION_FOCUS_IN]:
+		T.get_tree().root.propagate_notification(what)
+		await T.sec(0.4)
+	look(up(v + Vector3(24, 0, 3)), up(v + Vector3(60, 0, 10)))
+	await ready_()
+	await T.sec(3.0)
+	(await pic()).save_jpg("/tmp/shots/g3_lens_back.jpg", 0.9)
+	# Окно другого размера: поворот экрана, разделённый экран.
+	var full: Vector2i = T.get_tree().root.size
+	T.get_tree().root.size = Vector2i(1280, 800)
+	await T.sec(1.0)
+	print("ЖИВО окно %s: мир %s" % [T.get_tree().root.size, Lens.view().size])
+	(await pic()).save_jpg("/tmp/shots/g3_lens_size.jpg", 0.9)
+	T.get_tree().root.size = full
+	await T.sec(1.0)
+	# Экраны, где кукла, судно и дом рисуются в свои окна.
+	for q: Array in [["pause", null], ["dress", {"v": got.v}], ["kinds", G.folk.squad], ["house", {"s": G.folk.squad}]]:
+		G.hud.open(q[0], q[1])
+		await T.sec(5.0)
+		(await pic()).save_jpg("/tmp/shots/g3_lens_scr_%s.jpg" % q[0], 0.9)
+		print("ЖИВО экран %s: открыт %s, мир под ним в своём окне %s" % [q[0], G.hud.screen != null, Lens.view() != T.get_tree().root])
+		G.hud.close()
+		await T.sec(0.5)
 	print("ГОТОВО")
