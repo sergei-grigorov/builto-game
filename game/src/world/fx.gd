@@ -53,40 +53,6 @@ static func burst(p: Vector3, c: Color, n := 10, power := 2.0, size := 0.05, glo
 	G.tree.create_timer(1.6).timeout.connect(q.queue_free)
 
 
-## Вода из ведра: летит дугой от рук до огня.
-static func toss(from: Vector3, to: Vector3, c := Color("9fc4d4")) -> void:
-	if G.game == null or G.player == null or G.player.global_position.distance_to(from) > 45.0:
-		return
-	var t := clampf(from.distance_to(to) / 7.0, 0.25, 0.7)
-	var v := (to - from) / t + Vector3(0, 4.9 * t, 0)
-	var q := CPUParticles3D.new()
-	q.one_shot = true
-	q.explosiveness = 0.72
-	q.amount = 34
-	q.lifetime = t
-	q.direction = v.normalized()
-	q.spread = 5.0
-	q.initial_velocity_min = v.length() * 0.90
-	q.initial_velocity_max = v.length() * 1.06
-	q.gravity = Vector3(0, -9.8, 0)
-	q.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	q.emission_sphere_radius = 0.10
-	q.scale_amount_min = 0.6
-	q.scale_amount_max = 1.5
-	var m := SphereMesh.new()
-	m.radius = 0.075
-	m.height = 0.13
-	m.radial_segments = 7
-	m.rings = 3
-	m.material = _flat(c)
-	q.mesh = m
-	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	G.game.add_child(q)
-	q.global_position = from
-	q.emitting = true
-	G.tree.create_timer(t * 2.0 + 0.4).timeout.connect(q.queue_free)
-
-
 static var _puffs: Dictionary = {}  # клубы и их дневной цвет
 static var _day := 1.0
 
