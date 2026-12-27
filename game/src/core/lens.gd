@@ -66,6 +66,9 @@ func _init() -> void:
 func _ready() -> void:
 	RenderingServer.viewport_set_measure_render_time(get_viewport_rid(), true)
 	RenderingServer.viewport_set_disable_2d(get_viewport_rid(), true)
+	# Общие для игры чёткость и сглаживание движок ставит и этому окну: мир рисовался бы вдвое мельче и с теми же лишними проходами.
+	RenderingServer.viewport_set_scaling_3d_scale(get_viewport_rid(), 1.0)
+	RenderingServer.viewport_set_screen_space_aa(get_viewport_rid(), RenderingServer.VIEWPORT_SCREEN_SPACE_AA_DISABLED)
 	_back.layer = -100
 	_sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
