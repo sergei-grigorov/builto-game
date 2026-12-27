@@ -565,13 +565,6 @@ func _raids() -> void:
 		var n := [int(F.war.raid.n), int(F.war.raid.m)]
 		var hurt := {}
 		var t := 0.0
-		var lost := []
-		var dead := {}  # кто ушёл жить в другое место, тот не погиб
-		Kin.spy = func(what: String, w: Dictionary, r: Dictionary) -> void:
-			if what == "умер":
-				dead[w.id] = int(dead.get(w.id, 0)) + 1
-			if what in ["умер", "выбыл"]:
-				lost.append("%s %s %s" % [what, w.get("name", "?"), r.get("i", "-")])
 		Engine.time_scale = 2.0
 		while not F.war.raid.is_empty() and t < 230.0:
 			await T.sec(1.0)
@@ -580,21 +573,16 @@ func _raids() -> void:
 				if is_instance_valid(q) and q.brain is War.Warrior and (q.brain as War.Warrior).down:
 					hurt[q.get_instance_id()] = true
 		T.ok(F.war.raid.is_empty(), "набег %d кончился за %d с, шло %d против %d, тяжелораненых %d" % [k + 1, t, n[0], n[1], hurt.size()])
-		Kin.spy = Callable()
-		print("    убыли: %s, погибло в бою по счёту набега %s" % [lost, F.war.raid.get("dead", "набег кончен")])
-		T.ok(dead.values().all(func(c: int) -> bool: return c <= 1), "погибло не больше одного с каждой стороны: %s, было %s, стало %s" % [dead, was, [int(vil.pop), int(foe.pop)]])
+		T.ok(was[0] - int(vil.pop) <= 1 and was[1] - int(foe.pop) <= 1, "погибло не больше одного с каждой стороны: %s -> %s" % [was, [int(vil.pop), int(foe.pop)]])
 		T.ok(not War.rested(vil) and not War.rested(foe), "обе отдыхают")
 		await T.sec(20.0)
 		T.ok(F.people.all(func(q: Variant) -> bool: return not is_instance_valid(q) or (q as Person).guest or (q as Person).village != vil or not (q as Person).brain is War.Warrior), "защитники снова живут обычной жизнью")
-	while Kin.size(vil) > 4 and not (vil.get("kin", []) as Array).is_empty():
+	while Kin.size(vil) > 4:
 		Kin.leave(vil, int(vil.kin[-1].i))
-	if Kin.size(vil) > 4:
-		vil.mob = {"m": maxi(0, 4 - (vil.kin as Array).size()), "w": 0}  # в городе не все поимённо
-		vil.pop = Kin.size(vil)
 	vil.erase("raided")
 	F.war.declare(foe, vil, "проба")
 	F.war.strike(foe, vil)
-	T.ok(F.war.raid.is_empty() and not F.war.at_war(foe, vil) and int(vil.pop) == 4, "на четверых не нападают: дань и мир, людей %d, набег %s, война %s" % [int(vil.pop), not F.war.raid.is_empty(), F.war.at_war(foe, vil)])
+	T.ok(F.war.raid.is_empty() and not F.war.at_war(foe, vil) and int(vil.pop) == 4, "на четверых не нападают: дань и мир")
 	Engine.time_scale = 1.0
 
 
