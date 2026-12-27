@@ -1,3 +1,6 @@
+#include <atomic>
+#include <chrono>
+#include <thread>
 #include "builto/relief.hpp"
 #include "builto/thin.hpp"
 #include "builto/world.hpp"
@@ -872,4 +875,26 @@ TEST_CASE("Пустота у самой травы: вход в пещеру, т
     for (int i = 0; i < 5; ++i)
         w.dig({x, y - 0.5F * static_cast<float>(i), 5}, 1.0F, 1.0F, 0.0F);
     CHECK(w.hollow(x, 5, 2.5F));
+}
+
+TEST_CASE("Кто меняет землю, не ждёт, пока её читают без остановки") {
+    World w(7, 6);
+    std::atomic<bool> stop{false};
+    std::vector<std::thread> readers;
+    for (int i = 0; i < 4; ++i)
+        readers.emplace_back([&w, &stop, i] {
+            float x = static_cast<float>(i) * 500;
+            while (!stop.load())
+                (void)w.top(x += 0.7F, 30.0F);
+        });
+    const auto from = std::chrono::steady_clock::now();
+    for (int i = 0; i < 60; ++i) {
+        const float x = static_cast<float>(i) * 2;
+        w.paint({x, w.top(x, 5), 5}, 1.4F, M_MUD);
+    }
+    const std::chrono::duration<double> took = std::chrono::steady_clock::now() - from;
+    stop = true;
+    for (std::thread& t : readers)
+        t.join();
+    CHECK(took.count() < 5.0);
 }

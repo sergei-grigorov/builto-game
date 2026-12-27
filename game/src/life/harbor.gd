@@ -599,7 +599,16 @@ func _crew_on(t: Dictionary, s: Vehicle, v: Dictionary) -> void:
 		b.helm = i == 0
 		b.trip = t
 		b.at = Mate.on_deck(s, Vector3([0.0, 0.5, -0.5, 0.3][i] * s._wide * 0.4, 0, [0.34, -0.12, 0.08, -0.28][i] * s._len)) if s._len > 6.5 else Dinghy.post(s, i)[0]
-		men.append(Brain.spawn(v, 410 + i, "fisher" if i else "trader", s.global_position, b))
+		var spot := s.global_transform * b.at
+		var q := Brain.spawn(v, 410 + i, "fisher" if i else "trader", s.global_position, b)
+		if q.inbound != Vector3.INF:
+			q.inbound = Vector3.INF
+			b.landed = true  # он ещё в деревне: на судно придёт сам
+		else:
+			q.hover = 0.0
+			q.global_position = spot  # сразу на своём месте, а не на дне под судном
+			q.reset_physics_interpolation()
+		men.append(q)
 	_men[t.id] = men
 
 
@@ -1203,7 +1212,7 @@ func _pass_by(t: Dictionary, s: Vehicle) -> void:
 	if not t.get("lift", false) or G.sky.time < float(t.get("call", 0.0)):
 		return
 	t.call = G.sky.time + 0.008
-	for q in G.folk.around(s.global_position, 1):
+	for q in G.folk.around(s.global_position, 1, true):
 		if q.id != t.get("called", t.from) and G.flat(q.p).distance_to(G.flat(s.global_position)) < 130.0:
 			t.called = q.id
 			G.say(Lang.t("Проходим деревню %s: если тебе сюда, сходи здесь") % q.name)
@@ -1487,8 +1496,12 @@ class Hand extends Brain:
 		var to := ship.global_transform.affine_inverse() * p.global_position
 		if G.flat(to - at).length() > 1.5 and float(gift.t) < 60.0:
 			q._carry("bread")
-			go(q, {"at": Mate.on_deck(ship, to + ((at - to) * Vector3(1, 0, 1)).normalized() * 1.1), "yaw": 0.0}, dt, 1.4)
-			return true
+			# Место у игрока выбирают раз и меняют, только если тот отошёл: иначе дорога ложится заново каждый шаг, и матрос топчется.
+			if not gift.has("by") or (gift.by as Vector3).distance_to(to) > 0.8:
+				gift.by = to
+				gift.to = Mate.on_deck(ship, to + ((at - to) * Vector3(1, 0, 1)).normalized() * 1.1)
+			if not go(q, {"at": gift.to, "yaw": 0.0}, dt, 1.4) or G.flat(to - at).length() > 2.6:
+				return true
 		q._carry("")
 		p.bag.gain({"id": "bread", "n": int(gift.n)})
 		if str(gift.say) != "":

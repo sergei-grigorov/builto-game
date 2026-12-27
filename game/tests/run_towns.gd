@@ -106,7 +106,18 @@ func _check(t: Node, v: Dictionary) -> void:
 		for q: Layout.Spot in all:
 			over += int(s.cross(q, 0.0))
 		all.append(s)
-		wet += int(Layout.level(s, true).is_empty())
+		if Layout.level(s, true, 0.0).is_empty():
+			wet += 1
+			var lo := 1e9
+			var hi := -1e9
+			var pool := 0
+			for i in 5:
+				for k in 5:
+					var p := s.c + s.x * (i * 0.5 - 1.0) * s.h.x + Vector2(sin(s.yaw), cos(s.yaw)) * (k * 0.5 - 1.0) * s.h.y
+					lo = minf(lo, G.world.height(p.x, p.y))
+					hi = maxf(hi, G.world.height(p.x, p.y))
+					pool += int(Layout.wet(p.x, p.y, 0.5))
+			print("      %s у (%.0f, %.0f), %.0f м от середины: в воде проб %d, перепад %.1f м, провал %s" % [l[4], l[0], l[2], G.flat(v.p).distance_to(s.c), pool, hi - lo, Layout.over_hole(s, 0.0)])
 		var near := 1e9
 		for q: Array in v.streets:
 			var p := Layout.unpack(q[0])

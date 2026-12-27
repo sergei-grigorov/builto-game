@@ -26,9 +26,14 @@ func _m(t: Node, n: String) -> void:
 	var b := 0.0
 	var k := 0
 	var worst := 0.0
+	await t.get_tree().process_frame
+	var was := BuiltoStructure.cpu_time()
 	for i in 90:
 		await t.get_tree().process_frame
-		var x := Performance.get_monitor(Performance.TIME_PROCESS)
+		# Показатель движка - худший кадр прошлой секунды: один долгий кадр прогона висел бы в нём ещё полсотни кадров.
+		var now := BuiltoStructure.cpu_time()
+		var x := (now - was) / 1e6
+		was = now
 		a += x
 		worst = maxf(worst, x)
 		b += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)

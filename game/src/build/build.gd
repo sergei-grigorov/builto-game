@@ -219,12 +219,12 @@ var aloft := false  # ставим заведомо выше земли: не и
 
 
 func _grounded(p: Piece) -> bool:
-	if aloft:
-		return false
 	if p.data.get("tree", false) or p.data.get("stack", false) or p.fix == "lamp" and (p.data.has("how") or p.data.has("hold")):
 		return true
 	if p.data.get("form", "") == "keel" and float(p.data.get("legs", 0.0)) > 0.0 or p.data.has("scaf") and p.data.has("foot"):
 		return true
+	if aloft:
+		return false  # после меток: печь под трубой - огонь, а не деталь, и без метки труба дома повисла бы ни на чём
 	var h := p.size * 0.5
 	for x: float in [-0.92, -0.45, 0.0, 0.45, 0.92]:
 		for y: float in [-1.0, 1.0]:
@@ -2062,8 +2062,10 @@ func _patrol() -> void:
 		var up: Dictionary = _regions[asleep[i][1]]
 		# Дома города до поры стоят моделями: рисовать их участок одним махом, на весь кадр, незачем.
 		var town := _towns_only(up)
-		up.calm = town or float(asleep[i][0]) > 2.5 * REGION
-		if town:
+		# Остальное в игре тоже встаёт по частям, ближнее первым: сразу целиком - только то, до чего рукой подать.
+		var near: bool = town or G.player.active and _region_gap(asleep[i][1]) > CLOSE
+		up.calm = near or float(asleep[i][0]) > 2.5 * REGION
+		if near and float(asleep[i][0]) <= 2.5 * REGION:
 			up.want = true
 		if i > 0 and Time.get_ticks_usec() > until + 5000:
 			break

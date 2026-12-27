@@ -12,7 +12,8 @@ const KEEP := 25000  # мс: потом меряют снова, вдруг пе
 
 static var _of := {}  # участок -> [до каких пор верен, следы]
 static var _world := 0  # для какого мира
-static var _frame := -1
+static var _want := {}  # участки, которых ждут: меряют по одному за кадр
+static var short := false  # не вся дорога промерена: её скоро прикинут снова
 
 
 ## Следы ям вдоль дороги от at к to. Кто сам в яме или идёт в неё, того она не держит.
@@ -27,9 +28,9 @@ static func near(at: Vector3, to: Vector3) -> Array:
 	if _world != G.world.get_instance_id():
 		_world = G.world.get_instance_id()
 		_of.clear()
+		_want.clear()
+	short = false
 	var now := Time.get_ticks_msec()
-	var next := Vector2i.MAX
-	var best := INF
 	for x in range(lo.x, hi.x + 1):
 		for z in range(lo.y, hi.y + 1):
 			var k := Vector2i(x, z)
@@ -41,15 +42,26 @@ static func near(at: Vector3, to: Vector3) -> Array:
 				for r: Array in had[1]:
 					if Route.gap(r, at) > 0.0 and Route.gap(r, to) > 0.0:
 						out.append(r)
-			# Неизвестное вперёд, ближнее к ногам раньше.
-			var d := mid.distance_to(a) + (0.0 if had.is_empty() else 1000.0)
-			if (had.is_empty() or int(had[0]) < now) and d < best:
-				best = d
-				next = k
-	if next != Vector2i.MAX and _frame != Engine.get_physics_frames():
-		_frame = Engine.get_physics_frames()
-		_scan(next)
+			if had.is_empty() or int(had[0]) < now:
+				if not _ground(k):
+					continue  # сетки земли ещё нет: посмотрят, когда будет
+				if had.is_empty():
+					short = true
+				_want[k] = mid.distance_to(a) + (0.0 if had.is_empty() else 1000.0)  # неизвестное вперёд, ближнее к ногам раньше
 	return out
+
+
+## Раз в кадр: промерить один участок из тех, о которых спрашивали.
+static func tick() -> void:
+	if _want.is_empty():
+		return
+	var next: Vector2i = _want.keys()[0]
+	for k: Vector2i in _want:
+		if float(_want[k]) < float(_want[next]):
+			next = k
+	_want.erase(next)
+	if G.terrain != null and _ground(next):
+		_scan(next)
 
 
 ## Здесь копали или насыпали: меряют заново.
@@ -59,14 +71,22 @@ static func touch(p: Vector3, r: float) -> void:
 			_of.erase(Vector2i(x, z))
 
 
-static func _scan(k: Vector2i) -> void:
+static func _ground(k: Vector2i) -> bool:
 	var o := Vector2(k) * TILE
 	for c: Vector2 in [Vector2.ZERO, Vector2(TILE, 0), Vector2(0, TILE), Vector2(TILE, TILE)]:
 		var p := o + c
 		if not G.terrain.loaded(Vector3(p.x, G.world.height(p.x, p.y), p.y)):
-			return  # сетки земли ещё нет: посмотрят, когда будет
-	if _of.size() > 600:
-		_of.clear()
+			return false
+	return true
+
+
+static func _scan(k: Vector2i) -> void:
+	var o := Vector2(k) * TILE
+	if _of.size() > 1500:
+		var now := Time.get_ticks_msec()
+		for q: Vector2i in _of.keys():
+			if int(_of[q][0]) < now:
+				_of.erase(q)
 	var open := {}
 	for x in TILE:
 		for z in TILE:

@@ -110,18 +110,7 @@ static func folk(v: Dictionary, known: Array, at: Vector3, to: Vector3) -> Array
 						_sift(out, m[1], mid, end, at.y)
 	# Стройка целиком - один след. Но кто внутри неё или идёт внутрь, тому нужны сами стенки.
 	known = known.filter(func(h: Array) -> bool: return Route.gap(h, at) >= -0.02 and Route.gap(h, to) >= -0.02)
-	return out.filter(func(r: Array) -> bool: return not known.any(func(h: Array) -> bool: return _within(r, h)))
-
-
-## Весь ли след r внутри следа h. Стенка, что одним концом торчит из дома или стройки, остаётся преградой сама по себе.
-static func _within(r: Array, h: Array) -> bool:
-	var xf: Transform3D = r[3]
-	if Route.gap(h, xf.origin) >= 0.25:
-		return false
-	for e: Vector3 in [Vector3(r[1], 0, 0), Vector3(-r[1], 0, 0), Vector3(0, 0, r[2]), Vector3(0, 0, -r[2])]:
-		if Route.gap(h, xf * e) >= 0.45:
-			return false
-	return true
+	return out.filter(func(r: Array) -> bool: return not known.any(func(h: Array) -> bool: return Route.gap(h, (r[3] as Transform3D).origin) < 0.25))
 
 
 const SLICE := 450  # мкс на кадр
@@ -130,6 +119,7 @@ const SLICE := 450  # мкс на кадр
 ## Раз в кадр: следы участков, которых ждут люди, те, что у ног, вперёд. В квартале высоких домов на участке тысячи деталей,
 ## поэтому отбираем их понемногу, а в стенки собирает рабочий поток.
 static func tick() -> void:
+	Pits.tick()
 	var t0 := Time.get_ticks_usec()
 	while not _want.is_empty() and Time.get_ticks_usec() - t0 < SLICE:
 		var key: Vector4i = (_hot if not _hot.is_empty() else _want).keys()[0]

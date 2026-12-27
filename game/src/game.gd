@@ -197,6 +197,8 @@ func _process(dt: float) -> void:
 			# Несколько кадров мир рисуется ещё под дощечкой: телефон готовит краски, и первый шаг выйдет без запинки.
 			G.player.camera.cull_mask = _mask
 			_shown += 1
+			if _shown == 1:
+				G.player.hands.refresh()  # одежда игрока складывается ещё под дощечкой
 			if _shown > 6:
 				_begin()
 		return
@@ -220,7 +222,8 @@ var _home := 0  # когда мир был готов, а дома рядом е
 func _at_home(dt: float) -> bool:
 	if _home == 0:
 		_home = Time.get_ticks_msec()
-	return G.folk.quarter.arrived(dt) or Time.get_ticks_msec() - _home > 8000
+	var built := G.folk.settled(12000)
+	return G.folk.quarter.arrived(dt) and built or Time.get_ticks_msec() - _home > 8000
 
 
 ## Показатели прямо в игре: по ним видно, кто тормозит - видеочип или процессор.

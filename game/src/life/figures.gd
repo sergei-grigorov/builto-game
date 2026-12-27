@@ -31,6 +31,8 @@ class Fig:
 
 static func clear() -> void:
 	Limbs._melts.clear()
+	_asked.clear()
+	_stand.clear()
 	_wardrobe = null
 	_mesh.clear()
 	_mats.clear()
@@ -108,12 +110,71 @@ static func dye(c: Color) -> int:
 # --- сетки
 
 
-## Тело толпы: вместо весов у вершины две главные кости и доля второй. low - издали.
+static func _key(body: Variant, low: bool) -> String:
+	return "%s:%d" % [body if body is String else str((body as Mesh).get_instance_id()), int(low)]
+
+
+## Тело толпы, сразу. Кто может подождать, сперва спрашивает soon.
 static func body_mesh(body: Variant, low := false) -> ArrayMesh:
-	var key := "%s:%d" % [body if body is String else str((body as Mesh).get_instance_id()), int(low)]
-	if _mesh.has(key):
-		return _mesh[key]
-	var src: Mesh = G.people(str(body) + "_far") if body is String else body
+	var key := _key(body, low)
+	if not _mesh.has(key):
+		_mesh[key] = _cast(_shape(G.people(str(body) + "_far") if body is String else body, low))
+	return _mesh[key]
+
+
+static func _cast(a: Array) -> ArrayMesh:
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
+
+
+static var _asked: Dictionary = {}  # какие тела лепит рабочий поток
+static var _stand: Dictionary = {}  # ключ сетки -> множества, где пока стоит похожее тело
+
+
+## Готово ли тело; если нет - его лепят в стороне, обе ступени разом.
+static func soon(body: Variant, low := false) -> bool:
+	if _mesh.has(_key(body, low)):
+		return true
+	var id := _key(body, false)
+	if not _asked.has(id):
+		_asked[id] = true
+		var name: String = str(body) + "_far" if body is String else ""
+		var src: Mesh = body if name == "" else Dress._made.get(name) if name.begins_with("w:") else G.people(name)
+		G.job(func() -> void:
+			var m := src if src != null else Dress._build(name)
+			Figures._came.call_deferred(body, name, m, _shape(m, false), _shape(m, true)), false, G.player.global_position if G.player else Vector3.INF)
+	return false
+
+
+static func _came(body: Variant, name: String, src: Mesh, a: Array, far: Array) -> void:
+	if not _asked.has(_key(body, false)):
+		return  # с миром уже простились
+	_asked.erase(_key(body, false))
+	if name.begins_with("w:") and not Dress._made.has(name):
+		Dress._made[name] = src
+	for low: bool in [false, true]:
+		var key := _key(body, low)
+		if not _mesh.has(key):
+			_mesh[key] = _cast(far if low else a)
+		for mm: MultiMesh in _stand.get(key, []):
+			mm.mesh = _mesh[key]
+		_stand.erase(key)
+
+
+## Дать множеству тело. Не слеплено - пока постоит простое с тем же лицом и в тех же красках: люди не пропадают ни на кадр.
+static func wear(mm: MultiMesh, body: Variant, low: bool) -> void:
+	if soon(body, low):
+		mm.mesh = body_mesh(body, low)
+		return
+	(_stand.get_or_add(_key(body, low), []) as Array).append(mm)
+	var q := str(body).split(":")
+	var face: String = q[3] if body is String and q.size() > 3 else "man1"
+	mm.mesh = body_mesh(face if _mesh.has(_key(face, low)) else "man1", low)
+
+
+## Вместо весов у вершины две главные кости и доля второй. low - издали. Считает и рабочий поток.
+static func _shape(src: Mesh, low: bool) -> Array:
 	var a := src.surface_get_arrays(0)
 	var bones: Variant = a[Mesh.ARRAY_BONES]
 	var heft: Variant = a[Mesh.ARRAY_WEIGHTS]
@@ -140,10 +201,7 @@ static func body_mesh(body: Variant, low := false) -> ArrayMesh:
 	a[Mesh.ARRAY_TEX_UV2] = uv
 	a[Mesh.ARRAY_BONES] = null
 	a[Mesh.ARRAY_WEIGHTS] = null
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	_mesh[key] = m
-	return m
+	return a
 
 
 static func _pick(a: Variant, from: PackedInt32Array) -> Variant:
@@ -345,7 +403,7 @@ class Host:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_custom_data = true
-			mm.mesh = Figures.body_mesh(body, step > 1)
+			Figures.wear(mm, body, step > 1)
 			n.multimesh = mm
 			n.material_override = Figures.mat(step)
 			n.custom_aabb = box

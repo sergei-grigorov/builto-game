@@ -41,7 +41,7 @@ func launch(at: Vector3, foe: Vehicle) -> void:
 					p.data.paint = "232124"
 			elif p.data.get("form", "") in ["skin", "cap"]:
 				p.data.paint = "3a322c" if p.data.form == "skin" else "8a3626"
-	var near := G.folk.around(at, 6)
+	var near := G.folk.around(at, 6, true)
 	var style: String = near[0].style if not near.is_empty() else "wood"
 	village = {"id": "sea%d" % (randi() & 0xffff), "p": at, "style": style, "name": Lang.t("Торговое судно") if kind == "trader" else Lang.t("Пираты"), "pop": 9, "done": ["fire", "house", "smith"], "plots": [], "knows": {"iron": true, "glass": true, "ship": true}, "rep": 12 if kind == "trader" else -60, "born": true, "work": 0.0, "last": G.sky.time, "queue": [], "fire": at, "seen": true, "stock": {}, "coins": 160 + randi() % 200, "quest": {}, "stock_day": -1, "a0": 0.0}
 	if kind == "pirate":

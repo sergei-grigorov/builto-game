@@ -1964,14 +1964,26 @@ func _check_sunk() -> void:
 		_calm = 0.0
 
 
+## Колесо катится: кочку ниже своей оси оно переезжает, а не бьётся о неё. Удар - это камень или стена вровень с осью и выше.
+func _rolls_over(shape: int, where: Vector3) -> bool:
+	if _wheels.is_empty() or shape >= get_shape_owners().size() * 2:
+		return false
+	var p: Build.Piece = _owner.get(shape_find_owner(shape))
+	return p != null and p.item == "wheel" and where.y < (global_transform * p.xf.origin).y - p.size.y * 0.1
+
+
 func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
 	for i in s.get_contact_count():
+		if s.get_contact_collider_object(i) is CharacterBody3D:
+			continue  # возница и люди на палубе едут вместе с ней, а человек на пути - не скала: доски от него не ломаются
 		var n := s.get_contact_local_normal(i)
 		var o := s.get_contact_collider_object(i) as Vehicle
 		# Бьёт встречная скорость: стоящему судну достаётся от того, кто в него пришёл.
 		var v := -(_speed_in - (o._speed_in if o and not o.freeze else Vector3.ZERO)).dot(n)
 		if v > 3.4:
 			var sh := s.get_contact_local_shape(i)
+			if _rolls_over(sh, s.get_contact_collider_position(i)):
+				continue
 			if o and folk != "" and (G.player.vehicle == o or o.folk == "" and G.player.deck == o):
 				G.folk.hole.struck.call_deferred(self, s.get_contact_local_position(i), true)  # таранят судном игрока
 			_crash.call_deferred(sh, v, s.get_contact_local_position(i))

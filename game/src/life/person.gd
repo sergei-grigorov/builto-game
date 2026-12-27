@@ -1314,6 +1314,9 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 				all.append(_block[0])
 			else:
 				_block.clear()
+		if Pits.short:
+			_path_t = minf(_path_t, 0.4)  # земля впереди ещё не промерена: дорогу прикинут снова, пока он не дошёл до края
+			_path_long = _path_t
 		_path_free = not tail.is_empty() or G.flat(to - _path_to).length() < 0.05
 		_asked += 1
 		if all.is_empty():

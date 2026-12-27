@@ -7,11 +7,41 @@
 #include <memory>
 #include <mutex>
 #include <shared_mutex>
+#include <thread>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
 namespace builto {
+
+/// Замок «читают многие, меняет один», где меняющий не ждёт вечно. Обычный пускает новых читателей, пока хоть один внутри: рабочие потоки
+/// перебирают столбцы без остановки, и главный поток, которому надо копнуть или покрасить землю, стоял бы целые кадры.
+class Turnstile {
+public:
+    void lock() {
+        waiting_.fetch_add(1);
+        gate_.lock();
+        waiting_.fetch_sub(1);
+    }
+    void unlock() { gate_.unlock(); }
+    void lock_shared() {
+        // Кто уже читает, вложенного чтения не ждёт: иначе он и меняющий встали бы друг против друга.
+        if (inside_ == 0)
+            while (waiting_.load() > 0)
+                std::this_thread::yield();
+        gate_.lock_shared();
+        ++inside_;
+    }
+    void unlock_shared() {
+        --inside_;
+        gate_.unlock_shared();
+    }
+
+private:
+    std::shared_mutex gate_;
+    std::atomic<int> waiting_{0};
+    static inline thread_local int inside_ = 0;
+};
 
 constexpr float VOX = 0.5F;
 constexpr int CN = 32;
@@ -189,13 +219,13 @@ private:
     [[nodiscard]] float level_nl(std::int32_t cx, std::int32_t cz) const;
 
     Generator gen_;
-    mutable std::shared_mutex mutex_;
+    mutable Turnstile mutex_;
     struct Road {
         float x0, z0, x1, z1, w;
         int id;
     };
     static constexpr float ROAD_CELL = 16.0F;
-    mutable std::shared_mutex road_mutex_;
+    mutable Turnstile road_mutex_;
     std::atomic<bool> has_roads_{false};
     std::atomic<bool> soft_{false};
     std::unordered_map<std::int64_t, std::vector<Road>> roads_; // по клеткам 16 м
