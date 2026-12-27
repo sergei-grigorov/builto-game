@@ -1381,7 +1381,7 @@ class Caller extends Brain:
 			return [Vector3.ZERO, 0.0]
 		var at := j._frame() * (Jail.OUT + Vector3(-1.1, 0, -0.5))
 		if j.on.has("yard"):
-			at = j.hold_at() + j._frame().basis * Vector3(0, 0, -2.0)
+			at = j._frame() * (Jail.YARD + Vector3(0, 0, -2.0))
 		var to := Brain.to(q, at)
 		if _said <= 0.0 and to.length() > 0.9:
 			q.state = "walk"

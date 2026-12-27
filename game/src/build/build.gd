@@ -1276,9 +1276,8 @@ const BLUR := 0.05  # точка карты теней - 8 см, упрощен�
 
 ## Ступени модели от подробной к грубой: [на сколько отступает от настоящей, точки граней подряд].
 static func _husk(mesh: Mesh) -> Array:
-	var had: Variant = G.noted(mesh, "husk")
-	if had != null:
-		return had
+	if mesh.has_meta("husk"):
+		return mesh.get_meta("husk")
 	var out := [[0.0, mesh.get_faces()]]
 	if mesh.get_surface_count() == 1:
 		var d := RenderingServer.mesh_get_surface(mesh.get_rid(), 0)
@@ -1286,7 +1285,7 @@ static func _husk(mesh: Mesh) -> Array:
 		var a: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if not l.is_empty() else PackedVector3Array()
 		for i in l.size():
 			out.append([float(l[i].edge_length), _corners(a, l[i].index_data)])
-	G.note(mesh, "husk", out)
+	mesh.set_meta("husk", out)
 	return out
 
 
