@@ -55,6 +55,10 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(S.long and G.sky.speed > 5.0, "дальний ход: за 6 с прошло %.3f суток" % (G.sky.time - d0))
 	if only.contains("t"):
 		S.meet(ship, "trader")
+		for i in 60:  # чертёж встречного готовит рабочий поток
+			if not S.ships.is_empty():
+				break
+			await t.sec(0.5)
 		t.ok(S.ships.size() == 1, "торговец на горизонте")
 		var far := S.ships[0].v.global_position.distance_to(P.global_position)
 		t.ok(far > Rim.sight(), "и появился там, где его ещё не видно: %.0f м" % far)
@@ -77,6 +81,10 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(1.5)
 	if only.contains("p"):
 		S.meet(ship, "pirate")
+		for i in 60:
+			if not S.ships.is_empty():
+				break
+			await t.sec(0.5)
 		var q := S.ships[0]
 		q.v.global_position = ship.global_position + ship.global_basis.x * 42.0
 		q._gun = 6.0

@@ -91,7 +91,7 @@ func _busy(eye: Vector3) -> bool:
 		for n: Variant in list:
 			if not is_instance_valid(n):
 				continue
-			if n.global_position.distance_squared_to(eye) < 625.0 and not (n is RigidBody3D and (n as RigidBody3D).sleeping):
+			if n.global_position.distance_squared_to(eye) < 625.0 and not (n is RigidBody3D and ((n as RigidBody3D).sleeping or (n as RigidBody3D).freeze)):
 				return true
 	return false
 

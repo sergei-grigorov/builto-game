@@ -4,11 +4,11 @@ render_mode unshaded, fog_disabled, cull_back;
 #include "ground.gdshaderinc"
 
 varying vec3 place;
-varying vec3 face;
-varying vec3 dye; // оттенок породы
+varying mediump vec3 face;
+varying mediump vec3 dye; // оттенок породы
 varying vec4 shade; // xy - место на картинке теней, z - туман, w - уровень картинки
-varying vec3 glow; // свет огней
-varying vec2 kind; // x - насколько валуны видны, y - складка у стены
+varying mediump vec3 glow; // свет огней
+varying mediump vec2 kind; // x - насколько валуны видны, y - складка у стены
 
 void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -24,41 +24,50 @@ void vertex() {
 
 void fragment() {
 	vec2 uv = face.y > 0.62 ? place.xz : abs(face.x) > abs(face.z) ? vec2(place.z, -place.y) : vec2(place.x, -place.y);
-	vec3 c = textureLod(ground, vec3(uv * TILE, 4.0), max(shade.w, 5.2)).rgb * dye;
-	vec3 n = normalize(face);
-	float ao = 1.0;
+	mediump vec3 c = textureLod(ground, vec3(uv * TILE, 4.0), max(shade.w, 5.2)).rgb * dye;
+	mediump vec3 n = normalize(face);
+	mediump float ao = 1.0;
 	if (kind.x > 0.01) {
 		// Три проекции сходятся плавно, иначе на поворотах стены видны швы.
-		vec3 w = n * n;
+		mediump vec3 w = n * n;
 		w *= w * abs(n);
 		w /= w.x + w.y + w.z;
 		float l = max(shade.w - 1.2, 0.0);
-		vec3 add = vec3(0.0);
-		float open = 0.0;
+		mediump vec3 add = vec3(0.0);
+		mediump float open = 0.0;
 		if (w.y > 0.02) {
-			vec3 k = textureLod(lumps, place.xz / STONE, l).rgb;
+			mediump vec3 k = textureLod(lumps, place.xz / STONE, l).rgb;
 			add.xz += (k.xy * 2.0 - 1.0) * w.y;
 			open += k.z * w.y;
 		}
 		if (w.x > 0.02) {
-			vec3 k = textureLod(lumps, vec2(place.z, -place.y) / STONE, l).rgb;
+			mediump vec3 k = textureLod(lumps, vec2(place.z, -place.y) / STONE, l).rgb;
 			add.zy += (k.xy * 2.0 - 1.0) * vec2(w.x, -w.x);
 			open += k.z * w.x;
 		}
 		if (w.z > 0.02) {
-			vec3 k = textureLod(lumps, vec2(place.x, -place.y) / STONE + 0.37, l).rgb;
+			mediump vec3 k = textureLod(lumps, vec2(place.x, -place.y) / STONE + 0.37, l).rgb;
 			add.xy += (k.xy * 2.0 - 1.0) * vec2(w.z, -w.z);
 			open += k.z * w.z;
 		}
 		n = normalize(n * 0.75 + add * kind.x);
 		ao = mix(1.0, open, kind.x);
 	}
-	if (kind.y > 0.0) c *= mix(vec3(1.0), vec3(0.42, 0.30, 0.34), kind.y);
-	if (season_b.x > 0.01) c = mix(c, vec3(0.93, 0.96, 1.0), snow_lies(season_b.x, (textureLod(noise_map, place.xz * 0.055, 3.0).g - 0.5) * 0.7 + min(n.y * 2.0 - 1.45, 0.0) * 3.0, 0.06));
-	float sun = sun_on(shade.xy, place.y);
-	vec3 light = fill_at(n, ao) + beam_at(n) * (mix(0.4, 1.0, ao) * sun) + glow * (0.35 + 0.75 * ao);
-	float h = max(dot(n, normalize(normalize(CAMERA_POSITION_WORLD - place) + sun_dir.xyz)), 0.0);
-	h *= h * h;
-	h *= h;
-	ALBEDO = shine_wet(c, light, sun_light.rgb * KEY * (h * h * 0.21 * sun * clamp(kind.x * 1.6 - 0.3, 0.0, 1.0)), shade.z);
+	c = tucked(c, kind.y);
+	mediump float white = season_b.x;
+	if (white > 0.01) c = mix(c, vec3(0.93, 0.96, 1.0), snow_lies(white, (textureLod(noise_map, place.xz * 0.055, 3.0).g - 0.5) * 0.7 + min(n.y * 2.0 - 1.45, 0.0) * 3.0, 0.06));
+	mediump float sun = sun_on(shade.xy, place.y);
+	mediump vec3 light = fill_at(n, ao) + beam_at(n) * (mix(0.4, 1.0, ao) * sun) + glow * (0.35 + 0.75 * ao);
+	mediump float wet = 0.21 * sun * clamp(kind.x * 1.6 - 0.3, 0.0, 1.0);
+	mediump vec3 key = vec3(0.0);
+	if (wet > 0.0) {
+		mediump vec3 way = sun_dir.xyz;
+		mediump vec3 look = normalize(CAMERA_POSITION_WORLD - place);
+		mediump float h = max(dot(n, normalize(look + way)), 0.0);
+		h *= h * h;
+		h *= h;
+		key = sun_light.rgb;
+		key *= KEY * (h * h * wet);
+	}
+	ALBEDO = shine_wet(c, light, key, shade.z);
 }

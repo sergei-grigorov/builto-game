@@ -53,6 +53,13 @@ func _clean() -> void:
 	K.book.clear()
 	H.list.clear()
 	H._later.clear()
+	# У всех рейсов проверки один номер: без этого следующему достались бы люди прежнего, которых уже нет.
+	for id: Variant in G.folk.harbor._men.keys():
+		for q: Variant in G.folk.harbor._men[id]:
+			if is_instance_valid(q):
+				G.folk.people.erase(q)
+				(q as Person).queue_free()
+	G.folk.harbor._men.clear()
 	G.folk.harbor.trips.clear()
 	for s: Squad in [G.folk.squad] + G.folk.fleet.crews():
 		for m: Dictionary in s.mates.duplicate():
@@ -85,7 +92,7 @@ func _plank(v: Vehicle, deep: bool) -> Vector3:
 			continue
 		var at: Vector3 = v.global_transform * p.xf.origin
 		var d := G.water.level(at) - at.y
-		if deep and (d < 0.25 or d > 1.3) or not deep and (d > -0.45 or d < -1.6):
+		if deep and (d < 0.25 or d > 1.3) or not deep and (d > -0.95 or d < -2.1):
 			continue
 		var x := absf(p.xf.origin.z)
 		if x < bd:
@@ -119,6 +126,7 @@ func _seen(men: Array, on: bool) -> void:
 			var d := Vector3(cos(i * 0.8), 0, sin(i * 0.8)) * 1.4
 			P.global_position = q.global_position + d + Vector3(0, 0.3, 0)
 			P.reset_physics_interpolation()
+			P.camera.global_position = P.global_position + Vector3(0, 1.6, 0)  # глаза обычно догоняют тело только к следующему кадру
 			q._yaw = atan2(-d.x, -d.z)
 			if K.witness(men, Culprit.EYES * 1.6) != null:
 				return
@@ -188,6 +196,8 @@ func _n() -> void:
 	var at := _hack(v)
 	P.global_position = v.global_transform * (Mate.on_deck(v, v.global_transform.affine_inverse() * at * Vector3(0, 0, 1)) + Vector3(0, 0.4, 0))
 	var asked: bool = await T.till(func() -> bool: return K.talk.get("stage", "") == "ask" or not K.me.is_empty(), 90.0)
+	if not asked:
+		print("    дыры ", H.list.map(func(r: Dictionary) -> Array: return [r.t, r.wets if r.has("wets") else 0, r.heard, r.done, r.saw, r.open.size(), r.water]), " вода ", v.water, " дел ", K.cases, " разговор ", K.talk.get("stage", "-"))
 	T.ok(asked and K.talk.get("case", {}).get("hole", false) and K.talk.case.saw == "", "нашли по щепе и спрашивают: %s" % [K.talk.get("case", {})])
 
 
@@ -346,13 +356,17 @@ func _x() -> void:
 func _e() -> void:
 	var E := G.folk.elder
 	vil.rep = 95
+	for k: String in ["banned", "wanted", "ebb"]:
+		vil.erase(k)  # следы прежних частей
+	if not E.me.is_empty() and not E.lives(vil):
+		E.leave_quiet()
 	if not E.lives(vil):
 		E.join(vil)
 	E.me.since = G.sky.time - 9.0
 	E.me.work = 60.0
 	E.me.erase("lost")
 	E._win(vil)
-	T.ok(E.heads(vil), "игрок - староста")
+	T.ok(E.heads(vil), "игрок - староста %s" % ("" if E.lives(vil) else E.why_not_join(vil)))
 	E.me.trust = 80.0
 	var v := await _folk_ship()
 	var q := _hand(v)

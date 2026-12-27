@@ -911,7 +911,7 @@ func _raise(d: Dictionary, quiet := false) -> void:
 				var y := G.world.surface(at.x, at.z, at.y + 1.0) + (e[2] as Vector3).y * 0.5 - 0.02
 				e[1] = Transform3D((e[1] as Transform3D).basis, Vector3(at.x, y if absf(y - at.y) < 1.2 else at.y, at.z))
 			var id := G.build.add(e[0], e[1], e[2], data, true)
-			if not quiet:
+			if not quiet and G.build.parts.has(id):
 				var stuff: String = (G.build.parts[id] as Build.Piece).stuff
 				G.snd.at("place_wood" if stuff in ["wood", "thatch"] else "place_stone", at, -5.0)
 				if e[4] == "base":

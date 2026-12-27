@@ -247,7 +247,7 @@ static func theirs(p: Vector3, kind: String) -> bool:
 
 
 static func seen_by(v: Dictionary, p: Vector3) -> bool:
-	return G.folk.people.any(func(q: Person) -> bool: return is_instance_valid(q) and q.village == v and q.state != "sleep" and q.global_position.distance_to(p) < EYES)
+	return G.folk.people.any(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == v and q.state != "sleep" and q.global_position.distance_to(p) < EYES)
 
 
 ## Деревня узнала. loud - какой доли слух дошёл.
@@ -370,7 +370,7 @@ func _chatter() -> void:
 			if q == null or q.state == "sleep":
 				continue
 			var v := G.folk.at(q.global_position, 60.0)
-			if v.is_empty() or not G.folk.people.any(func(o: Person) -> bool: return is_instance_valid(o) and o.village == v and not o.guest and o.state != "sleep" and o.global_position.distance_to(q.global_position) < 16.0):
+			if v.is_empty() or not G.folk.people.any(func(o: Variant) -> bool: return is_instance_valid(o) and o.village == v and not o.guest and o.state != "sleep" and o.global_position.distance_to(q.global_position) < 16.0):
 				continue
 			for a: Dictionary in acts:
 				if not (m.saw as Dictionary).has(a.what) or G.sky.time - float(a.t) < 0.03 or (v.get("told", {}) as Dictionary).has(a.id) or G.rng.randf() > 0.3:

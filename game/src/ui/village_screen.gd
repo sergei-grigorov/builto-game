@@ -92,6 +92,8 @@ func _show(keep := false) -> void:
 	for k: String in PAGES:
 		if head or k in ["look", "stock"]:
 			_tab(PAGES[k], k == page, _open.bind(k))
+	if head:
+		_tab(Lang.t("Одежда"), false, func() -> void: G.hud.open("dress", {"v": v}))
 	_tabs.add_child(Kit.spacer())
 	_tab(Lang.t("Закрыть"), false, G.hud.close)
 	if not keep:

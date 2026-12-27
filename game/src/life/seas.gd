@@ -108,6 +108,20 @@ func toggle() -> void:
 		G.say(start())
 
 
+func _show(what: String, model: String, at: Vector3, v: Vehicle) -> void:
+	if not is_instance_valid(v) or v.lost or at.distance_to(v.global_position) < Rim.sight() * 0.9:
+		return
+	var s := Skipper.new()
+	s.kind = what
+	s.home = self
+	s.model = model
+	add_child(s)
+	s.launch(at, v)
+	ships.append(s)
+	if not G.folk.report.sail(s):
+		G.say(Lang.t("Парус на горизонте!") if what == "trader" else Lang.t("Чужой парус, чёрный флаг! Пираты"), "ok" if what == "trader" else "bad")
+
+
 func slow(why: String) -> void:
 	long = false
 	G.sky.speed = 1.0
@@ -124,14 +138,11 @@ func meet(v: Vehicle, what := "") -> void:
 			var at := _spot(v, Rim.sight() * 1.2)  # парус показывается из-за края моря
 			if at == Vector3.INF:
 				return
-			var s := Skipper.new()
-			s.kind = what
-			s.home = self
-			add_child(s)
-			s.launch(at, v)
-			ships.append(s)
-			if not G.folk.report.sail(s):
-				G.say(Lang.t("Парус на горизонте!") if what == "trader" else Lang.t("Чужой парус, чёрный флаг! Пираты"), "ok" if what == "trader" else "bad")
+			# Чертёж готовит рабочий поток, чтобы море не дёрнулось.
+			var model := Traders.stranger(what, at, v._len)
+			G.job(func() -> void:
+				Traders.parts(model)
+				_show.call_deferred(what, model, at, v))
 		"wreck":
 			var at := _spot(v, 125.0)
 			if at == Vector3.INF:
@@ -171,8 +182,8 @@ static func loot() -> Dictionary:
 ## Глубокое место впереди по курсу на таком расстоянии.
 func _spot(v: Vehicle, far: float) -> Vector3:
 	var fw := -v.global_basis.z
-	for i in 12:
-		var d := fw.rotated(Vector3.UP, G.rng.randf_range(-1.1, 1.1))
+	for i in 36:
+		var d := fw.rotated(Vector3.UP, G.rng.randf_range(-1.1, 1.1) * (1.0 if i < 12 else 2.8))  # впереди берег - придёт с другой стороны
 		var p := v.global_position + d * far * G.rng.randf_range(0.85, 1.15)
 		if G.world.height(p.x, p.z) < -5.5:
 			return Vector3(p.x, 0, p.z)

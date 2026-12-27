@@ -146,8 +146,13 @@ func run(t: Node, seed_v: int) -> void:
 	await t.sec(1.0)
 	await t.aim(y + Vector3(0, 0.5, 0))
 	await t.shot("m_slip")
+	var before: Array = G.game.vehicles.get_children()  # чужие суда тоже бывают рядом
 	Vehicle.launch(B.parts[keel])
 	await t.sec(1.0)
-	var v: Vehicle = G.game.vehicles.get_child(0)
+	var mine: Array = G.game.vehicles.get_children().filter(func(q: Vehicle) -> bool: return not q in before and G.flat(q.global_position).distance_to(G.flat(y)) < 15.0)
+	t.ok(mine.size() == 1, "корпус стал судном: %d" % mine.size())
+	if mine.is_empty():
+		return
+	var v: Vehicle = mine[0]
 	t.ok(v.parts.size() == plan.size(), "судно без стапелей: %d деталей" % v.parts.size())
 	t.ok(v._room > 0.8, "корпус цел: %.1f м3" % v._room)

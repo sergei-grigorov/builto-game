@@ -330,7 +330,7 @@ static func _crown(b: Gang.Band) -> void:
 	var from := b.squad
 	var to := G.folk.squad
 	for m: Dictionary in from.mates.duplicate():
-		if to.mates.size() >= Squad.MOST:
+		if Complement.crowded(to):
 			break
 		var q := from.person(m)
 		if q:

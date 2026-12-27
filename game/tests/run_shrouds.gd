@@ -36,13 +36,13 @@ func run(t: Node, seed_v: int) -> void:
 		v.lost = true
 		v.queue_free()
 		await t.sec(0.4)
-	for name: String in ["sloop", "longboat", "ketch"]:
+	for name: String in ["sloop", "ketch"]:  # у баркаса мачта съёмная, её держат простые тросы
 		if not only.contains(name[0]):
 			continue
 		var v := Shipwright.spawn(name, Transform3D(Basis(Vector3.UP, 0.5), s - Vector3(0, float(Shipwright.PLANS[name].k) * 0.13, 0)))
 		await load("res://tests/run_ships.gd").ready(t, v)
 		await t.sec(4.0)
-		t.ok(v.climbs.filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "net").size() == (Shipwright.PLANS[name].masts as Array).size() * 2, name + ": ванты с обоих бортов у каждой мачты")
+		t.ok(v.climbs.filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "net").size() == v.parts.filter(func(p: Build.Piece) -> bool: return p.item == "mast" and p.data.get("step", "") == "keel").reduce(func(n: int, p: Build.Piece) -> int: return n + (4 if not Spars.parts(p).is_empty() and str(p.data.get("rig", "")) in Rigging.SQUARE else 2), 0), name + ": ванты с обоих бортов у каждой мачты")
 		for q in v.rig.lines:
 			var low: Vector3 = v.rig.path(q)[0][0][0][-1]
 			if q.data.role in ["brace", "sheet"]:
@@ -91,20 +91,22 @@ func _climb(t: Node, v: Vehicle, name: String, side: float) -> void:
 	t.ok(P.climbing and top > 0.9, "%s: долез до верха, доля пути %.2f, поднялся на %.1f м" % [tag, top, best - y0])
 	# Спускаемся до реи и переходим на неё.
 	var got := false
+	# У шлюпа с косым парусом рей нет вовсе: переходить не на что, только спуститься.
+	var yards := v.rig.spars.any(func(p: Build.Piece) -> bool: return p.fix == "yard" and not p.data.get("blind", false))
 	P.stick = Vector2(0, 1)
-	for i in 60:
+	for i in 60 if yards else 0:
 		await t.sec(0.1)
 		if not Climb.yard(P.global_position + Vector3(0, 0.9, 0), Climb.STEP).is_empty():
 			P.stick = Vector2(1, 0)
 			await t.sec(0.3)
 			got = P._held.has("along")
 			break
-	t.ok(got, tag + ": перешёл с вант на рею")
+	t.ok(got or not yards, tag + (": перешёл с вант на рею" if yards else ": рей у него нет"))
 	if side > 0.0:
 		await t.shot("sr_%s_yard" % name)
 	P.stick = Vector2.ZERO
 	await t.sec(0.6)
-	t.ok(P.climbing and P._held.has("along"), tag + ": на рее держится и без движения")
+	t.ok(P.climbing and (P._held.has("along") or not yards), tag + (": на рее держится и без движения" if yards else ": на вантах держится и без движения"))
 	P.stick = Vector2(0, 1)
 	for i in 80:
 		await t.sec(0.1)

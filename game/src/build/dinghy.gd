@@ -4,6 +4,7 @@ class_name Dinghy
 ## Деталь здесь - [вещь, место в осях киля, размер, данные, шаг постройки] и, если помята, прочность. x киля смотрит к носу.
 
 const KINDS: Array[String] = ["boat", "sailboat"]
+const SHIPS: Array[String] = ["dinghy", "longboat"]  # шлюпки больших судов: тоже по образцу и с общей сеткой
 const SHORT := 9.6  # длиннее - уже не лодка
 const TURN := Transform3D(Basis(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0)), Vector3.ZERO)  # из осей киля в оси судна: нос - к -z
 
@@ -26,7 +27,7 @@ static var _busy := false
 ## Готовы ли чертёж и сетка. Нет - их лепит рабочий поток, спроси попозже.
 static func ready() -> bool:
 	_lock.lock()
-	var ok := _flat != null and _coat.size() == KINDS.size()
+	var ok := _flat != null and KINDS.all(func(k: String) -> bool: return _coat.has(k))
 	_lock.unlock()
 	if not ok and not _busy:
 		_busy = true
@@ -84,6 +85,8 @@ static func _rank(p: Build.Piece) -> int:
 			return 91
 		"oars":
 			return 99
+		"kit":
+			return 100
 	return 95 if p.item == "mast" else 96
 
 
@@ -202,10 +205,10 @@ static func keel_of(v: Vehicle) -> Build.Piece:
 
 ## Точно ли это лодка по чертежу, без единой переделки: "boat", "sailboat" или пусто.
 static func stock(v: Vehicle) -> String:
-	if v._len > SHORT or not v._keeled:
+	if v._len > 10.6 or not v._keeled:
 		return ""
 	var inv := keel_of(v).xf.affine_inverse()
-	for kind in KINDS:
+	for kind in KINDS + SHIPS:
 		if sample(kind).size() != v.parts.size():
 			continue
 		if not _tally.has(kind):
@@ -309,7 +312,7 @@ static func flipped(list := []) -> ArrayMesh:
 	var low := INF
 	var turn := Transform3D(Basis(Vector3.BACK, PI) * TURN.basis, Vector3.ZERO)
 	for q: Array in list if not list.is_empty() else sample("boat"):
-		if not Shaped.of(q[3]) or q[3].form == "oars":
+		if not Shaped.of(q[3]) or q[3].form in ["oars", "kit"]:
 			continue
 		var s := Shaped.soup(q[0], q[2], q[3], true)
 		var t := turn * (q[1] as Transform3D)

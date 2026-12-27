@@ -10,6 +10,8 @@ var hot := 0.0  # жар топлива, если уголь
 var temp := 20.0
 var closed := 0.0  # насколько обложен 0..1
 var coals := 0.0  # секунды, сколько ещё тлеют угли
+var flue := 0.0  # очаг под кожухом: дым выходит над крышей на этой высоте
+var lot := false  # очаг городского дома: пока рядом никого, его нет, и в запись он не идёт
 var folk := false  # деревенская печь: топят сами
 var camp := false  # развёл повар отряда: уйдёт вместе с лагерем
 var heat := 0.0  # разгорание от трения
@@ -34,6 +36,7 @@ var _pipe: MeshInstance3D
 var _pipe_h := 0.0
 var _pipe_to := 0.0
 var _collar := 0.0
+var _healed := false
 var _tick := 0.0
 var _slow := 0.0
 const SOAK := 75.0  # столько открытый огонь держится под грозой
@@ -235,6 +238,7 @@ func _draw_slots() -> void:
 		_look.append(m)
 
 
+const BAR := 1.15  # высота перекладины вертела, см. tools/art/items.py
 var _beast: Node3D
 
 
@@ -246,9 +250,9 @@ func _draw_beast(st: Dictionary) -> void:
 	var m: Dictionary = G.meta.animals[st.kind]
 	var k := minf(1.0, 0.98 / float(m.len)) * float(st.get("grown", 1.0))
 	_beast.scale = Vector3.ONE * k
-	_beast.position = Vector3(0, 1.0, 0)
+	_beast.position = Vector3(0, BAR, 0)
 	var sk := _beast.get_child(0) as Node3D
-	sk.position = Vector3(0, -float(m.h) * 0.78, 0)
+	sk.position = -Creature.trunk(st.kind)  # палка проходит сквозь середину туловища
 	_beast.rotation = Vector3(0, PI * 0.5, 0)
 	if st.id == "roast":
 		(sk as Limbs).mi.set_instance_shader_parameter("tint", Color(0.62, 0.36, 0.20))
@@ -378,12 +382,23 @@ func _process(dt: float) -> void:
 		G.player.hurt(5.0 * step, Lang.t("обожгло огнём"))
 
 
+## Прежние записи: дерево у камина успело обуглиться, хотя огонь стоит в кладке.
+func _heal() -> void:
+	for id in G.build.structure.near(global_position + Vector3(0, 0.4, 0), 0.6):
+		var p: Build.Piece = G.build.parts.get(id)
+		if p and p.data.has("char"):
+			p.data.erase("char")
+
+
 ## Сколько на огонь льёт: 0 - сухо или под крышей, 0,6 - дождь, 1 - гроза.
 func _wet() -> float:
 	return G.sky.rain if G.sky.rain > 0.3 and not boxed() and G.fires._open_sky(global_position) else 0.0
 
 
 func _survey() -> void:
+	if flue > 0.0 and not _healed:
+		_healed = true
+		_heal()
 	if Oven.built(kind):
 		var up := Oven.reach_up(global_transform * _flue(), [get_rid()])
 		_pipe_to = up[0]
@@ -423,7 +438,7 @@ func _survey() -> void:
 	if lit and _soak > SOAK:
 		_soak = 0.0
 		put_out()
-	if lit and temp > 450.0:
+	if lit and temp > 450.0 and flue <= 0.0:  # у камина кладка и дымоход: дом от него не занимается
 		for id in G.build.structure.near(global_position + Vector3(0, 0.4, 0), 0.95 if kind == "pile" else 0.35):
 			var p: Build.Piece = G.build.parts.get(id)
 			if p and Items.STUFF[p.stuff].burn:
@@ -519,7 +534,7 @@ func _show(near: bool) -> void:
 			_flame.scale = Vector3(k * 1.25, minf(k * 1.25, 1.18 if on == "spit" else 0.95 if on == "tripod" else 9.0), k * 1.25)
 		if _light == null:
 			_light = Glow.make(self, Color(1.0, 0.68, 0.40), 8.0, 1.0, Vector3(0, 0.75, 0) if not boxed() else Vector3(0, 0.55, -0.95 if kind == "stove" else -(Oven.of(kind).body as Vector3).z * 0.5 - 0.5))
-			_smoke = Fx.smoke(self, Vector3(0, 0.75, 0) if not boxed() else Vector3(0.18, 3.8, 0.20) if kind == "stove" else _flue() + Vector3(0, _pipe_h + 0.1, 0))
+			_smoke = Fx.smoke(self, Vector3(0, flue if flue > 0.0 else 0.75, 0) if not boxed() else Vector3(0.18, 3.8, 0.20) if kind == "stove" else _flue() + Vector3(0, _pipe_h + 0.1, 0))
 			_hum = AudioStreamPlayer3D.new()
 			_hum.stream = G.snd.stream("loop_fire")
 			(_hum.stream as AudioStreamOggVorbis).loop = true
@@ -539,7 +554,7 @@ func _show(near: bool) -> void:
 
 
 func save() -> Dictionary:
-	return {"p": G.arr(global_position), "yaw": rotation.y, "kind": kind, "on": on, "lit": lit, "fuel": fuel, "hot": hot, "temp": temp, "slots": slots, "pot": pot, "coals": coals, "ash": ash, "folk": folk, "camp": camp, "hole": _pack(), "pipe": _pipe_h, "made": made, "on_v": G.arr_seat(host, _seat)}
+	return {"p": G.arr(global_position), "yaw": rotation.y, "kind": kind, "on": on, "lit": lit, "fuel": fuel, "hot": hot, "temp": temp, "slots": slots, "pot": pot, "coals": coals, "ash": ash, "folk": folk, "flue": flue, "camp": camp, "hole": _pack(), "pipe": _pipe_h, "made": made, "on_v": G.arr_seat(host if is_instance_valid(host) else null, _seat)}
 
 
 func _pack() -> Dictionary:
@@ -558,6 +573,7 @@ func restore(q: Dictionary) -> void:
 	coals = q.get("coals", 0.0)
 	ash = int(q.get("ash", 0))
 	folk = q.get("folk", false)
+	flue = q.get("flue", 0.0)
 	camp = q.get("camp", false)
 	made = q.get("made", "")
 	slots.assign(q.slots)

@@ -51,7 +51,7 @@ static func world(v: Vehicle, at: Dictionary) -> Vector3:
 ## десятку досок, а не по всей палубе.
 static func boards(v: Vehicle) -> Array:
 	var was: Array = _boards.get(v.get_instance_id(), [])
-	if not was.is_empty() and int(was[0]) == v.rev:
+	if not was.is_empty() and int(was[0]) == v.deck_rev:
 		return was[1]
 	var lv := Berth.levels(v)
 	var out := []
@@ -77,7 +77,7 @@ static func boards(v: Vehicle) -> Array:
 			((out[i] as Dictionary).get_or_add(c, []) as Array).append(r)
 	if _boards.size() > 12:
 		_boards.clear()
-	_boards[v.get_instance_id()] = [v.rev, out]
+	_boards[v.get_instance_id()] = [v.deck_rev, out]
 	return out
 
 

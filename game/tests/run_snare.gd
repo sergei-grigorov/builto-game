@@ -365,7 +365,8 @@ func _village(_seed: int) -> void:
 	man.role = "hunter"
 	Engine.time_scale = 3.0
 	for i in 40:
-		if man._steps.is_empty():
+		if not crew._taken.has("snare"):
+			man._drop_steps()  # охоту и прочее бросает: ждём именно силок
 			var st := Trapper.village(crew, man)
 			if not st.is_empty():
 				man.assign(st)
@@ -385,7 +386,7 @@ func _village(_seed: int) -> void:
 	mine[0].r.seen = G.sky.time - 0.9
 	man.assign(Trapper.village(crew, man))
 	Engine.time_scale = 3.0
-	await T.till(func() -> bool: return Larder.food(v) > food + 0.3 or man._steps.is_empty(), 60.0)
+	await T.till(func() -> bool: return mine[0].r.s != "held" and man._steps.is_empty(), 60.0)  # большая деревня и сама прибавляет: ждём именно его ношу
 	Engine.time_scale = 1.0
 	T.ok(mine[0].r.s == "set" and Larder.food(v) > food, "добычу снял и отнёс в припас: %.1f -> %.1f" % [food, Larder.food(v)])
 	# Обчистить чужой - кража, если видели.

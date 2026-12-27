@@ -88,7 +88,7 @@ static func _stall(kind: String) -> Array:
 		out.append(_p("plank", Vector3(x, 0.36, -0.42), Vector3(0.6, 0.88, 0.08), PI * 0.5))
 	out.append(["plank", Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0.46, -0.76)), Vector3(2.0, 0.05, 0.66), {"nail": true}])
 	if kind == "craft":
-		out.append(_p("anvil", Vector3(1.85, 0.38, 0.55), Vector3(0.6, 0.76, 0.42)))
+		out.append(_p("anvil", Vector3(1.85, 0.32, 0.55), Vector3(0.6, 0.76, 0.42)))
 	else:
 		out.append(_p("barrel", Vector3(-0.75, 0.45, 1.2), Vector3(0.66, 0.9, 0.66)))
 	out.append(["plank", Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(1.15, 1.86, -1.42)), Vector3(1.1, 0.5, 0.08), {"shop": kind, "nail": true}])

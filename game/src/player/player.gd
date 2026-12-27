@@ -447,6 +447,8 @@ func _move(dt: float) -> void:
 		# Плывя мимо, за ванты не цепляются: тоже только если плыть прямо на них.
 		if in_water and _held.is_empty() and grip.get("net", false) and dir.dot(-(grip.n as Vector3)) < 0.3:
 			grip = {}
+	if grip.is_empty() and not _held.is_empty() and not _held.get("net", false) and not _held.has("along") and stick.y < -0.2:
+		_let_go = maxf(_let_go, 0.35)  # сошёл с лестницы: за снасти рядом сразу не хватается
 	_held = grip
 	if not grip.is_empty():
 		climbing = true
@@ -473,6 +475,13 @@ func _move(dt: float) -> void:
 	_vy_was = velocity.y
 	var fly := not is_on_floor()
 	_stair(dt)
+	# На плаву судно для пловца - не стена, и он для судна не камень: корпус отодвигает его, а сам идёт дальше.
+	var afloat := in_water and not climbing and deck == null
+	if afloat != _free_swim:
+		_free_swim = afloat
+		collision_mask = (collision_mask & ~G.LAYER_VEHICLE) if afloat else (collision_mask | G.LAYER_VEHICLE)
+	if afloat:
+		_shove()
 	move_and_slide()
 	_find_deck()
 	if is_on_floor() and fly and not in_water:
@@ -604,6 +613,36 @@ func _swim(dir: Vector3, dt: float, over: float) -> void:
 	if _step > 1.1:
 		_step = 0.0
 		G.snd.at("swim", global_position, -8.0)
+
+
+var _free_swim := false
+
+
+## Корпус рядом выталкивает пловца наружу и ведёт перед собой.
+func _shove() -> void:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _cap
+	q.transform = _shape.global_transform
+	q.collision_mask = G.LAYER_VEHICLE
+	q.margin = 0.02
+	var push := Vector3.ZERO
+	for i in 3:
+		var pts := get_world_3d().direct_space_state.collide_shape(q, 8)
+		if pts.is_empty():
+			break
+		var best := Vector3.ZERO
+		for k in range(0, pts.size(), 2):
+			var d := pts[k + 1] - pts[k]
+			if d.length() > best.length():
+				best = d
+		if best.length() < 0.001:
+			break
+		push += best
+		q.transform.origin += best
+	if push != Vector3.ZERO:
+		global_position += push.limit_length(0.6)
+		var n := push.normalized()
+		velocity -= n * minf(0.0, velocity.dot(n))
 
 
 func _wall_ahead() -> bool:

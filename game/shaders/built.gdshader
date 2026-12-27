@@ -11,10 +11,11 @@ global uniform vec4 shade_y;
 
 varying flat float kind;
 varying vec3 spot; // место на детали в метрах
-varying vec3 face;
-varying vec4 dim; // свет неба, земли и огней вместе с запечёнными углами, w - туман
-varying vec4 beam; // солнце вместе с падающей тенью, w - уровень рисунка
-varying vec4 gleam; // блик, w - к небу: где лежит снег
+varying mediump vec3 face;
+varying mediump vec4 ready; // готовый цвет вместе с туманом: хватает всему, на чём нет рисунка и снега; w - хватит ли его
+varying mediump vec4 dim; // свет неба, земли и огней вместе с запечёнными углами, w - туман
+varying mediump vec4 beam; // солнце вместе с падающей тенью, w - уровень рисунка
+varying mediump vec4 gleam; // блик, w - к небу: где лежит снег
 
 void vertex() {
 	kind = floor(UV.x + 0.5);
@@ -34,11 +35,13 @@ void vertex() {
 	// Плоские дальние стены и кровли (дробь у вида) не белеют всей плоскостью: у пухлых блестит только край.
 	gleam = vec4(gleam_at(n, look / away, COLOR.a, kind == 16.0 ? 4.0 : 1.0) * (sun * (fract(UV.x + 0.5) > 0.65 ? 0.22 : 1.0)), n.y);
 	if (amb_light.w > 0.5) dim.rgb += fires_on(world.xyz, n, COLOR.a);
+	bool plain = !(kind >= 12.0 && kind != 13.0 && kind != 16.0 && kind < 21.0 || kind == 25.0) || (kind == 17.0 || kind == 20.0) && abs(NORMAL.x) < 0.5;
+	ready = vec4(shine_wet(COLOR.rgb, dim.rgb + beam.rgb, gleam.rgb, dim.w), plain && season_b.x < 0.01 ? 1.0 : 0.0);
 }
 
 /// Едва заметные волокна на досках и кольца на спилах. Лежачее бревно, камень и кирпич - чистая краска: объём даёт сама форма.
-vec3 grain(vec3 c, float lod) {
-	vec3 n = abs(face);
+mediump vec3 grain(mediump vec3 c, float lod) {
+	mediump vec3 n = abs(face);
 	vec3 at;
 	if (kind == 17.0 || kind == 20.0) {
 		if (n.x < 0.8) return c;
@@ -55,13 +58,19 @@ vec3 grain(vec3 c, float lod) {
 }
 
 void fragment() {
-	vec3 c = COLOR.rgb;
 	// Мелкий рисунок вдали не виден, и считать его незачем.
-	if (kind >= 12.0 && kind != 13.0 && kind != 16.0 && kind < 21.0 && beam.w < 5.67 || kind == 25.0 && beam.w < 5.67) c = grain(c, beam.w);
-	if (season_b.x > 0.01) {
-		// Снежная шапка не бледнеет, а съёживается к макушке; по нижнему краю - голубая тень.
-		float up = gleam.w - 0.30 - (1.0 - season_b.x) * 0.62;
-		c = mix(c, mix(vec3(0.79, 0.86, 1.0), vec3(0.96, 0.98, 1.0), clamp((up - 0.13) * 14.0, 0.0, 1.0)), clamp(up * 14.0, 0.0, 1.0));
+	bool near = beam.w < 5.67;
+	mediump float white = season_b.x;
+	if (ready.w > 0.99 || !near && white < 0.01) {
+		ALBEDO = ready.rgb;
+	} else {
+		mediump vec3 c = COLOR.rgb;
+		if (near && (kind >= 12.0 && kind != 13.0 && kind != 16.0 && kind < 21.0 || kind == 25.0)) c = grain(c, beam.w);
+		if (white > 0.01) {
+			// Снежная шапка не бледнеет, а съёживается к макушке; по нижнему краю - голубая тень.
+			mediump float up = gleam.w - 0.30 - (1.0 - white) * 0.62;
+			c = mix(c, mix(vec3(0.79, 0.86, 1.0), vec3(0.96, 0.98, 1.0), clamp((up - 0.13) * 14.0, 0.0, 1.0)), clamp(up * 14.0, 0.0, 1.0));
+		}
+		ALBEDO = shine_wet(c, dim.rgb + beam.rgb, gleam.rgb, dim.w);
 	}
-	ALBEDO = shine_wet(c, dim.rgb + beam.rgb, gleam.rgb, dim.w);
 }

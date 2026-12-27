@@ -128,6 +128,9 @@ func _nice_yaw(p: Vector3) -> float:
 	return best
 
 
+var _warm: Warm = null
+
+
 func _loading() -> void:
 	_load = Kit.loading(G.world_name)
 	_bar = _load.get_meta("bar")
@@ -153,7 +156,11 @@ func _process(dt: float) -> void:
 	if _load:
 		var k := G.terrain.progress()
 		_bar.value = k
-		if Quarter.warm(6000) and k >= 1.0 and G.flora._queue.is_empty():
+		if _warm == null:
+			_warm = Warm.new()
+			G.player.camera.add_child(_warm)
+		var ready_ := _warm.step(4000)
+		if Quarter.warm(6000) and ready_ and k >= 1.0 and G.flora._queue.is_empty():
 			# Несколько кадров мир рисуется ещё под дощечкой: телефон готовит краски, и первый шаг выйдет без запинки.
 			G.player.camera.cull_mask = _mask
 			_shown += 1
@@ -198,6 +205,9 @@ func _begin() -> void:
 	if _data.is_empty() or p.vehicle == null and not _data.is_empty() and p.global_position.y < G.world.surface(p.global_position.x, p.global_position.z, p.global_position.y + 2.0):
 		p.global_position.y = G.world.surface(p.global_position.x, p.global_position.z, p.global_position.y + 2.5) + 0.3
 		p.reset_physics_interpolation()
+	if _warm:
+		_warm.queue_free()
+		_warm = null
 	p.active = true
 	p.hands.refresh()
 	var l := _load.get_parent()

@@ -107,6 +107,7 @@ func _fill(t: Node) -> void:
 
 func _home(t: Node) -> void:
 	await t.stand(v.fire + Vector3(7, 0.6, 7))
+	await t.stand(t.open(v.fire + Vector3(7, 0.6, 7)))
 
 
 func _begin(t: Node, lvl: int) -> Grudge.Row:
@@ -117,7 +118,7 @@ func _begin(t: Node, lvl: int) -> Grudge.Row:
 	var busy := g.row != null
 	var men := Grudge.hands(v).size()
 	if not g.start(v, lvl):
-		t.ok(false, "вышли к игроку: обида %d, идёт другая %s, людей %d из %d, враг «%s», память %s, до деревни %.0f м" % [lvl, busy, men, G.folk.people.size(), g._mood(v).foe, G.folk.gossip.good, G.flat(v.p).distance_to(G.flat(G.player.global_position))])
+		t.ok(false, "вышли к игроку: обида %d, идёт другая %s, людей %d из %d, враг «%s», память %s, до деревни %.0f м, войны %s, рассказано %s" % [lvl, busy, men, G.folk.people.size(), g._mood(v).foe, G.folk.gossip.good, G.flat(v.p).distance_to(G.flat(G.player.global_position)), G.folk.war.wars, v.get("told")])
 		print("    люди: ", G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == v).map(func(q: Person) -> Array: return [q.state, q.brain, q.hp, q.kid, q.guest, q._steps.size()]))
 	else:
 		t.ok(true, "вышли к игроку")

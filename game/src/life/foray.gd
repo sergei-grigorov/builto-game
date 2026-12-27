@@ -313,7 +313,7 @@ func _show(list: Array) -> void:
 	now.shy = 0
 	for i in list.size():
 		var m: Dictionary = list[i]
-		if not G.folk.villages.has(m.village):
+		if not G.folk.knows(m.village):
 			continue
 		var b := Mate.new()
 		b.m = m
@@ -776,7 +776,7 @@ func _meet(c: Dictionary) -> void:
 	m.at = G.arr(p if p != Vector3.INF else to)
 	m.near = G.sky.time
 	s.mates.append(m)
-	if p == Vector3.INF or G.flat(p - G.player.global_position).length() > 110.0 or not G.folk.villages.has(m.village):
+	if p == Vector3.INF or G.flat(p - G.player.global_position).length() > 110.0 or not G.folk.knows(m.village):
 		return
 	var b := Mate.new()
 	b.m = m
@@ -850,7 +850,7 @@ class Toiler extends Brain:
 func ask(q: Person, v: Dictionary) -> Array:
 	var s: Squad = _s.get_ref()
 	var home := q.village
-	if s.mates.size() >= Squad.MOST:
+	if Complement.crowded(s):
 		return [false, Lang.t("Вас и так много")]
 	if q.kid or q.woman or Kin.is_old(home, q.index) or G.folk.elder.is_chief(q) or int(home.pop) < 4:
 		return [false, Lang.t("Не по мне такое")]

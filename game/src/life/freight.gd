@@ -76,6 +76,8 @@ class Order extends RefCounted:
 	var last := 0.0
 	var toil := 0.0
 	var land_toil := 0.0
+	var mark := 0  # где что лежало и сколько с это длится без перемен
+	var stall := 0.0
 	var still := 0.0
 	var short := false  # лодка есть, а грести некому: новых дел на берегу пока не раздают
 	var idle := 0  # сколько раз подряд не нашлось свободных рук
@@ -280,7 +282,7 @@ static func berth(v: Dictionary, s: Vehicle) -> Dictionary:
 		var z := clampf(q.z, -s._len * 0.30, s._len * 0.30)
 		var gap := Vector2(maxf(0.0, absf(q.x) - hw), q.z - z).length()
 		var cost := gap + absf(z) * 0.08 + (0.0 if (c[1] as Array).is_empty() else 0.05)
-		if gap < GANG and cost < bs:
+		if gap < GANG and cost < bs and (c.size() < 3 or _our_bank(v, p)):
 			bs = cost
 			best = {"foot": p, "root": c[1], "side": side, "z": z, "gap": gap}
 	if best.is_empty():
@@ -324,6 +326,10 @@ static func _stands(v: Dictionary, s: Vehicle, level: float) -> Array:
 			side *= 1.0 if side.dot(c - a) >= 0.0 else -1.0
 			for i in ceili(a.distance_to(b)):
 				out.append([a + d * i + side * (float(q.wide) * 0.5 - 0.5), [a - d * 1.0, a + d * i]])
+			var half := Dockside._head(p, Dockside._piers(p).find(q))
+			if half > 0.0:
+				for k: float in [-1.0, 0.5, 2.0]:  # площадка на конце пирса
+					out.append([b + d * k + side * (half - 0.6), [a - d * 1.0, b + d * k]])
 		for q: Array in Dockside._quays(p):
 			var f: Transform3D = q[0]
 			for i in ceili(float(q[1]) / 1.5):
@@ -344,9 +350,23 @@ static func _stands(v: Dictionary, s: Vehicle, level: float) -> Array:
 				var h := G.ray(Vector3(o.x, level + 3.4, o.z), Vector3(o.x, level + 0.12, o.z), G.LAYER_BUILD | G.LAYER_TERRAIN)
 				if h.is_empty() or (h.normal as Vector3).y < 0.75:
 					continue
-				out.append([h.position, []])
+				out.append([h.position, [], true])  # голый берег: ещё вопрос, чей он
 				break
 	return out
+
+
+## Дойдут ли сюда из деревни посуху или вброд. На реке судно стоит и у чужого берега: сходни туда не кладут, груз повезли бы вплавь.
+static func _our_bank(v: Dictionary, p: Vector3) -> bool:
+	var a := bank_near(v, p)
+	var n := ceili(G.flat(a).distance_to(G.flat(p)) / 1.5)
+	var deep := 0
+	for i in range(1, n):
+		var o := a.lerp(p, float(i) / n)
+		var l := G.world.water_level(o.x, o.z)
+		deep = deep + 1 if l > -900.0 and l - G.world.height(o.x, o.z) > 1.3 else 0
+		if deep > 1:
+			return false
+	return true
 
 
 ## Где на палубе складывают груз у люка и куда его опускают. flat - трюма нет, всё лежит прямо в лодке.
@@ -1141,6 +1161,16 @@ func _turn(o: Order) -> void:
 			_clock(o, work)
 		elif not o.land or o.still > 25.0:
 			_ashore(o, work)
+		# Кто-то держит ношу, а дело стоит: матрос ушёл в другое дело, лодка ждёт палубу, палуба лодку. Все бросают и берутся заново,
+		# а одна ноша проходит по часам, чтобы не встать на том же месте.
+		var mark := hash(o.lots.map(func(l: Dictionary) -> String: return str(l.at)))
+		o.stall = o.stall + 0.5 if mark == o.mark and work > 0.0 and not o.left().is_empty() else 0.0
+		o.mark = mark
+		if o.stall > 180.0:
+			o.stall = 0.0
+			_rest(o)
+			o.toil = 0.0
+			_clock(o, LOT * 1.01)
 		o.fit -= gone * Sky3D.DAY
 		if o.fit <= 0.0:
 			o.fit = 3.0

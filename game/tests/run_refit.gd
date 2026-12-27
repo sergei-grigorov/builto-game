@@ -306,6 +306,8 @@ func _b(t: Node) -> void:
 	if not await _go(t, false):
 		return
 	await wait(t, done, 700.0, 5.0)
+	# Груз уже на борту, а шлюпку ещё поднимают талями: и она вернётся на своё место.
+	await wait(t, func() -> bool: return off(was, sign_of()).is_empty(), 90.0)
 	_note("снарядили")
 	var now := sign_of()
 	t.ok(off(was, now).is_empty(), "всё на прежних местах, нет: %s" % [off(was, now).slice(0, 8)])

@@ -45,7 +45,8 @@ func run(t: Node, seed_v: int) -> void:
 	Yard.mode["beam"] = 2
 	for x: float in [xs[0], xs[2]]:
 		for z: float in [-1.0, 1.0]:
-			P.global_position = kx.call(Vector3(x - 1.6, top + 0.3, 0.0))
+			# У первого шпангоута сзади дверь каюты: становимся с другой стороны.
+			P.global_position = kx.call(Vector3(x + (1.6 if x == xs[0] else -1.6), top + 0.3, 0.0))
 			await t.sec(0.5)
 			await t.aim(kx.call(Vector3(x + 0.05, top + 0.12, z)))
 			if z < 0:

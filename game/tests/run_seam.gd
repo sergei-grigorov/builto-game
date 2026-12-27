@@ -96,10 +96,9 @@ func _whole() -> void:
 	# Срубили - картинки вдали тоже нет.
 	var seen := func(p: Vector3) -> bool:
 		var k := Vector2i(floori(p.x / Flora.FAR), floori(p.z / Flora.FAR))
-		var mm: MultiMesh = G.flora._far[k].multimesh
-		if mm == null:
+		if not G.flora._far.has(k) or G.flora.field._late:
 			return false
-		var b: PackedFloat32Array = mm.buffer  # get_instance_transform без картинки всегда отвечает нулём
+		var b: PackedFloat32Array = G.flora.field.node.multimesh.buffer  # get_instance_transform без картинки всегда отвечает нулём
 		for q in range(0, b.size(), 16):
 			if Vector2(b[q + 3] - p.x, b[q + 11] - p.z).length() < 0.1:
 				return true

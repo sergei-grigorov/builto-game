@@ -31,7 +31,7 @@ func run(t: Node, seed_v: int) -> void:
 	var have := {}
 	for id in G.build.structure.near(at + Vector3(0, 1, 0), 3.6):
 		have[(G.build.parts[id] as Build.Piece).item] = true
-	t.ok(have.has("shelf") and have.has("bed") and have.has("candle") and have.has("barrel") and have.has("window"), "в доме: %s" % [have.keys()])
+	t.ok(have.has("shelf") and have.has("bed") and (have.has("candle") or have.has("candlestick") or have.has("lamp_dish")) and have.has("barrel") and have.has("window"), "в доме: %s" % [have.keys()])
 	var yaw := atan2(at.x - c.x, at.z - c.z)
 	var b := Transform3D(Basis(Vector3.UP, yaw), at)
 	for q in F.people:

@@ -166,7 +166,7 @@ func _s(t: Node) -> void:
 	var climb := 0
 	var shot := false
 	Engine.time_scale = 4.0
-	for i in 2800:  # трюм глубже прежнего: воды в нём больше
+	for i in 6000:  # трюм глубже прежнего: воды в нём больше
 		await t.sec(0.2)
 		var up := 0
 		var down := 0

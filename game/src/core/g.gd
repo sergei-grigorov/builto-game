@@ -51,6 +51,9 @@ static func load_art() -> void:
 	var lib: MeshLibrary = load("res://assets/models/models.res")
 	for i in lib.get_item_list():
 		_models[lib.get_item_name(i)] = lib.get_item_mesh(i)
+	var helm: Mesh = _models.get("f_helm")
+	if helm and _rim(helm) < 0.0:
+		_models["f_helm"] = _about(helm)  # слеплен колесом к носу: рулевой видел бы перед собой стойку
 	for n: String in ["p_brick", "p_brick2", "p_plank", "p_plank_dark", "p_block", "p_ashlar", "p_plaster", "p_beam", "p_adobe", "p_tiles", "p_thatch", "p_shingle", "p_cloth", "p_ice", "p_metal"]:
 		if _models.has(n):
 			_models[n + "_far"] = _slab(_models[n], false, (PILLOW.get(n, [Vector3.ZERO]) as Array)[0])
@@ -66,12 +69,50 @@ static func load_art() -> void:
 	_models["p_mast"] = Rig._mesh_of("mast")
 	Snares.keep()
 	Stock.keep()
-	for k: String in ["spar", "tube", "square", "gaff", "slant"]:
+	for k: String in ["spar", "tube", "furl", "square", "course", "topsail", "gaff", "slant", "lateen", "lug"]:
 		Rig._mesh_of(k)  # заранее: иначе парус лепился бы в тот миг, когда к берегу подходит первое судно
 	var pl: MeshLibrary = load("res://assets/models/people.res")
 	for i in pl.get_item_list():
 		_people[pl.get_item_name(i)] = pl.get_item_mesh(i)
 	meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/meta.json"))
+
+
+## Где вдоль судна обод штурвала: выше стойки только он. Больше нуля - со стороны рулевого.
+static func _rim(m: Mesh) -> float:
+	var z := 0.0
+	var n := 0
+	for q: Vector3 in m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		if q.y > 1.2:
+			z += q.z
+			n += 1
+	return z / maxi(n, 1)
+
+
+## Та же модель, повёрнутая кругом: точки на своих номерах, поэтому и упрощённые виды годятся прежние.
+static func _about(m: Mesh) -> ArrayMesh:
+	var a := m.surface_get_arrays(0)
+	for k: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL]:
+		var l: PackedVector3Array = a[k]
+		for i in l.size():
+			l[i] = Vector3(-l[i].x, l[i].y, -l[i].z)
+		a[k] = l
+	if a[Mesh.ARRAY_TANGENT] != null:
+		var l: PackedFloat32Array = a[Mesh.ARRAY_TANGENT]
+		for i in l.size() / 4:
+			l[i * 4] = -l[i * 4]
+			l[i * 4 + 2] = -l[i * 4 + 2]
+		a[Mesh.ARRAY_TANGENT] = l
+	var lods := {}
+	for q: Dictionary in RenderingServer.mesh_get_surface(m.get_rid(), 0).get("lods", []):
+		var raw: PackedByteArray = q.index_data
+		var ids := PackedInt32Array()
+		var wide := (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() > 65535
+		for i in raw.size() / (4 if wide else 2):
+			ids.append(raw.decode_u32(i * 4) if wide else raw.decode_u16(i * 2))
+		lods[float(q.edge_length)] = ids
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], lods, (m as ArrayMesh).surface_get_format(0) & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
+	return out
 
 
 ## Кладка с десятка метров: размер обычного камня и скругление, метры.
@@ -349,6 +390,7 @@ static func bye() -> void:
 		_mold_id = RID()
 	_models.clear()
 	_people.clear()
+	Dress.bye()
 	_mats.clear()
 	_icons.clear()
 	Kit._font = null
@@ -360,13 +402,14 @@ static func bye() -> void:
 	Fx._puffs.clear()
 	Fx._cloud = null
 	Quarter._mesh.clear()
+	Vanes._mesh.clear()
 	Fitted._made.clear()
 	Fitted._wait.clear()
 	LooseItem._flat = null
 	Sight._tri.clear()
 	Shaped._moulds.clear()
 	Shaped._baked.clear()
-	Throng._figure.clear()
+	Figures.clear()
 	Quarter._arrays.clear()
 	Ruins._kept.clear()
 	Ores._lumps.clear()
@@ -416,7 +459,7 @@ static func has_mesh(name: String) -> bool:
 
 
 static func people(name: String) -> Mesh:
-	return _people[name]
+	return Dress.mesh(name) if name.begins_with("w:") else _people[name]
 
 
 const PAINTS: Dictionary = {
@@ -464,6 +507,8 @@ static func mat(name: String) -> ShaderMaterial:
 				m.set_shader_parameter("reach", 34.0)
 			"ink:hand":
 				m.set_shader_parameter("width", 1.15)
+		# Плотное рисуем спереди назад, насколько это известно заранее: руки, вещи, земля под ними, даль. Закрытую точку видеочип не считает.
+		m.render_priority = 10 if name.ends_with(":hand") else -20 if base in ["turf", "bare", "edge", "rock", "terrain"] else -30 if base == "terrain_far" else 0
 		_mats[name] = m
 		if INK.has(name) and opt.get("ink", false):
 			m.next_pass = mat(INK[name])
@@ -481,6 +526,9 @@ static func _only(model: String, kinds: Array[int]) -> bool:
 	if not _simple.has(key):
 		var ok := true
 		var m := mesh(model)
+		if m == null:
+			push_warning("нет сетки " + model)
+			return true
 		for s in m.get_surface_count():
 			for q: Vector2 in m.surface_get_arrays(s)[Mesh.ARRAY_TEX_UV]:
 				if int(floor(q.x + 0.5)) not in kinds:

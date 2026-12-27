@@ -235,7 +235,7 @@ func _e(t: Node, v: Dictionary) -> void:
 	t.ok(q != null and q.brain is Envoy, "гонец вышел")
 	v.quest = {"id": "bread", "n": 4, "pay": 30}
 	var p := _spot(t, v, 3.0, 8.0)
-	_drop("bread", 12, p)
+	_drop("bread", ceili(10.0 + 1.0 * int(v.pop)), p)  # просят по числу ртов
 	var b := q.brain as Envoy
 	var r := int(v.rep)
 	t.ok(await t.till(func() -> bool: return b.gone, 40.0), "просьба о еде закрыта: осталось %.1f" % b.need)

@@ -57,6 +57,7 @@ static func launch(F: Freight, of: Freight.Order, c: Dictionary) -> Ferry:
 		(c.c as Dockside.Craft)._show(c.i, false)
 	elif c.get("ship") != null:
 		(c.ship as Vehicle).visible = false
+		(c.ship as Vehicle).remove_meta("raw")  # спрятано нарочно: само не откроется
 		(c.ship as Vehicle).set_meta("lent", true)
 	if c.kind == "ship":
 		f._step = "lower"

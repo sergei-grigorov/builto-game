@@ -7,7 +7,7 @@ func run(t: Node, seed_v: int) -> void:
 	t.P.yaw += 2.2
 	await t.sec(0.6)
 	t.stats()
-	for q: Array in [["трава", _grass()], ["ближние растения", _near(0)], ["средние растения", _near(1)], ["дальний лес", G.flora._far.values()], ["ближняя земля", _chunks()], ["дальняя земля", G.terrain._tiles.values()], ["вода", [G.water]], ["руки", [G.player.hands]], ["тени", []]]:
+	for q: Array in [["трава", _grass()], ["ближние растения", _near(0)], ["средние растения", _near(1)], ["дальний лес", [G.flora.field.node]], ["ближняя земля", _chunks()], ["дальняя земля", G.terrain._tiles.values()], ["вода", [G.water]], ["руки", [G.player.hands]], ["тени", []]]:
 		var a := _count()
 		var c := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
 		if q[0] == "тени":

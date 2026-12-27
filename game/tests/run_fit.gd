@@ -137,10 +137,10 @@ func run(t: Node, seed_v: int) -> void:
 		await t.shot("f_port_open")
 	P.set_physics_process(true)
 	# Ванты: лезем наверх.
-	var net := v.climbs.filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "net")[0] as Build.Piece
+	var net := v.climbs.filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "net" and int(p.data.get("lvl", 0)) == 0)[0] as Build.Piece
 	var lo := v.global_transform * net.xf * ((G.vec(net.data.q[0]) + G.vec(net.data.q[1])) * 0.5)
 	var out := (lo - v.global_position) * Vector3(1, 0, 1)
-	P.global_position = lo - out.normalized() * 0.4 - Vector3(0, 0.4, 0)
+	P.global_position = lo - out.normalized() * 1.0 - Vector3(0, 0.2, 0)  # руслень вынесен за борт: стоим на палубе
 	P.deck = v
 	P._was_deck = v.global_transform
 	P.reset_physics_interpolation()

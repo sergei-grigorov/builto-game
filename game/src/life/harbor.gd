@@ -357,13 +357,14 @@ func _cargo(s: Vehicle, load: Dictionary) -> void:
 	if old:
 		s.remove_child(old)
 		old.queue_free()
+	s.set_meta("load", load.duplicate())
 	if load.is_empty():
 		return
 	var n := Node3D.new()
 	n.name = "cargo"
 	n.position = Mate.on_deck(s, Vector3(0, 0, 0)) if s._len > 6.5 else Vector3(0, 0.1, 0)
 	s.add_child(n)
-	Cargo.tied(n, load.keys().map(func(id: String) -> Array: return [id, load[id]]), clampi(load.size() + 1, 1, 4 if s._len > 6.5 else 2))
+	Cargo.tied(n, load.keys().map(func(id: String) -> Array: return [id, load[id]]), 1 if Abode.holds(s) else clampi(load.size() + 1, 1, 4 if s._len > 6.5 else 2))
 
 
 ## Пришли с товаром: новости общие, соседи дружнее. Сам товар и монеты переходят по мере того, как его выносят на берег.
@@ -433,7 +434,6 @@ func _sail(t: Dictionary, dt: float) -> void:
 					t.way = t.back
 				t.leg = "out" if t.leg == "load" else "home"
 			t.erase("late")
-			s.moored = false
 			s.berth = Vector3.INF
 		"ashore":
 			# Ночь или пустые бочки: пристали к берегу или острову, разбили стоянку, набрали воды и дичи.
@@ -444,7 +444,6 @@ func _sail(t: Dictionary, dt: float) -> void:
 				t.leg = t.then
 				t.fresh = 0.9
 				t.isle = false
-				s.moored = false
 		"out", "home":
 			t.fresh = float(t.get("fresh", 0.9)) - gone
 			if (G.sky.is_night() or float(t.fresh) < 0.0) and float(t.stuck) <= 0.0 and G.sky.time > float(t.get("ask", 0.0)):
@@ -571,7 +570,8 @@ func _go(t: Dictionary, s: Vehicle, dt: float) -> bool:
 		return true
 	var fw := (-s.global_basis.z * Vector3(1, 0, 1)).normalized()
 	var turn := clampf(fw.signed_angle_to(d, Vector3.UP), -1.0, 1.0)
-	s.moored = false
+	if Weigh.holds(s, _men.get(t.id, [])):
+		return true  # сперва выбирают якорь
 	s.angular_velocity.y = lerpf(s.angular_velocity.y, turn * 0.42, minf(1.0, dt * 1.5))
 	s.apply_central_force((fw * sp * (1.0 - 0.6 * absf(turn)) - s.linear_velocity * Vector3(1, 0, 1)) * s.mass * 0.8)
 	return true
@@ -625,7 +625,7 @@ static func _near(s: Vehicle) -> bool:
 
 
 static func _draft(name: String) -> Dictionary:
-	return Shipwright.PLANS[name] if Shipwright.PLANS.has(name) else Shipwright.drafts.get(name, {"masts": []})
+	return Traders.of(name) if Traders.has(name) else Shipwright.drafts.get(name, {"masts": []})
 
 
 ## По какому чертежу построено судно, помним по длине.
@@ -883,7 +883,7 @@ func _renew(j: Dictionary, s: Vehicle, stage: int) -> void:
 		return
 	var turn := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
 	var at := s.global_transform * k.xf * turn.affine_inverse()
-	var n := Shipwright.spawn(j.name, at, stage)
+	var n := Traders.spawn(j.name, at, stage)
 	n.folk = s.folk
 	if stage >= 3 and n.folk != "":
 		Magazine.dress(n)
@@ -1195,11 +1195,12 @@ func _hold(t: Dictionary, s: Vehicle) -> void:
 func slain(t: Dictionary, s: Vehicle) -> void:
 	t.blood = int(t.get("blood", 0)) + 1
 	var left := (_men.get(t.id, []) as Array).filter(func(q: Variant) -> bool: return is_instance_valid(q) and not (q as Person).dead)
-	if not left.is_empty():
+	if not left.is_empty() or G.folk.deckhands.left(s) > 0:
 		return
 	var v: Dictionary = G.folk.villages[t.from]
 	Kin.lose(v, int(t.blood), 1, "player")
 	t.prize = true
+	s.remove_meta("load")
 	s.folk = ""
 	Breaker.mark(s, "prize")
 	s.moored = false
@@ -1208,7 +1209,7 @@ func slain(t: Dictionary, s: Vehicle) -> void:
 		c.queue_free()
 	var items := []
 	for id: String in t.load:
-		var n := Hold.put(s, id, int(t.load[id]))
+		var n := Hold.stow(s, id, int(t.load[id]))
 		if n > 0:
 			items.append({"id": id, "n": n})
 	if not items.is_empty():
@@ -1240,6 +1241,9 @@ class Hand extends Brain:
 	var at := Vector3.ZERO
 	var helm := false
 	var trip: Dictionary
+	var turn := 0.0  # куда повёрнут на палубе
+	var doing := ""  # каким движением занят
+	var rest := ""  # сидит или спит
 	var _beat := 0.0
 
 	func label(q: Person) -> String:
@@ -1283,7 +1287,7 @@ class Hand extends Brain:
 					G.say(Lang.t("%s: вот это по-нашему! Команда доверяет тебе больше") % q.pname if float(q.village.bond) < Harbor.TRUST else Lang.t("%s: ты нам как свой") % q.pname, "ok")))
 		a.list.append(Acts.act(Lang.t("Позвать в отряд"), "coin", "", 0.0, func() -> void:
 			var no := G.folk.squad.can_hire(q)
-			if G.folk.squad.mates.size() >= Squad.MOST:
+			if Complement.crowded(G.folk.squad):
 				G.say(no, "bad")
 			elif float(q.village.get("bond", 0.0)) < Harbor.TRUST or not Squad.willing(q) and G.rng.randf() < 0.5:
 				if float(q.village.get("bond", 0.0)) >= Harbor.TRUST:
@@ -1306,6 +1310,44 @@ class Hand extends Brain:
 		trip.lift = false
 		Enlist.part()
 		G.say((Lang.t("%s: по рукам. Иди с нами до места, там заплатим") if int(q.village.rep) >= -5 else Lang.t("%s: слышали мы про тебя. Ладно, иди с нами, но заплатим меньше")) % q.pname, "ok")
+
+	var _to := Vector3.INF
+	var _way: Array = []
+
+	## Дойти по палубе до места: {at, yaw} в осях судна. true - на месте.
+	func go(q: Person, to: Dictionary, dt: float, pace := 1.6) -> bool:
+		if _to.distance_to(to.at) > 0.3:
+			_to = to.at
+			_way = Berth.way(ship, at, to.at)
+		q.velocity = Vector3.ZERO
+		if _way.is_empty():
+			q.global_position = ship.global_transform * at
+			q._yaw = lerp_angle(q._yaw, ship.global_rotation.y + float(to.yaw), 1.0 - exp(-dt * 8.0))
+			return true
+		var d: Vector3 = (_way[0] as Vector3) - at
+		if d.length() <= pace * dt:
+			at = _way.pop_front()
+		else:
+			at += d.normalized() * pace * dt
+		if G.flat(d).length() > 0.05:
+			var w := ship.global_basis * d
+			q._yaw = lerp_angle(q._yaw, atan2(-w.x, -w.z), 1.0 - exp(-dt * 8.0))
+		q.global_position = ship.global_transform * at
+		q.state = "walk"
+		task = ""
+		tool = ""
+		return false
+
+	## Дела, ради которых бросают пост: чужой у штурвала, якорь, трап.
+	func chore(q: Person, dt: float) -> bool:
+		if trip.get("foe", false) or trip.get("wreck", false) or trip.leg == "ashore" or ship._len < 6.5:
+			return false
+		if G.folk.seize.hand(self, q, dt) or Weigh.sailor(self, q, dt) or ship.side_ladder and ship.side_ladder.hand(self, q, dt):
+			tool = ""
+			q.collision_layer = G.LAYER_BODY
+			return true
+		_to = Vector3.INF
+		return false
 
 	func hurt(q: Person, who: Node3D) -> void:
 		if who != G.player:
@@ -1339,6 +1381,8 @@ class Hand extends Brain:
 					var c := Brain.to(q, G.vec(s.at))
 					q._yaw = atan2(-c.x, -c.z)
 					return [Vector3.ZERO, 0.0]
+		if chore(q, dt):
+			return [Vector3.ZERO, 0.0]
 		var close := q.global_position.distance_to(me.global_position) < 14.0
 		q.collision_layer = G.LAYER_BODY if close else 0
 		if trip.get("foe", false) and close:
@@ -1364,10 +1408,14 @@ class Hand extends Brain:
 			q._yaw = atan2(-d.x, -d.z)
 			return [Vector3.ZERO, 0.0]
 		tool = ""
-		q._yaw = ship.global_rotation.y
+		q._yaw = ship.global_rotation.y + turn
 		var small := ship._len < 6.5
 		q.state = "sit" if small else "work" if helm else "idle"
-		task = "helm" if helm and not small else ""
+		task = "helm" if helm and not small else doing
+		if rest != "" and not small:
+			q.state = rest
+		elif doing != "":
+			q.state = "work"
 		if small:
 			# В лодке один на вёслах, спиной к носу, другой у румпеля.
 			var seat := Dinghy.post(ship, 0 if helm else 1)

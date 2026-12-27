@@ -20,7 +20,7 @@ const float STONE = 2.6; // метров в карте валунов
 const float SINK = 0.165; // насколько сама скала опускается под мелкой сеткой
 const float LOOSE = 0.12; // то же для дороги и песка
 const float CLOD = 0.17; // и для комьев и наплывов на откосе
-const vec3 LOAM = vec3(1.32, 1.25, 1.17);
+const mediump vec3 LOAM = vec3(1.32, 1.25, 1.17);
 
 /// Земля у ног поднята по-настоящему: мелкая сетка уже знает высоту каждой точки, а саму землю под ней опускаем.
 /// Возвращает, на сколько метров сдвинуть вершину вдоль нормали.
@@ -43,7 +43,7 @@ float level_at(vec3 look, float dist, vec3 n, float zoom, float rows) {
 }
 
 /// Солнце на земле с мягким краем тени: две пробы наискось.
-float sun_on(vec2 at, float y) {
+mediump float sun_on(vec2 at, float y) {
 	const vec2 d = vec2(0.0009, 0.0005);
 	vec2 q = textureLod(shade_map, at + d, 0.0).rg + textureLod(shade_map, at - d, 0.0).rg;
 	float over = (q.y / max(q.x, 0.04) - 0.5) * 64.0 + shade_y0 - y - 0.1;
@@ -51,8 +51,16 @@ float sun_on(vec2 at, float y) {
 }
 
 /// Под водой по дну бегут светлые прожилки.
-vec3 veins(vec3 place, float time) {
+mediump vec3 veins(vec3 place, float time) {
 	float a = textureLod(noise_map, place.xz * 0.27 + vec2(time * 0.018, time * 0.011), 0.0).g;
 	float b = textureLod(noise_map, place.xz * 0.22 - vec2(time * 0.014, -time * 0.016), 0.0).g;
 	return vec3(0.11, 0.125, 0.085) * clamp(1.0 - abs(a - b) * 16.0, 0.0, 1.0) * clamp(-place.y * 1.2, 0.0, 1.0);
+}
+
+/// Дальше этого уровня картинки вмятин уже не видно, см. dented: свет земли там берём готовый, из вершин.
+const float SMOOTH = 4.1;
+
+/// Складка у стены дома: в ней тёплая тень.
+mediump vec3 tucked(mediump vec3 c, mediump float k) {
+	return k > 0.0 ? c * mix(vec3(1.0), vec3(0.42, 0.30, 0.34), k) : c;
 }

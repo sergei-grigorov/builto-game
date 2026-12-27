@@ -406,7 +406,7 @@ func _move(j: Dictionary, dt: float) -> void:
 			# Ждут второго, но не вечно: один дотащит и сам.
 			if yard.men() < 2:
 				j.t = 9.0
-			var here := (j.men as Array).filter(func(q: Person) -> bool: return is_instance_valid(q) and not q._steps.is_empty() and q._steps[0].get("haul") == j).size()
+			var here := (j.men as Array).filter(func(q: Variant) -> bool: return is_instance_valid(q) and not q._steps.is_empty() and q._steps[0].get("haul") == j).size()
 			if here < 2 and float(j.t) < 9.0:
 				return
 			j.state = "haul"

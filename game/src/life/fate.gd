@@ -40,12 +40,31 @@ static func holds(v: Dictionary) -> bool:
 
 ## Ступень, выше которой место само не поднимется: 0 хутор, 1 деревня, 2 город, 3 портовый город.
 static func birth(v: Dictionary) -> int:
+	if not v.has("rank") and Layout.fits(v) and (not v.get("born", false) or v.has("hist")):
+		v.rank = _lot(v)
 	if not v.has("rank"):
 		var h := _roll(v, "rank")
 		var deep: bool = G.folk._shore(v) and Harbor.water(v, 14.0) > 1.8
 		var cut: Array = [0.10, 0.40, 0.72] if deep else [0.24, 0.66, 0.94]
 		v.rank = 0 if h < cut[0] else 1 if h < cut[1] else 2 if h < cut[2] else 3
 	return int(v.rank)
+
+
+## Как были рассеяны поселения: на округу в километр - один город, и только у глубокой воды, на полкилометра - одно село с рынком,
+## а вокруг деревни и хутора, их больше всего.
+static func _lot(v: Dictionary) -> int:
+	var id: String = v.id
+	var small := 0 if _roll(v, "rank") < 0.54 else 1
+	if not id.contains(",") or id.ends_with("r"):
+		return small
+	var c := Vector2i(int(id.get_slice(",", 0)), int(id.get_slice(",", 1)))
+	var big := Vector2i(floori(c.x / 3.0), floori(c.y / 3.0))
+	var one := absi(hash([G.seed_value, "city", big.x, big.y])) % 9
+	if c - big * 3 == Vector2i(one % 3, one / 3):
+		return 3 if G.folk._shore(v) and Harbor.water(v, 14.0) > 1.8 else 2
+	var part := Vector2i(floori(c.x / 2.0), floori(c.y / 2.0))
+	var two := absi(hash([G.seed_value, "town", part.x, part.y])) % 4
+	return 2 if c - part * 2 == Vector2i(two % 2, two / 2) and _roll(v, "rank") < 0.7 else small
 
 
 ## Ступень с учётом игрока: друг поднимает её на одну, для родной деревни - на две. Поднятое не отнимают.
@@ -56,12 +75,14 @@ static func rank(v: Dictionary) -> int:
 		v.lift = up
 		if v.get("seen", false) and birth(v) + was < 3 and G.folk._live.has(v.id):
 			G.say(Lang.t("%s: с тобой дела пошли в гору, будем расти дальше") % v.name, "ok")
-	return mini(3, birth(v) + int(v.get("lift", 0)))
+	return clampi(birth(v) + int(v.get("climb", 0)), 0, maxi(2, birth(v))) if int(v.get("lift", 0)) == 0 else mini(3, birth(v) + maxi(int(v.lift), int(v.get("climb", 0))))
 
 
 ## Сколько построек вмещает место.
 static func cap(v: Dictionary) -> int:
 	var k := Ages.vigor(v)
+	if v.has("hist") and rank(v) == 0:
+		return 5 + int(5.0 * k)  # от двух до четырёх дворов
 	return [6 + int(5.0 * k), 12 + int(10.0 * k), 26 + int(20.0 * k), Ages.CITY][rank(v)]
 
 

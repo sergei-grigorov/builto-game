@@ -152,7 +152,7 @@ func _glide(P: Player, s: Squad, to: Vector3) -> void:
 		return
 	# Вокруг костра, шалаша и штабеля, как обошёл бы человек.
 	if _way.is_empty() or _way_to.distance_to(to) > 0.3 or Engine.get_physics_frames() % 40 == 0:
-		_way = Array(Route.around(P.global_position, to, Detour.near(P.global_position, to)))
+		_way = Array(Route.around(P.global_position, to, Detour.near(P.global_position, to) + Route.yards(vil, P.global_position)))
 		_way_to = to
 	while _way.size() > 1 and G.flat(P.global_position - (_way[0] as Vector3)).length() < 0.4:
 		_way.pop_front()
@@ -501,12 +501,15 @@ func _j(t: Node) -> void:
 		if q:
 			q.global_position = o + Vector3(1.5, 0.4, 1.5)
 	await t.sec(3.0)
+	await t.stand(t.open(G.player.global_position))  # лагерь мог встать прямо на игрока
 	var c := K.crew()
 	K._arrest(c, {"at": c.at, "k": "steal", "saw": "Клим", "got": {}}, "jail", 0)
 	await wait(t, func() -> bool: return step() == "lead", 40.0)
 	await obey(t, func() -> bool: return step() in ["", "march"], 90.0)
 	t.ok(step() == "march", "ведут к воротам: %s" % step())
 	await obey(t, func() -> bool: return K.me.is_empty(), 120.0)
+	if G.folk.jail.on.is_empty():
+		print("    вплотную: ", t.touch(), " где стоит ", G.player.global_position, " острог ", v.has("prison"), " вести ", K.me.is_empty(), b.me)
 	t.ok(K.me.is_empty() and not G.folk.jail.on.is_empty() and not b.me, "заперли в остроге")
 	if not G.folk.jail.on.is_empty():
 		G.folk.jail._end(true)
@@ -632,6 +635,9 @@ func _l(t: Node) -> void:
 	await wait(t, func() -> bool: return step() == "out", 30.0)
 	t.ok(step() == "out", "поднимают: едет на берег")
 	await obey(t, func() -> bool: return step() == "boat", 90.0)
+	if step() != "boat":
+		var g := Convoy.gangway(v, land)
+		print("    сходни: ", g, ", в осях судна ", v.global_transform.affine_inverse() * (g[1] as Vector3) if not g.is_empty() else Vector3.INF, ", ширина ", v._wide, ", под ногой ", G.ray((g[1] as Vector3) + Vector3(0, 1.0, 0), (g[1] as Vector3) - Vector3(0, 1.0, 0), G.LAYER_BUILD | G.LAYER_TERRAIN).get("collider") if not g.is_empty() else null)
 	t.ok(step() == "boat" and K.tied(), "на палубе связали, в шлюпке: %s" % step())
 	var was := G.player.global_position
 	await wait(t, func() -> bool: return step() == "lead", 200.0, 4.0)
@@ -948,8 +954,8 @@ func _d(t: Node) -> void:
 	t.ok(Brig.take_player(K.firm.squad, "mutiny", "sit", 3, Callable(), cap, "me"), "под замок вдвоём")
 	await wait(t, func() -> bool: return step() == "lead", 40.0)
 	await obey(t, func() -> bool: return step() in ["", "in"], 90.0)
-	await t.sec(6.0)
 	var q := K.pal.person() if K.pal else null
+	await wait(t, func() -> bool: return q == null or q.global_position.distance_to(G.player.global_position) < 2.0, 30.0)  # спускается следом
 	t.ok(q != null and q.global_position.distance_to(G.player.global_position) < 2.0, "сосед рядом: %.1f м" % (q.global_position.distance_to(G.player.global_position) if q else -1.0))
 	await shot(t, "mm_pal")
 	K.me.held.loose = true

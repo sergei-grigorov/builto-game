@@ -29,7 +29,7 @@ static func with(key: String, n: int) -> String:
 static func alive(v: Dictionary) -> int:
 	var n := 0
 	for l: Array in v.get("lots", []):
-		n += int(int(l[6]) != 0 and stage(l[4]) < 0)
+		n += int(int(l[6]) != 0 and stage(l[4]) < 0 and (l[4] as String)[0] != "p")
 	return n
 
 
@@ -267,7 +267,7 @@ static func tend(q: Quarter, t: Quarter.Town) -> void:
 		q.tread(v)
 		return
 	# Город перекладывают в камень и без игрока: вдали это просто случается.
-	if v.get("city", false) and v.has("masonry") and not G.folk._live.has(v.id) and int(v.masonry) > t.stony:
+	if v.get("city", false) and v.has("masonry") and not v.has("hist") and not G.folk._live.has(v.id) and int(v.masonry) > t.stony:
 		var lots: Array = v.get("lots", [])
 		for i in mini(int(v.masonry), lots.size()):
 			if (lots[i][4] as String)[0] != "s" and int(lots[i][6]) == 1 and stage(lots[i][4]) < 0 and not t.real.has(i):
@@ -358,11 +358,11 @@ static func renew(q: Quarter, v: Dictionary) -> bool:
 	var short := alive(v) < Quarter.want(v)
 	for i in lots.size():
 		var n := stage(lots[i][4])
-		if int(lots[i][6]) == 1 and (n == SITE or n >= 0 and short):
+		if int(lots[i][6]) == 1 and (n == SITE or n >= 0 and (short and (lots[i][4] as String)[0] != "p" or not short and pick < 0)):  # сперва жильё, церковь и стены потом
 			pick = i
 			if n == SITE:
 				break
-	if pick < 0 and v.get("city", false):
+	if pick < 0 and v.get("city", false) and not v.has("hist"):
 		var most := int(lots.size() * share(v))
 		for i in most:
 			if int(lots[i][6]) == 1 and (lots[i][4] as String)[0] != "s":
@@ -377,7 +377,7 @@ static func renew(q: Quarter, v: Dictionary) -> bool:
 ## Каким дом поставят заново: каменный деревне не поднять.
 static func _plain(v: Dictionary, l: Array) -> void:
 	l[4] = plain(l[4])
-	if (l[4] as String)[0] == "s" and not v.get("city", false):
+	if (l[4] as String)[0] == "s" and not v.get("city", false) and not v.has("hist"):
 		l[4] = "l%s%d" % [v.style, absi(hash([v.id, l[0]])) % 4]
 
 

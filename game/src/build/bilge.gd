@@ -5,8 +5,9 @@ extends RefCounted
 ## стоит один вызов на судно, и судов таких сколько угодно. Когда глаза внутри корпуса или борт с дырами, вода обрезается в шейдере по
 ## картинке обводов - таких мест три.
 
-const W := 56  # эти же числа стоят в shaders/dry.gdshaderinc
+const W := 96  # эти же числа стоят в shaders/dry.gdshaderinc
 const H := 40
+const TAIL := 0.16
 const SHIPS := 3
 
 var tex: ImageTexture  # обводы картинкой; пока она никому не нужна, её нет: см. picture
@@ -243,7 +244,7 @@ func _frame_keel(s: Yard.Ship) -> void:
 	for p in s.ribs:
 		tall = maxf(tall, maxf(float(p.data.top[0]), float(p.data.top[1])))
 	tall += 0.3
-	var x0 := float(s.stations[0].x) - 0.02 + minf(0.0, Shaped.fore(s.stations[0], tall))
+	var x0 := float(s.stations[0].x) - TAIL + minf(0.0, Shaped.fore(s.stations[0], tall))
 	var x1 := float(s.stations[-1].x) + Shaped.fore(s.stations[-1], tall)
 	box = Vector4(x0, 0.0, 1.0 / (x1 - x0), 1.0 / tall)
 	# Высоту меряем от верха киля.
@@ -254,30 +255,46 @@ func _frame_keel(s: Yard.Ship) -> void:
 ## Полуширина корпуса на каждой длине и высоте.
 func _bake_keel(s: Yard.Ship, tall: float, x0: float, x1: float) -> void:
 	var im := Image.create_empty(W, H, false, Image.FORMAT_RGBAH)
-	# Обводы самих станций считаем один раз на строку.
+	# Борт между станциями идёт той же дугой, что и доски: у штевня и в корме она уходит от прямой вдоль киля до метра,
+	# поэтому полуширину ищем по самой дуге, а не по доле пролёта.
+	const FINE := 10
 	for j in H:
 		var y := tall * j / (H - 1)
-		var b := PackedFloat32Array()
-		for st in s.stations:
-			b.append(Shaped.breadth(st, y))
-		var f := func(st: Dictionary) -> Vector3: return Vector3(0, 0, b[s.stations.find(st)])
-		for i in W:
-			var x := lerpf(x0, x1, float(i) / (W - 1))
-			var k := s.stations.size() - 2
-			for q in s.stations.size() - 1:
-				if x < float(s.stations[q + 1].x) + Shaped.fore(s.stations[q + 1], y):
-					k = q
-					break
+		var f := func(st: Dictionary) -> Vector3: return Vector3(float(st.x) + Shaped.fore(st, y), y, Shaped.breadth(st, y))
+		var half := PackedFloat32Array()
+		half.resize(W)
+		var lid := PackedFloat32Array()
+		lid.resize(W)
+		for k in s.stations.size() - 1:
 			var a := s.stations[k]
 			var e := s.stations[k + 1]
-			var xa := float(a.x) + Shaped.fore(a, y)
-			var xb := float(e.x) + Shaped.fore(e, y)
-			var t := (x - xa) / maxf(xb - xa, 0.05)
-			var half := 0.0
-			if t >= 0.0 and t <= 1.0:
-				half = Yard._bend(s, k, t, f).z
-			var top := lerpf(minf(minf(float(a.top[0]), float(a.top[1])), tall), minf(minf(float(e.top[0]), float(e.top[1])), tall), clampf(t, 0.0, 1.0))
-			im.set_pixel(i, j, Color(half, top + 0.15, 1.0))
+			var ta := minf(minf(float(a.top[0]), float(a.top[1])), tall)
+			var te := minf(minf(float(e.top[0]), float(e.top[1])), tall)
+			var knot := Yard._knot(s, k, f)
+			var was: Vector3 = knot[0]
+			for n in FINE:
+				var t := float(n + 1) / FINE
+				if knot[4]:
+					t = 1.0 - (1.0 - t) * (1.0 - t)
+				var now := Yard._arch(knot, t)
+				# Поперёк киля толщина доски растёт вместе с наклоном борта.
+				var skew := minf(0.05 * (sqrt(1.0 + pow((now.z - was.z) / maxf(absf(now.x - was.x), 0.01), 2.0)) - 1.0), 0.22)
+				var lo := clampi(ceili((minf(was.x, now.x) - x0) / (x1 - x0) * (W - 1)), 0, W - 1)
+				var hi := clampi(floori((maxf(was.x, now.x) - x0) / (x1 - x0) * (W - 1)), 0, W - 1)
+				for i in range(lo, hi + 1):
+					var q := clampf((lerpf(x0, x1, float(i) / (W - 1)) - was.x) / (now.x - was.x), 0.0, 1.0) if absf(now.x - was.x) > 0.0005 else 0.5
+					half[i] = maxf(half[i], lerpf(was.z, now.z, q) + skew)
+					lid[i] = maxf(lid[i], lerpf(ta, te, (n + q) / FINE))
+				was = now
+		# За последней станцией ещё толщина транца: без неё полоска моря лежала у самой его доски.
+		var end := float(s.stations[0].x) + Shaped.fore(s.stations[0], y)
+		var first := clampi(ceili((end - x0) / (x1 - x0) * (W - 1)) + 1, 0, W - 1)
+		var back := maxi(0, floori((end - TAIL - x0) / (x1 - x0) * (W - 1)))
+		for i in range(back, first):
+			half[i] = maxf(half[i], half[first])
+			lid[i] = maxf(lid[i], lid[first])
+		for i in W:
+			im.set_pixel(i, j, Color(half[i], lid[i] + 0.15, 1.0))
 	tex = ImageTexture.create_from_image(im)
 
 
@@ -602,6 +619,7 @@ static func sync() -> void:
 		return
 	var near := []
 	var eye := G.player.camera.global_position
+	_part(eye)
 	for q: Node in G.game.vehicles.get_children():
 		var v := q as Vehicle
 		if v == null:
@@ -616,10 +634,11 @@ static func sync() -> void:
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for i in near.size():
 		(near[i][1] as Vehicle).bilge.slot = i < SHIPS
-	var m := G.mat("water:near")
+	var all := [G.mat("water:near"), G.mat("water:mid")]  # корма большого судна бывает уже на соседнем листе моря
 	var n := mini(near.size(), SHIPS)
 	if n > 0 or _cut > 0:
-		m.set_shader_parameter("hulls", n)
+		for m: ShaderMaterial in all:
+			m.set_shader_parameter("hulls", n)
 	_cut = n
 	if n == 0:
 		return
@@ -632,10 +651,50 @@ static func sync() -> void:
 		inv.append(Projection(b.inverse(v)))
 		boxes.append(b.box)
 		kind[i] = 1.0 if b.keel else 0.0
-		m.set_shader_parameter("hull%d" % i, b.picture())
-	m.set_shader_parameter("hull_inv", inv)
-	m.set_shader_parameter("hull_box", boxes)
-	m.set_shader_parameter("hull_kind", kind)
+		for m: ShaderMaterial in all:
+			m.set_shader_parameter("hull%d" % i, b.picture())
+	for m: ShaderMaterial in all:
+		m.set_shader_parameter("hull_inv", inv)
+	for m: ShaderMaterial in all:
+		m.set_shader_parameter("hull_box", boxes)
+	for m: ShaderMaterial in all:
+		m.set_shader_parameter("hull_kind", kind)
+
+
+static var _arks := 0
+
+
+## Под двумя ближними корпусами на воде трава и кувшинки расступаются, см. reach.gdshaderinc.
+static func _part(eye: Vector3) -> void:
+	var a: Vehicle = null
+	var b: Vehicle = null
+	var da := 60.0
+	var db := 60.0
+	for q: Node in G.game.vehicles.get_children():
+		var v := q as Vehicle
+		if v == null or not v._afloat or v.lost or v._len < 3.0:
+			continue
+		var d := v.global_position.distance_to(eye) - v._len * 0.5
+		if d < da:
+			b = a
+			db = da
+			a = v
+			da = d
+		elif d < db:
+			b = v
+			db = d
+	var n := (1 if a else 0) + (1 if b else 0)
+	if n == 0 and _arks == 0:
+		return
+	_arks = n
+	var size := Vector4.ZERO
+	for i in n:
+		var v := a if i == 0 else b
+		var f := (v.global_basis.z * Vector3(1, 0, 1)).normalized()
+		RenderingServer.global_shader_parameter_set("ark_b" if i else "ark_a", Vector4(v.global_position.x, v.global_position.z, f.x, f.z))
+		size[i * 2] = v._len * 0.5 + 0.2
+		size[i * 2 + 1] = v._wide * 0.5 + 0.25
+	RenderingServer.global_shader_parameter_set("ark_c", size)
 
 
 static var _cut := 0  # сколько вырезов стоит в шейдере сейчас

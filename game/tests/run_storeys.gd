@@ -145,6 +145,8 @@ func _ways(t: Node, H: RefCounted, v: Dictionary) -> void:
 		var bad := PackedStringArray()
 		var n := 0
 		for q: Array in made:
+			if q.size() > 3 and q[3] is Dictionary and q[3].has("fire"):
+				continue  # очаг чертежа - огонь, а не деталь
 			var o: Vector3 = (q[1] as Transform3D).origin
 			if not Array(G.build.structure.near(o, 0.4)).any(func(id: int) -> bool: return G.build.parts.has(id) and G.build.parts[id].item == q[0] and G.build.parts[id].xf.origin.distance_to(o) < 0.05):
 				bad.append("выпала %s %s %s" % [q[0], ((v.get("_f", Transform3D.IDENTITY) as Transform3D).affine_inverse() * o).snappedf(0.01), q[2]])
