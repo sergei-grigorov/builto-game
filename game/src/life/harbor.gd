@@ -475,6 +475,33 @@ func _hands_on(t: Dictionary) -> int:
 	return (_men.get(t.id, []) as Array).filter(func(q: Variant) -> bool: return is_instance_valid(q) and not (q as Person).dead).size()
 
 
+## Все ли свои на борту. Кто ещё идёт с берега или плывёт к борту, того ждут: true - стоят. Полторы минуты прошли, а он всё на суше -
+## остаётся дома, лишь бы на судне было кому работать. Из воды подбирают, сколько бы ни плыл, но не дольше пяти минут.
+func _waits(t: Dictionary, dt: float) -> bool:
+	var men: Array = _men.get(t.id, [])
+	var late := men.filter(func(q: Variant) -> bool: return is_instance_valid(q) and not (q as Person).dead and (q as Person).brain is Hand and (((q as Person).brain as Hand).landed or (q as Person).boarding != null and not t.leg in ["out", "home"]))
+	if late.is_empty() or t.get("foe", false):
+		t.erase("behind")
+		return false
+	t.behind = float(t.get("behind", 0.0)) + dt
+	if float(t.behind) < 90.0:
+		return true
+	for q: Person in late:
+		if q.boarding != null or Seaway.depth(q.global_position) > 0.4 or men.size() - late.size() < 1:
+			continue
+		men.erase(q)
+		if (q.brain as Hand).helm:
+			for o: Variant in men:
+				if is_instance_valid(o) and (o as Person).brain is Hand and not o in late:
+					((o as Person).brain as Hand).helm = true
+					break
+		q._get_up()
+		Leaver.send(q)
+	if late.any(func(q: Person) -> bool: return q in men) and float(t.behind) < 300.0:
+		return true
+	return false
+
+
 func _sail(t: Dictionary, dt: float) -> void:
 	var s: Vehicle = t.ship if is_instance_valid(t.ship) else null
 	var a: Dictionary = G.folk.villages.get(t.from, {})
@@ -526,6 +553,8 @@ func _sail(t: Dictionary, dt: float) -> void:
 				G.folk.freight.cancel(o)
 			if float(t.t) > 0.0 or G.sky.is_night() or o != null or t.leg == "stay" and t.has("settlers"):
 				return
+			if _waits(t, dt):
+				return
 			if t.leg == "stay" and t.has("deal") and t.deal.what == "tour":
 				var next := G.folk.elder.ties.sail_on(t, s)
 				if next == "wait":
@@ -543,8 +572,8 @@ func _sail(t: Dictionary, dt: float) -> void:
 			t.t = float(t.t) - gone
 			if float(t.t) <= 0.0 and not G.sky.is_night():
 				t.recall = float(t.get("recall", 0.0)) + dt
-				if float(t.recall) < 90.0 and (_men.get(t.id, []) as Array).any(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).brain is Hand and (((q as Person).brain as Hand).landed or (q as Person).boarding != null)):
-					return  # ждут своих с берега
+				if _waits(t, dt):
+					return
 				t.erase("recall")
 				_strike(t.camp)
 				t.erase("camp")
@@ -552,6 +581,9 @@ func _sail(t: Dictionary, dt: float) -> void:
 				t.fresh = 0.9
 				t.isle = false
 		"out", "home":
+			if _waits(t, dt):
+				_rest(s)  # кто-то свой ещё на берегу или в воде у борта: без него не уходят
+				return
 			t.fresh = float(t.get("fresh", 0.9)) - gone
 			if (G.sky.is_night() or float(t.fresh) < 0.0) and float(t.stuck) <= 0.0 and G.sky.time > float(t.get("ask", 0.0)):
 				t.ask = G.sky.time + 0.01

@@ -1,7 +1,7 @@
 extends RefCounted
 ## Мореходство деревень: чему учатся (l), рейс к соседям (t), пробоина и стапель (s), мачты на плаву (r), подобрали в море
 ## и влез сам по трапу (v), осадка и рейсы к мелким причалам (p), новосёлы
-## шлюпкой с рейда (n).
+## шлюпкой с рейда (n), свой матрос отстал - плывёт за судном или не пришёл с берега (w).
 
 
 func run(t: Node, seed_v: int) -> void:
@@ -253,6 +253,8 @@ func run(t: Node, seed_v: int) -> void:
 			H.trips.clear()
 	if only.contains("n"):
 		await _settle(t, v, w)
+	if only.contains("w"):
+		await _astray(t, v, w)
 	if only.contains("v"):
 		await _climb_up(t, v, w)
 	if only.contains("b"):
@@ -337,6 +339,99 @@ func run(t: Node, seed_v: int) -> void:
 			await t.sec(1.0)
 			t.ok(ship.folk == "" and not tr in H.trips, "судно досталось игроку")
 			t.ok(int(v.rep) < r0, "у берега всё видели: %d -> %d" % [r0, int(v.rep)])
+
+
+## Матрос в воде, а судно уходит: своего ждут и берут на борт. Не пришёл с берега - уходят без него, а он идёт домой.
+func _astray(t: Node, v: Dictionary, w: Dictionary) -> void:
+	var P := G.player
+	var H := G.folk.harbor
+	G.sky.time = floorf(G.sky.time) + 1.36
+	var ship := _moor(v, "cutter", 3)
+	var at := Harbor.dock(v, ship._len)
+	var to := Harbor.dock(w, ship._len)
+	var spot := Vector3.INF
+	for p: Vector3 in Harbor.fairway(at, to, ship.draft() + 0.15):
+		for k in 10:
+			var o := at.lerp(p, k / 10.0)
+			if spot == Vector3.INF and G.flat(o - at).length() > 20.0 and Dockside._floats(o, 0.0, ship._len, ship.draft() + 0.4) and Dockside._floats(o, 1.57, ship._len, ship.draft() + 0.4):
+				spot = Vector3(o.x, G.world.water_level(o.x, o.z) + 0.1, o.z)
+	t.ok(spot != Vector3.INF, "место в дороге нашлось")
+	if spot == Vector3.INF:
+		return
+	ship.global_position = spot
+	ship.reset_physics_interpolation()
+	await _near(t, ship)
+	H.trips.clear()
+	H._men.clear()
+	H.trips.append({"id": 79, "from": v.id, "to": w.id, "ship": ship, "at": G.arr(spot), "home": G.arr(spot), "yaw": ship.global_rotation.y, "way": [G.arr(to)], "back": [G.arr(at)], "leg": "load", "t": 0.5, "last": G.sky.time, "need": ship.draft() + 0.15, "load": {}, "stuck": 0.0, "fresh": 0.9})
+	var tr: Dictionary = H.trips[-1]
+	P.set_physics_process(false)
+	P.global_position = spot + Vector3(0, 9, 0)
+	await t.sec(3.0)
+	var men: Array = (H._men.get(79, []) as Array).duplicate()
+	t.ok(men.size() == 4, "команда на борту: %d" % men.size())
+	if men.size() < 4:
+		return
+	# Рулевой остался на берегу и с места не идёт.
+	tr.leg = "load"
+	tr.t = 0.0
+	var helm: Person = H._men[79][0]
+	var land := Exodus.shore_near(spot, 60.0)
+	for i in 20:
+		if land == Vector3.INF or G.flat(land - spot).length() > 18.0:
+			break
+		land += (at - spot).normalized() * 1.5  # от борта подальше: иначе перелезет сразу
+		land.y = G.world.top(land.x, land.z) + 0.1
+	print("    берег в %.0f м от судна" % G.flat(land - spot).length())
+	(helm.brain as Harbor.Hand).landed = true
+	Engine.time_scale = 3.0
+	var gone := 0
+	for i in 160:
+		await t.sec(1.0)
+		G.sky.time = floorf(G.sky.time) + 0.45
+		tr.last = G.sky.time
+		P.global_position = ship.global_position + Vector3(0, 9, 0)
+		if tr.leg != "load":
+			break
+		gone = i + 1
+		if helm.brain is Harbor.Hand:
+			helm.boarding = null
+			helm.global_position = land
+	Engine.time_scale = 1.0
+	var left: Array = H._men.get(79, [])
+	t.ok(gone > 60 and gone < 160 and left.size() == 3 and not helm in left and left.filter(func(o: Person) -> bool: return (o.brain as Harbor.Hand).helm).size() == 1, "рулевого с берега ждали %d с и ушли без него: на борту %d, у руля другой" % [gone, left.size()])
+	t.ok(is_instance_valid(helm) and not helm.dead and not helm.brain is Harbor.Hand, "оставшийся пошёл домой")
+	var q: Person = men[2]
+	q.boarding = null
+	(q.brain as Harbor.Hand).landed = true
+	q.collision_layer = G.LAYER_BODY
+	q.global_position = ship.global_transform * Vector3(16.0, 0, 0)
+	q.reset_physics_interpolation()
+	var from := ship.global_position
+	var took := 0
+	var drift := 0.0
+	for i in 100:
+		await t.sec(1.0)
+		G.sky.time = floorf(G.sky.time) + 0.45
+		tr.last = G.sky.time
+		P.global_position = ship.global_position + Vector3(0, 9, 0)
+		if not (q.brain as Harbor.Hand).landed and q.boarding == null:
+			break
+		took = i + 1
+		drift = maxf(drift, G.flat(ship.global_position - from).length())
+	var in_ := ship.to_local(q.global_position)
+	t.ok(took < 100 and absf(in_.x) < ship._wide * 0.5 and in_.y > 0.2 and drift < 6.0, "матроса за бортом дождались: взяли за %d с, судно за это время отошло на %.1f м, он на судне в (%.1f, %.1f, %.1f)" % [took, drift, in_.x, in_.y, in_.z])
+	from = ship.global_position
+	Engine.time_scale = 3.0
+	for i in 60:
+		await t.sec(1.0)
+		G.sky.time = floorf(G.sky.time) + 0.45
+		tr.last = G.sky.time
+		P.global_position = ship.global_position + Vector3(0, 9, 0)
+	t.ok(G.flat(ship.global_position - from).length() > 10.0 and (H._men.get(79, []) as Array).size() == 3, "и пошли дальше втроём: %.0f м" % G.flat(ship.global_position - from).length())
+	H.trips.clear()
+	H._men.clear()
+	P.set_physics_process(true)
 
 
 ## Игрок над судном, пока вода и дно вокруг не подгрузятся.
