@@ -34,7 +34,13 @@ func look(to: Vector3, side: Vector3, far: float, up: float) -> void:
 		var p := to + s.rotated(Vector3.UP, a) * far
 		p.y = maxf(G.world.top(p.x, p.z) + 1.5, to.y + up)
 		var shut := G.folk.people.any(func(q: Variant) -> bool: return is_instance_valid(q) and (q.global_position + Vector3(0, 1.2, 0)).distance_to(p) < 2.4)
-		if not shut and clear(to, p):
+		# И никого между камерой и делом.
+		var hid := G.folk.people.any(func(q: Variant) -> bool:
+			if not is_instance_valid(q):
+				return false
+			var m: Vector3 = q.global_position + Vector3(0, 1.1, 0)
+			return m.distance_to(to) > 1.1 and Geometry3D.get_closest_point_to_segment(m, p, to).distance_to(m) < 0.8)
+		if not shut and not hid and clear(to, p):
 			eye(p, to)
 			return
 	eye(to + s * far + Vector3(0, up + 2.0, 0), to)
@@ -92,7 +98,7 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 				"roof":
 					q = hook.call()[0] if not hook.call().is_empty() else null
 					var b := (q.brain as Brigade.Hook) if q else null
-					if b and (b.p == null or b._k < 1.6):
+					if b and (b.p == null or b._k < 1.1):
 						q = null  # снимаем, когда кровля уже подаётся
 					if q:
 						look((q.global_position + b.p.xf.origin) * 0.5 + Vector3(0, 0.9, 0), side, 4.5, 0.4)
@@ -111,17 +117,17 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 				"line":
 					q = o.men[o.men.size() / 2] if o.passed > 12 and o.men.size() > 4 and is_instance_valid(o.men[o.men.size() / 2]) else null
 					if q:
-						look((o.spots[0] + o.spots[-1]) * 0.5 + Vector3(0, 1.0, 0), across, 12.0, 4.5)
+						look((o.spots[0] + o.spots[-1]) * 0.5 + Vector3(0, 1.0, 0), across, 14.0, 7.0)
 			if q:
 				want.erase(k)
-				if k in ["pour", "roof"]:
+				if k == "pour":
 					# Ждём, пока вода полетит или кровля сорвётся, и тогда время почти стоит: кадр ловит само дело.
 					var had: int = o.thrown + o.torn * 1000
 					var u2 := Time.get_ticks_msec()
 					while o.thrown + o.torn * 1000 == had and Time.get_ticks_msec() - u2 < 6000:
 						await t.get_tree().physics_frame
 					Engine.time_scale = 0.1
-					await t.get_tree().create_timer(0.15 if k == "pour" else 0.3).timeout
+					await t.get_tree().create_timer(0.16).timeout
 				else:
 					await t.sec(0.3)
 				await snap(t, k)

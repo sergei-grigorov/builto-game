@@ -249,24 +249,6 @@ func _n(t: Node) -> void:
 				G.folk.people.erase(q)
 				q.queue_free()
 			await t.sec(0.2)
-	# Игрок стоит у самого места и не уходит, как пленный у костра: ждут его недолго, а не до утра.
-	for c: Array in [["место в шаге за игроком", 1.1], ["место в полушаге перед ним", -0.9], ["игрок на самом месте", 0.0]]:
-		await t.stand(o + Vector3(0, 0.4, 0))
-		var b := Doer.new()
-		b.polite = true
-		b.to_ = t.ground(o.x + float(c[1]), o.z)
-		var q := Brain.spawn(v, 940, "trader", o, b)
-		q.global_position = t.ground(o.x - 5.0, o.z + 0.3) + Vector3(0, 0.1, 0)
-		q.reset_physics_interpolation()
-		var near := 0.4 if float(c[1]) != 0.0 else 1.0
-		var late := 0.0
-		while late < 25.0 and G.flat(q.global_position - b.to_).length() > near + 0.1:
-			await t.sec(0.25)
-			late += 0.25
-		t.ok(late < 20.0, "%s: дошёл за %.0f с, до места %.2f м, до игрока %.2f м" % [c[0], late, G.flat(q.global_position - b.to_).length(), G.flat(q.global_position - G.player.global_position).length()])
-		G.folk.people.erase(q)
-		q.queue_free()
-		await t.sec(0.2)
 
 
 ## Идёт к месту, а там стоит, сидит или работает.

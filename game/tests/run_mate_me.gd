@@ -215,7 +215,7 @@ func pick(t: Node) -> int:
 	await wait(t, func() -> bool: return K.guarded() == null, 25.0)
 	if K.guarded():
 		print("      смотрит ", K.guarded().pname, " ", K.guarded().state, ", караульный ", warden().pname if warden() else "-")
-	while K.me.has("held") and not K.me.held.get("loose", false) and n < 30:
+	while not K.me.held.get("loose", false) and n < 30:
 		if K.guarded():
 			await wait(t, func() -> bool: return K.guarded() == null, 10.0)  # кто-то повернулся: замирает
 		if K.guarded() and n % 6 == 0:
@@ -337,9 +337,7 @@ func _e(t: Node) -> void:
 	t.ok(await doze(t), "караульный задремал")
 	await shot(t, "mm_nod")
 	var n: int = await pick(t)
-	t.ok(K.me.has("held") and K.me.held.get("loose", false) and not K.tied(), "узел распутан за %d рывков%s" % [n, "" if K.me.has("held") else ", а срок уже вышел"])
-	if not K.me.has("held"):
-		return
+	t.ok(K.me.held.get("loose", false) and not K.tied(), "узел распутан за %d рывков" % n)
 	s.court.convoy.alarm(K.me)
 	await t.sec(0.6)
 	# Караульный в двух шагах может схватить и сразу.
