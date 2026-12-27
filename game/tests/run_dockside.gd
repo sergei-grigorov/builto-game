@@ -474,13 +474,57 @@ func _roadstead(w: Dictionary) -> void:
 	print("      ", steps)
 	T.ok(steps.has("unload") and near < 2.0, "шлюпка дошла до берега и разгружается")
 	T.ok(steps.has("home") and (steps.has("raise") or steps.has("park")), "вернулась и убрана: своя на борт, деревенская к причалу")
-	T.ok(steps.has("лодка с берега"), "помогают лодки деревни")
+	# Везёт тот, у кого нашлись гребцы: своя шлюпка брига или лодка порта. Главное - люди в лодке, а не часы.
+	T.ok(steps.has("row") and steps.has("load"), "груз везут лодкой: деревенской %s, судовой %s" % [steps.has("лодка с берега"), steps.has("lower")])
 	T.ok(ghost == 0, "выложенное на берег в лодке не числится: %d" % ghost)
 	if not o.over:
 		print("      осталось: ", o.left().map(func(l: Dictionary) -> String: return "%s %s %s занят %s" % [l.id, l.at, "на судно" if l["in"] else "на берег", l.get("busy", 0)]), " работают ", Freight.working(), " на берегу людей ", o.land, " лодки ", o.ferries.map(func(f: Variant) -> String: return "%s ждёт %.0f, ноши %d" % [f._step, f._wait, f.hold.size()] if is_instance_valid(f) else "-"))
 	D._stay(t, s, w, 0.0)
 	T.ok(o.over and t.laden, "судно на рейде разгрузили и снабдили")
 	T.ok(int(w.stock.get("plank", 0)) >= stock, "товар с судна на складе: досок %d -> %d" % [stock, int(w.stock.get("plank", 0))])
+	await _shore_boat(w, t, s)
+
+
+## Жители свободны - груз с рейда возят они, на своих лодках, а шлюпка судна остаётся на борту.
+func _shore_boat(w: Dictionary, t: Dictionary, s: Vehicle) -> void:
+	var D := G.folk.dockside
+	var F := G.folk.freight
+	for i in 60:
+		if D.tenders.is_empty():
+			break
+		await T.sec(1.0)
+	G.sky.time = floorf(G.sky.time) + 1.38
+	await T.sec(1.0)
+	var rest := func() -> void:
+		for q: Person in G.folk.people:
+			if is_instance_valid(q) and q.village == w and q.brain == null and not q.kid:
+				q._drop_steps()
+				if q.state == "sleep":
+					q._get_up()
+				q.state = "idle"
+	rest.call()
+	var free := Freight.idlers(w).size()
+	t.to = w.id  # разгрузился и уже выбрал следующий порт: возвращаем в этот, иначе лодок ждали бы там
+	t.leg = "stay"
+	t.t = 0.9
+	t.load = {"plank": 14}
+	G.folk.harbor._cargo(s, t.load)
+	var o := D._goods(t, s)
+	var kinds := []
+	# Пока лодку не вывели, люди и правда свободны: без присмотра они за полсекунды расходятся по своим делам.
+	var till := Time.get_ticks_msec() + 20000
+	while Time.get_ticks_msec() < till:
+		await T.get_tree().process_frame
+		rest.call()
+		kinds = o.ferries.filter(func(f: Variant) -> bool: return is_instance_valid(f)).map(func(f: Ferry) -> String: return f.craft.kind)
+		if not kinds.is_empty():
+			break
+	if kinds.is_empty() or not kinds[0] in ["idle", "own"]:
+		var c: Variant = D.craft.get(w.id)
+		print("      лодки: ", F.crafts(o).map(func(q: Dictionary) -> String: return "%s в %.0f м" % [q.kind, G.flat(q.at).distance_to(G.flat(o.pile.origin))]), ", всего ", c._idle.size() if c else -1, ", увели ", c._out.size() if c else -1, ", настоящие ", c._real.size() if c else -1, ", возят ", c.lent.size() if c else -1)
+		print("      деревня на виду ", G.folk._live.has(w.id), ", гребцов не нашлось ", o.short, ", свободны сейчас ", Freight.idlers(w).size(), ", заказов ", F.orders.size(), ", люди: ", G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).village == w and not (q as Person).kid).map(func(q: Person) -> String: return "%s %s %d %s" % [q.state, "дело" if q.brain else "-", q._steps.size(), "говорит" if q._talk > 0.0 else "злится" if q._angry > 0.0 else "боится" if q._scare > 0.0 else ""]))
+	T.ok(free >= 3 and not kinds.is_empty() and kinds[0] in ["idle", "own"], "жители свободны (%d) - лодку выводят они: %s, свободных лодок порта %d" % [free, kinds, F.crafts(o).filter(func(c: Dictionary) -> bool: return c.kind != "ship").size()])
+	F.cancel(o)
 
 
 func _small(w: Dictionary) -> void:
