@@ -85,7 +85,7 @@ func _villages(p: Vector3) -> void:
 			_homes.erase(id)
 	for id: String in near:
 		var v: Dictionary = near[id]
-		if not _homes.has(id) or _homes[id].n != (v.plots as Array).size():
+		if not _homes.has(id) or _homes[id].n != _known(v):
 			if _homes.has(id):
 				_homes[id].node.queue_free()
 			_homes[id] = _settle(v)
@@ -151,13 +151,27 @@ func _draw(v: Dictionary, h: Dictionary, seen: PackedFloat32Array, solid: Dictio
 		h.node.add_child(lights)
 
 
+static func _known(v: Dictionary) -> int:
+	return (v.plots as Array).size() * 1000 + (v.get("sited", []) as Array).size()
+
+
 func _settle(v: Dictionary) -> Dictionary:
 	var spots: Array = []
 	var books: Array[String] = []  # какой дом на этом месте, пусто - известен только уклад
-	for i in mini((v.plots as Array).size(), (v.done as Array).size()):
-		if v.done[i] in ["house", "rich", "craft", "smith", "barrack", "tall", "tower3", "manor", "barn"] and v.plots[i] is Array:
-			spots.append(G.vec(v.plots[i]))
-			books.append(Houses.yard(v, v.done[i], i))
+	# Что уже построено, а дальше - места, выбранные заранее (Folk._foresee): пока деревня поднимается, ни один дом не сдвинется.
+	var sited: Array = v.get("sited", [])
+	for i in maxi(mini((v.plots as Array).size(), (v.done as Array).size()), sited.size()):
+		var k := ""
+		var at := Vector3.INF
+		if i < (v.plots as Array).size() and i < (v.done as Array).size():
+			k = v.done[i]
+			at = G.vec(v.plots[i]) if v.plots[i] is Array else Vector3.INF
+		elif i < sited.size() and not (sited[i] as Array).is_empty():
+			k = sited[i][0]
+			at = G.vec(sited[i][1])
+		if k in ["house", "rich", "craft", "smith", "barrack", "tall", "tower3", "manor", "barn"] and at != Vector3.INF and G.flat(at - (v.p as Vector3)).length() > 1.0:
+			spots.append(at)
+			books.append(Houses.yard(v, k, i))
 	if spots.is_empty():
 		# Сюда ещё никто не доходил: дворы стоят вокруг костра.
 		for i in 5:
@@ -168,4 +182,4 @@ func _settle(v: Dictionary) -> Dictionary:
 			books.append("")
 	var root := Node3D.new()
 	add_child(root)
-	return {"node": root, "spots": spots, "books": books, "key": -1, "n": (v.plots as Array).size()}
+	return {"node": root, "spots": spots, "books": books, "key": -1, "n": _known(v)}

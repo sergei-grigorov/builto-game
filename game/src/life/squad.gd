@@ -675,6 +675,9 @@ func _muster(m: Dictionary, q: Person) -> void:
 	if mind.ship != vessel and not mind.shore:
 		mind.ship = vessel
 		mind.post = {}
+	# Нанят на берегу и ещё идёт к судну: оно далеко, а сам он рядом с игроком - на глазах никто не пропадает.
+	if not near and mind.afoot and (q.boarding != null or q.global_position.distance_to(G.player.global_position) < 110.0):
+		return
 	if not near:
 		_free(q)
 		G.folk.people.erase(q)

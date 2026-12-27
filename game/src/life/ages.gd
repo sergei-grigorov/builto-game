@@ -172,6 +172,7 @@ static func found(v: Dictionary, most := 100000) -> void:
 		Kin.found(v, 0, mini(int(v.pop) / 4, 12))
 		v.ready = true
 		v.erase("full")
+		v.erase("sited")
 	v.laying = "found"
 	_lay(v, most)
 

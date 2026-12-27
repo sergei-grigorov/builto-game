@@ -66,6 +66,8 @@ func run(t: Node, seed_v: int) -> void:
 				mine.sleeping = false
 				mine.linear_velocity = -side * 6.0
 				await t.sec(0.1)
+				if i % 10 == 0:
+					print("      %.1f с: между %.1f, ход %.1f, заморожено %s, на приколе %s, потоплено %s, сел %s, вытащена %s, глубина %.1f, вода %.2f, у руля %s, касается %s" % [i * 0.1, mine.global_position.distance_to(ship.global_position), mine.linear_velocity.length(), mine.freeze, mine.moored, mine.sunk, mine.stuck, mine.held, Seaway.depth(mine.global_position), mine.water, P.vehicle == mine, mine.get_colliding_bodies().map(func(o: Node) -> String: return "%s %s" % [o.get_class(), o.name])])
 				if F.seize.book.get(ship.get_instance_id(), {}).has("ram") and (n == 0 or tr.get("foe", false)):
 					break
 			mine.linear_velocity = Vector3.ZERO

@@ -160,7 +160,7 @@ func _fetch() -> void:
 		var fill := Freight._step(from, "lift", 3.0, "keg", func() -> void: G.snd.at("splash1", from, -6.0))
 		var put_ := Freight._step(global_position, "lift", 0.6, "keg", func() -> void:
 			wet += 1
-			_show_pile(), Callable(), 2.8)
+			_show_pile(), Callable(), 3.6)  # лодка на плаву у кромки: ближе с берега не подойти, бочонок подают с воды
 		fill.wet = true
 		put_.wet = true
 		q._steps = [fill, put_]

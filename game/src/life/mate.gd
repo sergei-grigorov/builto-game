@@ -1494,7 +1494,8 @@ func _shoal(want: float, fw: Vector3, dt: float) -> float:
 	if _shoal_t > 0.0:
 		return want if _alt == INF else _alt
 	_shoal_t = 0.5
-	var need := ship.draft() + 0.9
+	# Шлюпке с осадкой по колено метр под килем ни к чему: иначе она к берегу не подойдёт вовсе. По дороге, что капитан промерил, - тоже.
+	var need := ship.draft() + (0.35 if not Pilot._way_of(self).is_empty() else clampf(ship._len * 0.05, 0.35, 0.9))
 	var way := maxf(0.0, ship.linear_velocity.dot(fw))
 	var far := ship._len * 0.5 + 12.0 + way * clampf(ship._len * 0.6, 7.0, 16.0)
 	var here := _deep(Vector3.ZERO, 0.0)
