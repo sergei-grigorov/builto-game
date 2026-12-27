@@ -108,6 +108,15 @@ def plan():
         shoots = re.search(r"^снять: +(.*)$", text, re.M)
         f.write("shoots=" + json.dumps([q.strip() for q in shoots[1].split(";") if q.strip()] if shoots else [], ensure_ascii=False) + "\n")
         f.write("pairs=" + json.dumps(two, ensure_ascii=False) + "\n")
+        # «сан: 5207 asan split 7 g x4; tsan menu» - заходы под проверкой адресов или гонок; число - запуск, в котором собран движок («движок: да»)
+        san = re.search(r"^сан: +(\d+) +(.*)$", text, re.M)
+        sans = []
+        for q in san[2].split(";") if san else []:
+            kind, what, *w = q.split()
+            times = next((int(i[1:]) for i in w if re.fullmatch(r"x\d+", i)), 1)
+            w = [i for i in w if not re.fullmatch(r"x\d+", i)]
+            sans += [{"kind": kind, "engine": san[1], "args": "--menu" if what == "menu" else " ".join(["--auto", what, *w]), "name": "_".join([kind, what, *w[1:], str(i + 1)])} for i in range(times)]
+        f.write("sans=" + json.dumps(sans, ensure_ascii=False) + "\n")
 
 
 def threads(pid):
