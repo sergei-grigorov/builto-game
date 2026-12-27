@@ -800,23 +800,6 @@ func floored(q: Person, secs: float, dmg: float) -> bool:
 
 
 var afoot := false  # стоит на земле или на чужой палубе: на своё судно ещё надо попасть
-var _trek := 0.0  # сколько секунд идёт к судну вне взгляда
-var _miles := 0.0  # и сколько метров до него было, когда пошёл
-
-
-## Идёт ли ещё на судно ногами. Вне взгляда тоже идёт: отвернулся игрок на миг - человек не оказывается на палубе за сто метров.
-## Но если дороги нет, а смотреть некому, через время, за которое точно дошёл бы, он на месте.
-func _trudges(q: Person, dt: float) -> bool:
-	if not afoot:
-		return false
-	if not Boarding.hidden(q.global_position):
-		_trek = 0.0
-		return true
-	var far := G.flat(q.global_position - ship.global_position).length()
-	if _trek <= 0.0:
-		_miles = far
-	_trek += dt
-	return far < 300.0 and _trek < _miles / 0.8 + 40.0  # вплавь - меньше метра в секунду
 var _ways := {}  # сходни, по которым можно подняться
 var _ways_t := -10000
 
@@ -850,12 +833,11 @@ func _embark(q: Person, a: Vector3) -> Array:
 
 func _aboard(q: Person, dt: float) -> Array:
 	if post.is_empty():
-		var walks := _trudges(q, dt)
+		var walks := afoot and not Boarding.hidden(q.global_position)
 		var a := ship.global_transform.affine_inverse() * q.global_position
 		if walks and not _over_deck(a):
 			return _embark(q, a)
 		afoot = false
-		_trek = 0.0
 		post = _station()
 		_goal = {}
 		_post = {}

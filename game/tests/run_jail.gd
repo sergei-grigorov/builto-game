@@ -328,15 +328,24 @@ func run(t: Node, seed_v: int) -> void:
 	J.deliver()
 	await t.sec(1.0)
 	t.ok(J.on.get("go", "") == "free" and P.bag.count("coin") == 0 and P.bag.count("axe_stone") == 0, "отработал: топор сдан, вещи ждут у поста")
+	# Стражник может встретить ещё по дороге к посту, поэтому смотрят с первого шага.
+	var give := {"near": 99.0, "load": false, "early": false, "run": true}
+	var watch := func() -> void:
+		while give.run and is_instance_valid(P):
+			if not J.on.is_empty() and is_instance_valid(J.guard):
+				give.near = J.guard.global_position.distance_to(P.global_position)
+				give.load = give.load or J.on.has("hand") and J.guard._load.visible
+				give.early = give.early or P.bag.count("coin") > 0
+			await t.get_tree().physics_frame
+	watch.call()
 	await _walk(G.vec(J.on.post), 1.8, 30.0)
-	t.ok(P.bag.count("coin") == 0, "вещи не сами в рюкзаке: ждут стражника")
-	var near := 99.0
 	for i in 220:
 		if J.on.is_empty():
 			break
-		near = J.guard.global_position.distance_to(P.global_position) if is_instance_valid(J.guard) else 99.0
 		await t.sec(0.1)
-	t.ok(near < 2.2, "отдал из рук в руки: %.1f м" % near)
+	give.run = false
+	t.ok(give.load and not give.early, "мешок поднял стражник, сами вещи в рюкзак не прыгнули")
+	t.ok(float(give.near) < 2.2, "отдал из рук в руки: %.1f м" % float(give.near))
 	t.ok(J.on.is_empty() and P.bag.count("coin") == coins, "отпустили с вещами, монет %d" % P.bag.count("coin"))
 	t.ok(int(v.rep) == -15 and not v.has("wanted"), "простили в меру: %d" % int(v.rep))
 	# Побег с людьми: поймали и вернули, потом ушёл далеко.
