@@ -20,7 +20,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.wind = 0.2
 	G.sky.time = 6.36
 	for q in G.folk.around(G.player.global_position, 6):
-		if v.is_empty() and q.style in ["wood", "stone"] and not q.get("wild", false) and Fate.doom(q) > 90.0:
+		if v.is_empty() and q.style in ["wood", "stone"] and not q.get("wild", false) and Fate.doom(q) > 90.0 and Fate.birth(q) == 1:  # у села и спрос с имени другой
 			v = q
 	t.ok(not v.is_empty(), "деревня: %s" % v.get("name", "-"))
 	if v.is_empty():
@@ -197,7 +197,7 @@ func _order() -> void:
 	var n := (v.done as Array).count("barn")
 	Engine.time_scale = 4.0
 	var began := false
-	for i in 500:
+	for i in 900:
 		await T.sec(1.0)
 		if G.sky.hour() > 18.0:
 			G.sky.time = floorf(G.sky.time) + 1.3
@@ -725,6 +725,7 @@ func _helm() -> void:
 		await T.sec(1.0)
 		G.sky.wind = 0.45
 		if E.voyage.pilot.is_empty():
+			print("      рейс кончился на %d с: велено идти %s, бунт %s, людей %d, на приколе %s, потоплено %s, сел %s, вода %.2f из %.1f, течи %d, тревога «%s», задача «%s»" % [i, c.go, not c.court.mutiny.riot.is_empty(), c.mates.size(), _ship.moored, _ship.sunk, _ship.stuck, _ship.water, _ship._room, Hole._survey(_ship).size(), c.alert, c.task])
 			break
 		if i % 10 == 0:
 			var a: Vector3 = E.voyage.pilot.way[0]

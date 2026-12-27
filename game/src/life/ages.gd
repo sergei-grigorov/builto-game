@@ -104,9 +104,17 @@ static func count(v: Dictionary) -> int:
 	return maxi(0, n)
 
 
+const TIGHT := 6.0  # суток не ищут места заново, если его не нашлось
+
 ## Есть ли куда расти: место не упёрлось в свой потолок и не пустеет. По большой нужде строят и сверх него.
 static func room(v: Dictionary) -> bool:
-	return not Fate.holds(v) and (count(v) < limit(v) or v.get("want") is String or G.folk._lost(v) >= 0)
+	if Fate.holds(v):
+		return false
+	if v.has("tight"):
+		if now() - float(v.tight) < TIGHT:
+			return G.folk._lost(v) >= 0
+		v.erase("tight")
+	return count(v) < limit(v) or v.get("want") is String or G.folk._lost(v) >= 0
 
 
 ## Отношение к игроку: где он бывал и не нажил врагов, там чаще вспоминают о нём, быстрее перенимают новое и строятся.
@@ -168,7 +176,7 @@ static func found(v: Dictionary, most := 100000) -> void:
 		F._start_next(v)
 	clock = -1.0
 	Kin.found(v, Layout.souls(v) if v.has("hist") else mini(F.homes(v) * 2, 24))
-	if (v.done as Array).size() >= int(v.full) or (v.done as Array).size() == n:
+	if (v.done as Array).size() >= int(v.full) or (v.done as Array).size() == n or v.has("tight"):  # или места больше нет
 		Kin.found(v, 0, mini(int(v.pop) / 4, 12))
 		v.ready = true
 		v.erase("full")

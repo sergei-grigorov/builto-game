@@ -54,7 +54,10 @@ static func ready(tag_: String) -> String:
 	for far: bool in [true, false]:
 		var got := _mould(tag_, far)
 		G.keep(_size, name, got[0])
-		G.keep_mesh(name + ("_far" if far else ""), got[1])
+		var m := G.sewn(got[1], true)
+		if far:
+			m.set_meta("husk", [[0.0, got[1][Mesh.ARRAY_VERTEX]]])
+		G.keep_mesh(name + ("_far" if far else ""), m)
 	return name
 
 
@@ -106,7 +109,7 @@ static func _mould(tag_: String, far: bool) -> Array:
 			size = _cheek(s)
 		_:
 			Props.plate(s, Vector3.ZERO, Vector3(0.5, 0.5, 0.5), WHITE)
-	return [size, Shaped.to_mesh(s)]
+	return [size, Shaped._arrays(s)]
 
 
 ## Точёная стойка по кольцам [высота, радиус].

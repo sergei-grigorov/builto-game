@@ -336,8 +336,19 @@ def window(what, seed=SEED, *more):
     return max([once(what, seed, f"_{i + 1}" if times else "", *more) for i in range(max(1, times))])
 
 
+def heap_works():
+    """Ловит ли строгая куча порчу на этой машине: запись за край блока обязана кончиться «free(): invalid pointer» и кодом -6."""
+    bad = ("import ctypes; c = ctypes.CDLL(None); c.malloc.restype = ctypes.c_void_p; c.malloc.argtypes = [ctypes.c_size_t]; c.free.argtypes = [ctypes.c_void_p]; "
+           "p = c.malloc(24); ctypes.memset(p + 24, 0x41, 1); c.free(p); print('не поймано')")
+    for name, pre in (("обычная", []), ("строгая", HEAP)):
+        r = subprocess.run([*pre, sys.executable, "-I", "-c", bad], capture_output=True, text=True, errors="replace")
+        print(f"КУЧА {name}: код {r.returncode}, {(r.stdout + r.stderr).strip()[:160]}", flush=True)
+
+
 def once(what, seed, nth, *more):
     import glob
+    if "heap" in more:
+        heap_works()
     dumb = next((int(q[1:]) for q in more if q[0] == "!"), DUMB)
     head = "head" in more
     tight = HEAP if "heap" in more else []

@@ -32,6 +32,9 @@ func run(t: Node, seed_v: int) -> void:
 	v.erase("site")
 	v.stage = ""
 	v.work = -500.0
+	v.pop = maxi(int(v.pop), G.folk.dwellings(v).size() * 2 + 2)  # по двое в доме: на хуторе живут просторнее
+	G.folk._people(v)
+	await t.sec(2.0)
 	for d: Vector3 in G.folk.dwellings(v):
 		var home := d + Vector3(0, 0.4, 0)
 		var g := Doorway.of(v, home)

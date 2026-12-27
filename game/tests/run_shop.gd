@@ -107,6 +107,7 @@ func _build(t: Node, tell: bool) -> void:
 func _open(t: Node, shop: Dictionary) -> Person:
 	G.sky.time = floorf(G.sky.time) + 0.42
 	await t.till(func() -> bool: return G.folk.shops.keeper(v, shop) != null, 45.0)
+	await t.till(func() -> bool: return G.folk.shops.refuse(v, shop) == "", 45.0)  # из дома вышел, а до прилавка ещё идти
 	return G.folk.shops.keeper(v, shop)
 
 

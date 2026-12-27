@@ -1,5 +1,5 @@
 extends RefCounted
-## Подход к деревне, где ещё не были: с 350 до 60 м ровным ходом, кадр каждые 15 м с одной прямой. Дома не должны сдвигаться и меняться.
+## Подход к деревне, где ещё не были: с 350 до 60 м ровным ходом, глаз в 32 м над землёй: ниже всё закрывает лес; кадр каждые 15 м с одной прямой. Дома не должны сдвигаться и меняться.
 ## В журнале - места домов на каждом шаге и самый долгий счёт главного потока между снимками.
 var worst := 0.0
 var sum := 0.0
@@ -13,7 +13,7 @@ func eye(at: Vector3, to: Vector3) -> void:
 	P.pitch = asin(clampf(d.normalized().y, -1.0, 1.0))
 func point(c: Vector3, dir: Vector3, r: float) -> Vector3:
 	var p := c + dir * r
-	return Vector3(p.x, maxf(G.world.top(p.x, p.z), c.y) + 9.0, p.z)
+	return Vector3(p.x, maxf(G.world.top(p.x, p.z), c.y) + 32.0, p.z)
 func frames(t: Node, c: Vector3, dir: Vector3, from: float, to: float, secs: float) -> void:
 	worst = 0.0
 	sum = 0.0
@@ -25,7 +25,7 @@ func frames(t: Node, c: Vector3, dir: Vector3, from: float, to: float, secs: flo
 		eye(point(c, dir, lerpf(from, to, (Time.get_ticks_msec() - u) / (secs * 1000.0))), c + Vector3(0, 4, 0))
 		await t.get_tree().process_frame
 		var now := BuiltoStructure.cpu_time()
-		var ms := (now - was) / 1e6
+		var ms := (now - was) / 1e3
 		was = now
 		worst = maxf(worst, ms)
 		sum += ms
@@ -38,7 +38,7 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 	var all := []
 	for tier: int in [1, 2]:
 		for q: Dictionary in F.around(P.global_position, 9):
-			if Fate.birth(q) == tier and not q.get("wild", false) and not q.get("born", false) and not q.has("sited") and not q.get("ready", false) and Fate.doom(q) > 500.0 and Layout.fits(q) and G.flat(q.p).distance_to(G.flat(P.global_position)) > 450.0:
+			if Fate.birth(q) == tier and q.style in ["wood", "stone", "adobe"] and not q.get("wild", false) and not q.get("born", false) and not q.has("sited") and not q.get("ready", false) and Fate.doom(q) > 500.0 and Layout.fits(q) and G.flat(q.p).distance_to(G.flat(P.global_position)) > 450.0:
 				all.append(q)
 				break
 	print("ДЕРЕВЕНЬ ДЛЯ ПОДХОДА ", all.size())

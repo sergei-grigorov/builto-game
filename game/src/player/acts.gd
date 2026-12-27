@@ -2162,11 +2162,12 @@ func _o_piece(q: Build.Piece) -> void:
 		return
 	if not q.data.has("poly") and q.fix != "":
 		_o_fixture(q)
-	elif q.item == "block" and q.v == null:
-		# Заглянул в колодец - до ворота рукой подать.
-		for i in G.build.structure.near(q.xf.origin + Vector3(0, 0.9, 0), 1.1):
+	elif (q.item == "block" or q.data.has("shaft")) and q.v == null:
+		# Заглянул в колодец - до ворота рукой подать. Лестница в шахте - его часть, а не чья-то лестница.
+		var deep: bool = q.data.has("shaft")
+		for i in G.build.structure.near(q.xf.origin + Vector3(0, 2.4 if deep else 0.9, 0), 3.4 if deep else 1.1):
 			var h: Build.Piece = G.build.parts.get(i)
-			if h and h.fix == "wellhead":
+			if h and h.fix == "wellhead" and (not deep or G.flat(h.xf.origin - q.xf.origin).length() < 1.2):
 				_o_fixture(h)
 				return
 	if q.fix in ["door", "shutter"]:
