@@ -1610,6 +1610,7 @@ func _hauled(_dt: float) -> bool:
 		return ship.kedge.ready()
 	if DeckLine.able(ship) == 0:
 		return true  # на борту один рулевой, он и толкает
+	ship.rig.slack()
 	var l := DeckLine.hold(ship, "pole", ship.pilot.shove)
 	l.draw()
 	return l.count() > 0 or Time.get_ticks_msec() - l.since > 20000

@@ -83,6 +83,20 @@ func _spot(i: int) -> Dictionary:
 	return _spots[i]
 
 
+var _took := {}  # номер -> когда за ним закрепили место
+
+
+## Место, куда ещё нужен человек. -1 - хватает. Ушёл кто-то к трапу или к якорю - его место занимает другой.
+func _free() -> int:
+	if _men.size() < most():
+		return _men.size()
+	var now := Time.get_ticks_msec()
+	for i in _men.size():
+		if now - maxi(int(_on.get(i, 0)), int(_took.get(i, 0))) > 9000:
+			return i
+	return -1
+
+
 ## Занят ли этим матрос. Зовёт Mate каждый кадр.
 static func mate(b: Mate, q: Person, dt: float) -> bool:
 	var l := b.ship.deck_line
@@ -126,10 +140,16 @@ static func sailor(b: Harbor.Hand, q: Person, dt: float) -> bool:
 		return b.post != Vector3.INF
 	var i := l._men.find(b)
 	if i < 0:
-		if l._men.size() >= l.most() or b.helm and Harbor.free_hands(b.trip) > 0:
+		if b.helm and Harbor.free_hands(b.trip) > 0:
 			return b.post != Vector3.INF
-		i = l._men.size()
-		l._men.append(b)
+		i = l._free()
+		if i < 0:
+			return b.post != Vector3.INF
+		if i == l._men.size():
+			l._men.append(b)
+		else:
+			l._men[i] = b
+		l._took[i] = Time.get_ticks_msec()
 		if b.post == Vector3.INF:
 			b.post = b.at
 	if b.go(q, l._spot(i), dt):
@@ -149,7 +169,7 @@ func _haul(u: Shaped.Soup) -> void:
 	var near: Vector3 = rope[0]
 	at.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(near) < b.distance_squared_to(near))
 	for p: Vector3 in at:
-		pts.append(Vector3(p.x * 0.3, p.y + 1.0, p.z))
+		pts.append(Vector3(p.x * 0.45, p.y + 1.0, p.z))  # под самые руки
 	var end: Vector3 = pts[-1]
 	pts.append(Vector3(end.x * 0.5, end.y - 0.95, end.z + (0.7 if end.z >= near.z else -0.7)))
 	var mark := 0.6 - fposmod(_run, 0.6)
@@ -172,6 +192,24 @@ func _haul(u: Shaped.Soup) -> void:
 		Props.bar(u, c0, c1, 0.05, 0.05, Shaped.ROPE)
 
 
+var _plant := {}  # номер -> где шест стоит в дне, в мире
+
+
+## Нижний конец шеста, в осях судна. Упёрся - стоит в дне на одном месте, а судно от него уходит; перехватывает - выдернул, пронёс вперёд
+## и воткнул заново. Глубже, чем достаёт, им гребут.
+func _foot(i: int, near: Vector3, push: bool, up: float) -> Vector3:
+	var w := v.global_transform * near
+	var l := G.water.level(w)
+	var floor_ := G.world.surface(w.x, w.z, l + 0.2) if l > -900.0 else w.y - 2.0
+	if l - floor_ > 5.0:
+		return v.to_local(Vector3(w.x, l - 1.6, w.z))
+	var at := Vector3(w.x, floor_ - 0.12, w.z)
+	if push and _plant.has(i) and (_plant[i] as Vector3).distance_to(at) < 2.4:
+		return v.to_local(_plant[i])
+	_plant[i] = at
+	return v.to_local(at if push else at + Vector3(0, 0.7 * clampf(1.0 - absf(up - 0.5) * 2.0, 0.0, 1.0), 0))
+
+
 ## Шесты: от рук за борт, в дно или в причал.
 func draw() -> void:
 	var now := Time.get_ticks_msec()
@@ -186,8 +224,9 @@ func draw() -> void:
 		v.add_child(_node)
 	var u := Shaped.Soup.new()
 	var away := (v.global_transform.basis.inverse() * -to * Vector3(1, 0, 1)).normalized()
-	var push := sin(Rowing.phase() * 0.62) * 0.25
-	var deep := v.to_local(Vector3(v.global_position.x, G.water.level(v.global_position), v.global_position.z)).y - 1.6
+	var beat := Rowing.phase() * 0.62
+	var push := sin(beat) * 0.25
+	var rises := cos(beat) > 0.0  # упирается, а не перехватывает
 	if kind == "line" and not rope.is_empty() and count() > 0:
 		_haul(u)
 	for i: int in _on if kind != "line" else {}:
@@ -196,6 +235,6 @@ func draw() -> void:
 		var out: Vector3 = _spots[i].get("out", away)
 		var a: Vector3 = _spots[i].at + Vector3(0, 1.15, 0) + out * (0.35 + push)
 		var k := 2.0 if absf(out.z) > absf(out.x) else 1.3
-		var b := Vector3(a.x + out.x * (k + 0.8), deep, a.z + out.z * (k + 0.8))
+		var b := _foot(i, a + out * (k + 0.8), rises, absf(push - 0.25) * 2.0)
 		Props.bar(u, a - (b - a).normalized() * 0.9, b, 0.045, 0.035, Color("a9865a"))
 	_node.mesh = Shaped.to_mesh(u) if not _on.is_empty() and count() > 0 else null

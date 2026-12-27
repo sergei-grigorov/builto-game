@@ -702,6 +702,7 @@ func _go(t: Dictionary, s: Vehicle, dt: float) -> bool:
 			t.from_yaw = s.global_rotation.y
 	else:
 		t.erase("from_yaw")
+		t.erase("bow")
 	var idle: bool = still and G.flat(s.linear_velocity).length() < 0.25 and float(t.get("hail", 0.0)) <= 0.0
 	t.slow = float(t.get("slow", 0.0)) + dt if idle else maxf(0.0, float(t.get("slow", 0.0)) - dt)
 	if float(t.slow) > 8.0:
@@ -826,7 +827,7 @@ static func _deeper(s: Vehicle, need: float) -> Vector3:
 
 
 const POLE := 4.5  # глубже этого шестом до дна не достать
-const TARRY := 20000  # мс: не дошёл никто - дальше не ждут, рулевой справляется сам, кое-как
+const TARRY := 30000  # мс: столько ждут, пока кто-нибудь дойдёт до места, а потом расставляют людей заново
 
 
 ## Судно без хода двигает команда: шестами с борта, а где до дна не достать - выбирают шкот вынесенного на ветер стакселя или гика. Лодку
@@ -839,15 +840,27 @@ func _shift(t: Dictionary, s: Vehicle, how: String, to: Vector3) -> float:
 	var deep := far and s.rig.can_back()
 	var bow := true
 	if deep and how == "spin":
-		# Стаксель на ветру валит нос под ветер, а чтобы привести к ветру, выбирают гика-шкот на корме.
-		bow = signf((s.global_basis.inverse() * Vehicle.wind_dir()).x) == signf((s.global_basis.inverse() * to).x) or not s.rig.has_boom()
+		# Стаксель на ветру валит нос под ветер, а чтобы привести к ветру, выбирают гика-шкот на корме. Решают раз на весь поворот.
+		if not t.has("bow"):
+			t.bow = signf((s.global_basis.inverse() * Vehicle.wind_dir()).x) == signf((s.global_basis.inverse() * to).x) or not s.rig.has_boom()
+			if s.deck_line:
+				s.deck_line.clear()
+				s.deck_line = null
+		bow = t.bow
 	var l := DeckLine.hold(s, "line" if deep else how, s.global_position + s.global_basis.z * s._len * (-1.0 if bow else 1.0) if deep else to)
 	var n := l.count()
 	if deep:
 		l.rope = s.rig.back(bow, clampf(float(n) / l.most(), 0.3, 1.0) if n > 0 else 0.0)
+	else:
+		s.rig.slack()  # работают шестами - шкоты растравлены: под полными парусами судно само тащило бы на откос
 	l.draw()
 	if n == 0:
-		return 0.0 if Time.get_ticks_msec() - l.since < TARRY else 0.25
+		# Без рук судно не повернёт и не пойдёт. Долго никого нет - места заняты теми, кто ушёл по другому делу: зовут заново.
+		if Time.get_ticks_msec() - l.since > TARRY:
+			l.clear()
+			s.deck_line = null
+		return 0.0
+	l.since = Time.get_ticks_msec()
 	return clampf(float(n) / l.most(), 0.3, 1.0) * (0.6 if deep else 0.4 if far else 1.0)  # без парусов на глубине гребут теми же шестами
 
 
@@ -859,6 +872,7 @@ static func free_hands(t: Dictionary) -> int:
 ## Стоят на месте: гасят ход, а качает и держит судно вода.
 static func _rest(s: Vehicle) -> void:
 	s.lead(Vector3.ZERO, 3.0, 0.0, 1.0)
+	s.rig.slack()
 
 
 ## Каким ходом идти. Нос ещё не на дороге - судно описывает дугу, а промерена только дорога: мелко впереди - разворачиваются на месте,
