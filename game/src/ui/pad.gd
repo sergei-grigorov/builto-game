@@ -503,13 +503,22 @@ func _look_of(n: String) -> Array:
 	return []
 
 
+const LAZY: Array[String] = ["veil", "panels"]  # часы, рюкзак и чаши меняются понемногу: смотреть, не пора ли перерисовать, хватает раза в три кадра
+var _beat := 0
+var _held_was := 0
+
+
 func _refresh() -> void:
 	var on := G.player.active
+	_beat += 1
+	var held := _hold.hash()
+	var all := _beat % 3 == 0 or held != _held_was or G.player.bag.count("compass") > 0  # палец коснулся - отвечаем сразу; компас вертится плавно
+	_held_was = held
 	_main_scale = move_toward(lerpf(_main_scale, 0.93 if _hold.has("main") else 1.0, 0.35), 0.93 if _hold.has("main") else 1.0, 0.002)
 	for n: String in _faces:
 		var f: Face = _faces[n]
 		f.visible = on
-		if not on:
+		if not on or not all and f.seen != 0 and n in LAZY:
 			continue
 		var h := [_look_of(n), size, _safe].hash()
 		if h != f.seen:

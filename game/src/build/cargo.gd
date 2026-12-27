@@ -250,9 +250,16 @@ static func lashed_view(p: Build.Piece, parent: Node3D) -> void:
 	parent.add_child(n)
 
 
+const SPOTS: Array[Vector3] = [Vector3(0, 0.12, 0.42), Vector3(0, 0.12, -0.50), Vector3(0, 0.12, 1.34), Vector3(0, 0.12, -1.38), Vector3(0, 0.50, 0.42)]
+## То же, когда в шлюпке сидят: гребцы на первой банке, старший на третьей, и под ноги им груз не кладут. Последнее - если мест нет.
+const MANNED: Array[Vector3] = [Vector3(0, 0.12, 0.46), Vector3(0, 0.12, -1.42), Vector3(0, 0.12, 1.56), Vector3(0, 0.50, 0.46), Vector3(0, 0.12, -0.48)]
+const RAFT: Array[Vector3] = [Vector3(0, 0.12, 0.62), Vector3(0, 0.12, 0.0), Vector3(0, 0.50, 0.62), Vector3(0, 0.50, 0.0)]  # между гребцами и рулевым
+
+
 ## Груз в лодке: тара между банками, сверху два витка каната к бортам. Так возят все - команда, отряд и жители.
-static func tied(parent: Node3D, load: Array, n: int) -> void:
+static func tied(parent: Node3D, load: Array, n: int, spots: Array = SPOTS) -> void:
 	var u := Shaped.Soup.new()
+	n = mini(n, spots.size())
 	for i in n:
 		var id := str(load[i % load.size()][0])
 		id = id if id == "cannon" else box_for(id, i)
@@ -262,10 +269,11 @@ static func tied(parent: Node3D, load: Array, n: int) -> void:
 		var a := m.mesh.get_aabb()
 		var k := 0.6
 		m.scale = Vector3.ONE * k
-		var at: Vector3 = [Vector3(0, 0.12, 0.42), Vector3(0, 0.12, -0.50), Vector3(0, 0.12, 1.34), Vector3(0, 0.12, -1.38), Vector3(0, 0.50, 0.42)][i]
+		var at: Vector3 = spots[i]
 		m.position = at - (a.position + a.size * Vector3(0.5, 0.0, 0.5)) * k
-		if i < 4:
-			var h := at.y + a.size.y * k + (0.38 if i == 0 and n > 4 else 0.0) + 0.015
+		if at.y < 0.3:
+			var above := spots.slice(0, n).any(func(p: Vector3) -> bool: return p.y > 0.3 and absf(p.z - at.z) < 0.1)
+			var h := at.y + a.size.y * k + (0.38 if above else 0.0) + 0.015
 			var w := a.size.x * k * 0.5 + 0.02
 			for z: float in [-0.11, 0.11]:
 				var q := [Vector3(-0.66, 0.36, at.z + z * 1.6), Vector3(-w, h, at.z + z), Vector3(w, h, at.z + z), Vector3(0.66, 0.36, at.z + z * 1.6)]

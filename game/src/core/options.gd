@@ -4,9 +4,9 @@ class_name Options
 const PATH := Lang.SAVED
 const BASE: Dictionary = {"quality": 1, "scale": 0.0, "grass": 1, "fps": 60, "shadows": true, "ink": false, "stats": false, "tips": true, "tap": true, "sens": 1.0, "sound": 0.9, "music": 0.55, "invert": false, "auto60": 0, "lang": ""}
 
-## Чем жертвовать, когда телефон не успевает. Замер на Adreno 619: чёткость ниже 75% почти ничего не даёт, дальше уходит
-## густота травы вдали, а тени - в самом конце. Чёткость, доля травы, тени.
-const LADDER: Array = [[1.00, 1.0, true], [0.92, 1.0, true], [0.85, 1.0, true], [0.80, 1.0, true], [0.78, 0.8, true], [0.75, 0.6, true], [0.75, 0.45, true], [0.75, 0.35, false]]
+## Чем жертвовать, когда телефон не успевает. Замер 2.275.631 на Adreno 619: с 75% до 50% видеочип легче на 7-9 мс из 33, а тени не
+## стоят и половины миллисекунды - их и не трогаем. Чёткость, доля травы, тени.
+const LADDER: Array = [[1.00, 1.0, true], [0.92, 1.0, true], [0.85, 1.0, true], [0.80, 1.0, true], [0.78, 0.8, true], [0.75, 0.6, true], [0.70, 0.6, true], [0.65, 0.5, true]]
 const START := 3
 
 static var shadows_fit := true

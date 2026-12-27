@@ -21,6 +21,22 @@ static func _flat(c: Color, glow := 0.0) -> Material:
 	return _mats[k]
 
 
+static var _bits: Dictionary = {}  # крошка и клуб одного цвета лепятся один раз
+
+
+static func _bit(c: Color, size: float, glow: float) -> Mesh:
+	var k := "%s %.3f %.2f" % [c.to_html(), size, glow]
+	if not _bits.has(k):
+		var m := SphereMesh.new()
+		m.radius = size * 0.72
+		m.height = size * 0.95
+		m.radial_segments = 7
+		m.rings = 3
+		m.material = _flat(c, glow)
+		_bits[k] = m
+	return _bits[k]
+
+
 static func burst(p: Vector3, c: Color, n := 10, power := 2.0, size := 0.05, glow := 0.0, dir := Vector3.UP) -> void:
 	if G.game == null or G.player == null or G.player.global_position.distance_to(p) > 45.0:
 		return
@@ -39,13 +55,7 @@ static func burst(p: Vector3, c: Color, n := 10, power := 2.0, size := 0.05, glo
 	q.scale_amount_min = 0.5
 	q.scale_amount_max = 1.4
 	# Крошка - окатанные комочки, а не кубики.
-	var m := SphereMesh.new()
-	m.radius = size * 0.72
-	m.height = size * 0.95
-	m.radial_segments = 7
-	m.rings = 3
-	m.material = _flat(c, glow)
-	q.mesh = m
+	q.mesh = _bit(c, size, glow)
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_here(q, p)
 	G.tree.create_timer(1.6).timeout.connect(q.queue_free)

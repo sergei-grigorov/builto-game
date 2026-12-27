@@ -709,11 +709,12 @@ const PAINTS: Dictionary = {
 	"melt": {"ground": "ground", "lumps": "lumps"},
 	"built": {"ground": "ground"},
 	"clean": {"ground": "ground"},
+	"lite": {"ground": "ground", "lumps": "lumps"},
 	"leaf": {"ground": "ground"},
 	"leaf_near": {"ground": "ground"},
 }
 ## У каких материалов есть контур и какой.
-const INK: Dictionary = {"solid": "ink", "solid:skin": "ink:skin", "solid:flip": "ink", "multi": "ink", "person": "ink:skin", "person:hand": "ink:hand", "solid:hand": "ink:hand", "multi:built": "ink", "built": "ink", "clean": "ink", "house": "ink", "leaf": "ink", "leaf_near": "ink", "leaf:0": "ink:0", "leaf:1": "ink:1", "leaf:2": "ink:2", "leaf:3": "ink:3", "leaf:4": "ink:4", "multi:0": "ink:0", "multi:1": "ink:1", "multi:2": "ink:2", "multi:3": "ink:3", "multi:4": "ink:4"}
+const INK: Dictionary = {"solid": "ink", "solid:skin": "ink:skin", "solid:flip": "ink", "multi": "ink", "person": "ink:skin", "person:hand": "ink:hand", "solid:hand": "ink:hand", "multi:built": "ink", "built": "ink", "clean": "ink", "lite": "ink", "house": "ink", "leaf": "ink", "leaf_near": "ink", "leaf:0": "ink:0", "leaf:1": "ink:1", "leaf:2": "ink:2", "leaf:3": "ink:3", "leaf:4": "ink:4", "multi:0": "ink:0", "multi:1": "ink:1", "multi:2": "ink:2", "multi:3": "ink:3", "multi:4": "ink:4"}
 
 
 ## Материалы на весь мир одни и те же - меньше переключений у видеочипа. После двоеточия - разновидность:
@@ -756,12 +757,13 @@ const PLAIN_KINDS: Array[int] = [0, 12, 13, 16, 17, 18, 19, 20, 22, 23, 24, 25] 
 const CLEAN_KINDS: Array[int] = [0, 13, 16, 22, 23, 24]  # а на этих нет и рисунка: им - clean
 const HOUSE_KINDS: Array[int] = [0, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]  # этим - house: всё, что не качается
 const LIVE_KINDS: Array[int] = [0, 1, 2, 3, 4, 10, 11, 14, 15, 21]  # а этим - leaf
+const LITE_KINDS: Array[int] = [0, 6, 7, 8, 9, 12, 13, 16, 17, 18, 19, 22, 23, 24, 25, 28, 29, 30, 31]  # и поодаль - lite: всё, у чего рисунок ложится по граням, а не вокруг ствола
 static var _simple: Dictionary = {}  # модель и список -> хватает ли
 
 
 ## Есть ли в модели только эти виды поверхности.
 static func only(model: String, list: Array[int]) -> bool:
-	var key := [model, list.size()]
+	var key := [model, list]
 	if not _simple.has(key):
 		var ok := true
 		var m := mesh(model)
@@ -788,6 +790,14 @@ static func snow(on: bool) -> void:
 		return
 	_snowy = on
 	mat("clean").shader = load("res://shaders/%s.gdshader" % ("built" if on else "clean"))
+	mat("lite").shader = load("res://shaders/%s.gdshader" % ("house" if on else "lite"))
+
+
+## Та же краска для стоящего поодаль: house и built сменяет lite, остальное годится как есть.
+static func far_mat(own: Material, far: bool, model: String) -> Material:
+	if far:
+		return mat("lite") if (own == mat("house") or own == mat("built")) and only(model, LITE_KINDS) else own
+	return built_mat(model) if own == mat("lite") else own
 
 
 ## Чем рисовать растение: дерево, куст и траву - лёгким leaf, камешки и палки на земле - общим multi.

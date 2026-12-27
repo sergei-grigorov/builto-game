@@ -295,7 +295,7 @@ static func _pane(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorAr
 			Sashes.far(v, n, c, uv, xf * Transform3D(Basis(Vector3.UP, 0.0 if e > 0.0 else PI), Vector3.ZERO), size, win, q[3], flat)
 		return
 	var rim := Color("f1e3c6") if win else Color("c27d45")
-	var fill := Color("7fb6c9") if win else Color("cc864a")
+	var fill := Sashes.GLASS if win else Color("cc864a")
 	var shut: Variant = Fitted.SHUT[int(q[3].shut) % Fitted.SHUT.size()] if win and (q[3] as Dictionary).has("shut") else null
 	if not flat and side != 0.0:
 		# Изнутри на модель не смотрят: только то, что торчит на улицу.
@@ -445,6 +445,7 @@ static func shell(key: String, list: Array, bare_ := false) -> ArrayMesh:
 				var dye := _dye(q[3].paint, G.mesh(pm), pm) if q[3].has("paint") else Color.WHITE
 				for x: Transform3D in (Build.clad(q[0], q[1], q[2], q[3]) + [[], []])[1]:
 					_add(v, n, c, uv, G.mesh(pm), x, x.basis, dye)
+				_soffit(v, n, c, uv, q)
 				continue
 			var m: Mesh = G.mesh(Build.far_mesh(q[0], Items.get_def(q[0]).part.mesh))
 			_add(v, n, c, uv, m, (q[1] as Transform3D) * Transform3D(Basis.from_scale(q[2]), Vector3.ZERO), (q[1] as Transform3D).basis, _dye(q[3].paint, m, q[0]) if q[3].has("paint") else Color.WHITE)
@@ -452,7 +453,7 @@ static func shell(key: String, list: Array, bare_ := false) -> ArrayMesh:
 			if bare_:
 				var side := float((q[3] as Dictionary).get("out", 1))
 				var win: bool = q[0] == "window"
-				_quad(v, n, c, uv, (q[1] as Transform3D) * Transform3D(Basis(Vector3.UP, 0.0 if side >= 0.0 else PI), Vector3(0, 0, (1.0 if side >= 0.0 else -1.0) * 0.21)), (q[2] as Vector3).x * 1.1, (q[2] as Vector3).y * 1.05, Color("9dbfc4") if win else Color(str((q[3] as Dictionary).get("leaf", "cc864a"))), 0.0)
+				_quad(v, n, c, uv, (q[1] as Transform3D) * Transform3D(Basis(Vector3.UP, 0.0 if side >= 0.0 else PI), Vector3(0, 0, (1.0 if side >= 0.0 else -1.0) * 0.21)), (q[2] as Vector3).x * 1.1, (q[2] as Vector3).y * 1.05, Sashes.GLASS.lightened(0.14) if win else Color(str((q[3] as Dictionary).get("leaf", "cc864a"))), 0.0)
 			else:
 				_pane(v, n, c, uv, q, true)
 		elif (q[3] as Dictionary).has("step"):
@@ -507,6 +508,14 @@ static func shell(key: String, list: Array, bare_ := false) -> ArrayMesh:
 				_box(v, n, c, uv, q[1], q[2], Color("a97b4c"), 12.0)
 	_nook(v, n, c, _eave(list))
 	return _done(v, n, c, uv, true)
+
+
+## Подшивка под куском кровли: у простой черепицы нарисованы только верх и торцы, и со свеса снизу было видно небо сквозь голую лесенку.
+static func _soffit(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, q: Array) -> void:
+	var t: Transform3D = q[1]
+	var s: Vector3 = q[2]
+	var e := 1.0 if t.basis.y.y >= 0.0 else -1.0
+	_quad(v, n, c, uv, t * Transform3D(Basis(Vector3.RIGHT * e, Vector3.BACK, Vector3.DOWN * e), Vector3(0, e * (s.y * 0.5 - 0.02), 0)), s.x, s.z, Color("a9774a"), 0.0)
 
 
 ## Стены и фронтоны дома из каталога по его объёмам.
@@ -646,13 +655,13 @@ static func _painted(m: ArrayMesh) -> ArrayMesh:
 	var plain: Variant = G.noted(m, "plain")
 	if plain != null:
 		for i in plain.size():
-			m.surface_set_material(i, G.mat("built" if plain[i] else "house"))
+			m.surface_set_material(i, G.mat("lite"))
 	return m
 
 
 ## Чем красить узел с этой сеткой: null - у частей краски свои.
 static func _coat(m: Mesh) -> Material:
-	return G.mat("bare:fine") if G.noted(m, "soil") != null else null if G.noted(m, "plain") != null else G.mat("house")
+	return G.mat("bare:fine") if G.noted(m, "soil") != null else null if G.noted(m, "plain") != null else G.mat("lite")
 
 
 static func _quad(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, t: Transform3D, w: float, h: float, col: Color, kind: float) -> void:
@@ -1623,6 +1632,12 @@ func _scan(t: Town, me: Vector3) -> void:
 	var here := G.flat(me)
 	var until := Time.get_ticks_usec() + SCAN
 	var from: int = t.scan.i
+	if from == 0 and t.real.is_empty() and t.ward.is_empty() and here.distance_to(here.clamp(G.flat(t.box.position), G.flat(t.box.end))) > AHEAD + 24.0:
+		# Весь город дальше, чем раскрывают дома: перебирать две сотни дворов незачем.
+		t.scan = {}
+		t.near = near
+		t.drafts = -1
+		return
 	for i in range(from, lots.size()):
 		if i % 8 == 7 and i > from and Time.get_ticks_usec() > until:
 			t.scan.i = i

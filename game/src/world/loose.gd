@@ -13,6 +13,26 @@ var litter := Litter.new()
 
 func _ready() -> void:
 	add_child(litter, false, Node.INTERNAL_MODE_BACK)  # среди вещей его не видно
+	var rock := G.mesh(Items.get_def("boulder").get("m", "boulder"))
+	if rock != null:
+		G.job(func() -> void: G.ripen([LooseItem.hull(rock, 1.0)]))  # к первому обвалу форма уже есть
+
+
+var _soon: Array[Array] = []  # [что, где, скорость, деревенское ли]
+
+
+## Бросить на землю, но не всё в одном кадре: ветки упавшего дерева и камни обвала ложатся по одной вещи за кадр.
+func later(st: Dictionary, p: Vector3, vel := Vector3.ZERO, own := false) -> void:
+	_soon.append([st, p, vel, own])
+
+
+func _shed() -> void:
+	if _soon.is_empty():
+		return
+	var q: Array = _soon.pop_front()
+	var b := drop(q[0], q[1], q[2])
+	if q[3]:
+		b.set_meta("own", true)
 
 
 func size_of(st: Dictionary) -> Vector3:
@@ -170,6 +190,7 @@ func drop(st: Dictionary, p: Vector3, vel := Vector3.ZERO) -> LooseItem:
 
 
 func _process(dt: float) -> void:
+	_shed()
 	_tick -= dt
 	if _tick > 0.0 or G.player == null:
 		return

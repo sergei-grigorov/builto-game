@@ -435,6 +435,23 @@ const PUFF := 12.0  # дальше круглый край дощечки кро
 const LAG := 1.15  # назад, к простому виду, участок уходит дальше, чем подошёл: на границе ничего не мигает
 
 
+const LITE := 22.0  # дальше рельеф штукатурки и мягкая кромка тени тоньше точки: красит lite
+
+
+## Краска участка по расстоянию: вблизи house и built, поодаль lite. Тающий узел получит свою, когда проявится.
+func _repaint(k: Vector3i, r: Dictionary) -> void:
+	var far := _region_gap(k) > LITE * (1.0 if r.get("lite", false) else LAG)
+	if r.get("lite", false) == far:
+		return
+	r.lite = far
+	for m: String in r.mm:
+		var n: MultiMeshInstance3D = r.mm[m]
+		if not n.has_meta("melt"):
+			n.material_override = G.far_mat(n.material_override, far, m)
+		else:
+			r.lite = not far  # ещё тает: переспросим в следующий обход
+
+
 ## Выбрать участку подробность по расстоянию. Правда - она сменилась.
 func _refine(k: Vector3i, r: Dictionary) -> bool:
 	var gap := _region_gap(k)
@@ -850,9 +867,9 @@ static func clad(item: String, xf: Transform3D, s: Vector3, data: Dictionary) ->
 
 ## Перерисовать участок. Детали помнят свой готовый вид (Piece.looks), поэтому второй раз участок просто склеивается.
 ## Куча одинаковых деталей участка: одна сетка на много мест.
-func _heap(m: String, painted: bool) -> MultiMeshInstance3D:
+func _heap(m: String, painted: bool, far := false) -> MultiMeshInstance3D:
 	var n := G.many()
-	n.material_override = G.built_mat(m)
+	n.material_override = G.far_mat(G.built_mat(m), far, m)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = painted
@@ -876,7 +893,7 @@ func _prepare(j: Dictionary, until: int) -> bool:
 		j.cut = (j.hewn as Dictionary).keys().filter(func(k: Variant) -> bool: return not had.has(k))
 	while not (j.ask as Array).is_empty():
 		var m: String = j.ask.pop_back()
-		var n := _heap(m, j.painted)
+		var n := _heap(m, j.painted, r.get("lite", false))
 		n.visible = false
 		var f: PackedFloat32Array = j.groups[m]
 		n.multimesh.instance_count = f.size() / (16 if j.painted else 12)
@@ -1202,7 +1219,7 @@ func _finish(j: Dictionary) -> void:
 				n.visible = true
 				r.sums[m] = hash(groups[m])
 			else:
-				n = _heap(m, j.painted)
+				n = _heap(m, j.painted, r.get("lite", false))
 			r.mm[m] = n
 			born.append(n)
 		var tinted: bool = j.painted
@@ -2109,6 +2126,7 @@ func _patrol() -> void:
 			continue
 		if r.get("ready", false) and not r.get("seen", false):
 			_reveal(k)
+		_repaint(k, r)
 		_shade_near(k, r)
 		if not (r.get("forms", {}) as Dictionary).is_empty():
 			Shaped.focus(r.forms, G.player.camera.global_position)

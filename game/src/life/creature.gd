@@ -381,6 +381,15 @@ func _look_out(dt: float, dist: float) -> void:
 
 
 func _physics_process(dt: float) -> void:
+	if _lived == Engine.get_process_frames() and _acc + dt <= 3.0 * STEP - 0.004 and not rider and not yoke:
+		# В этом кадре уже жил: остальные его шаги физики только едет дальше, см. due.
+		_acc += dt
+		if _coast != Vector3.ZERO:
+			global_position += _coast * dt
+			_ahead += dt
+		if _spin > 0.0:
+			rotation.y = rotate_toward(rotation.y, _yaw, _spin)
+		return
 	var off := global_position.distance_squared_to(G.player.global_position) > FAR_OFF * FAR_OFF and not dead and rider == false
 	_acc += dt
 	if not rider and not yoke and not due(_acc, _lived, (SPARE * 3 if _idles() else 3) if off else _often()):

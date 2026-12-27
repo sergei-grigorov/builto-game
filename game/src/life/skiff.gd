@@ -48,7 +48,7 @@ static func warm() -> void:
 static func _benches() -> Array[Vector3]:
 	var s: Array = Rowing.seats(Rowing.base(), Dockside.trim_boat())
 	var a: Vector3 = ((s[0][0] as Vector3) + (s[1][0] as Vector3)) * 0.5
-	return [a - Vector3(0, 0.10, 0), Vector3(0, a.y - 0.10, 2.1)]
+	return [a - Vector3(0, 0.10, 0), (Rowing.helm(s)[0] as Vector3) - Vector3(0, 0.10, 0)]  # второй - на кормовой банке, боком к борту
 
 
 func start() -> void:
@@ -106,7 +106,7 @@ static func _figures(seats: Array[Vector3]) -> ArrayMesh:
 static func _mold_figures(seats: Array[Vector3]) -> ArrayMesh:
 	var s := Shaped.Soup.new()
 	figure(s, seats[0], PI, false, 1)
-	figure(s, seats[1], 0.0, false, 3)
+	figure(s, seats[1], -PI * 0.5, false, 3)
 	return Shaped.to_mesh(s)
 
 
@@ -168,7 +168,8 @@ func seat(i: int) -> Array:
 	if step == "unload" and i == 1:
 		return [global_transform * Vector3(0, 0.24, 0.9), yaw, "work", "lift"]
 	var rows := i == 0 and not sail and step in ["out", "back"]
-	return [global_transform * _seats[i], yaw + (PI if i == 0 else 0.0), "sit", "row" if rows else ""]
+	var at := _seats[i] - Vector3(0.34 if sail and i == 0 else 0.0, 0, 0)  # под парусом посередине стоит мачта
+	return [global_transform * at, yaw + (PI if i == 0 else -PI * 0.5), "sit", "row" if rows else ""]
 
 
 static func _day() -> bool:
@@ -324,9 +325,8 @@ func _pack(what: Array, n: int) -> void:
 	if n <= 0:
 		return
 	_pile = Node3D.new()
-	_pile.position = Vector3(0, 0, 0.55)
 	add_child(_pile)
-	Cargo.tied(_pile, what, n)
+	Cargo.tied(_pile, what, n, Cargo.MANNED)
 
 
 func _physics_process(dt: float) -> void:

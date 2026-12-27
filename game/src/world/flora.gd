@@ -482,7 +482,7 @@ func _veil(eye: Vector3) -> void:
 			var k := c + Vector2i(dx, dz)
 			for it: Dictionary in _near.get(k, {}).get("items", []):
 				var d: Dictionary = FloraDefs.LIST[it.k]
-				if d.t != "tree" or chops.has(it.id):
+				if d.t != "tree" or _hacked(it.id):
 					continue
 				var far := G.flat(it.p - eye).length() - float(CROWN.get(d.m, 1.5)) * float(it.s)
 				if far < 1.6 and absf(it.p.y - eye.y) < 12.0:
@@ -556,7 +556,7 @@ func _plan_cell(k: Vector2i) -> Dictionary:
 		if _covered(Vector2(it.p.x, it.p.z), floors, float(WIDE.get(d.t, 0.0)) * float(it.s), float(CROWN.get(d.m, 1.5)) * float(it.s) if d.t == "tree" else 0.0):
 			continue  # на полу дома, на фундаменте и вплотную к стене ничего не растёт
 		keep.append(it)
-		if not chops.has(it.id):
+		if not _hacked(it.id):
 			var n := _kin(d, it)
 			if not sets.has(n):
 				sets[n] = PackedFloat32Array()
@@ -602,6 +602,10 @@ func _plant_cell(q: Dictionary) -> void:
 		var s: Dictionary = stumps[id]
 		var n := MeshInstance3D.new()
 		if not s.has("mesh"):
+			if G.player != null and G.player.active:
+				_carve(id)  # срез лепит рабочий поток, пень встанет, как только он готов
+				n.free()
+				continue
 			s.mesh = _hewn(s.it, s.cut, s.y, false)
 		n.mesh = s.mesh
 		n.material_override = G.mat("solid")
@@ -672,6 +676,19 @@ func _multi(mesh_name: String, list: Array, m: Material, shadow: bool) -> MultiM
 		Shade.cast(s, true, true)
 		n.add_child(s)
 	return n
+
+
+## Переставить растения клетки, но не в этом кадре: сперва счёт, потом узлы, потом множества, по кадру на каждое.
+func _ask_cell(k: Vector2i) -> void:
+	if not _near.has(k):
+		return
+	if G.player == null or not G.player.active:
+		_build_cell(k)
+		return
+	if _half.get("k") == k:
+		_drop_half()  # посчитана ещё по-старому
+	_queue.erase(k)
+	_queue.push_front(k)
 
 
 func rebuild_at(p: Vector3) -> void:
@@ -1231,6 +1248,25 @@ func _stump(it: Dictionary, cut: PackedFloat32Array, y: float) -> void:
 	_stump_cells[k].append(it.id)
 
 
+## Срез пня - в рабочем потоке; готов - клетка переставляется.
+func _carve(id: String) -> void:
+	var s: Dictionary = stumps[id]
+	if s.get("asked", false):
+		return
+	s.asked = true
+	var it: Dictionary = (s.it as Dictionary).duplicate()
+	var cut: PackedFloat32Array = s.cut
+	var y: float = s.y
+	var me := get_instance_id()
+	G.rush(func() -> void:
+		var m := Flora._hewn(it, cut, y, false)
+		(func() -> void:
+			var f: Variant = instance_from_id(me)
+			if f != null and (f as Flora).stumps.has(id):
+				(f as Flora).stumps[id].mesh = m
+				(f as Flora)._ask_cell(Flora.cell(it.p))).call_deferred())
+
+
 func grub(id: String) -> void:
 	if not stumps.has(id):
 		return
@@ -1470,12 +1506,12 @@ func chop(it: Dictionary, from: Vector3, power: float, folk := false) -> float:
 	var d: Dictionary = FloraDefs.LIST[it.k]
 	var q: Dictionary = chops.get(it.id, {})
 	if q.is_empty():
+		if _falling.any(func(f: Dictionary) -> bool: return f.it.id == it.id):
+			return 0.0  # уже валится
 		var cut := PackedFloat32Array()
 		cut.resize(20)
 		q = {"cut": cut, "it": it, "node": null, "y": 0.92 / maxf(it.s, 0.5)}
 		chops[it.id] = q
-		q.node = _live_tree(it, q)
-		rebuild_at(it.p)
 	var dir := G.flat(from - it.p).normalized()
 	var a: float = atan2(dir.y, dir.x) - it.a * -1.0
 	var bite := 0.17 * power / float(d.hp) / maxf(0.35, it.s)
@@ -1486,8 +1522,9 @@ func chop(it: Dictionary, from: Vector3, power: float, folk := false) -> float:
 	for i in 20:
 		var r := maxf(0.0, 1.0 - q.cut[i])
 		left += r * r / 20.0
-	(q.node.get_child(0) as MeshInstance3D).mesh = _trunk_mesh(it, q)
-	if left < 0.60:
+	if left >= 0.60:
+		_notch(it, q)
+	else:
 		# Падает от того, кто рубит: так можно выбрать сторону и не попасть под ствол.
 		var away: Vector3 = (it.p - from) * Vector3(1, 0, 1)
 		away = away.rotated(Vector3.UP, G.rng.randf_range(-0.3, 0.3))
@@ -1506,6 +1543,43 @@ func chop(it: Dictionary, from: Vector3, power: float, folk := false) -> float:
 		fell(it, away, false, folk, own)
 		return 0.0
 	return left
+
+
+## Рисует ли дерево свой узел с зарубкой, а не общее множество.
+func _hacked(id: Variant) -> bool:
+	return chops.has(id) and chops[id].node != null
+
+
+## Ствол с новой зарубкой лепит рабочий поток. После первого удара дерево стоит в общем множестве, пока не готов свой узел.
+func _notch(it: Dictionary, q: Dictionary) -> void:
+	if q.get("busy", false):
+		q.again = true
+		return
+	q.busy = true
+	q.again = false
+	var mine: Dictionary = it.duplicate()
+	var how := {"cut": (q.cut as PackedFloat32Array).duplicate(), "y": q.y}
+	var me := get_instance_id()
+	Mill.add(func() -> void:
+		var m := Flora._trunk_mesh(mine, how)
+		(func() -> void:
+			var f: Variant = instance_from_id(me)
+			if f != null:
+				(f as Flora)._notched(mine, m)).call_deferred(), Mill.RUSH)
+
+
+func _notched(it: Dictionary, m: ArrayMesh) -> void:
+	var q: Dictionary = chops.get(it.id, {})
+	if q.is_empty():
+		return  # уже упало
+	q.busy = false
+	if q.node == null:
+		q.node = _live_tree(it, m)
+		_ask_cell(cell(it.p))
+	else:
+		(q.node.get_child(0) as MeshInstance3D).mesh = m
+	if q.again:
+		_notch(it, q)
 
 
 ## Лесоруб валит туда, где ничего не построено и никто не стоит и не идёт: ни на дом, ни на остов судна, ни на себя. Кругом
@@ -1571,14 +1645,14 @@ func _call_out(from: Vector3) -> void:
 			return
 
 
-func _live_tree(it: Dictionary, q: Dictionary) -> Node3D:
+func _live_tree(it: Dictionary, trunk: ArrayMesh) -> Node3D:
 	var d: Dictionary = FloraDefs.LIST[it.k]
 	var n := Node3D.new()
 	n.transform = item_xf(it)
 	add_child(n)
 	var tr := MeshInstance3D.new()
 	tr.material_override = G.mat("solid")
-	tr.mesh = _trunk_mesh(it, q)
+	tr.mesh = trunk
 	Shade.cast(tr, true, false, true)
 	n.add_child(tr)
 	var cn := "%s%d_crown" % [d.m, int(it.t * 0.999 * int(d.get("v", 1)))]
@@ -1607,7 +1681,7 @@ static func trunk_of(it: Dictionary) -> Dictionary:
 
 ## Ствол с зарубкой: в каждой дольке своя глубина, поэтому видно, откуда рубили.
 ## Кора и срез - разные вершины, граница между ними чёткая.
-func _trunk_mesh(it: Dictionary, q: Dictionary, y0 := -0.30, y1 := -1.0) -> ArrayMesh:
+static func _trunk_mesh(it: Dictionary, q: Dictionary, y0 := -0.30, y1 := -1.0) -> ArrayMesh:
 	var t := trunk_of(it)
 	var top: float = t.h if y1 < 0.0 else y1
 	var hc: float = q.y
@@ -1878,8 +1952,6 @@ func fell(it: Dictionary, dir: Vector3, uproot: bool, folk := false, men := fals
 		var cut := PackedFloat32Array()
 		cut.resize(20)
 		q = {"cut": cut, "it": it, "node": null, "y": 0.92}
-	elif q.node:
-		q.node.queue_free()
 	chops.erase(it.id)
 	if dir.length() < 0.05:
 		dir = Vector3.FORWARD.rotated(Vector3.UP, G.rng.randf() * TAU)
@@ -1887,6 +1959,45 @@ func fell(it: Dictionary, dir: Vector3, uproot: bool, folk := false, men := fals
 	var long: float = maxf(float(d.len), float(d.h)) * float(it.s)
 	_beware(it.p, dir, long)
 	var hy: float = 0.0 if uproot else q.y
+	var root: bool = not uproot and float(d.len) > 0.0
+	if root:
+		_stump(it, q.cut, q.y)
+		if stumps.has(it.id):
+			stumps[it.id].asked = true  # срез пня придёт вместе с комлем
+	if planted.has(it.id):
+		planted.erase(it.id)
+	else:
+		gone[it.id] = 0
+	G.loose.undercut(it.p, 1.0)
+	_far_redo(it.p)
+	_falling.append({"it": it, "old": q.node, "dir": dir, "w": 0.12, "a": 0.0, "hy": hy, "t": 0.0, "own": folk, "men": men, "warn": 0.3, "L": long})
+	G.snd.at("crack", it.p, 4.0)
+	G.snd.at("treefall", it.p, 4.0, 0.0, 0.5)
+	# Комель и пень лепит рабочий поток. Дерево трогается с места, когда они готовы, а до тех пор стоит как стояло.
+	var mine: Dictionary = it.duplicate()
+	var how := {"cut": (q.cut as PackedFloat32Array).duplicate(), "y": q.y}
+	var me := get_instance_id()
+	Mill.add(func() -> void:
+		var butt := Flora._trunk_mesh(mine, how, -0.30) if uproot else Flora._hewn(mine, how.cut, how.y, true)
+		var foot := Flora._hewn(mine, how.cut, how.y, false) if root else null
+		(func() -> void:
+			var f: Variant = instance_from_id(me)
+			if f != null:
+				(f as Flora)._let_go(mine.id, butt, foot)).call_deferred(), Mill.RUSH)
+
+
+## Всё слеплено: дерево пошло.
+func _let_go(id: Variant, butt: ArrayMesh, foot: ArrayMesh) -> void:
+	var at := _falling.find_custom(func(f: Dictionary) -> bool: return f.it.id == id and not f.has("n"))
+	if at < 0:
+		return
+	var f := _falling[at]
+	var it: Dictionary = f.it
+	var d: Dictionary = FloraDefs.LIST[it.k]
+	var hy: float = f.hy
+	if is_instance_valid(f.old):
+		(f.old as Node).queue_free()
+	f.erase("old")
 	var piv := Node3D.new()
 	piv.position = it.p + Vector3(0, hy * it.s, 0)
 	add_child(piv)
@@ -1896,18 +2007,26 @@ func fell(it: Dictionary, dir: Vector3, uproot: bool, folk := false, men := fals
 	piv.add_child(inner)
 	var tr := MeshInstance3D.new()
 	tr.material_override = G.mat("solid")
-	tr.mesh = _hewn(it, q.cut, q.y, true) if not uproot else _trunk_mesh(it, q, -0.30)
+	tr.mesh = butt
 	Shade.cast(tr, true, false, true)
 	inner.add_child(tr)
 	var cn := "%s%d_crown" % [d.m, int(it.t * 0.999 * int(d.get("v", 1)))]
 	if G.has_mesh(cn):
-		G.model(cn, inner)
-	if not uproot and float(d.len) > 0.0:
-		_stump(it, q.cut, q.y)
-	remove(it, 0)
-	_falling.append({"n": piv, "it": it, "dir": dir, "w": 0.12, "a": 0.0, "hy": hy, "t": 0.0, "own": folk, "men": men, "warn": 0.3, "L": long})
-	G.snd.at("crack", it.p, 4.0)
-	G.snd.at("treefall", it.p, 4.0, 0.0, 0.5)
+		Shade.cast(G.model(cn, inner), true, false, true)  # тень кроны падает вместе с ней, и неподвижное ради неё не переснимают
+	f.n = piv
+	var k := cell(it.p)
+	if foot != null and stumps.has(id):
+		stumps[id].mesh = foot
+		if _near.has(k):
+			# Пень виден сразу; клетка переставится через пару кадров и заменит его своим, этот уйдёт с прежними её узлами.
+			var s := MeshInstance3D.new()
+			s.mesh = foot
+			s.material_override = G.mat("solid")
+			s.transform = item_xf(it)
+			Shade.cast(s, true)
+			add_child(s)
+			(_near[k].nodes as Array).append(s)
+	_ask_cell(k)
 
 
 ## «Берегись!»: дерево валится пару секунд, и кто стоит на его пути, успевает отбежать вбок.
@@ -1927,8 +2046,15 @@ func falling() -> bool:
 	return not _falling.is_empty()
 
 
+## Только что тронулось рядом: стоячая тень ещё на земле, и неподвижное пора переснять. Дальше падает уже живая тень.
+func parting(eye: Vector3) -> bool:
+	return _falling.any(func(f: Dictionary) -> bool: return f.t < 1.0 and (f.it.p as Vector3).distance_squared_to(eye) < 3600.0)
+
+
 func _fall(dt: float) -> void:
 	for f: Dictionary in _falling.duplicate():
+		if not f.has("n"):
+			continue  # ещё лепят
 		var it: Dictionary = f.it
 		var d: Dictionary = FloraDefs.LIST[it.k]
 		var L: float = maxf(float(d.len), float(d.h)) * it.s
@@ -1979,7 +2105,6 @@ func _landed(f: Dictionary, line: Vector3, L: float) -> void:
 			q.hurt(70.0, base, null)
 	if _seg(G.player.global_position, base + line * 1.2, base + line * L) < 0.8:
 		G.player.hurt(38.0, Lang.t("придавило деревом"))
-	var was := G.loose.get_child_count()
 	if float(d.len) > 0.0:
 		var ln: float = snappedf(float(d.len) * it.s, 0.1)
 		# Бревно ложится по склону: оба конца над землёй.
@@ -1990,24 +2115,24 @@ func _landed(f: Dictionary, line: Vector3, L: float) -> void:
 		var ax := (p1 - p0).normalized()
 		var side := ax.cross(Vector3.UP).normalized()
 		var st := {"id": d.log, "n": 1, "l": ln}
-		G.loose.spawn(st, Loose.clear_of(st, Transform3D(Basis(ax, side.cross(ax), side).orthonormalized(), (p0 + p1) * 0.5), base), Vector3.ZERO)
+		var log_ := G.loose.spawn(st, Loose.clear_of(st, Transform3D(Basis(ax, side.cross(ax), side).orthonormalized(), (p0 + p1) * 0.5), base), Vector3.ZERO)
+		if f.own:
+			log_.set_meta("own", true)
+	# Бревно сменяет ствол тут же, а мелочь ложится следом, по вещи за кадр.
 	for i in int(d.branch):
 		var p := base + line * L * G.rng.randf_range(0.45, 1.0) + Vector3(G.rng.randf_range(-1.2, 1.2), 0.7, G.rng.randf_range(-1.2, 1.2))
-		G.loose.drop({"id": "stick" if i % 2 == 0 else "firewood", "n": 1 + int(i % 3 == 0)}, p)
+		G.loose.later({"id": "stick" if i % 2 == 0 else "firewood", "n": 1 + int(i % 3 == 0)}, p, Vector3.ZERO, f.own)
 	if d.has("give"):
 		for q: String in d.give:
-			G.loose.drop({"id": q, "n": int(d.give[q])}, mid + Vector3(0, 0.6, 0))
+			G.loose.later({"id": q, "n": int(d.give[q])}, mid + Vector3(0, 0.6, 0), Vector3.ZERO, f.own)
 	if d.log != "":
-		G.loose.drop({"id": "bark", "n": 2}, base + line)
+		G.loose.later({"id": "bark", "n": 2}, base + line, Vector3.ZERO, f.own)
 	if G.rng.randf() < float(d.resin):
-		G.loose.drop({"id": "resin", "n": 1 + G.rng.randi() % 2}, base + line * 1.4 + Vector3(0, 0.5, 0))
+		G.loose.later({"id": "resin", "n": 1 + G.rng.randi() % 2}, base + line * 1.4 + Vector3(0, 0.5, 0), Vector3.ZERO, f.own)
 	if d.sap != "" and G.rng.randf() < 0.75:
-		G.loose.drop({"id": d.sap, "n": 1 + G.rng.randi() % 2}, mid + Vector3(0.4, 0.5, 0.2))
+		G.loose.later({"id": d.sap, "n": 1 + G.rng.randi() % 2}, mid + Vector3(0.4, 0.5, 0.2), Vector3.ZERO, f.own)
 	if d.has("fruit") and not gone.has("f" + str(it.id)):
-		G.loose.drop({"id": d.fruit, "n": int(d.fruit_n)}, base + line * L * 0.8 + Vector3(0, 0.6, 0))
-	if f.own:
-		for i in range(was, G.loose.get_child_count()):
-			G.loose.get_child(i).set_meta("own", true)
+		G.loose.later({"id": d.fruit, "n": int(d.fruit_n)}, base + line * L * 0.8 + Vector3(0, 0.6, 0), Vector3.ZERO, f.own)
 
 
 static func _seg(p: Vector3, a: Vector3, b: Vector3) -> float:

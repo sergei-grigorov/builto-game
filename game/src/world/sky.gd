@@ -32,6 +32,7 @@ var _flakes: CPUParticles3D
 var _flash := 0.0
 var _drift := 0.0
 var _cave := 0.0
+var _env: Environment
 var _shut := 0.0  # насколько над головой закрыто
 var _tick := 0.0
 var _temp_col := {}
@@ -52,7 +53,8 @@ func _ready() -> void:
 	Shade.cast(_dome, false)
 	_dome.custom_aabb = AABB(Vector3.ONE * -9000.0, Vector3.ONE * 18000.0)
 	add_child(_dome)
-	var env := Environment.new()
+	_env = Environment.new()
+	var env := _env
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("9fc6cf")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
@@ -390,6 +392,9 @@ func _apply() -> void:
 	_mat.set_shader_parameter("moon", 1.0 if moon else 0.0)
 	_mat.set_shader_parameter("cover", lerpf(0.42, 1.05, over))
 	_mat.set_shader_parameter("hide", cam_low)
+	var void_c := Color("9fc6cf").lerp(fog_c, maxf(cam_low, night))  # за краем нарисованного - дымка этого часа: в пещере и ночью щель на стыке не светится днём
+	if not _env.background_color.is_equal_approx(void_c):
+		_env.background_color = void_c
 	_mat.set_shader_parameter("fog_col", fog_c)
 	gloom = clampf(night * 0.9 + over * 0.3, 0.0, 1.0)
 	var lamp := shade * 1.3 + sun * 0.5

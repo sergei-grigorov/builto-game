@@ -8,7 +8,7 @@ const LAST := 0.35
 
 static func able(n: MultiMeshInstance3D) -> bool:
 	var own := n.material_override
-	return n.is_inside_tree() and n.is_visible_in_tree() and (own == G.mat("house") or own == G.mat("built") or own == G.mat("clean") or own == null and G.noted(n.multimesh.mesh, "plain") != null)
+	return n.is_inside_tree() and n.is_visible_in_tree() and (own == G.mat("house") or own == G.mat("built") or own == G.mat("clean") or own == G.mat("lite") or own == null and G.noted(n.multimesh.mesh, "plain") != null)
 
 
 ## Проявить узел. then - что сделать, когда он уже виден весь.

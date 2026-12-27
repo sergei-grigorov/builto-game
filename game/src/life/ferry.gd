@@ -245,7 +245,11 @@ func _stacked() -> void:
 func _show() -> void:
 	super()
 	if _pile and craft.get("kind", "") == "raft":
-		_pile.position = Vector3(0, 0.12, 0.55)
+		_pile.position = Vector3(0, 0.12, 0)
+
+
+func _lots() -> Array:
+	return Cargo.RAFT if craft.get("kind", "") == "raft" else super()
 
 
 # --- ход

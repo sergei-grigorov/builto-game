@@ -6,8 +6,8 @@ extends Node3D
 
 const LAYER := 1 << 18  # слой, который видно только за дощечкой
 ## Материалы G.mat по сеткам: одни рисуются порознь, другие множеством.
-const ALONE: Array[String] = ["caster", "solid", "solid:hand", "solid:flip", "solid:liq", "solid:skin", "multi", "multi:built", "house", "built", "clean", "fused", "glass", "bilge", "lid", "lava", "halo", "smudge", "leaf_near", "leaf", "turf", "bare", "edge", "rock", "terrain", "terrain_far:mid", "terrain_far:far", "water", "water_hull", "water_mid", "water_mid_hull", "water_mid_thick", "water_far", "water_far_thick"]
-const CROWDS: Array[String] = ["caster", "solid", "solid:flip", "multi", "multi:built", "house", "melt", "multi:plain", "built", "clean", "smudge", "leaf", "leaf:0", "leaf:1", "leaf:2", "leaf:3", "leaf:4", "multi:0", "multi:1", "multi:2", "multi:3", "multi:4"]
+const ALONE: Array[String] = ["caster", "solid", "solid:hand", "solid:flip", "solid:liq", "solid:skin", "multi", "multi:built", "house", "built", "clean", "lite", "fused", "glass", "bilge", "lid", "lava", "halo", "smudge", "leaf_near", "leaf", "turf", "bare", "edge", "rock", "terrain", "terrain_far:mid", "terrain_far:far", "water", "water_hull", "water_mid", "water_mid_hull", "water_mid_thick", "water_far", "water_far_thick"]
+const CROWDS: Array[String] = ["caster", "solid", "solid:flip", "multi", "multi:built", "house", "melt", "multi:plain", "built", "clean", "lite", "smudge", "leaf", "leaf:0", "leaf:1", "leaf:2", "leaf:3", "leaf:4", "multi:0", "multi:1", "multi:2", "multi:3", "multi:4"]
 
 const LATER: Array[String] = ["sky", "dive", "view", "person", "person:hand", "water_far:early", "water_far_thick:sea"]  # эти мир заводит сам, но прочесть их стоит раньше
 

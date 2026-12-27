@@ -4,6 +4,9 @@ class_name Sashes
 ## data: lat - переплёт, cap - верх, leaf - цвет ставен или полотна, style - вид двери, rim - цвет рамы, out - с какой стороны улица.
 
 
+const GLASS := Color("638b98")  # стекло снаружи издали: темнее голубых и белёных стен, как и настоящее днём, см. glass.gdshader
+
+
 static func of(d: Dictionary) -> bool:
 	return d.has("lat") or d.has("cap") or d.has("leaf") or d.has("style")
 
@@ -211,13 +214,13 @@ static func far(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArra
 				for i in [-1.0, 0.0, 1.0]:
 					quad.call(i * size.x * 0.25, 0.0, 0.015, 0.022, size.y, leaf_.darkened(0.35))
 			if glass:
-				quad.call(0.0, size.y * 0.12, 0.02, size.x * 0.76, size.y * 0.62, Color("7fb6c9"), 16.0)
+				quad.call(0.0, size.y * 0.12, 0.02, size.x * 0.76, size.y * 0.62, GLASS, 16.0)
 				for y: float in [-0.06, 0.12, 0.30]:
 					quad.call(0.0, y * size.y, 0.03, size.x * 0.8, 0.035, leaf_)
 			for y: float in ([-0.36] if glass else [-0.34, 0.0, 0.35] if data.get("style", "") == "panel" else [-0.30, 0.30]):
 				quad.call(0.0, y * size.y, 0.02, size.x * 0.78, size.y * (0.20 if data.get("style", "plank") != "plank" else 0.06), leaf_.lightened(0.12) if data.get("style", "plank") != "plank" else leaf_.darkened(0.22))
 		return
-	quad.call(0.0, 0.0, 0.01, size.x, size.y, Color("6f9fae") if data.get("lat", "") != "slats" else Color("4a3626"), 16.0 if data.get("lat", "") != "slats" else 0.0)
+	quad.call(0.0, 0.0, 0.01, size.x, size.y, GLASS if data.get("lat", "") != "slats" else Color("4a3626"), 16.0 if data.get("lat", "") != "slats" else 0.0)
 	if not flat:
 		var lat := str(data.get("lat", ""))
 		var lead := lat in ["lead", "cross", "diamond"]

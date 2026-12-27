@@ -1653,8 +1653,26 @@ var _creak := 0.0
 var _drag := 0.0
 
 
+var _kept := [Vector3.ZERO, Vector3.ZERO, 1.0, 0.0]  # сила воды, её момент, торможение поворота и доля под водой с прошлого счёта
+var _owed := 0.0  # сколько времени прошло без счёта; 0 - считали в прошлом шаге физики
+
+
+## Стоит на якоре сухое, не на нём игрок и он не рядом: воду под таким считаем через шаг, а между ними держим прежнюю силу.
+func _easy() -> bool:
+	return moored and not driven and not sunk and not stuck and water <= 0.01 and tow.is_empty() and berth == Vector3.INF and G.player.deck != self and G.player.vehicle != self and linear_velocity.length_squared() < 0.25 and global_basis.y.y > 0.9 and global_position.distance_squared_to(G.player.global_position) > (_len + 8.0) * (_len + 8.0)
+
+
 ## Выталкивание по столбикам корпуса и по самому дереву. Возвращает долю погружения.
 func _buoy(dt: float) -> float:
+	if _owed <= 0.0 and float(_kept[3]) > 0.0 and _easy():
+		_owed = dt
+		apply_central_force(_kept[0])
+		apply_torque(_kept[1])
+		angular_velocity *= float(_kept[2])
+		return _kept[3]
+	dt += _owed
+	_owed = 0.0
+	_kept[3] = 0.0
 	var t := global_transform
 	var o := t.origin
 	var world := G.world
@@ -1734,19 +1752,21 @@ func _buoy(dt: float) -> float:
 		if bilge.keel:
 			# Запас остойчивости: сухое судно без лишних камней валкое, но само на борт не ложится. Вода в трюме его съедает.
 			tq += t.basis.y.cross(Vector3.UP) * mass * 9.8 * _wide * 0.34 * (1.0 - clampf(water / maxf(0.1, _room * 0.3), 0.0, 1.0))
-		apply_central_force(f)
-		apply_torque(tq)
 		# Вода тормозит: поперёк сильно, вдоль слабо.
 		var v := linear_velocity
 		var fw := t.basis * _forward
 		var side_v := t.basis.x * v.dot(t.basis.x)
 		var fwd_v := fw * v.dot(fw)
 		var k := clampf(wet / maxf(0.2, mass / 1000.0), 0.0, 1.4)
-		apply_central_force(-side_v * mass * 1.5 * k - fwd_v * (mass * 0.10 * sqrt(4000.0 / maxf(mass, 4000.0)) + absf(v.dot(fw)) * 26.0 * _wide) * k - Vector3(0, v.y, 0) * mass * 1.9 * k)
-		angular_velocity *= 1.0 - minf(0.9, dt * 1.3 * k)
+		f += (-side_v * mass * 1.5 * k - fwd_v * (mass * 0.10 * sqrt(4000.0 / maxf(mass, 4000.0)) + absf(v.dot(fw)) * 26.0 * _wide) * k - Vector3(0, v.y, 0) * mass * 1.9 * k)
+		var slow := 1.0 - minf(0.9, get_physics_process_delta_time() * 1.3 * k)
+		angular_velocity *= slow
 		# Полный трюм: судно тяжелее на ходу и хуже слушается руля.
 		var heavy := clampf(water * 1000.0 / maxf(mass, 1.0), 0.0, 2.0)
-		apply_central_force(-fwd_v * mass * 0.10 * heavy * k)
+		f += -fwd_v * mass * 0.10 * heavy * k
+		apply_central_force(f)
+		apply_torque(tq)
+		_kept = [f, tq, slow, wet / maxf(total, 0.01)]
 		if stuck:
 			linear_velocity *= 1.0 - minf(0.9, dt * 5.0)
 			angular_velocity.y *= 1.0 - minf(0.9, dt * 5.0)

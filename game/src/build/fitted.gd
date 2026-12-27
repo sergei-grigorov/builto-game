@@ -230,7 +230,8 @@ static func _mold(item: String, data: Dictionary, poly: PackedVector2Array, door
 		for i in range(0, tri.size(), 3):
 			for k in 3:
 				var v := poly[tri[i + (k if s < 0.0 else 2 - k)]]
-				var c := Color("bfe0e4")
+				# Прозрачность вершины говорит шейдеру, где улица: оттуда днём стекло темнее, а из комнаты видно насквозь.
+				var c := Color(Color("bfe0e4"), 1.0 if s == signf(float(data.get("out", 0))) else 0.0)
 				if door:
 					var pl := floori(v.x / 0.22)
 					c = Color("a97848") if pl % 2 else Color("9a6d42")

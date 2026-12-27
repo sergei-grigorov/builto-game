@@ -344,6 +344,11 @@ var _gait := -1.0  # с какой скоростью переставляет �
 var _posed := -1  # в каком кадре вставал в позу
 
 
+## Далеко, не на глазах и без дела: стоит, сидит или спит. Живёт реже, как и такой же зверь, см. Creature._idles. Попал в кадр - сразу как все.
+func _dull() -> bool:
+	return brain == null and state in ["idle", "sit", "sleep"] and _steps.is_empty() and _way.is_empty() and alarm.is_empty() and not dead and not _afloat and _angry <= 0.0 and _scare <= 0.0 and _talk <= 0.0 and _leap <= 0.0 and Creature.unseen(self)
+
+
 ## Через сколько шагов физики решать, что делать. Глазу видны ход и руки, а они и между решениями ровные. В драке и бегстве медлить нельзя.
 func _often() -> int:
 	if _leap > 0.0 or _angry > 0.0 or _scare > 0.0 or not alarm.is_empty():
@@ -434,6 +439,15 @@ func _ashore() -> void:
 
 
 func _physics_process(dt: float) -> void:
+	if _lived == Engine.get_process_frames() and _acc + dt <= 3.0 * Creature.STEP - 0.004 and not _placed and boarding == null and not _veiled and _thin <= 0.0:
+		# В этом кадре уже жил, а шагов физики в нём несколько: только едет дальше. Расспрашивать его заново незачем, см. Creature.due.
+		_acc += dt
+		if _coast != Vector3.ZERO:
+			global_position += _coast * dt
+			_ahead += dt
+		if _spin > 0.0:
+			rotation.y = rotate_toward(rotation.y, _yaw, _spin)
+		return
 	if _deck_of != null and Engine.get_physics_frames() - _deck_at > 90:
 		_ashore()  # сошёл на берег: борт для него снова стена
 	if boarding:
@@ -467,7 +481,7 @@ func _physics_process(dt: float) -> void:
 		off = true
 	_afar = off
 	_acc += dt
-	if not _placed and not Creature.due(_acc, _lived, 3 if off else _often()):
+	if not _placed and not Creature.due(_acc, _lived, (Creature.SPARE * 3 if _dull() else 3) if off else _often()):
 		if _coast != Vector3.ZERO:
 			global_position += _coast * dt
 			_ahead += dt

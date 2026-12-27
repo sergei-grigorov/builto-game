@@ -67,7 +67,7 @@ func _ready() -> void:
 	_cam.make_current()
 	_eye.make_current()
 	G.mat("shade_base").set_shader_parameter("base", _still.get_texture())
-	for m: String in Terrain.PAINTED + ["multi:built", "house", "melt", "built", "clean"]:
+	for m: String in Terrain.PAINTED + ["multi:built", "house", "melt", "built", "clean", "lite"]:
 		G.mat(m).set_shader_parameter("shade_map", get_texture())
 
 
@@ -156,7 +156,7 @@ func _aim() -> void:
 
 ## Рядом что-то неподвижное меняется: строят, рубят, проходит судно.
 func _busy(eye: Vector3) -> bool:
-	if G.player == null or G.player.hands.busy or G.flora.falling():
+	if G.player == null or G.player.hands.busy or G.flora.parting(eye):
 		return true
 	var go := false
 	for v: Node in G.game.vehicles.get_children():

@@ -203,7 +203,7 @@ func _show_pile() -> void:
 		return
 	_pile = Node3D.new()
 	add_child(_pile)
-	Cargo.tied(_pile, freight + ([["keg", wet]] if wet > 0 else []), clampi(ceili(weight() / 90.0) + wet, 1, 5))
+	Cargo.tied(_pile, freight + ([["keg", wet]] if wet > 0 else []), clampi(ceili(weight() / 90.0) + wet, 1, 5), Cargo.MANNED)
 
 
 ## Отвезти груз на судно: гребут двое-трое, остальные продолжают носить.

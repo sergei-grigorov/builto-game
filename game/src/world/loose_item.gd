@@ -69,16 +69,10 @@ func setup(s: Dictionary, size: Vector3) -> void:
 		Notch.dress(mi, s.id, size, [], s.tips)
 	if d.get("heavy", false):
 		# Валун катится и бьёт: форма по самой модели, задевает и живых.
-		var c := mi.mesh.get_aabb()
-		var hull := mi.mesh.create_convex_shape(true, true)
-		var pts := hull.points
 		var k := big()
 		mi.scale = Vector3.ONE * k
 		mass = clampf(w * k * k * k, 2.0, 320.0)
-		for i in pts.size():
-			pts[i] = (pts[i] - c.position - c.size * 0.5) * k
-		hull.points = pts
-		cs.shape = hull
+		cs.shape = LooseItem.hull(mi.mesh, k)
 		collision_mask |= G.LAYER_BODY
 		if G.player:
 			add_collision_exception_with(G.player)
@@ -107,7 +101,30 @@ func setup(s: Dictionary, size: Vector3) -> void:
 		body_entered.connect(_bump)
 
 
-## Во сколько раз глыба больше обычного валуна.
+static var _hulls: Dictionary = {}  # сетка и размер -> готовая форма
+
+
+## Выпуклая форма глыбы в k раз больше обычной. Оболочку по граням модели движок ищет долго, а глыб в обвале до девяти: ищем один раз на
+## модель, дальше только растягиваем. Зовут и из рабочего потока: там её ещё и лепят для физики, см. G.ripen.
+static func hull(m: Mesh, k: float) -> ConvexPolygonShape3D:
+	var size := roundi(k * 100.0)
+	var key := Vector2i(m.get_instance_id() & 0x7fffffff, size)
+	var had: Variant = G.peek(_hulls, key)
+	if had != null:
+		return had
+	var pts: Variant = G.noted(m, "hull")
+	if pts == null:
+		pts = m.create_convex_shape(true, true).points
+		G.note(m, "hull", pts)
+	var box := m.get_aabb()
+	var out := PackedVector3Array()
+	for p: Vector3 in pts:
+		out.append((p - box.position - box.size * 0.5) * size * 0.01)
+	var s := ConvexPolygonShape3D.new()
+	s.points = out
+	return G.keep(_hulls, key, s)
+
+
 func _ready() -> void:
 	if st.id == "carcass" and st.has("kind"):
 		_lay.call_deferred()
@@ -118,6 +135,7 @@ func _lay() -> void:
 	queue_free()
 
 
+## Во сколько раз глыба больше обычного валуна.
 func big() -> float:
 	return float(st.get("s", 1.0))
 

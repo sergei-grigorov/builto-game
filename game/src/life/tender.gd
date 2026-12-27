@@ -154,9 +154,12 @@ func _show() -> void:
 	if left <= 0 or freight.is_empty():
 		return
 	_pile = Node3D.new()
-	_pile.position = Vector3(0, 0, 0.15)  # между гребцами и тем, кто правит
 	add_child(_pile)
-	Cargo.tied(_pile, freight, clampi(left, 1, 4))
+	Cargo.tied(_pile, freight, clampi(left, 1, 4), _lots())
+
+
+func _lots() -> Array:
+	return Cargo.MANNED
 
 
 ## Один тюк сняли или положили.

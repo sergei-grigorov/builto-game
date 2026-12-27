@@ -145,8 +145,12 @@ func _e(where: String) -> void:
 	var tree := T.get_tree()
 	var parts := {"Folk": G.folk, "Fauna": G.fauna, "Build": G.build, "Hud": G.hud, "Sky": G.sky, "Flora": G.flora, "Terrain": G.terrain, "Water": G.water, "Snd": G.snd, "Fires": G.fires, "Loose": G.loose, "Player": G.player}
 	var was := await _pace()
-	for k: String in ["сглаживание движения"] + parts.keys():
-		if k in ["Terrain", "Build"]:
+	var ships: Array = G.game.vehicles.get_children().filter(func(n: Node) -> bool: return n is Vehicle and n.is_physics_processing())
+	print("СУДА %s: всего %d, считают воду %d" % [where, G.game.vehicles.get_child_count(), ships.size()])
+	for k: String in ["сглаживание движения", "счёт судов"] + parts.keys():
+		if k == "счёт судов":
+			ships.map(func(n: Node) -> void: n.set_physics_process(false))
+		elif k in ["Terrain", "Build"]:
 			(parts[k] as Node).set_process(false)  # только их самих: остановить и детей - земля и полы уйдут из физики, и все провалятся
 		elif parts.has(k):
 			(parts[k] as Node).process_mode = Node.PROCESS_MODE_DISABLED
@@ -154,7 +158,9 @@ func _e(where: String) -> void:
 			tree.physics_interpolation = false
 		await T.sec(0.4)
 		var q := await _pace()
-		if k in ["Terrain", "Build"]:
+		if k == "счёт судов":
+			ships.filter(func(n: Variant) -> bool: return is_instance_valid(n)).map(func(n: Node) -> void: n.set_physics_process(true))
+		elif k in ["Terrain", "Build"]:
 			(parts[k] as Node).set_process(true)
 		elif parts.has(k):
 			(parts[k] as Node).process_mode = Node.PROCESS_MODE_INHERIT
@@ -211,7 +217,18 @@ func _s(where: String) -> void:
 	for i in 20:
 		await RenderingServer.frame_post_draw
 	var c: Array = await D._pic()
+	var far := G.mat("lite")
+	var light := far.shader
+	far.shader = G.mat("house").shader
+	for i in 40:
+		await RenderingServer.frame_post_draw
+	var e: Array = await D._pic()
+	far.shader = light
+	DirAccess.make_dir_recursive_absolute("/tmp/shots")
+	(a[0] as Image).save_jpg("/tmp/shots/lite_%s.jpg" % ("town" if where == "городок" else "wood"), 0.92)
+	(e[0] as Image).save_jpg("/tmp/shots/house_%s.jpg" % ("town" if where == "городок" else "wood"), 0.92)
 	D._diff(where + " clean и built", a[0], b[0])
+	D._diff(where + " lite и house", a[0], e[0])
 	D._diff(where + " сам с собой", a[0], c[0])
 	Engine.time_scale = 1.0
 	T.get_tree().paused = false

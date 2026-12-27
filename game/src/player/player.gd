@@ -965,6 +965,13 @@ func collapse(at: Vector3, span: float, floor_y: float, m: int) -> void:
 	var vol := 0.0
 	for v: float in d.removed:
 		vol += v
+	# Землю вынули - пыль и обломки уже в следующем кадре.
+	G.tree.process_frame.connect(func() -> void:
+		if G.game:
+			_crumble(at, rr, floor_y, m, vol), CONNECT_ONE_SHOT)
+
+
+func _crumble(at: Vector3, rr: float, floor_y: float, m: int, vol: float) -> void:
 	Fx.burst(at, BuiltoWorld.material_color(m), 40, 3.0, 0.10)
 	Fx.dust(Vector3(at.x, floor_y + 1.0, at.z), 3.0)
 	if BuiltoWorld.material_hardness(m) >= 0.35:
@@ -981,19 +988,24 @@ func collapse(at: Vector3, span: float, floor_y: float, m: int) -> void:
 func _boulders(at: Vector3, rr: float, vol: float) -> void:
 	var left := vol * 0.55
 	var n := 0
+	var sizes: Array[float] = []
 	while left > 0.03 and n < 9:
 		var s := clampf(pow(left / 0.11, 0.34) * G.rng.randf_range(0.45, 0.95), 0.55, 2.4)
 		left -= 0.11 * s * s * s
 		n += 1
+		sizes.append(s)
 		var a := G.rng.randf() * TAU
 		var r := G.rng.randf() * maxf(0.1, rr - s * 0.35)
 		var p := at + Vector3(cos(a) * r, G.rng.randf_range(-0.1, 0.35) * rr, sin(a) * r)
-		G.tree.create_timer(G.rng.randf() * 0.5).timeout.connect(func() -> void:
+		G.tree.create_timer(0.06 + G.rng.randf() * 0.5).timeout.connect(func() -> void:
 			if G.game:
 				var b := G.loose.spawn({"id": "boulder", "n": 1, "s": snappedf(s, 0.01)}, Transform3D(Basis.from_euler(Vector3(G.rng.randf(), G.rng.randf(), G.rng.randf()) * TAU), p), Vector3(0, -1.5, 0))
 				b.angular_velocity = Vector3(G.rng.randf_range(-2, 2), 0, G.rng.randf_range(-2, 2)))
+	# Формы глыб лепит рабочий поток, пока они ещё держатся.
+	var rock := G.mesh(Items.get_def("boulder").get("m", "boulder"))
+	G.job(func() -> void: G.ripen(sizes.map(func(s: float) -> Shape3D: return LooseItem.hull(rock, s))), false, at)
 	for i in clampi(int(vol * 2.0), 2, 8):
-		G.loose.drop({"id": "stone", "n": 1}, at + Vector3(G.rng.randf_range(-0.5, 0.5) * rr, 0, G.rng.randf_range(-0.5, 0.5) * rr), Vector3(0, -1, 0))
+		G.loose.later({"id": "stone", "n": 1}, at + Vector3(G.rng.randf_range(-0.5, 0.5) * rr, 0, G.rng.randf_range(-0.5, 0.5) * rr), Vector3(0, -1, 0))
 
 
 var _crush_t := 0
