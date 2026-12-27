@@ -704,7 +704,10 @@ func _physics_process(dt: float) -> void:
 		var e := _elbow(dt)
 		if e != Vector3.ZERO:
 			if sp > 0.0:
-				dir = dir.normalized() * dir.length() if aside != Vector3.ZERO else dir + e * minf(dir.length(), 1.0) * 0.8
+				if aside == Vector3.ZERO:
+					var j := _jostle(dir, sp, e)
+					dir = j[0]
+					sp = j[1]
 			elif not (state in ["sit", "sleep"]) and (not _on or _steps.is_empty() or not _steps[0].do in Toil.HARD or e.length() > 0.55):
 				# Занятого делом с места не сталкивают, разве что другой встал прямо в него.
 				dir = e
@@ -729,6 +732,13 @@ func _physics_process(dt: float) -> void:
 				global_position = Vector3(p2.x, maxf(G.world.surface(p2.x, p2.z, p2.y + 1.0), Dockside.pave(p2) if p2.y > Dockside.pave(p2) - 2.0 else -INF) if _gate.is_empty() or not Doorway.inside(_gate, p2) else p2.y, p2.z)
 		var y := global_position.y
 		var up := not _gate.is_empty() and _gate_home == home and Doorway.inside(_gate, global_position)
+		if sp > 0.0 and not up and d < 70.0 and G.water.level(global_position) < -900.0:
+			# И двое на ходу не идут друг в друге: издали это тоже видно. На пирсе и в воде вбок не берут.
+			var e := _elbow(dt, 0.4)
+			if e != Vector3.ZERO:
+				var j := _jostle(dir, sp, e)
+				dir = j[0]
+				sp = j[1]
 		_yaw = Creature.glide(self, dir.normalized(), sp, _yaw, dt, DRAFT * scale.y)
 		if up:
 			global_position.y = y  # под ногами пол, а не земля под домом
@@ -997,6 +1007,19 @@ const SHOULDER := 0.62  # ближе друг к другу не стоят
 
 var _crowd_t := 0.0
 var _crowd := Vector3.ZERO
+
+
+## Идёт, а кто-то в той же точке: берёт в сторону. Тот впереди и мешает - пропускает его, сам чуть отстаёт и держится правее: иначе двое
+## к одной цели так и шли бы друг в друге. Отдаёт [куда, как быстро].
+func _jostle(dir: Vector3, sp: float, e: Vector3) -> Array:
+	var u := (dir * Vector3(1, 0, 1)).normalized()
+	if u == Vector3.ZERO:
+		return [dir, sp]
+	if e.dot(u) < -0.3 * e.length():
+		sp *= 0.55
+		e += u.cross(Vector3.UP) * 0.6 * e.length()
+	var to := u + e * 0.8
+	return [to.normalized() * dir.length() if to.length() > 0.05 else dir, sp]
 
 
 ## Двое не занимают одно место: чуть расходятся, не поворачиваясь. Отдаёт, куда посторониться, 0..1.
