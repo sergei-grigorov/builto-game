@@ -508,7 +508,7 @@ func _sail(t: Dictionary, dt: float) -> void:
 			if near and _meet(t, s, a, dt):
 				return
 			if t.get("stop", false):
-				_rest(s)  # в дрейфе: спускают шлюпку
+				s.linear_velocity = s.linear_velocity.move_toward(Vector3(0, s.linear_velocity.y, 0), dt * 2.0)  # в дрейфе: спускают шлюпку
 				return
 			if _go(t, s, maxf(dt, gone * Sky3D.DAY)):
 				return
@@ -572,7 +572,7 @@ func _go(t: Dictionary, s: Vehicle, dt: float) -> bool:
 	if _anew.has(t.id) and float(t.get("hail", 0.0)) <= 0.0:
 		var got: Variant = _anew[t.id].way
 		if got == null:
-			_rest(s)
+			s.linear_velocity = s.linear_velocity.move_toward(Vector3(0, s.linear_velocity.y, 0), dt * 2.0)
 			return true  # пока промеряют, стоят на месте
 		_anew.erase(t.id)
 		if not (got as Array).is_empty():
@@ -587,7 +587,7 @@ func _go(t: Dictionary, s: Vehicle, dt: float) -> bool:
 		return not way.is_empty()
 	if float(t.stuck) > 0.0:
 		t.stuck = float(t.stuck) - dt / Sky3D.DAY
-		_rest(s)
+		s.linear_velocity = Vector3.ZERO
 		if float(t.stuck) <= 0.0:
 			t.freed = 6.0
 			if _men.has(t.id):
@@ -656,17 +656,13 @@ func _go(t: Dictionary, s: Vehicle, dt: float) -> bool:
 	if float(t.get("astern", 0.0)) > 0.0:
 		# Сползают с мели кормой вперёд, как пришли, и уже оттуда меряют дорогу.
 		t.astern = float(t.astern) - dt
-		s.lead(-fw * 1.2, 0.8, 0.0, 0.0)
+		s.apply_central_force((-fw * 1.2 - s.linear_velocity * Vector3(1, 0, 1)) * s.mass * 0.8)
 		if float(t.astern) <= 0.0:
 			_afresh(t, s)
 		return true
-	s.lead(fw * _headway(t, s, fw, turn, sp), 0.8, turn * 0.42, 1.5)
+	s.angular_velocity.y = lerpf(s.angular_velocity.y, turn * 0.42, minf(1.0, dt * 1.5))
+	s.apply_central_force((fw * _headway(t, s, fw, turn, sp) - s.linear_velocity * Vector3(1, 0, 1)) * s.mass * 0.8)
 	return true
-
-
-## Стоят на месте: гасят ход, а качает и держит судно вода.
-static func _rest(s: Vehicle) -> void:
-	s.lead(Vector3.ZERO, 3.0, 0.0, 1.0)
 
 
 ## Каким ходом идти. Нос ещё не на дороге - судно описывает дугу, а промерена только дорога: мелко впереди - разворачиваются на месте,
@@ -1234,7 +1230,7 @@ func _meet(t: Dictionary, s: Vehicle, v: Dictionary, dt: float) -> bool:
 		# Влез сам по трапу: ждут, что скажет, а промолчит - везут попутчиком.
 		t.board = float(t.get("board", 0.0)) + dt
 		t.hail = maxf(float(t.hail), 12.5 - float(t.board))  # сколько ни лез, а отдышаться и ответить дадут
-		_rest(s)
+		s.linear_velocity = s.linear_velocity.move_toward(Vector3(0, s.linear_velocity.y, 0), dt * 2.0)
 		if float(t.board) > 12.0 or float(t.hail) <= 0.0:
 			_aboard(t, false)
 		return true
@@ -1255,7 +1251,7 @@ func _meet(t: Dictionary, s: Vehicle, v: Dictionary, dt: float) -> bool:
 		_go(t, s, dt)
 		t.way = way
 	else:
-		_rest(s)
+		s.linear_velocity = s.linear_velocity.move_toward(Vector3(0, s.linear_velocity.y, 0), dt * 2.0)
 		if not t.told:
 			t.told = true
 			t.off = G.arr(s.global_position)  # свернули с фарватера за человеком и промерили: отходя отсюда, на мель не садятся
