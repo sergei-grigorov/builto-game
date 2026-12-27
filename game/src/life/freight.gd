@@ -296,7 +296,81 @@ static func berth(v: Dictionary, s: Vehicle) -> Dictionary:
 		var b := clampf(float(best.z) - need, -s._len * 0.32, s._len * 0.32)
 		best.z = a if absf(a - float(best.z)) >= absf(b - float(best.z)) else b
 		top = brim(s, best.z)
-	best.rail = Vector3(float(best.side) * hw * 0.96, top + 0.06, best.z)
+	best.z = open_z(s, best.side, best.z)
+	top = brim(s, best.z)
+	best.rail = Vector3(float(best.side) * side_x(s, best.z), top + 0.06, best.z)
+	return best
+
+
+## Полуширина судна у планширя. У больших судов борт завален внутрь, и по самой широкой части корпуса сходня ложилась бы мимо.
+static func side_x(s: Vehicle, z: float) -> float:
+	var y := s.bilge.ship
+	var k := s.bilge.keel_piece
+	if y == null or k == null or y.stations.size() < 2:
+		return s._wide * 0.48
+	var q := k.xf.affine_inverse() * Vector3(0, brim(s, z), z)
+	return clampf(Rowing.reach(y, q.x, q.y - Shaped.KEEL.x * 0.5), s._wide * 0.2, s._wide * 0.5)
+
+
+const WALK := 0.42  # полширины сходни вместе с тем, кто по ней идёт
+static var _blocks := {}
+
+
+## Что стоит у этого борта на пути со сходни на палубу: ванты, пушки, полозья шлюпки, сиденья. [[от, до, важность] вдоль судна].
+static func blocks(s: Vehicle, side: float) -> Array:
+	var key := "%d %d" % [s.get_instance_id(), int(side)]
+	if _blocks.has(key) and int(_blocks[key][0]) == s.rev:
+		return _blocks[key][1]
+	if _blocks.size() > 16:
+		_blocks.clear()
+	var out := []
+	for p in s.parts:
+		var one := _block(s, p, side)
+		if not one.is_empty():
+			out.append(one)
+	_blocks[key] = [s.rev, out]
+	return out
+
+
+## Чем мешает эта деталь: [от, до, насколько это важно]. За ванты и трап идущий мимо хватается руками, поэтому к ним ближе не подходят.
+static func _block(s: Vehicle, p: Build.Piece, side: float) -> Array:
+	var f := str(p.data.get("form", ""))
+	if f in ["skin", "rib", "cap", "deck", "trim", "inner", "keel", "beam", "ballast", "flag", "nest", "rudder", "kit", "grate", "lock", "oars", "port"] or p.item in ["yard", "line", "mast"] or f == "" and p.fix == "" and not p.item in ["cannon", "barrel", "chest"]:
+		return []
+	var box := AABB(-p.size * 0.5, p.size)
+	if f in ["net", "thwart", "mech", "skid"] and Shaped.of(p.data):
+		var v := Shaped.soup(p.item, p.size, p.data, true, true).v
+		if not v.is_empty():
+			box = AABB(v[0], Vector3.ZERO)
+			for q in v:
+				box = box.expand(q)
+	box = p.xf * box
+	var top := brim(s, box.get_center().z)
+	var far := box.end.x if side > 0.0 else -box.position.x
+	if far < s._wide * 0.5 - 2.0 or far < 0.2 or box.end.y < top - 0.9 or box.position.y > top + 2.2:
+		return []
+	var out := 0.55 if f == "net" else 0.30 if f == "hang" else 0.0
+	return [box.position.z - out, box.end.z + out, 0.3 if f in ["thwart", "skid"] else 1.0]
+
+
+## Ближайшее к z место у борта, где сходню и человека на ней ничто не держит. Нет такого - наименее загороженное.
+static func open_z(s: Vehicle, side: float, z: float) -> float:
+	var bad := blocks(s, side)
+	var best := z
+	var bc := INF
+	for i in 160:
+		var at := z + ceilf(i * 0.5) * 0.2 * (1.0 if i % 2 == 0 else -1.0)
+		if absf(at) > s._len * 0.36:
+			continue
+		var over := 0.0
+		for q: Array in bad:
+			over += maxf(0.0, minf(at + WALK, q[1]) - maxf(at - WALK, q[0])) * float(q[2])
+		var cost := over * 30.0 + absf(at - z)
+		if cost < bc - 0.001:
+			bc = cost
+			best = at
+		if over <= 0.0:
+			break
 	return best
 
 

@@ -171,8 +171,14 @@ class Gangway extends MeshInstance3D:
 	var rail := Vector3.ZERO  # в осях судна
 	static var _made := {}
 	var _body: AnimatableBody3D = null
+	var _long := 0.0
 	var _steps: MeshInstance3D = null
 	var _in := Transform3D.IDENTITY  # трап на палубу, в осях судна
+	const LAP := 0.14  # на столько сходня заходит за планширь
+	const RISE := 0.40  # выше ступень не делают
+	const TREAD := 0.30
+	const SILL := 0.18  # от середины планширя до ступеней
+	var _run := 0.0
 	const OVER := 0.08  # rail - на 6 см выше оси планширя, а его верх - на 10, и доска толщиной 6
 
 	func _init(s: Vehicle, a: Vector3, b: Vector3) -> void:
@@ -181,33 +187,55 @@ class Gangway extends MeshInstance3D:
 		rail = b
 		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		material_override = G.mat("solid")
-		mesh = plank(a.distance_to(s.global_transform * b))
+		mesh = plank(a.distance_to(s.global_transform * b) + LAP - 0.14)
 		Shade.cast(self, true)
-		var l := mesh.get_aabb().size.x
-		_body = Wares.footing(self, Vector3(l, 0.12, 0.74), Vector3(0, -0.03, 0))
+		_long = mesh.get_aabb().size.x
+		_body = Wares.footing(self, Vector3(_long, 0.12, 0.74), Vector3(0, -0.03, 0))
 		_inside()
 
-	## С борта на палубу: где она ниже шага, к планширю приставлен трап из той же доски.
+	## С борта на палубу: где она ниже шага, к фальшборту приставлены ступени. Наклонная доска на узкой палубе доставала до другого борта.
 	func _inside() -> void:
 		if not ship.is_inside_tree():
 			return
 		var e := signf(rail.x) if rail.x != 0.0 else 1.0
 		var deck := Mate.on_deck(ship, Vector3(rail.x - e * 0.9, 0, rail.z))
 		var drop := rail.y + OVER - deck.y
-		if deck == Vector3.ZERO or drop < 0.45 or drop > 2.2:
+		if deck == Vector3.ZERO or drop < 0.45 or drop > 2.6:
 			return
-		var a := Vector3(rail.x - e * 0.08, rail.y + OVER, rail.z)
-		var b := Vector3(a.x - e * minf(drop * 1.1, absf(a.x) + ship._wide * 0.2), deck.y + 0.03, rail.z)
-		var x := (b - a).normalized()
-		var z := x.cross(Vector3.UP).normalized()
-		_in = Transform3D(Basis(x, z.cross(x), z), (a + b) * 0.5)
+		# Верхняя ступень вровень с концом сходни: через планширь переходят по ровному.
+		drop += 0.07
+		var n := ceili(drop / RISE)
+		var high := drop / n
+		_in = Transform3D(Basis(Vector3(-e, 0, 0), Vector3.UP, Vector3(0, 0, -e)), Vector3(rail.x - e * SILL, deck.y, rail.z))
+		var u := Shaped.Soup.new()
 		_steps = MeshInstance3D.new()
+		var body: AnimatableBody3D = null
+		for k in n:
+			# k = 0 - верхняя, у самого борта.
+			var top := high * (n - k)
+			var x := TREAD * (k + 0.5)
+			Props.bar(u, Vector3(x, top - 0.03, -0.36), Vector3(x, top - 0.03, 0.36), TREAD * 0.5 + 0.02, 0.03, Shaped.SAPWOOD * (0.94 + 0.05 * (k % 2)), 12.0)
+			for z: float in [-0.33, 0.33]:
+				Props.bar(u, Vector3(x, 0, z), Vector3(x, top - 0.05, z), 0.035, TREAD * 0.42, Shaped.BARK, 12.0)
+			var size := Vector3(TREAD, top, 0.76)
+			if body == null:
+				body = Wares.footing(_steps, size, Vector3(x, top * 0.5, 0))
+			else:
+				var b := BoxShape3D.new()
+				b.size = size
+				var o := body.create_shape_owner(body)
+				body.shape_owner_set_transform(o, Transform3D(Basis.IDENTITY, Vector3(x, top * 0.5, 0) - body.position))
+				body.shape_owner_add_shape(o, b)
+		_run = TREAD * n
+		_steps.mesh = Shaped.to_mesh(u)
 		_steps.top_level = true
 		_steps.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		_steps.material_override = G.mat("solid")
-		_steps.mesh = plank(maxf(0.3, a.distance_to(b) - 0.35))
 		add_child(_steps)
-		Wares.footing(_steps, Vector3(_steps.mesh.get_aabb().size.x, 0.12, 0.74), Vector3(0, -0.03, 0))
+
+	## Место на палубе, куда сходят со ступеней, в осях судна.
+	func landing() -> Vector3:
+		return _in * Vector3(_run + 0.45, 0, 0) if _steps else rail - Vector3(signf(rail.x) * 0.9, 0, 0)
 
 	static func plank(l: float) -> ArrayMesh:
 		l = snappedf(l + 0.35, 0.25)
@@ -230,7 +258,12 @@ class Gangway extends MeshInstance3D:
 		b.y += OVER + 0.14 * absf(b.y - foot.y) / maxf(G.flat(b - foot).length(), 0.3)
 		var x := (b - foot).normalized()
 		var z := x.cross(Vector3.UP).normalized()
-		var half := mesh.get_aabb().size.x * 0.5
-		global_transform = Transform3D(Basis(x, z.cross(x), z), b + x * (0.14 - half))
+		# Судно на якоре гуляет на метр-другой: доску выдвигают или подбирают, иначе её конец повис бы над водой.
+		var far := b.distance_to(foot) + LAP
+		if (far > _long - 0.05 or far < _long - 0.65) and far < 14.0:
+			mesh = plank(far)
+			_long = mesh.get_aabb().size.x
+			(_body.shape_owner_get_shape(_body.get_shape_owners()[0], 0) as BoxShape3D).size.x = _long
+		global_transform = Transform3D(Basis(x, z.cross(x), z), b + x * (LAP - _long * 0.5))
 		if _steps:
 			_steps.global_transform = ship.global_transform * _in

@@ -958,7 +958,7 @@ class Lift extends RefCounted:
 				foot = v.global_transform.affine_inverse() * (h.position as Vector3)
 			else:
 				foot = o + Vector3(0, 0, signf(dz) * 0.8)
-			var cost := absf(rail.y - foot.y) + absf(dz) * 0.1
+			var cost := absf(rail.y - foot.y) + absf(dz) * 0.1 + (6.0 if absf(Freight.open_z(v, e, z) - z) > 0.05 else 0.0)  # не на ванты и не на пушку
 			if cost < best:
 				best = cost
 				var steep := absf(rail.y - foot.y) > absf(rail.x - foot.x) * 0.75

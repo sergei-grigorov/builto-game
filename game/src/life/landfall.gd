@@ -395,7 +395,7 @@ func _gate() -> Array:
 	var o := v.global_transform.affine_inverse() * at
 	var side := 1.0 if o.x >= 0.0 else -1.0
 	var z := clampf(o.z, -v._len * 0.3, v._len * 0.3)
-	return [v.global_transform * Vector3(side * v._wide * 0.48, Freight.brim(v, z) + 0.06, z), at]
+	return [v.global_transform * Vector3(side * Freight.side_x(v, z), Freight.brim(v, z) + 0.06, z), at]
 
 
 ## Место у борта: против шлюпки или против сходней.

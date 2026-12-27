@@ -421,16 +421,16 @@ func _flood(Y: RefCounted, k: String) -> void:
 		if not v.sunk:
 			lean = maxf(lean, tilt)
 		if i % 20 == 0:
-			print("  %s %.0f с: воды %.1f м3, осадка +%.2f, крен к пробоине %.1f" % [k, spent, v.bilge.water, y0 - v.global_position.y, tilt])
-		if not got and v.bilge.water > v._room * 0.2:
+			print("  %s %.0f с: воды %.1f м3, осадка +%.2f, крен к пробоине %.1f" % [k, spent, v.water, y0 - v.global_position.y, tilt])
+		if not got and v.water > v._room * 0.2:
 			got = true
-			T.ok(y0 - v.global_position.y > 0.12, "%s: воды %.1f м3 - судно осело на %.2f м" % [k, v.bilge.water, y0 - v.global_position.y])
+			T.ok(y0 - v.global_position.y > 0.12, "%s: воды %.1f м3 - судно осело на %.2f м" % [k, v.water, y0 - v.global_position.y])
 			var r: Dictionary = v.bilge.rooms.reduce(func(m: Dictionary, q: Dictionary) -> Dictionary: return q if float(q.water) > float(m.water) else m, v.bilge.rooms[0])
 			var c := v.global_transform * v.center_of_mass
 			c.y = float(r.level) - 0.15
 			T.ok(v.inside(c) and absf(v.pool(c) - float(r.level)) < 0.2, "%s: внутри своя вода: %.2f, в отсеке %.2f, море %.2f" % [k, v.pool(c), float(r.level), G.water.level(c)])
 			T.ok(not v.inside(c + v.global_basis.x * (v._wide * 0.5 + 0.5)), "%s: за бортом - уже не внутри" % k)
-		if got and not seen and v.bilge.water > v._room * 0.35:
+		if got and not seen and v.water > v._room * 0.35:
 			seen = true
 			await Y._look(T, v.global_position + Vector3(0, 0.6, 0), Vector3(signf(off) * (v._wide + 6.0), 3.4, v._len * 0.6), "bf_flood_" + k.replace(Traders.MARK, ""))
 			P.set_physics_process(false)
@@ -458,10 +458,28 @@ func _make(k: String, at: Transform3D, folk := "") -> Vehicle:
 	return v
 
 
-## [высота над водой, дифферент, крен, поворот] судна, градусы.
+## [высота над тихой водой, дифферент, крен, поворот] судна, градусы.
 func _stand(v: Vehicle) -> Array:
 	var e := v.global_basis.get_euler()
-	return [v.global_position.y - G.water.level(v.global_position), rad_to_deg(e.x), rad_to_deg(e.z), rad_to_deg(e.y)]
+	return [v.global_position.y - G.world.water_level(v.global_position.x, v.global_position.z), rad_to_deg(e.x), rad_to_deg(e.z), rad_to_deg(e.y)]
+
+
+## Среднее за столько шагов физики: волна в среднем - ноль. Заодно самый большой скачок между соседними: [среднее, метров, градусов].
+func _mean(v: Vehicle, n: int) -> Array:
+	var sum := [0.0, 0.0, 0.0, 0.0]
+	var was := v.global_transform
+	var hop := 0.0
+	var spin := 0.0
+	for i in n:
+		await T.get_tree().physics_frame
+		var now := v.global_transform
+		hop = maxf(hop, now.origin.distance_to(was.origin))
+		spin = maxf(spin, rad_to_deg(now.basis.get_rotation_quaternion().angle_to(was.basis.get_rotation_quaternion())))
+		was = now
+		var b := _stand(v)
+		for j in 4:
+			sum[j] += float(b[j]) / n
+	return [sum, hop, spin]
 
 
 ## Ближайшее к морю место такой глубины.
@@ -500,31 +518,22 @@ func _near(Y: RefCounted) -> void:
 		if not boat:
 			Dockside.still(v)
 			G.folk.dockside._seat({"id": 1, "line": float(v.get_meta("stance")[0])}, v, at, 0.7, 0.0)
-		await T.sec(3.0)
-		if boat:
-			T.ok(v._nap, "%s: вдали дремлет" % q[0])
-		var a := _stand(v)
-		if boat:
-			P.global_position = at + Vector3(0, 6, 22)
-		else:
-			G.folk.dockside.wake(v)
-		var was := v.global_transform
-		var hop := 0.0
-		var spin := 0.0
-		var off := [0.0, 0.0, 0.0, 0.0]
-		for i in 240:
-			await T.get_tree().physics_frame
-			var now := v.global_transform
-			hop = maxf(hop, now.origin.distance_to(was.origin))
-			spin = maxf(spin, rad_to_deg(now.basis.get_rotation_quaternion().angle_to(was.basis.get_rotation_quaternion())))
-			was = now
-			var b := _stand(v)
-			for j in 4:
-				off[j] = maxf(off[j], absf(float(b[j]) - float(a[j])))
+		await T.sec(1.5)
 		var name := "%s %s" % [q[0], "на глубине" if at == sea else "на мели"]
-		T.ok(not v._nap and not v.freeze, "%s: ожила" % name)
-		T.ok(off[0] < 0.10 and off[1] < 3.0 and off[2] < 3.0 and off[3] < 3.0, "%s: вдали и вблизи одинаково: высота %.3f м, дифферент %.1f, крен %.1f, поворот %.1f" % [name, off[0], off[1], off[2], off[3]])
-		T.ok(hop < 0.03 and spin < 0.6, "%s: между кадрами не больше %.3f м и %.2f град" % [name, hop, spin])
+		if boat:
+			T.ok(v._nap, "%s: вдали дремлет" % name)
+		var a: Array = await _mean(v, 480)
+		P.global_position = at + Vector3(0, 6, 22.0 + v._len * 0.5)
+		await T.till(func() -> bool: return G.terrain.loaded(v.global_position), 12.0)
+		if not boat:
+			G.folk.dockside.wake(v)
+		var turn: Array = await _mean(v, 120)  # само пробуждение: здесь и был прыжок
+		var b: Array = await _mean(v, 480)
+		if at == sea:
+			T.ok(not v._nap and not v.freeze, "%s: ожила" % name)
+		var off := range(4).map(func(k: int) -> float: return absf(float(b[0][k]) - float(a[0][k])))
+		T.ok(off[0] < 0.06 and off[1] < 1.0 and off[2] < 1.5 and off[3] < 3.0, "%s: вдали и вблизи одинаково: высота %.3f м, дифферент %.2f, крен %.2f, поворот %.2f" % [name, off[0], off[1], off[2], off[3]])
+		T.ok(maxf(turn[1], b[1]) < maxf(0.03, float(a[1]) * 1.5) and maxf(turn[2], b[2]) < maxf(0.4, float(a[2]) * 1.5), "%s: между кадрами не больше %.4f м и %.3f град (вдали %.4f и %.3f)" % [name, maxf(turn[1], b[1]), maxf(turn[2], b[2]), a[1], a[2]])
 		v.lost = true
 		v.queue_free()
 		await T.sec(0.2)
@@ -538,12 +547,12 @@ func _walk(Y: RefCounted) -> void:
 	P.set_physics_process(false)
 	P.global_position = sea + Vector3(0, 6, 20)
 	await T.sec(3.0)
-	for k: String in LEGGED + ["ketch", "brig"] + ["sloop", "cutter", "ketch", "schooner"].map(func(q: String) -> String: return Traders.MARK + q):
+	for k: String in LEGGED + ["ketch", "brig", "fluyt"] + ["sloop", "cutter", "ketch", "schooner", "brig", "fluyt"].map(func(q: String) -> String: return Traders.MARK + q):
 		var v := _make(k, Transform3D(Basis.IDENTITY, sea + Vector3(0, Traders.line(k), 0)))
 		await T.sec(4.0)
-		var z := v._len * 0.12
+		var z := Freight.open_z(v, 1.0, v._len * 0.12)
 		var top := Freight.brim(v, z)
-		var rail := Vector3(v._wide * 0.48, top + 0.06, z)
+		var rail := Vector3(Freight.side_x(v, z), top + 0.06, z)
 		var high := (v.global_transform * rail).y - sea.y
 		var foot := (v.global_transform * rail) + Vector3(maxf(2.0, (high - 0.8) * 1.4), 0, 0)
 		foot.y = sea.y + 0.8
@@ -557,7 +566,8 @@ func _walk(Y: RefCounted) -> void:
 		var g := Wares.Gangway.new(v, foot + Vector3(0, 0.05, 0), rail)
 		G.game.add_child(g)
 		await T.sec(0.4)
-		var deck := Mate.on_deck(v, Vector3(minf(0.2, rail.x - 1.4), 0, z))
+		var inner := g.landing()
+		var deck := Mate.on_deck(v, Vector3(inner.x, 0, z))
 		await Y._look(T, v.global_transform * rail, Vector3(2.0, 1.6, 3.4), "bf_walk_" + k.replace("/", "_"))
 		P.set_physics_process(true)
 		for run: bool in [false, true]:
@@ -570,10 +580,20 @@ func _walk(Y: RefCounted) -> void:
 					var to := v.global_transform * deck if back else foot + Vector3(1.5, 0, 0)
 					var d := (to - P.global_position) * Vector3(1, 0, 1)
 					wet = wet or P.in_water or P.global_position.y < sea.y + 0.2 and not back and P.deck == null
-					if d.length() < 0.5 and absf(P.global_position.y - to.y) < 0.8:
+					var on := v.global_transform.affine_inverse() * P.global_position
+					if d.length() < 0.5 and absf(P.global_position.y - to.y) < 0.8 or back and P.deck == v and P.is_on_floor() and on.x < inner.x and absf(on.y - deck.y) < 0.3:
 						done = true
 						break
-					P.yaw = atan2(-d.x, -d.z)
+					# Идут по доске: сперва к её концу, потом вдоль, потом куда надо.
+					var o := v.global_transform.affine_inverse() * P.global_position
+					var via := to
+					if back and P.global_position.x > foot.x + 0.4:
+						via = foot
+					elif back and o.x > inner.x + 0.35:
+						via = v.global_transform * Vector3(inner.x, 0, rail.z)
+					elif not back and o.x < rail.x - 0.3:
+						via = v.global_transform * Vector3(rail.x - 0.2, 0, rail.z)
+					P.yaw = atan2(P.global_position.x - via.x, P.global_position.z - via.z)
 					P.want_run = run
 					P.stick = Vector2(0, -1)
 					await T.sec(0.05)

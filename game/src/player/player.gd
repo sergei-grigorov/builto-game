@@ -450,6 +450,9 @@ func _move(dt: float) -> void:
 		# С земли или палубы - только если идём к опоре, иначе мимо неё не пройти.
 		if not grip.is_empty() and is_on_floor() and (dir.dot(-(grip.n as Vector3)) < 0.3 or grip.has("along")):
 			grip = {}
+		# Со сходни на палубу идут мимо вант, а не на них.
+		if grip.get("net", false) and _held.is_empty() and is_on_floor() and _on_plank():
+			grip = {}
 		# Плывя мимо, за ванты не цепляются: тоже только если плыть прямо на них.
 		if in_water and _held.is_empty() and grip.get("net", false) and dir.dot(-(grip.n as Vector3)) < 0.3:
 			grip = {}
@@ -510,6 +513,15 @@ func _move(dt: float) -> void:
 
 
 ## Лезем: вверх и вниз по опоре, вбок по сети или вдоль реи. Прыжок - отпустить.
+## Под ногами сходня или трап к ней, см. Wares.footing.
+func _on_plank() -> bool:
+	for i in get_slide_collision_count():
+		var c := get_slide_collision(i)
+		if c.get_normal().y > 0.5 and c.get_collider() is AnimatableBody3D and (c.get_collider() as AnimatableBody3D).collision_layer == G.LAYER_WARD:
+			return true
+	return false
+
+
 func _climb(g: Dictionary, dir: Vector3, side: Vector3) -> void:
 	var c := global_position + Vector3(0, 0.9, 0)
 	var n: Vector3 = g.n
@@ -565,6 +577,8 @@ func _stair(dt: float) -> void:
 			var k := KinematicCollision3D.new()
 			if test_move(t.translated(to * far), Vector3(0, -h, 0), k) and k.get_normal().y > 0.7 and k.get_travel().length() < h - 0.01:
 				global_position.y += h - k.get_travel().length() + 0.02
+				if m.length() < dt * 1.6:
+					global_position += to * minf(far, 0.09)  # упёрся вплотную, разгона нет: без этого подскакивал бы на месте
 				return
 
 
