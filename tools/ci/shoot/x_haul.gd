@@ -34,6 +34,8 @@ func go(t: Node, _f: Vector3, Y: RefCounted) -> void:
 	H.trips.clear()
 	for side: float in [1.0, -1.0]:
 		# На каждый разворот своё судно со своей командой.
+		for q: Dictionary in H.trips:
+			H._crew_off(q, true)  # команда уходит вместе с судном, а не остаётся в воде
 		for n: Node in G.game.vehicles.get_children():
 			if n is Vehicle and (n as Vehicle).global_position.distance_to(sea) < 90.0:
 				(n as Vehicle).lost = true
@@ -70,7 +72,7 @@ func go(t: Node, _f: Vector3, Y: RefCounted) -> void:
 				0:  # общий: какой парус тянут
 					eye(ship.global_transform * Vector3(side_ * 8.5, 5.0, one.z + 5.0), ship.global_transform * Vector3(0, 2.4, one.z))
 				1:  # руки на снасти, 3 м
-					eye(ship.global_transform * (one + Vector3(side_ * 1.6, 1.7, 2.4)), ship.global_transform * (one + Vector3(0, 1.0, 0)))
+					eye(ship.global_transform * (one + Vector3(side_ * 2.4, 1.5, 0.9)), ship.global_transform * (one + Vector3(0, 0.95, 0)))
 				2:  # вдоль снасти к борту, откуда она идёт
 					eye(ship.global_transform * (end + Vector3(side_ * 0.5, 2.0, signf(end.z - o.z + 0.01) * 2.4)), ship.global_transform * (one + Vector3(0, 0.9, 0)))
 				3:  # бухта за последним

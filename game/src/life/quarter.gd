@@ -2309,7 +2309,8 @@ func _curb(t: Town, i: int, melt := false) -> void:
 		var open := _visible_stones(key, f)
 		(func() -> void:
 			# Пока считали, модель могли сменить или убрать: у новой камни свои.
-			if is_instance_valid(t.node) and is_instance_id_valid(id) and is_same(t.fine.get(i), instance_from_id(id)) and not t.curb.has(i):
+			var lots: Array = t.v.get("lots", [])  # город могли разметить заново
+			if is_instance_valid(t.node) and is_instance_id_valid(id) and is_same(t.fine.get(i), instance_from_id(id)) and not t.curb.has(i) and i < lots.size() and is_same(lots[i], l):
 				_lay_curb(t, i, open, melt)).call_deferred())
 
 
@@ -2353,7 +2354,7 @@ func _steps(t: Town, i: int, curb: MultiMeshInstance3D) -> void:
 			var c := instance_from_id(id) as Node
 			if c == null or not is_instance_valid(t.node) or c.is_queued_for_deletion():
 				return
-			var front := _front(l, list, i, t.v.lots)
+			var front := _front(l, list, i, t.v.get("lots", []))
 			if front.is_empty():
 				return
 			G.rush(func() -> void:
