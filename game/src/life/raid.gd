@@ -320,13 +320,7 @@ static func overboard(q: Person, s: Vehicle) -> void:
 	q._carry("")
 	if not is_instance_valid(s):
 		return
-	var a := s.global_transform.affine_inverse() * q.global_position
-	var e := 1.0 if a.x >= 0.0 else -1.0
-	var p := s.global_transform * Vector3(e * (s._wide * 0.5 + 1.4), a.y, a.z)
-	var l := G.water.level(p)
-	if l > -900.0:
-		p.y = l - 0.6
-	Boarding.walk(q, [s.global_transform * Vector3(e * s._wide * 0.5, a.y + 0.4, a.z), p])
+	Boarding.dive(q, s, 1.0 if (s.global_transform.affine_inverse() * q.global_position).x >= 0.0 else -1.0)
 
 
 class Swimmer extends Brain:

@@ -205,8 +205,32 @@ func _hits(shapes: Array, p: Vector3, yaw: float) -> Array:
 	return out
 
 
+## Мачты: корпус пройдёт и под стрелой крана, а они нет.
+func _masts(m: float) -> Array:
+	var out := []
+	for q in v.parts:
+		if q.item != "mast" or q.data.get("step", "") == "bow" or absf(q.xf.basis.x.normalized().y) < 0.8:
+			continue
+		var c := q.xf.origin
+		var top := c.y + q.size.x * 0.5 + v.global_position.y - _y - 0.55
+		if top < 2.0:
+			continue
+		var r := maxf(0.08, maxf(q.size.y, q.size.z) * 0.5 + m)
+		var pts := PackedVector3Array()
+		for y: float in [1.2, top]:
+			for x: float in [-r, r]:
+				for z: float in [-r, r]:
+					pts.append(Vector3(c.x + x, y, c.z + z))
+		var s := ConvexPolygonShape3D.new()
+		s.points = pts
+		var o := _query(Vector3.ONE, G.LAYER_BUILD)
+		o.shape = s
+		out.append(o)
+	return out
+
+
 func _shapes(m: float) -> Array:
-	return [_hull(m), _prow(m)].filter(func(q: Variant) -> bool: return q != null)
+	return ([_hull(m), _prow(m)] + _masts(m)).filter(func(q: Variant) -> bool: return q != null)
 
 
 static func _name(c: Dictionary) -> Vector2i:
