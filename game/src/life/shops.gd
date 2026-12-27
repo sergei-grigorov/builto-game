@@ -531,6 +531,13 @@ static func _home(v: Dictionary, i: int) -> Vector3:
 		return v.fire
 	var d: Vector3 = list[(i * 3 + 1) % list.size()]
 	var out := d + ((v.fire as Vector3) - d).normalized() * Vector3(1, 0, 1) * 3.6
+	# У большого дома в стольких шагах от середины ещё стена: ждут его у порога, а то лавочник так и ломился бы внутрь.
+	var g := Doorway.of(v, d + Vector3(0, 0.4, 0))
+	if not g.is_empty():
+		var way: PackedVector3Array = g.way
+		out = way[-1] - (g.f as Transform3D).basis.z * 0.6
+	for r: Array in Route.yards(v, out):
+		out = Route.outside(r, out, 0.9)
 	out.y = G.world.top(out.x, out.z)
 	return out
 
@@ -540,6 +547,9 @@ func _errand(v: Dictionary, shop: Dictionary) -> void:
 	var t := frame(shop)
 	var S := ShopPlan.spots(int(shop.size))
 	var free := G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == v and not q.guest and not q.kid and not q.dead and q.brain == null and q._steps.is_empty() and q._talk <= 0.0 and q.state != "sleep")
+	var crew: Variant = v.get("crew")
+	if is_instance_valid(crew):
+		free = free.filter(func(q: Person) -> bool: return not (crew as Crew).lays(q))  # кто строит, за покупками пойдёт после
 	if free.is_empty():
 		return
 	var q: Person = free[G.rng.randi() % free.size()]
@@ -845,6 +855,9 @@ class Vendor extends Brain:
 		if _way.is_empty():
 			q.stroll = 0.0
 			return false
+		# На дорожке у входа стоит игрок: лавочник обходит его, а не ждёт, пока тот уступит место.
+		if _way.size() > 1 and G.flat(G.player.global_position).distance_to(G.flat(_way[0])) < 0.95 and G.flat(q.global_position).distance_to(G.flat(_way[0])) < 1.2:
+			_way.pop_front()
 		var to: Vector3 = _way[0] - q.global_position
 		var door := Doorway._door(_t().origin) if int(_shop().size) > 0 else null
 		if door and door.xf.origin.distance_to(q.global_position) < 1.5:

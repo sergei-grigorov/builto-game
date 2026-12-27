@@ -90,6 +90,7 @@ static func climb(t: Node, f: Transform3D, w: float, d: float, step: float, floo
 	await t.put(Vector3(a.x, G.world.top(a.x, a.z) + 0.3, a.z))
 	P.set_physics_process(true)
 	var low := P.global_position.y
+	var trace := PackedStringArray()
 	for q in way:
 		var to := f * Vector3(q.x, 0, q.y)
 		for i in 160:
@@ -99,8 +100,15 @@ static func climb(t: Node, f: Transform3D, w: float, d: float, step: float, floo
 			P.yaw = atan2(-go.x, -go.y)
 			P.stick = Vector2(0, -0.6)
 			await t.sec(0.1)
+		var p := f.affine_inverse() * P.global_position
+		var h := G.ray(P.global_position + Vector3(0, 0.3, 0), P.global_position + Vector3(0, 0.3, 0) + ((to - P.global_position) * Vector3(1, 0, 1)).normalized() * 0.9, G.SOLID, [P.get_rid()]) if G.flat(to - P.global_position).length() > 0.22 else {}
+		var by: Build.Piece = G.build.piece_at(h.collider, h.shape) if not h.is_empty() and (h.collider as CollisionObject3D).collision_layer & G.LAYER_BUILD else null
+		trace.append("(%.1f, %.1f) на %.2f%s" % [p.x, p.z, p.y, "" if h.is_empty() else " упёрся: %s %s" % [by.item if by else "земля или дерево", by.size.snappedf(0.01) if by else ""]])
 	P.stick = Vector2.ZERO
 	await t.sec(0.3)
+	if (P.global_position.y - low) / ((floors - 1) * step) < 0.9:
+		print("    игрок: жив %s, управляют %s, шагает %s, отдых «%s», экран %s, руки заняты %s, сидит в %s" % [not P.dead, P.active, P.is_physics_processing(), P.rest, G.hud.screen, P.hands.busy, P.vehicle])
+		print("    дорога по лестнице, низ её в %.1f, земля под ним на %.2f: %s" % [foot, G.world.top((f * Vector3(foot, 0, mid)).x, (f * Vector3(foot, 0, mid)).z) - f.origin.y, " | ".join(trace)])
 	return (P.global_position.y - low) / ((floors - 1) * step)
 
 
