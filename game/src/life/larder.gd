@@ -59,8 +59,7 @@ static func dear(v: Dictionary) -> float:
 ## Прожить dt суток. При игроке охотники добывают сами, поэтому в счёт идёт только малая часть их доли.
 static func live(v: Dictionary, dt: float, seen: bool) -> void:
 	var done: Array = v.done
-	var now := Ages.now()  # дни разлуки проходят по порядку: у каждого своё время года, а не то, в которое игрок вернулся
-	var got: float = done.count("field") * 3.0 * HARVEST[(int(now) / Sky3D.SEASON_DAYS) % 4] + done.count("pen") * 1.4 + done.count("pier") * 2.2 + done.count("port") * 9.0 + done.count("market") * 5.0 + done.count("store") * 3.0  # в порт и на рынок еду везут со стороны
+	var got: float = done.count("field") * 3.0 * HARVEST[clampi(G.sky.season(), 0, 3)] + done.count("pen") * 1.4 + done.count("pier") * 2.2 + done.count("port") * 9.0 + done.count("market") * 5.0 + done.count("store") * 3.0  # в порт и на рынок еду везут со стороны
 	got += Ruins.alive(v) * 0.9  # у каждого дома свои грядки, а в город везут со всей округи
 	# Проспали ночь или отлучились - охотники за это время сходили без игрока: доля считается целиком.
 	got += ceilf(int(v.pop) / 4.0) * 2.0 * (0.4 if seen and dt < 0.1 else 1.0)
@@ -73,7 +72,7 @@ static func live(v: Dictionary, dt: float, seen: bool) -> void:
 
 ## Чёрная полоса: неурожай, зверь ушёл, сети пустые. Раз в пять-шесть полос бывает у каждого.
 static func lean(v: Dictionary) -> bool:
-	return absi(hash([str(v.get("id", "")), int(Ages.now() / SPELL)])) % 11 < 2 and Ages.now() > SPELL
+	return absi(hash([str(v.get("id", "")), int(G.sky.time / SPELL)])) % 11 < 2 and G.sky.time > SPELL
 
 
 ## Пора ли охотнику за зверем.
