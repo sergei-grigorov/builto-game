@@ -112,8 +112,6 @@ func _fill(t: Node) -> void:
 func _home(t: Node) -> void:
 	await t.stand(v.fire + Vector3(7, 0.6, 7))
 	await t.stand(t.open(v.fire + Vector3(7, 0.6, 7)))
-	# После смерти игрок очнулся далеко, и деревня разошлась: пока люди снова не на улицах, выйти к нему некому.
-	await t.till(func() -> bool: return not Grudge.hands(v).is_empty(), 30.0)
 
 
 func _begin(t: Node, lvl: int) -> Grudge.Row:
@@ -523,13 +521,10 @@ func _road(t: Node) -> void:
 	_clean()
 	_aid(1.0)
 	r = await _begin(t, Grudge.ASK)
-	if r == null:
-		return
 	var q := r.men[0]
 	r.finish("left")
 	q.hurt(5.0, P.global_position, P)
-	# Он уже не обидчик, но к старосте повести может и сам.
-	t.ok(int(v.rep) <= -15 and not q.brain is Grudge.Bully, "ударил вслед - имя упало: %d, теперь он %s" % [int(v.rep), str((q.brain.get_script() as GDScript).get_global_name()) if q.brain else "сам по себе"])
+	t.ok(int(v.rep) <= -15 and q.brain == null, "ударил вслед - имя упало: %d" % int(v.rep))
 
 
 # --- жалоба, мир

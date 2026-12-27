@@ -1997,11 +1997,6 @@ func _follow(dt: float) -> Vector3:
 			_left = 0.0
 		return Vector3.INF
 	if not _on:
-		if s.go == Vector3.INF and s.has("from") and s.do in Toil.HARD and not s.get("high", false) and G.flat((s.from as Vector3) - global_position).length() > 1.2 and not _sails():
-			# Дело продолжают там же, где кончили прежний шаг, а его отвлекли - тревога, гроза: сперва возвращается.
-			s.go = s.from
-			s.r = 0.5
-			s.ok = true
 		if not s.has("ok"):
 			s.ok = true
 			var yard := Route.plot(village)
@@ -2044,7 +2039,7 @@ func _follow(dt: float) -> Vector3:
 		if s.do in Toil.HARD:
 			# Ещё шаг-другой, чтобы топор доставал до дерева, а не до воздуха перед ним.
 			var gap := Toil.short(self, s)
-			if gap > 0.0 and float(s.get("near", 0.0)) < 2.2 and not s.get("high", false):  # с лесов за край не шагают
+			if gap > 0.0 and float(s.get("near", 0.0)) < 2.2 and not s.has("track") and not s.get("high", false):  # с лесов за край не шагают
 				s.near = float(s.get("near", 0.0)) + dt
 				var on := ((s.face as Vector3) - global_position) * Vector3(1, 0, 1)
 				# Половицу и печь кладут через низкую стену: за ней уже дом, внутрь стройки не ступают.
@@ -2055,23 +2050,10 @@ func _follow(dt: float) -> Vector3:
 				_drop_steps()
 				return Vector3.ZERO
 		_on = true
-		_began = global_position
-		_left = float(s.get("left", s.t))
+		_left = float(s.t)
 		_work = 0.0
 		_beat_t = 0.0
 		_struck = 0.0
-		return Vector3.ZERO
-	if s.do in Toil.HARD and not s.get("high", false) and G.flat(global_position - _began).length() > 1.2 and not _sails():
-		# Оттеснили или отвлекли посреди работы: махать здесь не по чему, возвращается и доделывает.
-		_on = false
-		s.left = maxf(0.6, _left)
-		_left = 0.0
-		s.erase("near")
-		if not s.has("track"):
-			s.go = _began
-			s.r = 0.5
-			s.ok = true
-		Toil.clear(self)
 		return Vector3.ZERO
 	state = "work"
 	if s.has("face"):
@@ -2107,17 +2089,9 @@ func _follow(dt: float) -> Vector3:
 			_carry("")
 			state = "idle"
 			_t = 0.0
-		elif _steps[0].go == Vector3.INF:
-			_steps[0].from = global_position
 	return Vector3.ZERO
 
 
-## Работает на судне: место дела уходит вместе с палубой.
-func _sails() -> bool:
-	return brain is Mate and is_instance_valid((brain as Mate).ship)
-
-
-var _began := Vector3.ZERO  # где взялся за дело
 var _stand := Vector3.INF  # где стоит на палубе, пока слушает, в осях судна
 
 

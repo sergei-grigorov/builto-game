@@ -78,7 +78,7 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 		was = k[0]
 		var n := 0
 		for w: Node in G.game.get_children():
-			n += int(w is CPUParticles3D)
+			n += int(w is CPUParticles3D and (w as CPUParticles3D).emitting)
 		print("КАДР %s: струй и всплесков в воздухе %d" % [k[1], n])
 		await t.shot("x_toss_" + str(k[1]))
 	Engine.time_scale = 1.0
