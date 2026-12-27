@@ -1401,14 +1401,6 @@ func _over_land(to: Vector3, dt: float) -> Vector3:
 		return global_position if heavy and Ford.deep(p.x, p.z) else to
 	_bank = (way as PackedVector3Array).duplicate()
 	_bank_t = 25.0
-	# Дорогу вокруг воды ищут, не глядя на дома: поворот, что пришёлся на дом, выносят за стену, а то к нему не подойти.
-	var at_v := G.folk.at(global_position, 80.0)
-	for r: Array in Route.yards(at_v, global_position) if not at_v.is_empty() else []:
-		for i in _bank.size() - 1:
-			if Route.gap(r, _bank[i]) < 0.6:
-				var o := Route.outside(r, _bank[i], 0.9)
-				if not Ford.deep(o.x, o.z):
-					_bank[i] = o
 	# Дорога могла быть найдена для соседа: в начало не возвращается.
 	while _bank.size() > 1 and not Ford.crosses(global_position, _bank[1]):
 		_bank.remove_at(0)
