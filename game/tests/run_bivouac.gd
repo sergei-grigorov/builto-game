@@ -10,7 +10,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.set_weather("clear", 9.0)
 	G.sky.time = 3.40
 	var P := G.player
-	var vil: Dictionary = G.folk.around(P.global_position, 3)[0]
+	var vil: Dictionary = load("res://tests/run_towns.gd").alive(8)
 	var c: Vector3 = await Y._flat(t)
 	await t.put(c + Vector3(0, 0.4, 0))
 	await t.sec(2.0)
@@ -42,6 +42,11 @@ func run(t: Node, seed_v: int) -> void:
 	var beds := s.beds()
 	var mine := beds.filter(func(p: Build.Piece) -> bool: return G.flat(p.xf.origin).distance_to(G.flat(hut)) < 1.7)
 	t.ok(mine.size() == 3, "в шалаше игрока постелено %d" % mine.size())
+	if beds.size() < 6:
+		print("    лагерь: дальше %s, тесно %s, шалаш в деле %s" % [s._camp_next(), s.camp.get("full", false), not s._hut.is_empty()])
+		for m: Dictionary in s.mates:
+			var q := s.person(m)
+			print("      %s: %s, дело %s, %s" % [m.name, m.job, m.get("trade", ""), "нет тела" if q == null else "%s, до огня %.0f м, шаги %s" % [q.state, G.flat(q.global_position - f.global_position).length(), q._steps.map(func(e: Dictionary) -> String: return "%s %s" % [e.do, e.get("carry", "")])]])
 	t.ok(beds.size() == 6 and int(s.camp.huts) == 1, "мест %d на шестерых с игроком, новых шалашей %d" % [beds.size(), int(s.camp.huts)])
 	# Проходы: между шалашами, до огня.
 	var mid := Vector3.ZERO

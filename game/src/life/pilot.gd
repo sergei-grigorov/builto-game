@@ -176,12 +176,8 @@ func _begin() -> void:
 	_dot = _query(Vector3(1.15, 0.8, 1.15), G.LAYER_BUILD)
 	_disc = PhysicsShapeQueryParameters3D.new()
 	_disc.collision_mask = G.LAYER_BUILD
-	# Ведут туда, куда идёт судно, а не обратно в море: к самой дальней точке дороги, что ещё на карте.
-	_aim = -1
-	for p: Vector3 in _route:
-		if maxf(absf(p.x - _o.x), absf(p.z - _o.z)) > (HALF - 3) * CELL:
-			break
-		_aim = _index(p)
+	# Ведут туда, куда идёт судно, а не обратно в море: по дороге капитана за ближнее узкое место, дальше опять под парусами.
+	_aim = -1 if _route.is_empty() else _index(_ahead(LEG + v._len))
 
 
 ## Дошли ли до той клетки или вплотную к ней: сама точка бывает у сваи.
@@ -189,12 +185,29 @@ func _there(k: int) -> bool:
 	return absi(k % SIDE - _aim % SIDE) <= 1 and absi(k / SIDE - _aim / SIDE) <= 1
 
 
-## Самая дальняя точка дороги, до которой вода дошла.
+const LEG := 40.0  # на столько выводят по дороге капитана за раз, м, и ещё на длину судна
+
+
+## Место на дороге капитана в стольких метрах впереди.
+func _ahead(far: float) -> Vector3:
+	var from := _o
+	for p: Vector3 in _route:
+		var d := G.flat(p - from).length()
+		if d >= far:
+			return from.lerp(p, far / d)
+		far -= d
+		from = p
+	return from
+
+
+## Самая дальняя точка этого куска дороги, до которой вода дошла.
 func _farthest() -> int:
-	for i in range(_route.size() - 1, -1, -1):
-		var k := _index(_route[i])
-		if k >= 0 and _far[k] * CELL > v._len:
+	var far := LEG + v._len
+	while far > v._len:
+		var k := _index(_ahead(far))
+		if k >= 0 and _far[k] * CELL > v._len * 0.7:
 			return k
+		far -= CELL
 	return -1
 
 
@@ -355,7 +368,10 @@ func _flood(b: Mate) -> void:
 			if _aim >= 0 and not there:
 				goal = _farthest()
 				if goal < 0:
-					_aim = -1  # ни к одной точке по воде не пройти: хотя бы на простор
+					# Ни к одной точке по воде не пройти: хотя бы на простор.
+					_route = []
+					_begin()
+					return
 			for w in _wide:
 				if goal < 0:
 					goal = w
@@ -384,7 +400,7 @@ func _flood(b: Mate) -> void:
 			return
 		var k := _turn[_i]
 		_i += 1
-		if _i > 1 and (k % SIDE + k / SIDE) % 2 == 0:
+		if _aim < 0 and _i > 1 and (k % SIDE + k / SIDE) % 2 == 0:
 			var r := _room(_cell(k))
 			for t in range(r, 3):
 				# В реке просторнее не станет: берут место подальше от причала, где уже можно ставить паруса.
@@ -673,13 +689,13 @@ func _reach(yaw: float) -> float:
 ## Куда смотреть носом, чтобы сразу поставить паруса: на заданный курс, а ведёт он обратно в берег или на сваи - туда, где дальше
 ## всего чисто и куда пускает ветер.
 func _outward(b: Mate) -> float:
-	if _reach(b.s.course) > 90.0:
+	if _reach(b.s.course) > 90.0 and b._sails_to(b.s.course):
 		return b.s.course
 	var best: float = b.s.course
 	var most := -1e9
 	for i in 24:
 		var a: float = b.s.course + i * TAU / 24.0
-		var score := _reach(a) - absf(angle_difference(b.s.course, a)) * 4.0 - (0.0 if b._sails_to(a) else 45.0)
+		var score := _reach(a) - absf(angle_difference(b.s.course, a)) * 4.0 - (0.0 if b._sails_to(a) else 90.0)  # носом к ветру на канате оставить - паруса не возьмут
 		if score > most:
 			most = score
 			best = a

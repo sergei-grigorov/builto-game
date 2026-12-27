@@ -13,9 +13,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.time = 3.42
 	var a := OS.get_cmdline_user_args()
 	var only: String = a[3] if a.size() > 3 else "bkwtso"
-	for q in G.folk.around(G.player.global_position, 2):
-		if v.is_empty():
-			v = q
+	v = load("res://tests/run_towns.gd").alive(10)
 	await t.put(v.p + Vector3(9, 1.0, 12))
 	await t.sec(5.0)
 	v.pop = 10

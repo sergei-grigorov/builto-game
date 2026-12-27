@@ -130,9 +130,16 @@ static func wet(x: float, z: float, dry: float) -> bool:
 	return l > -900.0 and l > G.world.height(x, z) - dry
 
 
-## Открыт ли здесь вход в пещеру или вырыта яма: земли нет, под ногами дно метрах в двух или глубже.
+## Открыт ли здесь вход в пещеру или вырыта яма. Тонкая корка над пустотой - тот же вход: в полуметре земли сетка уже дырявая, и рядом
+## со входом свод всегда такой.
 static func hole(x: float, z: float) -> bool:
-	return G.world.top(x, z) < G.world.height(x, z) - 1.6
+	var h: float = G.world.height(x, z)
+	if G.world.top(x, z) < h - 1.6:
+		return true
+	for deep: float in [1.0, 1.75, 2.5]:
+		if G.world.density(Vector3(x, h - deep, z)) <= 0.0:
+			return true
+	return false
 
 
 ## То же под всей постройкой: пробы не реже чем через два метра, вход в пещеру бывает уже дома.
