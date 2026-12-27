@@ -20,7 +20,7 @@ tools/assets.sh models && tools/assets.sh audio && tools/assets.sh pictures
 godot --path game
 ```
 
-APK: `ANDROID_NDK_ROOT=... cmake --preset bridge-android-release && cmake --build --preset bridge-android-release`, `tools/bake.sh` - он считает чертежи судов и модели домов заранее, без него их будет считать телефон, - затем `godot --headless --path game --export-release Android out.apk`. На GitHub это делает `.github/workflows/ci.yml`.
+APK: `ANDROID_NDK_ROOT=... cmake --preset bridge-android-release && cmake --build --preset bridge-android-release`, затем `godot --headless --path game --export-release Android out.apk`. На GitHub это делает `.github/workflows/ci.yml`.
 
 ## Проверить
 

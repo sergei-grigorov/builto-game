@@ -40,101 +40,38 @@ static var _people: Dictionary = {}
 static var _mats: Dictionary = {}
 static var _icons: Dictionary = {}
 static var meta: Dictionary = {}
+static var _jobs: Array[int] = []
 
 
 static func load_art() -> void:
-	for f in art_steps():
-		f.call()
-
-
-## То же по частям: каждую модель лепит свой шаг, чтобы меню и шкала под ним жили. Порядок важен.
-static func art_steps() -> Array[Callable]:
-	var out: Array[Callable] = []
 	if not _models.is_empty():
-		return out
-	out.append(func() -> void:
-		_mold_id = PhysicsServer3D.space_create()
-		_mold = PhysicsServer3D.space_get_direct_state(_mold_id)
-		var lib: MeshLibrary = load("res://assets/models/models.res")
-		for i in lib.get_item_list():
-			_models[lib.get_item_name(i)] = lib.get_item_mesh(i))
-	out.append(func() -> void:
-		var helm: Mesh = _models.get("f_helm")
-		if helm and _rim(helm) < 0.0:
-			_models["f_helm"] = _about(helm))  # слеплен колесом к носу: рулевой видел бы перед собой стойку
+		return
+	_mold_id = PhysicsServer3D.space_create()
+	_mold = PhysicsServer3D.space_get_direct_state(_mold_id)
+	var lib: MeshLibrary = load("res://assets/models/models.res")
+	for i in lib.get_item_list():
+		_models[lib.get_item_name(i)] = lib.get_item_mesh(i)
 	for n: String in ["p_brick", "p_brick2", "p_plank", "p_plank_dark", "p_block", "p_ashlar", "p_plaster", "p_beam", "p_adobe", "p_tiles", "p_thatch", "p_shingle", "p_cloth", "p_ice", "p_metal"]:
-		out.append(func() -> void:
-			if _models.has(n):
-				_models[n + "_far"] = _slab(_models[n], false, (PILLOW.get(n, [Vector3.ZERO]) as Array)[0]))
-	out.append(func() -> void:
-		if _models.has("p_ashlar"):
-			_models["p_step"] = _plain(_models["p_ashlar"], 13.0))
+		if _models.has(n):
+			_models[n + "_far"] = _slab(_models[n], false, (PILLOW.get(n, [Vector3.ZERO]) as Array)[0])
+	if _models.has("p_ashlar"):
+		_models["p_step"] = _plain(_models["p_ashlar"], 13.0)
 	for n: String in PILLOW:
-		out.append(func() -> void:
-			if _models.has(n):
-				_models[n + "_mid"] = _pillow(_models[n], PILLOW[n][0], PILLOW[n][1])
-				_models[n + "_grout"] = _grout(_models[n + "_far"]))
+		if _models.has(n):
+			_models[n + "_mid"] = _pillow(_models[n], PILLOW[n][0], PILLOW[n][1])
+			_models[n + "_grout"] = _grout(_models[n + "_far"])
 	for n: String in ["p_log1", "p_peeled1", "p_bamboo", "p_stick"]:
-		out.append(func() -> void:
-			if _models.has(n):
-				_models[n + "_far"] = _prism(_models[n], 7))
-	out.append(func() -> void: _models["p_mast"] = Rig._mesh_of("mast"))
-	out.append(Flooring.bake)
-	out.append(Snares.keep)
-	out.append(Stock.keep)
-	for k: String in ["spar", "tube", "furl", "square", "course", "topsail", "gaff", "slant", "lateen", "lug"]:
-		out.append(func() -> void: Rig._mesh_of(k))  # заранее: иначе парус лепился бы в тот миг, когда к берегу подходит первое судно
-	for part in 24:
-		out.append(func() -> void:
-			var all := _models.keys()
-			for i in range(part, all.size(), 24):
-				var m := shared(_models[all[i]])
-				kinds(m)
-				_models[all[i]] = m)
-	out.append(func() -> void:
-		var pl: MeshLibrary = load("res://assets/models/people.res")
-		for i in pl.get_item_list():
-			_people[pl.get_item_name(i)] = pl.get_item_mesh(i))
-	out.append(func() -> void: meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/meta.json")))
-	return out
-
-
-## Где вдоль судна обод штурвала: выше стойки только он. Больше нуля - со стороны рулевого.
-static func _rim(m: Mesh) -> float:
-	var z := 0.0
-	var n := 0
-	for q: Vector3 in m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-		if q.y > 1.2:
-			z += q.z
-			n += 1
-	return z / maxi(n, 1)
-
-
-## Та же модель, повёрнутая кругом: точки на своих номерах, поэтому и упрощённые виды годятся прежние.
-static func _about(m: Mesh) -> ArrayMesh:
-	var a := m.surface_get_arrays(0)
-	for k: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL]:
-		var l: PackedVector3Array = a[k]
-		for i in l.size():
-			l[i] = Vector3(-l[i].x, l[i].y, -l[i].z)
-		a[k] = l
-	if a[Mesh.ARRAY_TANGENT] != null:
-		var l: PackedFloat32Array = a[Mesh.ARRAY_TANGENT]
-		for i in l.size() / 4:
-			l[i * 4] = -l[i * 4]
-			l[i * 4 + 2] = -l[i * 4 + 2]
-		a[Mesh.ARRAY_TANGENT] = l
-	var lods := {}
-	for q: Dictionary in RenderingServer.mesh_get_surface(m.get_rid(), 0).get("lods", []):
-		var raw: PackedByteArray = q.index_data
-		var ids := PackedInt32Array()
-		var wide := (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() > 65535
-		for i in raw.size() / (4 if wide else 2):
-			ids.append(raw.decode_u32(i * 4) if wide else raw.decode_u16(i * 2))
-		lods[float(q.edge_length)] = ids
-	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], lods, (m as ArrayMesh).surface_get_format(0) & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
-	return out
+		if _models.has(n):
+			_models[n + "_far"] = _prism(_models[n], 7)
+	_models["p_mast"] = Rig._mesh_of("mast")
+	Snares.keep()
+	Stock.keep()
+	for k: String in ["spar", "tube", "square", "gaff", "slant"]:
+		Rig._mesh_of(k)  # заранее: иначе парус лепился бы в тот миг, когда к берегу подходит первое судно
+	var pl: MeshLibrary = load("res://assets/models/people.res")
+	for i in pl.get_item_list():
+		_people[pl.get_item_name(i)] = pl.get_item_mesh(i)
+	meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/meta.json"))
 
 
 ## Кладка с десятка метров: размер обычного камня и скругление, метры.
@@ -329,106 +266,14 @@ static func _slab(m: Mesh, rows := false, round := Vector3.ZERO) -> ArrayMesh:
 	return st.commit()
 
 
-## Работа в фоновом потоке, см. Mill. long - долгое неделимое дело (судно целиком, фарватер), at - где это в мире: ближнее к игроку берут
-## раньше. draws - заводит ли дело сетки, картинки или материалы: долгое обычно только считает. Важно лишь прогонам без экрана, см. Mill._step.
-static func job(fn: Callable, long := false, at := Vector3.INF, draws := not long) -> void:
-	Mill.add(fn, Mill.LONG if long else Mill.PLAIN, at, draws)
-
-
-## Дело, чей ответ ждут в q[key]: туда его кладёт главный поток, он же оттуда и читает.
-static func ask(q: Dictionary, key: String, fn: Callable, long := true, draws := not long) -> void:
-	job(func() -> void:
-		var got: Variant = fn.call()
-		(func() -> void: q[key] = got).call_deferred(), long, Vector3.INF, draws)
-
-
-## Долгое дело по кускам: их разбирают все свободные потоки, и ни один не занят надолго. Готово всё - done в главном потоке получает
-## ответы в том же порядке.
-static func batch(parts: Array, done: Callable, at := Vector3.INF) -> void:
-	if parts.is_empty():
-		done.call([])
-		return
-	var got := []
-	got.resize(parts.size())
-	var left := [parts.size()]
-	for i in parts.size():
-		var part: Callable = parts[i]
-		job(func() -> void:
-			var one: Variant = part.call()
-			(func() -> void:
-				got[i] = one
-				left[0] -= 1
-				if left[0] == 0:
-					done.call(got)).call_deferred(), false, at)
-
-
-static var _guard := Mutex.new()
-static var _once: Dictionary = {}  # лепится один раз на всю игру, см. once
-
-
-## Общие таблицы готового читает главный поток, а пополняют и рабочие. Прочесть словарь, пока в него кладут, - верное падение,
-## поэтому брать из них и класть - только через peek и keep. Замок держится мгновение, само дело считают без него.
-static func peek(t: Dictionary, key: Variant) -> Variant:
-	_guard.lock()
-	var got: Variant = t.get(key)
-	_guard.unlock()
-	return got
-
-
-## Положить готовое. Если то же самое успел слепить другой поток, остаётся его: на нём уже могут стоять ссылки. Возвращает то, что лежит.
-static func keep(t: Dictionary, key: Variant, v: Variant) -> Variant:
-	_guard.lock()
-	var got: Variant = t.get(key)
-	if got == null:
-		t[key] = v
-		got = v
-	_guard.unlock()
-	return got
-
-
-static func once(key: String, make: Callable) -> Variant:
-	var got: Variant = peek(_once, key)
-	return got if got != null else keep(_once, key, make.call())
-
-
-static var _scrap: Array = []
-
-
-## Тысячи мелких вещей (детали ушедшего судна) отпускаем понемногу: разом это рывок.
-static func scrap(list: Array) -> void:
-	_scrap.append_array(list)
-
-
-static func sweep() -> void:
-	if not _scrap.is_empty():
-		_scrap.resize(maxi(0, _scrap.size() - 40))
-
-
-static var _urgent: Array[Callable] = []
-static var _racing := 0
-
-
-## Срочная мелочь для того, что у самых глаз (дом рядом, его окна): идёт впереди земли и травы. Но не вся сразу: быстрых
-## ядер мало, и они нужны самому кадру.
-## Узел, который могут убрать, делу не отдаём ни здесь, ни в job: при вызове движок заглядывает в каждый захваченный, а главный поток
-## может его в этот миг освобождать. Отдаём номер (get_instance_id), а узел по нему берёт уже call_deferred.
-static func rush(fn: Callable) -> void:
-	_urgent.append(fn)
-	_race()
-
-
-static func _race() -> void:
-	while _racing < (1 if OS.get_processor_count() < 6 else 2) and not _urgent.is_empty():
-		_racing += 1
-		var fn: Callable = _urgent.pop_front()
-		Mill.add(func() -> void:
-			fn.call()
-			_raced.call_deferred(), Mill.RUSH)
-
-
-static func _raced() -> void:
-	_racing -= 1
-	_race()
+## Работа в фоновом потоке. Законченные задачи надо забирать, иначе движок хранит их вечно.
+## long - долгое дело (судно целиком): идёт своей очередью и не держит землю с травой.
+static func job(fn: Callable, long := false) -> void:
+	for i in range(_jobs.size() - 1, -1, -1):
+		if WorkerThreadPool.is_task_completed(_jobs[i]):
+			WorkerThreadPool.wait_for_task_completion(_jobs[i])
+			_jobs.remove_at(i)
+	_jobs.append(WorkerThreadPool.add_task(fn, long))
 
 
 static var _mold: PhysicsDirectSpaceState3D  # пустое пространство, в котором формы лепятся загодя
@@ -469,36 +314,14 @@ static func spent(since: int) -> void:
 	_took += Time.get_ticks_usec() - since
 
 
-static var _cost: Dictionary = {}  # дело, которое не разделить, -> сколько мкс оно заняло на этой машине
-static var _late: Dictionary = {}  # дело -> сколько кадров подряд ему не хватало места
-
-
-## Поместится ли в этот кадр неделимое дело, судя по тому, сколько оно заняло здесь в прошлый раз: телефон в несколько раз медленнее
-## машины, на которой его меряли. Одно в кадре можно всегда, дольше шести кадров не ждёт никто. since - начало ещё не записанной работы.
-static func room(what: StringName, since := 0) -> bool:
-	spare(0)
-	var had := _took + (Time.get_ticks_usec() - since if since > 0 else 0)
-	var wait := int(_late.get(what, 0))
-	if had < 700 or had + int(_cost.get(what, 0)) <= SHARE or wait >= 6:
-		_late.erase(what)
-		return true
-	_late[what] = wait + 1
-	return false
-
-
-static func cost(what: StringName, since: int) -> void:
-	_cost[what] = maxi(Time.get_ticks_usec() - since, int(int(_cost.get(what, 0)) * 0.9))
-
-
-## Осталось ли что-нибудь в работе. Стоя ждать нельзя: рабочий поток сам ждёт кадра, когда отдаёт сетку видеосерверу, и оба встали бы
-## навсегда. Поэтому дают пройти кадру и спрашивают снова.
-static func finish_jobs() -> bool:
-	return Mill.busy() or not _urgent.is_empty()
+static func finish_jobs() -> void:
+	for i in _jobs:
+		WorkerThreadPool.wait_for_task_completion(i)
+	_jobs.clear()
 
 
 ## Отпустить всё, что держит мир. Без этого связка с ядром выгружается раньше своих объектов.
 static func clear() -> void:
-	_scrap.clear()
 	game = null
 	world = null
 	terrain = null
@@ -519,7 +342,6 @@ static func clear() -> void:
 
 ## Перед выходом: шрифты и модели из общих полей должны уйти раньше движка.
 static func bye() -> void:
-	Mill.close()
 	clear()
 	_mold = null
 	if _mold_id.is_valid():
@@ -527,7 +349,6 @@ static func bye() -> void:
 		_mold_id = RID()
 	_models.clear()
 	_people.clear()
-	Dress.bye()
 	_mats.clear()
 	_icons.clear()
 	Kit._font = null
@@ -539,19 +360,13 @@ static func bye() -> void:
 	Fx._puffs.clear()
 	Fx._cloud = null
 	Quarter._mesh.clear()
-	Cover._pool.clear()
-	Vanes._mesh.clear()
 	Fitted._made.clear()
 	Fitted._wait.clear()
 	LooseItem._flat = null
 	Sight._tri.clear()
-	Sight._ask = null
 	Shaped._moulds.clear()
 	Shaped._baked.clear()
-	Notch._done.clear()
-	Notch._arr.clear()
-	Build._carved.clear()
-	Figures.clear()
+	Throng._figure.clear()
 	Quarter._arrays.clear()
 	Ruins._kept.clear()
 	Ores._lumps.clear()
@@ -561,19 +376,23 @@ static func bye() -> void:
 	Fire._thread = null
 	Fouling._mesh = null
 	Yard._cache.mesh = null
-	_once.clear()
+	Squad._boat_mesh = null
+	Skiff._dolls = null
+	Skiff._sails = null
+	Skiff._nets = null
 	Tavern._mug = null
 	Tavern._cowl = null
 	Props._all.clear()
 	Flora._pebble = null
+	Squad._boat_far = null
 	Berth._made.clear()
-	Magazine._big.clear()
 	Beach._made.clear()
 	LogRaft._made.clear()
 	Crossing._far.clear()
 	Wares.Gangway._made.clear()
 	Freight._hatches.clear()
 	Beach._plans.clear()
+	Dinghy._flat = null
 	Dinghy._coat.clear()
 	Bilge._caps.clear()
 	Rowing._oar.clear()
@@ -584,106 +403,20 @@ static func bye() -> void:
 
 
 static func mesh(name: String) -> Mesh:
-	return peek(_models, name)
+	return _models.get(name)
 
 
 ## Сетка, слепленная по ходу игры, под своим именем.
 static func keep_mesh(name: String, m: Mesh) -> void:
-	var now := shared(m)
-	_guard.lock()
-	var was: Variant = _models.get(name)  # прежняя уйдёт уже без замка
-	_models[name] = now
-	_guard.unlock()
-
-
-## Все сетки сразу, своим списком.
-static func meshes() -> Array:
-	_guard.lock()
-	var all := _models.values()
-	_guard.unlock()
-	return all
-
-
-## Та же сетка, у которой соседние грани делят вершины. Слепленное треугольник за треугольником видеочип считал по три вершины на грань,
-## а домов и отделки на улице - половина всех вершин кадра.
-static func shared(m: Mesh) -> Mesh:
-	if not m is ArrayMesh or m.get_surface_count() != 1 or (m as ArrayMesh).surface_get_format(0) & (Mesh.ARRAY_FORMAT_INDEX | Mesh.ARRAY_FORMAT_CUSTOM0):
-		return m
-	var a := m.surface_get_arrays(0)
-	if a.is_empty() or not a[Mesh.ARRAY_VERTEX] is PackedVector3Array or (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() < 9:
-		return m
-	var out := sewn(a)
-	out.resource_name = m.resource_name
-	return out
-
-
-## Сетка со сросшимися вершинами из точек, которые ещё на руках. Всё, что о ней потом спросят, записано сразу: с отдельным потоком
-## отрисовки вопрос к видеочипу стоил кадру нескольких миллисекунд ожидания.
-static func sewn(a: Array, hold := false) -> ArrayMesh:
-	var out := ArrayMesh.new()
-	if (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
-		return out
-	var st := SurfaceTool.new()
-	st.create_from_arrays(a)
-	st.index()
-	var b := st.commit_to_arrays()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b)
-	_note(out, [a])
-	if hold:
-		keep(Quarter._arrays, out, b)  # из неё будут лепить дома
-	return out
-
-
-## Пометка на сетке. Сетки общие, а таблица пометок у движка без замка: положи один поток новую, пока другой читает соседнюю, - и читавший
-## получит чужую память. Поэтому пометки сеток кладут и берут только через note и noted.
-static func note(m: Mesh, k: String, v: Variant) -> void:
-	_guard.lock()
-	m.set_meta(k, v)
-	_guard.unlock()
-
-
-## Нет пометки - null.
-static func noted(m: Mesh, k: String) -> Variant:
-	if m == null:
-		return null
-	_guard.lock()
-	var got: Variant = m.get_meta(k) if m.has_meta(k) else null
-	_guard.unlock()
-	return got
-
-
-## Записать на сетке средний цвет (краску считают от него, а у сросшейся он вышел бы другим) и виды её поверхностей. lists - списки точек
-## всех её поверхностей.
-static func _note(m: Mesh, lists: Array) -> void:
-	if noted(m, "tone") == null and not lists.is_empty():
-		note(m, "tone", Paint.mean(lists[0][Mesh.ARRAY_COLOR]))
-	var got := {}
-	for a: Array in lists:
-		var was := -1
-		if a[Mesh.ARRAY_TEX_UV] != null:
-			for q: Vector2 in a[Mesh.ARRAY_TEX_UV]:
-				var k := int(floor(q.x + 0.5))
-				if k != was:
-					got[k] = true
-					was = k
-	note(m, "kinds", got)  # целиком: недосчитанного никто не увидит
-
-
-## Какие виды поверхностей есть в сетке. У готовых моделей спрошено при загрузке.
-static func kinds(m: Mesh) -> Dictionary:
-	var had: Variant = noted(m, "kinds")
-	if had != null:
-		return had
-	_note(m, range(m.get_surface_count()).map(func(s: int) -> Array: return m.surface_get_arrays(s)))
-	return noted(m, "kinds")
+	_models[name] = m
 
 
 static func has_mesh(name: String) -> bool:
-	return peek(_models, name) != null
+	return _models.has(name)
 
 
 static func people(name: String) -> Mesh:
-	return Dress.mesh(name) if name.begins_with("w:") else _people[name]
+	return _people[name]
 
 
 const PAINTS: Dictionary = {
@@ -694,32 +427,23 @@ const PAINTS: Dictionary = {
 	"rock": {"ground": "ground", "noise_map": "noise", "lumps": "lumps"},
 	"terrain_far": {"ground": "ground", "noise_map": "noise"},
 	"water": {"noise_map": "noise"},
-	"water_hull": {"noise_map": "noise"},
-	"water_mid": {"noise_map": "noise"},
-	"water_mid_hull": {"noise_map": "noise"},
-	"water_mid_thick": {"noise_map": "noise"},
-	"water_far": {"noise_map": "noise"},
-	"water_far_thick": {"noise_map": "noise"},
 	"bilge": {"noise_map": "noise"},
 	"lava": {"noise_map": "noise"},
 	"sky": {"clouds": "clouds"},
 	"solid": {"ground": "ground", "lumps": "lumps"},
 	"multi": {"ground": "ground", "lumps": "lumps"},
-	"house": {"ground": "ground", "lumps": "lumps"},
-	"melt": {"ground": "ground", "lumps": "lumps"},
 	"built": {"ground": "ground"},
 	"leaf": {"ground": "ground"},
 	"leaf_near": {"ground": "ground"},
 }
 ## У каких материалов есть контур и какой.
-const INK: Dictionary = {"solid": "ink", "solid:skin": "ink:skin", "solid:flip": "ink", "multi": "ink", "person": "ink:skin", "person:hand": "ink:hand", "solid:hand": "ink:hand", "multi:built": "ink", "built": "ink", "house": "ink", "leaf": "ink", "leaf_near": "ink", "leaf:0": "ink:0", "leaf:1": "ink:1", "leaf:2": "ink:2", "leaf:3": "ink:3", "leaf:4": "ink:4", "multi:0": "ink:0", "multi:1": "ink:1", "multi:2": "ink:2", "multi:3": "ink:3", "multi:4": "ink:4"}
+const INK: Dictionary = {"solid": "ink", "solid:skin": "ink:skin", "solid:flip": "ink", "multi": "ink", "person": "ink:skin", "person:hand": "ink:hand", "solid:hand": "ink:hand", "multi:built": "ink", "built": "ink", "leaf": "ink", "leaf_near": "ink", "leaf:0": "ink:0", "leaf:1": "ink:1", "leaf:2": "ink:2", "leaf:3": "ink:3", "leaf:4": "ink:4", "multi:0": "ink:0", "multi:1": "ink:1", "multi:2": "ink:2", "multi:3": "ink:3", "multi:4": "ink:4"}
 
 
 ## Материалы на весь мир одни и те же - меньше переключений у видеочипа. После двоеточия - разновидность:
 ## solid и multi - с контуром, solid:plain, multi:plain и multi:grass - без него.
 static func mat(name: String) -> ShaderMaterial:
-	var had: Variant = peek(_mats, name)
-	if had == null:
+	if not _mats.has(name):
 		var m := ShaderMaterial.new()
 		var base := name.get_slice(":", 0)
 		m.shader = load("res://shaders/%s.gdshader" % base)
@@ -740,59 +464,50 @@ static func mat(name: String) -> ShaderMaterial:
 				m.set_shader_parameter("reach", 34.0)
 			"ink:hand":
 				m.set_shader_parameter("width", 1.15)
-		# Плотное рисуем спереди назад, насколько это известно заранее: руки, вещи, земля под ними, глубокая вода, даль. Закрытую точку
-		# видеочип не считает. Движок начинает с меньших чисел.
-		m.render_priority = -10 if name.ends_with(":hand") else 20 if base in ["turf", "bare", "edge", "rock", "terrain"] else 30 if base.ends_with("_thick") else 40 if base == "terrain_far" else 0
-		if name.ends_with(":fine"):
-			m.render_priority = 19  # мелкая сетка у ног лежит на той же земле, см. Bumps: сперва она, и закрытое под ней не красится второй раз
-		had = keep(_mats, name, m)
+		_mats[name] = m
 		if INK.has(name) and opt.get("ink", false):
-			(had as ShaderMaterial).next_pass = mat(INK[name])
-	return had
+			m.next_pass = mat(INK[name])
+	return _mats[name]
 
 
 const PLAIN_KINDS: Array[int] = [0, 12, 13, 16, 17, 18, 19, 20, 22, 23, 24, 25]  # виды, которым хватает лёгкого шейдера built
-const HOUSE_KINDS: Array[int] = [0, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]  # этим - house: всё, что не качается
 const LIVE_KINDS: Array[int] = [0, 1, 2, 3, 4, 10, 11, 14, 15, 21]  # а этим - leaf
 static var _simple: Dictionary = {}  # модель и список -> хватает ли
 
 
 ## Есть ли в модели только эти виды поверхности.
-static func only(model: String, list: Array[int]) -> bool:
-	var key := [model, list.size()]
+static func _only(model: String, kinds: Array[int]) -> bool:
+	var key := [model, kinds.size()]
 	if not _simple.has(key):
 		var ok := true
 		var m := mesh(model)
-		if m == null:
-			push_warning("нет сетки " + model)
-			return true
-		for k: int in G.kinds(m):
-			ok = ok and k in list
+		for s in m.get_surface_count():
+			for q: Vector2 in m.surface_get_arrays(s)[Mesh.ARRAY_TEX_UV]:
+				if int(floor(q.x + 0.5)) not in kinds:
+					ok = false
+					break
 		_simple[key] = ok
 	return _simple[key]
 
 
-## Чем рисовать деталь постройки: дерево, камень и кирпич - лёгким built, черепицу и штукатурку - house, ветки и фонари - общим multi.
+## Чем рисовать деталь постройки: дерево, камень и кирпич - лёгким built, черепицу и штукатурку - общим multi.
 static func built_mat(model: String) -> ShaderMaterial:
-	return mat("built" if only(model, PLAIN_KINDS) else "house" if only(model, HOUSE_KINDS) else "multi:built")
+	return mat("built" if _only(model, PLAIN_KINDS) else "multi:built")
 
 
 ## Чем рисовать растение: дерево, куст и траву - лёгким leaf, камешки и палки на земле - общим multi.
 ## step - ступень подробности: у каждой свой промежуток расстояний, см. Flora._spans.
 static func live_mat(model: String, near: bool, step := -1) -> ShaderMaterial:
 	if step >= 0:
-		return mat("%s:%d" % ["leaf" if only(model, LIVE_KINDS) else "multi", step])
-	return mat("leaf" if only(model, LIVE_KINDS) else "multi" if near else "multi:plain")
+		return mat("%s:%d" % ["leaf" if _only(model, LIVE_KINDS) else "multi", step])
+	return mat("leaf" if _only(model, LIVE_KINDS) else "multi" if near else "multi:plain")
 
 
 ## Включить или убрать контуры разом у всего.
 static func ink(on: bool) -> void:
-	_guard.lock()
-	var all := _mats.keys()
-	_guard.unlock()
-	for name: String in all:
+	for name: String in _mats:
 		if INK.has(name):
-			(mat(name) as ShaderMaterial).next_pass = mat(INK[name]) if on else null
+			(_mats[name] as ShaderMaterial).next_pass = mat(INK[name]) if on else null
 
 
 const ICONS: Dictionary = {"shotbox": "crate", "powderkeg": "keg", "waterbutt": "barrel"}  # пока своя картинка не нарисована
@@ -805,33 +520,6 @@ static func icon(id: String) -> Texture2D:
 			p = "res://assets/icons/%s.png" % ICONS[id]
 		_icons[id] = load(p) if ResourceLoader.exists(p) else null
 	return _icons[id]
-
-
-## Краска или другая настройка узла для шейдера, и память о ней. Спросить её обратно у видеосервера - значит ждать, пока он
-## дорисует кадр, поэтому спрашивают у нас: dyed отдаёт пусто, если не красили.
-static func dye(n: GeometryInstance3D, k: String, v: Variant) -> void:
-	n.set_instance_shader_parameter(k, v)
-	n.set_meta("dye_" + k, v)
-
-
-static func dyed(n: GeometryInstance3D, k: String) -> Variant:
-	return n.get_meta("dye_" + k) if n.has_meta("dye_" + k) else null  # пустой ответ по умолчанию движок считает ошибкой
-
-
-## Множество одинаковых вещей одной сеткой. Сглаживать движение каждой между шагами физики движок взялся бы из главного потока, а при
-## отдельном потоке отрисовки так нельзя: данные пропали бы. Нам это и не нужно: вещи стоят, а всё множество плывёт вместе с хозяином.
-static func many() -> MultiMeshInstance3D:
-	var n := MultiMeshInstance3D.new()
-	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	return n
-
-
-## Слой надписей и кнопок. Их движок тоже сглаживал бы из главного потока, и на том же списке споткнулись бы оба.
-static func sheet(layer: int) -> CanvasLayer:
-	var n := CanvasLayer.new()
-	n.layer = layer
-	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	return n
 
 
 static func model(name: String, parent: Node, shadow := true) -> MeshInstance3D:
@@ -869,7 +557,7 @@ static func item_model(st: Dictionary, parent: Node, shadow := true) -> MeshInst
 	var k: float = d.get("dark", 1.0)
 	if k < 1.0:
 		k = lerpf(k, 1.0, 0.45)
-		dye(mi, "tint", Color(k, k * 0.90, k * 0.80))
+		mi.set_instance_shader_parameter("tint", Color(k, k * 0.90, k * 0.80))
 	if d.has("part") and not d.part.get("real", false) and str(d.m).begins_with("p_"):
 		var s: Vector3 = d.part.size
 		if st.has("l"):
@@ -901,12 +589,7 @@ static func ray(from: Vector3, to: Vector3, mask: int, skip: Array[RID] = []) ->
 	return game.get_world_3d().direct_space_state.intersect_ray(q)
 
 
-static var told: PackedStringArray = []  # что говорили: только для проверок
-
-
 static func say(text: String, kind := "") -> void:
-	if game and game.auto:
-		told.append(text)
 	if hud:
 		hud.toast(Kin.brief(text), kind)
 
@@ -940,7 +623,13 @@ static func xf_arr(t: Transform3D) -> Array:
 static func arr_seat(v: Vehicle, at: Transform3D) -> Array:
 	if v == null or not is_instance_valid(v) or v.lost:
 		return []
-	return [game.hulls().find(v), xf_arr(at)]
+	var i := 0
+	for c: Node in game.vehicles.get_children():
+		if c == v:
+			return [i, xf_arr(at)]
+		if c is Vehicle and not (c as Vehicle).lost and not (c as Vehicle).parts.is_empty():
+			i += 1
+	return []
 
 
 static func arr_xf(a: Array) -> Transform3D:

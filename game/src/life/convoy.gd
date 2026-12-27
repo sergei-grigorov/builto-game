@@ -47,19 +47,6 @@ class Run:
 	var home := false  # конвой возвращается к шлюпке
 	var idle := 0.0  # сколько не идёт, куда ведут (игрок)
 	var left := 1e9  # сколько ему оставалось пройти
-	var pace := {}  # караульный и кок: [кто, ближе ещё не подходил, сколько топчется рядом]
-
-
-	## Дошёл ли: вплотную, а если место занято (лежанка, шалаш, человек) - две секунды рядом без толку тоже считаются.
-	func there(who: String, q: Person, d: float, close: float, dt: float) -> bool:
-		var e: Array = pace.get(who, [])
-		if d > 2.8 or e.is_empty() or e[0] != q.get_instance_id():
-			pace[who] = [q.get_instance_id(), d, 0.0]
-			return d <= close
-		if e[2] < 2.0:
-			e[2] = 0.0 if d < e[1] - 0.15 else e[2] + dt
-			e[1] = minf(e[1], d)
-		return d <= close or e[2] >= 2.0
 
 
 func _init(of: Court) -> void:
@@ -678,7 +665,7 @@ static func gangway(v: Vehicle, to: Vector3) -> Array:
 			for i in range(3, 14):
 				var q := a + out * i * 0.5
 				var hit := G.ray(q + Vector3(0, 1.6, 0), q - Vector3(0, 3.2, 0), G.LAYER_BUILD | G.LAYER_TERRAIN)
-				if hit.is_empty() or _aboard(v, hit.collider, q) or (hit.position as Vector3).y < G.water.level(q) + 0.15:
+				if hit.is_empty() or (hit.position as Vector3).y < G.water.level(q) + 0.15:
 					continue
 				var d := i * 0.5 + (hit.position as Vector3).distance_to(to) * 0.05
 				if d < bd:
@@ -688,18 +675,6 @@ static func gangway(v: Vehicle, to: Vector3) -> Array:
 		if not best.is_empty():
 			return best
 	return best
-
-
-## Своё же судно за сушу не считают: ни борт с галереей, ни шлюпку на балках.
-static func _aboard(v: Vehicle, n: Node, at: Vector3) -> bool:
-	var p := v.global_transform.affine_inverse() * at
-	if absf(p.x) < v._wide * 0.5 + 0.2 and absf(p.z) < v._len * 0.5:
-		return true
-	while n:
-		if n is Vehicle or n is LooseItem:
-			return true
-		n = n.get_parent()
-	return false
 
 
 ## По сходням: сперва передний, за ним арестант, последним второй конвойный.
@@ -1297,7 +1272,7 @@ func land(b: Mate, q: Person, dt: float) -> Array:
 				return []
 			var to := p.global_position + Vector3(1.3, 0, 1.0)
 			var v := Brain.to(q, to)
-			if not r.there("warden", q, v.length(), 0.7, dt):
+			if v.length() > 0.7:
 				q.state = "walk"
 				return [v.normalized(), 1.7]
 			if q.has_meta("nods"):
@@ -1323,9 +1298,8 @@ func land(b: Mate, q: Person, dt: float) -> Array:
 				return [Vector3.ZERO, 0.0]
 			_tray(q, true)
 			var v := Brain.to(q, p.global_position)
-			var there := r.there("cook", q, v.length(), 1.1, dt)
-			_dish(r, q, there, dt)
-			if there:
+			_dish(r, q, v.length() < 1.1, dt)
+			if v.length() < 1.1:
 				return [Vector3.ZERO, 0.0]
 			q.state = "walk"
 			return [v.normalized(), 1.5]
@@ -1567,15 +1541,6 @@ func _spot(r: Run) -> Vector3:
 		q.y = G.world.top(q.x, q.z)
 		if Exodus.land(q.x, q.z) and absf(q.y - o.y) < 1.2 and G.ray(q + Vector3(0, 2.2, 0), q + Vector3(0, 0.4, 0), G.LAYER_BUILD | G.LAYER_TREE).is_empty():
 			return c.s.cabins.outside(q)
-	# Шлюпка встала на мели, а лагеря ещё нет: ведут на ближайшее сухое место, а не сажают в прибой.
-	if not Exodus.land(p.x, p.z):
-		for d: float in [6.0, 9.0, 13.0, 18.0, 24.0, 32.0, 42.0]:
-			for i in 16:
-				var a := i * TAU / 16.0
-				var q := p + Vector3(cos(a), 0, sin(a)) * d
-				q.y = G.world.top(q.x, q.z)
-				if Exodus.land(q.x, q.z) and absf(q.y - p.y) < 4.0 and Person.fits(q + Vector3(0, 0.05, 0)):
-					return q
 	return p
 
 
@@ -1728,7 +1693,6 @@ func alarm(m: Dictionary) -> void:
 	var sea := c.how(m) != "rope"
 	_let_go(r)
 	_step(r, "run")
-	r.pace.clear()
 	r.from = c.s.vessel.global_position if sea else from
 	var q := body(m)
 	if q is Person:
@@ -1775,8 +1739,7 @@ func _pursue(r: Run, dt: float) -> void:
 		return
 	for o: Dictionary in r.hunters:
 		var q := c.s.person(o)
-		# Связанный сидит среди лежанок: вплотную не подойти, а рукой достать можно.
-		if q and r.there("hunt%d" % r.hunters.find(o), q, q.global_position.distance_to(p.global_position), 1.5, dt) and (q.global_position.distance_to(p.global_position) < 1.5 or Vector3(p.get("velocity")).length() < 1.0 and Chase.open(q, p.global_position)):
+		if q and q.global_position.distance_to(p.global_position) < 1.5:
 			_retaken(r)
 			return
 	if r.t > 70.0:
@@ -1801,11 +1764,11 @@ func _retaken(r: Run) -> void:
 	c.retaken(m, by)
 
 
-func _gone(r: Run, at := Vector3.INF) -> void:
+func _gone(r: Run) -> void:
 	if _me_over(r, "gone"):
 		return
 	var m := r.m
-	var p := c.at(m) if at == Vector3.INF else at
+	var p := c.at(m)
 	stop(m)
 	m.erase("held")
 	m.at = G.arr(p)
@@ -1825,14 +1788,19 @@ func _ship_run(r: Run, b: Mate, q: Person, dt: float) -> void:
 	q.state = "idle"
 	r.ready += dt
 	if r.ready > 1.2:
-		# Переваливается через борт и плывёт к берегу сам, на глазах.
-		var s := b.ship
-		var land_ := Exodus.shore_near(s.global_position, SHORE)
-		b.ship = null
-		b.post = {}
-		b.shore = true
-		_gone(r, land_)
-		Boarding.dive(q, s, signf(to.x))
+		# Перевалился через борт и плывёт к берегу.
+		Fx.splash(q.global_position - Vector3(0, 1.0, 0), 1.2)
+		G.snd.any("splash", 3, q.global_position, -2.0)
+		var land_ := Exodus.shore_near(b.ship.global_position, SHORE)
+		if land_ != Vector3.INF:
+			r.m.at = G.arr(land_)
+			q.global_position = land_ + Vector3(0, 0.3, 0)
+			q.reset_physics_interpolation()
+			q.collision_layer = G.LAYER_BODY
+			b.ship = null
+			b.post = {}
+			b.shore = true
+		_gone(r)
 
 
 func _ship_hunt(r: Run, b: Mate, q: Person, dt: float) -> bool:
@@ -1887,7 +1855,7 @@ class Bonds extends Node3D:
 		_loop.mesh = soft(t)
 		dye(_loop, ROPE)
 		add_child(_loop)
-		_line = G.many()
+		_line = MultiMeshInstance3D.new()
 		_line.multimesh = MultiMesh.new()
 		_line.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		var k := CylinderMesh.new()
@@ -1901,10 +1869,8 @@ class Bonds extends Node3D:
 		add_child(_line)
 
 	## Свет в мире считает общий материал, а стандартный остаётся чёрным. Ему нужны цвет вершин и вид поверхности в развёртке: 0 - простая.
-	static func soft(m: PrimitiveMesh) -> Mesh:
+	static func soft(m: PrimitiveMesh) -> ArrayMesh:
 		var a := m.get_mesh_arrays()
-		if a.size() <= Mesh.ARRAY_VERTEX or a[Mesh.ARRAY_VERTEX] == null:
-			return m  # рисовальщик ещё не отдал сетку: лучше простой вид, чем ошибка
 		var n := (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 		var uv := PackedVector2Array()
 		uv.resize(n)
@@ -2052,7 +2018,7 @@ class Bonds extends Node3D:
 
 	static func _bars(to: Node3D, a: Vector3, b: Vector3, high: float) -> void:
 		var n := maxi(2, roundi(a.distance_to(b) / 0.2))
-		var mm := G.many()
+		var mm := MultiMeshInstance3D.new()
 		mm.multimesh = MultiMesh.new()
 		mm.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		var k := CylinderMesh.new()

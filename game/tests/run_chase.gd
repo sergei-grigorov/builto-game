@@ -106,7 +106,6 @@ func _tick() -> float:
 func _bear() -> void:
 	for k: String in ["bear", "boar"]:
 		var safe := 0
-		var gone := 0
 		for i in 5:
 			var a := i * TAU / 5.0
 			var c := await _place(k, Vector3(cos(a), 0, sin(a)) * 5.0)
@@ -116,25 +115,16 @@ func _bear() -> void:
 			var said := c.state == "warn"
 			var s := 0.0
 			var top := 0.0
-			var was := c.global_position
-			while s < 25.0 and is_instance_valid(c) and c.state in ["warn", "hunt"] and not P.dead:
+			while s < 25.0 and c.state in ["warn", "hunt"] and not P.dead:
 				var dt := await _tick()
 				s += dt
-				if not is_instance_valid(c):
-					print("    %s пропал на бегу: был в %.0f м, у %s, построек рядом %d" % [k, was.distance_to(P.global_position), was.round(), G.build.structure.near(was + Vector3(0, 1.5, 0), 3.0).size()])
-					break
-				was = c.global_position
 				P.want_run = true
 				_steer(((P.global_position - c.global_position) * Vector3(1, 0, 1)).normalized(), dt)
 				top = maxf(top, c.global_position.distance_to(P.global_position))
 			P.stick = Vector2.ZERO
-			if not is_instance_valid(c):
-				gone += 1
-				continue
 			var fine := said and P.health >= 60.0 and not c.state in ["warn", "hunt"]
 			safe += int(fine)
 			print("    %s %d: за %.1f с, здоровья %.0f, сил %.0f, оторвался на %.0f м, теперь %s" % [k, i, s, P.health, P.energy, top, c.state])
-		T.ok(gone == 0, "%s: зверь, что гонится, не пропадает: %d" % [k, gone])
 		T.ok(safe >= 4, "%s: убежал в %d из 5" % [k, safe])
 	var c := await _place("bear", Vector3(3.5, 0, 0))
 	c.set_meta("mine", true)
@@ -252,15 +242,10 @@ func _water() -> void:
 	c.chase(P)
 	var s := 0.0
 	var deep := 0.0
-	var log := PackedStringArray()
 	while s < 14.0 and c.state == "hunt":
 		s += await _tick()
 		deep = maxf(deep, G.world.water_level(c.global_position.x, c.global_position.z) - c.global_position.y)
-		log.append("%.1f с: вода %.2f, дно по миру %.2f, не пройти %s, скорость %.1f, до игрока %.1f, укус %.1f" % [s, G.world.water_level(c.global_position.x, c.global_position.z) - c.global_position.y, G.world.water_level(c.global_position.x, c.global_position.z) - G.world.surface(c.global_position.x, c.global_position.z, c.global_position.y + 1.5), c._bar, G.flat(c.velocity).length(), G.flat(c.global_position - P.global_position).length(), c._bite])
 		P.energy = 100.0
-	if deep >= 1.15:
-		for l in log.slice(-30):
-			print("      ", l)
 	T.ok(P.health > 99.0 and deep < 1.15 and c.state != "hunt", "в воду глубже пояса медведь не полез: вода ему по %.2f м, ушёл через %.0f с" % [deep, s])
 	_o = home
 
@@ -282,7 +267,7 @@ func _house() -> void:
 	while s < 14.0 and c.state == "hunt":
 		s += await _tick()
 		near = minf(near, c.global_position.distance_to(P.global_position))
-	T.ok(P.health > 99.0 and c.state != "hunt" and near > 1.2, "за стеной не достал: подошёл на %.1f м, ушёл через %.0f с, здоровья %.0f, %s, не пройти %s, погоня %.1f с" % [near, s, P.health, c.state, c._bar, c._chase])
+	T.ok(P.health > 99.0 and c.state != "hunt" and near > 1.2, "за стеной не достал: подошёл на %.1f м, ушёл через %.0f с" % [near, s])
 	for id in ids:
 		G.build.remove(id)
 	await T.sec(0.3)

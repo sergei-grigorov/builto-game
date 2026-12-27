@@ -74,7 +74,7 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(bad == "", "место под киль: " + bad)
 	s.order(s.mates[0], "keel", true)
 	Engine.time_scale = 4.0
-	for i in 40:
+	for i in 12:
 		await t.sec(3.0)
 		if s.ship():
 			break
@@ -124,11 +124,6 @@ func run(t: Node, seed_v: int) -> void:
 		q.data.up = 0.0
 	P.global_position = ship.global_position + Vector3(0, 6, 0)
 	await t.sec(1.5)
-	# Дом и корпус строят до ночи, а ночью команда встаёт на якорь и спит: паруса смотрят днём.
-	var day := func() -> void:
-		if G.sky.hour() < 7.0 or G.sky.hour() > 15.0:
-			G.sky.time = floorf(G.sky.time) + (0.36 if G.sky.hour() < 7.0 else 1.36)
-	day.call()
 	var cw := G.folk.crew
 	cw.vessel = ship
 	cw._vessel_at = ship.global_position
@@ -148,25 +143,18 @@ func run(t: Node, seed_v: int) -> void:
 	Engine.time_scale = 2.0
 	for i in 20:
 		await t.sec(2.0)
-		day.call()
 		P.global_position = ship.global_position + Vector3(4, 8, 0)
 	Engine.time_scale = 1.0
 	t.ok(ship.water < w0 or w0 < 0.05, "матрос откачал: %.2f -> %.2f" % [w0, ship.water])
 	# Сперва всей командой черпают, паруса поднимают, когда отлегло.
-	# Круто к ветру прямые паруса убраны и работают косые: смотрим на тот, что поднят выше всех.
-	var up := func() -> float: return ship.rig.spars.map(func(q: Build.Piece) -> float: return float(q.data.get("up", 0.0))).max()
 	Engine.time_scale = 4.0
-	var dry := 0
-	for i in 360:  # трюм глубже и вмещает больше: с ведром ходят по двум лестницам, черпают дольше
-		# Пока воды больше этого, паруса не их забота. Отлегло - на паруса две минуты.
-		dry += 1 if ship.water < 0.12 else 0
-		if ship.rig.spars.is_empty() or up.call() > 0.8 or dry > 60:
+	for i in 220:  # трюм глубже и вмещает больше: с ведром ходят по двум лестницам, черпают дольше
+		if ship.rig.spars.is_empty() or float(ship.rig.spars[0].data.up) > 0.8:
 			break
 		await t.sec(2.0)
-		day.call()
 		P.global_position = ship.global_position + Vector3(4, 8, 0)
 	Engine.time_scale = 1.0
 	print("    команда: ", cw.mates.map(func(m: Dictionary) -> String: return "%s %s %s, забота %s, долг %s, поход %s, держат %s, лес %s" % [m.role, cw.person(m).state if cw.person(m) else "нет", (cw.person(m).brain as Mate).task if cw.person(m) else "", (cw.person(m).brain as Mate).chore.get("k", "-") if cw.person(m) else "", (cw.person(m).brain as Mate).duty.get("k", "-") if cw.person(m) else "", (cw.person(m).brain as Mate).trip != null if cw.person(m) else false, m.has("held"), m.has("haul_away")]), " час %.1f вода %.2f ход %s паруса %.1f задача %s тревога %s доклад %s" % [G.sky.hour(), ship.water, cw.go, cw.canvas, cw.task, cw.alert, G.folk.report.now.get("key", "-")])
-	t.ok(ship.rig.spars.is_empty() or up.call() > 0.8, "паруса подняты: %.2f" % up.call())
+	t.ok(ship.rig.spars.is_empty() or float(ship.rig.spars[0].data.up) > 0.8, "паруса подняты: %.2f" % float(ship.rig.spars[0].data.up))
 	t.ok(G.flat(ship.global_position - p0).length() > 6.0, "судно прошло %.0f м, курс держит на %.0f°" % [G.flat(ship.global_position - p0).length(), rad_to_deg(absf(angle_difference(ship.global_rotation.y, cw.course)))])
 	await Y._look(t, ship.global_position + Vector3(0, 2.0, 0), ship.global_basis * Vector3(9, 4, 9), "z_sail")

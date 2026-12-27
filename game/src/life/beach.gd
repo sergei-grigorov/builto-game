@@ -173,8 +173,6 @@ static func _used(v: Dictionary) -> Array:
 	if v.has("prison"):
 		out.append([v.prison[0][0], v.prison[0][2], 7.0])
 	out.append([v.fire.x, v.fire.z, 7.0])
-	if v.get("shore") == null:
-		return out  # деревня без воды
 	var s: Array = v.shore
 	var d := Vector2(cos(float(s[2])), sin(float(s[2])))
 	for i in range(-3, 7):
@@ -197,8 +195,6 @@ static func _used(v: Dictionary) -> Array:
 
 func _survey(v: Dictionary) -> void:
 	_asked[v.id] = true
-	if v.get("shore") == null:
-		return
 	var used := _used(v)
 	var rank := _rank(v)
 	var port := v.has("port")
@@ -215,7 +211,7 @@ func _survey(v: Dictionary) -> void:
 			_asked.erase(v.id)
 			if G.game == null or not G.folk.villages.has(v.id):
 				return
-			_settle(v, keep + got if keep.size() + got.size() > 2 else [], old, rank, port)).call_deferred(), false, Vector3.INF, false)
+			_settle(v, keep + got if keep.size() + got.size() > 2 else [], old, rank, port)).call_deferred())
 
 
 ## Берег разметили: переложить, что было, а новому дать первые запасы.
@@ -680,25 +676,22 @@ func _finish(v: Dictionary, s: Dictionary, up: Dictionary) -> void:
 			break
 	if own < 3 and spot != Vector3.INF:
 		var hull: Array[int] = []
-		var props := []
 		for i: int in up:
 			var p: Build.Piece = up[i]
-			if p.data.has("prop"):
-				if near:
-					props.append(p.id)
-				else:
-					G.build.remove(p.id)
-				continue
 			p.folk = 0
 			p.data.erase("folk")
 			p.data.erase("skiff")
-			hull.append(p.id)
+			if p.data.has("prop"):
+				G.build.remove(p.id)
+			else:
+				hull.append(p.id)
 		var ship := Vehicle.from_pieces(hull, null)
 		if ship:
 			ship.folk = str(v.id)
 			if near:
 				ship.berth = spot
-				ship.go_water(true, props)
+				ship.go_water(true)
+				G.snd.any("creak", 3, c, 2.0)
 				G.say(Lang.t("%s: новую лодку спустили с берега на воду") % v.name, "ok")
 			else:
 				ship.global_position = spot
@@ -1148,7 +1141,7 @@ class Strand extends Node3D:
 		for k: String in groups:
 			var n: MultiMeshInstance3D = mm.get(k)
 			if n == null:
-				n = G.many()
+				n = MultiMeshInstance3D.new()
 				n.multimesh = MultiMesh.new()
 				n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 				n.multimesh.mesh = Beach.mesh(k)
@@ -1217,8 +1210,7 @@ class Stack extends StaticBody3D:
 	func _given(v: Dictionary, id: String, n: int) -> void:
 		var mine: Dictionary = v.beach.mine
 		mine[id] = int(mine.get(id, 0)) + n
-		n = int(G.folk.outcry.honest(v, id, n))
-		if Beach._alive(v) and n > 0:
+		if Beach._alive(v):
 			G.folk.thanks(v, 0.06 * maxi(1, Folk.price(id)) * n, "stuff")
 		G.snd.at("place_wood", global_position, -4.0)
 		strand.host.touch(v)

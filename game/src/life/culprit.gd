@@ -16,7 +16,7 @@ const FAR := 120.0  # дальше этого от лагеря или судн�
 
 ## Насколько тяжёл проступок: 1 - выговор и вычет, 2 и больше - губа, с 5 - высадка. petty - за мелочь и впервые, all - обобрал
 ## до нитки: взял всё съестное или всё важное, ruin - разрушил шалаш, избушку, снёс мачту.
-const WEIGHT: Dictionary = {"debt": 2, "past": 3, "mutiny": 3, "incite": 3, "steal": 2, "petty": 1, "all": 4, "fight": 2, "fleet": 3, "break": 1, "bunk": 2, "ruin": 4, "sleep": 1, "idle": 1, "grave": 5}
+const WEIGHT: Dictionary = {"debt": 2, "past": 3, "mutiny": 3, "incite": 3, "steal": 2, "petty": 1, "all": 4, "fight": 2, "break": 1, "bunk": 2, "ruin": 4, "sleep": 1, "idle": 1}
 const PETTY := 12  # монет: дороже - уже не мелочь
 const SOON := 3.0  # суток: второй раз так скоро - губа, хоть бы и за мелочь
 const DEAR: Array[String] = ["coin", "gunpowder", "rope", "medicine", "bandage", "sailcloth", "arrow"]
@@ -284,16 +284,6 @@ func wreck(q: Build.Piece) -> void:
 		o.bunk = true  # где люди спят, того не трогают: за это губа и в первый раз
 
 
-## Раскопал могилу, пока идёт с чужим отрядом. Не видели - и дела нет.
-func grave() -> void:
-	var c := crew()
-	if c.is_empty() or not me.is_empty() or not _open(c.at, "grave").is_empty():
-		return
-	var q := witness(_men(c), EYES * 1.6)
-	if q:
-		_caught(_case(c.at, "grave", "", 0.004), q)
-
-
 ## Старший говорит, что терпение кончилось: сроки, перекличка, вахта.
 func charge(who: String, k: String, saw := "") -> void:
 	if me.is_empty() and _open(who, k).is_empty():
@@ -477,16 +467,12 @@ func _ask(c: Dictionary) -> void:
 			text = Lang.t("%s: ты ломаешь судно, на котором идёшь. Что скажешь?") % who
 			if o.get("hole", false) and o.saw == "":
 				text = Lang.t("%s: борт прорублен изнутри, щепа свежая, а топор у тебя. Твоя работа?") % who
-		"fleet":
-			text = Lang.t("%s: судно соседям продырявил? Теперь на всех нас косо смотрят. Что скажешь?") % who
 		"debt":
 			text = Lang.t("%s: срок вышел, а долга как не было, так и нет. Что скажешь?") % who
 		"past":
 			text = Lang.t("%s: дошло до нас, как ты от прежних ушёл. И ведь промолчал. Что скажешь?") % who
 		"incite":
 			text = Lang.t("%s: за моей спиной людей мутишь? Что скажешь?") % who
-		"grave":
-			text = Lang.t("%s: ты тревожил мёртвых. Мы так не живём. Что скажешь?") % who
 		"sleep":
 			text = Lang.t("%s: твоя вахта, а ты спишь или гуляешь. Что скажешь?") % who
 		_:
@@ -1380,7 +1366,7 @@ func _loot(a: Acts) -> void:
 
 ## Связаны ли сейчас руки.
 func tied() -> bool:
-	if Breaker.bound() or G.folk.jail.bound() or G.folk.trial.now.get("bind", false) and str(G.folk.trial.now.stage) == "lead":
+	if Breaker.bound():
 		return true
 	if me.is_empty() or me.held.get("loose", false):
 		return false
@@ -1491,7 +1477,7 @@ func lead(b: Mate, q: Person) -> Array:
 	if v.length() > 2.0:
 		q.state = "walk"
 		return [v.normalized(), 2.6 if v.length() > 6.0 else 1.7]
-	q._yaw = lerp_angle(q._yaw, atan2(-v.x, -v.z), q.lag(0.15))
+	q._yaw = lerp_angle(q._yaw, atan2(-v.x, -v.z), 0.15)
 	q.state = "idle"
 	return [Vector3.ZERO, 0.0]
 
@@ -1586,7 +1572,6 @@ class Post extends Mate:
 		if post.is_empty():
 			post = {"at": base, "yaw": 0.0}
 			_goal = {}
-		q.ride(ship)
 		q.global_position = ship.global_transform * (post.at as Vector3)
 		q._yaw = ship.global_rotation.y + float(post.yaw)
 		q.velocity = Vector3.ZERO

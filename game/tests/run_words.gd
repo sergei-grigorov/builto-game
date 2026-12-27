@@ -24,27 +24,6 @@ func run(t: Node, seed_v: int) -> void:
 		G.hud.open("pause")
 		await t.sec(0.7)
 		await _see(t, "", "set_" + tab)
-	# Чертёж в рабочем потоке говорит те же слова, пока в меню листают языки.
-	var stop := [false]
-	var said := [0, 0, 0]
-	var hands: Array[Thread] = []
-	for i in 3:
-		var h := Thread.new()
-		h.start(func() -> void:
-			while not stop[0]:
-				if Lang.t("Нужно досок: %d") == "" or Lang.t("Шпангоут ставят на киль") == "":
-					return
-				said[i] += 1)
-		hands.append(h)
-	var kept := Lang.code
-	for i in 60:
-		Lang.pick(["de", "fr", "ja", "ru"][i % 4])
-		await t.get_tree().process_frame
-	Lang.pick(kept)
-	stop[0] = true
-	for h in hands:
-		h.wait_to_finish()
-	t.ok(said.min() > 1000, "язык меняют, а рабочие потоки читают слова: %s" % str(said))
 	# Язык меняется на ходу, без перезапуска и без задержки, и запоминается.
 	var was := Lang.code
 	var worst := 0

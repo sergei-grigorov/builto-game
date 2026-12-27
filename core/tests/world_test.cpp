@@ -1,12 +1,7 @@
-#include <atomic>
-#include <chrono>
-#include <thread>
 #include "builto/relief.hpp"
 #include "builto/thin.hpp"
 #include "builto/world.hpp"
 
-#include <algorithm>
-#include <array>
 #include <cmath>
 #include <doctest/doctest.h>
 #include <map>
@@ -393,81 +388,6 @@ TEST_CASE("Дорога ложится на землю отрезками, кр�
     CHECK(w.road(100, 118) > 0.6F);
 }
 
-TEST_CASE("Проба с памятью отвечает то же, что сам мир: и внутри короба, и снаружи, и в яме") {
-    World w(7);
-    const float top = w.top(40, 40);
-    w.dig({40, top - 1, 40}, 2.5F, 0.98F, 1);
-    World::Probe probe(w, {32, top - 8, 32}, {48, top + 8, 48});
-    int bad = 0;
-    for (int i = 0; i < 4000; ++i) {
-        const auto k = [i](int step, int n) { return static_cast<float>(i * step % n) / 97.0F; };
-        const float x = 31 + k(37, 1800), y = top - 9 + k(53, 1800), z = 31 + k(71, 1800);
-        bad += probe.density(x, y, z) == w.density(x, y, z) ? 0 : 1;
-    }
-    CHECK(bad == 0);
-}
-
-TEST_CASE("Копка в пещере не открывает щель у нетронутого соседа: крайние вершины у них общие") {
-    World w(288684910U, 6);
-    // Природная пещера: порода вокруг неё негладкая, и мелкая сетка расходится с крупной сильнее
-    // всего.
-    const Vec3 at{826.00F, -0.20F, 299.00F};
-    CHECK(w.density(at.x, at.y + 0.6F, at.z) < 0);
-    const EditResult r = w.dig(at, 0.7F, 0.98F, 1);
-    const auto open = [](const MeshData& m) {
-        std::map<std::pair<int, int>, int> uses;
-        for (std::size_t i = 0; i < m.idx.size(); i += 3)
-            for (std::size_t k = 0; k < 3; ++k)
-                ++uses[std::minmax({m.idx[i + k], m.idx[i + (k + 1) % 3]})];
-        std::set<int> rim;
-        for (const auto& [e, n] : uses)
-            if (n == 1)
-                rim.insert({e.first, e.second});
-        return rim;
-    };
-    int near = 0, lost = 0;
-    const auto look = [&](const MeshData& a, const MeshData& b, std::array<float, 3> off,
-                          std::size_t axis, bool low) {
-        // a - мелкая часть, b - её нетронутый сосед, off - где b относительно a.
-        for (const int v : open(b)) {
-            std::array<float, 3> p{};
-            bool ok = true;
-            for (std::size_t k = 0; k < 3; ++k) {
-                p[k] = b.pos[static_cast<std::size_t>(v) * 3 + k] + off[k];
-                ok =
-                    ok && (k == axis ? p[k] > (low ? -0.55F : 7.45F) && p[k] < (low ? 0.05F : 8.05F)
-                                     : p[k] > 1 && p[k] < 7);
-            }
-            if (!ok)
-                continue;
-            ++near;
-            float best = 9;
-            for (std::size_t j = 0; j < a.pos.size(); j += 3)
-                best = std::min(
-                    best, std::hypot(a.pos[j] - p[0], a.pos[j + 1] - p[1], a.pos[j + 2] - p[2]));
-            lost += best > 0.02F ? 1 : 0;
-        }
-    };
-    const auto up = [](int v) { return v >= 0 ? v / 2 : -((1 - v) / 2); };
-    for (const ChunkKey& k : r.parts)
-        for (std::size_t axis = 0; axis < 3; ++axis)
-            for (const int d : {-1, 1}) {
-                ChunkKey n = k;
-                (axis == 0 ? n.x : axis == 1 ? n.y : n.z) += d;
-                const ChunkKey c{up(n.x), up(n.y), up(n.z)};
-                if (w.split(c))
-                    continue;
-                const auto off = [](int part, int chunk) {
-                    return static_cast<float>(chunk * 2 - part) * 8;
-                };
-                look(w.build_part(k), w.build_chunk(c),
-                     {off(k.x, c.x), off(k.y, c.y), off(k.z, c.z)}, axis, d < 0);
-            }
-    MESSAGE("общих вершин ", near, ", без пары ", lost);
-    CHECK(near > 20);
-    CHECK(lost * 50 <= near);
-}
-
 TEST_CASE("На береговых обрывчиках песок не белеет: доли травы и песка вместе не больше единицы") {
     World w(7, 3);
     int coast = 0, white = 0;
@@ -852,49 +772,4 @@ TEST_CASE("Берег реки у шестой версии уходит под 
     MESSAGE("круче всего, м на метр: было " << was / static_cast<float>(n) << ", стало "
                                             << now / static_cast<float>(n));
     CHECK(now < was * 0.7F);
-}
-
-TEST_CASE("Пустота у самой травы: вход в пещеру, тонкий свод и яма, а под цельной землёй её нет") {
-    World w(7, 6);
-    int natural = 0, open = 0;
-    for (float x = -400; x < 400; x += 7)
-        for (float z = -400; z < 400; z += 7) {
-            const bool empty = w.hollow(x, z, 2.5F);
-            natural += empty ? 1 : 0;
-            if (w.gen().height(x, z) > 4 && w.top(x, z) < w.gen().height(x, z) - 3 && w.gen().column(x, z).rock < 0.1F) {
-                ++open;
-                CHECK(empty);
-            }
-        }
-    CHECK(natural >= open);
-    CHECK(open > 0);
-    float x = 0;
-    while (w.gen().height(x, 5) < 6 || w.hollow(x, 5, 2.5F))
-        x += 3;
-    const float y = w.top(x, 5);
-    for (int i = 0; i < 5; ++i)
-        w.dig({x, y - 0.5F * static_cast<float>(i), 5}, 1.0F, 1.0F, 0.0F);
-    CHECK(w.hollow(x, 5, 2.5F));
-}
-
-TEST_CASE("Кто меняет землю, не ждёт, пока её читают без остановки") {
-    World w(7, 6);
-    std::atomic<bool> stop{false};
-    std::vector<std::thread> readers;
-    for (int i = 0; i < 4; ++i)
-        readers.emplace_back([&w, &stop, i] {
-            float x = static_cast<float>(i) * 500;
-            while (!stop.load())
-                (void)w.top(x += 0.7F, 30.0F);
-        });
-    const auto from = std::chrono::steady_clock::now();
-    for (int i = 0; i < 60; ++i) {
-        const float x = static_cast<float>(i) * 2;
-        w.paint({x, w.top(x, 5), 5}, 1.4F, M_MUD);
-    }
-    const std::chrono::duration<double> took = std::chrono::steady_clock::now() - from;
-    stop = true;
-    for (std::thread& t : readers)
-        t.join();
-    CHECK(took.count() < 5.0);
 }

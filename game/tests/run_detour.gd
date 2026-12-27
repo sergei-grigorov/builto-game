@@ -66,7 +66,7 @@ func _ship(l: float, yaw: float, ribs := 99, c := o) -> Build.Piece:
 func _man(at: Vector3) -> Person:
 	var v: Dictionary = G.folk.around(o, 3)[0]
 	var b := Brain.new()
-	var q := Brain.spawn(v, 900 + G.rng.randi() % 90, "farmer", at, b, true)
+	var q := Brain.spawn(v, 900 + G.rng.randi() % 90, "farmer", at, b)
 	q.brain = null
 	q.global_position = at + Vector3(0, 0.2, 0)
 	return q

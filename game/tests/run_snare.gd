@@ -347,7 +347,10 @@ func _band() -> void:
 func _village(_seed: int) -> void:
 	_wipe()
 	var v: Dictionary = G.folk.around(P.global_position, 3)[0]
-	v = load("res://tests/run_towns.gd").alive(8, func(q: Dictionary) -> bool: return Fate.birth(q) == 1)  # в селе на сто ртов зайца в припасах не разглядеть
+	for q in G.folk.around(P.global_position, 3):
+		if int(q.pop) >= 5 and not q.has("empty"):
+			v = q
+			break
 	G.sky.time = floorf(G.sky.time) + 1.36
 	await T.put(v.p + Vector3(9, 1.0, 12))
 	await T.sec(10.0)
@@ -362,9 +365,7 @@ func _village(_seed: int) -> void:
 	man.role = "hunter"
 	Engine.time_scale = 3.0
 	for i in 40:
-		if not crew._taken.has("snare"):
-			man._drop_steps()  # охоту и прочее бросает: ждём именно силок
-			v.erase("snare_t")
+		if man._steps.is_empty():
 			var st := Trapper.village(crew, man)
 			if not st.is_empty():
 				man.assign(st)
@@ -384,7 +385,7 @@ func _village(_seed: int) -> void:
 	mine[0].r.seen = G.sky.time - 0.9
 	man.assign(Trapper.village(crew, man))
 	Engine.time_scale = 3.0
-	await T.till(func() -> bool: return mine[0].r.s != "held" and man._steps.is_empty(), 60.0)  # большая деревня и сама прибавляет: ждём именно его ношу
+	await T.till(func() -> bool: return Larder.food(v) > food + 0.3 or man._steps.is_empty(), 60.0)
 	Engine.time_scale = 1.0
 	T.ok(mine[0].r.s == "set" and Larder.food(v) > food, "добычу снял и отнёс в припас: %.1f -> %.1f" % [food, Larder.food(v)])
 	# Обчистить чужой - кража, если видели.

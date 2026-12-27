@@ -11,7 +11,9 @@ func run(t: Node, seed_v: int) -> void:
 	var a := OS.get_cmdline_user_args()
 	var only := a[-1] if a[-1].length() <= 3 and not a[-1].is_valid_int() else "fwt"
 	var v: Dictionary = {}
-	v = load("res://tests/run_towns.gd").alive(9)
+	for q in G.folk.around(P.global_position, 2):
+		if v.is_empty():
+			v = q
 	await t.put(v.p + Vector3(9, 1.0, 12))
 	await t.sec(8.0)
 	t.ok(not G.folk.people.is_empty(), "деревня %s, людей %d, стиль %s" % [v.name, G.folk.people.size(), v.style])
@@ -112,9 +114,7 @@ func _war(t: Node, v: Dictionary) -> void:
 	G.folk.war.strike(b, v)
 	await t.sec(1.0)
 	var r: Dictionary = G.folk.war.raid
-	t.ok(not r.is_empty() and (r.men as Array).size() >= 3, "набег: %d против %d" % [(r.get("men", []) as Array).size(), (r.get("foes", []) as Array).size()])
-	if r.is_empty():
-		return
+	t.ok(not r.is_empty() and (r.men as Array).size() >= 3, "набег: %d против %d" % [(r.men as Array).size(), (r.foes as Array).size()])
 	var dir: Vector3 = ((b.p as Vector3) - (v.p as Vector3)) * Vector3(1, 0, 1)
 	var shots := 0
 	var men: Array = r.men

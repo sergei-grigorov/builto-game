@@ -166,7 +166,10 @@ func _stern(t: Node, c: Vector3) -> void:
 	var low := _y("galleon", 3)
 	var before := _leaks(v, s, 1.0, -11.9, -7.0, low - 1.0, low + 4.0).size()
 	var skins := _all(v, "skin").size()
-	var chests := v.parts.filter(func(q: Build.Piece) -> bool: return q.item == "chest").size()
+	var chest := Vector3.ZERO
+	for q in v.parts:
+		if q.item == "chest" and q.data.get("cabin", false):
+			chest = q.xf.origin
 	var gaps0: float = Yard.gaps(s)[-1]
 	var p := _tower(v, {"side": 1, "x": -12.0, "y": low, "r": 1.1, "tiers": 2, "roof": "dome", "doors": 1, "walk": {"n": 1, "tier": 1}})
 	var p2 := _tower(v, {"side": -1, "x": -12.0, "y": low, "r": 1.1, "tiers": 2, "roof": "cone", "doors": 0})
@@ -205,8 +208,9 @@ func _stern(t: Node, c: Vector3) -> void:
 	t.ok(absf(y) < 0.12, "пол башни вровень с палубой: %.2f" % y)
 	await t.shot("tu_room")
 	t.ok(await _walk(t, in_), "и выходят обратно")
-	# Мебель каюты, что стояла на подходе к двери, отодвинули, но не потеряли.
-	t.ok(v.parts.filter(func(q: Build.Piece) -> bool: return q.item == "chest").size() == chests and chests > 0, "сундуки каюты целы: %d" % chests)
+	# Сундук из каюты стоял на самом подходе к двери: его отодвинули, но не потеряли.
+	var box: Array = v.parts.filter(func(q: Build.Piece) -> bool: return q.item == "chest" and q.data.get("cabin", false))
+	t.ok(box.size() == 1 and box[0].xf.origin.distance_to(chest) > 0.2, "сундук отодвинут от входа на %.2f м" % (box[0].xf.origin.distance_to(chest) if not box.is_empty() else -1.0))
 	# Дверь с правого борта: закрытая держит, открытая пускает.
 	g = _gate(p, 0)
 	in_ = _pt(v, p, float(g.p[0]) + 0.2, 0.0, float(g.q) - 1.7)

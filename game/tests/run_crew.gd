@@ -7,7 +7,10 @@ func run(t: Node, seed_v: int) -> void:
 	G.opt.tips = false
 	G.sky.set_weather("clear", 5.0)
 	var v := {}
-	v = load("res://tests/run_towns.gd").roomy(2, false, 8, ["wood"])
+	for q in G.folk.around(G.player.global_position, 8):
+		if q.style == "wood":
+			v = q
+			break
 	var c: Vector3 = v.p
 	await t.put(t.ground(c.x - 90, c.z) + Vector3(0, 1, 0))
 	await t.sec(9.0)
