@@ -4,7 +4,7 @@ R=os.path.abspath(sys.argv[1])
 # scpu_sum.py <папка src> - разметить все функции: сколько мкс уходит на каждую строку верхнего уровня; печатает tests/run_rush через Zz.tell
 import re,glob
 os.chdir(R+"/game/src"); KEY=re.compile(r"^(else|elif|\)|\]|\}|and |or |@|if .* else$)"); n=0
-files=[p for d in ("life","world","build","player") for p in glob.glob(d+"/*.gd")]+["game.gd","core/g.gd","core/saver.gd","core/snd.gd","ui/hud.gd","ui/pad.gd","ui/tips.gd","core/options.gd"]
+files=["life/person.gd","life/creature.gd","life/brain.gd","life/mate.gd","life/kitchen.gd","life/caravan.gd","life/lumber.gd","life/loose_item.gd","world/loose_item.gd","life/skiff.gd","build/rig.gd","build/machine.gd","build/vehicle.gd","life/folk.gd","core/snd.gd"]
 for p in files:
     if not os.path.exists(p): continue
     L=open(p).read().split("\n"); out=[]; i=0
@@ -16,7 +16,7 @@ for p in files:
         while L[j-1]=="": j-=1
         body=L[i+1:j]; name=m[3]; t=ind+"\t"
         void="-> void" in L[i]
-        big=name in ("_process","_physics_process","tick","_work","_finish","_draw","_tick","step","_unfold","_begin","_veil")
+        big=name in ("_often","_face","_elbow","_wade","_give_way","due","slide","rests","unseen","_carried","_wade","_process","_physics_process","tick","_work","_finish","_draw","_tick","step","_unfold","_begin","_veil")
         if len(body)<2 or any("await " in b for b in body) or '"""' in "".join(body) or not (big or len(body)>5): out+=L[i:j]; i=j; continue
         tag=p.split("/")[-1][:-3]+":"+name
         out.append(L[i]); out.append(t+"var zt := Zz.now()")
@@ -45,7 +45,7 @@ static func now() -> int:
 
 static func z(t: int, n: StringName) -> int:
 	var u := Time.get_ticks_usec()
-	if u - t > 60 and OS.get_thread_caller_id() == main:
+	if u - t > 1 and OS.get_thread_caller_id() == main:
 		cur[n] = int(cur.get(n, 0)) + u - t
 		return Time.get_ticks_usec()
 	return u
