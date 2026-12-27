@@ -238,7 +238,7 @@ static func heaps() -> Array:
 		var s := b._size * 0.5
 		var tall := absf(xf.basis.x.y) * s.x + absf(xf.basis.y.y) * s.y + absf(xf.basis.z.y) * s.z
 		var g := G.world.top(xf.origin.x, xf.origin.z)
-		if xf.origin.y + tall - g < Person.STEP or xf.origin.y - tall - g > 1.4 or flush(xf, s) < INF:
+		if xf.origin.y + tall - g < Person.STEP or xf.origin.y - tall - g > 1.4:
 			continue
 		var x := ((xf.basis.x if absf(xf.basis.x.y) < 0.7 else xf.basis.z) * Vector3(1, 0, 1)).normalized()
 		var z := x.cross(Vector3.UP)
@@ -247,19 +247,6 @@ static func heaps() -> Array:
 		all.append(_slab(Transform3D(Basis(x, Vector3.UP, z), Vector3(xf.origin.x, g, xf.origin.z)), hx, hz, ""))
 	_heap = _lump(all)
 	return _heap
-
-
-## Лежит вдоль склона: сам конец бревна выше середины, а над землёй под ним - нет. Такое перешагивают.
-## Отдаёт, на сколько верх выше оси; INF - торчит, и его обходят.
-static func flush(xf: Transform3D, s: Vector3) -> float:
-	if absf(xf.basis.x.y) > 0.7:
-		return INF
-	var thick := absf(xf.basis.y.y) * s.y + absf(xf.basis.z.y) * s.z
-	for e: float in [-1.0, 0.0, 1.0]:
-		var p := xf.origin + xf.basis.x * s.x * e
-		if p.y + thick - G.world.top(p.x, p.z) >= Person.STEP:
-			return INF
-	return thick
 
 
 static func _slab(xf: Transform3D, hx: float, hz: float, kind: String) -> Array:

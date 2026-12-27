@@ -122,6 +122,8 @@ def plan():
         f.write("engines=" + json.dumps([] if not eng else ["asan", "tsan"] if eng[1].strip() == "да" else eng[1].split()) + "\n")
         mine = re.search(r"^годот: +(\d+ +[\w.-]+)$", text, re.M)
         f.write("mine=" + (mine[1] if mine else "") + "\n")
+        pack = re.search(r"^пакет: +(-|\d+ +[\w.-]+(?: +[0-9a-f]{128})?)$", text, re.M)
+        f.write("package=" + (pack[1] if pack else "") + "\n")
 
 
 def threads(pid):
