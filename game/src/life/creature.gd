@@ -261,17 +261,40 @@ func _face() -> void:
 
 
 ## Ход со столкновениями за время dt, а не за один шаг физики.
-static func slide(n: CharacterBody3D, dt: float) -> void:
+## Рядом могла вырасти куча груза или встать стена, и он оказался внутри: движок вытолкнул бы его наружу одним рывком. Наружу он
+## выходит шагом, за несколько шагов физики. А борт идущего судна, телега, бревно или створка двигают его как есть: придержи его, и он
+## остался бы внутри. Отдаёт, толкнуло ли его такое.
+static func slide(n: CharacterBody3D, dt: float) -> bool:
 	var k := maxf(1.0, dt / n.get_physics_process_delta_time())  # при ускоренном времени шаг физики и сам длиннее
+	var was := n.global_position
+	var most := maxf(Vector2(n.velocity.x, n.velocity.z).length(), 2.0) * dt * 1.2 + 0.01
 	n.velocity *= k
 	n.move_and_slide()
 	n.velocity /= k
+	for i in n.get_slide_collision_count():
+		var c := n.get_slide_collision(i)
+		for j in c.get_collision_count():
+			if _mobile(c.get_collider(j)) and (c.get_collider_velocity(j).length_squared() > 0.04 or not c.get_collider(j) is RigidBody3D or (c.get_collider(j) as RigidBody3D).linear_velocity.length_squared() > 0.04):
+				return true
+	var d := (n.global_position - was) * Vector3(1, 0, 1)
+	if d.length() > most:
+		var to := was + d.normalized() * most
+		n.global_position = Vector3(to.x, n.global_position.y, to.z)
+	return false
+
+
+## Может ли это двигаться само: судно, телега, катящееся бревно, механизм, дверь и ворота. Люди друг друга не толкают, см. Person._elbow.
+static func _mobile(o: Object) -> bool:
+	return o != null and (o is RigidBody3D or o is AnimatableBody3D or o is StaticBody3D and (o as Node).get_parent() is Fitted)
 
 
 ## Ход, которым едут до следующего решения. Вверх и вниз - только по склону под ногами: в самом ходе есть ещё и прижим к полу, и
 ## рывок на кочку, продолжать их нельзя - человека трясло бы.
-static func coast(n: CharacterBody3D, moved: Vector3, dt: float) -> Vector3:
+## most - как быстро он сейчас идёт сам: стена или бревно могли вытолкнуть его за этот шаг куда дальше, и по толчку продолжать ход нельзя.
+static func coast(n: CharacterBody3D, moved: Vector3, dt: float, most: float) -> Vector3:
 	var v := moved / dt
+	if v.x * v.x + v.z * v.z > most * most * 1.44 + 0.04:
+		return Vector3.ZERO
 	var up := n.get_floor_normal()
 	return Vector3(v.x, -(up.x * v.x + up.z * v.z) / up.y if up.y > 0.5 else 0.0, v.z)
 
@@ -563,10 +586,10 @@ func _step(dir: Vector3, sp: float, dt: float) -> void:
 		velocity.y = 2.6
 	_rest = 0.2
 	var was := global_position
-	slide(self, _span)
+	var led := slide(self, _span)
 	var gone := was.distance_to(global_position) + _ran
 	if is_on_floor() and not is_on_wall() and sp > 0.0:
-		_coast = coast(self, global_position - was, _span)
+		_coast = coast(self, global_position - was, _span, INF if led else maxf(sp, G.flat(velocity).length()))
 	_face()
 	if is_on_wall() and sp > 0.0 and gone < sp * dt * 0.5 and (is_on_floor() or _afloat):  # задел боком, но идёт - прыгать незачем
 		# Перескочить порог или выбраться на берег, а камень под водой проплыть поверху.

@@ -684,7 +684,7 @@ func _e() -> void:
 
 
 ## Тихо, руками и между обходами - можно.
-func _f() -> void:
+func _f(pause := 0.0) -> void:
 	_ok(await _jailed(), "сидит")
 	if J.on.is_empty() or J.on.has("go"):
 		return
@@ -730,6 +730,21 @@ func _f() -> void:
 	_ok(out >= 3, "руками, тихо: вынул %d, тумаков %d" % [out, caught])
 	_ok(not J.on.has("nab"), "никто не поднял тревоги")
 	await _wait(func() -> bool: return is_instance_valid(J.guard) and (f.affine_inverse() * J.guard.global_position).z < -1.5, 60.0)
+	if pause > 0.0:
+		print("    выжидает ещё %.0f с" % pause)
+		await T.sec(pause)
+		await _wait(func() -> bool: return is_instance_valid(J.guard) and (f.affine_inverse() * J.guard.global_position).z < -1.5, 60.0)
+	if pause <= 0.0:
+		# Лезет, как полез бы игрок: стражник только что ушёл за угол, а рядом никто не идёт. В любую другую минуту - буква t.
+		var was := [-9.0]
+		var t1 := await _wait(func() -> bool:
+			if not is_instance_valid(J.guard):
+				return false
+			var z := (f.affine_inverse() * J.guard.global_position).z
+			var left: bool = z < -1.5 and float(was[0]) >= -1.5
+			was[0] = z
+			return left and not F.people.any(func(q: Variant) -> bool: return is_instance_valid(q) and not q.brain is Jail.Inmate and not q.brain is Jail.Watch and q.state != "sleep" and q.global_position.distance_to(f * Vector3(0, 0, 10.0)) < 14.0), clampf(float(J.on.get("look", 0.0)) * Sky3D.DAY - 15.0, 0.0, 45.0))  # дольше нельзя: придёт осмотр и увидит дыру
+		print("    ждал своей минуты %.0f с" % t1)
 	await _put(f * Vector3(0, 0.3, Jail.HALF + 1.1))
 	P.want_crouch = true
 	await T.sec(1.0)
@@ -757,6 +772,10 @@ func _f() -> void:
 		P.want_crouch = true
 		await T.sec(0.7)
 	_ok(not J.on.has("nab") and G.flat(P.global_position - f.origin).length() > 30.0, "ушёл от стен незамеченным: %.0f м" % G.flat(P.global_position - f.origin).length())
+	if J.on.has("nab"):
+		for o: Person in F.people:
+			if is_instance_valid(o) and o.state != "sleep" and not o._lying and o.global_position.distance_to(P.global_position) < 30.0:
+				print("      мог видеть %s: %s, разум %s, до игрока %.1f м, до дома %.1f, дело %s, цель в %.1f, огонь рядом %s" % [o.pname, o.state, _kind(o.brain), o.global_position.distance_to(P.global_position), o.global_position.distance_to(o.home), "-" if o._steps.is_empty() else o._steps[0].do, G.flat(o._goal - o.global_position).length(), G.fires.near_lit(P.global_position, 6.0) != null])
 	if not J.on.is_empty():
 		J.on.look = 0.0
 	var t := await _wait(func() -> bool: return J.on.is_empty() or J.on.has("nab"), 40.0)
@@ -766,6 +785,59 @@ func _f() -> void:
 		return J.on.is_empty(), 100.0)
 	_ok(t >= 0.0 and v.has("wanted") and not P.dead, "поискали и не нашли: побег удался, %.0f с" % t)
 	_ok(v.has("case") and v.case.k == "breakout", "но за взлом ещё спросят")
+
+
+## Тот же побег, но в случайную минуту: прохожие и стражник каждый раз на другом месте.
+func _t() -> void:
+	await _f(randf_range(0.5, 40.0))
+
+
+## Замер: сколько ночного времени беглеца увидели бы у стены и по дороге прочь, и кто. Сам он сидит и не шевелится.
+func _o() -> void:
+	_ok(await _jailed(), "сидит")
+	if J.on.is_empty() or J.on.has("go"):
+		return
+	G.sky.time = floorf(G.sky.time) + 0.97
+	J.on.last = G.sky.time
+	J.on.fed = Jail._meal_no()
+	J.on.erase("due")
+	J.on.look = 9.0
+	await T.sec(4.0)
+	var f := J._frame()
+	var spots := [3.1, 9.0, 15.0, 21.0, 27.0, 33.0].map(func(z: float) -> Vector3: return T.open(f * Vector3(0, 0, z), 6.0))
+	var by := {"стражник": [0, 0, 0, 0, 0, 0], "прохожий": [0, 0, 0, 0, 0, 0], "житель": [0, 0, 0, 0, 0, 0]}
+	var who := {}
+	var laps := 0
+	var front := 0
+	var was := 0.0
+	var n := 0
+	while n < 800 and not J.on.is_empty() and not J.on.has("nab"):
+		await T.sec(0.25)
+		n += 1
+		var seen := {}
+		for q: Person in F.people:
+			if not is_instance_valid(q) or q.dead or q.kid or not is_same(q.village, v) or q.state == "sleep" or q._lying or q.has_meta("nods") or q.brain is Jail.Inmate:
+				continue
+			var kind := "стражник" if q.brain is Jail.Watch else "прохожий" if q.brain is Throng.Stroll else "житель"
+			for k in spots.size():
+				var d: Vector3 = spots[k] - q.global_position
+				if d.length() > 10.8 or absf(d.y) > 4.0 or G.flat(d).length() > 2.2 and Vector3(-sin(q._yaw), 0, -cos(q._yaw)).dot((d * Vector3(1, 0, 1)).normalized()) < 0.05:
+					continue
+				if G.ray(q.global_position + Vector3(0, 1.5, 0), spots[k] + Vector3(0, 1.0, 0), G.LAYER_TERRAIN | G.LAYER_BUILD | G.LAYER_VEHICLE).is_empty():
+					seen[kind + str(k)] = [kind, k]
+					if kind != "стражник":
+						var name := "%s %s %s" % [q.pname, kind, _kind(q.brain)]
+						who[name] = float(who.get(name, 0.0)) + 0.25
+		for e: Array in seen.values():
+			by[e[0]][e[1]] += 1
+		if is_instance_valid(J.guard):
+			var z := (f.affine_inverse() * J.guard.global_position).z
+			front += int(z < -1.5)
+			laps += int(z < 0.0 and was >= 0.0)
+			was = z
+	for k: String in by:
+		print("    ЗАМЕР %s видит в 3, 9, 15, 21, 27, 33 м от сруба, %% времени: %s" % [k, (by[k] as Array).map(func(c: int) -> int: return roundi(c * 100.0 / maxi(1, n)))])
+	print("    ЗАМЕР за %.0f с: стражник обошёл кругом %d раз, спереди %d%% времени; кто видел, с: %s" % [n * 0.25, laps, roundi(front * 100.0 / maxi(1, n)), who])
 
 
 # --- на воле
@@ -856,6 +928,16 @@ func _h() -> void:
 	Doorway.swing(r.gate.door, false)
 	var door: Build.Piece = G.build.parts.get(r.gate.door)
 	var box := G.build.add("chest", (r.gate.f as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, 0.35, 0.55)), Items.get_def("chest").part.size, {}, true)
+	await T.sec(3.0)
+	var f := (r.gate.f as Transform3D).affine_inverse()
+	for q in F.people:
+		var c: Chase = null
+		if is_instance_valid(q) and q.brain is Outcry.Hand:
+			c = q.brain.chase
+		elif is_instance_valid(q) and q.brain is Jail.Watch:
+			c = q.brain._run
+		if c:
+			print("      ищет %s: стоит %s, %s, потерял %.1f с назад у %s, след до %d из %d, мест %d (в осях двери)" % [q.pname, (f * q.global_position).snappedf(0.1), c.stage, c.lost, (f * c.spot).snappedf(0.1), c.known, Chase.last(), c._posts.size()])
 	var t := await _wait(func() -> bool: return not J.on.has("nab"), 100.0)
 	_ok(t >= 0.0 and J.on.get("tied", false), "вошли и взяли в доме: %.0f с" % t)
 	_ok(not G.build.parts.has(door.id) or door.data.get("open", false) or not G.build.parts.has(box), "дверь открыли или выломали")

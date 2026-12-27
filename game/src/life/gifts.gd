@@ -462,7 +462,7 @@ func _free(p: Vector3) -> Person:
 	var best: Person = null
 	var bs := 60.0
 	for q: Person in G.folk.people:
-		if not is_instance_valid(q) or q.village != v or q.kid or q.guest or q.brain != null or q.state == "sleep" or q._talk > 0.0 or not q.is_inside_tree():
+		if not is_instance_valid(q) or q.village != v or q.kid or q.guest or q.brain != null or q.state == "sleep" or q._talk > 0.0 or not q.is_inside_tree() or crew.lays(q):
 			continue
 		var d := q.global_position.distance_to(p)
 		if not q._steps.is_empty():
