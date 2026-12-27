@@ -65,11 +65,6 @@ static func heft(goods: Dictionary) -> float:
 # --- приказы
 
 
-## Обещано ли это судно приказу, который ещё не отправлен.
-func claims(s: Vehicle) -> bool:
-	return wait.any(func(q: Dictionary) -> bool: return is_same(q.get("ship"), s))
-
-
 ## Почему к ним сейчас не послать.
 func why_not(v: Dictionary, w: Dictionary) -> String:
 	if not _E().heads(v):
@@ -159,17 +154,10 @@ func sail_on(t: Dictionary, s: Vehicle) -> String:
 				to = str(w.id)
 		var leg := {"to": to, "way": null}
 		var from := s.global_position
-		var port: Dictionary = G.folk.villages.get(to, {})
-		var home := G.vec(t.home)
-		var l := s._len
+		var at := Harbor.dock(G.folk.villages[to], s._len) if to != "" else G.vec(t.home)
 		var need := float(t.need)
 		_legs[t.id] = leg
-		# Причал порта, где стоят: сюда вошли, отсюда и выйдут, если от самого судна прохода не нашлось.
-		var here := Harbor.dock(G.folk.villages[t.to], s._len) if G.folk.villages.has(t.to) else from
-		G.ask(leg, "way", func() -> Array:
-			var lay := func(p: Vector3) -> Array: return Harbor.route(p, port, l, need) if not port.is_empty() else Harbor.fairway(p, home, need)
-			var way: Array = lay.call(from)
-			return way if not way.is_empty() or here.distance_to(from) > 30.0 else lay.call(here))
+		G.ask(leg, "way", func() -> Array: return Harbor.fairway(from, at, need))
 		return "wait"
 	var leg: Dictionary = _legs[t.id]
 	if leg.way == null:
@@ -269,8 +257,7 @@ func tick(dt: float) -> void:
 
 
 ## Нашёлся ли путь по воде: см. Harbor._answer. Нет - пойдут пешком, если унесут.
-## open - путь-то есть, а судно в ту минуту было занято: порт из-за этого не пропускают, спросят ещё.
-func found(deal: Dictionary, ok: bool, open := false) -> void:
+func found(deal: Dictionary, ok: bool) -> void:
 	for q: Dictionary in wait.duplicate():
 		if is_same(q.deal, deal):
 			if ok:
@@ -278,10 +265,6 @@ func found(deal: Dictionary, ok: bool, open := false) -> void:
 			elif deal.what == "tour":
 				# В первый порт не подойти - пробуют следующий, а кончились порты, остаются дома.
 				q.erase("asked")
-				q.again = int(q.get("again", 0)) + 1
-				if open and int(q.again) < 6:
-					continue
-				q.again = 0
 				if (deal.ports as Array).is_empty():
 					wait.erase(q)
 					_return(deal, G.folk.villages.get(deal.from, {}))

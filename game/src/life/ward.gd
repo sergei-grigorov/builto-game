@@ -51,8 +51,8 @@ func state(fresh := false) -> String:
 	return _state
 
 
-## Сверить сруб с тем, каким его ставили. Чего нет - в список на починку, а note = false - только посчитать. Возвращает долю недостающего.
-func survey(v: Dictionary, note := true) -> float:
+## Сверить сруб с тем, каким его ставили. Чего нет - в список на починку. Возвращает долю недостающего.
+func survey(v: Dictionary) -> float:
 	if not v.has("prison"):
 		return 0.0
 	var t := Transform3D(Basis(Vector3.UP, float(v.prison[1])), G.vec(v.prison[0]))
@@ -71,11 +71,9 @@ func survey(v: Dictionary, note := true) -> float:
 		if (have.get(q[0], []) as Array).any(func(p: Build.Piece) -> bool: return p.xf.origin.distance_squared_to(xf.origin) < 0.01 and absf(p.size.x - (q[2] as Vector3).x) < 0.12):
 			continue
 		no += 1
-		if not note:
-			continue
 		var d: Dictionary = (q[3] as Dictionary).duplicate()
 		d.folk = 1
-		Outcry.lose(v, [q[0], xf, q[2], d], true, not v.has("haven"))  # сгоревшее никто не крал
+		Outcry.lose(v, [q[0], xf, q[2], d], true)
 	return float(no) / maxi(all, 1)
 
 
@@ -169,13 +167,8 @@ func step(q: Person, dt: float) -> Array:
 
 
 func _aside() -> Vector3:
-	# Сбоку от сруба может стоять забор или чужой дом: тогда с другой стороны или перед дверью поодаль.
-	var p := Vector3.ZERO
-	for o: Vector2 in [Vector2(-4.8, -1.6), Vector2(4.8, -1.6), Vector2(-3.6, -5.2), Vector2(3.8, -6.0)]:
-		p = j._frame() * Vector3(o.x + signf(o.x) * 0.35 * (_n % 4), 0, o.y + 0.8 * (_n % 3))
-		p.y = G.world.top(p.x, p.z)
-		if Person.fits(p + Vector3(0, 0.05, 0)) and absf(p.y - j._frame().origin.y) < 1.5:
-			break
+	var p := j._frame() * Vector3(-4.8 - 0.35 * (_n % 4), 0, -1.6 + 0.8 * (_n % 3))
+	p.y = G.world.top(p.x, p.z)
 	return p
 
 
@@ -185,19 +178,13 @@ func _put(q: Person) -> void:
 	if st.has("items"):
 		(j.on.things as Array).append_array(st.items)
 		return
-	var p := q.global_position + Vector3(-sin(q._yaw), 0, -cos(q._yaw)) * 0.8
-	var o := j._frame().affine_inverse() * p
-	if absf(o.x) < Jail.HALF + 1.3 and o.z > -Jail.HALF - 1.3 and o.z < Jail.HALF + 1.3:
-		p = q.global_position + (q.global_position - j._frame().origin).normalized() * Vector3(1, 0, 1) * 1.6  # не донёс: только не обратно в проём
-	G.loose.drop(st, p + Vector3(0, 0.7, 0), Vector3(0, 0.3, 0)).set_meta("own", true)
+	G.loose.drop(st, q.global_position + Vector3(-sin(q._yaw), 0, -cos(q._yaw)) * 0.8 + Vector3(0, 0.7, 0), Vector3(0, 0.3, 0)).set_meta("own", true)
 	G.snd.at("place_wood", q.global_position, -4.0)
 
 
 func _next(q: Person) -> bool:
 	var t := j._frame()
 	var v := village()
-	if j.blaze.hot(v):
-		return false  # в огонь за хламом не лезут
 	if _shaken():
 		return true
 	if j.gate.is_empty() and not j.on.get("open", false):

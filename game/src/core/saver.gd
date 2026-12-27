@@ -79,7 +79,7 @@ func step() -> void:
 	var num := _num
 	var parts := _take()
 	var info := _info()
-	G.job(func() -> void: _done.call_deferred(_write(to, "/world.part", num, parts, info)), false, Vector3.INF, false)
+	G.job(func() -> void: _done.call_deferred(_write(to, "/world.part", num, parts, info)))
 
 
 static var _num := 0  # какая запись по счёту

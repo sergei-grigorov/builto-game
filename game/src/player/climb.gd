@@ -93,14 +93,10 @@ static func _try(p: Build.Piece, xf: Transform3D, c: Vector3, reach := REACH) ->
 	var a: Vector3
 	var b: Vector3
 	var n: Vector3
-	var lean := 0.0
 	if p.item == "ladder":
 		a = xf * Vector3(0, -p.size.y * 0.5, 0)
 		b = xf * Vector3(0, p.size.y * 0.5, 0)
 		n = xf.basis.z.normalized()
-		if absf(p.xf.basis.z.normalized().y) > 0.2:
-			# Наклонная лестница: по ней ходят сверху, по ступеням. Снизу, из-под неё, за неё не цепляются - иначе застрянешь под ней.
-			lean = signf(p.xf.basis.z.y)
 	elif p.data.get("form", "") == "hang":
 		a = xf * Vector3(0, -p.size.y * 0.5, 0)
 		b = xf * Vector3(0, p.size.y * 0.5, 0)
@@ -140,9 +136,7 @@ static func _try(p: Build.Piece, xf: Transform3D, c: Vector3, reach := REACH) ->
 	var d := at.distance_to(c)
 	if d > REACH:
 		return {}
-	if lean != 0.0:
-		n *= lean
-	elif n.dot(c - at) < 0.0:
+	if n.dot(c - at) < 0.0:
 		n = -n
 	return {"at": at, "n": n, "up": (b - a).normalized(), "t": (at - a).length() / maxf((b - a).length(), 0.01), "d": d}
 

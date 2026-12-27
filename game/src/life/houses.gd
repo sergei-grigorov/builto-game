@@ -174,7 +174,7 @@ static func soon(v: Dictionary) -> bool:
 			_ahead[key] = false
 			G.job(func() -> void:
 				pieces(key, true)
-				(func() -> void: _ahead[key] = true).call_deferred(), false, Vector3.INF, false)
+				(func() -> void: _ahead[key] = true).call_deferred())
 	return ok
 
 

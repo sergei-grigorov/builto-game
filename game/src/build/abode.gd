@@ -377,15 +377,14 @@ func _fresh(lv: Array) -> void:
 			how = "mess" if is_same(lv[i], q) else "hold" if i == 0 else "guns" if int(lv[i].guns) > 0 else "orlop" if i == 1 and lv.find(q) > 1 else ""
 		tiers.append({"l": lv[i], "s": Shaped.Soup.new(), "box": [], "busy": blocks(list, lv[i]), "how": how, "roof": lv.slice(i + 1).map(func(l: Dictionary) -> Dictionary: return l.wide)})
 	var goods := _goods(load, Hold.racks(ship) if not load.is_empty() else [], tiers[0].box)
-	var me := get_instance_id()  # делу - номер, а не узел: см. G.rush
+	var me := self
 	G.job(func() -> void:
 		for t: Dictionary in tiers:
 			AbodeKit.fill(t, hull, list, home)
 		var got := tiers.map(func(t: Dictionary) -> Array: return [Shaped.to_mesh(t.s), t.box, t.get("beds", [])])
 		(func() -> void:
-			var o := instance_from_id(me) as Abode
-			if o != null:
-				o._done(got, goods)).call_deferred(), false, ship.global_position)
+			if is_instance_valid(me):
+				me._done(got, goods)).call_deferred(), false, ship.global_position)
 
 
 func _done(got: Array, goods: Dictionary) -> void:

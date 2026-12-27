@@ -47,8 +47,6 @@ func _wants(v: Dictionary) -> bool:
 	var ago := G.sky.time - float(v.get("cut_at", -99.0))
 	if v.get("bare", false):
 		return ago > (0.6 if not (v.queue as Array).is_empty() else EVERY * 0.5)
-	if not (v.queue as Array).is_empty():
-		return false  # лес рядом есть, а дома стройка: впрок ходят потом
 	return int(v.pop) > 4 and v.style != "tent" and ago > EVERY and G.rng.randf() < 0.05
 
 
@@ -112,12 +110,7 @@ func _depart(v: Dictionary, f: Dictionary) -> Dictionary:
 		v.cut_at = -99.0
 		v.bare = true
 		return {}
-	var who := Kin.pick(v, 99, true)
-	# Один плотник или кузнец остаётся дома: заложат дом - будет кому строить.
-	var keep := who.filter(func(i: int) -> bool: return Kin.of(v).any(func(r: Dictionary) -> bool: return int(r.i) == i and str(r.get("r", "")) in Crew.MASTERS))
-	if not keep.is_empty() and who.size() > 1:
-		who.erase(keep[0])
-	who = who.slice(0, clampi(int(v.pop) / 4 + 1, 1 if int(v.pop) < 5 else 2, 3))
+	var who := Kin.pick(v, clampi(int(v.pop) / 4 + 1, 1 if int(v.pop) < 5 else 2, 3), true)
 	var n := who.size()
 	if n < 1:
 		return {}
@@ -170,15 +163,13 @@ func _step(c: Dictionary, dt := 0.0) -> void:
 		men = _show(c, v, at, men)
 	elif not near and not men.is_empty() and men.all(func(q: Person) -> bool: return q.global_position.distance_to(G.player.global_position) > SHOW + 15.0):
 		for q: Person in men:
-			if q.brain is Woodsman:
-				q.brain.done = true
+			q.brain.done = true
 		_men.erase(c.id)
 	_heap(c, v, at, G.flat(G.vec(c.at)).distance_to(G.flat(G.player.global_position)) < SHOW and c.stage != "float")
 	if afloat:
 		if G.folk.caravan.step(f, dt):
 			for q: Person in men:
-				if q.brain is Woodsman:
-					G.folk.caravan.land(f, q, (q.brain as Woodsman).i)
+				G.folk.caravan.land(f, q, (q.brain as Woodsman).i)
 			c.t = G.sky.time
 			if c.stage == "float":
 				c.stage = "work"
@@ -238,13 +229,6 @@ func _walk_home(c: Dictionary, v: Dictionary, men: Array, sun: float) -> void:
 	var a := G.vec(c.at)
 	var b: Vector3 = v.fire
 	var way := maxf(1.0, G.flat(b - a).length())
-	# Кого по дороге отвлекло другое дело (набег, суд, похороны), тот дойдёт сам: артель ждёт только своих.
-	var busy := not men.is_empty()
-	men = men.filter(func(q: Person) -> bool: return q.brain is Woodsman)
-	if busy and men.is_empty():
-		if G.sky.time - float(c.t) > 2.0:
-			finish(c, v)
-		return
 	if not men.is_empty():
 		c.seen = true
 		if men.all(func(q: Person) -> bool: return (q.brain as Woodsman)._home and q._steps.is_empty()) or G.sky.time - float(c.t) > 2.0:
