@@ -1005,15 +1005,10 @@ const EYES := 0.52  # ближе этого голова уже в глазах 
 ## Чем бы ни был занят, в самое лицо игроку не лезет: сдвигается на полшага, если есть куда.
 func _off_eyes(dt: float) -> void:
 	var p := G.player
-	_past = maxf(0.0, _past - dt)
-	if not _way.is_empty() and _past > 0.0:
-		return  # уже ждал, пока игрок отойдёт от входа, и теперь протискивается мимо: оттолкни его, и он не выйдет никогда
 	var v := (global_position - p.global_position) * Vector3(1, 0, 1)
 	if v.length() >= EYES or absf(global_position.y - p.global_position.y) > 1.2 or p.vehicle != null or p.deck != null or p.rest != "" or collision_layer == 0:
 		return
 	var out := v.normalized() if v.length() > 0.04 else global_basis.x
-	if _past > 0.0 and _path_to != Vector3.INF and G.flat(_path_to - global_position).length() > 0.3:
-		out = ((_path_to - global_position) * Vector3(1, 0, 1)).normalized()  # протиснулся - и дальше, куда шёл, а не назад в проём
 	for a: float in [0.0, 0.9, -0.9, 1.6, -1.6]:
 		var w := out.rotated(Vector3.UP, a)
 		var c := global_position + Vector3(0, 0.7, 0)
@@ -1184,7 +1179,6 @@ func _give_way(dir: Vector3, sp: float) -> Array:
 	return [dir, sp, Vector3.ZERO]
 
 
-var _past := 0.0  # протискивается мимо игрока, который стоит в проёме
 var _balk_at := Vector3.INF
 var _balk_t := 0.0
 var _press := 0.0  # ждать больше не станет: проходит вплотную
@@ -1779,8 +1773,6 @@ func _tread(dt: float, d: float) -> void:
 		_face()
 		_animate(dt, 0.0, d)
 		return
-	if d < 0.9:
-		_past = 2.5
 	var door: Vector3 = (_gate.f as Transform3D).origin if not _gate.is_empty() else Vector3.INF
 	var by := door.distance_to(global_position)
 	if _held and (_gate.is_empty() or int(_gate.door) != _ajar):
