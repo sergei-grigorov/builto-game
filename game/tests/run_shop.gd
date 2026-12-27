@@ -108,12 +108,31 @@ func _open(t: Node, shop: Dictionary) -> Person:
 	G.sky.time = floorf(G.sky.time) + 0.42
 	await t.till(func() -> bool: return G.folk.shops.keeper(v, shop) != null, 45.0)
 	# Из дома вышел, а до прилавка ещё идти: деревня раскинулась шире прежнего.
+	var trace := PackedStringArray()
+	var t0 := Time.get_ticks_msec()
 	var came: bool = await t.till(func() -> bool:
 		G.sky.time = floorf(G.sky.time) + 0.42
+		if Time.get_ticks_msec() - t0 > trace.size() * 6000:
+			var m: Variant = (G.folk.shops._men.get(v.id, {}) as Dictionary).get((v.shops as Array).find(shop))
+			trace.append("нет" if not is_instance_valid(m) else "№%d %s %s до лавки %.0f м, %s, путь %d" % [m.get_instance_id() % 1000, m.state, (m as Person).global_position.snappedf(0.1), G.flat(m.global_position - Shops.frame(shop).origin).length(), "уходит" if m.brain.closing or m.brain._out else "за прилавком" if m.brain.here else "занят" if m.brain._busy else "внутри" if m.brain._in else "идёт", m._path.size()])
 		return G.folk.shops.refuse(v, shop) == "", 90.0)
 	if not came:
 		var q: Variant = (G.folk.shops._men.get(v.id, {}) as Dictionary).get((v.shops as Array).find(shop))
 		print("    лавка закрыта: %s; лавочник %s" % [G.folk.shops.refuse(v, shop), "не вышел" if not is_instance_valid(q) else "%s, до лавки %.0f м, выше неё на %.1f, путь %d, ждёт %.0f с" % [q.state, G.flat(q.global_position - Shops.frame(shop).origin).length(), q.global_position.y - Shops.frame(shop).origin.y, q._path.size(), q.brain._late]])
+		print("      ", " | ".join(trace))
+		if is_instance_valid(q):
+			var m: Person = q
+			var gate: Vector3 = Shops.frame(shop) * (ShopPlan.spots(int(shop.size)).way[0] as Vector3)
+			print("      дорожка %s, цель %s, упирался %d, яма впереди %s" % [Array(m._path).map(func(p: Vector3) -> Vector3: return p.snappedf(0.1)), gate.snappedf(0.1), m._path_v, Pits.near(m.global_position, gate).size()])
+			for e: Array in Detour.near(m.global_position, gate) + Route.stacks(v) + Route.yards(v, v.fire) + Pits.near(m.global_position, gate):
+				if Route.gap(e, m.global_position) < 3.0:
+					print("      рядом преграда %s: %s, %.1f x %.1f м, до неё %.2f" % [e[5] if e.size() > 5 else "дом", (e[3] as Transform3D).origin.snappedf(0.1), e[1] * 2.0, e[2] * 2.0, Route.gap(e, m.global_position)])
+			for k in 8:
+				var w := Vector3(sin(k * PI / 4.0), 0, cos(k * PI / 4.0))
+				var h := G.ray(m.global_position + Vector3(0, 0.6, 0), m.global_position + Vector3(0, 0.6, 0) + w * 1.6, G.SOLID | G.LAYER_LOOSE, [m.get_rid()])
+				if not h.is_empty():
+					var pc := G.build.piece_at(h.collider, h.shape) if (h.collider as CollisionObject3D).collision_layer & G.LAYER_BUILD else null
+					print("      упор в сторону (%.1f, %.1f): %s %s" % [w.x, w.z, h.collider, pc.item if pc else ""])
 	return G.folk.shops.keeper(v, shop)
 
 
