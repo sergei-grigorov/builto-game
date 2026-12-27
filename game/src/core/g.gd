@@ -537,11 +537,13 @@ static func bye() -> void:
 	Fx._puffs.clear()
 	Fx._cloud = null
 	Quarter._mesh.clear()
+	Cover._pool.clear()
 	Vanes._mesh.clear()
 	Fitted._made.clear()
 	Fitted._wait.clear()
 	LooseItem._flat = null
 	Sight._tri.clear()
+	Sight._ask = null
 	Shaped._moulds.clear()
 	Shaped._baked.clear()
 	Notch._done.clear()
@@ -624,33 +626,54 @@ static func sewn(a: Array, hold := false) -> ArrayMesh:
 	st.index()
 	var b := st.commit_to_arrays()
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b)
-	_note(out, a)
+	_note(out, [a])
 	if hold:
 		keep(Quarter._arrays, out, b)  # из неё будут лепить дома
 	return out
 
 
-## Записать на сетке средний цвет (краску считают от него, а у сросшейся он вышел бы другим) и виды её поверхностей.
-static func _note(m: Mesh, a: Array) -> void:
-	if not m.has_meta("tone"):
-		m.set_meta("tone", Paint.mean(a[Mesh.ARRAY_COLOR]))
-	var got: Dictionary = m.get_meta("kinds", {})
-	var was := -1
-	if a[Mesh.ARRAY_TEX_UV] != null:
-		for q: Vector2 in a[Mesh.ARRAY_TEX_UV]:
-			var k := int(floor(q.x + 0.5))
-			if k != was:
-				got[k] = true
-				was = k
-	m.set_meta("kinds", got)
+## Пометка на сетке. Сетки общие, а таблица пометок у движка без замка: положи один поток новую, пока другой читает соседнюю, - и читавший
+## получит чужую память. Поэтому пометки сеток кладут и берут только через note и noted.
+static func note(m: Mesh, k: String, v: Variant) -> void:
+	_guard.lock()
+	m.set_meta(k, v)
+	_guard.unlock()
+
+
+## Нет пометки - null.
+static func noted(m: Mesh, k: String) -> Variant:
+	if m == null:
+		return null
+	_guard.lock()
+	var got: Variant = m.get_meta(k) if m.has_meta(k) else null
+	_guard.unlock()
+	return got
+
+
+## Записать на сетке средний цвет (краску считают от него, а у сросшейся он вышел бы другим) и виды её поверхностей. lists - списки точек
+## всех её поверхностей.
+static func _note(m: Mesh, lists: Array) -> void:
+	if noted(m, "tone") == null and not lists.is_empty():
+		note(m, "tone", Paint.mean(lists[0][Mesh.ARRAY_COLOR]))
+	var got := {}
+	for a: Array in lists:
+		var was := -1
+		if a[Mesh.ARRAY_TEX_UV] != null:
+			for q: Vector2 in a[Mesh.ARRAY_TEX_UV]:
+				var k := int(floor(q.x + 0.5))
+				if k != was:
+					got[k] = true
+					was = k
+	note(m, "kinds", got)  # целиком: недосчитанного никто не увидит
 
 
 ## Какие виды поверхностей есть в сетке. У готовых моделей спрошено при загрузке.
 static func kinds(m: Mesh) -> Dictionary:
-	if not m.has_meta("kinds"):
-		for s in m.get_surface_count():
-			_note(m, m.surface_get_arrays(s))
-	return m.get_meta("kinds", {})
+	var had: Variant = noted(m, "kinds")
+	if had != null:
+		return had
+	_note(m, range(m.get_surface_count()).map(func(s: int) -> Array: return m.surface_get_arrays(s)))
+	return noted(m, "kinds")
 
 
 static func has_mesh(name: String) -> bool:
@@ -915,13 +938,7 @@ static func xf_arr(t: Transform3D) -> Array:
 static func arr_seat(v: Vehicle, at: Transform3D) -> Array:
 	if v == null or not is_instance_valid(v) or v.lost:
 		return []
-	var i := 0
-	for c: Node in game.vehicles.get_children():
-		if c == v:
-			return [i, xf_arr(at)]
-		if c is Vehicle and not (c as Vehicle).lost and not (c as Vehicle).parts.is_empty():
-			i += 1
-	return []
+	return [game.hulls().find(v), xf_arr(at)]
 
 
 static func arr_xf(a: Array) -> Transform3D:
