@@ -237,11 +237,15 @@ static func coat(kind: String) -> Dictionary:
 	var had: Dictionary = _coat.get(kind, {})
 	_lock.unlock()
 	if had.is_empty():
-		var list := []
-		for q: Array in sample(kind):
-			if Shaped.of(q[3]) and q[3].form != "rudder":
-				list.append(_piece(q, TURN))
-		had = Shaped._press(list, Shaped._head(list)[0])
+		var got: Variant = Baked.take("boat/coat_" + kind)
+		if got != null:
+			had = got
+		else:
+			var list := []
+			for q: Array in sample(kind):
+				if Shaped.of(q[3]) and q[3].form != "rudder":
+					list.append(_piece(q, TURN))
+			had = Shaped._press(list, Shaped._head(list)[0])
 		_lock.lock()
 		_coat[kind] = had
 		_lock.unlock()
@@ -316,8 +320,14 @@ static func post(v: Vehicle, i: int) -> Array:
 
 ## Перевёрнутая лодка одной сеткой: лежит бортами на песке. Вёсла кладут рядом отдельно.
 static func flipped(list := []) -> ArrayMesh:
-	if list.is_empty() and _flat:
+	if list.is_empty():
+		if _flat == null:
+			_flat = Baked.mesh("boat/flipped", _turned_up.bind([]))
 		return _flat
+	return _turned_up(list)
+
+
+static func _turned_up(list: Array) -> ArrayMesh:
 	var all := Shaped.Soup.new()
 	var low := INF
 	var turn := Transform3D(Basis(Vector3.BACK, PI) * TURN.basis, Vector3.ZERO)
@@ -336,10 +346,7 @@ static func flipped(list := []) -> ArrayMesh:
 		all.uv.append_array(s.uv)
 		all.uv2.append_array(s.uv2)
 	all.v = Transform3D(Basis.IDENTITY, Vector3(0, -low, 0)) * all.v
-	var m := Shaped.stepped(all)
-	if list.is_empty():
-		_flat = m
-	return m
+	return Shaped.stepped(all)
 
 
 # --- миры прежних версий

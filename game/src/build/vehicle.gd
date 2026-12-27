@@ -273,7 +273,7 @@ func _init() -> void:
 	linear_damp = 0.05  # у судна с килем - ноль: воду считаем сами
 	angular_damp = 0.5
 	contact_monitor = true
-	max_contacts_reported = 6
+	max_contacts_reported = 24  # матросы на палубе тоже касания: при шести удар о камень или таран среди них терялся
 	can_sleep = true
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	add_child(rig)

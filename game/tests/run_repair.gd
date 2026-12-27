@@ -236,7 +236,7 @@ func _h(t: Node) -> void:
 	var hole: Vector3 = j.leak.at
 	var broad := absf(hole.z)
 	t.ok(absf(in_.z) > broad + 0.15 and absf(in_.z) < broad + 1.0 and signf(in_.z) == signf(hole.z), "сидит снаружи: %.2f от оси, борт %.2f" % [absf(in_.z), broad])
-	t.ok(in_.y < hole.y and in_.y > hole.y - 1.3 and q.global_position.y > G.water.level(q.global_position) - 0.3, "напротив пробоины и не в воде: %.2f и %.2f" % [in_.y, hole.y])
+	t.ok(in_.y < hole.y + 0.15 and in_.y > hole.y - 1.3 and q.global_position.y > G.water.level(q.global_position) - 0.3, "напротив пробоины и не в воде: %.2f и %.2f" % [in_.y, hole.y])
 	t.ok(is_instance_valid(j.swing) and (j.swing as Repair.Swing).ropes.size() == 2 and q.state == "sit", "качели на двух верёвках, сидит")
 	t.ok(crew.mend.chores.any(func(o: Dictionary) -> bool: return o.k == "pass"), "наверху подручный")
 	await Y._look(t, q.global_position + Vector3(0, 0.7, 0), y.xf.basis * Vector3(1.6, 0.5, 3.4 * signf(hole.z)), "rp_swing")

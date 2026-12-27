@@ -110,10 +110,26 @@ static func price(id: String) -> int:
 	return maxi(1, int(ceilf(float(d.get("w", 1.0)) * 1.5)))
 
 
+static var _ids := {}  # клетка -> имена её мест
+
+
+## Имя места: спрашивают их сотнями за раз, а складывать строки долго. Зовут и рабочие потоки - им таблицу не трогать.
+static func id_of(c: Vector2i, n: int) -> String:
+	if OS.get_thread_caller_id() != OS.get_main_thread_id():
+		return "%d,%d" % [c.x, c.y] + PLOT[n]
+	var all: Variant = _ids.get(c)
+	if all == null:
+		if _ids.size() > 4000:
+			_ids.clear()
+		all = PLOT.map(func(e: String) -> String: return "%d,%d" % [c.x, c.y] + e)
+		_ids[c] = all
+	return all[n]
+
+
 ## Где стояла бы деревня в этой клетке мира. Одинаково при одном сиде.
 ## У новых миров деревни жмутся к рекам и открытым местам: вдоль русла в клетке бывает и вторая, в глухом лесу их почти нет.
 func site(c: Vector2i, n := 0) -> Dictionary:
-	var k := "%d,%d" % [c.x, c.y] + PLOT[n]
+	var k := id_of(c, n)
 	if villages.has(k):
 		return villages[k]
 	if _none.has(k):
@@ -185,13 +201,13 @@ func knows(id: String) -> bool:
 
 ## Осмотрена ли клетка: нет - дело может подождать, пока до неё дойдут руки у потоков.
 func ready_at(c: Vector2i, n: int) -> bool:
-	var k := "%d,%d" % [c.x, c.y] + PLOT[n]
+	var k := id_of(c, n)
 	return villages.has(k) or _none.has(k)
 
 
 ## Сам расчёт места: ничего вокруг не трогает, поэтому годится и для рабочего потока. n - которое это место клетки, was - где стоят прежние.
 func _find(c: Vector2i, n: int, was: Array) -> Dictionary:
-	var k := "%d,%d" % [c.x, c.y] + PLOT[n]
+	var k := id_of(c, n)
 	var second := n == 1
 	var farm := n == 2
 	var r := RandomNumberGenerator.new()
@@ -778,9 +794,18 @@ func _close(v: Dictionary) -> void:
 
 func homes(v: Dictionary) -> int:
 	var n: int = (v.get("loft", {}) as Dictionary).size()
-	for k: String in v.done:
-		n += int(UNITS.get(k, 0))
+	for i in (v.done as Array).size():
+		var k: String = v.done[i]
+		if UNITS.has(k) and stands(v, i):
+			n += int(UNITS[k])
 	return maxi(0, n - Fate.broken(v)) + Ruins.alive(v)
+
+
+## Построено ли это на самом деле: не нашлось участка - в списке стоит место костра, а дома нет.
+func stands(v: Dictionary, i: int) -> bool:
+	if i >= (v.plots as Array).size() or v.done[i] in ["fire", "wall", "ring", "mend"] or not v.has("fire"):
+		return true
+	return G.flat(G.vec(v.plots[i])).distance_squared_to(G.flat(v.fire)) > 1.0
 
 
 ## Гроза: ветер и ливень, все по домам. В обычный дождь живут как всегда.
@@ -800,6 +825,8 @@ func dwellings(v: Dictionary) -> Array:
 		var k: String = v.done[i]
 		if not UNITS.has(k) or k == "hall" or i == (v.done as Array).size() - 1 and not (v.queue as Array).is_empty():
 			continue  # последний ещё строят: крыши над головой там нет
+		if not stands(v, i):
+			continue  # такого дома нет, а не спят у костра
 		if lost.has(str(i)):
 			out.append(G.vec(lost[str(i)].at))
 			continue

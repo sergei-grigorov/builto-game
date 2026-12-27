@@ -140,6 +140,12 @@ func _walk(t: Node) -> void:
 	t.ok(G.world.road(v.streets[0][0][4], v.streets[0][0][5]) > 0.5, "улица протоптана")
 	var bad := 0
 	for i in v.plots.size():
+		if not F.stands(v, i):
+			print("      места не нашлось и не построено: №%d %s" % [i, v.done[i]])
+			continue
+		var on: bool = i > 0 and not v.done[i] in ["pier", "wharf", "port"] and not Folk.FLEET.has(v.done[i]) and v.streets.any(func(q: Array) -> bool: return Layout.near_line(q[0], v.plots[i][0], v.plots[i][2]) < 2.2)
+		if on:
+			print("      на улице: №%d %s, до костра %.1f м" % [i, v.done[i], G.flat(G.vec(v.plots[i])).distance_to(G.flat(v.fire))])
 		bad += int(i > 0 and not v.done[i] in ["pier", "wharf", "port"] and not Folk.FLEET.has(v.done[i]) and v.streets.any(func(q: Array) -> bool: return Layout.near_line(q[0], v.plots[i][0], v.plots[i][2]) < 2.2))
 	t.ok(bad == 0, "построек у площади поперёк улицы: %d из %d" % [bad, v.plots.size()])
 

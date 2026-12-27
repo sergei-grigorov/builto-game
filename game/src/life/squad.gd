@@ -2210,7 +2210,7 @@ static var _boat_far: ArrayMesh
 ## Шлюпка целиком одной сеткой: на ней только сидят и гребут. Дальше она сама рисуется попроще.
 static func boat_mesh() -> ArrayMesh:
 	if _boat_mesh == null:
-		_boat_mesh = Shaped.stepped(_boat(false))
+		_boat_mesh = Baked.mesh("boat/whole", func() -> ArrayMesh: return Shaped.stepped(_boat(false)))
 	return _boat_mesh
 
 
@@ -2236,7 +2236,7 @@ static func boat_node() -> Node3D:
 ## Она же для взгляда издали: без шпангоутов и фасок.
 static func boat_far() -> ArrayMesh:
 	if _boat_far == null:
-		_boat_far = Shaped.to_mesh(_boat(true))
+		_boat_far = Baked.mesh("boat/far", func() -> ArrayMesh: return Shaped.to_mesh(_boat(true)))
 	return _boat_far
 
 

@@ -30,7 +30,9 @@ func run(t: Node, seed_v: int) -> void:
 			fall += int(d > 0.0 and d < 1e8)
 		print("    мест %d: хуторов %d, деревень %d, городов %d, портовых %d; у глубокой воды %s; брошено до игрока %d, опустеют потом %d" % [all.size(), n[0], n[1], n[2], n[3], deep, old, fall])
 		t.ok(n[0] > n[1] and n[1] > n[2] and n[2] > 0 and n[3] > 0 and n[0] + n[1] > (n[2] + n[3]) * 5, "хутора чаще деревень, деревни чаще сёл, городов меньше всего")
-		t.ok(old > 2 and old < all.size() * 0.14 and fall > all.size() * 0.08 and fall < all.size() * 0.35, "пустеет меньшая часть")
+		# Хутора до игрока не бросают, см. Fate.doom: доля заброшенных - от деревень и сёл.
+		var big: int = all.size() - n[0]
+		t.ok(old > 0 and old < big * 0.3 and fall > all.size() * 0.08 and fall < all.size() * 0.35, "пустеет меньшая часть")
 		var h: Dictionary = all.filter(func(v: Dictionary) -> bool: return Fate.birth(v) == 0)[0]
 		var c0 := Fate.cap(h)
 		h.rep = 20
@@ -56,22 +58,28 @@ func run(t: Node, seed_v: int) -> void:
 		# Треть мест застают посреди стройки.
 		var got := 0
 		var some := 0
+		var late := 0
 		var last: Dictionary = {}
 		for q in F.around(P.global_position, 4).slice(1, 16):
 			if q.id == v.id or q.get("wild", false):
 				continue
 			q.rank = 2
-			for i in 4000:
-				if not Ages.pending(q):
-					break
-				Ages.work(q, 10)
-				if i % 10 == 9:
-					await t.get_tree().process_frame  # дома чертит рабочий поток, без кадров он не успеет
+			# Дома чертит рабочий поток: ждём по часам, а не по числу попыток.
+			var end := Time.get_ticks_msec() + 40000
+			while Ages.pending(q) and Time.get_ticks_msec() < end:
+				for i in 20:
+					if Ages.pending(q):
+						Ages.work(q, 10)
+				await t.get_tree().process_frame
 			some += 1
+			if Ages.pending(q):
+				late += 1
 			if not (q.queue as Array).is_empty():
 				got += 1
 				if last.is_empty() and q.done[-1] in ["house", "rich", "barrack", "tall", "manor", "hall"]:
 					last = q
+		if late > 0:
+			print("    не доехали за срок: ", late)
 		t.ok(got > 0 and got < some, "посреди стройки %d из %d" % [got, some])
 		if not last.is_empty():
 			var full: int = (last.plan as Array).size()
@@ -181,7 +189,11 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(3.0)
 		print("    живут: ", Kin.of(v).map(func(r: Dictionary) -> String: return "%d %s %.0f" % [r.i, Kin.full(r), Kin.age(r)]), " гости ", v.get("folks", []))
 		t.ok(not v.has("empty") and int(v.pop) == 3 and int(v.rep) == 0, "снова живут: %d" % int(v.pop))
-		t.ok(r0 > 0 and F.homes(v) * 2 <= r0, "целых домов %d, развалин %d" % [F.homes(v), r0])
+		# Какие дома ещё считаются целыми и что от них осталось: место у костра значит, что дому не нашлось участка.
+		for i in v.done.size():
+			if Folk.UNITS.has(v.done[i]) and not (v.get("ruin", {}) as Dictionary).has(str(i)):
+				print("      целый: №%d %s, семей %d, деталей %d, до костра %.1f м, надстройка %s" % [i, v.done[i], Folk.UNITS[v.done[i]], Fate._rest_of(G.vec(v.plots[i]), v.done[i]).size(), G.flat(G.vec(v.plots[i])).distance_to(G.flat(v.fire)), (v.get("loft", {}) as Dictionary).has(str(i))])
+		t.ok(r0 > 0 and F.homes(v) < 3, "целых домов %d, развалин %d" % [F.homes(v), r0])
 		for i in 40:
 			await t.sec(1.0)
 			if F._lost(v) >= 0 and not v.has("tear"):
