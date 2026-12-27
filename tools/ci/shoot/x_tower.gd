@@ -20,31 +20,28 @@ func steep(p: Vector3) -> float:
 func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 	var F := G.folk
 	var P := G.player
+	var S: RefCounted = load("res://tests/run_storeys.gd").new()
 	var H: RefCounted = load("res://tests/run_homes.gd").new()
 	G.sky.set_weather("clear", 9.0)
 	G.sky.time = floorf(G.sky.time) + 1.42
+	for q in F.around(P.global_position, 3):
+		if q.style in ["wood", "stone"]:
+			S._near.append(q)
+	S._near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.has("hist")) < int(b.has("hist")))
 	F.era = {"brick": true, "iron": true, "tiles": true}
 	var best := []
-	var tried := 0
-	for v: Dictionary in F.around(P.global_position, 7):  # из нескольких башен снимаем ту, что на самом крутом месте
-		if tried >= 8 or not v.style in ["wood", "stone"] or v.get("wild", false) or v.has("empty") or v.get("city", false) or Fate.birth(v) > 1 or Fate.holds(v):
-			continue
-		tried += 1
-		Ages.hurry(v)
-		await t.put(v.p + Vector3(40, 1, 0))
-		await t.till(func() -> bool: return v.get("ready", false), 40.0)
-		await t.sec(3.0)
-		v.pop = 14
-		(v.queue as Array).clear()
-		v.erase("next")
+	for k in 3:  # из трёх башен снимаем ту, что на самом крутом месте
+		if S._near.is_empty():
+			break
+		var v: Dictionary = await S._roomy(t, false)
+		var had: int = (v.done as Array).size()
 		H._start(F, v, "tower3")
-		var n: int = (v.done as Array).rfind("tower3")
-		if n < 0:
-			print("  %s: башне места нет, последнее %s" % [v.name, v.done[-1] if not (v.done as Array).is_empty() else "-"])
+		if (v.done as Array).size() == had:
+			S._near.pop_front()
 			continue
 		F._finish(v)
-		var at := G.vec(v.plots[n])
-		print("БАШНЯ %d: %s, место %s, перепад под ней %.2f м" % [tried, v.name, at.snappedf(0.1), steep(at)])
+		var at := G.vec(v.plots[-1])
+		print("БАШНЯ %d: %s, место %s, перепад под ней %.2f м" % [k, v.name, at.snappedf(0.1), steep(at)])
 		if best.is_empty() or steep(at) > float(best[1]):
 			best = [at, steep(at)]
 	if best.is_empty():

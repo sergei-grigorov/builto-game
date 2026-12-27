@@ -351,17 +351,7 @@ static func lone(item: String, data: Dictionary) -> ArrayMesh:
 	var c := PackedColorArray()
 	var uv := PackedVector2Array()
 	_pane(v, n, c, uv, [item, Transform3D.IDENTITY, Vector3(Fitted.LONE.x, Fitted.LONE.y, 0.3), data])
-	var a := []
-	a.resize(Mesh.ARRAY_MAX)
-	a[Mesh.ARRAY_VERTEX] = v
-	a[Mesh.ARRAY_NORMAL] = n
-	a[Mesh.ARRAY_COLOR] = c
-	a[Mesh.ARRAY_TEX_UV] = uv
-	if v.size() < 600:
-		return G.sewn(a)
-	var m := _done(v, n, c, uv)
-	G._note(m, a)
-	return m
+	return _done(v, n, c, uv)
 
 
 ## Где кончается стена и начинается свес крыши.
@@ -912,19 +902,13 @@ static func warm(us: int) -> bool:
 				continue
 			var m: String = d.part.mesh
 			var far := Build.far_mesh(id, m)
-			_cold.append_array([[far, m], [far, id], [far, far], [m, m], ["~", far]])
+			_cold.append_array([[far, m], [far, id], [far, far], [m, m]])
 			for i in int(d.part.get("vary", 0)):
-				_cold.append_array([[m + str(i), m + str(i)], ["~", Build.far_mesh(id, m + str(i))]])
+				_cold.append([m + str(i), m + str(i)])
 			if d.part.has("alt"):
-				_cold.append_array([[d.part.alt, d.part.alt], ["~", Build.far_mesh(id, d.part.alt)]])
+				_cold.append([d.part.alt, d.part.alt])
 		for b: String in ["man0", "man1", "man2", "woman0", "woman1", "smith", "sailor", "captain", "guard", "boy", "girl"]:
 			_cold.append(["", b])
-		for n: String in G._models:
-			if n.begins_with("a_") and (n.ends_with("_body") or n.ends_with("_wing") or n.begins_with("a_fish_") or n == "a_shark"):
-				_cold.append(["^", n])
-		for n: String in G._people:
-			if n.begins_with("a_") and n.ends_with("_far"):
-				_cold.append(["*", n.trim_prefix("a_").trim_suffix("_far")])
 		for k: String in Build.PEEL + ["p_awn0", "p_awn1", "p_awn2", "p_arc", "p_course", "p_cobble", "p_boards", "p_belt", "p_quoin", "p_plank2", "p_block_mid", "p_adobe_mid", "p_brick_mid"]:
 			for e: String in ["", "0", "1", "_l", "_r"]:
 				_cold.append([k + e, k + e])
@@ -933,17 +917,6 @@ static func warm(us: int) -> bool:
 		if Time.get_ticks_usec() > until:
 			return false
 		var q: Array = _cold.pop_back()
-		if q[0] == "~":
-			if G.has_mesh(q[1]):
-				Build._husk(G.mesh(q[1]))  # силуэт для сеток тени
-			continue
-		if q[0] == "^":
-			Coarse.mesh(q[1], Flock.NEAR)
-			Coarse.mesh(q[1], Flock.FAR)
-			continue
-		if q[0] == "*":
-			Creature.hide_of(q[1])
-			continue
 		if q[0] == "" and not G._people.has(q[1] + "_far"):
 			continue
 		if q[0] == "":

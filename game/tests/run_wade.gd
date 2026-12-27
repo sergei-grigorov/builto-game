@@ -326,10 +326,6 @@ func _tent(t: Node, v: Dictionary) -> void:
 				var e: Vector3 = q.global_transform * Vector3(0, 0.3 / q.scale.y, z)
 				if not _within(h, e):
 					out.append([q.pname, z, snappedf(G.flat(e - h).length(), 0.01)])
-	for q: Person in lie:
-		if huts.all(func(h: Vector3) -> bool: return G.flat(q.global_position - h).length() > 1.6):
-			var near: Vector3 = huts.reduce(func(a: Vector3, b: Vector3) -> Vector3: return a if q.global_position.distance_to(a) < q.global_position.distance_to(b) else b)
-			print("    не в чуме: %s №%d, место %d, до чума %.1f м, дом его в %.1f м от чума, гостит %s" % [q.pname, q.index, q._slot, G.flat(q.global_position - near).length(), G.flat(q.home - near).length(), q._own != Vector3.INF])
 	t.ok(inn >= mini(lie.size(), huts.size() * 2) and out.is_empty(), "в чумах %d, торчат наружу: %s" % [inn, out])
 	if inn > 0:
 		for q: Person in lie:

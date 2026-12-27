@@ -13,7 +13,7 @@ func run(t: Node, seed_v: int) -> void:
 	for q in G.folk.around(G.player.global_position, 14):
 		if q.style == "wood" and not q.has("empty") and not Fate.holds(q):
 			Ages.hurry(q)
-			if (q.done as Array).size() > 4 and int(q.pop) > 3 and Ages.room(q) and load("res://tests/run_towns.gd").places(q, 2, false):
+			if (q.done as Array).size() > 4 and int(q.pop) > 3 and Ages.room(q):
 				v = q
 				break
 	if v.is_empty():
@@ -283,7 +283,7 @@ func _site(t: Node, v: Dictionary) -> void:
 	for i in 4:
 		if (v.queue as Array).is_empty():
 			G.folk._start_next(v)
-	t.ok(not (v.queue as Array).is_empty() and v.has("site"), "стройка начата: %s, тесно %s, домов %d, участков %d" % [v.done[-1], v.has("tight"), v.done.size(), (v.get("lots", []) as Array).size()])
+	t.ok(not (v.queue as Array).is_empty() and v.has("site"), "стройка начата: %s" % v.done[-1])
 	if (v.queue as Array).is_empty():
 		return
 	c.begin(v.done[-1], true)
