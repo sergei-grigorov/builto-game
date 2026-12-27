@@ -247,7 +247,7 @@ func march(b: Mate, q: Person) -> Array:
 			return [d.normalized(), 4.2 if now.fast else 1.6]
 		_speak(q)
 	q.state = "idle"
-	q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), 0.12)
+	q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), q.lag(0.12))
 	return [d.normalized(), 1.6] if d.length() > 4.5 else [Vector3.ZERO, 0.0]
 
 

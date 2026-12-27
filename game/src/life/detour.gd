@@ -55,10 +55,44 @@ static func near(at: Vector3, to: Vector3) -> Array:
 	for f in G.fires.list:
 		if f.host == null and not f.boxed() and G.flat(f.global_position).distance_squared_to(mid) < FAR * FAR:
 			_sift(out, [_slab(Transform3D(Basis.IDENTITY, f.global_position), 0.42, 0.42, "")], mid, end, at.y)
+	_sift(out, heaps(), mid, end, at.y)
 	if out.size() > MOST:
 		out.sort_custom(func(a: Array, b: Array) -> bool: return Route.gap(a, at) < Route.gap(b, at))
 		out.resize(MOST)
 	return out
+
+
+static var _heap := []
+static var _heap_t := 0
+
+
+## Высокое на земле, что не часть постройки: кучи брёвен, ящики. Что ниже Person.STEP, перешагивают. Положили или убрали - видно
+## через секунду.
+static func heaps() -> Array:
+	var now := Time.get_ticks_msec()
+	if now < _heap_t:
+		return _heap
+	_heap_t = now + 1000
+	var all := []
+	for n: Node in G.loose.get_children():
+		var b := n as LooseItem
+		if b == null or b.is_queued_for_deletion() or b.linear_velocity.length_squared() > 0.1 or all.size() > 80:
+			continue
+		var xf := b.global_transform
+		if xf.origin.distance_squared_to(G.player.global_position) > 3600.0:
+			continue
+		var s := b._size * 0.5
+		var tall := absf(xf.basis.x.y) * s.x + absf(xf.basis.y.y) * s.y + absf(xf.basis.z.y) * s.z
+		var g := G.world.top(xf.origin.x, xf.origin.z)
+		if xf.origin.y + tall - g < Person.STEP or xf.origin.y - tall - g > 1.4:
+			continue
+		var x := ((xf.basis.x if absf(xf.basis.x.y) < 0.7 else xf.basis.z) * Vector3(1, 0, 1)).normalized()
+		var z := x.cross(Vector3.UP)
+		var hx := absf(xf.basis.x.dot(x)) * s.x + absf(xf.basis.y.dot(x)) * s.y + absf(xf.basis.z.dot(x)) * s.z
+		var hz := absf(xf.basis.x.dot(z)) * s.x + absf(xf.basis.y.dot(z)) * s.y + absf(xf.basis.z.dot(z)) * s.z
+		all.append(_slab(Transform3D(Basis(x, Vector3.UP, z), Vector3(xf.origin.x, g, xf.origin.z)), hx, hz, ""))
+	_heap = _lump(all)
+	return _heap
 
 
 static func _slab(xf: Transform3D, hx: float, hz: float, kind: String) -> Array:

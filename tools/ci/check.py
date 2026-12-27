@@ -200,7 +200,7 @@ def check(job):
         good = len(re.findall(r"^ +ok ", text, re.M))
         errs = errors(text)
         if rc and not why:
-            why = "упал движок"
+            why = f"упал движок, код {rc}"
         elif not why and what != "menu" and f"итог {what}" not in text:
             why = "не дошёл до конца"
         elif not why and not good and not fails and not smoke:

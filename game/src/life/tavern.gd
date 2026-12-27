@@ -634,7 +634,7 @@ class Host extends Inmate:
 		var near := q.global_position.distance_to(G.player.global_position) < 5.0
 		var to := G.player.global_position if near else t * Vector3(0, 0, -3.0)
 		var d := Brain.to(q, to)
-		q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), 0.1)
+		q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), q.lag(0.1))
 		task = "" if near else "cook"
 		return [Vector3.ZERO, 0.0]
 
@@ -795,7 +795,7 @@ class Nurse extends Inmate:
 		if serve(q, dt):
 			return [Vector3.ZERO, 0.0]
 		var d := Brain.to(q, G.player.global_position)
-		q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z) if d.length() < 5.0 else yaw, 0.1)
+		q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z) if d.length() < 5.0 else yaw, q.lag(0.1))
 		return [Vector3.ZERO, 0.0]
 
 
@@ -876,5 +876,5 @@ class Onlooker extends Brain:
 		if v.length() > 0.9 and _late < 40.0:
 			return [v.normalized(), 2.2]
 		var d := Brain.to(q, face)
-		q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), 0.1)
+		q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), q.lag(0.1))
 		return [Vector3.ZERO, 0.0]
