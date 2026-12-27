@@ -79,24 +79,21 @@ func _show(m: ArrayMesh) -> MeshInstance3D:
 	return o
 
 
-## Простые фигурки людей для дальнего плана: туловище, голова, руки. l - как одет этот самый человек, см. Dress.look; пусто - кто-нибудь.
-static func figure(s: Shaped.Soup, at: Vector3, yaw: float, stand: bool, i: int, l := {}) -> void:
-	var shirt: Color = l.get("shirt", Color(["8e4a35", "4f6f86", "7c7446", "b08a55", "5f7a52", "80566e"][i % 6]))
-	var legs: Color = l.get("pants", Color("4a3b33"))
+## Простые фигурки людей для дальнего плана: туловище, голова, руки.
+static func figure(s: Shaped.Soup, at: Vector3, yaw: float, stand: bool, i: int) -> void:
+	var shirt := Color(["8e4a35", "4f6f86", "7c7446", "b08a55", "5f7a52", "80566e"][i % 6])
 	var b := Basis(Vector3.UP, yaw)
 	var h := 0.82 if stand else 0.10
 	if stand:
 		for x: float in [-0.10, 0.10]:
-			Props.bar(s, at + b * Vector3(x, 0, 0), at + b * Vector3(x, h, 0), 0.075, 0.085, legs, 15.0)
+			Props.bar(s, at + b * Vector3(x, 0, 0), at + b * Vector3(x, h, 0), 0.075, 0.085, Color("4a3b33"), 15.0)
 	else:
-		Props.bar(s, at + b * Vector3(0, 0.12, 0.05), at + b * Vector3(0, 0.12, -0.42), 0.18, 0.085, legs, 15.0)
+		Props.bar(s, at + b * Vector3(0, 0.12, 0.05), at + b * Vector3(0, 0.12, -0.42), 0.18, 0.085, Color("4a3b33"), 15.0)
 	Props.bar(s, at + b * Vector3(0, h, 0), at + b * Vector3(0, h + 0.56, 0), 0.20, 0.12, shirt, 15.0)
 	Props.bar(s, at + b * Vector3(-0.27, h + 0.50, 0), at + b * Vector3(-0.27, h + 0.12, -0.22), 0.06, 0.065, shirt, 15.0)
 	Props.bar(s, at + b * Vector3(0.27, h + 0.50, 0), at + b * Vector3(0.27, h + 0.12, -0.22), 0.06, 0.065, shirt, 15.0)
-	Props.bar(s, at + b * Vector3(0, h + 0.60, 0), at + b * Vector3(0, h + 0.92, 0), 0.15, 0.15, l.get("skin", Color("e8b48c")), 15.0)
-	Props.bar(s, at + b * Vector3(0, h + 0.86, 0.02), at + b * Vector3(0, h + 1.0, 0.02), 0.17, 0.17, l.get("hair", Color(["5a3d2a", "2f2622", "a8743c"][i % 3])), 15.0)
-	if str(l.get("hn", "")) != "":
-		Props.bar(s, at + b * Vector3(0, h + 0.96, 0.02), at + b * Vector3(0, h + (1.0 if l.hn in ["straw", "tar"] else 1.08), 0.02), 0.26 if l.hn in ["straw", "tar"] else 0.18, 0.26 if l.hn in ["straw", "tar"] else 0.18, l.hat, 15.0)
+	Props.bar(s, at + b * Vector3(0, h + 0.60, 0), at + b * Vector3(0, h + 0.92, 0), 0.15, 0.15, Color("e8b48c"), 15.0)
+	Props.bar(s, at + b * Vector3(0, h + 0.86, 0.02), at + b * Vector3(0, h + 1.0, 0.02), 0.17, 0.17, Color(["5a3d2a", "2f2622", "a8743c"][i % 3]), 15.0)
 
 
 static func _figures(seats: Array[Vector3]) -> ArrayMesh:

@@ -78,17 +78,8 @@ var host: Figures.Host = null
 var _star: AStar3D = null
 var _doors := PackedInt32Array()
 var _posts := PackedInt32Array()  # узлы вокруг площади, где стоят и разговаривают
-var _made := 0  # сколько первых узлов - места на улице перед домами, см. chart
-var _plan := 0  # по какой застройке размечены улицы, см. _layout
-var _back: Array[Transform3D] = []  # дома этой разметки: обратное место и половина размера с отступом
-var _half: Array[Vector2] = []
-var _mids := PackedVector2Array()  # их середины: далёкие отсекаем по ним
-var _wide := PackedFloat32Array()  # и сколько от середины до угла: ограда и причал длиннее любого дома
-var _at := PackedVector3Array()  # узлы улиц по номерам, без дверей
-var _tight := {}  # отрезки улиц вплотную к стенам: по ним идут посередине
+var _made := 0  # сколько домов было, когда размечали улицы
 var _busy := false
-var _look := 0
-var _stale: Array[Walker] = []  # чью дорогу ещё не сверили с новой разметкой
 var _t := 0.0
 var _turn := 0
 var _lay := 0.0
@@ -117,8 +108,7 @@ static func dress(w: Walker, v: Dictionary, i: int) -> void:
 func _survey() -> void:
 	_busy = true
 	var v := town.v
-	var count: int = (v.lots as Array).size()
-	_plan = _layout(v)
+	_made = (v.lots as Array).size()
 	var job := {"lots": (v.lots as Array).duplicate(true), "fire": v.fire, "a0": v.a0, "port": v.port.xf if v.has("port") else null, "plots": []}
 	for i in mini((v.done as Array).size(), (v.plots as Array).size()):
 		if not v.done[i] in ["fire", "wall", "pier", "port", "mend"] and not Folk.FLEET.has(v.done[i]):
@@ -134,79 +124,10 @@ func _survey() -> void:
 			if whose == town:
 				_star = net.star
 				_doors = net.doors
-				_posts = net.posts
-				_back = net.back
-				_half = net.half
-				_tight = net.tight
-				_at = net.at
-				_mids = net.mids
-				_wide = net.wide
-				_made = count
-				_stale = walkers.duplicate()).call_deferred(), false, Vector3.INF, false)
-
-
-## Где и какие стоят дома. Прибавился хотя бы один или на его месте другой, крупнее, - улицы размечают заново.
-static func _layout(v: Dictionary) -> int:
-	var h := hash([(v.get("done", []) as Array).size(), (v.get("acres", []) as Array).size()])
-	for l: Array in v.get("lots", []):
-		h = hash([h, l[0], l[2], l[3], l[4], int(l[6]) == 1])
-	return h
-
-
-## Улицы разметили заново: кому на прежней дороге теперь стоит дом, те ищут другую. Раньше они дохаживали по старой, сквозь стены.
-## Понемногу за кадр: у каждого впереди с десяток поворотов.
-func _reroute() -> void:
-	var until := Time.get_ticks_usec() + 250
-	while not _stale.is_empty() and Time.get_ticks_usec() < until:
-		var w: Walker = _stale.pop_back()
-		if _doors.size() < 4 or w.state != "walk" or w.k >= w.way.size():
-			continue
-		var from := w.at
-		var shut := false
-		for i in range(w.k, w.way.size() - 1):  # последний шаг - в дверь, она в стене
-			shut = shut or _walled(from, w.way[i])
-			from = w.way[i]
-		if not shut:
-			continue
-		if w.q == null and _back.size() == _half.size() and range(_back.size()).any(func(i: int) -> bool: return _within(i, w.at)):
-			w.state = "in"  # дом встал там, где он шёл: он уже внутри
-			w.t = G.rng.randf_range(4.0, 25.0)
-		else:
-			send(w)
-
-
-func _within(i: int, p: Vector3) -> bool:
-	var o := _back[i] * p
-	return absf(o.x) < _half[i].x - 0.45 and absf(o.z) < _half[i].y - 0.45
-
-
-## Стоит ли между этими точками дом.
-func _walled(a: Vector3, b: Vector3) -> bool:
-	var mid := Vector2(a.x + b.x, a.z + b.z) * 0.5
-	var far := Vector2(a.x - b.x, a.z - b.z).length() * 0.5
-	for i in _back.size():
-		if mid.distance_to(_mids[i]) < far + _wide[i] and _cuts(_back[i] * a, _back[i] * b, _half[i] - Vector2(0.45, 0.45) if _half[i].x > 0.0 else _half[i]):
-			return true
-	return false
-
-
-## Ближайший узел, до которого не надо идти сквозь дом. Нет такого - просто ближайший.
-func _node(p: Vector3) -> int:
-	var by := _star.get_closest_point(p)
-	if by < 0 or _star.get_point_position(by).distance_squared_to(p) < 0.5:
-		return by  # стоит на самой улице или в дверях
-	var best := -1
-	var bd := 24.0 * 24.0
-	for id in _at.size():
-		var d := _at[id].distance_squared_to(p)
-		if d < bd and not _star.get_point_connections(id).is_empty() and not _walled(p, _at[id]):
-			bd = d
-			best = id
-	return best if best >= 0 else by
+				_posts = net.posts).call_deferred(), false, Vector3.INF, false)
 
 
 static func chart(job: Dictionary) -> Dictionary:
-	var tight := {}
 	var star := AStar3D.new()
 	var doors := PackedInt32Array()
 	var posts := PackedInt32Array()
@@ -280,17 +201,6 @@ static func chart(job: Dictionary) -> Dictionary:
 		for j in range(i + 1, at.size()):
 			if absf(at[i].x - at[j].x) + absf(at[i].z - at[j].z) < 32.0 and at[i].distance_to(at[j]) < 23.0 and clear.call(at[i], at[j]):
 				star.connect_points(i, j)
-				if i < lots.size() or j < lots.size():
-					for k in lots.size():
-						if absf((at[i].x + at[j].x) * 0.5 - float(lots[k][0])) + absf((at[i].z + at[j].z) * 0.5 - float(lots[k][2])) < 28.0 and _cuts(back[k] * at[i], back[k] * at[j], half[k] + Vector2(0.75, 0.75)):
-							tight[Vector2i(i, j)] = true
-							break
-	var streets := at.duplicate()
-	var mids := PackedVector2Array()
-	var wide := PackedFloat32Array()
-	for i in lots.size():
-		mids.append(Vector2(lots[i][0], lots[i][2]))
-		wide.append(half[i].length())
 	# Двери: только там, где к ним не надо карабкаться на высокий цоколь.
 	for i in lots.size():
 		var l: Array = lots[i]
@@ -317,7 +227,7 @@ static func chart(job: Dictionary) -> Dictionary:
 		if part.size() > best.size():
 			best = part
 	var ours := func(i: int) -> bool: return best.has(i)
-	return {"star": star, "doors": PackedInt32Array(Array(doors).filter(ours)), "posts": PackedInt32Array(Array(posts).filter(ours)), "back": back, "half": half, "tight": tight, "at": streets, "mids": mids, "wide": wide}
+	return {"star": star, "doors": PackedInt32Array(Array(doors).filter(ours)), "posts": PackedInt32Array(Array(posts).filter(ours))}
 
 
 ## Проходит ли отрезок через прямоугольник дома (в осях дома).
@@ -351,17 +261,12 @@ func tick(dt: float) -> void:
 	if _t <= 0.0:
 		_t = 0.5
 		_choose()
-		_look -= 1
-		if town and not _busy and (_star == null or _look <= 0 and _layout(town.v) != _plan):
+		if town and not _busy and (_star == null or absi((town.v.get("lots", []) as Array).size() - _made) > 2):
 			_survey()
-		if _look <= 0:
-			_look = 6  # раз в три секунды: дома ставят не чаще
 		if town and _star:
 			_stir()
 	if town == null:
 		return
-	if not _stale.is_empty() and _star != null:
-		_reroute()
 	var me := G.player.global_position
 	for w in walkers:
 		if w.q:
@@ -422,14 +327,6 @@ func clear() -> void:
 	town = null
 	_star = null
 	_made = 0
-	_plan = 0
-	_back.clear()
-	_half.clear()
-	_stale.clear()
-	_tight.clear()
-	_at.clear()
-	_mids.clear()
-	_wide.clear()
 
 
 ## Дважды в секунду: выпустить недостающих, лишних отправить по домам.
@@ -498,7 +395,7 @@ func send(w: Walker) -> void:
 			to = _doors[G.rng.randi() % _doors.size()]
 			if _star.get_point_position(to).distance_to(me) < 95.0:
 				break
-	var ids := _star.get_id_path(_node(w.at), to)
+	var ids := _star.get_id_path(_star.get_closest_point(w.at), to)
 	var way := PackedVector3Array()
 	for id in ids:
 		way.append(_star.get_point_position(id))
@@ -509,7 +406,7 @@ func send(w: Walker) -> void:
 	# Каждый держится своей стороны улицы; в узких переулках - посередине.
 	var side := (float(w.i % 9) - 4.0) * 0.28
 	for i in range(1, way.size() - 1):
-		if ids[i] >= _made or _tight.has(_edge(ids[i - 1], ids[i])) or _tight.has(_edge(ids[i], ids[i + 1])):
+		if ids[i] >= _made:
 			continue
 		var d := (way[i + 1] - way[i - 1]) * Vector3(1, 0, 1)
 		way[i] += d.normalized().rotated(Vector3.UP, PI * 0.5) * side
@@ -517,10 +414,6 @@ func send(w: Walker) -> void:
 	w.k = 0
 	w.state = "walk"
 	w.foot = 0.0
-
-
-static func _edge(a: int, b: int) -> Vector2i:
-	return Vector2i(mini(a, b), maxi(a, b))
 
 
 ## Дошёл: в дом или встал поговорить.

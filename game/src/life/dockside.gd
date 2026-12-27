@@ -925,7 +925,7 @@ func roam(a: Dictionary, s: Vehicle) -> bool:
 	var line := s.global_position.y - G.world.water_level(s.global_position.x, s.global_position.z)
 	var t := _trip(a, a, s, "", {})
 	t.line = clampf(line, -3.5, 2.0)
-	t.need = s.draft() + 0.2
+	t.need = s.draft() + 0.4
 	t.leg = "wait"
 	t.own = true
 	G.folk.harbor._lade(t, a, s)
@@ -1359,14 +1359,7 @@ func glide(t: Dictionary, s: Vehicle, dt: float) -> bool:
 		return not way.is_empty()
 	var turn := fw.signed_angle_to(to.normalized(), Vector3.UP)
 	var slow := clampf(to.length() / (s._len + 14.0), 0.35, 1.0) if last else 1.0
-	t.eyes = float(t.get("eyes", 0.0)) - dt
-	if float(t.eyes) <= 0.0:
-		t.eyes = 0.5
-		t.shun = _give_way(t, s, fw)
-	var shun: Array = t.get("shun", [0.0, 1.0])
-	t.jam = float(t.get("jam", 0.0)) + dt if float(shun[1]) < 1.0 else maxf(0.0, float(t.get("jam", 0.0)) - dt)
-	turn = float(shun[0]) if float(shun[0]) != 0.0 else turn
-	t.v = move_toward(float(t.v), _pace(s) * slow * float(shun[1]) * (1.0 - 0.45 * minf(1.0, absf(turn))), dt * (0.22 if float(shun[1]) >= 1.0 else 0.8))
+	t.v = move_toward(float(t.v), _pace(s) * slow * (1.0 - 0.45 * minf(1.0, absf(turn))), dt * 0.22)
 	var rate := clampf(4.2 / s._len, 0.12, 0.4)
 	t.r = lerpf(float(t.get("r", 0.0)), clampf(turn, -1.0, 1.0) * rate, minf(1.0, dt * 0.8))
 	var yaw := s.global_rotation.y + float(t.r) * dt
@@ -1377,35 +1370,6 @@ func glide(t: Dictionary, s: Vehicle, dt: float) -> bool:
 		t.wash = 2.2
 		G.snd.any("splash", 3, s.global_position - s.global_basis.z * s._len * 0.45, -15.0)
 	return true
-
-
-## Впереди чужое судно на ходу или в дрейфе - обходят, сперва вправо, а нет там воды - гасят ход и ждут. Стоящих на якоре и у причала
-## минуют дороги порта, их здесь не смотрят. Отдаёт [куда довернуть, доля хода].
-func _give_way(t: Dictionary, s: Vehicle, fw: Vector3) -> Array:
-	var p := s.global_position
-	var near := []
-	for n: Node in G.game.vehicles.get_children():
-		var o := n as Vehicle
-		if o == null or o == s or o.lost or o.sunk or o.moored or o.held or o.stowed or not o._wheels.is_empty() or o._len < 3.0 or o.has_meta("tramp") and p.distance_to(o.global_position) > s._len + o._len:
-			continue
-		var d := (o.global_position - p) * Vector3(1, 0, 1)
-		if d.length() < (s._len + o._len) * 0.5 + 26.0 and d.dot(fw) > 0.0:
-			near.append([d, o._len * 0.5 + s._wide * 0.5 + 1.5])
-	if near.is_empty() or float(t.get("jam", 0.0)) > 60.0:
-		return [0.0, 1.0]  # минуту простояли: дальше протискиваются
-	var free := func(way: Vector3) -> bool: return near.all(func(q: Array) -> bool:
-		var along: float = (q[0] as Vector3).dot(way)
-		return along < 0.0 or ((q[0] as Vector3) - way * along).length() > float(q[1]))
-	if free.call(fw):
-		return [0.0, 1.0]
-	for a: float in [-0.35, 0.35, -0.7, 0.7, -1.1, 1.1]:
-		var way := fw.rotated(Vector3.UP, a)
-		if free.call(way) and [0.6, 1.0, 1.5].all(func(k: float) -> bool: return _deep(p + way * s._len * k) >= float(t.need)):
-			return [a, 0.7]
-	var gap := INF
-	for q: Array in near:
-		gap = minf(gap, (q[0] as Vector3).dot(fw) - float(q[1]) - s._len * 0.5)
-	return [0.0, clampf((gap - 3.0) / 20.0, 0.0, 0.6)]
 
 
 ## Время прыгнуло (сон, дальний ход): судно проходит свой кусок пути разом.

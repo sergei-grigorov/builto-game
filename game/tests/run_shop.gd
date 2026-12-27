@@ -123,7 +123,6 @@ func _open(t: Node, shop: Dictionary) -> Person:
 		if is_instance_valid(q):
 			var m: Person = q
 			var gate: Vector3 = Shops.frame(shop) * (ShopPlan.spots(int(shop.size)).way[0] as Vector3)
-			print("      до игрока %.2f м, слушает %.1f, своя дорожка %s, у лавки %s, из земли %s; в обход воды: %s" % [G.flat(m.global_position - G.player.global_position).length(), m._talk, m._way, m.brain._way, G.world.density(m.global_position + Vector3(0, 0.5, 0)),Array(m._bank).map(func(p: Vector3) -> Vector3: return p.snappedf(0.1))])
 			print("      дорожка %s, цель %s, упирался %d, яма впереди %s" % [Array(m._path).map(func(p: Vector3) -> Vector3: return p.snappedf(0.1)), gate.snappedf(0.1), m._path_v, Pits.near(m.global_position, gate).size()])
 			for e: Array in Detour.near(m.global_position, gate) + Route.stacks(v) + Route.yards(v, v.fire) + Pits.near(m.global_position, gate):
 				if Route.gap(e, m.global_position) < 3.0:
@@ -145,10 +144,7 @@ func _trade(t: Node) -> void:
 	G.sky.time = floorf(G.sky.time) + 7.4 / 24.0
 	await t.stand(Shops.frame(shop) * Vector3(0.8, 0.6, -6.5))
 	# Прежние проверки застали его днём за прилавком: пусть сперва дойдёт до дома.
-	# Часы держим: за полминуты дороги до дома иначе наступает утро, и он с полпути поворачивает к лавке.
-	await t.till(func() -> bool:
-		G.sky.time = floorf(G.sky.time) + 7.0 / 24.0
-		return not is_instance_valid((S._men.get(v.id, {}) as Dictionary).get((v.shops as Array).find(shop))), 90.0)
+	await t.till(func() -> bool: return not is_instance_valid((S._men.get(v.id, {}) as Dictionary).get((v.shops as Array).find(shop))), 90.0)
 	G.sky.time = floorf(G.sky.time) + 7.4 / 24.0
 	await t.sec(2.0)
 	t.ok(S.refuse(v, shop) != "", "рано: %s" % S.refuse(v, shop))
@@ -160,12 +156,7 @@ func _trade(t: Node) -> void:
 	if not is_instance_valid(q):
 		return
 	var far: float = (q as Person).global_position.distance_to(Shops.frame(shop).origin)
-	# Дом бывает и глубокий: меряем от порога, а не от середины.
-	var porch := INF
-	for d: Vector3 in G.folk.dwellings(v):
-		var g := Doorway.of(v, d + Vector3(0, 0.4, 0))
-		porch = minf(porch, G.flat((q as Person).brain.home).distance_to(G.flat((g.way as PackedVector3Array)[-1] if not g.is_empty() else d)))
-	t.ok(far > 1.8 and G.flat((q as Person).global_position).distance_to(G.flat((q as Person).brain.home)) < 6.0 and G.flat(Shops._home(v, i)).distance_to(G.flat((q as Person).brain.home)) < 1.5 and porch < 3.0, "не у прилавка появился, а дома: до прилавка %.0f м, до его дома %.0f м, по списку теперь %.0f м, от ближнего порога %.1f м" % [far, G.flat((q as Person).global_position).distance_to(G.flat((q as Person).brain.home)), G.flat((q as Person).global_position).distance_to(G.flat(Shops._home(v, i))), porch])
+	t.ok(far > 1.8 and G.flat((q as Person).global_position).distance_to(G.flat((q as Person).brain.home)) < 6.0 and G.folk.dwellings(v).any(func(d: Vector3) -> bool: return G.flat(d).distance_to(G.flat((q as Person).brain.home)) < 4.0), "не у прилавка появился, а дома: до прилавка %.0f м, до его дома %.0f м, по списку теперь %.0f м" % [far, G.flat((q as Person).global_position).distance_to(G.flat((q as Person).brain.home)), G.flat((q as Person).global_position).distance_to(G.flat(Shops._home(v, i)))])
 	var jump := 0.0
 	var was: Vector3 = (q as Person).global_position
 	Engine.time_scale = 3.0
@@ -226,31 +217,6 @@ func _trade(t: Node) -> void:
 	G.hud.close()
 
 
-## Что стоит вплотную: по лучу в восемь сторон.
-func _touch(m: Person) -> Array:
-	var out := []
-	for k in 8:
-		var w := Vector3(sin(k * PI / 4.0), 0, cos(k * PI / 4.0))
-		for y: float in [0.08, 0.3, 0.9, 1.4, 1.7]:
-			var from := m.global_position + Vector3(0, y, 0)
-			var h := G.ray(from, from + w * 0.9, G.SOLID | G.LAYER_LOOSE | G.LAYER_BODY, [m.get_rid()])
-			if not h.is_empty():
-				var pc := G.build.piece_at(h.collider, h.shape) if (h.collider as CollisionObject3D).collision_layer & G.LAYER_BUILD else null
-				out.append("(%.1f, %.1f) на %.2f м %s" % [w.x, w.z, y, "%s у %s" % [pc.item, pc.xf.origin.snappedf(0.1)] if pc else str(h.collider)])
-	return out
-
-
-func _bearer(q: Variant) -> String:
-	if not is_instance_valid(q):
-		return "пропал"
-	var m: Person = q
-	var by := ""
-	for e: Array in Route.yards(v, m.global_position):
-		if Route.gap(e, m.global_position) < 1.0:
-			by += ", дом %s в %.2f м" % [(e[3] as Transform3D).origin.snappedf(0.1), Route.gap(e, m.global_position)]
-	return "%s %s, дело %s, несёт %s, упирался %d, в обход воды %s, дорога %s%s" % [m.state, m.global_position.snappedf(0.1), "-" if m._steps.is_empty() else m._steps[0].do, m._load.visible, m._path_v, Array(m._bank).map(func(p: Vector3) -> Vector3: return p.snappedf(0.1)), Array(m._path).map(func(p: Vector3) -> Vector3: return p.snappedf(0.1)), by]
-
-
 func _work(t: Node) -> void:
 	var S := G.folk.shops
 	var shop := _shop("food")
@@ -291,26 +257,9 @@ func _work(t: Node) -> void:
 			break
 	t.ok(men > 0 and Shops.on_shelf(shop, "cheese") == 0, "человек пошёл на склад, на прилавке ещё пусто")
 	Engine.time_scale = 3.0
-	var bear: Array = F.people.filter(func(q: Person) -> bool: return is_instance_valid(q) and q.village == v and q._steps.size() == 2 and q._steps[1].do == "drop" and q._steps[1].has("undo"))
-	var trace := PackedStringArray()
-	var t0 := Time.get_ticks_msec()
-	await t.till(func() -> bool:
-		var m: Person = bear[0] if not bear.is_empty() and is_instance_valid(bear[0]) else null
-		var n := m._snags.size() if m else 0
-		for e: Array in m._snags if m else []:
-			n += int(e[1])
-		if n > int(seen.get("snag", 0)) and m._load.visible:
-			trace.append("УПЁРСЯ с ношей: %s, вплотную %s" % [_bearer(m), _touch(m)])
-		seen.snag = n
-		if Time.get_ticks_msec() - t0 > int(seen.get("said", 0)) * 4000:
-			seen.said = int(seen.get("said", 0)) + 1
-			trace.append(_bearer(bear[0]) if not bear.is_empty() else "никто не несёт")
-		return Shops.on_shelf(shop, "cheese") > 0, 60.0)
+	await t.till(func() -> bool: return Shops.on_shelf(shop, "cheese") > 0, 60.0)
 	Engine.time_scale = 1.0
 	t.ok(Shops.on_shelf(shop, "cheese") > 0, "донёс: %s, на складе %d" % [shop.shelf, Market.have(v, "cheese")])
-	if Shops.on_shelf(shop, "cheese") == 0:
-		print("    со склада %s к лавке %s:\n      %s" % [Beach.store(v).snappedf(0.1), Shops.frame(shop).origin.snappedf(0.1), "\n      ".join(trace)])
-		shop.shelf["cheese"] = 2  # покупателя проверяем отдельно от того, кто не донёс: с пустого прилавка купить нечего
 	# Покупатель.
 	var who: Person = null
 	for q in F.people:
@@ -324,9 +273,7 @@ func _work(t: Node) -> void:
 	Engine.time_scale = 3.0
 	await t.till(func() -> bool: return Shops.on_shelf(shop, "cheese") < had, 60.0)
 	Engine.time_scale = 1.0
-	t.ok(had > 0 and Shops.on_shelf(shop, "cheese") < had, "житель купил и понёс домой")
-	if Shops.on_shelf(shop, "cheese") >= had:
-		print("    покупатель: ", _bearer(who))
+	t.ok(Shops.on_shelf(shop, "cheese") < had, "житель купил и понёс домой")
 	S._slow = 5.0
 	# Без игрока - числом.
 	shop.raw = {"meat": 6}
@@ -356,18 +303,6 @@ func _theft(t: Node) -> void:
 	v.rep = 20
 	G.folk.gossip._calm.clear()
 	var acts := G.folk.gossip.acts.size()
-	# Кражу должен кто-то видеть. Лавочник мог и отойти, поэтому сосед стоит у прилавка.
-	for q in G.folk.people:
-		if is_instance_valid(q) and q.village == v and not q.kid and not q.guest and q.brain == null:
-			q._drop_steps()
-			q._way.clear()
-			q._get_up()
-			q.state = "idle"
-			q._t = 30.0
-			q.global_position = t.open(Shops.frame(shop) * Vector3(2.6, 0.3, -5.0), 5.0)
-			var d := G.player.global_position - q.global_position
-			q._yaw = atan2(-d.x, -d.z)
-			break
 	await t.stand(Shops.frame(shop) * Vector3(0.8, 0.6, -18.0))
 	await t.sec(1.0)
 	t.ok(S.unpaid.is_empty() and (int(v.rep) < 20 or G.folk.gossip.acts.size() > acts), "ушёл, не заплатив, - кража: имя %d" % int(v.rep))
@@ -449,10 +384,8 @@ func _bespoke(t: Node) -> void:
 	t.ok(first.contains("задат") and B.warn(null, F.squad) == "" and B._void(shop.order) == "", "предупреждают один раз: %s" % first)
 	F.squad.camp = was
 	var purse := int(v.coins)
-	var mine := bag.count("coin")
 	await t.till(func() -> bool: return not shop.has("order"), 8.0)
-	# Задаток не вернули: у игрока монет не прибавилось. Казна деревни сама меняется, пока жители ходят за покупками.
-	t.ok(not shop.has("order") and bag.count("coin") == mine, "ушёл раньше срока: заказ и задаток пропали: заказ %s, монет у игрока %d -> %d, в казне %d -> %d" % [shop.has("order"), mine, bag.count("coin"), purse, int(v.coins)])
+	t.ok(not shop.has("order") and int(v.coins) == purse, "ушёл раньше срока: заказ и задаток пропали")
 	# Железа не умеют: везут из города.
 	v.knows.erase("iron")
 	v.tier = 2
@@ -480,9 +413,7 @@ func _bespoke(t: Node) -> void:
 	G.sky.time = ceilf(float(shop.order.due)) - 1.0 + 0.40
 	await t.till(func() -> bool: return shop.order.st == "way", 10.0)
 	t.ok(shop.order.st == "way" and Bespoke._carried(shop.order), "отправили: %s" % shop.order.st)
-	await t.till(func() -> bool: return F.trek.list.any(func(e: Dictionary) -> bool: return e.has("deal") and e.deal.what == "order") or F.harbor.trips.any(func(e: Dictionary) -> bool: return e.has("deal") and e.deal.what == "order"), 70.0)
-	if not B._carried(shop.order) or F.harbor._seek.has("deal") or not F.elder.ties.wait.is_empty():
-		print("    заказ ещё ждёт дороги: фарватер ищут %s, очередь %d" % [F.harbor._seek.has("deal"), F.elder.ties.wait.size()])
+	await t.till(func() -> bool: return F.trek.list.any(func(e: Dictionary) -> bool: return e.has("deal") and e.deal.what == "order") or F.harbor.trips.any(func(e: Dictionary) -> bool: return e.has("deal") and e.deal.what == "order"), 25.0)
 	var on := F.trek.list.filter(func(e: Dictionary) -> bool: return e.has("deal") and e.deal.what == "order")
 	t.ok(not on.is_empty() or F.harbor.trips.any(func(e: Dictionary) -> bool: return e.has("deal") and e.deal.what == "order"), "катят по дороге: %d, везут судном: %d" % [on.size(), F.harbor.trips.size()])
 	if on.is_empty():

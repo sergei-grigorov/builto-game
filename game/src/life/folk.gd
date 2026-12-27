@@ -34,7 +34,6 @@ var exodus := Exodus.new()
 var gossip := Gossip.new()
 var grudge := Grudge.new()
 var defend := Defend.new()
-var brigade := Brigade.new()  # пожар тушат всей деревней
 var hole := Hole.new()
 var seize := Seize.new()
 var graves := Graves.new()
@@ -341,7 +340,6 @@ func _physics_process(dt: float) -> void:
 
 
 func _exit_tree() -> void:
-	Settlers.aboard.clear()
 	throng.clear()
 	deckhands.clear()
 	shore.clear()
@@ -408,7 +406,6 @@ func _process(dt: float) -> void:
 	deeds.tick(dt)
 	trespass.tick(dt)
 	outcry.tick(dt)
-	brigade.tick(dt)
 	jail.tick(dt)
 	trial.tick(dt)
 	debts.tick(dt)
@@ -965,10 +962,10 @@ func _next_kind(v: Dictionary) -> String:
 	var own := elder.steward.next(v)
 	if own != "":
 		return own
-	if _lost(v) >= 0:
-		return "rebuild"  # сперва крыша погорельцам, и на том же месте, а огород и барак подождут
 	if v.get("want") is String and Fate.fits(v, v.want):
 		return Fate.grant(v)
+	if _lost(v) >= 0:
+		return "rebuild"
 	if v.get("extra", false) and (v.done as Array).size() > 1:
 		v.extra = false
 		v.gift = float(v.gift) - GIFT
@@ -1571,7 +1568,7 @@ func _start_next(v: Dictionary) -> void:
 		list.push_front(Blueprint._p("block", Vector3(0, -h * 0.5, 0), Vector3(base.x, h, base.y)))
 		if book == "":
 			list.append(Blueprint._p("block", Vector3(-0.05, -h * 0.5 - 0.14, -base.y * 0.5 - 0.35), Vector3(1.4, h, 0.9)))
-			if k in ["tall", "tower3", "manor"] and (s.y - s.x > 0.5 or _stoop(k, t, Blueprint.storey(_mat(v, k), _tall(v, k))) > 0.42):
+			if k in ["tall", "tower3", "manor"] and s.y - s.x > 0.5:
 				list.append_array(_landing(k, t, h, Blueprint.storey(_mat(v, k), _tall(v, k))))
 		else:
 			list.append_array(_steps(book, t, h, base))
@@ -1636,17 +1633,6 @@ func _no_room(v: Dictionary) -> void:
 	v.tight = snappedf(Ages.now(), 0.01)
 
 
-## Насколько земля у низа наружной лестницы ниже её начала.
-func _stoop(k: String, t: Transform3D, step: float) -> float:
-	var front := -(5.8 if k == "manor" else 4.6) * 0.5
-	var foot := (7.6 if k == "manor" else 6.0) * 0.5 - 0.90 - step * 0.98
-	var worst := 0.0
-	for q: Vector2 in [Vector2(foot - 0.9, front - 2.6), Vector2(foot - 1.5, front - 2.11)]:
-		var low := t * Vector3(q.x, 0, q.y)
-		worst = maxf(worst, t.origin.y - 0.14 - G.world.top(low.x, low.z))
-	return worst
-
-
 ## На склоне под галереей высокого дома - каменная площадка от порога до низа лестницы, см. Doorway.of: иначе жилец шагал бы
 ## с порога в пустоту. С площадки на землю сходят по ступени.
 func _landing(k: String, t: Transform3D, h: float, step: float) -> Array:
@@ -1655,25 +1641,10 @@ func _landing(k: String, t: Transform3D, h: float, step: float) -> Array:
 	var left := foot - 1.35
 	var out := [Blueprint._p("block", Vector3((left - 0.75) * 0.5, -h * 0.5 - 0.14, front - 0.85), Vector3(-0.75 - left, h, 1.0)),
 		Blueprint._p("block", Vector3((left + foot - 0.35) * 0.5, -h * 0.5 - 0.14, front - 1.68), Vector3(1.0, h, 0.66))]
-	var drop := _stoop(k, t, step)
-	if drop > 0.3 and drop <= 0.6:
+	var low := t * Vector3(foot - 0.9, 0, front - 2.6)
+	var drop := t.origin.y - 0.14 - G.world.top(low.x, low.z)
+	if drop > 0.3:
 		out.append(Blueprint._p("block", Vector3(foot - 0.9, -h * 0.5 - 0.14 - drop * 0.5, front - 2.24), Vector3(1.0, h, 0.46)))
-	elif drop > 0.6:
-		# Уступ выше шага: от площадки у низа лестницы до самой земли идут каменные ступени, навстречу тому, кто поднимается.
-		var mid := front - 2.11
-		var top := -0.14
-		var x := foot - 0.88
-		var wide := 1.05
-		for i in 12:
-			var o := t * Vector3(x, 0, mid)
-			var down := maxf(0.3, t.origin.y + top - G.world.top(o.x, o.z) + 0.2)
-			out.append(Blueprint._p("block", Vector3(x, top - down * 0.5, mid), Vector3(wide, down, 1.1)))
-			var e := t * Vector3(x - wide * 0.5 - 0.3, 0, mid)
-			if t.origin.y + top - G.world.top(e.x, e.z) < 0.34:
-				break
-			x -= wide * 0.5 + 0.17
-			wide = 0.34
-			top -= 0.27
 	return out
 
 

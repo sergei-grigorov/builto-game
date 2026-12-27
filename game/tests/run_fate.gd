@@ -72,7 +72,6 @@ func run(t: Node, seed_v: int) -> void:
 						Ages.work(q, 10)
 				await t.get_tree().process_frame
 			some += 1
-			print("      %s: жребий %d (до 36), построек %d из %d, тесно %s, пустеет %s, последняя %s, осталось деталей %d, уклад %s" % [q.name, absi(hash([q.id, int(G.sky.time / 2.0)])) % 100, Ages.count(q), Ages.limit(q), q.has("tight"), Fate.holds(q), q.done[-1] if not (q.done as Array).is_empty() else "-", (q.queue as Array).size(), "улицы" if q.has("hist") else "двор"])
 			if Ages.pending(q):
 				late += 1
 			if not (q.queue as Array).is_empty():
@@ -478,25 +477,6 @@ func _flat(p: Vector3) -> bool:
 	return true
 
 
-## Кто идёт сквозь дом: настоящий он или фигурка, каким отрезком и проходит ли сквозь дом сама размеченная улица.
-func _through(w: Dictionary, q: Throng.Walker, m: Array, told: Dictionary) -> void:
-	var key := [q.i, q.k, w.lots.find(m)]
-	told[key] = int(told.get(key, 0)) + 1
-	if told[key] > 1:
-		return
-	var C := G.folk.throng
-	var inv := Quarter.xf(m).affine_inverse()
-	var h := Quarter.size_of(m[4]) * 0.5
-	var a: Vector3 = q.way[q.k - 1]
-	var b: Vector3 = q.way[q.k]
-	var a0 := C._star.get_point_position(C._star.get_closest_point(a))
-	var b0 := C._star.get_point_position(C._star.get_closest_point(b))
-	var out := {}
-	if q.q and is_instance_valid(q.q):
-		out = {"путь": Array(q.q._path).map(func(o: Vector3) -> Vector3: return (inv * o).snappedf(0.1)), "по": q.q._way.size(), "без тел": q.q._afar, "в стенах": q.q._indoors, "застрял": q.q._path_v, "разум": q.q.brain == q.mind}
-	print("      №%d %s, точка %d из %d, дом %d %s (%.1f x %.1f), построен деталями %s; стоит %s; отрезок %s - %s, по улице сквозь дом %s, со сдвигом %s, сдвиг %.2f и %.2f; размечали при %d домах, теперь %d; до игрока %.0f; %s" % [q.i, "настоящий" if q.q else "фигурка", q.k, q.way.size(), w.lots.find(m), m[4], h.x * 2.0, h.y * 2.0, G.folk.quarter.towns[w.id].real.has(w.lots.find(m)), (inv * q.at).snappedf(0.1), (inv * a).snappedf(0.1), (inv * b).snappedf(0.1), Throng._cuts(inv * a0, inv * b0, h), Throng._cuts(inv * a, inv * b, h), G.flat(a - a0).length(), G.flat(b - b0).length(), C._made, (w.lots as Array).size(), q.at.distance_to(G.player.global_position), out])
-
-
 func _crowd(t: Node, Y: RefCounted, w: Dictionary) -> void:
 	var F := G.folk
 	var C := F.throng
@@ -527,7 +507,6 @@ func _crowd(t: Node, Y: RefCounted, w: Dictionary) -> void:
 	for q in C.walkers:
 		a[q] = q.at
 	var inside := 0
-	var told := {}
 	for k in 20:
 		await t.sec(0.4)
 		for q in C.walkers:
@@ -535,9 +514,7 @@ func _crowd(t: Node, Y: RefCounted, w: Dictionary) -> void:
 				for m: Array in w.lots:
 					var o := Quarter.xf(m).affine_inverse() * q.at
 					var h := Quarter.size_of(m[4]) * 0.5
-					if int(m[6]) == 1 and absf(o.x) < h.x and absf(o.z) < h.y:
-						inside += 1
-						_through(w, q, m, told)
+					inside += int(int(m[6]) == 1 and absf(o.x) < h.x and absf(o.z) < h.y)
 	var moved := 0
 	for q in C.walkers:
 		moved += int(a.has(q) and q.at.distance_to(a[q]) > 2.0)
@@ -569,25 +546,6 @@ func _crowd(t: Node, Y: RefCounted, w: Dictionary) -> void:
 	for k in 100:
 		C.tick(0.016)
 	print("    такт толпы %.3f мс" % ((Time.get_ticks_usec() - us) * 0.00001))
-	# Построили дом: сверка дорог по кадрам и худшее, что бывает, - всем искать новую.
-	us = Time.get_ticks_usec()
-	Throng._layout(w)
-	var look := Time.get_ticks_usec() - us
-	C._stale = C.walkers.duplicate()
-	var beats := 0
-	var worst := 0
-	while not C._stale.is_empty() and beats < 500:
-		us = Time.get_ticks_usec()
-		C._reroute()
-		worst = maxi(worst, Time.get_ticks_usec() - us)
-		beats += 1
-	var ask := 0
-	for q in C.walkers:
-		if q.q == null and q.state == "walk":
-			us = Time.get_ticks_usec()
-			C.send(q)
-			ask = maxi(ask, Time.get_ticks_usec() - us)
-	print("    после нового дома: сличить застройку %d мкс, сверка дорог - кадров %d, худший %d мкс; новая дорога одному до %d мкс" % [look, beats, worst, ask])
 	G.sky.time = floorf(G.sky.time) + 0.99
 	await t.sec(20.0)
 	var night: int = C.walkers.filter(func(q: Throng.Walker) -> bool: return q.state != "in").size()
