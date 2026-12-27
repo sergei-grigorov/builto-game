@@ -1310,6 +1310,8 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 				if Detour.short:
 					_path_t = 0.7
 					_path_long = _path_t
+		if G.flat(to - global_position).length() < 30.0 and all.any(func(r: Array) -> bool: return r.size() == 4 and Route.gap(r, to) < -0.02 and Route.gap(r, global_position) >= -0.02):
+			all.append_array(Route.posts(to))
 		_high = _high.filter(func(h: Array) -> bool: return float(h[1]) > Route._now())
 		for h: Array in _high:
 			all.append(h[0])
