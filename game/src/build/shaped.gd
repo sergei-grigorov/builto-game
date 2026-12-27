@@ -1705,7 +1705,7 @@ static func _knead(parent: Node3D, k: int, list: Array, base: Transform3D, sign_
 	if need.size() < MANY or G.player == null or not G.player.active:
 		return false
 	_kneading[key] = true
-	if parent is Vehicle and first and parent.visible:
+	if parent is Vehicle and first and parent.visible and (parent as Vehicle).guise == null:
 		# Голые мачты без корпуса не показываем: судно появится целиком.
 		parent.visible = false
 		parent.set_meta("raw", true)
