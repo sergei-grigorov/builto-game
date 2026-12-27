@@ -37,7 +37,6 @@ func _m(t: Node, what: String) -> void:
 	var was := _num()
 	print("%s: %d тыс. треугольников, %d вызовов" % [what, was[0] / 1000, was[1]])
 	for k: String in all:
-		all[k] = all[k].filter(func(n: Variant) -> bool: return is_instance_valid(n))
 		for n: Node3D in all[k]:
 			n.visible = false
 		await t.get_tree().process_frame
@@ -46,9 +45,8 @@ func _m(t: Node, what: String) -> void:
 		var a := _num()
 		await t.get_tree().process_frame
 		var b := _num()
-		for n: Variant in all[k]:
-			if is_instance_valid(n):
-				n.visible = true
+		for n: Node3D in all[k]:
+			n.visible = true
 		await t.get_tree().process_frame
 		await t.get_tree().process_frame
 		await t.get_tree().process_frame

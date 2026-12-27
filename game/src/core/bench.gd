@@ -4,22 +4,15 @@ extends Node
 ## кадр. Частота не ограничена, иначе видеочип сбрасывает обороты и числа врут. Итог - на экране и в буфере обмена.
 
 const SETTLE := 0.45
-const PAINT := 1.4  # после смены краски: первое время видеочип рисует запасной, медленной
 const LONG := 1.1
-var _same := ""  # «как есть»: повторяется в начале, в середине и в конце, телефон греется, и кадр дорожает сам
-var _empty := ""
-const WALLS: Array[String] = ["house", "built", "multi:built"]
-const GOODS: Array[String] = ["solid", "solid:skin"]
-const PLANTS: Array[String] = ["multi", "multi:plain", "multi:grass", "leaf", "leaf:0", "leaf:1", "leaf:2", "leaf:3", "leaf:4", "multi:0", "multi:1", "multi:2", "multi:3", "multi:4"]
 
 var _steps: Array = []
 var _i := -1
 var _t := 0.0
 var _n := 0
 var _gpu := 0.0
-var _dark := 0.0  # видеочип на картах теней: в счёт главного вида они не входят
-var _rows: Array[Array] = []  # [название, кадр, видеочип, тени, расчёты, вывод, вызовов, тысяч треугольников, физика, шагов физики на кадр], мс
-var _ready_at := SETTLE
+var _rows: Array[String] = []
+var _base := 0.0
 var _label: Label
 var _layer: CanvasLayer
 var _undo := Callable()
@@ -27,14 +20,6 @@ var _was_scale := 1.0
 var _at := 0
 var _logic := 0.0  # расчёты игры
 var _draw := 0.0  # подготовка картинки вместе с ожиданием видеочипа
-var _step_at := 0  # когда начался первый шаг физики этого кадра
-var _step_n := 0
-var _phys := Vector2.ZERO  # шаги физики за замер: мс и сколько их; они идут до расчётов кадра
-var _phys_now := Vector2.ZERO  # то же за этот кадр
-var _apart := Options.apart()
-var _done := 0  # когда закончились расчёты этого кадра
-var _beat := 0
-var _asked := 0  # сколько раз за замер спросили видеочип
 
 
 static func run() -> void:
@@ -44,10 +29,8 @@ static func run() -> void:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	process_priority = 100000  # последним в кадре: после него расчётов нет
-	_same = Lang.t("как есть, 75%")
-	_empty = Lang.t("совсем пусто")
-	_layer = G.sheet(20)
+	_layer = CanvasLayer.new()
+	_layer.layer = 20
 	add_child(_layer)
 	_label = Kit.label(Lang.t("Замер..."), 17, Kit.IV, true)
 	_label.position = Vector2(40, 200)
@@ -55,79 +38,44 @@ func _ready() -> void:
 	Engine.max_fps = 0
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	# Кадр по частям: расчёты - до начала отрисовки, отрисовка - до отдачи кадра экрану.
-	get_tree().physics_frame.connect(func() -> void:
-		_step_n += 1
-		if _step_n == 1:
-			_step_at = Time.get_ticks_usec())
-	get_tree().process_frame.connect(func() -> void:
-		_at = Time.get_ticks_usec()
-		_phys_now = Vector2((_at - _step_at) / 1000.0 if _step_n > 0 else 0.0, _step_n)
-		_step_n = 0)
+	get_tree().process_frame.connect(func() -> void: _at = Time.get_ticks_usec())
 	RenderingServer.frame_pre_draw.connect(_pre)
 	RenderingServer.frame_post_draw.connect(_post)
-	for v: Viewport in [get_viewport(), G.sky._shade, G.sky._shade._still]:
-		RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(), true)
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	Options._wait = 1e9
-	_was_scale = Lens.share
-	Lens.share = 0.75
-	Lens.fit()
-	# [название, что сделать; возвращает, как вернуть; сколько ждать: новую краску видеочип сперва собирает]
+	_was_scale = get_viewport().scaling_3d_scale
+	get_viewport().scaling_3d_scale = 0.75
 	_steps = [
-		[_same, func() -> Callable: return Callable(), 4.0],  # подгрузка после меню не должна попасть в счёт
+		[Lang.t("как есть, 75%"), func() -> Callable: return Callable()],
 		[Lang.t("чёткость 100%"), func() -> Callable: return _scale(1.0)],
 		[Lang.t("чёткость 50%"), func() -> Callable: return _scale(0.5)],
 		[Lang.t("без сглаживания"), func() -> Callable: return _smooth(0)],
-		[Lang.t("прежнее сглаживание"), _direct, PAINT * 3.0],  # проход другого вида: все краски собираются заново
-		[Lang.t("сглаживание: двойные точки"), func() -> Callable: return _smooth(2), PAINT * 3.0],
+		[Lang.t("сглаживание прежнее"), func() -> Callable: return _smooth(2)],
+		[Lang.t("без интерфейса"), func() -> Callable: return _hide([G.hud.pad])],
 		[Lang.t("без теней"), func() -> Callable:
 			G.sky._shade.setup(false, 512)
 			return func() -> void: G.sky.apply_quality()],
-		[Lang.t("без интерфейса"), func() -> Callable: return _hide([G.hud.pad])],
-		[Lang.t("без заслонов"), _bared],
-		[Lang.t("прежний порядок рисования"), _backwards],
-		[Lang.t("сетки вчетверо грубее"), func() -> Callable:
-			Lens.fine = 4.0
-			Lens.fit()
-			return func() -> void:
-				Lens.fine = 1.0
-				Lens.fit()],
-		[Lang.t("без травы и растений"), func() -> Callable: return _hide(G.flora._grass.values() + _plants() + [G.flora.field.node])],
+		[Lang.t("без рук"), func() -> Callable: return _hide([G.player.hands])],
+		[Lang.t("без травы"), func() -> Callable: return _hide(G.flora._grass.values())],
+		[Lang.t("без ближних деревьев"), func() -> Callable: return _hide(_plants())],
+		[Lang.t("без дальнего леса"), func() -> Callable: return _hide(G.flora._far.values())],
+		[Lang.t("без бугров земли"), func() -> Callable: return _hide(_lumps())],
 		[Lang.t("без построек"), func() -> Callable: return _hide([G.build, G.fires])],
-		[Lang.t("без домов вдали"), func() -> Callable: return _hide(_homes())],
-		[Lang.t("без мебели и вещей"), func() -> Callable: return _hide(_goods())],
-		[Lang.t("без окон и дверей"), func() -> Callable: return _hide(_sashes())],
-		[Lang.t("без судов"), func() -> Callable: return _hide([G.game.vehicles])],
-		[_same, func() -> Callable: return Callable()],
-		[Lang.t("без людей и зверей"), func() -> Callable: return _hide(_living())],
+		[Lang.t("без людей и зверей"), func() -> Callable: return _hide([G.folk, G.fauna, G.loose])],
 		[Lang.t("без ближней земли"), func() -> Callable: return _hide(_chunks())],
-		[Lang.t("без дальней земли"), _landless],
+		[Lang.t("без дальней земли"), func() -> Callable: return _hide(G.terrain._tiles.values())],
 		[Lang.t("без воды"), func() -> Callable: return _hide(_water())],
 		[Lang.t("без неба"), func() -> Callable: return _hide([G.sky._dome])],
-		[Lang.t("земля одним цветом"), func() -> Callable: return _flat(Terrain.PAINTED + ["terrain_far:mid", "terrain_far:far"]), PAINT],
-		[Lang.t("вода одним цветом"), func() -> Callable: return _bony(Water.PAINTS), PAINT],
-		[Lang.t("дно под водой одним цветом"), func() -> Callable: return _recut(Terrain.PAINTED + ["terrain_far:mid", "terrain_far:far"], _bed), PAINT * 3.0],  # шесть тяжёлых красок разом
-		[_same, func() -> Callable: return Callable(), PAINT],
-		[Lang.t("постройки одним цветом"), func() -> Callable: return _flat(WALLS), PAINT],
-		[Lang.t("постройки: только вершины"), func() -> Callable: return _bony(["house", "built"]), PAINT],
-		[Lang.t("мебель и вещи одним цветом"), func() -> Callable: return _flat(GOODS), PAINT],
-		[Lang.t("растения одним цветом"), func() -> Callable: return _flat(PLANTS), PAINT],
-		[Lang.t("все предметы одним цветом"), func() -> Callable: return _flat(WALLS + GOODS + PLANTS + ["person"]), PAINT],
-		[_empty, func() -> Callable: return _hide(_all())],
-		[_empty + Lang.t(", чёткость 50%"), func() -> Callable:
+		[Lang.t("земля одним цветом"), func() -> Callable: return _flat(Terrain.PAINTED + ["terrain_far:mid", "terrain_far:far"])],
+		[Lang.t("кромка дёрна как дорога"), func() -> Callable: return _swap({"edge": "bare", "edge:fine": "bare:fine"})],
+		[Lang.t("предметы одним цветом"), func() -> Callable: return _flat(["multi", "multi:plain", "multi:grass", "multi:built", "built", "leaf", "leaf:0", "leaf:1", "leaf:2", "leaf:3", "leaf:4", "multi:0", "multi:1", "multi:2", "multi:3", "multi:4", "solid", "solid:skin", "person"])],
+		[Lang.t("совсем пусто"), func() -> Callable: return _hide(_all())],
+		[Lang.t("пусто, чёткость 50%"), func() -> Callable:
 			var back := _hide(_all())
 			var size := _scale(0.5)
 			return func() -> void:
 				back.call()
 				size.call()],
-		[_empty + Lang.t(", без сглаживания"), func() -> Callable:
-			var back := _hide(_all())
-			var soft := _smooth(0)
-			return func() -> void:
-				back.call()
-				soft.call()],
-		[Lang.t("со старым ожиданием экрана"), func() -> Callable: return _paced(DisplayServer.VSYNC_ENABLED)],
-		[Lang.t("как в игре, не больше 60"), func() -> Callable: return _paced(DisplayServer.VSYNC_MAILBOX)],
-		[Lang.t("без физики людей и зверей"), _still],
 		[Lang.t("без расчётов игры"), func() -> Callable:
 			var list: Array = [G.folk, G.fauna, G.build, G.flora, G.terrain, G.water, G.fires, G.player, G.loose, G.hud, G.snd]
 			for n: Node in list:
@@ -135,39 +83,18 @@ func _ready() -> void:
 			return func() -> void:
 				for n: Node in list:
 					n.process_mode = Node.PROCESS_MODE_INHERIT],
-		[_same, func() -> Callable: return Callable()],
+		[Lang.t("снова как есть"), func() -> Callable: return Callable()],
 	]
 
 
 func _scale(v: float) -> Callable:
-	Lens.share = v
-	Lens.fit()
-	return func() -> void:
-		Lens.share = 0.75
-		Lens.fit()
-
-
-## Сколько теряет кадр, пока ждёт обновления экрана.
-func _paced(mode: DisplayServer.VSyncMode) -> Callable:
-	Engine.max_fps = 60
-	DisplayServer.window_set_vsync_mode(mode)
-	return func() -> void:
-		Engine.max_fps = 0
-		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	get_viewport().scaling_3d_scale = v
+	return func() -> void: get_viewport().scaling_3d_scale = 0.75
 
 
 func _smooth(kind: int) -> Callable:
 	Options.smooth(kind)
 	return func() -> void: Options.smooth(int(G.opt.quality))
-
-
-## Мир рисует само главное окно: сглаживание и растяжка отдельными проходами, см. Lens.
-func _direct() -> Callable:
-	Lens.on = false
-	Lens.fit()
-	return func() -> void:
-		Lens.on = true
-		Lens.fit()
 
 
 func _hide(list: Array) -> Callable:
@@ -194,118 +121,28 @@ func _flat(names: Array) -> Callable:
 			G.mat(n).shader = was[n]
 
 
-## Те же вершины со всем их счётом, а точка берёт готовый цвет: разница с «одним цветом» - цена вершин, остальное - цена точек.
-func _bony(names: Array) -> Callable:
-	return _recut(names, func(code: String) -> String: return code.replace("render_mode", "#define BONY\nrender_mode"))
-
-
-## Перекроить сами шейдеры: change берёт код и отдаёт новый.
-func _recut(names: Array, change: Callable) -> Callable:
+## Одни материалы рисуют тем, чем другие: видно, сколько стоит разница.
+func _swap(pairs: Dictionary) -> Callable:
 	var was := {}
-	var made := {}  # у ближней и дальней воды шейдер один
-	for n: String in names:
-		var m := G.mat(n)
-		was[n] = m.shader
-		if not made.has(m.shader):
-			var s := Shader.new()
-			# У шейдера, собранного из строки, нет своей папки: куски зовём полным путём.
-			s.code = str(change.call(m.shader.code)).replace("#include \"", "#include \"res://shaders/")
-			made[m.shader] = s
-		m.shader = made[m.shader]
+	for n: String in pairs:
+		was[n] = G.mat(n).shader
+		G.mat(n).shader = G.mat(pairs[n]).shader
 	return func() -> void:
 		for n: String in was:
 			G.mat(n).shader = was[n]
 
 
-## Земля ниже моря - одним цветом, выше - как была.
-static func _bed(code: String) -> String:
-	return code.replace("void fragment() {", "void fragment() {\n\tif (place.y < -0.15) {\n\t\tALBEDO = vec3(0.2, 0.2, 0.1);\n\t} else {") + "\n}"
-
-
-## Земля прячется слоем, а не целиком: на её плитках висит вода.
-func _landless() -> Callable:
-	var was := {}
-	for n: MeshInstance3D in G.terrain._tiles.values():
-		was[n] = n.layers
-		n.layers = 0
-	return func() -> void:
-		for n: Variant in was:
-			if is_instance_valid(n):
-				n.layers = was[n]
-
-
-## Люди и звери думают и рисуются, но шагов физики не делают.
-func _still() -> Callable:
-	var off: Array = []
-	for top: Node in [G.folk, G.fauna]:
-		for n: Node in [top] + top.find_children("*", "", true, false):
-			if n.is_physics_processing():
-				n.set_physics_process(false)
-				off.append(n)
-	return func() -> void:
-		for n: Variant in off:
-			if is_instance_valid(n):
-				n.set_physics_process(true)
-
-
-## Как рисовалось прежде: сперва даль, потом земля, вещи и руки. Закрытое при этом красится зря, если видеочип сам его не отсеет.
-static func _backwards() -> Callable:
-	var turn := func() -> void:
-		for m: ShaderMaterial in G._mats.values():
-			if absi(m.render_priority) >= 10 and absi(m.render_priority) <= 40:  # небо и плёнка на стекле - по краям, их не трогаем
-				m.render_priority = -m.render_priority
-	turn.call()
-	return turn
-
-
-## Что за стенами - тоже рисовать.
-func _bared() -> Callable:
-	Cover.on = false
-	Cover.apply()
-	return func() -> void:
-		Cover.on = true
-		Cover.apply()
-
-
-## Дома города, пока они модели, а не детали.
-func _homes() -> Array:
-	return G.folk.quarter.towns.values().map(func(t: Quarter.Town) -> Node: return t.node)
-
-
-## Люди и звери. Дома города висят на том же узле, что и люди, и прежде уходили вместе с ними.
-func _living() -> Array:
-	var homes := _homes()
-	return [G.fauna] + G.folk.get_children().filter(func(n: Node) -> bool: return n is Node3D and not homes.has(n))
-
-
-## Всё, что стоит и висит в домах.
-func _goods() -> Array:
-	var out: Array = [G.fires, G.loose]
-	for r: Dictionary in G.build._regions.values():
-		out.append(r.get("room"))
-		for m: String in r.mm:
-			if not m.begins_with("p_") and not m.begins_with("fit_"):
-				out.append(r.mm[m])
-	for p: Build.Piece in G.build.parts.values():
-		if p.node is Fixture:
-			out.append(p.node)
-	return out
-
-
-func _sashes() -> Array:
-	var out := []
-	for r: Dictionary in G.build._regions.values():
-		for m: String in r.mm:
-			if m.begins_with("fit_"):
-				out.append(r.mm[m])
-	for p: Build.Piece in G.build.parts.values():
-		if p.node is Fitted:
-			out.append(p.node)
-	return out
-
-
 func _all() -> Array:
-	return G.flora._grass.values() + _plants() + [G.flora.field.node] + _chunks() + G.terrain._tiles.values() + _water() + [G.sky._dome, G.player.hands, G.fauna, G.folk, G.build, G.loose, G.fires, G.game.vehicles, G.hud.pad]
+	return G.flora._grass.values() + _plants() + G.flora._far.values() + _chunks() + G.terrain._tiles.values() + _water() + [G.sky._dome, G.player.hands, G.fauna, G.folk, G.build, G.loose, G.fires, G.hud.pad]
+
+
+## Мелкая сетка земли у ног, см. Bumps.
+func _lumps() -> Array:
+	var out: Array = []
+	for m: Variant in _chunks():
+		if m != null:
+			out.append_array((m as Node).get_children())
+	return out
 
 
 func _plants() -> Array:
@@ -334,31 +171,14 @@ func _water() -> Array:
 	return out
 
 
-## Перед отрисовкой прошлый кадр уже дорисован, и видеочип отвечает сразу. Спрашивать в расчётах нельзя: отдельный поток отрисовки
-## занят, и замер сам ставил бы главный поток в очередь за ним.
 func _pre() -> void:
-	var now := Time.get_ticks_usec()
-	if _t > _ready_at:
-		# При отдельном потоке «вывод» - сколько главный ждал, пока тот дорисует прошлый кадр.
-		_logic += (_done if _apart else now) - _at
-		if _apart:
-			_draw += now - _done
-		_beat += 1
-		if _i >= 0 and (_asked == 0 or _beat % 5 == 0):
-			_ask()
-	_at = now
-
-
-func _ask() -> void:
-	_asked += 1
-	_gpu += Lens.gpu()
-	var s: Shade = G.sky._shade
-	for v: SubViewport in ([s] if s.drawn else []) + ([s._still] if s.shot else []):
-		_dark += RenderingServer.viewport_get_measured_render_time_gpu(v.get_viewport_rid())
+	if _t > SETTLE:
+		_logic += Time.get_ticks_usec() - _at
+	_at = Time.get_ticks_usec()
 
 
 func _post() -> void:
-	if _t > _ready_at and not _apart:
+	if _t > SETTLE:
 		_draw += Time.get_ticks_usec() - _at
 
 
@@ -369,98 +189,49 @@ func _exit_tree() -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
-	if _i >= 0 and _i < _steps.size() and _t > _ready_at:
+	if _i >= 0 and _i < _steps.size() and _t > SETTLE:
 		_n += 1
-		_phys += _phys_now
-	_done = Time.get_ticks_usec()
-	if _i >= 0 and _t < _ready_at + LONG:
+		_gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+	if _i >= 0 and _t < SETTLE + LONG:
 		return
 	if _i >= 0:
-		var k := float(maxi(1, _n))
-		var a := float(maxi(1, _asked))
-		_rows.append([_steps[_i][0], (_t - _ready_at) * 1000.0 / k, _gpu / a, _dark / a, _logic / k / 1000.0, _draw / k / 1000.0, _drawn(RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), _drawn(RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000, _phys.x / k, _phys.y / k])
+		var ms := (_t - SETTLE) * 1000.0 / maxi(1, _n)
+		if _i == 0:
+			_base = ms
+		_rows.append(Lang.t("%s: %.1f мс (%+.1f), видеочип %.1f, расчёты %.1f, вывод %.1f") % [_steps[_i][0], ms, ms - _base, _gpu / maxi(1, _n), _logic / maxi(1, _n) / 1000.0, _draw / maxi(1, _n) / 1000.0])
 		if _undo.is_valid():
 			_undo.call()
 	_i += 1
 	_t = 0.0
 	_n = 0
-	_asked = 0
 	_gpu = 0.0
-	_dark = 0.0
 	_logic = 0.0
 	_draw = 0.0
-	_phys = Vector2.ZERO
 	if _i >= _steps.size():
 		_finish()
 		return
-	_ready_at = _steps[_i][2] if (_steps[_i] as Array).size() > 2 else SETTLE
 	_label.text = Lang.t("Замер %d из %d: %s. Не трогай экран") % [_i + 1, _steps.size(), _steps[_i][0]]
 	_undo = _steps[_i][1].call()
-
-
-## Счёт главного вида, без карт теней и надписей.
-func _drawn(what: int) -> int:
-	return RenderingServer.viewport_get_render_info(Lens.view().get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, what)
-
-
-## Сколько стоил бы кадр «как есть» в ту самую минуту: между двумя ближайшими повторами - по прямой. col - какое число ряда.
-func _level(i: int, col: int) -> float:
-	var a := i
-	while a > 0 and _rows[a][0] != _same:
-		a -= 1
-	var b := i
-	while b < _rows.size() - 1 and _rows[b][0] != _same:
-		b += 1
-	return lerpf(_rows[a][col], _rows[b][col], float(i - a) / maxi(1, b - a))
-
-
-## Ряды словами. Разница - с «как есть» на то же время, поэтому нагрев в неё не входит.
-func _told() -> Array[String]:
-	var out: Array[String] = []
-	# Часы видеочипа у карт теней на Adreno стоят: он откладывает эти проходы, и начало с концом у них одно.
-	var dark := _rows.any(func(r: Array) -> bool: return r[3] > 0.04)
-	for i in _rows.size():
-		var r: Array = _rows[i]
-		var more := "" if r[0] == _same else " (%+.1f)" % (r[1] - _level(i, 1))
-		var chip := "" if r[0] == _same else " (%+.1f)" % (r[2] - _level(i, 2))
-		out.append(Lang.t("%s: %.1f%s мс, видеочип %.1f%s, расчёты %.1f, вывод %.1f, вызовов %d, тыс. треугольников %d") % [r[0], r[1], more, r[2], chip, r[4], r[5], r[6], r[7]] + Lang.t(", физика %.1f, шагов на кадр %.1f") % [r[8], r[9]] + (Lang.t(", тени %.1f") % r[3] if dark else ""))
-	if not dark:
-		out.append(Lang.t("Время теней этот видеочип отдельно не измеряет: смотри строку «без теней»."))
-	# Самое дорогое - первой строкой: ради неё замер и нужен.
-	var worst := range(_rows.size()).filter(func(i: int) -> bool: return not str(_rows[i][0]).begins_with(_empty) and _rows[i][0] != _same)
-	worst.sort_custom(func(a: int, b: int) -> bool: return _rows[a][1] - _level(a, 1) < _rows[b][1] - _level(b, 1))
-	out.push_front(Lang.t("Дороже всего: ") + ", ".join(worst.slice(0, 4).map(func(i: int) -> String: return "%s %.1f" % [_rows[i][0], _rows[i][1] - _level(i, 1)])))
-	return out
 
 
 func _finish() -> void:
 	set_process(false)
 	var win := DisplayServer.window_get_size()
 	var text := Lang.t("Замер Builto %s, %s, %dx%d, качество %d, вызовов %d, треугольников %d тыс.\n") % [ProjectSettings.get_setting("application/config/version"), RenderingServer.get_video_adapter_name(), win.x, win.y, int(G.opt.quality), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000]
-	text += Lang.t("Поток отрисовки: отдельный\n") if _apart else Lang.t("Поток отрисовки: общий\n")
-	text += "\n".join(_told())
+	text += "\n".join(_rows)
 	print(text)
 	DisplayServer.clipboard_set(text)
-	Lens.share = _was_scale
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+	get_viewport().scaling_3d_scale = _was_scale
 	Options._wait = 4.0
 	Options.apply()
-	var win_ := get_viewport().get_visible_rect().size
 	var p := PanelContainer.new()
 	p.theme = Kit.theme()
-	p.position = Vector2(300, 16)
-	p.size = Vector2(win_.x - 600.0, win_.y - 32.0)
+	p.position = Vector2(300, 20)
 	_layer.add_child(p)
 	var v := VBoxContainer.new()
 	p.add_child(v)
 	_label.visible = false
-	# Рядов больше, чем помещается: список листается, а «Закрыть» всегда на виду.
-	var roll := ScrollContainer.new()
-	roll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	v.add_child(roll)
 	var l := Kit.label(text + Lang.t("\nИтог скопирован: вставь его в чат. Или пришли снимок экрана."), 13)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l.mouse_filter = Control.MOUSE_FILTER_PASS
-	roll.add_child(l)
+	v.add_child(l)
 	v.add_child(Kit.button(Lang.t("Закрыть"), queue_free, true))

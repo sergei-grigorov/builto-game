@@ -130,7 +130,7 @@ func run(t: Node, seed_v: int) -> void:
 		t.ok(b.at.distance_to(from) > 60.0, "сменили стоянку: %.0f м" % b.at.distance_to(from))
 		Engine.time_scale = 3.0
 		var near := 0
-		for i in 100:
+		for i in 60:
 			await t.sec(3.0)
 			near = b.squad.mates.filter(func(m: Dictionary) -> bool: return G.vec(m.at).distance_to(b.at) < 45.0).size()
 			if near >= b.squad.mates.size() - 1:
@@ -368,27 +368,12 @@ func _ships(t: Node, Y: RefCounted) -> void:
 	var rose := true
 	for k: float in [0.35, 0.65, 0.9]:
 		b.hull.got = float(b.hull.need) * k
-		# На глазах корпус растёт по детали: ждём, пока стадию доставят.
-		var want: int = {0.35: 1, 0.65: 2, 0.9: 3}[k]
-		Engine.time_scale = 4.0
-		for i in 60:
-			await t.sec(4.0)
-			G.sky.time = floorf(G.sky.time) + 1.34 - 1.0 if G.sky.hour() > 17.0 else G.sky.time
-			b.hull.got = float(b.hull.need) * k
-			if int(b.hull.stage) >= want:
-				break
-			if i % 8 == 0:
-				print("      стадия %d, нужна %d, деталей %d, осталось %s, у борта %s" % [int(b.hull.stage), want, b.ship.parts.size(), b._fit._todo.size() if b._fit else "-", b.squad.mates.map(func(m: Dictionary) -> String:
-					var w: Person = b.squad.person(m)
-					return "%.0f м %s" % [w.global_position.distance_to(b.ship.global_position), w._steps[0].do if not w._steps.is_empty() else w.state] if w else "нет")])
-		Engine.time_scale = 1.0
+		await t.sec(4.5)
 		rose = rose and is_instance_valid(b.ship) and b.ship.parts.size() > parts
 		parts = b.ship.parts.size() if is_instance_valid(b.ship) else 0
 		if k == 0.65:
 			Engine.time_scale = 2.0
-			for i in 60:
-				if seen.has("build"):
-					break
+			for i in 25:
 				await t.sec(1.5)
 				for m: Dictionary in b.squad.mates:
 					var q: Person = b.squad.person(m)
@@ -408,13 +393,7 @@ func _ships(t: Node, Y: RefCounted) -> void:
 	b.deliver(q0)
 	t.ok(float(b.hull.got) >= g0 + 3.9, "мои брёвна пошли в корпус")
 	b.hull.got = float(b.hull.need) * 1.01
-	# Подпорки выбивают и спускают люди.
-	Engine.time_scale = 4.0
-	for i in 60:
-		await t.sec(4.0)
-		if not b in N.list:
-			break
-	Engine.time_scale = 1.0
+	await t.sec(5.0)
 	t.ok(not b in N.list, "спустили")
 	t.ok(props.all(func(i: int) -> bool: return not G.build.parts.has(i)), "подпорки убрали")
 	var tr: Dictionary = F.harbor.trips[-1] if not F.harbor.trips.is_empty() else {}

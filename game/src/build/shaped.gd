@@ -11,8 +11,6 @@ const KEEL := Vector2(0.30, 0.24)  # высота и ширина
 const CUTS := 24
 const SAPWOOD := Color("d9a062")
 const BOARD := Color("dfa562")
-const INSIDE := Color("99643c")  # борт изнутри: дерево как у брёвен, краска ложится только снаружи
-const CEIL := Color("6b4429")  # палуба снизу, она же потолок: темнее борта
 const DARK := Color(0.541, 0.380, 0.248)
 const BARK := Color(0.557, 0.364, 0.214)
 # Цвета корабля-образца (soft/ship_kit.gd).
@@ -123,47 +121,16 @@ static func arc(w: float, h: float, m: Variant) -> float:
 
 ## Точка обвода на поясе v (0 - у киля, n - верх обвода, выше - прямой борт). st - станция: {x, w, h, m, rake}.
 static func spot(st: Dictionary, v: float, n: int) -> Vector3:
-	if not st.has("memo"):
-		return _spot(st, v, n)
-	# На большом корабле одну и ту же точку пояса спрашивают сотни раз: помним её вместе со станцией.
-	var had: Variant = st.memo.get(v)
-	if had == null:
-		had = _spot(st, v, n)
-		st.memo[v] = had
-	return had
-
-
-static func _spot(st: Dictionary, v: float, n: int) -> Vector3:
 	var p: Vector2
 	if v <= n:
 		var c := curve(st.w, st.h, st.m)
-		var u := clampf(v / n, 0.0, 1.0)
-		if st.has("run"):
-			# Пояса большого корабля от ватерлинии вверх идут ровно вдоль палуб, а ниже сужаются к корме и носу.
-			var r: Array = st.run
-			if u >= float(r[0]):
-				var o: PackedVector2Array = r[2]
-				var g := u * CUTS
-				var k := mini(int(g), CUTS - 1)
-				p.y = lerpf(o[k].y, o[k + 1].y, g - k)
-				p.x = breadth(st, p.y)
-				return Vector3(float(st.x) + fore(st, p.y), p.y + KEEL.x * 0.5, p.x)
-			u *= float(r[1]) / float(r[0])
-		var f := u * CUTS
+		var f := clampf(v / n, 0.0, 1.0) * CUTS
 		var i := mini(int(f), CUTS - 1)
 		p = c[i].lerp(c[i + 1], f - i)
 	else:
 		p.y = float(st.h) + (v - n) * Yard.BELT
 		p.x = above(st, p.y)
 	return Vector3(float(st.x) + fore(st, p.y), p.y + KEEL.x * 0.5, p.x)
-
-
-## Какая доля обвода лежит ниже высоты y.
-static func share(c: PackedVector2Array, y: float) -> float:
-	for i in CUTS:
-		if c[i + 1].y >= y:
-			return (i + clampf((y - c[i].y) / maxf(c[i + 1].y - c[i].y, 1e-5), 0.0, 1.0)) / CUTS
-	return 1.0
 
 
 ## Полуширина на высоте y над килем.
@@ -533,28 +500,7 @@ static func _keel(s: Soup, size: Vector3, data: Dictionary, afloat: bool) -> voi
 		var t := (path[mini(i + 1, path.size() - 1)] - path[maxi(i - 1, 0)]).normalized()
 		side.append(Vector3(0, 0, KEEL.y * 0.5 * slim))
 		up.append(Vector3(-t.y, t.x, 0) * KEEL.x * 0.5 * slim * (1.0 + (0.10 + size.x * 0.007) * 2.6 * smoothstep(4.0, 6.0, float(i)) if int(data.get("v", 1)) >= 2 else 1.0))
-	if s.far or s.mid:
-		# Издали граней меньше, но точки пути все: без угла у старнпоста киль встаёт наискось и отходит от фальшкиля.
-		var was := [s.far, s.mid]
-		s.far = false
-		s.mid = false
-		tube(s, path, side, up, BARK.lerp(SAPWOOD, 0.45), 12.0, 4 if was[0] else 6, 0.75, 0.0)
-		s.far = was[0]
-		s.mid = was[1]
-	else:
-		_beam(s, path, side, up, BARK.lerp(SAPWOOD, 0.45), 12.0)
-	if not Yard.boat(data, size.x) and int(data.get("v", 1)) >= 2:
-		# Изнутри за форштевнем стоит второй брус: на нём сходятся концы досок обоих бортов.
-		var back := 0.02 + 0.10 + size.x * 0.007 + KEEL.x * 0.4
-		var inner := PackedVector3Array()
-		var wide := []
-		var deepk := []
-		for i in range(6, path.size()):
-			var t := (path[mini(i + 1, path.size() - 1)] - path[i - 1]).normalized()
-			inner.append(path[i] - Vector3(back, 0, 0))
-			wide.append(Vector3(0, 0, KEEL.y * 0.55))
-			deepk.append(Vector3(-t.y, t.x, 0) * KEEL.x * 0.42)
-		_beam(s, inner, wide, deepk, BARK.lerp(SAPWOOD, 0.45), 12.0)
+	_beam(s, path, side, up, BARK.lerp(SAPWOOD, 0.45), 12.0)
 	var low := deep(data, size.x)
 	if low > 0.0:
 		var y := -KEEL.x * 0.5 - low * 0.5
@@ -570,26 +516,6 @@ static func _keel(s: Soup, size: Vector3, data: Dictionary, afloat: bool) -> voi
 		return
 	var n := maxi(2, roundi(size.x / 2.6))
 	var wide := maxf(0.5, float(data.get("w", 0.6)) * 0.8)
-	if size.x >= 20.0:
-		wide = minf(wide, 1.3)  # у крупного судна под килем клетки из брусьев, а скулы лежат на своих
-		var w := float(data.get("w", 3.0))
-		var body := {"w": w, "h": float(data.get("h", 3.0)), "m": Yard.lines(size.x, w, float(data.get("h", 3.0)), int(data.get("hull", 0))).mid}
-		var m := maxi(2, roundi(size.x / 7.0))
-		for e: float in [-0.46, 0.46]:
-			var roof := KEEL.x * 0.5 + rise_at(body, w * e) - THICK
-			var down := -KEEL.x * 0.5 - low - legs - 0.02
-			for i in m:
-				# Клетка: брусья ряд вдоль, ряд поперёк, пара - через один.
-				var c := Vector3((float(i) / (m - 1) - 0.5) * size.x * 0.40, 0, w * e)
-				var rows := maxi(1, roundi((roof - down) / 0.30))
-				var t := (roof - down) / rows
-				for r in rows:
-					var y := down + t * (r + 0.5)
-					var d := Vector3(0.62, 0, 0) if r % 2 else Vector3(0, 0, 0.62)
-					var o := Vector3(0, 0, 0.42) if r % 2 else Vector3(0.42, 0, 0)
-					for q: float in [-1.0, 1.0]:
-						var a := c + o * q + Vector3(0, y, 0)
-						_beam(s, PackedVector3Array([a - d, a + d]), [o.normalized() * 0.13, o.normalized() * 0.13], [Vector3(0, t * 0.5, 0), Vector3(0, t * 0.5, 0)], BARK.lerp(SAPWOOD, 0.15 * (r % 3)), 12.0)
 	for i in n:
 		var x := (float(i) / (n - 1) - 0.5) * size.x * 0.84
 		var y := -KEEL.x * 0.5 - low - legs * 0.5 - 0.02
@@ -709,11 +635,8 @@ static func _board(s: Soup, data: Dictionary, dark: bool) -> void:
 		var col := (DARK if dark else PLANK if data.form == "deck" else BOARD) * (0.88 + 0.18 * fmod(tone + r * 0.37, 1.0))
 		col.a = 1.0
 		var back := col
-		var lined: bool = data.form in ["skin", "deck"]
-		if lined:
-			# Своя краска изнутри записана с решёткой: прежние записи без неё красил сам чертёж, теперь там дерево.
-			var own := str(data.get("lining", ""))
-			back = (Color(own) if own.begins_with("#") else CEIL if data.form == "deck" else INSIDE) * (0.92 + 0.14 * fmod(tone + r * 0.37, 1.0))
+		if data.has("lining"):
+			back = Color(str(data.lining)) * (0.92 + 0.14 * fmod(tone + r * 0.37, 1.0))
 			back.a = 1.0
 		for i in n - 1:
 			var p := [lo[i].lerp(hi[i], a0), lo[i + 1].lerp(hi[i + 1], a0), lo[i + 1].lerp(hi[i + 1], a1), lo[i].lerp(hi[i], a1)]
@@ -731,7 +654,7 @@ static func _board(s: Soup, data: Dictionary, dark: bool) -> void:
 			if s.far:
 				# Издали доска - одна грань наружу и одна внутрь.
 				s.band([p[0] + u0, p[1] + u1, p[2] + u1, p[3] + u0], [z0, z1, z1, z0], [0.62, 0.62, 0.62, 0.62], col, 12.0, mid)
-				if lined:
+				if data.has("lining"):
 					s.safe.append([s.v.size(), s.v.size() + 6])
 				s.band([p[0] - u0, p[1] - u1, p[2] - u1, p[3] - u0], [-z0, -z1, -z1, -z0], [0.45, 0.45, 0.45, 0.45], back, 12.0, mid)
 				continue
@@ -754,7 +677,7 @@ static func _board(s: Soup, data: Dictionary, dark: bool) -> void:
 				s.band([c0, c1, (p[2] as Vector3) + u1 * 0.4 - w1 * 0.01, (p[3] as Vector3) + u0 * 0.4 - w0 * 0.01], [z0, z1, j1, j0], [0.90, 0.90, 0.42, 0.42], col, 12.0, mid)
 				var m0 := s.v.size()
 				s.quad(p[0] - u0 + w0 * 0.013, p[1] - u1 + w1 * 0.013, p[2] - u1 - w1 * 0.013, p[3] - u0 - w0 * 0.013, -u0, Color(back, 0.62), 12.0, mid, 0.40)
-				if lined:
+				if data.has("lining"):
 					s.safe.append([m0, s.v.size()])
 				continue
 			# Доска вылеплена: посередине пухлая, к краям круто уходит вниз, в стыке между поясами мягкая тень.
@@ -793,7 +716,7 @@ static func _board(s: Soup, data: Dictionary, dark: bool) -> void:
 			var b0 := x0 * 0.013
 			var b1 := x1 * 0.013
 			s.quad(p[0] - u0 + b0 + along0, p[1] - u1 + b1 + along1, p[2] - u1 - b1 + along1, p[3] - u0 - b0 + along0, -u0, Color(back, 0.62), 12.0, mid, 0.40)
-			if lined:
+			if data.has("lining"):
 				s.safe.append([from, s.v.size()])
 			# Боковины соседних досок одной детали не видны никогда.
 			if r == 0:
@@ -844,7 +767,7 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false,
 		"hang":
 			_hang(s, size, data)
 		"rudder":
-			_rudder(s, size, data.get("tiller", false), float(data.get("arm", 0.95)))
+			_rudder(s, size, data.get("tiller", false))
 		"ballast":
 			_ballast(s, data)
 		"bag":
@@ -857,16 +780,10 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false,
 			Hatch.steps(s, size, data, float(data.get("tilt", 0.0)))
 		"slipway":
 			Fittings.slipway(s, size)
-		"joinery":
-			Builtin.soup(s, size, data)
-		"stern":
-			Stern.soup(s, data)
 		"nest":
 			Fittings.nest(s, data)
 		"figure":
 			Fittings.figure(s, data.kind, float(data.get("k", 1.0)))
-			if data.has("head"):
-				Bowwork.soup(s, data.head)
 		"balcony":
 			Balcony.soup(s, data)
 		"turret":
@@ -879,12 +796,8 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false,
 			_flag(s, size, data)
 		"thwart", "lock":
 			Rowing.soup(s, data)
-		"oars", "boat":
-			pass  # вёсла и шлюпки живут своим узлом
-		"kit":
-			Wherry.soup(s, data)
-		"skid":
-			Boats.soup(s, data)
+		"oars":
+			pass  # вёсла живут своим узлом
 		"cap":
 			var p := PackedVector3Array()
 			for i in data.e.size() / 3:
@@ -1115,14 +1028,11 @@ static func _bulk(s: Soup, size: Vector3, data: Dictionary) -> void:
 		for q: Array in spans:
 			if q[1] - q[0] < 0.05:
 				continue
-			q[1] = minf(q[1], lid(data, absf(z), q[1])) + (0.03 if q[1] >= y1 else 0.0)  # под самую крышу
+			q[1] = minf(q[1], lid(data, absf(z), q[1]))
 			if q[1] - q[0] < 0.05:
 				continue
 			var tone := 0.90 + 0.14 * fmod(i * 0.61 + float(data.x), 1.0)
-			# Внахлёст, через одну чуть глубже: сквозь стену не светит.
-			var in_ := 0.014 * (i % 2 * 2 - 1)
-			var lap := w * 0.5 + (0.02 if walls[i][2] else 0.026)
-			_beam(s, PackedVector3Array([Vector3(in_, q[0] - mid, z), Vector3(in_, q[1] - mid, z)]), [Vector3(0, 0, lap), Vector3(0, 0, lap)], [Vector3(0.028, 0, 0), Vector3(0.028, 0, 0)], BOARD * tone, 18.0)
+			_beam(s, PackedVector3Array([Vector3(0, q[0] - mid, z), Vector3(0, q[1] - mid, z)]), [Vector3(0, 0, w * 0.5 - 0.006), Vector3(0, 0, w * 0.5 - 0.006)], [Vector3(0.028, 0, 0), Vector3(0.028, 0, 0)], BOARD * tone, 18.0)
 	for y: float in [lerpf(y0, y1, 0.22), lerpf(y0, y1, 0.86)]:
 		s.mark("rail")
 		var b := breadth(data, y) - 0.10
@@ -1156,7 +1066,7 @@ static func _bulk(s: Soup, size: Vector3, data: Dictionary) -> void:
 			s.mark("door:%d" % (j * 4 + k))
 			var z := (k + 0.5) * DOOR.x / 4.0
 			var p := hang + turn * Vector3(0, 0, z)
-			_beam(s, PackedVector3Array([p, p + Vector3(0, h, 0)]), [turn * Vector3(0, 0, DOOR.x / 8.0 + 0.012), turn * Vector3(0, 0, DOOR.x / 8.0 + 0.012)], [turn * Vector3(0.025, 0, 0), turn * Vector3(0.025, 0, 0)], DARK * (1.0 + 0.10 * (k % 2)), 18.0)
+			_beam(s, PackedVector3Array([p, p + Vector3(0, h, 0)]), [turn * Vector3(0, 0, DOOR.x / 8.0 - 0.005), turn * Vector3(0, 0, DOOR.x / 8.0 - 0.005)], [turn * Vector3(0.025, 0, 0), turn * Vector3(0.025, 0, 0)], DARK * (1.0 + 0.10 * (k % 2)), 18.0)
 		s.mark("bar")
 		for y: float in [0.25, h - 0.25]:
 			_beam(s, PackedVector3Array([hang + turn * Vector3(0.035, y, 0.04), hang + turn * Vector3(0.035, y, DOOR.x - 0.05)]), [turn * Vector3(0.015, 0, 0), turn * Vector3(0.015, 0, 0)], [Vector3(0, 0.05, 0), Vector3(0, 0.05, 0)], SAPWOOD, 19.0)
@@ -1264,14 +1174,13 @@ static func _net(s: Soup, data: Dictionary) -> void:
 	var c := G.vec(q[2])
 	var d := G.vec(q[3])
 	var done := float(data.get("done", 1.0))
-	var m := int(data.get("n5", 5))
 	if data.has("shelf"):
-		_shelf(s, a, b, signf(a.z - c.z), m)
-	for i in m:
-		if i >= ceili(m * minf(1.0, done * 2.0)):
+		_shelf(s, a, b, signf(a.z - c.z))
+	for i in 5:
+		if i >= ceili(5.0 * minf(1.0, done * 2.0)):
 			break
-		var lo := a.lerp(b, float(i) / (m - 1))
-		var hi := c.lerp(d, float(i) / (m - 1))
+		var lo := a.lerp(b, i / 4.0)
+		var hi := c.lerp(d, i / 4.0)
 		var x := (hi - lo).normalized()
 		# Юферсы: нижний на борту, верхний на тросе, между ними тонкий талреп в три нитки.
 		_eye(s, lo + x * 0.10, x)
@@ -1289,7 +1198,7 @@ static func _net(s: Soup, data: Dictionary) -> void:
 
 
 ## Руслень: полка за бортом, на ней стоят нижние юферсы. Снизу кницы, а от юферсов вниз по борту - железные вант-путенсы.
-static func _shelf(s: Soup, a: Vector3, b: Vector3, side: float, m := 5) -> void:
+static func _shelf(s: Soup, a: Vector3, b: Vector3, side: float) -> void:
 	var x := (b - a).normalized()
 	var from := a - x * 0.20
 	var to := b + x * 0.20
@@ -1304,8 +1213,8 @@ static func _shelf(s: Soup, a: Vector3, b: Vector3, side: float, m := 5) -> void
 	tube(s, path, wide, thick, RAIL, 12.0, 8, 0.5, 0.8)
 	if s.far:
 		return
-	for i in m:
-		var p := a.lerp(b, float(i) / (m - 1))
+	for i in 5:
+		var p := a.lerp(b, i / 4.0)
 		var foot := p + into * (SHELF_IN - 0.015) - Vector3(0, 0.46, 0)
 		_beam(s, PackedVector3Array([p + Vector3(0, 0.05, 0), p + into * 0.03 - Vector3(0, 0.09, 0), foot]), [x * 0.016, x * 0.016, x * 0.020], [into * 0.010, into * 0.010, into * 0.010], IRON, 0.0)
 		if i % 2 == 0:
@@ -1338,14 +1247,14 @@ static func _hang(s: Soup, size: Vector3, data: Dictionary) -> void:
 
 
 ## Перо руля на петлях. Поворачивается за штурвалом отдельным узлом, см. Vehicle.
-static func _rudder(s: Soup, size: Vector3, tiller := false, arm := 0.95) -> void:
+static func _rudder(s: Soup, size: Vector3, tiller := false) -> void:
 	var h := size.y
 	if tiller:
 		# Шлюпочный руль: одно перо на двух петлях и румпель внутрь лодки.
 		_beam(s, PackedVector3Array([Vector3(-size.x * 0.45, -h * 0.5, 0), Vector3(-size.x * 0.34, h * 0.05, 0), Vector3(-0.09, h * 0.46, 0)]), [Vector3(size.x * 0.45, 0, 0), Vector3(size.x * 0.36, 0, 0), Vector3(0.075, 0, 0)], [Vector3(0, 0, 0.026), Vector3(0, 0, 0.026), Vector3(0, 0, 0.03)], BOARD, 18.0)
 		for y: float in [-h * 0.28, h * 0.18]:
 			_beam(s, PackedVector3Array([Vector3(0.10, y, 0), Vector3(-size.x * 0.6, y, 0)]), [Vector3(0, 0, 0.034), Vector3(0, 0, 0.034)], [Vector3(0, 0.022, 0), Vector3(0, 0.022, 0)], Color(0.62, 0.50, 0.28), 0.0)
-		_beam(s, PackedVector3Array([Vector3(-0.12, h * 0.50, 0), Vector3(arm * 0.44, h * 0.56, 0), Vector3(arm, h * 0.60, 0)]), [Vector3(0, 0, 0.036), Vector3(0, 0, 0.03), Vector3(0, 0, 0.022)], [Vector3(0, 0.036, 0), Vector3(0, 0.03, 0), Vector3(0, 0.022, 0)], DARK, 12.0)
+		_beam(s, PackedVector3Array([Vector3(-0.12, h * 0.50, 0), Vector3(0.42, h * 0.56, 0), Vector3(0.95, h * 0.60, 0)]), [Vector3(0, 0, 0.036), Vector3(0, 0, 0.03), Vector3(0, 0, 0.022)], [Vector3(0, 0.036, 0), Vector3(0, 0.03, 0), Vector3(0, 0.022, 0)], DARK, 12.0)
 		return
 	# Перо цельное и толстое: книзу шире, кверху сходится к баллеру.
 	tube(s, PackedVector3Array([Vector3(-size.x * 0.50, -h * 0.5, 0), Vector3(-size.x * 0.48, -h * 0.1, 0), Vector3(-size.x * 0.36, h * 0.22, 0), Vector3(-size.x * 0.22, h * 0.46, 0)]), [Vector3(size.x * 0.50, 0, 0), Vector3(size.x * 0.48, 0, 0), Vector3(size.x * 0.36, 0, 0), Vector3(size.x * 0.22, 0, 0)], [Vector3(0, 0, 0.10), Vector3(0, 0, 0.10), Vector3(0, 0, 0.09), Vector3(0, 0, 0.08)], BOARD, 18.0, 8, 0.6, 0.6)
@@ -1406,7 +1315,6 @@ const AWAY := 55.0  # с какого расстояния судно рисуе
 ## дальний, метка, средний]}}.
 static func show(parent: Node3D, was: Dictionary, groups: Dictionary) -> Dictionary:
 	var out := {}
-	var wait := false
 	for k: int in groups:
 		var list: Array = groups[k]
 		if list.is_empty():
@@ -1417,9 +1325,7 @@ static func show(parent: Node3D, was: Dictionary, groups: Dictionary) -> Diction
 		var q: Dictionary = was.get(k, {})
 		if q.is_empty() or q.sign != sign_:
 			if _knead(parent, k, list, base, sign_, q.is_empty()):
-				if q.is_empty():
-					wait = true
-				else:
+				if not q.is_empty():
 					out[k] = q  # пока лепится новое, стоит прежнее
 				continue
 			var key := [parent.get_instance_id(), k]
@@ -1428,7 +1334,7 @@ static func show(parent: Node3D, was: Dictionary, groups: Dictionary) -> Diction
 			if q.is_empty():
 				q = {"n": {}, "base": base}
 			# Лепим заново только те части, где что-то изменилось.
-			var by := {} if (q.n as Dictionary).is_empty() else _tiers(list, base)
+			var by := _tiers(list, base)
 			var had := {}
 			for g: float in q.n:
 				if q.base == base:
@@ -1451,7 +1357,6 @@ static func show(parent: Node3D, was: Dictionary, groups: Dictionary) -> Diction
 						q.n[g].append(n)
 					q.n[g].append(0)
 					q.n[g].append(null)
-					q.n[g].append(-1)  # какая ступень видна, см. focus
 				for i in 2:
 					var n: MeshInstance3D = q.n[g][i]
 					n.mesh = pics[g][i]
@@ -1462,7 +1367,6 @@ static func show(parent: Node3D, was: Dictionary, groups: Dictionary) -> Diction
 						q.n[g][3] = MeshInstance3D.new()
 						q.n[g][3].material_override = G.mat("solid")
 						Shade.cast(q.n[g][3], false)
-						q.n[g][4] = -1
 						parent.add_child(q.n[g][3])
 					q.n[g][3].mesh = pics[g][3]
 					q.n[g][3].transform = base
@@ -1477,33 +1381,26 @@ static func show(parent: Node3D, was: Dictionary, groups: Dictionary) -> Diction
 				var one := (q.n[g][1] as MeshInstance3D).get_aabb()
 				box = one if box.size == Vector3.ZERO else box.merge(one)
 			q.reach = clampf(box.size.length() * 1.6, 18.0, AWAY)
+			for g: float in q.n:
+				ranged(q.n[g][0], 0.0, q.reach if q.n[g][3] == null else CLOSE)
+				ranged(q.n[g][1], q.reach, 0.0)
+				if q.n[g][3]:
+					ranged(q.n[g][3], CLOSE, q.reach)
 		out[k] = q
 	for k: int in was:
 		if not out.has(k):
 			for g: float in was[k].n:
 				_drop(was[k].n[g])
-	if parent.is_inside_tree():
-		var cam := parent.get_viewport().get_camera_3d()
-		if cam:
-			focus(out, parent.global_transform.affine_inverse() * cam.global_position)
-	if parent.has_meta("raw") and not wait:
-		parent.remove_meta("raw")  # всё слеплено и стоит: теперь судно можно показать
-		parent.visible = true
 	return out
 
 
 ## От скольких до скольких метров видна сетка, 0 - без предела. Туда и обратно ступени сменяются на разных расстояниях: у самой границы,
 ## на качке, вид судна не мигает.
 static func ranged(n: GeometryInstance3D, from: float, to: float) -> void:
-	# Ступени чуть заходят одна на другую: у только что появившегося судна спрятано всё, и в зазоре между ступенями не показалась бы
-	# ни одна - в борту зияла бы дыра.
-	n.visibility_range_begin = from * (1.0 - HOLD)
-	n.visibility_range_begin_margin = from * HOLD
-	n.visibility_range_end = to * (1.0 + HOLD)
-	n.visibility_range_end_margin = to * HOLD
-
-
-const HOLD := 0.035  # насколько вид держится за своим порогом
+	n.visibility_range_begin = from
+	n.visibility_range_begin_margin = from * 0.07
+	n.visibility_range_end = to
+	n.visibility_range_end_margin = to * 0.07
 
 
 static func _drop(q: Array) -> void:
@@ -1512,32 +1409,23 @@ static func _drop(q: Array) -> void:
 			(q[i] as Node).queue_free()
 
 
-## Выбрать каждой части вид по расстоянию: подробный, средний или простой, всегда ровно один. Дальностью показа движка этого не сделать:
-## у только что появившейся сетки он вблизи порога прячет обе ступени, и в борту зияет дыра, а внахлёст две ступени рябят.
-## Подробно лежит только та палуба, на которой стоим, которая под ней видна в люк, и та, что над головой. eye - глаза в осях хозяина.
+## Подробно лежит только та палуба, на которой стоим, которая под ней видна в люк, и та, что над головой. Остальные - простые.
+## eye - глаза в осях хозяина.
 static func focus(was: Dictionary, eye: Vector3) -> void:
 	for k: int in was:
 		var q: Dictionary = was[k]
-		var at := (q.base as Transform3D).affine_inverse() * eye
+		if q.n.size() < 2:
+			continue
+		var y: float = ((q.base as Transform3D).affine_inverse() * eye).y
 		for g: float in q.n:
-			var n: Array = q.n[g]
-			var box := (n[0] as MeshInstance3D).get_aabb()
-			var d := at.distance_to(box.get_center())
-			var had: int = n[4]
-			# Туда и обратно виды сменяются на разных расстояниях: у самой границы, на качке, судно не мигает.
-			var step := 0
-			if d > float(q.reach) * (1.0 + HOLD if had != 1 else 1.0 - HOLD):
-				step = 1
-			elif n[3] and d > CLOSE * (1.0 + HOLD if had == 0 else 1.0 - HOLD):
-				step = 3
-			if g > SHELL and q.n.size() > 1 and not (at.y > box.position.y - 2.8 and at.y < box.end.y + 4.8):  # ось киля не всегда на высоте палубы, меряем по ней самой
-				step = 1
-			if step == had:
+			if g <= SHELL:
 				continue
-			n[4] = step
-			for i: int in [0, 1, 3]:
-				if n[i]:
-					(n[i] as MeshInstance3D).layers = (1 if i == step else 0) | (Shade.LAYER if i == 1 else 0)
+			var n: MeshInstance3D = q.n[g][0]
+			var box := n.get_aabb()  # ось киля не всегда на его высоте, поэтому меряем по самой палубе
+			var near := y > box.position.y - 2.8 and y < box.end.y + 4.8
+			if n.visible != near:
+				n.visible = near
+				ranged(q.n[g][1], q.reach if near else 0.0, 0.0)
 
 
 const SHELL := -99.0  # всё, кроме палуб: сам борт с перилами; у большого судна делится вдоль киля, ниже по числу
@@ -1551,8 +1439,6 @@ static func _tiers(list: Array, base: Transform3D) -> Dictionary:
 	var inv := base.affine_inverse()
 	var by := {}
 	for p: Build.Piece in list:
-		if p.data.form == "boat":
-			continue  # у висящей шлюпки свои сетки, см. Boats: в корпусе от неё остался бы пустой кусок
 		var g := SHELL
 		if big:
 			g = snappedf(float(p.data.get("y", 0.0)), 0.5) if p.data.form == "deck" else SHELL - 10.0 - floorf((inv * p.xf.origin).x / BAY)
@@ -1564,10 +1450,15 @@ static func _tiers(list: Array, base: Transform3D) -> Dictionary:
 ## и не изменилось. weld - сразу срастить общие вершины: в потоке это можно, а посреди кадра нет, тогда в конце лежат заготовки. Простая и средняя - со ступенями для дали.
 static func _press(list: Array, base: Transform3D, ready := {}, had := {}, weld := true) -> Dictionary:
 	var by := _tiers(list, base)
-	var clad := _clad(list)
+	# Под обшивкой и палубой шпангоутов издали не видно.
+	var skins := list.filter(func(p: Build.Piece) -> bool: return p.data.form == "skin").size()
+	var clad := skins > list.filter(func(p: Build.Piece) -> bool: return p.data.form == "rib").size() * 6
 	var out := {}
 	for g: float in by:
-		var sign_ := _mark(by[g])
+		var ids := []
+		for p: Build.Piece in by[g]:
+			ids.append([p.get_instance_id(), p.data.get("ver", 0)])
+		var sign_ := hash(ids)
 		if had.get(g, 0) != sign_:
 			var near := _gather(by[g], base, 0, ready)
 			var mid: Soup = _gather(by[g], base, 2, ready) if g < SHELL else null
@@ -1655,8 +1546,7 @@ static func _cast(item: String, size: Vector3, data: Dictionary, afloat: bool) -
 
 ## Средняя сетка детали: нужна только большим судам, поэтому лепится отдельно.
 static func _half(p: Build.Piece) -> Soup:
-	var key := _stamp(p.item, p.size, p.data, p.v != null)
-	key.append(true)
+	var key := _stamp(p.item, p.size, p.data, p.v != null) ^ 0x5a5a5a
 	var had := _mould(key)
 	if had.is_empty():
 		had = [soup(p.item, p.size, p.data, p.v != null, false, true)]
@@ -1666,17 +1556,16 @@ static func _half(p: Build.Piece) -> Soup:
 	return had[0]
 
 
-## Ключ целиком, а не одно число от него: на тысячах деталей линейного корабля числа совпадали, и доска получала чужую сетку.
-static func _stamp(item: String, size: Vector3, data: Dictionary, afloat: bool) -> Array:
+static func _stamp(item: String, size: Vector3, data: Dictionary, afloat: bool) -> int:
 	var d := data.duplicate()
 	for k: String in ["keel", "rid", "ver", "hp", "rot", "sea", "scaf", "key", "lv", "n", "tie"] if data.form == "scaf" else ["keel", "rid", "ver", "hp", "rot", "sea"]:
 		d.erase(k)
 	if afloat and data.form == "port" and not data.has("pane"):
 		d.erase("open")
-	return [item, size, d.hash(), str(data.form), d.size(), afloat and data.form in ["keel", "port"]]
+	return hash([item, size, d.hash(), afloat and data.form in ["keel", "port"]])
 
 
-static func _mould(key: Array) -> Array:
+static func _mould(key: int) -> Array:
 	_lock.lock()
 	var had: Variant = _moulds.get(key)
 	_lock.unlock()
@@ -1705,123 +1594,58 @@ static func _knead(parent: Node3D, k: int, list: Array, base: Transform3D, sign_
 	if need.size() < MANY or G.player == null or not G.player.active:
 		return false
 	_kneading[key] = true
-	if parent is Vehicle and first and parent.visible and (parent as Vehicle).guise == null:
+	if parent is Vehicle and first and parent.visible:
 		# Голые мачты без корпуса не показываем: судно появится целиком.
 		parent.visible = false
 		parent.set_meta("raw", true)
 	var id := parent.get_instance_id()
-	# Лепим по снимку: деталь, которую тем временем перекрасят или подрубят, рабочему потоку читать нельзя.
-	var fresh := {}
-	for q: Array in need:
-		fresh[q[0]] = q[3]
-	var all := []
-	for p: Build.Piece in list:
-		var s := Build.Piece.new()
-		s.item = p.item
-		s.xf = p.xf
-		s.size = p.size
-		s.fix = p.fix
-		s.data = fresh[p] if fresh.has(p) else p.data.duplicate()
-		s.v = p.v
-		s.view = p.view
-		s.away = p.away
-		s.set_meta("of", p.get_instance_id())
-		if fresh.has(p):
-			fresh[p] = s
-		all.append(s)
-	var at := (parent as Node3D).to_global((all[0] as Build.Piece).xf.origin) if parent.is_inside_tree() else Vector3.INF
-	knead_all([[all, base]], func(got: Array) -> void:
-		_kneading.erase(key)
-		var n: Variant = instance_from_id(id)
-		if n == null:
-			return  # судна уже нет
-		_baked[key] = [sign_, got[0]]
-		for i in need.size():
-			var p: Build.Piece = need[i][0]
-			# Пока лепили, деталь могли перекрасить или подрубить.
-			if p.view == null and int(p.data.get("ver", 0)) == int(need[i][3].get("ver", 0)):
-				p.view = fresh[p].view
-				p.away = fresh[p].away
-		if n is Vehicle:
-			(n as Vehicle)._dirty = true
-		elif n is Build:
-			(n as Build).touch_region(need[0][0]), at)
+	var all := list.duplicate()
+	G.job(func() -> void:
+		var got := []
+		var ready := {}
+		for q: Array in need:
+			var two := _cast(q[1], q[2], q[3], q[4])
+			got.append(two)
+			ready[q[0]] = two
+		var pics := _press(all, base, ready)
+		(func() -> void:
+			_kneading.erase(key)
+			var n: Variant = instance_from_id(id)
+			if n == null:
+				return  # судна уже нет
+			_baked[key] = [sign_, pics]
+			for i in need.size():
+				var p: Build.Piece = need[i][0]
+				# Пока лепили, деталь могли перекрасить или подрубить.
+				if p.view == null and int(p.data.get("ver", 0)) == int(need[i][3].get("ver", 0)):
+					p.view = got[i][0]
+					p.away = got[i][1]
+			if n is Vehicle:
+				(n as Vehicle)._dirty = true
+				if n.has_meta("raw"):
+					n.remove_meta("raw")
+					n.visible = true
+			elif n is Build:
+				(n as Build).touch_region(need[0][0])).call_deferred())
 	return true
 
 
-const CHUNK := 40  # столько деталей - один кусок работы, на телефоне это сотая доля секунды
-
-
-## Слепить сетки этих деталей по кускам, чтобы судно лепили все свободные потоки, а не один полминуты. groups: [[детали, оси киля]...], детали
-## никто больше не трогает. done в главном потоке получает по каждой: ярус -> [подробная, простая, метка, средняя], как _press.
-static func knead_all(groups: Array, done: Callable, at := Vector3.INF) -> void:
-	var chunks: Array[Callable] = []
-	for q: Array in groups:
-		for i in range(0, (q[0] as Array).size(), CHUNK):
-			var few: Array = q[0].slice(i, i + CHUNK)
-			chunks.append(func() -> void:
-				for p: Build.Piece in few:
-					var two := _cast(p.item, p.size, p.data, p.v != null)
-					p.view = two[0]
-					p.away = two[1])
-	G.batch(chunks, func(_got: Array) -> void:
-		G.job(func() -> void:
-			var tasks := []  # [какая группа, ярус, вид, дело]
-			var out: Array[Dictionary] = []
-			for i in groups.size():
-				var by := _tiers(groups[i][0], groups[i][1])
-				var clad := _clad(groups[i][0])
-				out.append({})
-				for g: float in by:
-					out[i][g] = [null, null, _mark(by[g]), null]
-					tasks.append([i, g, 0, func() -> ArrayMesh: return _welded(_gather(by[g], groups[i][1], 0, DONE))])
-					tasks.append([i, g, 1, func() -> ArrayMesh: return stepped(_gather(by[g], groups[i][1], 1, DONE, clad))])
-					if g < SHELL:
-						tasks.append([i, g, 3, func() -> ArrayMesh: return stepped(_gather(by[g], groups[i][1], 2, DONE))])
-			(func() -> void:
-				G.batch(tasks.map(func(t: Array) -> Callable: return t[3]), func(got: Array) -> void:
-					for j in tasks.size():
-						out[tasks[j][0]][tasks[j][1]][tasks[j][2]] = got[j]
-					done.call(out), at)).call_deferred(), false, at), at)
-
-
-const DONE: Dictionary = {0: 0}  # у всех деталей сетки уже есть: см. ready в _gather
-
-
-static func _mark(list: Array) -> int:
-	return hash(list.map(func(p: Build.Piece) -> Array: return [p.get_meta("of", 0) if p.has_meta("of") else p.get_instance_id(), p.data.get("ver", 0)]))
-
-
-## Обшито ли судно: под обшивкой и палубой шпангоутов издали не видно.
-static func _clad(list: Array) -> bool:
-	var skins := list.filter(func(p: Build.Piece) -> bool: return p.data.form == "skin").size()
-	return skins > list.filter(func(p: Build.Piece) -> bool: return p.data.form == "rib").size() * 6
-
-
-## Что лепить у судна, пока его нет в мире: [[ключ в _baked, метка], [детали, оси киля]] на каждый киль.
-static func hulls(v: Vehicle) -> Array:
+## Слепить всё судно заранее, пока его нет в мире (в рабочем потоке): show возьмёт готовое. Возвращает, что положить в _baked.
+static func prepare(v: Vehicle) -> Dictionary:
 	var groups := {}
 	for p in v.parts:
 		if Rig.soft(p) or p.fix in ["lashed", "sling"] or not of(p.data) or p.data.form == "rudder":
 			continue
 		(groups.get_or_add(int(p.data.get("keel", p.data.get("rid", 0))), []) as Array).append(p)
-	var out := []
-	for k: int in groups:
-		var h := _head(groups[k])
-		out.append([[[v.get_instance_id(), k], h[1]], [groups[k], h[0]]])
-	return out
-
-
-## Слепить всё судно заранее, пока его нет в мире (в рабочем потоке): show возьмёт готовое. Возвращает, что положить в _baked.
-static func prepare(v: Vehicle) -> Dictionary:
 	var out := {}
-	for q: Array in hulls(v):
-		var list: Array = q[1][0]
+	for k: int in groups:
+		var list: Array = groups[k]
 		for p: Build.Piece in list:
 			var two := _cast(p.item, p.size, p.data, true)
 			p.view = two[0]
 			p.away = two[1]
-		out[q[0][0]] = [q[0][1], _press(list, q[1][1])]
+		var h := _head(list)
+		out[[v.get_instance_id(), k]] = [h[1], _press(list, h[0])]
 	return out
 
 
@@ -1829,15 +1653,13 @@ static func prepare(v: Vehicle) -> Dictionary:
 static func _head(list: Array) -> Array:
 	var base: Transform3D = (list[0] as Build.Piece).xf
 	var rank := 0  # киль главнее, без него ведёт первый шпангоут
-	var ids := PackedInt64Array()
+	var ids := []
 	for p: Build.Piece in list:
-		var form: String = p.data.form
-		var r := 2 if form == "keel" else 1 if form == "rib" else 0
+		var r: int = {"keel": 2, "rib": 1}.get(p.data.form, 0)
 		if r > rank:
 			rank = r
 			base = p.xf
-		ids.append(p.get_instance_id())
-		ids.append(int(p.data.get("ver", 0)))
+		ids.append([p.get_instance_id(), p.data.get("ver", 0)])
 	return [base, hash(ids)]
 
 
@@ -1954,24 +1776,11 @@ static func shapes(p: Build.Piece) -> Array[Shape3D]:
 			out = Scaffold.shapes(p.size, p.data)
 		"mech":
 			out = Machine.shapes(p.data)
-		"joinery":
-			out = Builtin.shapes(p.size, p.data)
 		"coam":
 			out = Hatch.shapes(p.size, p.data)
-		"net", "hang", "flag", "cap", "oars", "lock", "chart", "steps", "stern":
+		"net", "hang", "flag", "cap", "oars", "lock", "chart", "steps":
 			pass  # по ним лезут, а не упираются
-		"skid", "boat":
-			out = Boats.solids(p)
-		"kit":
-			for q: Array in Wherry.solid(p.data):
-				out.append(_hull_of((q[0] as Vector3) - Vector3(0, 0, q[1].z), (q[0] as Vector3) + Vector3(0, 0, q[1].z), Vector3(q[1].x, 0, 0), Vector3(0, q[1].y, 0)))
-		"thwart" when p.data.has("leg"):
-			for e: float in [-1.0, 1.0]:
-				var z := Vector2(float(p.data.get("aisle", Rowing.AISLE)), float(p.data.half))
-				out.append(_hull_of(Vector3(0, -float(p.data.leg) * 0.5, z.x * e), Vector3(0, -float(p.data.leg) * 0.5, z.y * e), Vector3(0.12, 0, 0), Vector3(0, float(p.data.leg) * 0.5, 0)))
 		"rudder", "ballast", "bag", "grate", "slipway", "figure", "galley", "thwart":
-			if p.data.has("head"):
-				out = Bowwork.shapes(p.data.head)
 			var b := BoxShape3D.new()
 			b.size = p.size
 			if p.data.form == "rudder":
@@ -1979,7 +1788,7 @@ static func shapes(p: Build.Piece) -> Array[Shape3D]:
 				c.points = PackedVector3Array([Vector3(0.05, -p.size.y * 0.5, 0.05), Vector3(0.05, p.size.y * 0.5, 0.05), Vector3(-p.size.x, -p.size.y * 0.4, 0.05), Vector3(-p.size.x, p.size.y * 0.3, 0.05), Vector3(0.05, -p.size.y * 0.5, -0.05), Vector3(0.05, p.size.y * 0.5, -0.05), Vector3(-p.size.x, -p.size.y * 0.4, -0.05), Vector3(-p.size.x, p.size.y * 0.3, -0.05)])
 				out.append(c)
 				if p.data.get("tiller", false):
-					out.append(_hull_of(Vector3(-0.05, p.size.y * 0.51, 0), Vector3(float(p.data.get("arm", 0.95)) - 0.05, p.size.y * 0.595, 0), Vector3(0, 0.045, 0), Vector3(0, 0, 0.045)))  # румпель: за него берутся
+					out.append(_hull_of(Vector3(-0.05, p.size.y * 0.51, 0), Vector3(0.90, p.size.y * 0.595, 0), Vector3(0, 0.045, 0), Vector3(0, 0, 0.045)))  # румпель: за него берутся
 			else:
 				out.append(b)
 		"skin", "deck", "inner", "trim", "port":
@@ -2032,25 +1841,16 @@ static func _hull_of(a: Vector3, b: Vector3, x: Vector3, y: Vector3) -> ConvexPo
 
 
 ## Сколько в детали дерева, м3.
-const ODD := {"bag": 1, "balcony": 1, "ballast": 1, "bulk": 1, "cap": 1, "chart": 1, "coam": 1, "figure": 1, "flag": 1, "galley": 1, "grate": 1, "hang": 1, "keel": 1, "leaf": 1, "lock": 1, "mech": 1, "nest": 1, "net": 1, "oars": 1, "rib": 1, "rudder": 1, "scaf": 1, "slipway": 1, "steps": 1, "turret": 1}  # у кого объём свой, остальное - доски
-
-
 static func volume(size: Vector3, data: Dictionary) -> float:
-	if not ODD.has(str(data.form)):
-		return size.x * size.z * THICK
 	match str(data.form):
 		"keel":
 			return (size.x + float(data.get("rise", 1.0)) * 2.2) * KEEL.x * KEEL.y
 		"rib":
 			return (float(data.w) * 2.0 + float(data.top[0]) + float(data.top[1])) * RIB.x * RIB.y
-		"net", "hang", "flag", "cap", "oars", "lock", "chart", "kit", "stern":
+		"net", "hang", "flag", "cap", "oars", "lock", "chart":
 			return 0.01
 		"coam", "steps":
 			return 0.03
-		"skid":
-			return 0.15
-		"boat":
-			return size.x * size.y * size.z * 0.045
 		"bulk":
 			return size.y * size.z * 0.75 * THICK
 		"rudder":
@@ -2059,7 +1859,7 @@ static func volume(size: Vector3, data: Dictionary) -> float:
 			return 0.04 * float(data.get("k", 5))  # 60 кг на камень
 		"bag":
 			return 0.8
-		"grate", "figure", "nest", "joinery":
+		"grate", "figure", "nest":
 			return 0.12
 		"slipway":
 			return 0.7

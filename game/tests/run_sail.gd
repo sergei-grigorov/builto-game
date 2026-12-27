@@ -40,12 +40,12 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(boat.water < 0.05 and boat.global_basis.y.y > 0.9, "лодка сухая и ровная")
 	boat.moored = false
 	await t.shot("v_rig0")
-	t.ok(boat.rig.spars.size() == 1 and boat.rig.lines.size() == 4, "у лодки рейковый парус и четыре каната: %d, %d" % [boat.rig.spars.size(), boat.rig.lines.size()])
+	t.ok(boat.rig.spars.size() == 1 and boat.rig.lines.size() == 3, "у лодки рея и три каната: %d, %d" % [boat.rig.spars.size(), boat.rig.lines.size()])
 	var yard: Build.Piece = boat.rig.spars[0]
 	var roles := {}
 	for q in boat.rig.lines:
 		roles[q.data.role] = int(roles.get(q.data.role, 0)) + 1
-	t.ok(roles.get("halyard", 0) == 1 and roles.get("sheet", 0) == 1 and roles.get("shroud", 0) == 2, "фал, шкот и пара вант: %s" % roles)
+	t.ok(roles.get("halyard", 0) == 1 and roles.get("brace", 0) == 2, "фал и два браса: %s" % roles)
 	for i in 6:
 		boat.rig.hoist(yard, 0.17)
 	t.ok(float(yard.data.up) > 0.99, "парус поднят")
@@ -60,15 +60,14 @@ func run(t: Node, seed_v: int) -> void:
 	print("    ", t.names())
 	t.ok(boat.global_position.distance_to(a) > 6.0, "под парусом прошла %.1f м за 8 с" % boat.global_position.distance_to(a))
 	t.ok(boat.global_basis.y.y > 0.75, "не перевернулась: %.2f" % boat.global_basis.y.y)
-	await t.sec(1.0)
-	var turn := absf(float(yard.data.get("turn", 0.0)))
+	var turn := float(yard.data.get("turn", 0.0))
 	for q in boat.rig.lines:
-		if q.data.role == "sheet":
+		if q.data.role == "brace":
 			for i in 4:
 				boat.rig.pull(q, 0.14)
 			break
-	await t.sec(1.5)
-	t.ok(turn - absf(float(yard.data.get("turn", 0.0))) > 0.25, "шкот подтянул парус: был отведён на %.2f рад, стал на %.2f" % [turn, absf(float(yard.data.get("turn", 0.0)))])
+	t.ok(absf(float(yard.data.get("turn", 0.0)) - turn) > 0.4, "брас развернул рею на %.2f рад" % absf(float(yard.data.get("turn", 0.0)) - turn))
+	await t.sec(1.0)
 	await t.shot("v_brace")
 	yard.data.turn = 0.0
 	var yaw := boat.global_basis.get_euler().y
@@ -158,9 +157,7 @@ func _land(t: Node) -> void:
 	_clear(car.global_position, Vector3(0, 0, -20))
 	P.stick = Vector2(0, -1)
 	var a := car.global_position
-	for i in 10:
-		await t.sec(0.5)
-		print("      %.1f с: прошла %.1f м, ход %.1f, тяга %.1f, сила %.0f, масса %.0f, лошадей %d, стоит %s, на приколе %s, земля готова %s, y над землёй %.2f, наклон %.2f, упёрлась %s" % [(i + 1) * 0.5, car.global_position.distance_to(a), car.linear_velocity.length(), car.throttle, car._power(), car.mass, car.team.size(), car.freeze, car.moored, G.terrain.loaded(car.global_position), car.global_position.y - G.world.top(car.global_position.x, car.global_position.z), car.global_basis.y.y, car.get_colliding_bodies().map(func(o: Node) -> String: return "%s/%s" % [o.name, o.get_parent().name])])
+	await t.sec(5.0)
 	await t.shot("v_car")
 	t.ok(car.global_position.distance_to(a) > 8.0, "повозка едет: %.1f м за 5 с, %d км/ч" % [car.global_position.distance_to(a), int(car.linear_velocity.length() * 3.6)])
 	t.ok(car.global_basis.y.y > 0.7, "повозка не опрокинулась")

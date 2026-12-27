@@ -55,22 +55,7 @@ func run(t: Node, seed_v: int) -> void:
 	await t.aim(v.global_position + Vector3(0, 0.2, 0))
 	print("    ", t.names())
 	if v.near_slip():
-		G.folk.squad.mates.clear()
-		P.set_physics_process(false)
-		P.global_position = c + Vector3(0, 14, 0)
-		var p0 := v.global_position
-		v.haul_out()
-		await t.sec(4.0)
-		t.ok(is_instance_valid(v) and G.flat(v.global_position - p0).length() < 0.6, "у канатов никого - судно не ползёт на стапель")
-		Engine.time_scale = 3.0
-		for i in 200:
-			if not is_instance_valid(v) or v.lost:
-				break
-			P.global_position = v.global_position + v.global_basis.x * (v._wide * 0.5 + 1.0)
-			await t.sec(0.5)
-		Engine.time_scale = 1.0
-		t.ok(not is_instance_valid(v) or v.lost, "вытянул")
-		P.set_physics_process(true)
+		await v.haul_out()
 	await t.sec(1.0)
 	var keel: Build.Piece = Y._find("keel")[0] if not Y._find("keel").is_empty() else null
 	t.ok(keel != null, "судно стало постройкой на берегу")
@@ -81,7 +66,7 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(G.build.parts.values().filter(func(p: Build.Piece) -> bool: return p.data.has("keel")).size() > 40, "не развалилось")
 	var helm: Build.Piece = null
 	for p: Build.Piece in G.build.parts.values():
-		if p.item == "helm" or p.data.get("form", "") == "rudder" and p.data.get("tiller", false):
+		if p.item == "helm":
 			helm = p
 	Vehicle.launch(helm)
 	await t.sec(3.0)
@@ -93,7 +78,7 @@ func run(t: Node, seed_v: int) -> void:
 	w.global_position = Vector3(s.x, 0.4, s.z)
 	await t.sec(2.0)
 	for p in w.parts:
-		if p.item == "helm" or p.data.get("form", "") == "rudder" and p.data.get("tiller", false):
+		if p.item == "helm":
 			w.board(w.piece_at(w.shape_owner_get_shape_index(p.owner_id, 0)))
 	await t.sec(0.6)
 	P.yaw = 0.0

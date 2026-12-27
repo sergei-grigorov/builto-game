@@ -170,14 +170,6 @@ func _own() -> void:
 		_acts.add_child(Kit.button(Lang.t("Взять паёк"), func() -> void: say.call(E.ration(_v))))
 		if not E.me.head:
 			_acts.add_child(Kit.button(Lang.t("Общий запас и мои дела"), G.hud.open.bind("village", _v)))
-	if E.lives(_v) and not who.woman and not E.is_chief(who):
-		for w: Dictionary in Foray.towns(who.global_position).slice(0, 3):
-			_acts.add_child(Kit.button(Lang.t("Пойдём на дело: %s") % w.name + (" (%s)" % Foray.side_word(w)), func() -> void:
-				var r := G.folk.squad.foray.ask(who, w)
-				_text.text = "%s." % r[1] if not str(r[1]).ends_with("!") else str(r[1])
-				if r[0]:
-					G.say("%s: %s" % [who.pname, r[1]], "ok")
-					G.hud.close()))
 	if E.is_chief(who):
 		if E.lives(_v):
 			_acts.add_child(Kit.button(Lang.t("Предложить себя в старшие") + " (%s)" % Elder.hope_word(E.hope(_v)), func() -> void:
@@ -218,7 +210,7 @@ func _rumor() -> void:
 ## Что рассказывают в этой деревне: соседи, другие земли, советы. Годится и для разговоров в таверне.
 static func rumors(who: Person, home: Dictionary) -> Array[String]:
 	var out: Array[String] = []
-	var a := G.folk.around(who.global_position, 2, true)
+	var a := G.folk.around(who.global_position, 2)
 	for v in a:
 		if v != home and not v.seen:
 			var d: Vector3 = v.p - who.global_position

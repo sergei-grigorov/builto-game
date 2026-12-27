@@ -10,7 +10,7 @@ func run(t: Node, seed_v: int) -> void:
 	var a := OS.get_cmdline_user_args()
 	var only: String = a[3] if a.size() > 3 else "hsckrmoeq"
 	var P := G.player
-	var v: Dictionary = load("res://tests/run_towns.gd").alive(8, func(q: Dictionary) -> bool: return q.style != "tent")
+	var v: Dictionary = G.folk.around(P.global_position, 2)[0]
 	G.sky.time = floorf(G.sky.time) + 0.40
 	await t.stand(t.ground(v.p.x + 9, v.p.z + 12) + Vector3(0, 0.6, 0))
 	t.ok(await t.till(func() -> bool: return is_instance_valid(v.get("crew")) and _men(v).size() > 2, 40.0), "жители на месте")
@@ -235,10 +235,10 @@ func _e(t: Node, v: Dictionary) -> void:
 	t.ok(q != null and q.brain is Envoy, "гонец вышел")
 	v.quest = {"id": "bread", "n": 4, "pay": 30}
 	var p := _spot(t, v, 3.0, 8.0)
-	_drop("bread", ceili(10.0 + 1.0 * int(v.pop)), p)  # просят по числу ртов
+	_drop("bread", 12, p)
 	var b := q.brain as Envoy
 	var r := int(v.rep)
-	t.ok(await t.till(func() -> bool: return b.gone, 100.0), "просьба о еде закрыта: осталось %.1f" % b.need)
+	t.ok(await t.till(func() -> bool: return b.gone, 40.0), "просьба о еде закрыта: осталось %.1f" % b.need)
 	t.ok(int(v.rep) > r + 14, "имя %d -> %d" % [r, int(v.rep)])
 	t.ok((v.quest as Dictionary).is_empty() and G.player.bag.count("coin") >= 30, "и заказ на хлеб оплачен: %d" % G.player.bag.count("coin"))
 

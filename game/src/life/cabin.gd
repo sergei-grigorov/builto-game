@@ -911,7 +911,7 @@ func _raise(d: Dictionary, quiet := false) -> void:
 				var y := G.world.surface(at.x, at.z, at.y + 1.0) + (e[2] as Vector3).y * 0.5 - 0.02
 				e[1] = Transform3D((e[1] as Transform3D).basis, Vector3(at.x, y if absf(y - at.y) < 1.2 else at.y, at.z))
 			var id := G.build.add(e[0], e[1], e[2], data, true)
-			if not quiet and G.build.parts.has(id):
+			if not quiet:
 				var stuff: String = (G.build.parts[id] as Build.Piece).stuff
 				G.snd.at("place_wood" if stuff in ["wood", "thatch"] else "place_stone", at, -5.0)
 				if e[4] == "base":
@@ -921,11 +921,8 @@ func _raise(d: Dictionary, quiet := false) -> void:
 		works().unpeg(e[7])
 		for a in G.fauna.list:
 			if not a.dead and _deep(h, (h.t as Transform3D).affine_inverse() * a.global_position) > 0.0:
-				if Rim.hidden(a.global_position):
-					a.global_position = outside(a.global_position) + Vector3(0, 0.2, 0)
-					a.reset_physics_interpolation()
-				else:
-					a.scare((h.t as Transform3D).origin)  # выбегает сам, стена ещё не сомкнулась
+				a.global_position = outside(a.global_position) + Vector3(0, 0.2, 0)
+				a.reset_physics_interpolation()
 	h.left = int(h.left) - 1
 	_check_done(int(e[7]))
 
@@ -1204,8 +1201,7 @@ func lead(q: Person, b: Mate, to: Vector3) -> Vector3:
 		return to
 	if not there.is_empty():
 		var way := way_in(there[0], there[1])
-		# У дверей толпа: кто ждёт вторым рядом, тоже идёт дорожкой, а не топчется, пока не решит спать на траве.
-		if G.flat(way[0] - q.global_position).length() < (1.0 if b._toss < 6.0 else 2.8):
+		if G.flat(way[0] - q.global_position).length() < 1.0:
 			b.trip = Trip.walk(way + _to_spot(there[0], there[1], to))
 			b.led = to
 			return to
@@ -1240,14 +1236,7 @@ func _round(q: Person, b: Mate, to: Vector3) -> Vector3:
 						all.append(Route.slab(d, float(h.hx), float(h.front) * 0.5))
 		if s._heap and s._heap.has_method("rects"):
 			for r: Array in s._heap.rects():
-				var heap := Route._rect(r[0], r[1])
-				all.append(heap)
-				if Route.gap(heap, q.global_position) < -0.05 and G.world.top(q.global_position.x, q.global_position.z) < q.global_position.y - 0.4:
-					# Забрался на штабель: слезает с него, а не топчется наверху.
-					var off := Route.leave(heap, q.global_position)
-					if not off.is_empty():
-						b.trip = Trip.walk(off)
-						return to
+				all.append(Route._rect(r[0], r[1]))
 		b.road = Route.around(q.global_position, to, all) if not all.is_empty() else PackedVector3Array([to])
 	while b.road.size() > 1 and G.flat(b.road[0] - q.global_position).length() < 0.6:
 		b.road.remove_at(0)
@@ -1453,7 +1442,7 @@ class Works extends Node3D:
 			if n == null:
 				if not by.has(m):
 					continue
-				n = G.many()
+				n = MultiMeshInstance3D.new()
 				n.multimesh = MultiMesh.new()
 				n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 				n.multimesh.mesh = G.mesh(m)

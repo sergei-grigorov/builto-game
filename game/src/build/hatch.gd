@@ -14,7 +14,7 @@ const GUNWAY := 1.60  # а уступая место людским, короч�
 const SHARE := 0.65  # какую долю ширины палубы он занимает
 const ROOM := 0.18  # проход между людским люком и тем, что рядом
 const ROW := CREW + 0.24  # сколько длины берёт ряд людских люков у грузового
-const RIM := 0.15  # высота комингса
+const RIM := 0.10  # высота комингса
 const RAIL := 0.92
 static var MAST: Array = Lang.deep([["мачтой"], ["фок-мачтой", "грот-мачтой"], ["фок-мачтой", "грот-мачтой", "бизань-мачтой"], ["первой мачтой", "второй мачтой", "третьей мачтой", "четвёртой мачтой"]])
 
@@ -35,8 +35,6 @@ static func pick(o: Dictionary, k: String, gap: Dictionary, widest: bool) -> Dic
 	if own.has(gap.key):
 		return none().merged(own[gap.key], true)
 	var out := none()
-	if o.has("draw") and k != "0" and not widest and not gap.has("shaft") and 1 in gap.crew:
-		out.crew = 1  # на большом корабле трапы вниз есть в каждой части палубы
 	if not widest:
 		return out
 	if k == "0" and float(o.l) >= 16.0 and float(gap.cargo) > 0.0:
@@ -222,8 +220,6 @@ static func _seat(d: Draft, di: int, x: float, z: float, a: float, b: float, way
 			continue
 		if d.more.any(func(p: Build.Piece) -> bool: return p.item in ["helm", "pump", "cannon"] and absf(p.xf.origin.y - Shaped.KEEL.x * 0.5 - float(d.o.decks[di]) - 0.6) < 0.9 and p.xf.origin.x > float(q.x0) - 0.45 and p.xf.origin.x < float(q.x1) + 0.45 and p.xf.origin.z > float(q.z0) - 0.45 and p.xf.origin.z < float(q.z1) + 0.45):
 			continue
-		# Верх лестницы - с той стороны, где просторнее: подойти к ней мешает мачта.
-		q.e = 1.0 if b - float(q.x1) > float(q.x0) - a - 0.1 else -1.0
 		return q
 	return {}
 
@@ -477,7 +473,7 @@ static func coaming(s: Yard.Ship, q: Dictionary, y: float) -> Dictionary:
 
 ## Решётка грузового люка: её снимают краном.
 static func grating(s: Yard.Ship, q: Dictionary, y: float) -> Dictionary:
-	return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3((float(q.x0) + float(q.x1)) * 0.5, Shaped.KEEL.x * 0.5 + y + RIM * 1.1 + 0.03, (float(q.z0) + float(q.z1)) * 0.5)), "size": Vector3(float(q.x1) - float(q.x0) + 0.06, 0.10, float(q.z1) - float(q.z0) + 0.06), "data": {"form": "grate", "keel": s.rid, "x": snappedf((float(q.x0) + float(q.x1)) * 0.5, 0.01), "y": y, "cargo": true}, "cost": 1, "bad": ""}
+	return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3((float(q.x0) + float(q.x1)) * 0.5, Shaped.KEEL.x * 0.5 + y + RIM * 0.6, (float(q.z0) + float(q.z1)) * 0.5)), "size": Vector3(float(q.x1) - float(q.x0) + 0.06, 0.10, float(q.z1) - float(q.z0) + 0.06), "data": {"form": "grate", "keel": s.rid, "x": snappedf((float(q.x0) + float(q.x1)) * 0.5, 0.01), "y": y, "cargo": true}, "cost": 1, "bad": ""}
 
 
 ## Лестница в людской люк: от настила low до y. Приставная стоит круто у края, трап положе и с перилами.
@@ -516,15 +512,10 @@ static func soup(s: Shaped.Soup, size: Vector3, d: Dictionary) -> void:
 	for i in n:
 		s.mark("lid:%d" % i)
 		var z := lerpf(-hz, hz, (i + 0.5) / n)
-		var w := Vector3(0, 0, hz / n + 0.006)
+		var w := Vector3(0, 0, hz / n - 0.008)
 		if d.get("open", true):
 			var x := (hx + 0.10) * back
-			var tall := minf(size.x * 0.96, 0.88)  # длинная крышка складная: откинутая палубу не заслоняет
-			if i == 0:
-				for h: float in [0.24, 0.72]:
-					var o := Vector3(x + (0.10 * h + 0.045) * back, RIM + tall * h, 0)
-					Shaped._beam(s, PackedVector3Array([o + Vector3(0, 0, -hz * 0.9), o + Vector3(0, 0, hz * 0.9)]), [Vector3(0.018, 0, 0), Vector3(0.018, 0, 0)], [Vector3(0, 0.045, 0), Vector3(0, 0.045, 0)], Shaped.DARK, 12.0)
-			Shaped._beam(s, PackedVector3Array([Vector3(x, RIM, z), Vector3(x + 0.10 * back, RIM + tall, z)]), [w, w], [Vector3(0.024, 0, 0), Vector3(0.024, 0, 0)], Shaped.BOARD * (0.94 + 0.05 * i), 12.0)
+			Shaped._beam(s, PackedVector3Array([Vector3(x, RIM, z), Vector3(x + 0.10 * back, RIM + size.x * 0.96, z)]), [w, w], [Vector3(0.024, 0, 0), Vector3(0.024, 0, 0)], Shaped.BOARD * (0.94 + 0.05 * i), 12.0)
 		else:
 			Shaped._beam(s, PackedVector3Array([Vector3(-hx, RIM * 1.25, z), Vector3(hx, RIM * 1.25, z)]), [w, w], [Vector3(0, 0.024, 0), Vector3(0, 0.024, 0)], Shaped.BOARD * (0.94 + 0.05 * i), 12.0)
 	s.mark("post")

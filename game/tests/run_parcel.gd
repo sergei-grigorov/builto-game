@@ -56,11 +56,7 @@ func _goods() -> Array:
 func _shop(v: Dictionary) -> Dictionary:
 	# В трёх шагах от склада, на твёрдом: в порту с одной стороны от него вода.
 	var at := Beach.store(v)
-	if v.has("port"):
-		# На мостовой, лицом к городу: у самого склада узкий карниз над водой, лавок там не бывает.
-		var px := G.arr_xf(v.port.xf)
-		at = px * Vector3((px.affine_inverse() * at).x + 1.0, 0.05, 3.0)
-	for k in 8 if not v.has("port") else 0:
+	for k in 8:
 		var p := Beach.store(v) + Vector3(cos(k * PI / 4.0), 0, sin(k * PI / 4.0)) * 3.0
 		var h := G.ray(p + Vector3(0, 1.2, 0), p - Vector3(0, 1.5, 0), G.LAYER_BUILD | G.LAYER_TERRAIN)
 		if not h.is_empty() and (G.world.water_level(p.x, p.z) < -900.0 or (h.position as Vector3).y > G.world.water_level(p.x, p.z) + 0.2):
@@ -128,9 +124,6 @@ func _watch(limit: int, stop := Callable(), s: Vehicle = null) -> Dictionary:
 			seen[k] = int(seen.get(k, 0)) + 1
 			if p.back:
 				seen.back = true
-		if i % 96 == 95:
-			for o: Freight.Order in G.folk.freight.orders:
-				print("        наряд: на берегу есть кому ", o.land, " нехватка ", o.short, " лодок ", o.ferries.size(), " час %.1f" % G.sky.hour(), " работают ", Freight.working(), " живёт ", G.folk._live.has(o.v.id), " свободных ", Freight.idlers(o.v).size(), " жителей ", o.v.pop, " люди ", G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).village == o.v).map(func(q: Person) -> String: return "%s %s %s" % [q.role, q.state, q._steps[0].do if not q._steps.is_empty() else ""]))
 		if i % 24 == 0:
 			for id: int in G.folk.freight._jobs:
 				var j: Dictionary = G.folk.freight._jobs[id]
@@ -380,14 +373,6 @@ func _road() -> void:
 	await T.put(Freight.bank_near(v, s.global_position) + Vector3(0, 1.2, 0))
 	await T.sec(6.0)
 	T.ok(Freight.berth(v, s).is_empty(), "судно на рейде")
-	# Подогнали к другому берегу реки: он ближе, но туда с ношей не ходят.
-	var a := Freight.gate(v)
-	var d := ((s.global_position - a) * Vector3(1, 0, 1)).normalized()
-	for i in range(10, 60):
-		var o := a + d * i
-		if G.world.water_level(o.x, o.z) < -900.0 or G.world.top(o.x, o.z) > G.world.water_level(o.x, o.z) + 0.2:
-			T.ok(not Freight._our_bank(v, o), "за рекой - не наш берег: %.0f м" % i)
-			break
 	T.ok(Parcel.fee(v, _goods(), s) > int(Folk.price("bale")), "лодкой дороже: %d" % Parcel.fee(v, _goods(), s))
 	var no := Parcel.send(v, _shop(v), _goods(), s)
 	if no != "":

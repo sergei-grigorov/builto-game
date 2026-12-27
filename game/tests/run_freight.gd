@@ -66,7 +66,7 @@ func _city() -> Dictionary:
 	K.era = {"brick": true, "iron": true, "tiles": true, "ship": true, "hull1": true, "hull2": true, "hull3": true, "hull4": true, "sail": true}
 	var w := {}
 	for q in K.around(G.player.global_position, 8):
-		if w.is_empty() and q.style in ["wood", "stone"] and K._shore(q) and Harbor.water(q, 16.0) > 1.4 and not Port.scout(K._port_job(q)).is_empty():
+		if w.is_empty() and q.style in ["wood", "stone"] and K._shore(q) and Harbor.water(q, 16.0) > 1.4 and not Port.site(K._shore_xf(q), K._port_side(q)).is_empty():
 			w = q
 	T.ok(not w.is_empty(), "место: %s" % w.get("name", "-"))
 	if w.is_empty():
@@ -94,21 +94,12 @@ func _city() -> Dictionary:
 func _berth(w: Dictionary, plan: String, only := "b") -> Vehicle:
 	var c: Dictionary = Shipwright.PLANS[plan]
 	var spot := G.folk.dockside.place(w, float(c.l), float(c.k), Dockside.DEEP[plan], only)
-	if spot.is_empty():
-		var p := Dockside._port(w)
-		print("    нужно длина ", c.l, " ширина ", c.k, " глубина ", Dockside.DEEP[plan], ", заняты ", G.folk.dockside.ships_at(w.id).size() + G.folk.dockside.far_at(w.id).size(), ", причалы ", (p.get("berths", []) as Array).map(func(q: Dictionary) -> String: return "глубина %.1f длина %.1f" % [float(q.deep), float(q.l)]))
 	T.ok(not spot.is_empty(), "%s: место %s" % [plan, spot.get("slot", "-")])
 	if spot.is_empty():
 		return null
 	var at := Dockside._pose(spot, plan)
 	await T.put(Freight.bank_near(w, at.origin) + Vector3(0, 1.2, 0))
 	await T.sec(4.0)
-	# Лодки порта появляются, когда игрок рядом: место выбираем ещё раз, иначе корпус встал бы поверх чужой лодки.
-	spot = G.folk.dockside.place(w, float(c.l), float(c.k), Dockside.DEEP[plan], only)
-	T.ok(not spot.is_empty(), "%s: место на глазах %s" % [plan, spot.get("slot", "-")])
-	if spot.is_empty():
-		return null
-	at = Dockside._pose(spot, plan)
 	var s := Shipwright.spawn(plan, at, 3)
 	s.moored = true
 	await T.sec(4.0)
@@ -166,8 +157,6 @@ func _same(a: Dictionary, b: Dictionary, what: String) -> void:
 		for o: Freight.Order in F.orders:
 			print("      заказ ", o.trip.get("st", "свой"), " ", o.lots.map(func(l: Dictionary) -> String: return "%s %d %s" % [l.id, int(l.n), l.at]))
 		for v: Dictionary in G.folk.villages.values():
-			if v.has("shops"):
-				print("      лавки ", v.name, " ", (v.shops as Array).map(func(k: Dictionary) -> Array: return [k.k, k.get("shelf", {}), k.get("raw", {}), k.get("last", 0.0)]), " склад ", v.get("stock", {}))
 			if v.has("beach"):
 				print("      берег ", v.name, " ", (v.beach.spots as Array).filter(func(k: Dictionary) -> bool: return k.k == "box").map(func(k: Dictionary) -> Array: return k.got))
 
@@ -203,28 +192,6 @@ func _prices(w: Dictionary, s: Vehicle) -> void:
 	print("    ", dear)
 
 
-## Чужие суда со своим товаром сюда не заходят: их торговля сбила бы счёт. Те, что в пути, поворачивают, начатое ими забывают.
-func _alone(w: Dictionary, fresh := false) -> void:
-	var D := G.folk.dockside
-	var H := G.folk.harbor
-	D._next[w.id] = 1e9
-	D.far.assign(D.far.filter(func(t: Dictionary) -> bool: return t.to != w.id))
-	for t: Dictionary in H.trips.duplicate():
-		if t.to != w.id and t.from != w.id:
-			continue
-		var o := F.of_trip(t)
-		if o and not fresh:
-			print("      чужой заказ посреди счёта: ", o.lots.map(func(l: Dictionary) -> String: return "%s %d %s" % [l.id, int(l.n), l.at]))
-		if o:
-			F._rest(o)
-			F.orders.erase(o)
-		H.trips.erase(t)
-		H._crew_off(t)
-		if is_instance_valid(t.ship) and t.get("tramp", false):
-			(t.ship as Vehicle).lost = true
-			(t.ship as Vehicle).queue_free()
-
-
 ## Пройти заказ до конца, запоминая, где видели груз.
 func _watch(o: Freight.Order, w: Dictionary, limit: int, stop := Callable()) -> Dictionary:
 	var seen := {}
@@ -233,7 +200,6 @@ func _watch(o: Freight.Order, w: Dictionary, limit: int, stop := Callable()) -> 
 	var idle := 0
 	for i in limit:
 		await T.sec(2.0)
-		_alone(w)
 		var now: int = o.lots.map(func(l: Dictionary) -> int: return hash([l.at, l.get("done", false)])).hash()
 		idle = idle + 1 if now == last else 0
 		last = now
@@ -268,9 +234,6 @@ func _watch(o: Freight.Order, w: Dictionary, limit: int, stop := Callable()) -> 
 					seen.held = int(seen.get("held", 0)) + 1
 				if l.has("sling"):
 					seen.sling = int(seen.get("sling", 0)) + 1
-		for j: Dictionary in F._jobs.values():
-			if is_instance_valid(j.q) and (j.q as Person).global_position.y < Dockside.pave((j.q as Person).global_position) - 1.0:
-				seen["под мостовой"] = "%s %s" % [(j.q as Person).pname, (j.q as Person).global_position.snappedf(0.1)]
 		for f: Variant in o.ferries:
 			if is_instance_valid(f):
 				seen["лодка " + (f as Ferry)._step] = int(seen.get("лодка " + (f as Ferry)._step, 0)) + 1
@@ -284,7 +247,6 @@ func _watch(o: Freight.Order, w: Dictionary, limit: int, stop := Callable()) -> 
 
 
 func _fill(w: Dictionary, s: Vehicle) -> void:
-	_alone(w, true)
 	for j: Dictionary in G.folk.beach._jobs.values():
 		if is_instance_valid(j.q):
 			(j.q as Person)._drop_steps()
@@ -294,7 +256,6 @@ func _fill(w: Dictionary, s: Vehicle) -> void:
 	w.stock = {"rope": 30, "salt": 24, "honey": 10, "plank": 40, "bread": 12}
 	w.coins = 400
 	w.food = 6.0
-	w.sailed = 1e9  # своё судно деревня с этим же товаром пока не шлёт: он ушёл бы мимо счёта
 	if w.has("beach"):
 		w.beach.spots = []  # береговой склад деревни сам берёт с прилавка: здесь он мешал бы счёту
 	Hold.stow(s, "cloth", 18)
@@ -339,15 +300,11 @@ func _cancel(w: Dictionary, s: Vehicle) -> void:
 	var o := F.of_ship(s)
 	if o == null:
 		return
-	var dry := {"id": "суша", "name": "Сухая", "shore": null, "stock": {}, "seen": false, "p": w.p}
-	var trips: int = G.folk.harbor.trips.size()
-	T.ok(not G.folk.harbor.set_out(dry, w, s) and G.folk.harbor.trips.size() == trips, "деревня без берега судно не снаряжает")
-	var under: Dictionary = await _watch(o, w, 40, func() -> bool: return F.tally(o).done >= 1 and o.count("shore") >= 1)
+	await _watch(o, w, 40, func() -> bool: return F.tally(o).done >= 1 and o.count("shore") >= 1)
 	F.cancel(o)
 	_same(was, _count(w, s), "сразу после отмены")
-	under.merge(await _watch(o, w, 200))
+	await _watch(o, w, 200)
 	T.ok(o.over, "остаток отменён, заказ закрыт")
-	T.ok(not under.has("под мостовой"), "с ношей под набережной не ходят: %s" % under.get("под мостовой", ""))
 	await T.sec(1.0)
 	_same(was, _count(w, s), "после отмены")
 
@@ -405,8 +362,6 @@ func _road(only: String) -> void:
 		n.lost = true
 		n.queue_free()
 	if K.dockside.craft.has(v.id):
-		# Места для лодок считает рабочий поток: убирают то, что уже расставлено, иначе лодки появятся следом.
-		await T.till(func() -> bool: return (K.dockside.craft[v.id] as Dockside.Craft)._plan.is_empty(), 60.0)
 		(K.dockside.craft[v.id] as Dockside.Craft).free_all()
 		(K.dockside.craft[v.id] as Dockside.Craft)._idle = []
 	var at := Dockside._pose(spot, "sloop")
@@ -494,8 +449,6 @@ func _heavy(w: Dictionary) -> void:
 
 ## Готовый бриг идёт со сплошной палубой: снимаем доски посередине и кладём решётку, как это делает игрок.
 func _open(s: Vehicle) -> bool:
-	if Freight.hatch_of(s).has("mouth"):
-		return true  # большой люк у брига теперь свой
 	var fit: RefCounted = load("res://tests/run_fit.gd").new()
 	var ship: Yard.Ship = fit._ship(s)
 	var top := float(Berth.levels(s)[-1].y)

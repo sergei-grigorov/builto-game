@@ -6,7 +6,6 @@ var piece: Build.Piece
 var _leaf: Node3D
 var _body: StaticBody3D
 var _angle := 0.0
-var _swing := 1.0  # левая створка двустворчатой двери навешена с другого края
 
 
 ## Краска ложится на раму и полотно.
@@ -14,93 +13,55 @@ func tone() -> void:
 	for n: Node in find_children("*", "MeshInstance3D", true, false):
 		var m := n as MeshInstance3D
 		if m.material_override == G.mat("solid"):
-			G.dye(m, "tint", Paint.over(Color(str(piece.data.paint)), m.mesh, "door") if piece.data.has("paint") else Color.WHITE)
+			m.set_instance_shader_parameter("tint", Paint.over(Color(str(piece.data.paint)), m.mesh, "door") if piece.data.has("paint") else Color.WHITE)
 
 
 func setup(p: Build.Piece) -> void:
 	piece = p
+	if p.data.has("paint"):
+		tone.call_deferred()
 	transform = p.xf
 	var poly := PackedVector2Array()
 	for q: Array in p.data.poly:
 		poly.append(Vector2(q[0], q[1]))
 	var door := p.item != "window"
 	var hinge := 0.0
-	_swing = -1.0 if p.data.get("left", false) else 1.0
 	for q in poly:
-		hinge = minf(hinge * _swing, q.x * _swing) * _swing
-	# Полотно - само тело: петля, форма и поворот у него одни. Рамы и стекла пока нет, см. look.
+		hinge = minf(hinge, q.x)
+	_leaf = Node3D.new()
+	_leaf.position.x = hinge if door else 0.0
+	add_child(_leaf)
+	var off := Vector3(-_leaf.position.x, 0, 0)
+	var frame := MeshInstance3D.new()
+	Shade.cast(frame, true)
+	frame.material_override = G.mat("solid")
+	add_child(frame)
+	var mi := MeshInstance3D.new()
+	_dress(p, poly, door, off, frame, mi)
+	if door:
+		mi.material_override = G.mat("solid")
+		Shade.cast(mi, true)
+	else:
+		mi.material_override = G.mat("glass")
+		Shade.cast(mi, false)
+	_leaf.add_child(mi)
 	_body = StaticBody3D.new()
 	_body.collision_layer = G.LAYER_BUILD
 	_body.collision_mask = 0
 	_body.set_meta("pid", p.id)
-	_leaf = _body
-	_leaf.position.x = hinge if door else 0.0
-	var off := Vector3(-_leaf.position.x, 0, 0)
-	var own := _body.create_shape_owner(_body)
-	var lo := Vector2.INF
-	var hi := -Vector2.INF
+	var cs := CollisionShape3D.new()
+	var cv := ConvexPolygonShape3D.new()
+	var pts := PackedVector3Array()
 	for q in poly:
-		lo = lo.min(q)
-		hi = hi.max(q)
-	if _square(poly, lo, hi):
-		_body.shape_owner_set_transform(own, Transform3D(Basis.IDENTITY, Vector3((lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5, 0) + off))
-		_body.shape_owner_add_shape(own, G.build._shape(Vector3(snappedf(hi.x - lo.x, 0.001), snappedf(hi.y - lo.y, 0.001), 0.08)))
-	else:
-		var cv := ConvexPolygonShape3D.new()
-		var pts := PackedVector3Array()
-		for q in poly:
-			pts.append(Vector3(q.x, q.y, 0.04) + off)
-			pts.append(Vector3(q.x, q.y, -0.04) + off)
-		cv.points = pts
-		_body.shape_owner_add_shape(own, cv)
-	add_child(_leaf)
+		pts.append(Vector3(q.x, q.y, 0.04) + off)
+		pts.append(Vector3(q.x, q.y, -0.04) + off)
+	cv.points = pts
+	cs.shape = cv
+	_body.add_child(cs)
+	_leaf.add_child(_body)
 	if p.data.get("open", false):
 		_angle = 1.7
-		_leaf.rotation.y = _angle * _swing
-
-
-static func _square(poly: PackedVector2Array, lo: Vector2, hi: Vector2) -> bool:
-	if poly.size() != 4:
-		return false
-	for q in poly:
-		if minf(absf(q.x - lo.x), absf(q.x - hi.x)) > 0.002 or minf(absf(q.y - lo.y), absf(q.y - hi.y)) > 0.002:
-			return false
-	return true
-
-
-## Рама и полотно. Поодаль вместо них общая на участок простая модель, поэтому заводим их, только когда подошли: окон в высоком доме
-## полсотни, и все эти узлы разом входили в мир.
-func look() -> void:
-	if _frame:
-		return
-	var p := piece
-	var poly := PackedVector2Array()
-	for q: Array in p.data.poly:
-		poly.append(Vector2(q[0], q[1]))
-	var door := p.item != "window"
-	var off := Vector3(-_leaf.position.x, 0, 0)
-	_frame = MeshInstance3D.new()
-	Shade.cast(_frame, true)
-	_frame.material_override = G.mat("solid")
-	var mi := MeshInstance3D.new()
-	_dress(p, poly, door, off, _frame, mi)
-	mi.material_override = G.mat("solid" if door else "glass")
-	Shade.cast(mi, door)
-	add_child(_frame)
-	_leaf.add_child(mi)
-	if p.data.has("paint") and not raw:
-		tone()
-
-
-var _frame: MeshInstance3D
-
-
-## Рама неподвижна: её тень входит в общую сетку участка, см. Build._mould_shade. Пусто - рама ещё лепится и пока бросает тень сама.
-func still_shade() -> Array:
-	if raw or _frame == null or _frame.mesh == null or _frame.mesh.get_surface_count() == 0:
-		return []
-	Shade.cast(_frame, false)
-	return [_frame.mesh, piece.xf]
+		_leaf.rotation.y = _angle
 
 
 var lean := false  # поодаль вместо окна стоит его простая модель, общая на участок
@@ -120,25 +81,14 @@ func afar() -> Array:
 		if minf(absf(float(q[0]) - lo.x), absf(float(q[0]) - hi.x)) > 0.03 or minf(absf(float(q[1]) - lo.y), absf(float(q[1]) - hi.y)) > 0.03:
 			return []
 	var side := signf(float(d.get("out", 0)))
-	var name := "fit_%s_%d_%d" % [piece.item, int(side), int(d.shut) % SHUT.size() if d.has("shut") else -1] + ("_%x" % hash(manner(d)) if d.has("lat") or d.has("cap") or d.has("leaf") or d.has("style") else "")
+	var name := "fit_%s_%d_%d" % [piece.item, int(side), int(d.shut) % SHUT.size() if d.has("shut") else -1]
 	if not G.has_mesh(name):
 		var like := {"out": side}
 		if d.has("shut"):
 			like.shut = d.shut
-		for k: String in MANNER:
-			if d.has(k):
-				like[k] = d[k]
 		G.keep_mesh(name, Quarter.lone(piece.item, like))
 	var mid := (lo + hi) * 0.5
 	return [name, piece.xf * Transform3D(Basis.from_scale(Vector3((hi.x - lo.x) / LONE.x, (hi.y - lo.y) / LONE.y, 1.0)), Vector3(mid.x, mid.y, 0.0))]
-
-
-const MANNER: Array[String] = ["lat", "cap", "leaf", "style", "rim", "bare", "pair", "left"]
-
-
-## Чем проём отличается от простого: переплёт, верх, цвет створок, вид полотна, цвет рамы, без ставен.
-static func manner(d: Dictionary) -> Array:
-	return MANNER.map(func(k: String) -> Variant: return d.get(k, ""))
 
 
 const LONE := Vector2(0.95, 1.1)  # размер, под который лепится простая модель: потом она тянется под своё окно
@@ -169,7 +119,7 @@ func _dress(p: Build.Piece, poly: PackedVector2Array, door: bool, off: Vector3, 
 	_wait[key] = [[get_instance_id(), give]]
 	var data := p.data.duplicate(true)
 	var item := p.item
-	G.rush(func() -> void:
+	G.job(func() -> void:
 		var got := _mold(item, data, poly, door, off)
 		(func() -> void:
 			_made[key] = got
@@ -193,7 +143,7 @@ static func _pair(p: Build.Piece, poly: PackedVector2Array, door: bool, off: Vec
 
 
 static func _key(p: Build.Piece, poly: PackedVector2Array) -> int:
-	return hash([p.item, poly, int(p.data.get("out", 0)), int(p.data.shut) % SHUT.size() if p.data.has("shut") else -1, float(p.data.get("thick", 0.42)), manner(p.data), bool(p.data.get("left", false))])
+	return hash([p.item, poly, int(p.data.get("out", 0)), int(p.data.shut) % SHUT.size() if p.data.has("shut") else -1, float(p.data.get("thick", 0.42))])
 
 
 static func _mold(item: String, data: Dictionary, poly: PackedVector2Array, door: bool, off: Vector3) -> Array:
@@ -209,16 +159,14 @@ static func _mold(item: String, data: Dictionary, poly: PackedVector2Array, door
 	var plain := n == 4 and (hi - lo).x > 0.3
 	for q in poly:
 		plain = plain and minf(absf(q.x - lo.x), absf(q.x - hi.x)) < 0.03 and minf(absf(q.y - lo.y), absf(q.y - hi.y)) < 0.03
-	var wood := Color(str(data.get("rim", "c27d45" if door else "f1e3c6")))
-	if plain and Sashes.of(data):
-		Sashes.casing(st, lo, hi, door, wood, data)
-	elif plain:
+	var wood := Color("c27d45") if door else Color("f1e3c6")
+	if plain:
 		_casing(st, lo, hi, door, wood, int(data.get("out", 0)), SHUT[int(data.shut) % SHUT.size()] if data.has("shut") else Color(0, 0, 0, 0), float(data.get("thick", 0.42)))
 	else:
 		for i in n:
 			_bar(st, poly[i], poly[(i + 1) % n], 0.075, 0.12, wood if i % 2 else wood * 0.94)
 	if not door and not plain:
-		# Переплёт кривого окна.
+		# Переплёт.
 		_bar(st, Vector2(0, lo.y), Vector2(0, hi.y), 0.045, 0.06, wood * 0.9)
 		if hi.y - lo.y > 0.6:
 			_bar(st, Vector2(lo.x, 0), Vector2(hi.x, 0), 0.045, 0.06, wood * 0.9)
@@ -241,46 +189,10 @@ static func _mold(item: String, data: Dictionary, poly: PackedVector2Array, door
 	if door and plain:
 		pane = SurfaceTool.new()
 		pane.begin(Mesh.PRIMITIVE_TRIANGLES)
-		if Sashes.of(data):
-			Sashes.leaf(pane, lo, hi, off, data)
-		else:
-			_leaf_of(pane, lo, hi, off, item == "shutter")
+		_leaf_of(pane, lo, hi, off, item == "shutter")
 	elif door:
 		_planks(pane, poly, off, t)
-	var frame := _stepped(st)
-	if plain:
-		G.note(frame, "husk", [[0.0, _blocks(frame.get_faces())]])
-	return [frame, _stepped(pane)]
-
-
-## Наличник для снимка теней: вместо каждого пухлого бруска в 44 грани - ровный короб, а бруски тоньше точки карты не нужны вовсе.
-static func _blocks(f: PackedVector3Array) -> PackedVector3Array:
-	const ONE := 132  # точек в бруске, см. puff
-	if f.size() % ONE != 0:
-		return f
-	var out := PackedVector3Array()
-	for i in range(0, f.size(), ONE):
-		var box := AABB(f[i], Vector3.ZERO)
-		for k in range(1, ONE):
-			box = box.expand(f[i + k])
-		var dims := [box.size.x, box.size.y, box.size.z]
-		dims.sort()
-		if dims[0] < 0.08 and dims[1] < 0.08:
-			continue
-		for a in 3:
-			var u := (a + 1) % 3
-			var w := (a + 2) % 3
-			for e in 2:
-				var q := []
-				for c: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
-					var p := box.position
-					p[a] += box.size[a] * e
-					p[u] += box.size[u] * c.x
-					p[w] += box.size[w] * c.y
-					q.append(p)
-				for k: int in ([0, 2, 1, 0, 3, 2] if e == 1 else [0, 1, 2, 0, 2, 3]):
-					out.append(q[k])
-	return out
+	return [_stepped(st), _stepped(pane)]
 
 
 ## Сетка с упрощёнными ступенями: у города сотни окон, и вдали они обходятся десятком граней.
@@ -429,37 +341,11 @@ static func _bar3(st: SurfaceTool, a: Vector2, b: Vector2, w: float, d: float, c
 	_bar(st, a + Vector2(off.x, off.y), b + Vector2(off.x, off.y), w, d, c)
 
 
-## Тяжёлое в проёме: створка в него упирается.
-func jammed() -> LooseItem:
-	var s := PhysicsShapeQueryParameters3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(piece.size.x * 0.86, piece.size.y * 0.94, 0.12)
-	s.shape = box
-	s.transform = Transform3D(global_basis.orthonormalized(), piece.xf.origin)
-	s.collision_mask = G.LAYER_LOOSE
-	for h in get_world_3d().direct_space_state.intersect_shape(s, 6):
-		var q := h.collider as LooseItem
-		if q and (q.size().x > 1.2 or Items.weight(q.st) > 9.0):
-			return q
-	return null
-
-
-## Открыть или закрыть. false - закрыть не дало то, что лежит в проёме.
-func toggle(alone := false) -> bool:
-	if piece.item != "window" and piece.data.get("open", false) and not alone and jammed():
-		G.snd.at("place_wood", global_position, -4.0)
-		return false
+func toggle() -> void:
 	piece.data.open = not piece.data.get("open", false)
-	if piece.data.has("pair") and not alone:
-		# Двустворчатая дверь распахивается вся.
-		for id in G.build.structure.near(piece.xf.origin, piece.size.x * 1.3):
-			var q: Build.Piece = G.build.parts.get(id)
-			if q and q != piece and q.data.has("pair") and q.node is Fitted and absf(q.xf.origin.y - piece.xf.origin.y) < 0.1 and bool(q.data.get("open", false)) != bool(piece.data.open):
-				(q.node as Fitted).toggle(true)
 	if lean:
 		G.build.fresh(piece)
 	G.snd.at("door_open" if piece.data.open else "door_close", global_position)
-	return true
 
 
 func _process(dt: float) -> void:
@@ -469,4 +355,4 @@ func _process(dt: float) -> void:
 	var want := 1.7 if piece.data.get("open", false) else 0.0
 	if absf(_angle - want) > 0.001:
 		_angle = move_toward(_angle, want, dt * 4.0)
-		_leaf.rotation.y = _angle * _swing
+		_leaf.rotation.y = _angle

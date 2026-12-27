@@ -38,7 +38,9 @@ func run(t: Node, seed_v: int) -> void:
 
 func _land(only: String) -> void:
 	var v: Dictionary = {}
-	v = load("res://tests/run_towns.gd").alive(9, func(q: Dictionary) -> bool: return q.born and not q.get("town", false))
+	for q: Dictionary in G.folk.around(P.global_position, 6):
+		if v.is_empty() and q.born and not q.get("town", false) and int(q.pop) > 3:
+			v = q
 	await T.put(v.p + Vector3(6, 1.0, 6))
 	G.sky.time = floorf(G.sky.time) + 1.36
 	await T.sec(6.0)
@@ -302,7 +304,7 @@ func _sea(only: String) -> void:
 		var no := Parcel.send(w, Q._shop(w), [{"id": "cannon", "n": 1}], s, "bale", true)
 		T.ok(no == "", "пушка на судно: %s" % no)
 		await T.put(G.vec(Q.K.list[0].shop) + Vector3(3.5, 1.0, 1.5))
-		var seen: Dictionary = await Q._watch(1500, Callable(), s)  # к судну в стороне от стенки пушку везут плотом, а его сперва вяжут
+		var seen: Dictionary = await Q._watch(700, Callable(), s)
 		T.ok(Q.K.list.is_empty(), "до борта докатили")
 		T.ok(int(seen["чужих"]) == 0, "ни один чужой не ступил на борт")
 		var here := func() -> int: return Lading.Guns.guns(s).size() - guns + s.parts.filter(func(p: Build.Piece) -> bool: return p.fix == "lashed" and p.data.has("st") and p.data.st.id == "cannon").size()
@@ -327,4 +329,3 @@ func _sea(only: String) -> void:
 			T.ok(c.count("coin") > left, "отменили - монеты вернулись в казну: %d" % c.count("coin"))
 	s.lost = true
 	s.queue_free()
-

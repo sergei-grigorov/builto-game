@@ -356,7 +356,6 @@ func _show() -> void:
 
 ## Принятое засчитано деревне игрока ради: имя растёт сразу, и дело для материала находится сразу. from - кто взял.
 func accept(id: String, n: float, from: Person = null) -> void:
-	n = G.folk.outcry.honest(v, id, n)  # своё же выломанное за подарок не сойдёт
 	var worth := float(WORTH.get(id, 0.0)) * n
 	if worth <= 0.0:
 		return
@@ -462,7 +461,7 @@ func _free(p: Vector3) -> Person:
 	var best: Person = null
 	var bs := 60.0
 	for q: Person in G.folk.people:
-		if not is_instance_valid(q) or q.village != v or q.kid or q.guest or q.brain != null or q.state == "sleep" or q._talk > 0.0 or not q.is_inside_tree() or crew.lays(q):
+		if not is_instance_valid(q) or q.village != v or q.kid or q.guest or q.brain != null or q.state == "sleep" or q._talk > 0.0 or not q.is_inside_tree():
 			continue
 		var d := q.global_position.distance_to(p)
 		if not q._steps.is_empty():

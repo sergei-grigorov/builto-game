@@ -176,11 +176,6 @@ func _camp() -> void:
 	await T.sec(50.0)
 	var down := s.mates.filter(func(m: Dictionary) -> bool: return s.person(m) != null and s.person(m).state == "sleep").size()
 	T.ok(down >= 3, "после тревоги снова спят: %d, %s" % [down, _all()])
-	if down < 3:
-		for m: Dictionary in s.mates:
-			var q := s.person(m)
-			if q and q.state == "walk":
-				print("      %s стоит %s, игрок %s, дорога %s, к %s, упирался %d, топчется %.0f с" % [m.name, (q.global_position - home).snappedf(0.1), (P.global_position - home).snappedf(0.1), Array(q._path).map(func(p: Vector3) -> Vector3: return (p - home).snappedf(0.1)), (q._path_to - home).snappedf(0.1), q._path_v, (q.brain as Mate)._toss])
 	Engine.time_scale = 1.0
 	s.strike_camp()
 
@@ -281,8 +276,7 @@ func _halt() -> void:
 	_clock(5.5)
 	var risen: bool = await T.till(func() -> bool: return not s.halt.on(), 20.0)
 	T.ok(risen and G.fires.near_lit(home, 20.0) == null, "утром поднялись, костёр залит")
-	var struck: bool = await T.till(func() -> bool: return not Array(G.build.structure.near(home, 24.0)).any(func(id: int) -> bool: return G.build.parts.has(id) and G.build.parts[id].data.has("halt")), 45.0)
-	T.ok(struck, "шалаш разобран")
+	T.ok(not Array(G.build.structure.near(home, 24.0)).any(func(id: int) -> bool: return G.build.parts.has(id) and G.build.parts[id].data.has("halt")), "шалаш разобран")
 	var leap := 0.0
 	var last := {}
 	var came := false
@@ -342,11 +336,6 @@ func _village() -> void:
 	for i in 3:
 		var c := _beast("wolf", kid.global_position + Vector3(12, 0, 0))
 		c.chase(kid)
-		T.ok(c.state != "hunt" and c._foe != kid, "ребёнка волк добычей не считает")
-		var men := G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == vil and Defend.able(q) and Defend.man(q))
-		men.sort_custom(func(a: Person, b: Person) -> bool: return a.global_position.distance_squared_to(kid.global_position) < b.global_position.distance_squared_to(kid.global_position))
-		if not men.is_empty():
-			c.chase(men[0])
 		end = await _watch(c, 60.0, seen)
 		if seen.has("мужчина fight") or not is_instance_valid(kid):
 			break
@@ -570,13 +559,6 @@ func _raids() -> void:
 		var n := [int(F.war.raid.n), int(F.war.raid.m)]
 		var hurt := {}
 		var t := 0.0
-		var lost := []
-		var dead := {}  # кто ушёл жить в другое место, тот не погиб
-		Kin.spy = func(what: String, w: Dictionary, r: Dictionary) -> void:
-			if what == "умер":
-				dead[w.id] = int(dead.get(w.id, 0)) + 1
-			if what in ["умер", "выбыл"]:
-				lost.append("%s %s %s" % [what, w.get("name", "?"), r.get("i", "-")])
 		Engine.time_scale = 2.0
 		while not F.war.raid.is_empty() and t < 230.0:
 			await T.sec(1.0)
@@ -585,21 +567,16 @@ func _raids() -> void:
 				if is_instance_valid(q) and q.brain is War.Warrior and (q.brain as War.Warrior).down:
 					hurt[q.get_instance_id()] = true
 		T.ok(F.war.raid.is_empty(), "набег %d кончился за %d с, шло %d против %d, тяжелораненых %d" % [k + 1, t, n[0], n[1], hurt.size()])
-		Kin.spy = Callable()
-		print("    убыли: %s, погибло в бою по счёту набега %s" % [lost, F.war.raid.get("dead", "набег кончен")])
-		T.ok(dead.values().all(func(c: int) -> bool: return c <= 1), "погибло не больше одного с каждой стороны: %s, было %s, стало %s" % [dead, was, [int(vil.pop), int(foe.pop)]])
+		T.ok(was[0] - int(vil.pop) <= 1 and was[1] - int(foe.pop) <= 1, "погибло не больше одного с каждой стороны: %s -> %s" % [was, [int(vil.pop), int(foe.pop)]])
 		T.ok(not War.rested(vil) and not War.rested(foe), "обе отдыхают")
 		await T.sec(20.0)
 		T.ok(F.people.all(func(q: Variant) -> bool: return not is_instance_valid(q) or (q as Person).guest or (q as Person).village != vil or not (q as Person).brain is War.Warrior), "защитники снова живут обычной жизнью")
-	while Kin.size(vil) > 4 and not (vil.get("kin", []) as Array).is_empty():
+	while Kin.size(vil) > 4:
 		Kin.leave(vil, int(vil.kin[-1].i))
-	if Kin.size(vil) > 4:
-		vil.mob = {"m": maxi(0, 4 - (vil.kin as Array).size()), "w": 0}  # в городе не все поимённо
-		vil.pop = Kin.size(vil)
 	vil.erase("raided")
 	F.war.declare(foe, vil, "проба")
 	F.war.strike(foe, vil)
-	T.ok(F.war.raid.is_empty() and not F.war.at_war(foe, vil) and int(vil.pop) == 4, "на четверых не нападают: дань и мир, людей %d, набег %s, война %s" % [int(vil.pop), not F.war.raid.is_empty(), F.war.at_war(foe, vil)])
+	T.ok(F.war.raid.is_empty() and not F.war.at_war(foe, vil) and int(vil.pop) == 4, "на четверых не нападают: дань и мир")
 	Engine.time_scale = 1.0
 
 

@@ -91,7 +91,7 @@ func rig_up() -> void:
 	var chain: bool = piece.data.get("rope", "chain" if k.get("chain", false) else "rope") == "chain"
 	if _cord:
 		_cord.queue_free()
-	_cord = G.many()
+	_cord = MultiMeshInstance3D.new()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = G.mesh("lamp_chain" if chain else "lamp_rope")

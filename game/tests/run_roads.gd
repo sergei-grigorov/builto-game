@@ -44,19 +44,7 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(9.0)
 		var f: Vector3 = w.fire
 		t.ok(G.world.road(f.x + 1.0, f.z) > 0.8, "у огня утоптано %.2f" % G.world.road(f.x + 1.0, f.z))
-		# В стороне от улиц и дорог к соседям: их проложили нарочно.
-		var lanes := []
-		for q in F.around(w.p, 3):
-			lanes.append_array(q.get("streets", []))
-		var free := 0
-		var worn := 0
-		for i in 24:
-			var p := G.flat(f) + Vector2.from_angle(i * TAU / 24.0) * 85.0
-			if lanes.any(func(q: Array) -> bool: return Layout.near_line(q[0], p.x, p.y) < 9.0) or not F.at(Vector3(p.x, f.y, p.y), 60.0).get("id", w.id) == w.id:
-				continue
-			free += 1
-			worn += int(G.world.road(p.x, p.y) >= 0.5)
-		t.ok(free >= 6 and worn == 0, "в поле трава: мест %d, протоптано %d" % [free, worn])
+		t.ok(G.world.road(f.x + 60.0, f.z + 60.0) < 0.5, "в поле трава %.2f" % G.world.road(f.x + 60.0, f.z + 60.0))
 		if only.contains("v"):
 			await Y._look(t, f + Vector3(0, 0.5, 0), Vector3(16, 7.0, 18), "ro_village")
 			await Y._look(t, f + Vector3(0, 0.5, 0), Vector3(7, 1.7, 9), "ro_low")
