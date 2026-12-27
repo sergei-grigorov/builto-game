@@ -1073,8 +1073,7 @@ func _give_way(dir: Vector3, sp: float) -> Array:
 		var on := -me.dot(u)  # сколько до самого близкого места на пути
 		if on <= 0.0:
 			return [dir, sp, Vector3.ZERO]
-		# Угол, который огибают по дороге, - не цель: у него не ждут, а обходят и игрока.
-		if not busy and _path.size() <= 1 and on > dir.length() - 0.2 and (me + dir).length() < room:
+		if not busy and on > dir.length() - 0.2 and (me + dir).length() < room:
 			if r > room + 0.45:
 				return [dir, sp, Vector3.ZERO]  # идёт к самому игроку: подходит, чтобы можно было говорить, а не встаёт поодаль
 			_yaw = lerp_angle(_yaw, atan2(me.x, me.z), lag(0.1))
@@ -1344,7 +1343,7 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 	elif _path.size() == 1 and brain != null:
 		if _path_free:
 			_path[0] = to  # путь свободен, а цель идёт: смотрит на неё саму
-	while _path.size() > 1 and (G.flat(_path[0] - global_position).length() < 0.55 or _rounded()):
+	while _path.size() > 1 and G.flat(_path[0] - global_position).length() < 0.55:
 		_path.remove_at(0)
 		_aimed = Vector3.INF
 	var go := (_path[0] - global_position) * Vector3(1, 0, 1)
@@ -1414,16 +1413,6 @@ func _door_of(r: Array) -> Dictionary:
 		if G.flat(d - c).length() < 2.6 and absf(d.y + 0.4 - global_position.y) < 1.7:
 			return Doorway.of(village, d + Vector3(0, 0.4, 0))
 	return {}
-
-
-## У самого поворота дороги стоит игрок: вплотную к углу не подойти. Обошёл его и дальше путь свободен - угол пройден.
-func _rounded() -> bool:
-	var a := _path[0]
-	var p := G.player
-	if p.vehicle != null or absf(p.global_position.y - global_position.y) > 1.5 or G.flat(a - p.global_position).length() > ELBOW:
-		return false
-	var left := G.flat(_path[1] - global_position).length()
-	return (G.flat(a - global_position).length() < 0.9 or left < G.flat(_path[1] - a).length()) and Route.clear(global_position, _path[1])
 
 
 ## Упёрся и стоит: сперва ищет другую дорогу, в третий раз кладёт ношу и отходит.

@@ -174,7 +174,7 @@ func _volley(t: Node, v: Vehicle) -> void:
 	Hold.stow(v, "stone", 40)
 	P.deck = v
 	Engine.time_scale = 4.0
-	await t.sec(150.0)  # шестеро на такой корабль: на пушку у них уходят минуты
+	await t.sec(90.0)
 	Engine.time_scale = 1.0
 	var guns := v.battery.guns
 	var ready := guns.filter(func(p: Build.Piece) -> bool: return p.data.get("load", false)).size()
