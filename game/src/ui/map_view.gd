@@ -19,7 +19,7 @@ var _villages: Array[Dictionary] = []
 func _ready() -> void:
 	_c = G.flat(G.player.global_position)
 	clip_contents = true
-	_villages = G.folk.around(G.player.global_position, 3, true, true)
+	_villages = G.folk.around(G.player.global_position, 3, false, true)
 	_paper = G.player.bag.count("map") > 0
 	var v := VBoxContainer.new()
 	v.position = Vector2(14, 14)

@@ -1073,8 +1073,7 @@ func _give_way(dir: Vector3, sp: float) -> Array:
 		var on := -me.dot(u)  # сколько до самого близкого места на пути
 		if on <= 0.0:
 			return [dir, sp, Vector3.ZERO]
-		# Угол, который огибают по дороге, - не цель: у него не ждут, а обходят и игрока.
-		if not busy and _path.size() <= 1 and on > dir.length() - 0.2 and (me + dir).length() < room:
+		if not busy and on > dir.length() - 0.2 and (me + dir).length() < room:
 			if r > room + 0.45:
 				return [dir, sp, Vector3.ZERO]  # идёт к самому игроку: подходит, чтобы можно было говорить, а не встаёт поодаль
 			_yaw = lerp_angle(_yaw, atan2(me.x, me.z), lag(0.1))
@@ -1167,11 +1166,7 @@ func _lying_near() -> Array:
 		var z := x.cross(Vector3.UP)
 		var half := func(d: Vector3) -> float: return absf(xf.basis.x.dot(d)) * s.x + absf(xf.basis.y.dot(d)) * s.y + absf(xf.basis.z.dot(d)) * s.z
 		var top := xf.origin.y + (minf(tall, s.y + 0.12) if s.x > 0.6 else tall)
-		var lies := Detour.flush(xf, s) if s.x > 0.6 else INF
-		if lies < INF:
-			# Лежит по земле, хоть бы и вдоль склона: верх считают там, где через него идут, а не посередине.
-			top = xf.origin.y + xf.basis.x.y * clampf((global_position - xf.origin).dot(xf.basis.x), -s.x, s.x) + lies
-		if lies == INF and top - global_position.y > STEP and top - tall * 2.0 - global_position.y < 1.4:
+		if top - global_position.y > STEP and top - tall * 2.0 - global_position.y < 1.4:
 			piled.append(Route.slab(Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), xf.origin), half.call(x), half.call(z)))
 			continue
 		if top - global_position.y < 0.04 or top - global_position.y > STEP or G.flat(xf.origin - global_position).length() > 1.4 + maxf(s.x, s.z):
@@ -1230,7 +1225,6 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 	if _path.is_empty() or G.flat(to - _path_to).length() > 0.6 and _path_t < _path_long - 0.35 or _path_t <= 0.0:
 		if G.flat(to - _path_to).length() > 1.5:
 			_path_v = 0
-			_snags.clear()
 		_path_to = to
 		_path_t = 4.0 + float(seed_v % 10) * 0.1
 		_path_long = _path_t
@@ -1305,8 +1299,6 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 					continue
 				if e[1]:
 					tail.append(to)
-				elif G.flat(to - G.player.global_position).length() > 3.0:
-					continue  # издали смотрят только на игрока, а к лежанке, делу и костру подходят вплотную
 				to = e[0]
 				break
 			if not home_v.is_empty():
@@ -1314,8 +1306,6 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 				if Detour.short:
 					_path_t = 0.7
 					_path_long = _path_t
-		if G.flat(to - global_position).length() < 30.0 and all.any(func(r: Array) -> bool: return r.size() == 4 and Route.gap(r, to) < -0.02 and Route.gap(r, global_position) >= -0.02):
-			all.append_array(Route.posts(to))
 		_high = _high.filter(func(h: Array) -> bool: return float(h[1]) > Route._now())
 		for h: Array in _high:
 			all.append(h[0])
@@ -1324,9 +1314,6 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 				all.append(_block[0])
 			else:
 				_block.clear()
-		if Pits.short:
-			_path_t = minf(_path_t, 0.4)  # земля впереди ещё не промерена: дорогу прикинут снова, пока он не дошёл до края
-			_path_long = _path_t
 		_path_free = not tail.is_empty() or G.flat(to - _path_to).length() < 0.05
 		_asked += 1
 		if all.is_empty():
@@ -1351,7 +1338,7 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 	elif _path.size() == 1 and brain != null:
 		if _path_free:
 			_path[0] = to  # путь свободен, а цель идёт: смотрит на неё саму
-	while _path.size() > 1 and (G.flat(_path[0] - global_position).length() < 0.55 or _rounded()):
+	while _path.size() > 1 and G.flat(_path[0] - global_position).length() < 0.55:
 		_path.remove_at(0)
 		_aimed = Vector3.INF
 	var go := (_path[0] - global_position) * Vector3(1, 0, 1)
@@ -1408,14 +1395,6 @@ func _over_land(to: Vector3, dt: float) -> Vector3:
 		return global_position if heavy and Ford.deep(p.x, p.z) else to
 	_bank = (way as PackedVector3Array).duplicate()
 	_bank_t = 25.0
-	# Дорогу вокруг воды ищут, не глядя на дома: поворот, что пришёлся на дом, выносят за стену, а то к нему не подойти.
-	var at_v := G.folk.at(global_position, 80.0)
-	for r: Array in Route.yards(at_v, global_position) if not at_v.is_empty() else []:
-		for i in _bank.size() - 1:
-			if Route.gap(r, _bank[i]) < 0.6:
-				var o := Route.outside(r, _bank[i], 0.9)
-				if not Ford.deep(o.x, o.z):
-					_bank[i] = o
 	# Дорога могла быть найдена для соседа: в начало не возвращается.
 	while _bank.size() > 1 and not Ford.crosses(global_position, _bank[1]):
 		_bank.remove_at(0)
@@ -1431,34 +1410,7 @@ func _door_of(r: Array) -> Dictionary:
 	return {}
 
 
-## У самого поворота дороги стоит игрок: вплотную к углу не подойти. Обошёл его и дальше путь свободен - угол пройден.
-func _rounded() -> bool:
-	var a := _path[0]
-	var p := G.player
-	if p.vehicle != null or absf(p.global_position.y - global_position.y) > 1.5 or G.flat(a - p.global_position).length() > ELBOW:
-		return false
-	var left := G.flat(_path[1] - global_position).length()
-	return (G.flat(a - global_position).length() < 0.9 or left < G.flat(_path[1] - a).length()) and Route.clear(global_position, _path[1])
-
-
-var _snags: Array = []  # где упирался по дороге к этой цели: [место, сколько раз]
-
-
-## Который раз упёрся на этом самом месте. Дорога бывает и в сорок шагов: зацепился в начале, обошёл, зацепился в конце - это не тупик.
-## Но кто цепляется без конца, тому всё равно не дойти.
-func _snag() -> int:
-	var n := 0
-	for e: Array in _snags:
-		n += int(e[1])
-	for e: Array in _snags:
-		if G.flat((e[0] as Vector3) - global_position).length() < 2.5:
-			e[1] = int(e[1]) + 1
-			return maxi(int(e[1]), 3 if n >= 7 else 0)
-	_snags.append([global_position, 1])
-	return 3 if n >= 7 else 1
-
-
-## Упёрся и стоит: сперва ищет другую дорогу, в третий раз на том же месте кладёт ношу и отходит.
+## Упёрся и стоит: сперва ищет другую дорогу, в третий раз кладёт ношу и отходит.
 func _baffled() -> void:
 	if not _bank.is_empty():
 		_bank.clear()
@@ -1466,13 +1418,12 @@ func _baffled() -> void:
 	_path.clear()
 	_told = _asked  # дорога, которую ещё ищут, ведёт туда же, где упёрся
 	_path_t = 0.0
-	_path_v = _snag()
+	_path_v += 1
 	if _path_v >= 2 and (_climb_out() or _squeeze_out()):
 		return
 	var f := Vector3(-sin(_yaw), 0, -cos(_yaw))
 	if _path_v >= 3 and not _steps.is_empty():
 		_path_v = 0
-		_snags.clear()
 		_block.clear()
 		_drop_steps()
 		_goal = global_position - f * 3.5
@@ -1884,7 +1835,7 @@ func _follow(dt: float) -> Vector3:
 					_left = 0.0
 					_baffled()
 					return to if not _steps.is_empty() else Vector3.ZERO
-				if blind and to.length() > float(s.r) + 3.0:  # а кому шага-другого не хватило, тот отсюда и дотянется
+				if blind:
 					var over := Brain.footing(s.go)
 					global_position = Vector3(s.go.x, (over if over > G.world.top(s.go.x, s.go.z) + 0.05 else G.world.surface(s.go.x, s.go.z, minf(s.go.y, over) + 1.0)) + 0.1, s.go.z)
 				elif s.do in Toil.HARD and to.length() > float(s.r) + 3.0:
@@ -2080,8 +2031,7 @@ func _plan() -> void:
 		_t = 1.0
 		return
 	var storm := Folk.storm()
-	var yard: Variant = village.get("crew")
-	if _steps.is_empty() and not storm and not (is_instance_valid(yard) and h < 18.6 and (yard as Crew).lays(self)):  # кому сейчас класть, того к котлу не зовут: стряпают другие
+	if _steps.is_empty() and not storm:
 		_steps = Kitchen.village(self)
 		if not _steps.is_empty():
 			if _lying:
@@ -2134,7 +2084,7 @@ func _plan() -> void:
 			_yaw = atan2(-(village.fire.x - global_position.x), -(village.fire.z - global_position.z))
 		return
 	var crew: Crew = village.get("crew")
-	if crew and (role in ["builder", "hunter", "smith", "farmer"] and (role != "farmer" or not (village.queue as Array).is_empty() and G.rng.randf() < 0.5) or crew.lays(self) or crew.short(self)):
+	if crew and role in ["builder", "hunter", "smith", "farmer"] and (role != "farmer" or not (village.queue as Array).is_empty() and G.rng.randf() < 0.5):
 		_steps = crew.next(self)
 		if not _steps.is_empty():
 			_on = false
@@ -2613,9 +2563,6 @@ func _arrive() -> void:
 	if state == "work":
 		_yaw = atan2(-to.x, -to.z)
 	_t = G.rng.randf_range(7.0, 16.0)
-	var late := h + float(seed_v % 10) * 0.08
-	if (late > 22.0 or late < 5.8) and global_position.distance_to(home) > 2.5:
-		_t = 1.0  # обошёл преграду - и дальше к постели, а не стоит посреди ночи
 
 
 func hurt(dmg: float, _from: Vector3, who: Node3D) -> void:

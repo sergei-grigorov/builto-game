@@ -351,17 +351,7 @@ static func lone(item: String, data: Dictionary) -> ArrayMesh:
 	var c := PackedColorArray()
 	var uv := PackedVector2Array()
 	_pane(v, n, c, uv, [item, Transform3D.IDENTITY, Vector3(Fitted.LONE.x, Fitted.LONE.y, 0.3), data])
-	var a := []
-	a.resize(Mesh.ARRAY_MAX)
-	a[Mesh.ARRAY_VERTEX] = v
-	a[Mesh.ARRAY_NORMAL] = n
-	a[Mesh.ARRAY_COLOR] = c
-	a[Mesh.ARRAY_TEX_UV] = uv
-	if v.size() < 600:
-		return G.sewn(a)
-	var m := _done(v, n, c, uv)
-	G._note(m, [a])
-	return m
+	return _done(v, n, c, uv)
 
 
 ## Где кончается стена и начинается свес крыши.
@@ -637,14 +627,14 @@ static func _parted(v: PackedVector3Array, n: PackedVector3Array, c: PackedColor
 		plain.append(simple)
 	im.generate_lods(60.0, -1.0, [])
 	var m := im.get_mesh()
-	G.note(m, "plain", plain)
+	m.set_meta("plain", plain)
 	return m
 
 
 ## Раздать краски частям модели: в рабочем потоке, где её лепят, материалов не трогаем.
 static func _painted(m: ArrayMesh) -> ArrayMesh:
-	var plain: Variant = G.noted(m, "plain")
-	if plain != null:
+	if m != null and m.has_meta("plain"):
+		var plain: Array[bool] = m.get_meta("plain")
 		for i in plain.size():
 			m.surface_set_material(i, G.mat("built" if plain[i] else "house"))
 	return m
@@ -652,7 +642,7 @@ static func _painted(m: ArrayMesh) -> ArrayMesh:
 
 ## Чем красить узел с этой сеткой: null - у частей краски свои.
 static func _coat(m: Mesh) -> Material:
-	return null if G.noted(m, "plain") != null else G.mat("house")
+	return null if m != null and m.has_meta("plain") else G.mat("house")
 
 
 static func _quad(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, t: Transform3D, w: float, h: float, col: Color, kind: float) -> void:
@@ -801,11 +791,10 @@ static func cook(key: String) -> bool:
 	if _cooking != "":
 		return false
 	var whole := Ruins.plain(key)
-	var baked := Baked.find(_pack_of(key), key) if not _unbaked.has(key) else []
-	if not baked.is_empty():
+	if not _unbaked.has(key) and Baked.has(_pack_of(key), key):
 		_cooking = key
 		G.job(func() -> void:
-			var got: Variant = Baked.read(_pack_of(key), baked, key)
+			var got: Variant = Baked.take(_pack_of(key), key)
 			(func() -> void:
 				if got == null:
 					_unbaked[key] = true  # не прочлось - слепим сами, как без готового
@@ -830,7 +819,7 @@ static func cook(key: String) -> bool:
 			var list := pieces(whole)
 			(func() -> void:
 				_drafts[key] = {"list": list, "all": list + ([["ashlar"], ["block"], ["adobe"], ["log"], ["beam"]] if key != whole else []), "at": 0}
-				_cooking = "").call_deferred(), false, Vector3.INF, false)
+				_cooking = "").call_deferred())
 		return false
 	if not _ready_part(_drafts[key], 1200):
 		return false
@@ -912,19 +901,13 @@ static func warm(us: int) -> bool:
 				continue
 			var m: String = d.part.mesh
 			var far := Build.far_mesh(id, m)
-			_cold.append_array([[far, m], [far, id], [far, far], [m, m], ["~", far]])
+			_cold.append_array([[far, m], [far, id], [far, far], [m, m]])
 			for i in int(d.part.get("vary", 0)):
-				_cold.append_array([[m + str(i), m + str(i)], ["~", Build.far_mesh(id, m + str(i))]])
+				_cold.append([m + str(i), m + str(i)])
 			if d.part.has("alt"):
-				_cold.append_array([[d.part.alt, d.part.alt], ["~", Build.far_mesh(id, d.part.alt)]])
-		for b: String in ["man0", "man1", "man2", "woman0", "woman1", "smith", "sailor", "captain", "guard", "boy", "girl"]:
+				_cold.append([d.part.alt, d.part.alt])
+		for b: String in ["man0", "man1", "man2", "woman0", "woman1", "smith", "sailor", "captain", "guard"]:
 			_cold.append(["", b])
-		for n: String in G._models:
-			if n.begins_with("a_") and (n.ends_with("_body") or n.ends_with("_wing") or n.begins_with("a_fish_") or n == "a_shark"):
-				_cold.append(["^", n])
-		for n: String in G._people:
-			if n.begins_with("a_") and n.ends_with("_far"):
-				_cold.append(["*", n.trim_prefix("a_").trim_suffix("_far")])
 		for k: String in Build.PEEL + ["p_awn0", "p_awn1", "p_awn2", "p_arc", "p_course", "p_cobble", "p_boards", "p_belt", "p_quoin", "p_plank2", "p_block_mid", "p_adobe_mid", "p_brick_mid"]:
 			for e: String in ["", "0", "1", "_l", "_r"]:
 				_cold.append([k + e, k + e])
@@ -933,26 +916,13 @@ static func warm(us: int) -> bool:
 		if Time.get_ticks_usec() > until:
 			return false
 		var q: Array = _cold.pop_back()
-		if q[0] == "~":
-			if G.has_mesh(q[1]):
-				Build._husk(G.mesh(q[1]))  # силуэт для сеток тени
-			continue
-		if q[0] == "^":
-			Coarse.mesh(q[1], Flock.NEAR)
-			Coarse.mesh(q[1], Flock.FAR)
-			continue
-		if q[0] == "*":
-			Creature.hide_of(q[1])
-			continue
-		if q[0] == "" and not G._people.has(q[1] + "_far"):
-			continue
 		if q[0] == "":
 			Figures.body_mesh(q[1])
 			Figures.body_mesh(q[1], true)
 			Figures.poses()
 		elif G.has_mesh(q[0]):
 			_prime(G.mesh(q[0]), q[1])
-	return Sight.warm(until)
+	return true
 
 
 static func _dye(paint: Variant, m: Mesh, key: String) -> Color:
@@ -1209,7 +1179,7 @@ func lay_soon(v: Dictionary) -> bool:
 		var got := _drawn(job)
 		(func() -> void:
 			_marking.erase(job.id)
-			_settled(v, job, got)).call_deferred(), false, Vector3.INF, false)
+			_settled(v, job, got)).call_deferred())
 	return false
 
 
@@ -1227,7 +1197,7 @@ func _ask(v: Dictionary) -> void:
 	var job := _job(v)
 	G.job(func() -> void:
 		var got := _drawn(job)
-		(func() -> void: _settled(v, job, got)).call_deferred(), false, Vector3.INF, false)
+		(func() -> void: _settled(v, job, got)).call_deferred())
 
 
 func _survey(v: Dictionary) -> void:
@@ -1245,7 +1215,7 @@ func _survey(v: Dictionary) -> void:
 			(func() -> void:
 				t.busy = false
 				if towns.get(job.id) == t:
-					_settled(v, job, got)).call_deferred(), false, Vector3.INF, false)
+					_settled(v, job, got)).call_deferred())
 		return
 	t.busy = true
 	var used := _used(v)
@@ -1276,7 +1246,7 @@ func _survey(v: Dictionary) -> void:
 			_frame(t)
 			tread(v)
 			G.flora.cleared(t.box)
-			t.dirty = true).call_deferred(), false, Vector3.INF, false)
+			t.dirty = true).call_deferred())
 
 
 ## Что уже занято: [x, z, радиус].
@@ -2291,8 +2261,7 @@ func _still(t: Town, m: ArrayMesh, at: Transform3D) -> MultiMeshInstance3D:
 
 ## Камни вокруг цоколя у подробной модели. В саму модель они не входят: там их три ряда, а два нижних почти везде в земле, и половина всех
 ## граней дома рисовалась впустую. Кладём те, что видны, как у настоящего дома (Build.coat).
-## Какие видны, смотрит рабочий поток: это сотня камней по четыре точки земли, и у большого дома кадр вставал на 28 мс. melt - камни проступают.
-func _curb(t: Town, i: int, melt := false) -> void:
+func _curb(t: Town, i: int) -> void:
 	if t.curb.has(i):
 		(t.curb[i] as Node).queue_free()
 		t.curb.erase(i)
@@ -2300,22 +2269,8 @@ func _curb(t: Town, i: int, melt := false) -> void:
 	var key: String = l[4]
 	if Ruins.stage(key) > 0 or key[0] == "s" and not Houses.has(key) or bare(key) or Publics.is_key(key) or not G.has_mesh("p_curb_l"):
 		return
-	var f := xf(l) * SNUG
-	if not G.player.active:
-		_lay_curb(t, i, _visible_stones(key, f), melt)
-		return
-	var id := (t.fine[i] as Node).get_instance_id() if t.fine.get(i) != null else 0  # делу - номер, а не узел: см. G.rush
-	G.rush(func() -> void:
-		var open := _visible_stones(key, f)
-		(func() -> void:
-			# Пока считали, модель могли сменить или убрать: у новой камни свои.
-			var lots: Array = t.v.get("lots", [])  # город могли разметить заново
-			if is_instance_valid(t.node) and is_instance_id_valid(id) and is_same(t.fine.get(i), instance_from_id(id)) and not t.curb.has(i) and i < lots.size() and is_same(lots[i], l):
-				_lay_curb(t, i, open, melt)).call_deferred())
-
-
-static func _visible_stones(key: String, f: Transform3D) -> Array[Transform3D]:
 	var foot := _foot(key)
+	var f := xf(l) * SNUG
 	var open: Array[Transform3D] = []
 	for q: Transform3D in Build.clad("block", Transform3D(Basis.IDENTITY, Vector3(0, -0.85, 0)), Vector3(foot.x, 1.7, foot.y), {})[1]:
 		var x := f * q
@@ -2325,10 +2280,6 @@ static func _visible_stones(key: String, f: Transform3D) -> Array[Transform3D]:
 			low = minf(low, minf(G.world.height(p.x, p.z), G.world.top(p.x, p.z)))  # землю у дома могли и срезать
 		if x.origin.y > low - 0.28:
 			open.append(x)
-	return open
-
-
-func _lay_curb(t: Town, i: int, open: Array[Transform3D], melt: bool) -> void:
 	if open.is_empty():
 		return
 	var n := _still(t, _stones(), open[0])
@@ -2337,8 +2288,6 @@ func _lay_curb(t: Town, i: int, open: Array[Transform3D], melt: bool) -> void:
 		n.multimesh.set_instance_transform(k, open[k])
 	n.material_override = G.mat("built")
 	t.curb[i] = n
-	if melt:
-		Melt.show(n)
 	_steps(t, i, n)
 
 
@@ -2347,24 +2296,21 @@ func _steps(t: Town, i: int, curb: MultiMeshInstance3D) -> void:
 	var l: Array = (t.v.lots[i] as Array).duplicate()
 	if int(l[6]) != 1:
 		return
-	var id := curb.get_instance_id()  # делу - номер, а не узел: см. G.rush
 	G.rush(func() -> void:
 		var list := pieces(l[4], i)
 		(func() -> void:
-			var c := instance_from_id(id) as Node
-			if c == null or not is_instance_valid(t.node) or c.is_queued_for_deletion():
+			if not is_instance_valid(curb) or not is_instance_valid(t.node) or curb.is_queued_for_deletion():
 				return
-			var front := _front(l, list, i, t.v.get("lots", []))
+			var front := _front(l, list, i, t.v.lots)
 			if front.is_empty():
 				return
 			G.rush(func() -> void:
 				var m := bake(front)
 				(func() -> void:
-					var o := instance_from_id(id) as Node
-					if o == null or o.is_queued_for_deletion() or t.curb.get(i) != o:
+					if not is_instance_valid(curb) or curb.is_queued_for_deletion() or t.curb.get(i) != curb:
 						return
 					var n := _still(t, m, xf(l) * SNUG)
-					n.reparent(o)
+					n.reparent(curb)
 					if G.player.active:
 						Melt.show(n)).call_deferred())).call_deferred())
 
@@ -2458,8 +2404,10 @@ func _draw(t: Town, me: Vector3) -> void:
 				var late: bool = one == null and t.plain.has(i) and G.player.active
 				one = _still(t, model(l[4])[0], f * (OVER if late else SNUG))
 				t.fine[i] = one
-				_curb(t, i, late)
+				_curb(t, i)
 				if late:
+					if t.curb.has(i):
+						Melt.show(t.curb[i])
 					t.rising[i] = true
 					Melt.show(one, func() -> void:
 						one.multimesh.set_instance_transform(0, f * SNUG)

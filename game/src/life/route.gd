@@ -130,30 +130,6 @@ static func stacks(v: Dictionary) -> Array:
 	return out
 
 
-static var _posts := {}  # место -> [до каких пор верно, следы]
-
-
-## Цель внутри чужого следа, но не в комнате: у прилавка, под навесом, у крыльца. След целиком тут не годится, поэтому нужны сами столбы и
-## стенки рядом с целью, а то поворот дороги придётся прямо на столб.
-static func posts(to: Vector3) -> Array:
-	var key := Vector3i((to * 2.0).round())
-	var m: Array = _posts.get(key, [])
-	if not m.is_empty() and float(m[0]) > _now():
-		return m[1]
-	var foot := []
-	for id in G.build.structure.near(to + Vector3(0, 0.9, 0), 4.0):
-		var p: Build.Piece = G.build.parts.get(id)
-		if p and p.folk > 0 and p.v == null and p.item != "door" and not p.data.has("gate"):
-			var e := Detour._foot(p)
-			if not e.is_empty() and gap(e, to) > 0.05:
-				foot.append(e)
-	if _posts.size() > 60:
-		_posts.clear()
-	var out: Array = Detour._lump(foot).filter(func(r: Array) -> bool: return gap(r, to) > 0.05)
-	_posts[key] = [_now() + FRESH, out]
-	return out
-
-
 static func _rect(at: Transform3D, f: Vector2) -> Array:
 	var x := (at.basis.x * Vector3(1, 0, 1)).normalized()
 	var xf := Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), at.origin)

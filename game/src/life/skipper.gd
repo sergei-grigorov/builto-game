@@ -23,14 +23,12 @@ var model := ""  # вид встречного, см. Traders.stranger
 var lane := {}  # путь торговца к ближайшему порту: {to, spot, way}
 
 
-## ship - судно, которое уже построил рабочий поток, см. Traders.raise.
-func launch(at: Vector3, foe: Vehicle, ship: Vehicle = null) -> void:
+func launch(at: Vector3, foe: Vehicle) -> void:
 	var to := (foe.global_position - at) * Vector3(1, 0, 1)
 	_way = to.normalized().rotated(Vector3.UP, 0.25 if kind == "trader" else 0.1)
 	if model == "":
 		model = "cutter" if foe._len < 14.0 else "ketch" if kind == "trader" or foe._len < 20.0 else "brig"
-	var pose := Transform3D(Basis.looking_at(_way, Vector3.UP), at + Vector3(0, 0.1, 0))
-	v = Traders.stand(ship, pose) if ship else Traders.spawn(model, pose)
+	v = Traders.spawn(model, Transform3D(Basis.looking_at(_way, Vector3.UP), at + Vector3(0, 0.1, 0)))
 	v.global_position.y += minf(0.0, Traders.line(model) + 0.3)  # сразу по своей осадке, а не плюхается с высоты
 	v.folk = "sea"
 	Magazine.dress(v)
@@ -43,7 +41,7 @@ func launch(at: Vector3, foe: Vehicle, ship: Vehicle = null) -> void:
 					p.data.paint = "232124"
 			elif p.data.get("form", "") in ["skin", "cap"]:
 				p.data.paint = "3a322c" if p.data.form == "skin" else "8a3626"
-	var near := G.folk.around(at, 6, true)
+	var near := G.folk.around(at, 6)
 	var style: String = near[0].style if not near.is_empty() else "wood"
 	village = {"id": "sea%d" % (randi() & 0xffff), "p": at, "style": style, "name": Lang.t("Торговое судно") if kind == "trader" else Lang.t("Пираты"), "pop": 9, "done": ["fire", "house", "smith"], "plots": [], "knows": {"iron": true, "glass": true, "ship": true}, "rep": 12 if kind == "trader" else -60, "born": true, "work": 0.0, "last": G.sky.time, "queue": [], "fire": at, "seen": true, "stock": {}, "coins": 160 + randi() % 200, "quest": {}, "stock_day": -1, "a0": 0.0}
 	if kind == "pirate":

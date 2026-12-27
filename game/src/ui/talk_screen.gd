@@ -218,7 +218,7 @@ func _rumor() -> void:
 ## Что рассказывают в этой деревне: соседи, другие земли, советы. Годится и для разговоров в таверне.
 static func rumors(who: Person, home: Dictionary) -> Array[String]:
 	var out: Array[String] = []
-	var a := G.folk.around(who.global_position, 2, true)
+	var a := G.folk.around(who.global_position, 2)
 	for v in a:
 		if v != home and not v.seen:
 			var d: Vector3 = v.p - who.global_position

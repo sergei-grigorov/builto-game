@@ -215,7 +215,7 @@ func _survey(v: Dictionary) -> void:
 			_asked.erase(v.id)
 			if G.game == null or not G.folk.villages.has(v.id):
 				return
-			_settle(v, keep + got if keep.size() + got.size() > 2 else [], old, rank, port)).call_deferred(), false, Vector3.INF, false)
+			_settle(v, keep + got if keep.size() + got.size() > 2 else [], old, rank, port)).call_deferred())
 
 
 ## Берег разметили: переложить, что было, а новому дать первые запасы.

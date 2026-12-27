@@ -404,7 +404,7 @@ static func ready(key: String) -> bool:
 		_busy = true
 		G.job(func() -> void:
 			pieces(key)
-			(func() -> void: _busy = false).call_deferred(), false, Vector3.INF, false)
+			(func() -> void: _busy = false).call_deferred())
 	return has
 
 

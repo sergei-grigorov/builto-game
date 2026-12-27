@@ -21,7 +21,6 @@ func run(t: Node, seed_v: int) -> void:
 		if v.is_empty():
 			t.ok(false, "нет деревни из %s" % s)
 			continue
-		v.pop = maxi(int(v.pop), 9)  # на хуторе втроём не успеть и строить, и носить
 		await _logs(t, v)
 
 
