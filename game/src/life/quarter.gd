@@ -41,6 +41,7 @@ class Town:
 	var vanes := {}  # номер -> крылья, колесо, стрелки, см. Vanes
 	var real := {}  # номер -> {ids, todo, done}
 	var dirty := true
+	var sorting := {}  # картинка города, которую сейчас раскладывают по порциям, см. _draw
 	var busy := false
 	var box := AABB()
 	var lit := false
@@ -1795,7 +1796,31 @@ func _open(t: Town, i: int) -> void:
 	var plan: Array = r.plan
 	G.rush(func() -> void:
 		var got := _cut(plan)
-		_cut_done.call_deferred(r, got))
+		var mine := _pieces_of(got)  # пока список у нас: дальше его разбирает игра
+		Build.preview(mine, [2], [false, true])  # таким дом встаёт на место своей модели
+		_cut_done.call_deferred(r, got)
+		# А подойдут ближе - вид понадобится подробнее. Считаем на своих копиях: сами детали уже у игры.
+		G.job(func() -> void:
+			var same := _pieces_of(_cut(plan))
+			Build.preview(same, [1, 0], [true])
+			_dressed.call_deferred(mine, same), false, (plan[1] as Transform3D).origin))
+
+
+static func _pieces_of(got: Array) -> Array[Build.Piece]:
+	var out: Array[Build.Piece] = []
+	for part: int in [0, 1, 3]:
+		for q: Array in got[part]:
+			out.append(q[0])
+	return out
+
+
+## Подробный вид готов: отдать его тем же деталям дома, если их с тех пор не тронули.
+static func _dressed(all: Array[Build.Piece], same: Array[Build.Piece]) -> void:
+	for i in all.size():
+		var p := all[i]
+		var q := same[i]
+		if p.looks_mesh == q.looks_mesh and p.looks_paint == q.looks_paint and p.looks_size == q.looks_size and p.looks_xf == q.looks_xf:
+			p.looks.merge(q.looks)
 
 
 ## Раскроить дом: детали на своих местах, с весом и прочностью, - [что снаружи, обстановка низа, очаги, обстановка верхних этажей]. Считает рабочий поток, мира не трогает.
@@ -1958,16 +1983,18 @@ static func _foot(key: String) -> Vector2:
 
 
 func _work(t: Town, me: Vector3) -> void:
-	if t.dirty and t.node.is_inside_tree() and G.room(&"город", _began):
+	if not t.sorting.is_empty():
+		_draw(t)
+	elif t.dirty and t.node.is_inside_tree() and G.room(&"город", _began):
 		var u := Time.get_ticks_usec()
 		if _cooked(t):
 			t.dirty = false
 			t.baked = -1
-			_draw(t, me)
+			_sort(t, me)
 		elif t.baked != _mesh.size():
 			# Какие дома уже вылеплены, те и показываем, а не ждём все.
 			t.baked = _mesh.size()
-			_draw(t, me)
+			_sort(t, me)
 		G.cost(&"город", u)
 	# Модель уходит, только когда детали уже нарисованы: иначе дом мигал бы. Проверяем до раскладки следующих:
 	# пока она идёт, готовые дома рисовались бы дважды.
@@ -1977,7 +2004,7 @@ func _work(t: Town, me: Vector3) -> void:
 			_stoke(t, i, me)
 		if r.done and not r.get("seen", false) and G.build.drawn(r.ids):
 			r.seen = true
-			t.dirty = true
+			_upset(t)
 	if t.drafts != _drawings and not t.near.is_empty() and G.room(&"дом", _began):
 		var u := Time.get_ticks_usec()
 		_unfold(t, me)
@@ -2123,7 +2150,7 @@ func _fold(t: Town, i: int, quick := false) -> void:
 		t.fine[i] = _still(t, model(t.v.lots[i][4])[0], xf(t.v.lots[i]) * SNUG)
 		_curb(t, i)
 	t.real.erase(i)
-	t.dirty = true
+	_upset(t)
 
 
 ## Убрать детали свёрнутых домов: понемногу за кадр, иначе это рывок.
@@ -2158,7 +2185,7 @@ func _keep(t: Town, i: int) -> void:
 	t.v.lots[i].resize(8)
 	t.v.lots[i][7] = snappedf(G.sky.time, 0.01)
 	t.real.erase(i)
-	t.dirty = true
+	_upset(t)
 
 
 ## Дом тронули: сломали деталь, покрасили.
@@ -2194,7 +2221,7 @@ func strike(a: Vector3, b: Vector3) -> bool:
 				r.todo = []
 				r.done = true
 				G.build.hurry(r.ids)
-				t.dirty = true
+				_upset(t)
 				return true
 	return false
 
@@ -2451,16 +2478,40 @@ static func _put_in(groups: Dictionary, name: String, i: int, at: Transform3D) -
 	g[1].append(at)
 
 
-func _draw(t: Town, me: Vector3) -> void:
-	var groups := {}
-	var seen := {}
-	var plain := {}
-	var here := G.flat(me)
-	var simple := BARE[clampi(G.opt.get("quality", 1), 0, 2)]
+## Дом сменил вид: недоложенная раскладка уже врёт, начинаем её заново.
+static func _upset(t: Town) -> void:
+	t.sorting = {}
+	t.dirty = true
+
+
+const SORT := 400  # мкс на раскладку домов по кучам за кадр: дворов две с лишним сотни, и на ходу это каждые пять метров
+
+
+func _sort(t: Town, me: Vector3) -> void:
+	t.sorting = {"i": 0, "here": G.flat(me), "groups": {}, "seen": {}, "plain": {}, "shut": {}, "lots": t.v.get("lots", [])}
+	_draw(t)
+
+
+## Какой дом каким показать. Сперва по порциям раскладываем их по кучам, ничего не трогая, а потом картинка меняется вся разом.
+func _draw(t: Town) -> void:
+	var j: Dictionary = t.sorting
 	var lots: Array = t.v.get("lots", [])
+	if not is_same(lots, j.lots) or not t.node.is_inside_tree():
+		t.sorting = {}  # город разметили заново
+		t.dirty = true
+		return
+	var groups: Dictionary = j.groups
+	var seen: Dictionary = j.seen
+	var plain: Dictionary = j.plain
+	var shut: Dictionary = j.shut
+	var here: Vector2 = j.here
+	var simple := BARE[clampi(G.opt.get("quality", 1), 0, 2)]
 	var reach := FINE[clampi(G.opt.get("quality", 1), 0, 2)]
-	var shut := {}
-	for i in lots.size():
+	var until := Time.get_ticks_usec() + SORT
+	for i in range(j.i, lots.size()):
+		if i % 8 == 7 and i > int(j.i) and G.player.active and Time.get_ticks_usec() > until:
+			j.i = i
+			return
 		var l: Array = lots[i]
 		if int(l[6]) != 1 or not cooked(l[4]) or t.real.has(i) and t.real[i].get("seen", false):
 			continue
@@ -2468,31 +2519,14 @@ func _draw(t: Town, me: Vector3) -> void:
 		var f: Transform3D = spot.f
 		var gap := here.distance_to(spot.at)
 		if gap < SCREEN and _cover(l[4]) != null:
-			shut[i] = true
-			if not t.cover.has(i) or (t.cover[i] as OccluderInstance3D).occluder != _cover(l[4]):
-				if t.cover.has(i):
-					(t.cover[i] as Node).free()
-				t.cover[i] = Cover.hang(t.node, _cover(l[4]), f)
+			shut[i] = l[4]
 		var fine := gap < reach
 		if fine:
-			seen[i] = true
-			var one: MultiMeshInstance3D = t.fine.get(i)
-			if one == null or one.multimesh.mesh != model(l[4])[0]:
-				if one:
-					one.queue_free()
-				var late: bool = one == null and t.plain.has(i) and G.player.active
-				one = _still(t, model(l[4])[0], f * (OVER if late else SNUG))
-				t.fine[i] = one
-				_curb(t, i, late)
-				if late:
-					t.rising[i] = true
-					Melt.show(one, func() -> void:
-						one.multimesh.set_instance_transform(0, f * SNUG)
-						t.rising.erase(i)
-						t.dirty = true)
+			seen[i] = l[4]
 			if gap < Shade.REACH + 15.0:  # дальше тени уже нет
 				_put_in(groups, spot.shade, i, f)
-		if not fine or t.rising.has(i):
+		# Проступающую подробную модель держит простая, пока та не проявится вся.
+		if not fine or t.rising.has(i) or t.fine.get(i) == null and t.plain.has(i) and G.player.active:
 			plain[i] = true
 			_put_in(groups, spot.near if gap < simple else spot.far, i, f)
 		if not spot.bare:
@@ -2501,6 +2535,31 @@ func _draw(t: Town, me: Vector3) -> void:
 			_put_in(groups, spot.base, -1 - i if sunk else i, spot.sunk if sunk else spot.stone)
 		if t.lit and spot.lit:
 			_put_in(groups, spot.lamp, i, f)
+	t.sorting = {}
+	for i: int in shut:
+		if not t.cover.has(i) or (t.cover[i] as OccluderInstance3D).occluder != _cover(shut[i]):
+			if t.cover.has(i):
+				(t.cover[i] as Node).free()
+			t.cover[i] = Cover.hang(t.node, _cover(shut[i]), xf(lots[i]))
+	for i: int in seen:
+		if t.real.has(i) and t.real[i].get("seen", false) or lots[i][4] != seen[i]:
+			t.dirty = true  # пока раскладывали, дом стал настоящим или другим
+			continue
+		var f := xf(lots[i])
+		var one: MultiMeshInstance3D = t.fine.get(i)
+		if one == null or one.multimesh.mesh != model(seen[i])[0]:
+			if one:
+				one.queue_free()
+			var late: bool = one == null and plain.has(i) and t.plain.has(i) and G.player.active
+			one = _still(t, model(seen[i])[0], f * (OVER if late else SNUG))
+			t.fine[i] = one
+			_curb(t, i, late)
+			if late:
+				t.rising[i] = true
+				Melt.show(one, func() -> void:
+					one.multimesh.set_instance_transform(0, f * SNUG)
+					t.rising.erase(i)
+					t.dirty = true)
 	for i: int in t.fine.keys():
 		if not seen.has(i):
 			if plain.has(i) and G.player.active:
@@ -2604,5 +2663,5 @@ func finished(v: Dictionary) -> void:
 				p.data.lot = "%s:%d" % [v.id, i]
 				ids.append(id)
 	t.real[i] = {"ids": ids, "todo": [], "rest": [], "loft": [], "done": true, "r": s.length() + 1.0, "warm": [], "fires": []}
-	t.dirty = true
+	_upset(t)
 	v.moved = float(v.get("moved", 0.0)) + 0.3  # в новый дом переедет семья: своя или от соседей

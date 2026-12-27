@@ -22,6 +22,7 @@ var _y0 := 0.0
 var _deck: Vehicle = null  # на чьей палубе стояли: вместе с ней едет и снимок
 var _deck_was := Transform3D()
 var _odd := false
+var _waits := 0  # сколько кадров снимок уже ждёт
 var _at := {}  # судно -> где оно было при прошлом снимке
 
 
@@ -95,9 +96,15 @@ func follow(eye: Vector3, sun: Vector3) -> void:
 	shot = false
 	var ride := _ride()
 	var seen := ride.affine_inverse() * eye  # на ходу судна снимок едет вместе с палубой, и отошли мы от него, только если идём по ней
-	if _tick <= 0.0 or seen.distance_squared_to(_was) > SLACK * SLACK or G.player != null and G.player.deck != _deck:
-		_shoot(eye, sun)
-		ride = Transform3D()
+	var moved: bool = G.player != null and G.player.deck != _deck
+	if _tick <= 0.0 or seen.distance_squared_to(_was) > SLACK * SLACK or moved:
+		# Снимок - самый тяжёлый проход теней. В кадре, где и без него встала новая земля или дом, он ждёт следующего, но не дольше трёх.
+		if not moved and _waits < 3 and _was != Vector3.INF and G.spare(G.SHARE, 0) < G.SHARE / 2:
+			_waits += 1
+		else:
+			_waits = 0
+			_shoot(eye, sun)
+			ride = Transform3D()
 	_eye.global_transform = ride * _shot
 	_aim()
 	# При частом кадре живое снимаем через один: тридцати раз в секунду теням хватает.
@@ -132,7 +139,7 @@ func _shoot(eye: Vector3, sun: Vector3) -> void:
 	_shot = Transform3D(b, c + sun * 130.0)
 	_cam.global_transform = _shot
 	# Вдоль луча берём только то, чья тень ещё не растаяла: при низком солнце в снимок попадала половина города.
-	var flat := (REACH + SLACK) * sqrt(maxf(0.0, 1.0 - sun.y * sun.y)) + 2.0
+	var flat := (REACH + SLACK + 1.0) * sqrt(maxf(0.0, 1.0 - sun.y * sun.y)) + 2.0
 	for k: Camera3D in [_cam, _eye]:
 		k.near = maxf(1.0, 130.0 - flat - 60.0 * absf(sun.y))  # мачты и деревья выше 60 м не бывают
 		k.far = 130.0 + flat + 40.0 * absf(sun.y)

@@ -48,6 +48,7 @@ class Piece:
 	var looks_mesh := ""
 	var looks_paint := ""
 	var pack: Pack = null  # с кем вместе лежит в записи
+	var dealt := false  # какой из похожих сеток её рисовать, уже решено, см. _deal
 	var known: Array = []  # вес и прочность, если их уже счёл рабочий поток, см. draw
 
 	func _touch() -> void:
@@ -149,14 +150,20 @@ static func _press(p: Piece) -> float:
 
 ## Отдать деталь расчёту прочности.
 func _weigh(p: Piece) -> void:
+	var h: Array = p.known[2] if p.known.size() > 2 else Build._heft(p)
+	structure.add(p.id, h[0], h[1], _props(p), h[2] or _grounded(p), _press(p), h[3], h[4])
+	if int(h[5]) and structure.has_method("set_loose"):
+		structure.set_loose(p.id, h[5])
+
+
+## Какой её видит расчёт: [место, размер, держится ли сама, кровля ли, пришита ли, чем не держится]. Мира не трогает.
+static func _heft(p: Piece) -> Array:
 	if p.fix == "lamp" and (p.data.has("how") or p.data.has("hold")):
 		# Подвешенное держится за своё (Fixture) и само никого не подпирает.
-		structure.add(p.id, p.xf, Vector3.ONE * 0.04, _props(p), true, _press(p), false, false)
-		return
+		return [p.xf, Vector3.ONE * 0.04, true, false, false, 0]
 	if Nooks.light(p.data, p.item, p.size):
 		# Картина, шкаф, камин стен не подпирают и сами под ними не ломаются. Упадут, когда под ними или за ними пусто: см. _topple.
-		structure.add(p.id, p.xf, Vector3.ONE * 0.04, _props(p), true, _press(p), false, false)
-		return
+		return [p.xf, Vector3.ONE * 0.04, true, false, false, 0]
 	var thin := p.stuff == "wood" and p.fix == "" and Mason.sheet(p.size)
 	var pinned := thin and (p.nailed or p.data.has("pegs")) and not p.data.has("slat")
 	# Клин достаёт до бревна и через щель: обшивка ложится на круглые брёвна не всей плоскостью.
@@ -175,10 +182,7 @@ func _weigh(p: Piece) -> void:
 		if size.x - a - b > 0.1:
 			size.x -= a + b
 			xf = xf * Transform3D(Basis.IDENTITY, Vector3((a - b) * 0.5, 0, 0))
-	structure.add(p.id, xf, size, _props(p), _grounded(p), _press(p), Items.get_def(p.item).get("part", {}).get("roof", false), pinned)
-	var lone := _loose(p, sev)
-	if lone:
-		structure.set_loose(p.id, lone)
+	return [xf, size, false, Items.get_def(p.item).get("part", {}).get("roof", false), pinned, _loose(p, sev)]
 
 
 enum { LAID = 1, SEVERED = 2, STUB = 4, BOARD = 8 }  # то же, что в core/structure
@@ -186,8 +190,8 @@ enum { LAID = 1, SEVERED = 2, STUB = 4, BOARD = 8 }  # то же, что в core
 
 ## Чем деталь не держится. Бревно в стене лежит на нижнем и на верхнем не висит; перерубленное держится за один конец, только пока
 ## короткое; вырубленное с обеих сторон скатывается.
-func _loose(p: Piece, sev: int) -> int:
-	if p.stuff != "wood" or p.fix != "" or p.data.has("poly") or Shaped.of(p.data) or p.data.has("nook") or not structure.has_method("set_loose"):
+static func _loose(p: Piece, sev: int) -> int:
+	if p.stuff != "wood" or p.fix != "" or p.data.has("poly") or Shaped.of(p.data) or p.data.has("nook"):
 		return 0
 	var out := SEVERED if sev else 0
 	if p.data.has("slat") and not p.data.has("firm") or not p.nailed and (sev or not p.data.has("pegs")) and minf(p.size.y, p.size.z) > 0.09:
@@ -265,7 +269,52 @@ static func draw(item: String, xf: Transform3D, size: Vector3, data: Dictionary,
 	p.hp = clampf(size.x * size.y * size.z * float(Items.STUFF[p.stuff].rho) * 0.9, 18.0, 260.0)
 	if sure:
 		p.known = [_props(p), _press(p)]
+		p.known.append(_heft(p))
 	return p
+
+
+## Какой из похожих сеток её рисовать: у камней их три, доски двух цветов. n - любой номер, лишь бы у соседей разный.
+static func _deal(p: Piece, dp: Dictionary, n: int) -> void:
+	p.dealt = true
+	if dp.has("vary"):
+		p.mesh += str(n % int(dp.vary))
+	elif dp.has("alt") and n % 3 == 0:
+		p.mesh = dp.alt
+	elif p.data.has("alt"):
+		p.mesh = "p_plank2" if int(p.data.alt) else dp.mesh  # кусок той же доски - того же цвета
+	elif p.item == "plank" and n % 2 == 0:
+		p.mesh = "p_plank2"
+
+
+## Одеть детали дома заранее, в рабочем потоке: из чего сложится их вид при такой подробности. Участку останется сложить готовые числа.
+## Сколько краски на участке, знает только он сам: если рядом крашеный сосед, вид посчитается по-старому, на месте.
+static func preview(all: Array[Piece], lods: Array[int], puffs: Array[bool]) -> void:
+	var painted := {}
+	for p in all:
+		if p.data.has("paint") or p.data.has("back"):
+			painted[region_of(p.xf.origin)] = true
+	for i in all.size():
+		var p := all[i]
+		if not p.dealt:
+			_deal(p, Items.get_def(p.item).get("part", {"stuff": "wood", "mesh": "p_plank"}), i)
+		if p.data.has("poly") or Rig.soft(p) or p.fix in ["lashed", "sling"] or p.fix == "lamp" and p.data.has("how") or Shaped.of(p.data) or Notch.of(p.data) or p.data.has("nook") or p.item == "trough":
+			continue
+		var paint := painted.has(region_of(p.xf.origin))
+		p.looks.clear()
+		p.looks_xf = p.xf
+		p.looks_size = p.size
+		p.looks_mesh = p.mesh
+		p.looks_paint = _tone(p)
+		for lod in lods:
+			var look := []
+			for puff in puffs:
+				if look.is_empty() or PATCH.has(p.item):  # пухлость есть только у кровли
+					look = _look(p, lod, true, paint, puff)
+				p.looks[_kind(lod, puff, true, paint)] = look
+
+
+static func _kind(lod: int, puff: bool, clad_: bool, painted: bool) -> int:
+	return lod * 8 + (4 if puff else 0) + (2 if clad_ else 0) + (1 if painted else 0)
 
 
 ## Поставить готовую деталь.
@@ -275,14 +324,8 @@ func place(p: Piece, calm := false) -> int:
 	var dp: Dictionary = Items.get_def(item).get("part", {"stuff": "wood", "mesh": "p_plank"})
 	p.id = _next
 	_next += 1
-	if dp.has("vary"):
-		p.mesh += str(p.id % int(dp.vary))
-	elif dp.has("alt") and p.id % 3 == 0:
-		p.mesh = dp.alt
-	elif data.has("alt"):
-		p.mesh = "p_plank2" if int(data.alt) else dp.mesh  # кусок той же доски - того же цвета
-	elif item == "plank" and p.id % 2 == 0:
-		p.mesh = "p_plank2"
+	if not p.dealt:
+		Build._deal(p, dp, p.id)
 	parts[p.id] = p
 	if not _packs.has(p.id >> 5):
 		_packs[p.id >> 5] = Pack.new()
@@ -646,7 +689,7 @@ func _embody(p: Piece, r: Dictionary) -> void:
 		p.node.visible = false
 
 
-func visual_xf(p: Piece) -> Transform3D:
+static func visual_xf(p: Piece) -> Transform3D:
 	var d: Dictionary = Items.get_def(p.item)
 	if d.part.get("real", false):
 		var off := Vector3.ZERO if p.mesh in MID else Vector3(0, -p.size.y * 0.5, 0)
@@ -955,7 +998,7 @@ func _gather(j: Dictionary, until: float) -> bool:
 	var groups: Dictionary = j.groups
 	var ids: Array = j.ids
 	var painted: bool = j.painted
-	var kind := int(j.lod) * 8 + (4 if j.puff else 0) + (2 if j.clad else 0) + (1 if painted else 0)
+	var kind := Build._kind(int(j.lod), j.puff, j.clad, painted)
 	var i: int = j.i
 	while i < ids.size():
 		if i % 4 == 3 and Time.get_ticks_usec() > until:
@@ -1067,7 +1110,7 @@ static func _sided(out: Array, p: Piece, m: String, at: Transform3D, painted: bo
 
 
 ## Из каких моделей складывается вид детали: [имя, числа для MultiMesh]. С «~» - то, что рисует только тень.
-func _look(p: Piece, lod: int, clad: bool, painted: bool, puff := true) -> Array:
+static func _look(p: Piece, lod: int, clad: bool, painted: bool, puff := true) -> Array:
 	var out := []
 	var m := p.mesh
 	if lod > 1 or lod == 1 and p.stuff != "wood" and p.stuff != "thatch":
@@ -1494,7 +1537,7 @@ static func whole(p: Piece) -> Array:
 	q.data = p.data
 	q.size = Vector3(float(was[0]), p.size.y, p.size.z)
 	q.xf = p.xf * Transform3D(Basis.IDENTITY, Vector3(-float(was[1]), 0, 0))
-	var at := G.build.visual_xf(q)
+	var at := Build.visual_xf(q)
 	return [at, q, float(was[1])]
 
 
@@ -1504,7 +1547,7 @@ static func _wood(p: Piece) -> Array:
 	var q: Piece = w[1]
 	var back := (w[0] as Transform3D).affine_inverse()
 	var src := []
-	for e: Array in G.build._look(q, 0, true, true) if p.v == null else [[p.mesh, _pack([w[0]], true, Paint.tint(p, p.mesh))]]:
+	for e: Array in Build._look(q, 0, true, true) if p.v == null else [[p.mesh, _pack([w[0]], true, Paint.tint(p, p.mesh))]]:
 		if str(e[0]).begins_with("~") or not G.has_mesh(e[0]):
 			continue
 		var f: PackedFloat32Array = e[1]

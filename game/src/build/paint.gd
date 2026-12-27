@@ -80,9 +80,8 @@ static var _halves: Dictionary = {}
 ## Половина сетки: та, что смотрит в эту сторону. Торцы идут вместе с лицом.
 static func half(name_: String, face: int, front: bool) -> String:
 	var key := "%s|%d%s" % [name_, face, "f" if front else "b"]
-	if _halves.has(key):
+	if G.peek(_halves, key) != null:
 		return key
-	_halves[key] = true
 	var m := G.mesh(name_)
 	var out := ArrayMesh.new()
 	for s in m.get_surface_count():
@@ -90,7 +89,9 @@ static func half(name_: String, face: int, front: bool) -> String:
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _cut(a, face, front))
 	learn(key, null if G.noted(m, "tone") != null else m.surface_get_arrays(0)[Mesh.ARRAY_COLOR], m)
 	G.note(out, "kinds", G.kinds(m))
-	G.keep_mesh(key, out)
+	if G.peek(_halves, key) == null:  # красить могут сразу из двух потоков
+		G.keep_mesh(key, out)
+		G.keep(_halves, key, true)  # после сетки: по этой метке её уже берут
 	return key
 
 

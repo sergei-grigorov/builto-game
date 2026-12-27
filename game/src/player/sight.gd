@@ -25,7 +25,7 @@ static func first(a: Vector3, b: Vector3) -> Dictionary:
 	for id in G.build.structure.near(mid, r + 1.2):
 		var p: Build.Piece = G.build.parts.get(id)
 		if p != null and p.body != null and solid_lies(p):
-			best = _nearer(best, a, b, faces(G.mesh(p.mesh)), G.build.visual_xf(p), "piece", p)
+			best = _nearer(best, a, b, faces(G.mesh(p.mesh)), Build.visual_xf(p), "piece", p)
 	for f in G.fires.list:
 		if f.global_position.distance_squared_to(mid) < (r + 1.6) * (r + 1.6):
 			for q: Array in f.look():

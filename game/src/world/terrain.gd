@@ -111,9 +111,16 @@ func update_around(p: Vector3) -> void:
 
 func _drop(k: Vector3i) -> void:
 	var q: Dictionary = _chunks[k]
-	_free_piece(q)
-	for i: Vector3i in q.parts:
-		_free_piece(q.parts[i])
+	for e: Dictionary in [q] + q.parts.values():
+		for n: Variant in [e.mi, e.body]:
+			if n != null and G.player and G.player.active:
+				(n as Node3D).visible = false
+				_waste.append(n)
+				if e.mi == n:
+					e.mi = null
+				else:
+					e.body = null
+		_free_piece(e)
 	_chunks.erase(k)
 
 
@@ -345,12 +352,24 @@ func _process(dt: float) -> void:
 	_lock.unlock()
 	for q: Array in land:
 		_tile_done(q[0], q[1], q[2], q[3])
-	for b: Dictionary in raw:
-		_knead(b)
+	var play: bool = G.player and G.player.active
+	for i in raw.size():
+		if i > 0 and play and raw[i].chunk != null:
+			_lock.lock()
+			_done = raw.slice(i) + _done  # формы новых кусков - по куску за кадр
+			_lock.unlock()
+			break
+		_knead(raw[i])
+	for i in mini(3, _waste.size()):
+		_waste.pop_back().queue_free()
 	var n := 0
 	var began := Time.get_ticks_usec()
+	var most := 1500 if got.size() + _want.size() < 7 else 3000  # отстаём - берём больше
 	for i in got.size():
-		if (n >= 2 or n > 0 and Time.get_ticks_usec() - began > 2000) and G.player and G.player.active:
+		var full := n > 0 and Time.get_ticks_usec() - began > most
+		while play and not full and not _stage(got[i]):
+			full = Time.get_ticks_usec() - began > most
+		if full:
 			_lock.lock()
 			_ripe = got.slice(i) + _ripe
 			_lock.unlock()
@@ -400,6 +419,35 @@ func _reach() -> void:
 					_deep_done = false
 
 
+var _waste: Array[Node] = []  # куски, от которых ушли: уже спрятаны, убираем понемногу
+
+
+## Новый кусок собирается не на виду: за раз - одна его часть, её тело и сетка. Встаёт он весь сразу, см. _apply. На телефоне восемь тел
+## с сетками за кадр были рывком на каждом шестнадцатом метре бега. Копка не ждёт. Правда - осталось только показать.
+func _stage(batch: Dictionary) -> bool:
+	if batch.chunk == null or batch.ver != _ver[batch.chunk]:
+		return true
+	var i := int(batch.get("set", 0))
+	if i >= (batch.got as Array).size():
+		return true
+	batch.set = i + 1
+	var g: Array = batch.got[i]
+	var q := {"mi": null, "body": null}
+	_place(q, Vector3(g[0]) * CHUNK * (0.5 if g[1] else 1.0), g[3], g[4], g[5], g[6], g[7])
+	if q.mi:
+		(q.mi as Node3D).visible = false
+	g.append(q)
+	return i + 1 >= (batch.got as Array).size()
+
+
+## Собранное не пригодилось.
+func _scrap(batch: Dictionary) -> void:
+	for g: Array in batch.got:
+		if g.size() > 8:
+			_free_piece(g[8])
+			g.resize(8)
+
+
 func _apply(batch: Dictionary) -> bool:
 	for c: Vector2i in batch.get("cols", {}):
 		_digs[c] -= 1
@@ -411,6 +459,7 @@ func _apply(batch: Dictionary) -> bool:
 		if _flying[k] <= 0:
 			_flying.erase(k)
 		if batch.ver != _ver[k] or maxi(absi(k.x - _center.x), absi(k.z - _center.z)) > radius + 1:
+			_scrap(batch)
 			return false
 		if not _chunks.has(k):
 			_chunks[k] = {"mi": null, "body": null, "parts": {}}
@@ -421,6 +470,22 @@ func _apply(batch: Dictionary) -> bool:
 		var k: Vector3i = g[0]
 		var c := Vector3i(k.x >> 1, k.y >> 1, k.z >> 1) if part else k
 		if not _chunks.has(c) or part and _part_ver.get(k, 0) != g[2]:
+			if g.size() > 8:
+				_free_piece(g[8])
+			continue
+		if g.size() > 8:
+			var made: Dictionary = g[8]
+			var was: Dictionary = _chunks[c].parts.get(k, {}) if part else _chunks[c]
+			if not was.is_empty():
+				_free_piece(was)
+			if part:
+				_chunks[c].parts[k] = made
+			else:
+				made.parts = was.parts
+				_chunks[c] = made
+			if made.mi:
+				(made.mi as Node3D).visible = true
+			any = any or g[3] != null
 			continue
 		var q: Dictionary = _chunks[c]
 		if part:

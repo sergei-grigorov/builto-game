@@ -287,6 +287,19 @@ func _f(where: String) -> void:
 					off = maxf(off, (sk._now[b] - sk._put[b]).length() * 2.0 / maxf(sk._fine, sk._late_fine))
 	T.ok(lost == 0, "%s: соседей по клеткам столько же, сколько перебором: пар %d, потеряно %d" % [where, pairs, lost])
 	T.ok(off < 1.1, "%s: придержанная поза отстаёт не больше чем на четверть точки: %.2f от неё" % [where, off])
+	# Вид деталей дома, сложенный заранее рабочим потоком, обязан быть тем же, что посчитал бы участок.
+	var ready_ := 0
+	var bad := 0
+	var bare := 0
+	for id: int in G.build.parts:
+		var o: Build.Piece = G.build.parts[id]
+		if not o.data.has("lot") or ready_ > 1500:
+			continue
+		bare += int(o.looks.is_empty())
+		for kind: int in o.looks:
+			ready_ += 1
+			bad += int(Build._look(o, kind / 8, kind & 2 != 0, kind & 1 != 0, kind & 4 != 0) != o.looks[kind])
+	T.ok(bad == 0, "%s: вид деталей домов готов заранее и верен: %d, врут %d, без вида %d" % [where, ready_, bad, bare])
 	print("СКЕЛЕТЫ %s: поз посчитано %d, скелетов тронуто %d" % [where, seen, touched])
 
 
