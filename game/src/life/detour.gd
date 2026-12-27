@@ -257,8 +257,7 @@ static func flush(xf: Transform3D, s: Vector3) -> float:
 	var thick := absf(xf.basis.y.y) * s.y + absf(xf.basis.z.y) * s.z
 	for e: float in [-1.0, 0.0, 1.0]:
 		var p := xf.origin + xf.basis.x * s.x * e
-		# Конец может и повиснуть над ямкой: через бревно идут посередине, а не по торцу.
-		if p.y + thick - G.world.top(p.x, p.z) >= Person.STEP + (0.0 if e == 0.0 else 0.25):
+		if p.y + thick - G.world.top(p.x, p.z) >= Person.STEP:
 			return INF
 	return thick
 

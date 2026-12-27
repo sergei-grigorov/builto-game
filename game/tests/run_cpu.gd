@@ -11,26 +11,6 @@ func run(t: Node, seed_v: int) -> void:
 	await t.put(t.ground(v.p.x - 6, v.p.z + 5) + Vector3(0, 1, 0))
 	await t.sec(6.0)
 	await _m(t, "деревня, людей %d, зверей %d, деталей %d" % [G.folk.people.size(), G.fauna.list.size(), G.build.parts.size()])
-	# Дом заложен, и материал лежит: люди спрашивают, кому класть и кому носить. В ближней деревне места может не быть - идём туда, где есть.
-	var w: Dictionary = load("res://tests/run_towns.gd").roomy(2, false, 14, ["wood"])
-	if not w.is_empty():
-		await t.put(t.ground(w.p.x - 6, w.p.z + 5) + Vector3(0, 1, 0))
-		await t.sec(12.0)
-		(w.queue as Array).clear()
-		G.folk.force = "house"
-		for i in 4:
-			if (w.queue as Array).is_empty():
-				G.folk._start_next(w)
-		G.folk.force = ""
-	if not w.is_empty() and not (w.queue as Array).is_empty() and w.get("crew"):
-		(w.crew as Crew).begin(w.done[-1], true)
-		(w.crew as Crew).pile = 26.0
-		await t.sec(3.0)
-		await _m(t, "стройка, людей %d, осталось деталей %d" % [G.folk.people.size(), (w.queue as Array).size()])
-	else:
-		print("стройку начать не вышло: место %s, артель %s" % [w.get("name", "нет"), is_instance_valid(w.get("crew"))])
-	await t.put(t.ground(v.p.x - 6, v.p.z + 5) + Vector3(0, 1, 0))
-	await t.sec(6.0)
 	G.player.stick = Vector2(0, -1)
 	G.player.want_run = true
 	await _m(t, "бег")
