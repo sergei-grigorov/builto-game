@@ -198,7 +198,8 @@ func next(q: Person) -> Array:
 	var away := over.next(q)
 	if not away.is_empty():
 		return away
-	var got := gifts.job(q)
+	# Материал лежит, а плотник свободен - он кладёт. Разбросанное снесут остальные.
+	var got := gifts.job(q) if not lays(q) else []
 	if not got.is_empty():
 		return got
 	if q.role == "smith" and Folk.tier(v) < Ages.metal(v) and G.rng.randf() < 0.6:
@@ -236,6 +237,11 @@ func next(q: Person) -> Array:
 	if pile < want:
 		return _fetching(q)
 	return []
+
+
+## Мастер, которому есть что класть прямо сейчас: носить за других его не зовут.
+func lays(q: Person) -> bool:
+	return q.role in ["builder", "smith"] and able()
 
 
 ## Сколько плотников и кузнецов сейчас дома. Ушли все в лес или в поход - кладут, кто остался, а не копят брёвна до полной кучи.
