@@ -399,10 +399,6 @@ float Generator::gate(float x, float z) const {
     return smooth(0.18F, 0.42F, noise2(x / 75, z / 75, seed_ + 30));
 }
 
-bool Generator::shallow(float x, float z, float depth) const {
-    return lerp(7.0F, -3.0F, gate(x, z)) <= depth;
-}
-
 bool Generator::mouth(float x, float z, const Column& c, float step) const {
     return c.height >= 4 && c.rock < 0.2F && cave(x, std::floor(c.height / step) * step, z, c) <= 0;
 }

@@ -46,8 +46,6 @@ static func seen(p: Vector3, far := 60.0) -> bool:
 static func _wear(b: Brain) -> String:
 	if b is Jail.Watch or b is Jail.Taker or b is Jail.Keeper:
 		return "guard"
-	if b is Settlers.Rider or b is Settlers.Passenger:
-		return ""  # едет, а не служит: одет в своё
 	var ship: Variant = b.get("ship")
 	if ship is Vehicle:
 		return "captain" if b.get("helm") == true and (ship as Vehicle)._len > 9.0 else "sailor"

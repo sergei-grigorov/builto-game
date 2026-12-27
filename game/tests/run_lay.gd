@@ -218,27 +218,10 @@ func _cross(t: Node, Y: RefCounted) -> void:
 func _doorway(t: Node, v: Dictionary) -> void:
 	var P := G.player
 	var door: Build.Piece = null
-	var all := []
 	for id: int in G.build.structure.near(v.fire, 45.0):
 		var q: Build.Piece = G.build.parts.get(id)
-		if q and q.fix == "door" and q.node is Fitted and not q.data.has("pair"):
-			all.append(q)
-	all.sort_custom(func(a: Build.Piece, b: Build.Piece) -> bool: return a.xf.origin.distance_to(P.global_position) < b.xf.origin.distance_to(P.global_position))
-	# Нужна дверь, где бревно вдоль прохода ложится в самый проём, а не за порог: в тесной избе ему мешает печь.
-	for q: Build.Piece in all:
-		var x := q.xf.basis.orthonormalized().x
-		var o := x.cross(Vector3.UP).normalized()
-		await t.put(q.xf.origin + o * 2.6)
-		await t.sec(1.0)
-		if not q.data.get("open", false):
-			(q.node as Fitted).toggle()
-			await t.sec(1.0)
-		var by := G.ray(q.xf.origin + Vector3(0, 0.2, 0) + o * 0.12, q.xf.origin + Vector3(0, -3, 0) + o * 0.12, G.LAYER_TERRAIN | G.LAYER_BUILD)
-		var in_ := Lay.plan({"id": "log", "n": 1}, by, atan2(-o.z, o.x), 0.0) if not by.is_empty() else {"bad": "нет порога"}
-		print("    дверь ", q.xf.origin.snappedf(0.1), ": ", in_.get("bad", "") if in_.has("bad") else "до бревна %.2f" % G.flat((in_.xf as Transform3D).origin).distance_to(G.flat(q.xf.origin)))
-		if not in_.has("bad") and G.flat((in_.xf as Transform3D).origin).distance_to(G.flat(q.xf.origin)) < 1.6:
+		if q and q.fix == "door" and q.node is Fitted and not q.data.has("pair") and (door == null or q.xf.origin.distance_to(P.global_position) < door.xf.origin.distance_to(P.global_position)):
 			door = q
-			break
 	t.ok(door != null, "дверь рядом есть")
 	if door == null:
 		return

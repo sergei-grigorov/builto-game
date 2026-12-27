@@ -347,7 +347,10 @@ func _band() -> void:
 func _village(_seed: int) -> void:
 	_wipe()
 	var v: Dictionary = G.folk.around(P.global_position, 3)[0]
-	v = load("res://tests/run_towns.gd").alive(8, func(q: Dictionary) -> bool: return Fate.birth(q) == 1)  # в селе на сто ртов зайца в припасах не разглядеть
+	for q in G.folk.around(P.global_position, 3):
+		if int(q.pop) >= 5 and not q.has("empty"):
+			v = q
+			break
 	G.sky.time = floorf(G.sky.time) + 1.36
 	await T.put(v.p + Vector3(9, 1.0, 12))
 	await T.sec(10.0)
@@ -364,7 +367,6 @@ func _village(_seed: int) -> void:
 	for i in 40:
 		if not crew._taken.has("snare"):
 			man._drop_steps()  # охоту и прочее бросает: ждём именно силок
-			v.erase("snare_t")
 			var st := Trapper.village(crew, man)
 			if not st.is_empty():
 				man.assign(st)

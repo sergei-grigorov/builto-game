@@ -8,9 +8,6 @@ var _tick := 0.0
 ## Горит не только постройка: детали судов, деревья, кусты и вещи на земле. Ключ - сама деталь, вещь или номер растения.
 var wild: Dictionary = {}  # ключ -> {t, node, kind, ref, p}
 const WILD := 26
-const SOAK := 45.0  # столько секунд облитое не займётся снова
-var _wet: Dictionary = {}  # облитые детали -> до каких пор
-var _age := 0.0
 
 
 ## Огни на этом судне.
@@ -71,7 +68,6 @@ func warmth(p: Vector3) -> float:
 
 
 func _process(dt: float) -> void:
-	_age += dt
 	_tick -= dt
 	if _tick > 0.0:
 		return
@@ -280,7 +276,7 @@ func ignite_part(p: Build.Piece) -> void:
 	if p.v:
 		ignite_vehicle(p.v._real(p) if p.owner_id >= 0 else p, p.v)
 		return
-	if burning.has(p.id) or not Items.STUFF[p.stuff].burn or burning.size() > 40 or float(_wet.get(p.id, 0.0)) > _age:
+	if burning.has(p.id) or not Items.STUFF[p.stuff].burn or burning.size() > 40:
 		return
 	var n := Node3D.new()
 	add_child(n)
@@ -302,32 +298,6 @@ func part_gone(id: int) -> void:
 	if burning.has(id):
 		burning[id].node.queue_free()
 		burning.erase(id)
-
-
-## Ведро воды: гасит два-три ближних очага, а облитое рядом какое-то время не займётся. Отдаёт, сколько погасло.
-func splash(p: Vector3, r := 1.7, most := 3) -> int:
-	var near := []
-	for id: int in burning:
-		var d := (burning[id].node as Node3D).global_position.distance_to(p)
-		if d < r:
-			near.append([d, id])
-	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	for e: Array in near.slice(0, most):
-		part_gone(e[1])
-	if _wet.size() > 500:
-		for id: int in _wet.keys():
-			if float(_wet[id]) < _age:
-				_wet.erase(id)
-	for id in G.build.structure.near(p, r):
-		if not burning.has(id):
-			_wet[id] = _age + SOAK
-	var n := mini(near.size(), most)
-	for key: Variant in wild.keys():
-		var q: Dictionary = wild[key]
-		if n < most and is_instance_valid(q.node) and (q.node as Node3D).global_position.distance_to(p) < r + 0.6:
-			_wild_out(key)
-			n += 1
-	return n
 
 
 func douse(p: Vector3, r: float) -> bool:
@@ -385,9 +355,9 @@ var _seats := []
 func reseat() -> void:
 	for s: Array in _seats:
 		var f: Fire = s[0]
-		var at := G.arr_xf(s[1][1])
-		var v: Vehicle = G.game.host_of(int(s[1][0]), at.origin, f.global_position)
-		if v:
-			f.global_transform = v.global_transform * at
+		var i := int(s[1][0])
+		if i < G.game.vehicles.get_child_count():
+			var v := G.game.vehicles.get_child(i) as Vehicle
+			f.global_transform = v.global_transform * G.arr_xf(s[1][1])
 			f.ride(v)
 	_seats.clear()

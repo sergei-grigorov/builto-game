@@ -108,7 +108,7 @@ func food() -> float:
 ## Где стоит: у знакомой деревни или в какой стороне от игрока.
 func place() -> String:
 	var p := s.vessel.global_position
-	for v: Dictionary in G.folk.around(p, 3, true):
+	for v: Dictionary in G.folk.around(p, 3):
 		if v.get("seen", false) and G.flat(v.p).distance_to(G.flat(p)) < 350.0:
 			return Lang.t("у деревни %s") % v.name
 	var d := p - G.player.global_position

@@ -94,42 +94,12 @@ static func land(w: BuiltoWorld, org: Vector3, a: Array) -> Array:
 	return w.land_cover(org, a, SINK, FIRM)
 
 
-static var _pool: Array[ArrayOccluder3D] = []
-static var _last := 0  # с какого в прошлый раз искали
-static var _idle := 0  # сколько ссылок у заслона, который висит только в запасе: одна наша и сколько держит сам вопрос
-
-
-## Заслон из запаса: отслужившие не отпускаем, а берём снова. Список заслонов в движке без замка: новый в него вписывает главный поток,
-## а старый вычёркивает поток отрисовки, и два разом делили бы одно место, а счёт свободных сбивался бы до падения при выходе из мира.
 static func form(a: Array) -> ArrayOccluder3D:
 	if (a[0] as PackedVector3Array).is_empty():
 		return null
-	var o: ArrayOccluder3D = null
-	for i in _pool.size():
-		var k := (_last + i) % _pool.size()
-		if _uses(k) == _idle:
-			_last = k + 1
-			o = _pool[k]
-			break
-	if o == null:
-		_grow()
-		if _pool.size() == 1:
-			_idle = _uses(0)
-		o = _pool[-1]
-	var v: PackedVector3Array = a[0]
-	if v.size() % 4 == 3:
-		v.append(v[0])  # движок читает на 4 байта дальше списка: с лишней точкой это место ещё наше, а у большого заслона дальше чужая страница
-	o.set_arrays(v, a[1])
+	var o := ArrayOccluder3D.new()
+	o.set_arrays(a[0], a[1])
 	return o
-
-
-## Отдельной функцией: пока она не вышла, новый заслон держит и её черновая ячейка, и счёт ссылок вышел бы больше.
-static func _grow() -> void:
-	_pool.append(ArrayOccluder3D.new())
-
-
-static func _uses(k: int) -> int:
-	return _pool[k].get_reference_count()
 
 
 static func hang(parent: Node, o: Occluder3D, at := Transform3D()) -> OccluderInstance3D:

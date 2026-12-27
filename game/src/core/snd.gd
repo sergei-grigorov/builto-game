@@ -35,8 +35,10 @@ var _cock := 0.0
 
 
 func _ready() -> void:
-	# Шины Music и World лежат в default_bus_layout.tres: движок берёт их под своим замком ещё до первого кадра. Заводить их здесь нельзя:
-	# add_bus дописывает общий список без замка, пока звуковой поток по нему идёт, и тот писал бы в уже отпущенную память.
+	for b: String in ["Music", "World"]:
+		if AudioServer.get_bus_index(b) < 0:
+			AudioServer.add_bus()
+			AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
 	_music = AudioStreamPlayer.new()
 	_music.bus = "Music"
 	add_child(_music)

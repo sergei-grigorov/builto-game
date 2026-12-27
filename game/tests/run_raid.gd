@@ -496,32 +496,17 @@ func _c() -> void:
 	T.ok(S.foray.order("boats", prey, S.mates)[0], "ушли к судам")
 	var men: Array[Person] = []
 	Engine.time_scale = 2.0
-	var steps := PackedStringArray()
-	var t0 := Time.get_ticks_msec()
-	G.told.clear()
 	var fight: bool = await T.till(func() -> bool:
 		G.sky.time = floorf(G.sky.time) + minf(fposmod(G.sky.time, 1.0), 0.99)
-		if Time.get_ticks_msec() - t0 > steps.size() * 3000:
-			var who: Array = S.mates.map(func(m: Dictionary) -> Person: return S.person(m)).filter(func(q: Variant) -> bool: return q != null)
-			steps.append("%s, до судов %.0f м, наших на виду %d%s, дадут отпор %d, судов %d, прорублено %.0f, видели %s, поставленных %s" % [S.foray.now.get("stage", "-"), G.flat((who[0].global_position if not who.is_empty() else S.foray.where()) - G.vec(S.foray.now.get("at", [0, 0, 0]))).length() if S.foray.on() else -1.0, who.size(), " у %s" % who[0].global_position.snappedf(0.1) if not who.is_empty() else "", S.foray._guard(prey, who[0].global_position).size() if not who.is_empty() else -1, Foray._ships(prey).size(), float(S.foray.now.get("cut", 0.0)), S.foray.now.get("saw", "-"), men.map(func(q: Variant) -> String: return "%s %s" % [(q as Person).state, (q as Person).global_position.snappedf(0.1)] if is_instance_valid(q) else "пропал")])
 		if S.foray.now.get("stage", "") == "do" and men.is_empty():
 			for i in 2:
 				var q := Brain.spawn(prey, 700 + i, "hunter", G.vec(S.foray.now.at) + Vector3(3 + i, 0.3, 2), Brain.new())
-				# Житель появляется из своего дома, а ночью ещё и ляжет: ставим его к судам и не даём уйти. Проверяют бой, а не сон.
-				q._drop_steps()
-				q._way.clear()
-				q._get_up()
-				q.brain = Brain.new()
+				q.brain = null
 				q.guest = false
 				q.woman = false
-				q.state = "idle"
-				q.global_position = T.ground(float(S.foray.now.at[0]) + 3 + i, float(S.foray.now.at[2]) + 2) + Vector3(0, 0.1, 0)
-				q.reset_physics_interpolation()
 				men.append(q)
 		return not W.raid.is_empty(), 90.0)
 	T.ok(fight, "заметили и сцепились: наших %d, их %d" % [W.raid.get("men", []).size(), W.raid.get("foes", []).size()])
-	if not fight:
-		print("      по шагам:\n        ", "\n        ".join(steps), "\n      говорили: ", G.told)
 	var over: bool = await T.till(func() -> bool: return W.raid.is_empty() and S.foray._men.is_empty(), 240.0)
 	Engine.time_scale = 1.0
 	T.ok(over and S.mates.all(func(m: Dictionary) -> bool: return S.person(m) == null or S.person(m).brain is Mate), "бой кончился, наших %d: %s" % [S.mates.size(), S.foray.note()])
@@ -604,15 +589,13 @@ func _b() -> void:
 	Engine.time_scale = 2.0
 	var struck: bool = await T.till(func() -> bool: return S.mates.any(func(m: Dictionary) -> bool: return S.person(m) != null and (S.person(m).brain as Mate).task == "hew" and S.person(m).global_position.distance_to(ship.global_position) < ship._len), 90.0)
 	T.ok(struck, "рубят борт сами, у судна")
-	# Топор рисуют в руке, когда на человека смотрят: к судну и поворачиваются.
-	await T.aim(ship.global_position + Vector3(0, 0.5, 0))
 	await T.sec(2.0)
 	for m: Dictionary in S.mates:
 		var q := S.person(m)
 		if q and (q.brain as Mate).task == "hew":
 			var o := ship.global_transform.affine_inverse() * q.global_position
 			var gap := absf(o.x) - Foray._skin(ship, signf(o.x), o.z)
-			T.ok(gap < 0.95 and q._tool.mesh != null, "%s у самого борта с топором: %.2f м, в руке «%s», виден %s, до игрока %.0f м, плывёт %s" % [m.name, gap, q._want_tool(), not Creature.unseen(q), q.global_position.distance_to(G.player.global_position), q._afloat])
+			T.ok(gap < 0.95 and q._tool.mesh != null, "%s у самого борта с топором: %.2f м" % [m.name, gap])
 	var hole: bool = await T.till(func() -> bool: return ship.has_meta("hacked") or not S.foray.on(), 120.0)
 	T.ok(hole and ship.has_meta("hacked"), "пробили, дыр %d" % int(ship.get_meta("holed", 0)))
 	await T.till(func() -> bool: return ship.water > wet + 0.05, 40.0)
