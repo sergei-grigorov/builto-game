@@ -202,4 +202,13 @@ func _water(v: Vehicle, s: Squad) -> void:
 		return s.stock.casks > 0 or s.stock.poured > 0, 300.0)
 	T.ok(r[0] and wet[0] > 0, "бочонков в шлюпке %d, на палубе за %.0f с" % [wet[0], r[1]])
 	r = await _follow(men, func() -> bool: return s.stock.casks == 0 and s.stock.poured >= wet[0] * Magazine.KEG, 200.0)
+	if not r[0]:
+		var look := func(j: Dictionary) -> String:
+			var who := s.person(j.m) if j.has("m") else null
+			return "%s %s/%s, бочонок %s, путь %s, цель %s, ждёт %s %.1f, счёт %.1f, у %s" % [who.pname if who else "никто", j.get("k", "-"), j.get("p", "-"), j.has("keg"), j.get("path", []), j.get("goal", "-"), j.get("queue", false), float(j.get("hold", 0.0)), float(j.get("t", 0.0)), (who.brain as Mate).post.get("at", "-") if who and who.brain is Mate else "-"]
+		print("      час %.1f, бочонков у борта %d, в сторонке %s, бочка ждёт %s, на трапе %d; припас: " % [G.sky.hour(), s.stock.casks, s.stock.aside, s.stock._roomy(v) != null, (s.mend._stairs["in"] as Array).size()], s.stock.jobs.map(look), "; течи и вёдра: ", s.mend.chores.map(look))
+		print("      вода в корпусе %.2f, на мели %s, глубина %.1f, осадка %.1f, течи %s" % [v.water, v.stuck, Seaway.depth(v.global_position), v.draft(), s.mend.leaks])
+		for m: Dictionary in s.mates:
+			var q := s.person(m)
+			print("        ", m.name, " ", m.role, " ", (q.state + "/" + q.brain.task + ", долг " + str((q.brain as Mate).duty.get("k", "-")) + ", забота " + str((q.brain as Mate).chore.get("k", "-")) + ", лезет %s, на берегу %s" % [q.boarding != null, (q.brain as Mate).shore]) if q and q.brain is Mate else "нет")
 	T.ok(r[0] and float(b.data.st.water) > 1.0, "разнесли по бочкам: %.0f л" % float(b.data.st.get("water", 0.0)))

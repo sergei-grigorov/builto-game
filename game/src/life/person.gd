@@ -1005,10 +1005,15 @@ const EYES := 0.52  # ближе этого голова уже в глазах 
 ## Чем бы ни был занят, в самое лицо игроку не лезет: сдвигается на полшага, если есть куда.
 func _off_eyes(dt: float) -> void:
 	var p := G.player
+	_past = maxf(0.0, _past - dt)
+	if not _way.is_empty() and _past > 0.0:
+		return  # уже ждал, пока игрок отойдёт от входа, и теперь протискивается мимо: оттолкни его, и он не выйдет никогда
 	var v := (global_position - p.global_position) * Vector3(1, 0, 1)
 	if v.length() >= EYES or absf(global_position.y - p.global_position.y) > 1.2 or p.vehicle != null or p.deck != null or p.rest != "" or collision_layer == 0:
 		return
 	var out := v.normalized() if v.length() > 0.04 else global_basis.x
+	if _past > 0.0 and _path_to != Vector3.INF and G.flat(_path_to - global_position).length() > 0.3:
+		out = ((_path_to - global_position) * Vector3(1, 0, 1)).normalized()  # протиснулся - и дальше, куда шёл, а не назад в проём
 	for a: float in [0.0, 0.9, -0.9, 1.6, -1.6]:
 		var w := out.rotated(Vector3.UP, a)
 		var c := global_position + Vector3(0, 0.7, 0)
@@ -1183,6 +1188,7 @@ func _give_way(dir: Vector3, sp: float) -> Array:
 	return [dir, sp, Vector3.ZERO]
 
 
+var _past := 0.0  # протискивается мимо игрока, который стоит в проёме
 var _balk_at := Vector3.INF
 var _balk_t := 0.0
 var _press := 0.0  # ждать больше не станет: проходит вплотную
@@ -1777,6 +1783,8 @@ func _tread(dt: float, d: float) -> void:
 		_face()
 		_animate(dt, 0.0, d)
 		return
+	if d < 0.9:
+		_past = 2.5
 	var door: Vector3 = (_gate.f as Transform3D).origin if not _gate.is_empty() else Vector3.INF
 	var by := door.distance_to(global_position)
 	if _held and (_gate.is_empty() or int(_gate.door) != _ajar):
@@ -1893,6 +1901,8 @@ var _in_for: Brain = null  # чьё это дело: сменилась воля
 
 ## Своя воля этого шага. Кого позвали издали, тот сперва доходит до места.
 func _will(dt: float) -> Array:
+	if state == "work" and brain is Mate and not (brain as Mate).riding():
+		state = "idle"  # работает ли он сейчас, скажет само дело: от снятого или перебитого оставалась рука с молотком
 	if inbound != Vector3.INF and _in_for != brain:
 		inbound = Vector3.INF
 	if inbound == Vector3.INF or brain.done:
@@ -2001,6 +2011,11 @@ func _follow(dt: float) -> Vector3:
 			_left = 0.0
 		return Vector3.INF
 	if not _on:
+		if s.go == Vector3.INF and s.has("from") and s.do in Toil.HARD and not s.get("high", false) and G.flat((s.from as Vector3) - global_position).length() > 1.2 and not _sails():
+			# Дело продолжают там же, где кончили прежний шаг, а его отвлекли - тревога, гроза: сперва возвращается.
+			s.go = s.from
+			s.r = 0.5
+			s.ok = true
 		if not s.has("ok"):
 			s.ok = true
 			var yard := Route.plot(village)
@@ -2043,7 +2058,7 @@ func _follow(dt: float) -> Vector3:
 		if s.do in Toil.HARD:
 			# Ещё шаг-другой, чтобы топор доставал до дерева, а не до воздуха перед ним.
 			var gap := Toil.short(self, s)
-			if gap > 0.0 and float(s.get("near", 0.0)) < 2.2 and not s.has("track") and not s.get("high", false):  # с лесов за край не шагают
+			if gap > 0.0 and float(s.get("near", 0.0)) < 2.2 and not s.get("high", false):  # с лесов за край не шагают
 				s.near = float(s.get("near", 0.0)) + dt
 				var on := ((s.face as Vector3) - global_position) * Vector3(1, 0, 1)
 				# Половицу и печь кладут через низкую стену: за ней уже дом, внутрь стройки не ступают.
@@ -2054,10 +2069,23 @@ func _follow(dt: float) -> Vector3:
 				_drop_steps()
 				return Vector3.ZERO
 		_on = true
-		_left = float(s.t)
+		_began = global_position
+		_left = float(s.get("left", s.t))
 		_work = 0.0
 		_beat_t = 0.0
 		_struck = 0.0
+		return Vector3.ZERO
+	if s.do in Toil.HARD and not s.get("high", false) and G.flat(global_position - _began).length() > 1.2 and not _sails():
+		# Оттеснили или отвлекли посреди работы: махать здесь не по чему, возвращается и доделывает.
+		_on = false
+		s.left = maxf(0.6, _left)
+		_left = 0.0
+		s.erase("near")
+		if not s.has("track"):
+			s.go = _began
+			s.r = 0.5
+			s.ok = true
+		Toil.clear(self)
 		return Vector3.ZERO
 	state = "work"
 	if s.has("face"):
@@ -2093,9 +2121,17 @@ func _follow(dt: float) -> Vector3:
 			_carry("")
 			state = "idle"
 			_t = 0.0
+		elif _steps[0].go == Vector3.INF:
+			_steps[0].from = global_position
 	return Vector3.ZERO
 
 
+## Работает на судне: место дела уходит вместе с палубой.
+func _sails() -> bool:
+	return brain is Mate and is_instance_valid((brain as Mate).ship)
+
+
+var _began := Vector3.ZERO  # где взялся за дело
 var _stand := Vector3.INF  # где стоит на палубе, пока слушает, в осях судна
 
 
@@ -3057,11 +3093,16 @@ func _hew_afloat(k: float, tm: float) -> void:
 var _deed := ""  # чем занят без поручения: cook - стряпает у своей печи
 
 
-## Каким движением сейчас работает. Пусто - своим ремеслом: мотыга, молот, удочка.
+## Каким движением сейчас работает. Пусто - своим ремеслом: мотыга, молот, удочка. Бить не по чему - стоит, а не машет.
 func toil() -> String:
 	if not alarm.is_empty():
 		return str(alarm.task)
-	return brain.task if brain and _steps.is_empty() else str(_steps[0].do) if not _steps.is_empty() else _deed
+	var what: String = brain.task if brain and _steps.is_empty() else str(_steps[0].do) if not _steps.is_empty() else _deed
+	return "wait" if state == "work" and Toil.vain(self, what) else what
+
+
+var _blank := false  # перед ним пусто, см. Toil.vain
+var _blank_t := 0
 
 
 ## Работа: замах медленный, удар быстрый, отдача короткая. У каждого ремесла свой ход.

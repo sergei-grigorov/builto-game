@@ -17,9 +17,13 @@ static var _pits := {}  # деревня и что берут -> место
 ## Пора ли начинать: true - предмет работы на месте (или поставлен). false - бить нечего, дело бросают.
 static func begin(q: Person, s: Dictionary) -> bool:
 	var face: Vector3 = s.get("face", Vector3.INF)
-	if s.has("track") or face == Vector3.INF and s.do != "dig":
+	if s.has("track"):
+		# Дошёл, а зверь жив и отбегает: разделывать некого.
+		return s.do != "cut" or not s.track is Creature or (s.track as Creature).dead
+	if face == Vector3.INF or s.do == "dig":
 		return true
-	if s.do == "dig":
+	if s.get("bench", false):
+		_bench(q, str(s.do), face)  # мастерит вещь: она перед ним, а не штабель рядом
 		return true
 	if something(q, face, s.do == "saw", s.do != "build"):
 		return true
@@ -30,9 +34,9 @@ static func begin(q: Person, s: Dictionary) -> bool:
 		"chop", "ore":
 			return false
 		"forge":
-			_bench(q, "forge")
+			_bench(q, "forge", face)
 		_:
-			_bench(q, "saw" if s.do == "saw" or s.do == "cut" else "build")
+			_bench(q, "saw" if s.do == "saw" or s.do == "cut" else "build", face)
 	return true
 
 
@@ -77,6 +81,29 @@ static func something(q: Person, face: Vector3, tall := false, wood := true) -> 
 	return false
 
 
+## Бьёт ли он впустую. С поручением предмет сторожат begin и beat, а тут всё остальное: заговорил и отвернулся от работы, дело сняли, а
+## рука ещё машет, своё ремесло или чужая воля велят стучать, а стучать не по чему.
+static func vain(q: Person, what: String) -> bool:
+	if what == "dig" or what != "" and not what in HARD:
+		return false
+	if what == "" and q.brain == null and not q.role in ["builder", "smith", "hunter"]:
+		return q._talk > 0.0 and q.role == "farmer"  # мотыгой бьют по земле, удят и ткут без замаха
+	if q._talk > 0.0:
+		return true
+	if not q._steps.is_empty():
+		return not q._on or what == ""
+	if what == "" and q.brain != null:
+		return true
+	if q.brain is Mate and (q.brain as Mate).trip != null:
+		return false  # на лесах и в доме место работы указано в самой дорожке
+	var now := Time.get_ticks_msec()
+	if now > q._blank_t:
+		q._blank_t = now + 500
+		var f := Vector3(-sin(q._yaw), 0, -cos(q._yaw))
+		q._blank = not something(q, q.global_position + f, false, what != "build") and not G.tree.get_nodes_in_group("bench").any(func(n: Node) -> bool: return (n as Node3D).global_position.distance_to(q.global_position) < 1.7)
+	return q._blank
+
+
 ## Дерево, пень или камень у этой точки: вдали от игрока у них нет тел, а ещё дальше их и не рисуют, но они есть.
 static func _alive(p: Vector3, me: Vector3) -> bool:
 	for dx in range(-1, 2):
@@ -95,9 +122,13 @@ static func _alive(p: Vector3, me: Vector3) -> bool:
 
 ## Сколько ещё шагнуть до предмета работы, чтобы достать до него рукой: 0 - уже достаёт.
 static func short(q: Person, s: Dictionary) -> float:
-	if not s.do in HARD or s.do == "dig" or not s.has("face") or s.has("track"):
+	if not s.do in HARD or s.do == "dig" or not s.has("face"):
 		return 0.0
 	var to := ((s.face as Vector3) - q.global_position) * Vector3(1, 0, 1)
+	if s.has("track"):
+		# Туша лежит ниже груди, луч проходит над ней: меряем по её длине.
+		var c := s.track as Creature
+		return maxf(0.0, to.length() - ARM - c.length() * 0.3) if c and c.dead else 0.0
 	if to.length() < ARM:
 		return 0.0
 	var a := q.global_position + Vector3(0, 0.75, 0)
@@ -114,7 +145,7 @@ static func _own(q: Person) -> Node3D:
 
 
 ## Поставить перед собой то, на чём работают: козлы с бревном, сколачиваемый ящик, походную наковальню.
-static func _bench(q: Person, kind: String) -> void:
+static func _bench(q: Person, kind: String, face: Vector3) -> void:
 	clear(q)
 	var n := Node3D.new()
 	n.name = "Bench"
@@ -122,7 +153,9 @@ static func _bench(q: Person, kind: String) -> void:
 	n.top_level = true
 	n.add_to_group("bench")
 	q._bench = true
-	var f := Vector3(-sin(q._yaw), 0, -cos(q._yaw))
+	# Ставит туда, куда повернётся работать, а не куда смотрел на ходу.
+	var to := (face - q.global_position) * Vector3(1, 0, 1)
+	var f := to.normalized() if to.length() > 0.1 else Vector3(-sin(q._yaw), 0, -cos(q._yaw))
 	var p := q.global_position + f * 0.92
 	p.y = G.world.surface(p.x, p.z, q.global_position.y + 0.8)
 	n.global_transform = Transform3D(Basis(Vector3.UP, atan2(-f.x, -f.z)), p)

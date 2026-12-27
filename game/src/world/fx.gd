@@ -47,9 +47,7 @@ static func burst(p: Vector3, c: Color, n := 10, power := 2.0, size := 0.05, glo
 	m.material = _flat(c, glow)
 	q.mesh = m
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	G.game.add_child(q)
-	q.global_position = p
-	q.emitting = true
+	_here(q, p)
 	G.tree.create_timer(1.6).timeout.connect(q.queue_free)
 
 
@@ -81,11 +79,18 @@ static func toss(from: Vector3, to: Vector3, c := Color("c4e6f2")) -> float:
 	m.material = _flat(c)
 	q.mesh = m
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	G.game.add_child(q)
-	q.global_position = from
-	q.emitting = true
+	_here(q, from)
 	G.tree.create_timer(t * 2.0 + 0.4).timeout.connect(q.queue_free)
 	return t
+
+
+## Поставить всплеск на место и пустить. Место задают до входа в мир и без сглаживания между шагами физики: иначе движок первый кадр
+## вёл бы его от начала координат, а капли и щепа вылетают как раз в первый кадр - и родились бы не там.
+static func _here(q: CPUParticles3D, p: Vector3) -> void:
+	q.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	q.position = p
+	G.game.add_child(q)
+	q.emitting = true
 
 
 static var _puffs: Dictionary = {}  # клубы и их дневной цвет
@@ -195,9 +200,7 @@ static func dust(p: Vector3, size := 1.0, c := Color("b9a68a")) -> void:
 	m.material = puff(c)
 	q.mesh = m
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	G.game.add_child(q)
-	q.global_position = p
-	q.emitting = true
+	_here(q, p)
 	G.tree.create_timer(2.4).timeout.connect(q.queue_free)
 
 

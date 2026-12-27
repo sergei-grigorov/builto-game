@@ -584,21 +584,26 @@ func customer(v: Dictionary, shop: Dictionary, q: Person, front: Vector3, face: 
 			var k := 3
 			shop.raw[give] = int(shop.raw.get(give, 0)) + k
 			v.coins = maxi(0, int(v.coins) - bid(v, shop, give, k))}]
-	var list := sells(shop)
-	if not list.is_empty():
-		var id: String = list[mini(list.size() - 1, G.rng.randi() % 4)]
+	if not sells(shop).is_empty():
 		var home := q.home
-		steps.append({"go": front, "r": 1.2, "do": "idle", "t": 2.0, "face": face, "carry": "", "fn": func() -> void:
-			if on_shelf(shop, id) > 0:
-				v.coins = int(v.coins) + ask(v, shop, id, 1)
-				shop.shelf[id] = on_shelf(shop, id) - 1
-				if int(shop.shelf[id]) <= 0:
-					shop.shelf.erase(id)
-				if G.player.global_position.distance_to(front) < 14.0:
-					G.snd.at("coin", front, -10.0)})
 		var out := home + (front - home).normalized() * Vector3(1, 0, 1) * 3.4
 		out.y = G.world.top(out.x, out.z)
-		steps.append({"go": out, "r": 1.4, "do": "drop", "t": 0.8, "face": home, "carry": Wares.look(id, 0), "fn": Callable()})
+		var last := {"go": out, "r": 1.4, "do": "idle", "t": 0.8, "face": home, "carry": "", "fn": Callable()}
+		steps.append({"go": front, "r": 1.2, "do": "idle", "t": 2.0, "face": face, "carry": "", "fn": func() -> void:
+			# Берёт из того, что лежит на прилавке, а пуст прилавок - уходит с пустыми руками.
+			var list := sells(shop).filter(func(o: String) -> bool: return on_shelf(shop, o) > 0)
+			if list.is_empty():
+				return
+			var id: String = list[G.rng.randi() % mini(list.size(), 4)]
+			v.coins = int(v.coins) + ask(v, shop, id, 1)
+			shop.shelf[id] = on_shelf(shop, id) - 1
+			if int(shop.shelf[id]) <= 0:
+				shop.shelf.erase(id)
+			last.do = "drop"
+			last.carry = Wares.look(id, 0)
+			if G.player.global_position.distance_to(front) < 14.0:
+				G.snd.at("coin", front, -10.0)})
+		steps.append(last)
 	q.assign(steps)
 
 

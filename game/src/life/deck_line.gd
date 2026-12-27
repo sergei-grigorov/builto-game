@@ -69,7 +69,12 @@ func _spot(i: int) -> Dictionary:
 		if kind == "line":
 			var z := signf(d.z) if absf(d.z) > 0.05 else -1.0
 			var x := e * 0.55 if lean == 0.0 else lean * (0.75 if n % 2 else 1.10)
-			_spots.append({"at": Mate.on_deck(v, Vector3(clampf(x, -v._wide * 0.36, v._wide * 0.36), 0, z * (v._len * 0.30 - (n / 2) * 0.85 - (n % 2) * (0.0 if lean == 0.0 else 0.4)))), "yaw": 0.0 if z < 0.0 else PI})
+			var on := Vector3(clampf(x, -v._wide * 0.36, v._wide * 0.36), 0, z * (v._len * 0.30 - ((n / 2) * 0.85 if lean == 0.0 else n * 0.75)))
+			var at_ := Mate.on_deck(v, on)
+			# Доску ищут вокруг на пядь, и двое соседей сошлись бы вплотную: высоту берут у доски, а место своё.
+			if G.flat(at_ - on).length() < 0.35:
+				at_ = Vector3(on.x, at_.y, on.z)
+			_spots.append({"at": at_, "yaw": 0.0 if z < 0.0 else PI})
 			continue
 		if kind == "spin":
 			# Нос толкают к повороту, корму - от него.
