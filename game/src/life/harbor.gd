@@ -1937,8 +1937,8 @@ class Hand extends Brain:
 		if Boarding.off(q, ship, g):
 			landed = true
 			return false
-		var o := Exodus.shore_near(q.global_position, 24.0)
-		if o != Vector3.INF and G.flat(o).distance_to(G.flat(q.global_position)) < REACH + ship._wide:
+		var o := Boarding.landing(q.global_position, REACH + ship._wide, ship._wide * 0.5 + absf(at.x))
+		if o != Vector3.INF:
 			landed = true
 			Boarding.send(q, o + Vector3(at.x, 0.1, 0), null, ship)
 		return false

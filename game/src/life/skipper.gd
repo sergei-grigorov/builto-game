@@ -300,4 +300,4 @@ class Deckhand:
 		q.velocity = Vector3.ZERO
 		q.state = "work" if helm else "idle"
 		task = "helm" if helm else ""
-		return [Vector3.ZERO, 0.0]
+		return [Vector3.INF, 0.0]

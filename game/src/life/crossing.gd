@@ -338,7 +338,7 @@ func _sail(q: Person, id: int, to: int) -> bool:
 	m.seen = 0.0
 	if int(r.side) == to:
 		m.on = false
-		Boarding.send(q, shore(r, to) + Vector3(0.7 * (int(m.seat) - 1), 0.05, 0.3))
+		Boarding.send(q, shore(r, to) + Vector3(0.7 * (int(m.seat) - 1), 0.05, 0.3), null, null, Callable(), _nodes.get(int(r.id)) if is_instance_valid(_nodes.get(int(r.id))) else null)
 		return true
 	if not m.on:
 		m.on = true

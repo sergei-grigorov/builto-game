@@ -2040,6 +2040,9 @@ static func ride(pts: Array, carry: String, undo := Callable()) -> Dictionary:
 			var p: Vector3 = at.call(here)
 			if p == Vector3.INF:
 				return _astray(q, undo)
+			if not here.has("on"):
+				var y := Boarding.sole(p)
+				p.y = y if absf(y - p.y) < 0.5 else p.y
 			q.global_position = p
 			q.state = "work"
 			me.pace = 0.0
@@ -2060,14 +2063,20 @@ static func ride(pts: Array, carry: String, undo := Callable()) -> Dictionary:
 		if a == Vector3.INF or b == Vector3.INF:
 			return _astray(q, undo)
 		var v := b - a
-		box.k = float(box.k) + dt * PACE * (1.0 if me.carry == "" else 0.9) / maxf(0.05, v.length())
-		q.global_position = a.lerp(b, minf(1.0, box.k))
+		# По земле и настилу - по тому, что под ногами: прямая от берега к середине мостков шла сквозь доски.
+		var soil: bool = not e.has("on") and not (box.from as Dictionary).has("on") and G.flat(v).length() > 0.05
+		var pace := q._wade(PACE, dt) if soil else PACE
+		box.k = float(box.k) + dt * pace * (1.0 if me.carry == "" else 0.9) / maxf(0.05, G.flat(v).length() if soil else v.length())
+		var foot := a.lerp(b, minf(1.0, box.k))
+		if soil:
+			foot.y = move_toward(q.global_position.y, Boarding.sole(Vector3(foot.x, q.global_position.y, foot.z)), dt * 4.0)
+		q.global_position = foot
 		q.state = "walk"
 		me.pace = PACE if v.length() > 0.1 else 0.0
 		if G.flat(v).length() > 0.08:
 			q._yaw = lerp_angle(q._yaw, atan2(-v.x, -v.z), 1.0 - exp(-dt * 9.0))
 		if float(box.k) >= 1.0:
-			box.from = e
+			box.from = e if not soil else e.merged({"p": q.global_position}, true)
 			box.k = 0.0
 			box.i = int(box.i) + 1
 			if e.has("do"):

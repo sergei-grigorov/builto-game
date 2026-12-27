@@ -1242,14 +1242,22 @@ var _hop := 0.0  # на сколько поднят над землёй, пок�
 
 
 ## Бревно, жердь или доска на земле - не пустота: житель ступает на неё и сходит, а не проходит насквозь.
+var _skin := 0.0  # насколько пухлый настил под ногами выше самой детали
+
+
 func _over(dt: float, sp: float, d: float) -> void:
 	_low_t -= dt
-	if sp < 0.2 and _hop <= 0.0 or d > 30.0:
+	if d > 30.0:
 		_raise(0.0)
 		return
 	if _low_t <= 0.0:
 		_low_t = 0.22 + float(seed_v % 7) * 0.01
-		_low = _lying_near()
+		_low = _lying_near() if sp >= 0.2 or _hop > _skin + 0.001 else []
+		var floor_ := G.ray(global_position + Vector3(0, 0.4, 0), global_position - Vector3(0, 0.3, 0), G.LAYER_BUILD)
+		_skin = Boarding.skin(floor_) if not floor_.is_empty() else 0.0
+	if sp < 0.2 and _hop <= _skin + 0.001:
+		_raise(_skin)
+		return
 	var up := 0.0
 	for q: Array in _low:
 		var p: Vector3 = (q[0] as Transform3D) * global_position
@@ -1260,7 +1268,7 @@ func _over(dt: float, sp: float, d: float) -> void:
 		var till := 0.72 if sp > 0.2 else 0.16
 		if out < till:
 			up = maxf(up, (float(q[2]) - global_position.y) * (1.0 - smoothstep(from, till, out)))
-	_raise(move_toward(_hop, clampf(up, 0.0, STEP), dt * maxf(1.4, sp * 1.3)))
+	_raise(move_toward(_hop, maxf(clampf(up, 0.0, STEP), _skin), dt * maxf(1.4, sp * 1.3)))
 
 
 func _raise(h: float) -> void:

@@ -1,0 +1,322 @@
+extends RefCounted
+## Подошвы и повороты у всех людей порта, каждый шаг физики. Арг: v - деревенские мостки: дорога с берега на настил, лодочники вечером,
+## p - порт: суда под разгрузкой, грузчики, шлюпки, команда на стоянке и на отходе. Четвёртый арг - сколько минут смотреть (3).
+## Провал: подошвы выше опоры на 0.12 или ниже на 0.06, трижды за секунду повернулся туда-обратно на месте, шагает, а не движется.
+## Кадры ft_*: первый провал каждого вида.
+
+const UP := 0.12
+const DOWN := 0.06
+const HOLD := 8  # шагов физики подряд: кромка ступени под серединой стопы - ещё не провал
+const NEAR := 45.0
+const KINDS: Dictionary = {"air": "выше опоры", "sunk": "утоплен", "over": "идёт по воздуху за бортом", "spin": "крутится на месте", "vain": "шагает на месте"}
+
+var T: Node
+var P: Player
+var D: RefCounted
+
+
+func run(t: Node, seed_v: int) -> void:
+	T = t
+	P = G.player
+	D = load("res://tests/run_dockside.gd").new()
+	D.T = t
+	D.Y = load("res://tests/run_yard.gd").new()
+	await t.begin(seed_v)
+	P = G.player
+	G.opt.tips = false
+	G.sky.set_weather("clear", 60.0)
+	G.sky.wind = 0.3
+	G.sky.time = 3.36
+	var a := OS.get_cmdline_user_args()
+	var mins := float(a[4]) if a.size() > 4 else 3.0
+	for c: String in a[3] if a.size() > 3 else "vp":
+		print("--- ", c)
+		await call("_" + c, mins)
+
+
+class Meter extends Node:
+	var men := {}  # человек -> замеры
+	var bad := {}  # вид -> сколько раз
+	var worst := {}
+	var told := 0
+	var steps := 0
+	var fresh: Array = []  # [вид, человек] - ещё не снят
+	var seen := {}
+
+	func _ready() -> void:
+		process_physics_priority = 1000
+
+	func _physics_process(_dt: float) -> void:
+		steps += 1
+		for q: Variant in G.folk.people:
+			if is_instance_valid(q) and (q as Person).is_inside_tree() and not (q as Person).dead and (q as Person).visible and (q as Person).global_position.distance_to(G.player.global_position) < NEAR:
+				_look(q)
+
+	func _boat(q: Person) -> Node3D:
+		var b: Variant = q.brain.get("boat") if q.brain else null
+		return b if is_instance_valid(b) and b is Node3D else null
+
+	func _ship(q: Person) -> Vehicle:
+		var s: Variant = q.brain.get("ship") if q.brain else null
+		return s if is_instance_valid(s) and s is Vehicle else null
+
+	func _look(q: Person) -> void:
+		seen[q.get_instance_id()] = true
+		var m: Dictionary = men.get_or_add(q.get_instance_id(), {"air": 0, "sunk": 0, "over": 0, "log": [], "mute": {}})
+		var p := q.global_position
+		var kind := ""
+		var how := 0.0
+		if q.boarding and not q.boarding.soil:
+			# Через борт: руками и ногами, но только у самого борта.
+			var near := false
+			for b: Variant in [q.boarding.base, _boat(q), _ship(q), Dockside.hull_at(p, 1.5)]:
+				if is_instance_valid(b) and _by(b, p):
+					near = true
+			how = 1.0
+			kind = "" if near or _under(q, p, 0.25) - p.y > -0.4 else "over"
+		elif _sits(q, p):
+			pass
+		else:
+			var y := p.y + minf(q._hop, q._skin)
+			var mid := _under(q, p, 0.0)
+			var top := _under(q, p, 0.22)
+			if y - top > UP:
+				kind = "air"
+				how = minf(y - top, 9.0)
+			elif mid - y > DOWN:
+				kind = "sunk"
+				how = mid - y
+		for k: String in ["air", "sunk", "over"]:
+			m[k] = int(m[k]) + 1 if k == kind else 0
+		if kind != "" and int(m[kind]) >= HOLD:
+			_fail(kind, q, m, how)
+		if steps % 3 == 0:
+			_turns(q, m)
+
+	## Сидит, спит, плывёт, лезет или в прыжке: подошвы тут не мерка.
+	func _sits(q: Person, p: Vector3) -> bool:
+		if q.state in ["sit", "sleep"] or q._lying or q._afloat or q._swim > 0.05 or q.tied or q.hover > 0.0:
+			return true
+		if q.brain and q.brain.task in ["climb", "nail"] or not q._way.is_empty() or q.velocity.y > 0.4:
+			return true
+		var b := _boat(q)
+		return b != null and Boarding.holds(b, p) and absf((b.global_transform.affine_inverse() * p).y - 0.3) < 0.7
+
+	func _by(b: Node3D, p: Vector3) -> bool:
+		var a := b.global_transform.affine_inverse() * p
+		var s := Boarding.box(b, a.z)
+		return absf(a.x) < float(s[0]) + 1.2 and absf(a.z) < float(s[1]) + 1.2
+
+	## Верх того, на чём стоит. r - насколько широко щупать: берём самое высокое.
+	func _under(q: Person, p: Vector3, r: float) -> float:
+		var out := -INF
+		for d: Vector3 in [Vector3.ZERO] if r <= 0.0 else [Vector3.ZERO, Vector3(r, 0, 0), Vector3(-r, 0, 0), Vector3(0, 0, r), Vector3(0, 0, -r)]:
+			var h := G.ray(p + d + Vector3(0, 0.5, 0), p + d - Vector3(0, 3.0, 0), G.LAYER_BUILD | G.LAYER_TERRAIN | G.LAYER_VEHICLE, [q.get_rid()])
+			if not h.is_empty():
+				out = maxf(out, (h.position as Vector3).y + Boarding.skin(h))
+		if out == -INF and not G.terrain.loaded(p):
+			return p.y
+		return maxf(out, G.world.top(p.x, p.z)) if out == -INF else out
+
+	## Раз в три шага: курс и место в осях судна, если стоит на нём.
+	func _turns(q: Person, m: Dictionary) -> void:
+		var s := _ship(q)
+		if s and G.flat(s.global_position).distance_to(G.flat(q.global_position)) > s._len * 0.5 + 2.0:
+			s = null
+		var at := s.global_transform.affine_inverse() * q.global_position if s else q.global_position
+		var yaw := q.rotation.y - (s.global_rotation.y if s else 0.0)
+		var log: Array = m.log
+		if not log.is_empty() and log[-1][3] != (s != null):
+			log.clear()
+		log.append([at, yaw, q._gait, s != null])
+		if log.size() > 80:
+			log.pop_front()
+		# Туда-обратно на месте за последнюю секунду: разворот больше шести градусов - уже виден.
+		var last := log.slice(-20)
+		if last.size() == 20:
+			var from: Vector3 = last[0][0]
+			var flips := 0
+			var sum := 0.0
+			var way := 0.0
+			for i in range(1, last.size()):
+				var d := angle_difference(float(last[i - 1][1]), float(last[i][1]))
+				if absf(d) < 0.004:
+					continue
+				if signf(d) != way:
+					flips += int(way != 0.0 and absf(sum) > 0.1)
+					way = signf(d)
+					sum = 0.0
+				sum += d
+			if flips >= 3 and last.all(func(e: Array) -> bool: return (e[0] as Vector3).distance_to(from) < 0.4):
+				_fail("spin", q, m, flips)
+		# Четыре секунды шагает, а топчется на пятачке.
+		if log.size() == 80:
+			var path := 0.0
+			var from: Vector3 = log[0][0]
+			var far := 0.0
+			for i in range(1, 80):
+				path += maxf(((log[i][0] as Vector3) - (log[i - 1][0] as Vector3)).length(), float(log[i][2]) * 0.05 if float(log[i][2]) > 0.4 else 0.0)
+				far = maxf(far, (log[i][0] as Vector3).distance_to(from))
+			if path > 2.5 and far < 0.5:
+				_fail("vain", q, m, path)
+
+	func _fail(kind: String, q: Person, m: Dictionary, how: float) -> void:
+		worst[kind] = maxf(float(worst.get(kind, 0.0)), how)
+		if steps < int(m.mute.get(kind, 0)):
+			return
+		m.mute[kind] = steps + 300  # тот же человек с тем же - раз в пять секунд
+		bad[kind] = int(bad.get(kind, 0)) + 1
+		if not fresh.any(func(e: Array) -> bool: return e[0] == kind) and int(bad[kind]) == 1:
+			fresh.append([kind, q])
+		told += 1
+		if told < 40:
+			var who: Script = q.brain.get_script() if q.brain else null
+			print("      ", KINDS[kind], " %.2f: " % how, q.pname, ", ", q.role, ", дело ", q.brain.label(q).replace("\n", " ") if q.brain else str(q._steps.map(func(e: Dictionary) -> String: return str(e.do) + ("+ride" if e.has("ride") else ""))), " (", who.resource_path.get_file() if who else "житель", " ", q.brain.task if q.brain else "", "), ", q.state, ", через борт " if q.boarding else "", ", у ", q.global_position.snapped(Vector3.ONE * 0.01), " до игрока %.0f" % q.global_position.distance_to(G.player.global_position), " вода %.2f" % G.water.level(q.global_position))
+
+
+## Смотреть столько секунд; at - куда глядит игрок.
+func _watch(m: Meter, secs: float, at: Vector3) -> void:
+	var till := Time.get_ticks_msec() + int(secs * 1000.0)
+	while Time.get_ticks_msec() < till:
+		await T.sec(0.5)
+		while not m.fresh.is_empty():
+			var e: Array = m.fresh.pop_front()
+			if is_instance_valid(e[1]):
+				await T.aim((e[1] as Person).global_position + Vector3(0, 0.6, 0))
+				await T.shot("ft_%s" % e[0])
+		if at != Vector3.INF:
+			await T.aim(at)
+
+
+func _sum(m: Meter, what: String) -> void:
+	T.ok(m.seen.size() > 0, "%s: людей под присмотром %d, шагов %d" % [what, m.seen.size(), m.steps])
+	for k: String in KINDS:
+		T.ok(not m.bad.has(k), "%s, %s: раз %d, худшее %.2f" % [what, KINDS[k], int(m.bad.get(k, 0)), float(m.worst.get(k, 0.0))])
+	m.queue_free()
+
+
+func _v(mins: float) -> void:
+	var F := G.folk
+	var w := {}
+	for q in F.around(P.global_position, 12):
+		if w.is_empty() and q.style != "tent" and F._shore(q) and not q.has("port") and Harbor.water(q, 8.0) > 0.8:
+			w = q
+	T.ok(not w.is_empty(), "деревня у воды: %s" % w.get("name", "-"))
+	if w.is_empty():
+		return
+	w.pop = maxi(int(w.pop), 8)
+	await T.put(w.p + Vector3(5, 1.0, 5))
+	await T.sec(6.0)
+	if not "pier" in w.done:
+		(w.queue as Array).clear()
+		F.force = "pier"
+		F._start_next(w)
+		F.force = ""
+		F._finish(w)
+		F.built(w)
+	var f := F._shore_xf(w)
+	var root := f * Vector3(3.0, 0, 3.0)
+	root.y = G.world.top(root.x, root.z) + 0.3
+	await T.stand(root)
+	await T.sec(3.0)
+	var m := Meter.new()
+	G.folk.add_child(m)
+	# Дорога грузчика: с песка к середине мостков, постоять и назад.
+	var land := f * Vector3(0.4, 0, 4.0)
+	land.y = G.world.top(land.x, land.z) + 0.1
+	var q := Brain.spawn(w, 71, "hunter", land, Brain.new(), true)
+	q.global_position = land
+	q.brain = null
+	await T.sec(1.5)
+	var out := f * Vector3(0, 0.6, -Folk.PIER + 1.5)
+	q._drop_steps()
+	q._steps = [Freight.ride([{"p": out, "do": "drop", "t": 1.5, "carry": "", "fn": Callable()}, {"p": land}], "crate")]
+	var top := -INF
+	for i in 60:
+		await T.sec(0.25)
+		if not is_instance_valid(q):
+			break
+		if G.flat(q.global_position).distance_to(G.flat(out)) < 0.2:
+			top = q.global_position.y
+			if i % 8 == 0:
+				await T.aim(q.global_position + Vector3(0, 0.3, 0))
+				await T.shot("ft_pier")
+	T.ok(absf(top - f.origin.y - 0.605) < 0.05, "на настиле стоит на досках: %.2f над водой" % (top - f.origin.y))
+	await _boats(m, w, mins, f)
+	_sum(m, "мостки")
+
+
+## Лодки жителей: днём выходят, вечером люди сходят на берег.
+func _boats(m: Meter, w: Dictionary, mins: float, f: Transform3D) -> void:
+	var k := G.folk.dockside.craft
+	await T.till(func() -> bool: return k.has(w.id) and not (k[w.id] as Dockside.Craft).boats.is_empty(), 60.0)
+	if not k.has(w.id) or (k[w.id] as Dockside.Craft).boats.is_empty():
+		T.ok(false, "лодок у деревни нет")
+		return
+	var c: Dockside.Craft = k[w.id]
+	var o: Skiff = c.boats[0]
+	print("    место лодки: глубина %.2f, до выхода %.1f м" % [Dockside._deep(o.place()), G.flat(Dockside.step_out(w, o.place())).distance_to(G.flat(o.place()))])
+	await T.till(func() -> bool: return is_instance_valid(o) and o.crewed == 2 and o.men.size() == 2, 90.0)
+	T.ok(is_instance_valid(o) and o.crewed == 2, "двое сели в лодку")
+	await _watch(m, mins * 30.0, f * Vector3(0, 0.6, -5))
+	if not is_instance_valid(o):
+		return
+	G.sky.time = floorf(G.sky.time) + 0.83
+	var men: Array = o.men.duplicate()
+	await T.till(func() -> bool: return not is_instance_valid(o) or o.crewed == 0, 150.0)
+	T.ok(is_instance_valid(o) and o.crewed == 0, "к ночи вышли из лодки")
+	var wet := 0
+	for i in 40:
+		await T.sec(0.4)
+		for q: Variant in men:
+			if is_instance_valid(q):
+				wet += int((q as Person)._afloat)
+				if i == 4:
+					await T.aim((q as Person).global_position)
+					await T.shot("ft_leave")
+	T.ok(wet == 0, "сошли вброд или посуху, не вплавь: %d" % wet)
+
+
+func _p(mins: float) -> void:
+	var B := G.folk.dockside
+	var w: Dictionary = await D._city()
+	if w.is_empty():
+		return
+	var f := G.arr_xf(w.port.xf)
+	await T.put(f * Vector3(0, 1.5, 445.0))
+	D._coming = w
+	for i in 240:
+		await T.sec(0.5)
+		D._rush()
+		if B.ships_at(w.id).any(func(t: Dictionary) -> bool: return t.leg == "stay") and B._laying.is_empty():
+			break
+	await T.put(f * Vector3(0, 1.5, 4.0))
+	await T.sec(6.0)
+	var stay: Array = B.ships_at(w.id).filter(func(t: Dictionary) -> bool: return t.leg == "stay")
+	T.ok(not stay.is_empty(), "стоят у причала и на рейде: %d" % stay.size())
+	for t: Dictionary in stay:
+		if G.folk.freight.of_trip(t) == null:
+			B._goods(t, t.ship)
+		t.t = 0.5
+	await T.sec(8.0)
+	var m := Meter.new()
+	G.folk.add_child(m)
+	# По очереди у каждого судна, потом у лодок.
+	for t: Dictionary in stay:
+		var s := t.ship as Vehicle
+		if not is_instance_valid(s):
+			continue
+		var by := Dockside.bank(w, s.global_position)
+		await T.put(by + Vector3(0, 1.0, 0))
+		await _watch(m, mins * 60.0 / stay.size(), s.global_position + Vector3(0, 1.2, 0))
+		await T.shot("ft_ship%d" % int(t.id))
+	await _boats(m, w, mins * 0.5, f)
+	_sum(m, "порт")
+	# Отход: те же люди на ходу.
+	G.sky.time = floorf(G.sky.time) + 1.4
+	m = Meter.new()
+	G.folk.add_child(m)
+	for t: Dictionary in stay:
+		t.t = 0.0
+	await _watch(m, mins * 30.0, Vector3.INF)
+	_sum(m, "отход")

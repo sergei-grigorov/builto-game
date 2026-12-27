@@ -297,14 +297,14 @@ func _drive(q: Person, dt: float) -> Array:
 			var a := l.seat(m)
 			if not a.is_empty():
 				if Boarding.join(q, a[0], l, s.vessel if is_instance_valid(s.vessel) else null):
-					return [Vector3.ZERO, 0.0]
+					return [Vector3.INF, 0.0]
 				q.global_position = a[0]
 				q._yaw = float(a[1])
 				q.velocity = Vector3.ZERO
 				q.collision_layer = 0
 				q.state = str(a[3]) if a.size() > 3 else "sit"  # кому не хватило банки, держится за борт
 				task = "row" if a[2] else ""
-				return [Vector3.ZERO, 0.0]
+				return [Vector3.INF, 0.0]
 			if l._step == "board" and m in l.men:
 				q.collision_layer = G.LAYER_BODY
 				if Lighter._wets(q):
@@ -321,14 +321,14 @@ func _drive(q: Person, dt: float) -> Array:
 		var a := s.seat(m, dt)
 		if not a.is_empty():
 			if Boarding.join(q, a[0], s._fleet[s.mates.find(m) / 4]):
-				return [Vector3.ZERO, 0.0]
+				return [Vector3.INF, 0.0]
 			q.global_position = a[0]
 			q._yaw = float(a[1])
 			q.velocity = Vector3.ZERO
 			q.collision_layer = 0
 			q.state = "sit"
 			task = "row" if s.mates.find(m) % 4 < 2 else ""
-			return [Vector3.ZERO, 0.0]
+			return [Vector3.INF, 0.0]
 	if is_instance_valid(s.tug):
 		var a := s.tug.seat(m)
 		if not a.is_empty() and q._steps.is_empty():

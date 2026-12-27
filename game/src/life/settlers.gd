@@ -95,7 +95,7 @@ func work(dt: float) -> void:
 				var q: Variant = riders[_landed][0]
 				if is_instance_valid(q) and not (q as Person).dead:
 					((q as Person).brain as Passenger).ashore = true
-					Boarding.send(q, Boarding.beside(Dockside.bank(b, global_position), _landed) + Vector3(0, 0.1, 0))
+					Boarding.send(q, Boarding.beside(Dockside.step_out(b, global_position), _landed) + Vector3(0, 0.1, 0), null, null, Callable(), self)
 				_landed += 1
 			elif _landed >= riders.size() and _t > 1.2 * _landed + 1.0 and (not _climbing(riders.map(func(r: Array) -> Variant: return r[0])) or _t > 40.0):
 				settle(b, t, riders)

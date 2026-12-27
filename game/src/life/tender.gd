@@ -340,7 +340,7 @@ static func _past(ship: Vehicle, from: Vector3, to: Vector3) -> Vector3:
 
 ## Вся шлюпка сходит к развалинам.
 func _disembark() -> void:
-	var o := Dockside.bank(b, global_position)
+	var o := Dockside.step_out(b, global_position)
 	for i in men.size():
 		if is_instance_valid(men[i]):
 			host.land(men[i], t, b, self, o, i)
@@ -388,7 +388,7 @@ func _free_me(at: Vector3, on: Vehicle = null) -> void:
 
 func _land() -> void:
 	if me:
-		_free_me(Dockside.bank(b, global_position) + Vector3(0, 0.4, 0))
+		_free_me(Dockside.step_out(b, global_position) + Vector3(0, 0.4, 0))
 
 
 func _climb() -> void:

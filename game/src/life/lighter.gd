@@ -451,7 +451,7 @@ func _out() -> void:
 			continue
 		var p := dry + d.cross(Vector3.UP) * ((i % 3 - 1) * 1.3) + d * (i / 3) * 1.3
 		p.y = G.world.top(p.x, p.z) + 0.1
-		Boarding.send(q, p)
+		Boarding.send(q, p, null, null, Callable(), self)
 	if me:
 		var p := land
 		for o: Vector3 in [d.cross(Vector3.UP) * -2.4, d.cross(Vector3.UP) * 2.4, d * 1.8, Vector3.ZERO]:

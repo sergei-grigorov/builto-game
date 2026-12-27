@@ -65,6 +65,10 @@ static func pave(p: Vector3) -> float:
 		for id: String in G.folk._live if G.folk else {}:
 			var v: Dictionary = G.folk.villages.get(id, {})
 			var port := _port(v)
+			if port.is_empty() and v.get("shore") != null and "pier" in v.get("done", []) and not (v.done[-1] == "pier" and not (v.get("queue", []) as Array).is_empty()):
+				# Деревенские мостки: без них дальний брёл по дну сквозь настил и таким же оказывался вблизи.
+				var w := G.folk._shore_xf(v)
+				_paves.append([w.affine_inverse(), 0.85, -float(Folk.PIER), 0.0, w.origin.y + 0.60, w.origin])
 			if not port.has("len") or dead(v):
 				continue
 			for q: Array in _quays(port):
@@ -364,6 +368,16 @@ static func bank(b: Dictionary, at: Vector3) -> Vector3:
 		if best == Vector3.INF or G.flat(o).distance_to(G.flat(at)) < G.flat(best).distance_to(G.flat(at)):
 			best = o
 	return best
+
+
+## Куда выходят из лодки у at: на стенку, если она у самого борта, иначе на ближний песок, а не за десять шагов по воде.
+static func step_out(b: Dictionary, at: Vector3) -> Vector3:
+	var wall := bank(b, at) if not _port(b).is_empty() else Vector3.INF
+	var gap := G.flat(wall).distance_to(G.flat(at)) if wall != Vector3.INF else 14.0
+	if gap < 3.5:
+		return wall
+	var o := Boarding.landing(at, minf(gap, 14.0))
+	return o if o != Vector3.INF else wall if wall != Vector3.INF else bank(b, at)
 
 
 ## Где шлюпка подходит к берегу: у лестницы набережной, у простой деревни или развалин - на песке: [место, поворот].
@@ -1828,7 +1842,7 @@ func land(q: Person, t: Dictionary, b: Dictionary, boat: Tender, at: Vector3, i:
 	q.collision_layer = G.LAYER_BODY
 	var s: Vehicle = w.was.get("ship") if boat == null and w.was else null
 	if s == null or not Boarding.off(q, s, Boarding.gate(b, s)):
-		Boarding.send(q, Boarding.beside(at, i) + Vector3(0, 0.1, 0), null, s)
+		Boarding.send(q, Boarding.beside(at, i) + Vector3(0, 0.1, 0), null, s, Callable(), boat)
 
 
 ## Все назад: сели в шлюпку или поднялись на борт.
@@ -1953,6 +1967,7 @@ class Sailor extends Harbor.Hand:
 	var _go := 0
 	var _t := 3.0
 	var _what := ""
+	var _look := 0.0  # куда глядит на стоянке: повернулся и стоит, а не крутится без остановки
 	var _stow: Freight.Stower = null  # носит груз между люком и трюмом
 	var _seek_t := 0.0  # когда снова посмотреть, нет ли груза на палубе
 
@@ -1978,7 +1993,7 @@ class Sailor extends Harbor.Hand:
 			return super(q, dt)
 		if _stow == null and chore(q, dt):
 			_go = 0
-			return [Vector3.ZERO, 0.0]
+			return _held(q)
 		var close := q.global_position.distance_to(G.player.global_position) < 14.0
 		q.collision_layer = G.LAYER_BODY if close else 0
 		var quiet: bool = trip.leg in ["stay", "wait", "spoil"]
@@ -2001,7 +2016,8 @@ class Sailor extends Harbor.Hand:
 		_t -= dt
 		if _t < 0.0:
 			_t = G.rng.randf_range(7.0, 16.0)
-			_go = 0 if post else G.rng.randi() % spots.size()
+			_go = 0 if post else _vacant()
+			_look = [0.0, 0.6, -0.7, 1.2, -1.3][G.rng.randi() % 5]
 			_what = ["haul", "bail", "saw", "", "lift"][G.rng.randi() % 5] if quiet else ["haul", "haul", ""][G.rng.randi() % 3]
 		var to := spots[0] if post else spots[_go]
 		var way := (to - at) * Vector3(1, 0, 1)
@@ -2018,16 +2034,16 @@ class Sailor extends Harbor.Hand:
 			q._yaw = lerp_angle(q._yaw, atan2(-w.x, -w.z), 1.0 - exp(-dt * 8.0))
 			q.velocity = w * 1.1
 			q.state = "walk"
-			return [w, 1.1]
+			return [Vector3.INF, 1.1]
 		at = to
 		q.global_position = ship.global_transform * at
 		q.velocity = Vector3.ZERO
 		match role:
 			"cap":
 				task = "helm" if not quiet else ""
-				yaw += 0.0 if not quiet else sin(Time.get_ticks_msec() * 0.00023 + i) * 1.4
+				yaw += 0.0 if not quiet else _look
 			"watch":
-				yaw += sin(Time.get_ticks_msec() * 0.0002 + i) * 1.3
+				yaw += _look
 			_:
 				task = _what
 				yaw += [0.0, 1.57, -1.57][_go % 3]
@@ -2035,7 +2051,21 @@ class Sailor extends Harbor.Hand:
 					tool = "saw_iron"
 		q._yaw = lerp_angle(q._yaw, yaw, 1.0 - exp(-dt * 4.0))
 		q.state = "work" if task != "" else "idle"
-		return [Vector3.ZERO, 0.0]
+		return _held(q)
+
+	## Куда перейти: место, где не стоит и куда не идёт другой. Все заняты - остаётся на своём.
+	func _vacant() -> int:
+		var k := G.rng.randi() % spots.size()
+		for n in spots.size():
+			var c := (k + n) % spots.size()
+			var free := true
+			for o: Variant in G.folk.harbor._men.get(trip.id, []):
+				if is_instance_valid(o) and (o as Person).brain is Sailor and (o as Person).brain != self:
+					var b := (o as Person).brain as Sailor
+					free = free and spots[c].distance_to(b.spots[b._go]) > 0.8 and spots[c].distance_to(b.at) > 0.8
+			if free:
+				return c
+		return _go
 
 
 # --- шлюпки
@@ -2125,7 +2155,7 @@ class Wrecker extends Brain:
 			if g.is_empty():
 				Boarding.send(q, h.ship.global_transform * h.at, h.ship, h.ship)
 			else:
-				Boarding.walk(q, (g.root as Array).slice(1) + [g.foot, h.ship.global_transform * (g.rail as Vector3), h.ship.global_transform * h.at], h.ship)
+				Boarding.trek(q, [[null, (g.root as Array).slice(0, 1) + [g.foot], true], [h.ship, [h.ship.global_transform * (g.rail as Vector3), h.ship.global_transform * h.at], false]])
 
 	func _walk(q: Person, to: Vector3, r: float, sp: float, dt: float) -> Array:
 		var v := Brain.to(q, to)

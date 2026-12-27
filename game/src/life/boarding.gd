@@ -16,40 +16,191 @@ var sp := 0.0
 var _at := Vector3.ZERO
 var _on := false
 var _t := 0.0
+var soil := false  # идёт ногами по тому, что под ним, а не через борт
+var _legs: Array = []  # что ещё впереди, см. plan
 var _after := Callable()
 var _task := ""
 
 
 ## Отправить человека на новое место. to - в мире, on - на чём оно: палуба, лодка, нет - земля. hull - борт, вдоль которого лезть.
-static func send(q: Person, to: Vector3, on: Node3D = null, hull: Vehicle = null, after := Callable()) -> void:
+## of - лодка, из которой выходят; не сказана - та, что у его дела.
+static func send(q: Person, to: Vector3, on: Node3D = null, hull: Vehicle = null, after := Callable(), of: Node3D = null) -> void:
 	if not is_instance_valid(q) or not q.is_inside_tree():
 		return
-	var way := road(q.global_position, to, hull)
-	walk(q, way, on, after)
+	if of == null and q.brain:
+		var b: Variant = q.brain.get("boat")
+		if is_instance_valid(b) and b is Node3D:
+			of = b
+	trek(q, plan(q.global_position, to, on, hull, of), after)
+
+
+## Дорога частями: [в чьих осях, точки в мире, по земле ли]. Через борт шагают, а дальше идут ногами по тому, что под ними:
+## по настилу, песку, дну; глубоко - плывут. По воздуху над водой не ходят, как бы далеко ни было место.
+static func plan(from: Vector3, to: Vector3, on: Node3D = null, hull: Vehicle = null, of: Node3D = null) -> Array:
+	var rise := to.y - from.y
+	if absf(rise) >= STEEP and hull != null:
+		var way := road(from, to, hull)
+		if rise > 0.0:
+			if G.flat(way[0] - from).length() < 2.5:
+				return [[on, way, false]]  # из шлюпки у самого борта
+			var foot: Vector3 = way[0]
+			foot.y = sole(foot)
+			return [[null, [foot], true], [on, way.slice(1), false]]
+		if on != null or G.flat(way[-1] - way[-2]).length() < 1.2:
+			return [[on, way, false]]
+		var low: Vector3 = way[-2]
+		low.y = maxf(low.y, sole(low))
+		return [[null, way.slice(0, -2) + [low], false], [null, [to], true]]
+	if on != null:
+		if holds(on, from) or of != null and of != on and holds(of, from):
+			return [[on, road(from, to), false]]
+		var e := over(on, to, from)
+		if G.flat(e[1] - from).length() < 0.6:
+			return [[on, [e[0], to], false]]
+		return [[null, [e[1]], true], [on, [e[0], to], false]]
+	if of == null and hull != null:
+		of = hull
+	if of != null and holds(of, from):
+		var e := over(of, from, to)
+		return [[null, [e[0], e[1]], false], [null, [to], true]]
+	return [[null, [to], true]]
+
+
+static var _shell: Array = []
+
+
+## Корпус в своих осях: [полуширина, полудлина, верх борта].
+static func box(b: Node3D, z := 0.0) -> Array:
+	if b is Vehicle:
+		var v := b as Vehicle
+		return [v._wide * 0.5, v._len * 0.5, Freight.brim(v, z)]
+	if b is LogRaft:
+		return [LogRaft.HALF.x, LogRaft.HALF.y, LogRaft.DECK]
+	if _shell.is_empty():
+		var m := Squad.boat_mesh()
+		var a := m.get_aabb()
+		var top := 0.0
+		for p: Vector3 in m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			if absf(p.z - a.get_center().z) < 0.7 and absf(p.x - a.get_center().x) > a.size.x * 0.36:
+				top = maxf(top, p.y)
+		_shell = [a.size.x * 0.5, a.size.z * 0.5, top + Dockside.trim_boat().origin.y]
+	return _shell
+
+
+## Стоит ли точка в этой лодке или на этой палубе.
+static func holds(b: Node3D, p: Vector3) -> bool:
+	var a := b.global_transform.affine_inverse() * p
+	var s := box(b, a.z)
+	return absf(a.x) < float(s[0]) + 0.2 and absf(a.z) < float(s[1]) + 0.2 and a.y > -1.5
+
+
+## Где переступают через борт между местом внутри и местом снаружи, в мире: [верх борта, куда ступает нога за ним].
+static func over(b: Node3D, inside: Vector3, outside: Vector3) -> Array:
+	var t := b.global_transform
+	var a := t.affine_inverse() * inside
+	var d := (t.affine_inverse() * outside - a) * Vector3(1, 0, 1)
+	if d.length() < 0.05:
+		d = Vector3(1, 0, 0)
+	d = d.normalized()
+	var s := box(b, a.z)
+	var k := 1e9
+	if absf(d.x) > 0.01:
+		k = minf(k, (signf(d.x) * float(s[0]) - a.x) / d.x)
+	if absf(d.z) > 0.01:
+		k = minf(k, (signf(d.z) * float(s[1]) - a.z) / d.z)
+	k = maxf(k, 0.0)
+	var e := a + d * k
+	e.y = float(s[2]) + 0.04
+	var o := t * (a + d * (k + 0.4))
+	o.y = sole(o)
+	return [t * e, o]
+
+
+## Высота подошв в этой точке: настил, камень, песок или дно, а над глубиной - насколько погружён пловец.
+static func sole(p: Vector3) -> float:
+	var y := G.world.top(p.x, p.z)
+	var h := G.ray(p + Vector3(0, 0.9, 0), p - Vector3(0, 1.6, 0), G.LAYER_BUILD | G.LAYER_TERRAIN)
+	if not h.is_empty() and (h.normal as Vector3).y > 0.5:
+		y = (h.position as Vector3).y + skin(h)
+	else:
+		var pave := Dockside.pave(p)
+		if pave > y and p.y > pave - 2.0:
+			y = pave
+	var l := G.water.level(p)
+	return l - Person.DRAFT if l > -900.0 and l - y > Person.SWIM else y
+
+
+## Насколько пухлые доски и булыжник, которыми одет настил, выше самой детали: ноги стоят на них, а не в них.
+static func skin(h: Dictionary) -> float:
+	var p: Build.Piece = G.build.piece_at(h.collider, h.shape) if h.has("shape") else null
+	if p == null or p.xf.basis.y.y < 0.95:
+		return 0.0
+	if p.item == "ashlar" and p.size.x > 1.4 and p.size.z > 1.4 and p.size.y < 0.36:
+		return 0.06
+	return 0.02 if p.item == "plank" and p.size.y < 0.2 else 0.0
+
+
+## Ближнее место, куда из лодки у p выходят ногами: сухо, не обрыв, и вброд туда нигде не выше пояса. skip - сколько от p занято корпусом.
+## INF - берега рядом нет, и выходить тут некуда.
+static func landing(p: Vector3, far := 12.0, skip := 0.0) -> Vector3:
+	var w := Dockside.mirror(p)
+	var r := skip + 0.6
+	while r <= far:
+		for i in 16:
+			var d := Vector3(cos(i * TAU / 16.0), 0, sin(i * TAU / 16.0))
+			var o := p + d * r
+			if Dockside._deep(o) > 0.12:
+				continue
+			var y := G.world.top(o.x, o.z)
+			if y > w + 1.3:
+				continue
+			var ok := true
+			var k := skip
+			while k < r and ok:
+				ok = Dockside._deep(p + d * k) < 0.95
+				k += 0.6
+			if ok:
+				return Vector3(o.x, y, o.z)
+		r += 0.6
+	return Vector3.INF
 
 
 ## То же по готовому пути в мире.
 static func walk(q: Person, way: Array, on: Node3D = null, after := Callable()) -> void:
-	if way.is_empty():
-		return
+	if not way.is_empty():
+		trek(q, [[on, way, false]], after)
+
+
+## Пройти дорогу из частей, см. plan.
+static func trek(q: Person, legs: Array, after := Callable()) -> void:
+	var end: Vector3 = legs[-1][1][-1]
 	# Несколько шагов проходят всегда: обернуться игрок успеет раньше, чем они сойдут.
-	if hidden(q.global_position) and hidden(way[-1]) and q.global_position.distance_to(way[-1]) > STEPS or q.global_position.distance_to(way[-1]) > FAR:
-		q.global_position = way[-1]
+	if hidden(q.global_position) and hidden(end) and q.global_position.distance_to(end) > STEPS or q.global_position.distance_to(end) > FAR:
+		q.global_position = end
 		q.reset_physics_interpolation()
 		q.boarding = null
 		if after.is_valid():
 			after.call()
 		return
 	var b := Boarding.new()
-	b.base = on
-	var inv := on.global_transform.affine_inverse() if on else Transform3D.IDENTITY
-	b._at = inv * q.global_position
-	for p: Vector3 in way:
-		b.pts.append(inv * p)
-	b._on = on != null
+	for l: Array in legs:
+		var inv := (l[0] as Node3D).global_transform.affine_inverse() if l[0] != null else Transform3D.IDENTITY
+		b._legs.append([l[0], (l[1] as Array).map(func(p: Vector3) -> Vector3: return inv * p), l[2]])
 	b._after = after
+	b._next(q.global_position)
 	q._get_up()
+	q._raise(0.0)
 	q.boarding = b
+
+
+## Следующая часть дороги. from - где он сейчас, в мире.
+func _next(from: Vector3) -> void:
+	var l: Array = _legs.pop_front()
+	_on = l[0] != null
+	base = l[0] if _on and is_instance_valid(l[0]) else null
+	pts.assign(l[1])
+	soil = l[2]
+	_at = base.global_transform.affine_inverse() * from if base else from
 
 
 ## Игрок этого не увидит: можно и числами.
@@ -150,6 +301,11 @@ func step(q: Person, dt: float) -> bool:
 	var left := dt
 	_task = ""
 	sp = 0.0
+	if soil:
+		_plod(q, dt)
+		left = 0.0
+	else:
+		q._wade(0.0, dt)
 	while left > 0.0 and not pts.is_empty():
 		var d := pts[0] - _at
 		var l := d.length()
@@ -178,6 +334,9 @@ func step(q: Person, dt: float) -> bool:
 	if q.brain:
 		q.brain.task = _task
 		q.brain.tool = ""
+	if pts.is_empty() and not _legs.is_empty():
+		_next(q.global_position)
+		return true
 	if pts.is_empty():
 		q.collision_layer = G.LAYER_BODY
 		q.state = "idle"
@@ -185,6 +344,23 @@ func step(q: Person, dt: float) -> bool:
 			q.brain.task = ""
 		return false
 	return true
+
+
+## Шаг по земле: вперёд к точке, а высота - по опоре. По пояс идёт медленнее, глубже плывёт, см. Person._wade.
+func _plod(q: Person, dt: float) -> void:
+	var d := (pts[0] - _at) * Vector3(1, 0, 1)
+	sp = q._wade(PACE if _t < 12.0 else PACE * 2.0, dt)
+	if d.length() > 0.05:
+		q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), 1.0 - exp(-dt * 8.0))
+	if d.length() <= sp * dt:
+		var p: Vector3 = pts.pop_front()
+		_at = Vector3(p.x, _at.y, p.z)
+	else:
+		_at += d.normalized() * sp * dt
+	var y := sole(_at)
+	_at.y = move_toward(_at.y, y, dt * 4.0)
+	if pts.is_empty() and _legs.is_empty() and absf(_at.y - y) > 0.05:
+		pts.append(_at)  # дошёл, но ещё не встал на обе ноги
 
 
 func finish() -> void:
@@ -288,10 +464,10 @@ static func quit_boat(q: Person) -> void:
 		return
 	q._get_up()
 	q.boarding = null
-	var o := Exodus.shore_near(q.global_position, 30.0)
-	if o != Vector3.INF and G.flat(o).distance_to(G.flat(q.global_position)) < 9.0:
+	var o := landing(q.global_position)
+	if o != Vector3.INF:
 		Leaver.send(q)
-		send(q, o + Vector3(0, 0.1, 0))
+		send(q, o)
 	else:
 		Raid.overboard(q, null)
 
@@ -320,26 +496,26 @@ class Rest extends Brain:
 		q.collision_layer = 0
 		_t -= dt
 		if _t > 0.0:
-			return [Vector3.ZERO, 0.0]
+			return [Vector3.INF, 0.0]
 		_t = 1.5
 		_n += 1
 		if Boarding.hidden(q.global_position) or low and not Brain.seen(q.global_position + Vector3(0, 1, 0)):
 			done = true
-			return [Vector3.ZERO, 0.0]
+			return [Vector3.INF, 0.0]
 		if low or ship.linear_velocity.length() > 0.5:
-			return [Vector3.ZERO, 0.0]
+			return [Vector3.INF, 0.0]
 		var g := Boarding.gate(G.folk.at(ship.global_position, 160.0), ship)
 		if Boarding.off(q, ship, g, func() -> void:
 			if is_instance_valid(q) and not q.dead:
 				Leaver.send(q)):
-			return [Vector3.ZERO, 0.0]
+			return [Vector3.INF, 0.0]
 		if _n > 2 and not low:
 			var way := Boarding.hold_way(ship, at)
 			if not way.is_empty():
 				low = true
 				at = way[-1]
 				Boarding.walk(q, way.map(func(p: Vector3) -> Vector3: return ship.global_transform * p), ship)
-		return [Vector3.ZERO, 0.0]
+		return [Vector3.INF, 0.0]
 
 
 ## Дорога по палубе к люку и вниз, в осях судна. Пусто - трюма нет.

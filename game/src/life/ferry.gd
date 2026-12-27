@@ -478,8 +478,11 @@ func hand(q: Person, i: int, dt: float) -> Array:
 		if not steps.is_empty():
 			# С банки на берег, а после дела через борт обратно.
 			var to := bank()
-			var back := {"on": self, "p": global_transform.affine_inverse() * (seat(i)[0] as Vector3)}
-			q._steps = [Freight.ride([{"p": to}], "")] + steps + Freight._road(o, o.pile.origin, to, "") + [Freight._step(to, "", 0.0, "", Callable(), Callable(), 1.6), Freight.ride([back], "")]
+			var sit: Vector3 = seat(i)[0]
+			var inv := global_transform.affine_inverse()
+			var e := Boarding.over(self, sit, to)
+			var rail := {"on": self, "p": inv * (e[0] as Vector3)}
+			q._steps = [Freight.ride([rail, {"p": e[1]}, {"p": to}], "")] + steps + Freight._road(o, o.pile.origin, to, "") + [Freight._step(to, "", 0.0, "", Callable(), Callable(), 1.6), Freight.ride([{"p": e[1]}, rail.duplicate(), {"on": self, "p": inv * sit}], "")]
 			q._on = false
 			q._left = 0.0
 	return super(q, i, dt)
@@ -613,7 +616,7 @@ class Rower extends Tender.Oarsman:
 		q._get_up()
 		q.collision_layer = G.LAYER_BODY
 		if aboard:
-			Boarding.send(q, Boarding.beside(to, i) + Vector3(0, 0.05, 0))
+			Boarding.send(q, Boarding.beside(to, i) + Vector3(0, 0.05, 0), null, null, Callable(), boat if is_instance_valid(boat) else null)
 		q.state = "idle"
 		aboard = false
 		off = true

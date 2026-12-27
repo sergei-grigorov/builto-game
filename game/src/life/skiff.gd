@@ -13,6 +13,8 @@ var host: Dockside
 var v: Dictionary
 var spot: Array = []  # [место у берега, поворот]
 var _aside := Vector3.ZERO  # на сколько отошла от него: место занял корпус судна
+var _lie := false  # ночует не у себя, а там, где вышли люди
+var _look := 0  # когда снова искать, где выйти, мс
 var no := 0
 var done := false
 var crewed := 0  # 0 - пустая, 1 - люди идут к ней, 2 - на борту
@@ -216,6 +218,8 @@ func think() -> void:
 
 ## На её место встало судно: лодка держится у его борта, а ушло - возвращается к себе.
 func _give_way() -> void:
+	if _lie:
+		return  # вытащили у песка, там и заночует
 	var p: Vector3 = spot[0]
 	var s := Dockside.hull_at(p, 0.9)
 	if s == null:
@@ -255,6 +259,18 @@ func _call_men() -> void:
 
 
 func _go_home(d: float) -> void:
+	if d <= NEAR and Time.get_ticks_msec() < _look:
+		return
+	if d <= NEAR and not _at_land():
+		_look = Time.get_ticks_msec() + 15000
+		# Глубоко, до берега не достать: сперва подгребают туда, где можно выйти. Нет такого места - ночуют в лодке.
+		var p := _nook()
+		if p != Vector3.INF:
+			_lie = true
+			_aside = p - (spot[0] as Vector3)
+			_way = [place()]
+			step = "back"
+		return
 	crewed = 0
 	for q in men:
 		if is_instance_valid(q) and q.brain is Boatman:
@@ -263,6 +279,23 @@ func _go_home(d: float) -> void:
 			else:
 				(q.brain as Boatman).leave(q)
 	men.clear()
+
+
+func _at_land() -> bool:
+	var o := Dockside.step_out(v, global_position)
+	return G.flat(o).distance_to(G.flat(global_position)) < 3.5 or Boarding.landing(global_position) != Vector3.INF
+
+
+## Ближнее место, где лодка ещё на плаву, а до суши два шага вброд. INF - нет.
+func _nook() -> Vector3:
+	var c := global_position
+	for r in range(2, 32, 2):
+		for i in 16:
+			var o := c + Vector3(cos(i * TAU / 16.0), 0, sin(i * TAU / 16.0)) * r
+			var w := Dockside._deep(o)
+			if w > 0.35 and w < 0.9 and Boarding.landing(o, 4.0) != Vector3.INF and Dockside._clear(o, 0.9) and Dockside.hull_at(o, 0.6) == null:
+				return o
+	return Vector3.INF
 
 
 func _men_off() -> void:
@@ -311,6 +344,9 @@ func _set_off() -> void:
 		_t = 12.0
 		return
 	way = host.around(v, way)
+	if _lie:
+		_lie = false
+		_aside = Vector3.ZERO
 	_back = way.duplicate()
 	_back.reverse()
 	_back.append(place())
@@ -419,7 +455,7 @@ class Boatman extends Brain:
 		off = true
 		in_boat = false
 		if is_instance_valid(boat):
-			Boarding.send(q, Boarding.beside(Dockside.bank(boat.v, boat.global_position), i) + Vector3(0, 0.1, 0))
+			Boarding.send(q, Boarding.beside(Dockside.step_out(boat.v, boat.global_position), i) + Vector3(0, 0.1, 0), null, null, Callable(), boat)
 		q.collision_layer = G.LAYER_BODY
 		q._get_up()
 		q.state = "idle"
@@ -445,9 +481,9 @@ class Boatman extends Brain:
 			q.velocity = Vector3.ZERO
 			q.state = s[2]
 			task = s[3]
-			return [Vector3.ZERO, 0.0]
+			return [Vector3.INF, 0.0]
 		if _pts.is_empty():
-			_pts = Dockside.road(boat.v, q.global_position, Dockside.bank(boat.v, boat.place()))
+			_pts = Dockside.road(boat.v, q.global_position, Dockside.step_out(boat.v, boat.place()))
 		var to := Brain.to(q, _pts[0])
 		_late += dt
 		if to.length() < (1.3 if _pts.size() == 1 else 1.8) or _late > 40.0 and _pts.size() == 1:
