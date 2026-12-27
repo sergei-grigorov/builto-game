@@ -595,19 +595,25 @@ func _part_ways(stay := false) -> void:
 	_fallen(lead)
 	var home: Dictionary = G.folk.villages.get(lead.get("village", ""), {})
 	var land := Exodus.shore_near(v.global_position, 900.0)
-	if land == Vector3.INF:
-		land = Exodus.shore_near(v.global_position, 3000.0)
 	var left := s.mates.filter(func(m: Dictionary) -> bool: return not rebel(m))
 	for m: Dictionary in left:
+		var q := s.person(m)
+		if q:
+			G.folk.people.erase(q)
+			q.queue_free()
 		c.convoy.stop(m)
 		m.erase("held")
 		m.erase("cap")
 		m.erase("watch")
+		s.mates.erase(m)
 		m.role = ""
+		m.job = "stay"
 		if str(m.get("trade", "")) == "":
 			m.trade = "hunt"
+		m.at = G.arr(land if land != Vector3.INF else G.player.global_position)
+		m.post = m.at
+		G.folk.squad.mates.append(m)
 	if not left.is_empty():
-		G.folk.exodus.put_ashore(s, left, land if land != Vector3.INF else G.player.global_position)
 		G.folk.squad.court.note(Lang.t("Верных тебе высадили на берег, ждут там: %s") % ", ".join(left.map(func(m: Dictionary) -> String: return m.name)), Court.key(left[0]))
 	c.note(Lang.t("Судно «%s» теперь у них, капитан - %s, а ты простой матрос") % [G.folk.fleet.title(s), lead.get("name", "?")] if stay else Lang.t("Судно «%s» теперь у бунтовщиков, капитан - %s. Вернуть его можно только силой") % [G.folk.fleet.title(s), lead.get("name", "?")])
 	for id: String in s.known.keys() + s.mates.map(func(m: Dictionary) -> String: return m.village):

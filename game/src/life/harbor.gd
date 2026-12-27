@@ -1137,6 +1137,7 @@ func _aboard(t: Dictionary, work: bool) -> void:
 	var s: Vehicle = t.ship if is_instance_valid(t.ship) else null
 	if s == null or s.lost:
 		return
+	var p := G.player
 	var v: Dictionary = G.folk.villages[t.from]
 	t.hail = 0.0
 	t.board = 0.0
@@ -1147,33 +1148,15 @@ func _aboard(t: Dictionary, work: bool) -> void:
 	Enlist.hoist(s)
 	# Кормят всех, но того, о ком говорят дурное, - по остаточному.
 	var n := (3 if work else 2) if int(v.rep) >= -5 else 1
+	p.bag.gain({"id": "bread", "n": n})
 	var to: Dictionary = G.folk.villages.get(t.to if t.leg != "home" else t.from, {})
 	if int(v.rep) < -5:
 		G.say(Lang.t("Про тебя нехорошее говорят, но в море не бросим. Идём в деревню %s") % to.get("name", ""))
-		_feed_me(t, s, n, "")
 	else:
-		_feed_me(t, s, n, Lang.t("Держи хлеб и грейся. Ты у нас пассажир до деревни %s, сойти можешь когда угодно") % to.get("name", ""))
+		G.say(Lang.t("Держи хлеб и грейся. Ты у нас пассажир до деревни %s, сойти можешь когда угодно") % to.get("name", ""), "ok")
 	var own := Enlist.fate()
 	if own != "":
 		G.say(own)
-
-
-## Хлеб подаёт ближний матрос: подходит по палубе и даёт в руки. В малой лодке до всех и так рукой подать.
-func _feed_me(t: Dictionary, s: Vehicle, n: int, words: String) -> void:
-	var by: Hand = null
-	var bd := 1e9
-	for q: Variant in _men.get(t.id, []) if s._len >= 6.5 else []:
-		if is_instance_valid(q) and not (q as Person).dead and (q as Person).brain is Hand and not ((q as Person).brain as Hand).helm:
-			var d := (q as Person).global_position.distance_to(G.player.global_position)
-			if d < bd:
-				bd = d
-				by = (q as Person).brain as Hand
-	if by:
-		by.gift = {"n": n, "say": words, "t": 0.0}
-		return
-	G.player.bag.gain({"id": "bread", "n": n})
-	if words != "":
-		G.say(words, "ok")
 
 
 ## Везём попутчика: проходя мимо чужой деревни, скажут, что здесь можно сойти.
@@ -1239,25 +1222,29 @@ func rat(t: Dictionary, s: Vehicle, q: Person) -> void:
 ## Высадить в шлюпку посреди воды.
 func _adrift_off(s: Vehicle, v: Dictionary) -> bool:
 	for k: float in [1.0, -1.0]:
-		var p := s.global_position + s.global_basis.x * k * (s._wide * 0.5 + 2.0)
+		var p := s.global_position + s.global_basis.x * k * (s._wide * 0.5 + 3.4)
 		if Seaway.depth(p) < 0.8:
 			continue
 		p.y = G.world.water_level(p.x, p.z) + 0.15
 		var xf := Transform3D(Basis(Vector3.UP, s.global_rotation.y), p)
 		if not _open_water(xf):
 			continue  # с этого борта причал или другое судно: шлюпка встала бы прямо в него
+		var b := Shipwright.spawn("dinghy", xf, 3)
 		Enlist.unhoist()  # не то подъём по трапу утянет обратно на палубу
 		G.player.velocity = Vector3.ZERO
-		Castoff.start(s, xf, func() -> void:
-			# Весло и хлеб лежат в шлюпке.
-			if G.player.bag.count("paddle") == 0:
-				G.player.bag.gain({"id": "paddle", "n": 1})
-			G.player.bag.gain({"id": "bread", "n": 1})
-			G.say(Lang.t("Капитан высадил тебя в шлюпку: весло, хлеб и плыви куда хочешь"), "bad"))
+		G.player.deck = null
+		if not G.player.come_aboard(b):  # между банок, а не на банку: с неё в узкой шлюпке соскальзывают за борт
+			G.player.global_position = p + Vector3(0, 0.8, 0)
+			G.player.reset_physics_interpolation()
+		if G.player.bag.count("paddle") == 0:
+			G.player.bag.gain({"id": "paddle", "n": 1})
+		G.player.bag.gain({"id": "bread", "n": 1})
+		b.moored = false
 		var men := Jail.near_mates()
 		if not men.is_empty():
 			var o := Exodus.shore_near(p, 900.0)
 			Jail.grudge(men, v, o if o != Vector3.INF else p)
+		G.say(Lang.t("Капитан высадил тебя в шлюпку: весло, хлеб и плыви куда хочешь"), "bad")
 		return true
 	return false
 
@@ -1449,37 +1436,10 @@ class Hand extends Brain:
 		tool = ""
 		return false
 
-	var gift := {}  # хлеб для игрока: {n, say, t}
-
-	## Несёт игроку хлеб. true - этим и занят.
-	func _serve(q: Person, dt: float) -> bool:
-		if gift.is_empty():
-			return false
-		gift.t = float(gift.t) + dt
-		var p := G.player
-		if p.deck != ship:
-			if float(gift.t) > 40.0:
-				gift = {}  # так и не поднялся на палубу
-				q._carry("")
-			return false
-		var to := ship.global_transform.affine_inverse() * p.global_position
-		if G.flat(to - at).length() > 1.5 and float(gift.t) < 60.0:
-			q._carry("bread")
-			go(q, {"at": Mate.on_deck(ship, to + ((at - to) * Vector3(1, 0, 1)).normalized() * 1.1), "yaw": 0.0}, dt, 1.4)
-			return true
-		q._carry("")
-		p.bag.gain({"id": "bread", "n": int(gift.n)})
-		if str(gift.say) != "":
-			G.say(str(gift.say), "ok")
-		gift = {}
-		return false
-
 	## Дела, ради которых бросают пост: чужой у штурвала, якорь, трап.
 	func chore(q: Person, dt: float) -> bool:
 		if trip.get("foe", false) or trip.get("wreck", false) or trip.leg == "ashore" or ship._len < 6.5:
 			return false
-		if _serve(q, dt):
-			return true
 		if G.folk.seize.hand(self, q, dt) or Weigh.sailor(self, q, dt) or ship.side_ladder and ship.side_ladder.hand(self, q, dt):
 			tool = ""
 			q.collision_layer = G.LAYER_BODY
