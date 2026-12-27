@@ -35,6 +35,30 @@ static func alive(least := 8, fit := Callable(), far := 6) -> Dictionary:
 	return {}
 
 
+## Найдётся ли в деревне место под n новых построек сразу. big - большие дома.
+static func places(v: Dictionary, n: int, big := true) -> bool:
+	var q := v.duplicate()
+	q.plots = (v.plots as Array).duplicate()
+	for i in n:
+		var p: Vector3 = G.folk._find_place(q, 4.4 if big else 3.8, big, 0.0 if big else 8.6)
+		if p == Vector3.INF:
+			return false
+		(q.plots as Array).append(G.arr(p))
+	return true
+
+
+## Деревня из брёвен или камня, где есть место под n построек: тесное село для проверок стройки не годится.
+static func roomy(n: int, big := true, least := 14, styles := ["wood", "stone"]) -> Dictionary:
+	for q: Dictionary in G.folk.around(G.player.global_position, 9):
+		if not q.style in styles or q.get("wild", false) or q.has("empty") or Fate.holds(q) or Fate.birth(q) > 2:
+			continue
+		Ages.hurry(q)
+		if not q.has("empty") and places(q, n, big):
+			q.pop = maxi(int(q.pop), least)
+			return q
+	return {}
+
+
 static func radius(v: Dictionary) -> float:
 	var r: float = Layout.CORE[Layout.tier(v)]
 	for l: Array in v.get("lots", []):

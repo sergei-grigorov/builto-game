@@ -414,8 +414,8 @@ static func crane() -> Array:
 	out.append(["beam", jib, Vector3(8.0, 0.26, 0.26), {}])
 	out.append(["beam", Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, 1.05), Vector3(0, 3.1, -1.75)), Vector3(3.3, 0.18, 0.18), {}])
 	var tip := Vector3(0, 3.0 + 7.8 * sin(ang), -0.4 - 7.8 * cos(ang))
-	out.append(_up("beam", tip + Vector3(0, -5.2, 0), 5.1, 0.05, {"paint": "b99a63"}))
-	out.append(_p("barrel", tip + Vector3(0, -5.7, 0), Vector3(0.66, 0.9, 0.66)))
+	# Без дела канат выбран, груз на нём не висит: иначе мачты и борт судна у пирса цепляют его и не отойти.
+	out.append(_up("beam", tip + Vector3(0, -0.9, 0), 0.8, 0.05, {"paint": "b99a63"}))
 	return out
 
 

@@ -928,7 +928,6 @@ func _work(j: Dictionary, dt: float) -> void:
 				j.t = float(j.t) + gone  # никого у борта - дело стоит
 				return
 			if j.has("anew") and not _watched(s):
-				j.erase("anew")
 				_renew(j, s, 3)
 				return
 			if (j.has("anew") or j.why == "rig" and float(j.t) <= 0.0) and _watched(s) and (j.why != "rig" or _tended(v, s)):
@@ -951,8 +950,7 @@ func _work(j: Dictionary, dt: float) -> void:
 			if float(j.t) > 0.0 and (j.why != "scrape" or s.foul > 0.0) or (j.has("anew") or j.why == "rig") and _watched(s):
 				return
 			if j.why == "rig":
-				_renew(j, s, 3)
-				_rigged(j, v, live)
+				_renew(j, s, 3, _rigged.bind(j, v, live))
 				return
 			j.stage = "down"
 
@@ -1001,13 +999,32 @@ static func _props(at: Transform3D, s: Vehicle) -> Array:
 
 
 ## Собрать судно заново по полному чертежу на том же месте: недостающие шпангоуты, целые борта, мачты.
-func _renew(j: Dictionary, s: Vehicle, stage: int) -> void:
-	var k: Build.Piece = s.bilge.keel_piece
-	if k == null or str(j.name) == "":
+## Новое строит рабочий поток, прежнее стоит, пока оно не готово. then - что сделать после подмены.
+func _renew(j: Dictionary, s: Vehicle, stage: int, then := Callable()) -> void:
+	if j.has("raising"):
 		return
+	if s.bilge.keel_piece == null or str(j.name) == "":
+		j.erase("anew")
+		if then.is_valid():
+			then.call()
+		return
+	j.raising = true
+	Traders.raise(j.name, stage, func(n: Vehicle) -> void:
+		j.erase("raising")
+		# Пока строили, дело могли закончить на глазах у игрока или бросить. А смотрит он сюда - подменим в другой раз.
+		if not jobs.any(func(q: Dictionary) -> bool: return is_same(q, j)) or not is_instance_valid(s) or s.lost or s.bilge.keel_piece == null or not j.has("anew") and j.why != "rig" or _watched(s):
+			n.free()
+			return
+		j.erase("anew")
+		_swap(j, s, n, stage)
+		if then.is_valid():
+			then.call())
+
+
+func _swap(j: Dictionary, s: Vehicle, n: Vehicle, stage: int) -> void:
+	var k: Build.Piece = s.bilge.keel_piece
 	var turn := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
-	var at := s.global_transform * k.xf * turn.affine_inverse()
-	var n := Traders.spawn(j.name, at, stage)
+	Traders.stand(n, s.global_transform * k.xf * turn.affine_inverse())
 	n.folk = s.folk
 	if stage >= 3 and n.folk != "":
 		Magazine.dress(n)

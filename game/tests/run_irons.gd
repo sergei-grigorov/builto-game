@@ -23,7 +23,10 @@ func run(t: Node, seed_v: int) -> void:
 	for k: String in kinds:
 		if only.contains("i"):
 			var w := Vehicle.wind_dir()
-			var got: Array = await _ship(t, k, sea, atan2(w.x, w.z))
+			# Уваливать учатся на просторе: в тесной бухте судно ходит галсами от мели к мели, и по прямой далеко не уйдёт.
+			var open := _open(sea)
+			print("    место ", open.snappedf(1.0), ", глубина ", snappedf(Seaway.depth(open), 0.1))
+			var got: Array = await _ship(t, k, open, atan2(w.x, w.z))
 			var v: Vehicle = got[0]
 			var c: Squad = got[1]
 			var at := v.global_position
@@ -109,6 +112,16 @@ func run(t: Node, seed_v: int) -> void:
 			t.ok(gone > 0 and not v.stuck, "%s: стояло носом к берегу, вышло на глубокое и идёт под парусами через %d с" % [k, gone])
 			t.ok(hands_ > 0, "%s: у шестов или каната видно людей: %d" % [k, hands_])
 			await _away(t, v, c)
+
+
+## Ближнее место, где на девяносто метров кругом глубоко. Нет такого - прежнее.
+func _open(sea: Vector3) -> Vector3:
+	for r in 40:
+		for i in 16 if r > 0 else 1:
+			var p := sea + Vector3(cos(i * TAU / 16.0), 0, sin(i * TAU / 16.0)) * r * 20.0
+			if range(16).all(func(k: int) -> bool: return [30.0, 60.0, 90.0].all(func(d: float) -> bool: return Seaway.depth(p + Vector3(cos(k * TAU / 16.0), 0, sin(k * TAU / 16.0)) * d) > 5.0)):
+				return p
+	return sea
 
 
 func _quay(t: Node, Y: RefCounted, k: String) -> void:

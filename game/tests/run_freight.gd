@@ -381,6 +381,8 @@ func _road(only: String) -> void:
 		n.lost = true
 		n.queue_free()
 	if K.dockside.craft.has(v.id):
+		# Места для лодок считает рабочий поток: убирают то, что уже расставлено, иначе лодки появятся следом.
+		await T.till(func() -> bool: return (K.dockside.craft[v.id] as Dockside.Craft)._plan.is_empty(), 60.0)
 		(K.dockside.craft[v.id] as Dockside.Craft).free_all()
 		(K.dockside.craft[v.id] as Dockside.Craft)._idle = []
 	var at := Dockside._pose(spot, "sloop")
