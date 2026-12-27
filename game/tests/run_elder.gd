@@ -754,7 +754,7 @@ func _helm() -> void:
 	Engine.time_scale = 1.0
 	var last := G.folk.freight.of_ship(_ship)
 	print("    после сдачи: час %.1f, заказ %s, склад %s" % [G.sky.hour(), last.lots.map(func(l: Dictionary) -> Dictionary: return l.duplicate()) if last else "закрыт", v.stock])
-	T.ok(_ship.folk == str(v.id) and int(v.pop) == 12 and c.mates.is_empty(), "люди сошли на берег: в деревне снова %d" % int(v.pop))
+	T.ok(_ship.folk == str(v.id) and int(v.pop) >= 12 and c.mates.is_empty(), "люди сошли на берег: в деревне снова %d" % int(v.pop))  # за эти дни кто-то мог и поселиться
 	T.ok(int(v.stock.get("bread", 0)) > bread, "хлеб из трюма вынесли на склад: %d -> %d" % [bread, int(v.stock.get("bread", 0))])
 
 

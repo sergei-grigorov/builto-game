@@ -916,13 +916,7 @@ static func xf_arr(t: Transform3D) -> Array:
 static func arr_seat(v: Vehicle, at: Transform3D) -> Array:
 	if v == null or not is_instance_valid(v) or v.lost:
 		return []
-	var i := 0
-	for c: Node in game.vehicles.get_children():
-		if c == v:
-			return [i, xf_arr(at)]
-		if c is Vehicle and not (c as Vehicle).lost and not (c as Vehicle).parts.is_empty():
-			i += 1
-	return []
+	return [game.hulls().find(v), xf_arr(at)]
 
 
 static func arr_xf(a: Array) -> Transform3D:
