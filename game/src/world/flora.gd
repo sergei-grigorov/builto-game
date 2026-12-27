@@ -916,10 +916,8 @@ func _floors(k: Vector2i) -> Array:
 		return out
 	var c := Vector3((k.x + 0.5) * CELL, 0, (k.y + 0.5) * CELL)
 	c.y = G.world.height(c.x, c.z)
-	for id in G.build.structure.near(c, CELL * 0.85):
-		var p: Build.Piece = G.build.parts.get(id)
-		if p and low(p):
-			out.append([p.xf.affine_inverse(), p.size.x * 0.5 + 0.12, p.size.z * 0.5 + 0.12, p.xf.origin.y])
+	for p in G.build.low_near(c, CELL * 0.85):
+		out.append([p.xf.affine_inverse(), p.size.x * 0.5 + 0.12, p.size.z * 0.5 + 0.12, p.xf.origin.y])
 	if G.folk:
 		out.append_array(G.folk.quarter.floors(c, CELL * 0.75 + 3.0))
 		out.append_array(G.folk.graves.floors(c, CELL * 0.75 + 3.0))

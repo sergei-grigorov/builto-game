@@ -260,10 +260,7 @@ func _well() -> void:
 	print("      колодец %s, до костра %.0f м, игрок %s, глаза над краем %.1f м" % [at.snappedf(0.1), G.flat(at - (v.fire as Vector3)).length(), P.global_position.snappedf(0.1), P.eye().y - at.y - 0.9])
 	for to: Array in [["вода", xf * Vector3(0.35, -1.0, 0.2)], ["ведро", xf * Vector3(0, -0.95, 0.09)], ["вода у края", xf * Vector3(-0.45, -1.0, -0.2)]]:
 		await t.aim(to[1])
-		var h: Dictionary = P.acts.see(P.eye(), ((to[1] as Vector3) - P.eye()).normalized())
-		var hit: Variant = h.get("collider")
-		var by: Build.Piece = G.build.piece_at(hit, int(h.shape)) if hit is StaticBody3D and (hit as StaticBody3D).collision_layer & G.LAYER_BUILD else null
-		print("      ", to[0], ": ", t.names(), " | до точки %.2f м, взгляд упёрся: %s %s, в %.2f м, высота от края %.2f" % [P.eye().distance_to(to[1]), hit, by.item if by else "", P.eye().distance_to(h.position) if h.has("position") else -1.0, (h.position as Vector3).y - xf.origin.y if h.has("position") else 0.0])
+		print("      ", to[0], ": ", t.names())
 		t.ok(P.acts.label.begins_with(Lang.t("Колодец")) and t.has_act("Попить из ведра") == 0, "смотришь в колодец (%s) - можно попить" % to[0])
 	# Цена взгляда посреди деревни: он считается одиннадцать раз в секунду.
 	var us := Time.get_ticks_usec()

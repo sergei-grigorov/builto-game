@@ -223,16 +223,14 @@ func _log(t: Node, v: Dictionary) -> void:
 	(v.crew as Crew).take(b.get_instance_id())  # занято: никто не унесёт
 	await t.sec(1.5)
 	b.freeze = true
-	var off := G.flat(b.global_position - c).length()
-	var box := {"on": 0, "in": 9.0, "up": 0.0, "shot": 0, "by": 99.0}
 	await t.put(c + Vector3(0, 0.2, 0) + d.cross(Vector3.UP) * 4.5)
 	await t.aim(c + Vector3(0, 0.5, 0))
+	var box := {"on": 0, "in": 9.0, "up": 0.0, "shot": 0}
 	var top := b.global_position.y + b._size.y * 0.5
 	var q: Person = await _send(t, v, way[0], way[1], func(m: Person) -> void:
 		var o := b.global_transform.affine_inverse() * m.global_position
 		var feet := m.global_position.y + m._sk.position.y * m.scale.y
 		box.up = maxf(box.up, feet - m.global_position.y)
-		box.by = minf(box.by, G.flat(m.global_position - b.global_position).length())
 		if absf(o.x) < b._size.x * 0.5 and absf(o.z) < b._size.z * 0.5:
 			box.on = int(box.on) + 1
 			box["in"] = minf(box["in"], feet - top)
@@ -240,7 +238,6 @@ func _log(t: Node, v: Dictionary) -> void:
 				box.shot = 1
 				t.shot("w_log"))
 	t.ok(q != null and int(box.on) > 0, "перешёл через бревно: %d шагов над ним" % int(box.on))
-	print("    бревно откатилось на %.1f м от дорожки, прошёл от его середины в %.1f м, наклон его %.2f" % [off, box.by, b.global_basis.x.y])
 	if q == null:
 		b.queue_free()
 		return

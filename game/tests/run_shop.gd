@@ -108,18 +108,12 @@ func _open(t: Node, shop: Dictionary) -> Person:
 	G.sky.time = floorf(G.sky.time) + 0.42
 	await t.till(func() -> bool: return G.folk.shops.keeper(v, shop) != null, 45.0)
 	# Из дома вышел, а до прилавка ещё идти: деревня раскинулась шире прежнего.
-	var trace := PackedStringArray()
-	var t0 := Time.get_ticks_msec()
 	var came: bool = await t.till(func() -> bool:
 		G.sky.time = floorf(G.sky.time) + 0.42
-		if Time.get_ticks_msec() - t0 > trace.size() * 6000:
-			var m: Variant = (G.folk.shops._men.get(v.id, {}) as Dictionary).get((v.shops as Array).find(shop))
-			trace.append("нет" if not is_instance_valid(m) else "№%d %s %s до лавки %.0f м, %s, путь %d" % [m.get_instance_id() % 1000, m.state, (m as Person).global_position.snappedf(0.1), G.flat(m.global_position - Shops.frame(shop).origin).length(), "уходит" if m.brain.closing or m.brain._out else "за прилавком" if m.brain.here else "занят" if m.brain._busy else "внутри" if m.brain._in else "идёт", m._path.size()])
 		return G.folk.shops.refuse(v, shop) == "", 90.0)
 	if not came:
 		var q: Variant = (G.folk.shops._men.get(v.id, {}) as Dictionary).get((v.shops as Array).find(shop))
 		print("    лавка закрыта: %s; лавочник %s" % [G.folk.shops.refuse(v, shop), "не вышел" if not is_instance_valid(q) else "%s, до лавки %.0f м, выше неё на %.1f, путь %d, ждёт %.0f с" % [q.state, G.flat(q.global_position - Shops.frame(shop).origin).length(), q.global_position.y - Shops.frame(shop).origin.y, q._path.size(), q.brain._late]])
-		print("      ", " | ".join(trace))
 	return G.folk.shops.keeper(v, shop)
 
 
