@@ -84,6 +84,11 @@ func run(t: Node, seed_v: int) -> void:
 			await t.sec(0.5)
 			if q % 10 == 0:
 				print("      ", q, " на плаву ", ship._afloat, " до места ", snappedf(G.flat(ship.berth - ship.global_position).length(), 0.1) if ship.berth != Vector3.INF else -1.0, " скор ", snappedf(ship.linear_velocity.length(), 0.1), " y ", snappedf(ship.global_position.y, 0.1), " скольз ", ship._slip, " заморожен ", ship.freeze, " в воде ", G.water.level(ship.global_position))
+				var tug := ship.hands_on
+				if is_instance_valid(tug):
+					print("          катят ", ship.hauling, " ход ", snappedf(ship.hauled, 0.01), " дело ", tug.how, " людей ", tug.who.size(), " на местах ", tug.here(), " тяга ", snappedf(tug.pace(), 0.01), " где ", range(tug.who.size()).map(func(k: int) -> String: return "%s %.1f м, плывёт %s" % [tug.who[k].state, G.flat(tug.who[k].global_position - (tug._place(k).at as Vector3)).length(), tug.who[k]._afloat]))
+				else:
+					print("          катят ", ship.hauling, ", рук нет, вытащена ", ship.held, ", осадка ", snappedf(ship.draft(), 0.01), ", глубина ", snappedf(Seaway.depth(ship.global_position), 0.01))
 			if ship.moored:
 				break
 		await t.aim(ship.global_position + Vector3(0, 0.5, 0))

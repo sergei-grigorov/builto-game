@@ -517,12 +517,10 @@ func bail() -> void:
 	var v: Dictionary = G.folk.villages[on.v]
 	for e: Array in _wealth():
 		var n := int(e[2])
+		Gifts.send(v, e[1], n)
 		if e[0] == "camp":
 			G.folk.squad.spend({e[1]: n})
-			var from: Variant = G.folk.squad.camp.get("at") if not G.folk.squad.camp.is_empty() else null
-			_to_haul(v, e[1], n, from if from is Vector3 else G.vec(on.post))
 			continue
-		_to_haul(v, e[1], n, G.vec(on.post))
 		for st: Dictionary in (on.things as Array).duplicate():
 			if st.id == e[1] and n > 0:
 				var k := mini(n, int(st.n))
@@ -1100,9 +1098,6 @@ func _warden(dt: float) -> void:
 			if list.size() < 3 and G.rng.randf() < 0.6 and not v.has("holes"):
 				convict(v)
 		_man(v, list)
-	for id: String in G.folk._live:
-		if (G.folk.villages[id] as Dictionary).has("haul"):
-			_haul_on(G.folk.villages[id])
 	_thieves()
 
 
@@ -1518,62 +1513,15 @@ func _hand_in(v: Dictionary, id: String, n: int) -> void:
 	_lay_down(v, id, n, (guard.global_position - G.player.global_position) if is_instance_valid(guard) else Vector3.ZERO)
 
 
-## Плата лежит там, где её оставили: у поста или в лагере. В запас деревни её приносят жители, по ноше за раз.
-static func _to_haul(v: Dictionary, id: String, n: int, at: Vector3) -> void:
-	(v.get_or_add("haul", []) as Array).append({"id": id, "n": n, "at": G.arr(at), "t": G.sky.time})
-
-
-## Кого послать за платой. Днём, не больше троих сразу. Не управились за двое суток - значит, без игрока давно унесли.
-func _haul_on(v: Dictionary) -> void:
-	var list: Array = v.get("haul", [])
-	if list.is_empty():
-		v.erase("haul")
-		return
-	var men := G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).brain is Hauler and is_same((q as Person).village, v))
-	for r: Dictionary in list.duplicate():
-		if float(r.n) < 0.5:
-			list.erase(r)
-		elif men.is_empty() and G.sky.time - float(r.t) > 2.0:
-			Gifts.send(v, r.id, float(r.n))
-			list.erase(r)
-	var h := G.sky.hour()
-	if men.size() > 2 or h < 5.5 or h > 20.5 or not is_instance_valid(v.get("crew")):
-		return
-	for r: Dictionary in list:
-		var left := float(r.n)
-		for q: Person in men:
-			left -= (q.brain as Hauler).n if is_same((q.brain as Hauler).rec, r) else 0.0
-		if left < 0.5:
-			continue
-		var at := G.vec(r.at)
-		var best: Person = null
-		for q in G.folk.people:
-			if is_instance_valid(q) and is_same(q.village, v) and q.brain == null and not q.kid and not q.guest and not q.dead and q.state != "sleep" and q._steps.is_empty() and q._talk <= 0.0 and q.alarm.is_empty() and q.role != "trader" and (best == null or q.global_position.distance_to(at) < best.global_position.distance_to(at)):
-				best = q
-		if best == null:
-			return
-		var b := Hauler.new()
-		b.rec = r
-		b.v = v
-		b.n = minf(left, maxf(1.0, floorf(Gifts.WEIGHT / maxf(0.1, Items.weight({"id": r.id, "n": 1})))))
-		best._get_up()
-		best.brain = b
-		return
-
-
-## Материал кладут на землю перед собой, а в штабель его уносят жители. Много - связками. Далеко от огня - придут и заберут.
+## Материал кладут на землю перед собой, а в штабель его уносят жители. Много сразу - прямо в запас.
 static func _lay_down(v: Dictionary, id: String, n: int, d: Vector3) -> void:
 	d.y = 0.0
-	if d.length() < 0.05:
-		d = Vector3.FORWARD
-	var at := G.player.global_position + d.normalized() * 1.1
-	if at.distance_to(v.fire) > Gifts.REACH - 3.0:
-		_to_haul(v, id, n, at)
+	if n > 6 or d.length() < 0.05:
+		Gifts.send(v, id, n)
 		return
-	var most := mini(n, 6)
-	for i in most:
-		var k := n / most + int(i < n % most)
-		G.loose.spawn({"id": id, "n": k}, Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)), at + Vector3(0, 0.4 + 0.32 * i, 0)), Vector3.ZERO).set_meta("own", true)
+	var at := G.player.global_position + d.normalized() * 1.1
+	for i in n:
+		G.loose.spawn({"id": id, "n": 1}, Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)), at + Vector3(0, 0.4 + 0.32 * i, 0)), Vector3.ZERO).set_meta("own", true)
 
 
 ## Внутри сруба или под ним.
@@ -2498,59 +2446,6 @@ class Convict extends Brain:
 			return [Vector3.INF, 0.0]
 		q.velocity = Vector3.ZERO
 		q.state = "sit"
-		return [Vector3.ZERO, 0.0]
-
-
-## Идёт за платой туда, где её оставили, берёт ношу и несёт в деревню, а там кладёт в штабель, как любую другую.
-class Hauler extends Brain:
-	var v: Dictionary
-	var rec: Dictionary
-	var n := 1.0
-	var _t := 0.0
-	var _w := 0.0
-	var _got := false
-	var _way: Trip = null
-	var _left := false
-
-	func label(q: Person) -> String:
-		return q.title() + "\n" + (Lang.t("Несёт плату: %s") if _got else Lang.t("Идёт за платой: %s")) % Lang.low(Items.title(rec.id))
-
-	func drive(q: Person, dt: float) -> Array:
-		_t += dt
-		if not _left:
-			_left = true
-			_way = Chase.way_out(q)
-		if _way:
-			if not _way.go(q, dt):
-				return [Vector3.INF, 0.0]
-			_way = null
-			q.velocity = Vector3.ZERO
-		if _t > 600.0 or float(rec.n) < 0.5 or not is_instance_valid(v.get("crew")):
-			q._carry("")  # не пробился: плата осталась лежать, где лежала
-			done = true
-			return [Vector3.ZERO, 0.0]
-		var at: Vector3 = v.fire if _got else G.vec(rec.at)
-		var to := Brain.to(q, at)
-		bound = at if to.length() > 12.0 else Vector3.INF
-		if _got:
-			q._carry(rec.id)
-		if to.length() > (9.0 if _got else 2.0):
-			q.state = "walk"
-			return [to.normalized(), 1.6 if _got else 2.2]
-		if not _got:
-			q.state = "work"
-			task = "dig"
-			_w += dt
-			if _w > 0.8:
-				task = ""
-				_got = true
-				n = minf(n, float(rec.n))
-			return [Vector3.ZERO, 0.0]
-		rec.n = float(rec.n) - n
-		done = true
-		q._steps.assign((v.crew as Crew).gifts._bring(q, rec.id, n))
-		q._on = false
-		q._left = 0.0
 		return [Vector3.ZERO, 0.0]
 
 

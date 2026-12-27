@@ -10,9 +10,7 @@ func run(t: Node, seed_v: int) -> void:
 	var F := G.folk
 	var P := G.player
 	var v: Dictionary = {}
-	for q in F.around(P.global_position, 2):
-		if q.style == "wood" and v.is_empty():
-			v = q
+	v = load("res://tests/run_towns.gd").alive(8, func(q: Dictionary) -> bool: return q.style == "wood" and Fate.birth(q) == 1)  # хутору расти некуда
 	t.ok(not v.is_empty(), "деревянная деревня нашлась")
 	if v.is_empty():
 		return
