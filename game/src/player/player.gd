@@ -512,7 +512,6 @@ func _move(dt: float) -> void:
 		global_position.y = G.world.top(global_position.x, global_position.z) + 1.0
 
 
-## Лезем: вверх и вниз по опоре, вбок по сети или вдоль реи. Прыжок - отпустить.
 ## Под ногами сходня или трап к ней, см. Wares.footing.
 func _on_plank() -> bool:
 	for i in get_slide_collision_count():
@@ -522,6 +521,7 @@ func _on_plank() -> bool:
 	return false
 
 
+## Лезем: вверх и вниз по опоре, вбок по сети или вдоль реи. Прыжок - отпустить.
 func _climb(g: Dictionary, dir: Vector3, side: Vector3) -> void:
 	var c := global_position + Vector3(0, 0.9, 0)
 	var n: Vector3 = g.n

@@ -787,6 +787,9 @@ static var _snowy := false
 
 ## Лёг снег или сошёл. Шапку на камне и кирпиче считает точка, а clean этого не умеет: пока лежит снег, его красит built.
 static func snow(on: bool) -> void:
+	if folk != null and on != _snowy:
+		for t: Quarter.Town in folk.quarter.towns.values():
+			t.dirty = true  # под снегом дома вдали не сливают, см. Quarter._sort
 	if on == _snowy:
 		return
 	_snowy = on
@@ -797,6 +800,8 @@ static func snow(on: bool) -> void:
 ## Та же краска для стоящего поодаль: house и built сменяет lite, остальное годится как есть. far: 0 - рядом, 1 - дерево, камень и
 ## кровля уже lite, 2 - все.
 static func far_mat(own: Material, far: int, model: String) -> Material:
+	if own == mat("clean"):
+		return own  # одна на любом расстоянии
 	if far > 0 and only(model, LITE_KINDS if far > 1 else LITE_NEAR):
 		return mat("lite") if own == mat("house") or own == mat("built") else own
 	return built_mat(model) if own == mat("lite") else own

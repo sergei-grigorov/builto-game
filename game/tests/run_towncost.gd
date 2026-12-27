@@ -2,7 +2,7 @@ extends RefCounted
 ## Куда уходит кадр в маленьком городке и в лесу. Буквы: p - процессор по функциям, без экрана, движку нужен ключ -d (к вводу подать «yes c»);
 ## c - сколько всего считает главный поток, стоя и на бегу; e - сколько из этого уходит без каждой части игры и сколько чего движок ведёт;
 ## n - кто держит множественные сетки и во что обошлось бы слить их по участкам; f - соседи по клеткам те же, что перебором, и сколько скелетов тронуто;
-## d - вызовы и треугольники по видам и подготовка кадра, в окне; s - один застывший кадр краской clean и прежней built, в окне. Разбирает tests/towncost.py.
+## d - вызовы и треугольники по видам и подготовка кадра, в окне; w - сросшиеся сетки против прежних, по одной, в окне; s - один застывший кадр краской clean и прежней built, в окне. Разбирает tests/towncost.py.
 
 var T: Node
 
@@ -278,10 +278,11 @@ func _f(where: String) -> void:
 					lost += int(not q in near)
 			var sk := p._sk
 			var now := sk._put.duplicate()
-			if p._posed == Engine.get_process_frames():
+			var id := p.get_instance_id()
+			if was.has(id) and was[id][1] != p._posed:  # с прошлого шага вставал в позу
 				seen += 1
-				touched += int(was.get(p.get_instance_id(), []) != now)
-			was[p.get_instance_id()] = now
+				touched += int(was[id][0] != now)
+			was[id] = [now, p._posed]
 			for b in sk._now.size():
 				if sk._fine > 0.0:
 					off = maxf(off, (sk._now[b] - sk._put[b]).length() * 2.0 / maxf(sk._fine, sk._late_fine))
@@ -361,6 +362,37 @@ func _s(where: String) -> void:
 	D._diff(where + " clean и built", a[0], b[0])
 	D._diff(where + " lite и house", a[0], e[0])
 	D._diff(where + " сам с собой", a[0], c[0])
+	Engine.time_scale = 1.0
+	T.get_tree().paused = false
+
+
+## Сросшиеся сетки построек и далёких домов обязаны дать ту же картинку, что по одной.
+func _w(where: String) -> void:
+	var D: RefCounted = load("res://tests/run_drawcount.gd").new()
+	D.T = T
+	T.process_mode = Node.PROCESS_MODE_ALWAYS
+	G.game.process_mode = Node.PROCESS_MODE_PAUSABLE
+	T.get_tree().paused = true
+	Engine.time_scale = 0.0
+	var a: Array = await D._pic()
+	var calls := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+	var n := 0
+	for k: Vector3i in G.build._regions:
+		if (G.build._regions[k].mm as Dictionary).keys().any(func(m: String) -> bool: return m.begins_with("@")):
+			G.build._redraw(k)
+			n += 1
+	Weld.on = false
+	for t: Quarter.Town in G.folk.quarter.towns.values():
+		n += t.mm.keys().filter(func(m: String) -> bool: return m.begins_with("=")).size()
+		G.folk.quarter._sort(t, G.player.global_position)
+		while not t.sorting.is_empty():
+			G.folk.quarter._draw(t)
+	for i in 10:
+		await RenderingServer.frame_post_draw
+	var b: Array = await D._pic()
+	print("СРОСЛОСЬ %s: сеток %d, вызовов %d, по одной %d" % [where, n, calls, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+	D._diff(where + " сросшиеся и по одной", a[0], b[0])
+	Weld.on = true
 	Engine.time_scale = 1.0
 	T.get_tree().paused = false
 

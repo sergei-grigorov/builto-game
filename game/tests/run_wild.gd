@@ -170,14 +170,13 @@ func cpu(what: String) -> void:
 ## Растения по ступеням: сколько вызовов и сколько треугольников у самых подробных сеток.
 func plants(what: String) -> void:
 	var by := {}
-	for g: Vector3i in G.flora._groups:
-		for m: String in G.flora._groups[g]:
-			var n: MultiMeshInstance3D = G.flora._groups[g][m]
-			var k := "%d %s" % [g.y, m]
-			var q: Array = by.get_or_add(k, [0, 0, 0])
-			q[0] += 1
-			q[1] += n.multimesh.instance_count
-			q[2] += n.multimesh.instance_count * Coarse.tris(n.multimesh.mesh)
+	for e: Array in G.flora.sets():
+		var n: MultiMeshInstance3D = e[2]
+		var k := "%d %s" % [e[0], e[1]]
+		var q: Array = by.get_or_add(k, [0, 0, 0])
+		q[0] += 1
+		q[1] += n.multimesh.instance_count
+		q[2] += n.multimesh.instance_count * Coarse.tris(n.multimesh.mesh)
 	var keys := by.keys()
 	keys.sort()
 	var sum := {}

@@ -913,17 +913,63 @@ static func clad(item: String, xf: Transform3D, s: Vector3, data: Dictionary) ->
 
 ## Перерисовать участок. Детали помнят свой готовый вид (Piece.looks), поэтому второй раз участок просто склеивается.
 ## Куча одинаковых деталей участка: одна сетка на много мест.
-func _heap(m: String, painted: bool, far := 0) -> MultiMeshInstance3D:
+func _heap(m: String, painted: bool, far := 0, whole: Mesh = null) -> MultiMeshInstance3D:
 	var n := G.many()
-	n.material_override = G.far_mat(G.built_mat(m), far, m)
+	n.material_override = G.mat("clean") if whole else G.far_mat(G.built_mat(m), far, m)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = painted
-	mm.mesh = G.mesh(m)
+	mm.mesh = whole if whole else G.mesh(m)
 	n.multimesh = mm
 	add_child(n)
 	Shade.cast(n, false)
 	return n
+
+
+## Кирпич, камень и черепица участка - одной сеткой: краска clean считает точку только по её месту в мире, и чья это была деталь, ей всё
+## равно. Сеток таких на участке до десятка, часто ради одной детали. Вблизи не сливаем: там подробность меняется на каждом шагу, а
+## правки ждать не могут. Правда - ждать больше нечего.
+func _weld(j: Dictionary) -> bool:
+	if j.has("welding"):
+		return j.welding.done
+	if int(j.lod) < 2:
+		return true
+	var groups: Dictionary = j.groups
+	var names: Array[String] = []
+	var rows := []
+	var sum := 0
+	for m: String in groups:
+		if m.begins_with("~") or G.built_mat(m) != G.mat("clean"):
+			continue
+		var at := Weld.places(groups[m], j.painted)
+		if at.is_empty():
+			continue
+		names.append(m)
+		sum = hash([sum, m, groups[m]])
+		for x in at:
+			rows.append([G.mesh(m), x])
+	if names.size() < 2:
+		return true
+	var mid := (Vector3(j.k) + Vector3.ONE * 0.5) * REGION
+	var name := "@%d" % sum
+	var put := func(mesh: Mesh) -> void:
+		if mesh != null:
+			for m in names:
+				groups.erase(m)
+			groups[name] = _pack([Transform3D(Basis.IDENTITY, mid)], j.painted, Color.WHITE)
+			j.whole = mesh
+	var had: Variant = _regions[j.k].mm.get(name)
+	if had != null:
+		put.call((had as MultiMeshInstance3D).multimesh.mesh)  # здесь ничего не сменилось
+		return true
+	var box := {"done": false}
+	j.welding = box
+	G.rush(func() -> void:
+		var made := Weld.join(rows, mid)
+		(func() -> void:
+			put.call(made)
+			box.done = true).call_deferred())
+	return false
 
 
 ## Завести узлы собранного участка заранее и понемногу, невидимыми: у высокого дома их сотня с лишним, и разом это был рывок.
@@ -939,7 +985,7 @@ func _prepare(j: Dictionary, until: int) -> bool:
 		j.cut = (j.hewn as Dictionary).keys().filter(func(k: Variant) -> bool: return not had.has(k))
 	while not (j.ask as Array).is_empty():
 		var m: String = j.ask.pop_back()
-		var n := _heap(m, j.painted, r.get("lite", 0))
+		var n := _heap(m, j.painted, r.get("lite", 0), j.get("whole") if m.begins_with("@") else null)
 		n.visible = false
 		var f: PackedFloat32Array = j.groups[m]
 		n.multimesh.instance_count = f.size() / (16 if j.painted else 12)
@@ -1265,7 +1311,7 @@ func _finish(j: Dictionary) -> void:
 				n.visible = true
 				r.sums[m] = hash(groups[m])
 			else:
-				n = _heap(m, j.painted, r.get("lite", 0))
+				n = _heap(m, j.painted, r.get("lite", 0), j.get("whole") if m.begins_with("@") else null)
 			r.mm[m] = n
 			born.append(n)
 		var tinted: bool = j.painted
@@ -2342,6 +2388,7 @@ func _process(dt: float) -> void:
 			continue
 		var d := _queue_gap(k, _held[k].want)
 		var carved := _carve(_held[k])  # спрашиваем каждого: так все резцы заняты сразу
+		carved = _weld(_held[k]) and carved
 		if d < best and carved and not (_held[k].nodes as Array).any(func(n: Variant) -> bool: return is_instance_valid(n) and n is Fitted and (n as Fitted).raw):
 			best = d
 			done = k

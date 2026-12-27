@@ -322,6 +322,10 @@ func _choose(p: Vector3) -> void:
 				n.queue_free()
 			_groups.erase(g)
 			_stale.erase(g)
+			if _few.has(g):
+				var names: Array = _few[g].keys()
+				_few.erase(g)
+				_scatter(g.y, names)
 	for g: Vector3i in need:
 		if not _groups.has(g):
 			_groups[g] = {}
@@ -386,7 +390,50 @@ func _assemble(g: Vector3i) -> void:
 
 
 ## Надеть на ступень эти множества: {имя сетки: места}.
+## Кого на плитке единицы, тех рисует одно множество на всю ступень: каждое второе множество держало одно растение.
 func _dress(g: Vector3i, all: Dictionary) -> void:
+	if g != BY:
+		var few := {}
+		for m: String in all.keys():
+			if (all[m] as PackedFloat32Array).size() <= FEW * 12:
+				few[m] = all[m]
+				all.erase(m)
+		if few != _few.get(g, {}):
+			var names: Array = few.keys() + (_few.get(g, {}) as Dictionary).keys()
+			_few[g] = few
+			_scatter(g.y, names)
+	_wear(g, all)
+
+
+const FEW := 3
+var _few: Dictionary = {}  # ступень на плитке -> {имя сетки: места} тех, кого там не больше FEW
+var _spread: Dictionary = {}  # ступень -> {имя сетки: узел}
+
+
+## Пересобрать общие множества ступени: только эти сетки.
+func _scatter(step: int, names: Array) -> void:
+	var on: Dictionary = _spread.get_or_add(step, {})
+	var done := {}
+	for m: String in names:
+		if done.has(m):
+			continue
+		done[m] = true
+		var f := PackedFloat32Array()
+		for g: Vector3i in _few:
+			if g.y == step and _few[g].has(m):
+				f.append_array(_few[g][m])
+		if f.is_empty():
+			if on.has(m):
+				(on[m] as Node).queue_free()
+				on.erase(m)
+			continue
+		if not on.has(m):
+			on[m] = _crowd(m, G.live_mat(m, true, step))
+			Shade.cast(on[m], false)
+		_fill(on[m], f)
+
+
+func _wear(g: Vector3i, all: Dictionary) -> void:
 	var was: Dictionary = _groups[g]
 	for m: String in was.keys():
 		if not all.has(m):
@@ -514,12 +561,27 @@ func _shadows() -> void:
 		_fill(_casters[m], all[m])
 
 
+## Всё, чем нарисованы растения, с именами: [[ступень, имя сетки, узел]]. Замерам и проверкам.
+func sets() -> Array:
+	var out := []
+	for g: Vector3i in _groups:
+		for m: String in _groups[g]:
+			out.append([g.y, m, _groups[g][m]])
+	for s: int in _spread:
+		for m: String in _spread[s]:
+			out.append([s, m, _spread[s][m]])
+	return out
+
+
 ## Всё, чем нарисованы растения: замерам и проверкам.
 func views(step := -1) -> Array:
 	var out := []
 	for g: Vector3i in _groups:
 		if step < 0 or g.y == step:
 			out.append_array(_groups[g].values())
+	for s: int in _spread:
+		if step < 0 or s == step:
+			out.append_array(_spread[s].values())
 	return out
 
 

@@ -53,13 +53,12 @@ func _whole() -> void:
 		await t.sec(0.6)
 		var F := G.flora
 		var held := {}  # ступень -> где стоят
-		for g: Vector3i in F._groups:
-			for m: String in F._groups[g]:
-				var b: PackedFloat32Array = F._groups[g][m].multimesh.buffer
-				for q in range(0, b.size(), 12):
-					var key := Vector3i(roundi(b[q + 3] * 50.0), g.y, roundi(b[q + 11] * 50.0))
-					twice += 1 if held.has(key) else 0
-					held[key] = m
+		for e: Array in F.sets():
+			var b: PackedFloat32Array = (e[2] as MultiMeshInstance3D).multimesh.buffer
+			for q in range(0, b.size(), 12):
+				var key := Vector3i(roundi(b[q + 3] * 50.0), e[0], roundi(b[q + 11] * 50.0))
+				twice += 1 if held.has(key) else 0
+				held[key] = e[1]
 		var far := {}
 		for k: Vector2i in F._far:
 			var mm: MultiMesh = F._far[k].multimesh
