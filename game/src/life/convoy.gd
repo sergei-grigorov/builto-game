@@ -1906,8 +1906,10 @@ class Bonds extends Node3D:
 		add_child(_line)
 
 	## Свет в мире считает общий материал, а стандартный остаётся чёрным. Ему нужны цвет вершин и вид поверхности в развёртке: 0 - простая.
-	static func soft(m: PrimitiveMesh) -> ArrayMesh:
+	static func soft(m: PrimitiveMesh) -> Mesh:
 		var a := m.get_mesh_arrays()
+		if a.size() <= Mesh.ARRAY_VERTEX or a[Mesh.ARRAY_VERTEX] == null:
+			return m  # рисовальщик ещё не отдал сетку: лучше простой вид, чем ошибка
 		var n := (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 		var uv := PackedVector2Array()
 		uv.resize(n)

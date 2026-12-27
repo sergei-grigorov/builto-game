@@ -1860,8 +1860,8 @@ func recipe(id: String) -> Array:
 				if "paint_" + str(q[0]) == id:
 					var raw: String = {Lang.t("Зола и уголь"): "charcoal", Lang.t("Земля, глина и ил"): "clay", Lang.t("Известь"): "lime"}.get(g[0], "fiber")
 					return [{raw: 3}, 1]
-	for q: Dictionary in Recipes.of(id):
-		if (q.need as Dictionary).keys().all(func(e: String) -> bool: return e in ["log", "stone", "fiber"] or CRAFT.has(e) or MORE.has(e) or DIRT.has(e) or count(e) >= int(q.need[e])):
+	for q: Dictionary in Recipes.list:
+		if q.out == id and (q.need as Dictionary).keys().all(func(e: String) -> bool: return e in ["log", "stone", "fiber"] or CRAFT.has(e) or MORE.has(e) or DIRT.has(e) or count(e) >= int(q.need[e])):
 			return [q.need, q.n]
 	return []
 

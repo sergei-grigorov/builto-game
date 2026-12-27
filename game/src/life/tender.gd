@@ -54,8 +54,8 @@ func dress() -> void:
 
 ## Гребец сразу в лодке: выходят по одному за кадр.
 func man_up(v: Dictionary, i: int) -> void:
-	host._hire.append(func() -> void:
-		if not is_instance_valid(self) or done:
+	host._hire.append([self, func() -> void:
+		if done:
 			return
 		var o := Oarsman.new()
 		o.boat = self
@@ -67,7 +67,7 @@ func man_up(v: Dictionary, i: int) -> void:
 			# Гребцы были внизу: поднялись через люк, перешли палубу и сели в шлюпку у борта.
 			q.global_position = out[0]
 			q.reset_physics_interpolation()
-			Boarding.walk(q, out.slice(1) + Boarding.road(out[-1], seat(i)[0], ship), self))
+			Boarding.walk(q, out.slice(1) + Boarding.road(out[-1], seat(i)[0], ship), self)])
 
 
 func chart(from: Vector3, to: Vector3) -> void:
@@ -108,8 +108,7 @@ func _quay() -> Vector3:
 	var yaw := float(q[1])
 	var port := b.has("port") and not (b.port as Dictionary).is_empty()
 	var p := G.vec(q[0]) + (Vector3(-sin(yaw), 0, -cos(yaw)) if port else Vector3(cos(yaw), 0, -sin(yaw))) * lot * (6.4 if port else 3.4)
-	var l := G.world.water_level(p.x, p.z)
-	p.y = (l if l > -900.0 else p.y) - 0.12
+	p.y = Dockside.mirror(p) - 0.12
 	return p
 
 
