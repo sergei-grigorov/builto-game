@@ -14,7 +14,9 @@ func eye(at: Vector3, to: Vector3) -> void:
 ## Ничего не загораживает: ни дом, ни дерево, ни сноп под навесом.
 func clear(to: Vector3, p: Vector3) -> bool:
 	var w := (p - to).cross(Vector3.UP).normalized() * 0.5
-	for e: Vector3 in [Vector3.ZERO, w, -w]:
+	if G.world.top(p.x, p.z) > p.y - 1.0:
+		return false
+	for e: Vector3 in [Vector3.ZERO, w, -w, w * 3.0, w * -3.0, Vector3(0, -1.0, 0)]:
 		if not G.ray(to.lerp(p, 0.12) + Vector3(0, 0.2, 0), p + e, G.LAYER_TERRAIN | G.LAYER_BUILD | G.LAYER_TREE | G.LAYER_VEHICLE).is_empty():
 			return false
 	return true
@@ -23,7 +25,7 @@ func look(to: Vector3, side: Vector3, far: float, up: float) -> void:
 	var s := (side * Vector3(1, 0, 1)).normalized()
 	if s == Vector3.ZERO:
 		s = Vector3.RIGHT
-	for a: float in [0.0, 0.5, -0.5, PI, PI - 0.5, PI + 0.5, 1.1, -1.1, 1.6, -1.6]:
+	for a: float in [0.0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, PI, PI - 0.3, PI + 0.3, PI - 0.6, PI + 0.6, 1.3, -1.3, 1.6, -1.6]:
 		var p := to + s.rotated(Vector3.UP, a) * far
 		p.y = maxf(G.world.top(p.x, p.z) + 1.5, to.y + up)
 		var shut := G.folk.people.any(func(q: Variant) -> bool: return is_instance_valid(q) and (q.global_position + Vector3(0, 1.2, 0)).distance_to(p) < 2.4)
@@ -84,8 +86,11 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 			match k:
 				"roof":
 					q = hook.call()[0] if not hook.call().is_empty() else null
+					var b := (q.brain as Brigade.Hook) if q else null
+					if b and (b.p == null or b._k < 1.6):
+						q = null  # снимаем, когда кровля уже подаётся
 					if q:
-						look((q.global_position + (l.roof as Vector3)) * 0.5 + Vector3(0, 1.6, 0), side, 6.0, 0.6)
+						look((q.global_position + b.p.xf.origin) * 0.5 + Vector3(0, 0.9, 0), side, 4.5, 0.4)
 				"pour":
 					q = hand(func(h: Brigade.Hand, _q: Person) -> bool: return h.task == "quench")
 					if q:
@@ -113,7 +118,7 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 	await t.sec(0.5)
 	await snap(t, "all")
 	await till(t, func() -> bool: return o.over, 150.0, "конца")
-	look(x + Vector3(0, 3.0, 0), side, 14.0, 3.0)
+	look(x + Vector3(0, 2.6, 0), side, 12.0, 3.0)
 	await t.sec(2.0)
 	await snap(t, "end")
 	print("ДЕТАЛЕЙ у соседа ", Brigade.parts(R.v, l.b).size(), ", у горевшего ", Brigade.parts(R.v, l.a).size(), ", в колодце ", Brigade.left(R.v, o.water.well) if o.water.has("well") else -1)
