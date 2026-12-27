@@ -577,8 +577,10 @@ func _raids() -> void:
 		T.ok(not War.rested(vil) and not War.rested(foe), "обе отдыхают")
 		await T.sec(20.0)
 		T.ok(F.people.all(func(q: Variant) -> bool: return not is_instance_valid(q) or (q as Person).guest or (q as Person).village != vil or not (q as Person).brain is War.Warrior), "защитники снова живут обычной жизнью")
-	while Kin.size(vil) > 4:
+	while Kin.size(vil) > 4 and not (vil.get("kin", []) as Array).is_empty():
 		Kin.leave(vil, int(vil.kin[-1].i))
+	if Kin.size(vil) > 4:
+		vil.mob = {"m": maxi(0, 4 - (vil.kin as Array).size()), "w": 0}  # в городе не все поимённо
 	vil.erase("raided")
 	F.war.declare(foe, vil, "проба")
 	F.war.strike(foe, vil)
