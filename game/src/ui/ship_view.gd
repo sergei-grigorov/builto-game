@@ -88,7 +88,7 @@ static func cook(q: Dictionary) -> Model:
 			if not _made.has(key):
 				while _made.size() >= KEEP:
 					_made.erase(_made.keys()[0])
-				_made[key] = m).call_deferred(), true)
+				_made[key] = m).call_deferred(), true, Vector3.INF, true)
 	return had
 
 
