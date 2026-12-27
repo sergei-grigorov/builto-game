@@ -1,6 +1,6 @@
 class_name Detour
 ## Что ещё нельзя пройти насквозь, кроме домов: заложенное судно, шалаши и палатки, козлы, изгороди и постройки игрока, лодки и
-## плоты на берегу, штабеля у воды, огонь. Людям это даёт следы для Route - обходят заранее и с ближней стороны.
+## плоты на берегу, штабеля у воды, огонь, ямы (Pits). Людям это даёт следы для Route - обходят заранее и с ближней стороны.
 ##
 ## След: [обратное место, полуширина, полуглубина, место, дверь (нет), род, высота земли]. Род: ship, hut или пусто.
 ## Следы построек считаются по участкам 16 м и живут, пока участок не тронут: на ходу здесь только выборка.
@@ -9,6 +9,7 @@ const FAR := 40.0  # дальше об этом не думают
 const LOW := 0.42  # ниже перешагивают
 const TALL := 1.6  # выше проходят под
 const MOST := 36  # следов в один расчёт
+const FEW := 60  # деталей столько и меньше - следы считаем сразу
 const MANY := 70  # деталей больше - следы берём по клеткам
 const CELL := 0.5
 const SHIP: Array[String] = ["keel", "rib", "deck", "skin", "bulk", "inner", "trim", "thwart", "transom", "gun", "stem"]
@@ -35,11 +36,14 @@ static func near(at: Vector3, to: Vector3) -> Array:
 					continue
 				var m: Array = _of.get(k, [])
 				if m.is_empty() or m[0] != r.rev:
-					if budget > 0 and Time.get_ticks_msec() > int(r.get("tread", 0)):
-						budget -= 1
-						r.tread = Time.get_ticks_msec() + 1200  # стройка рядом идёт без остановки: чаще не нужно
-						m = [r.rev, _region(r.free)]
-						_of[k] = m
+					if Time.get_ticks_msec() > int(r.get("tread", 0)):
+						if (r.free as Array).size() > FEW:
+							_want[Vector4i(k.x, k.y, k.z, 1)] = {}  # большая постройка: по частям, а пока служат прежние следы
+						elif budget > 0:
+							budget -= 1
+							r.tread = Time.get_ticks_msec() + 1200  # стройка рядом идёт без остановки: чаще не нужно
+							m = [r.rev, _region(r.free)]
+							_of[k] = m
 				if not m.is_empty():
 					_sift(out, m[1], mid, end, at.y)
 	_sift(out, _ships(at), mid, end, at.y)
@@ -56,26 +60,33 @@ static func near(at: Vector3, to: Vector3) -> Array:
 		if f.host == null and not f.boxed() and G.flat(f.global_position).distance_squared_to(mid) < FAR * FAR:
 			_sift(out, [_slab(Transform3D(Basis.IDENTITY, f.global_position), 0.42, 0.42, "")], mid, end, at.y)
 	_sift(out, heaps(), mid, end, at.y)
+	_sift(out, Pits.near(at, to), mid, end, at.y)
 	if out.size() > MOST:
 		out.sort_custom(func(a: Array, b: Array) -> bool: return Route.gap(a, at) < Route.gap(b, at))
 		out.resize(MOST)
 	return out
 
 
-static var _own := {}  # участок -> [какой он был, следы, когда можно пересчитать]
+static var short := false  # не все участки у дороги посчитаны
+static var _own := {}  # участок -> [какой он был, следы, когда можно пересчитать, собраны ли следы]
+static var _want := {}  # участки, которых ждут (последнее число: 0 - деревенское, 1 - построенное игроком) -> чья деревня
+static var _hot := {}  # из них те, что у самых ног: их вперёд
+static var _jobs := {}  # участки, которые начали считать: по нескольку деталей за кадр
 
 
 ## Стены, изгороди и прочее деревенское у дороги, кроме домов и стройки (их следы - в known): загон, ограда, острог, прилавок.
-## Проходы и ворота остаются: каждая стенка - свой след. За вызов пересчитывает не больше одного участка.
+## Проходы и ворота остаются: каждая стенка - свой след. Здесь только выборка: новые и изменённые участки считает tick, ближние
+## вперёд. Пока хоть один ждёт - ставит short, и дорогу скоро прикинут снова.
 static func folk(v: Dictionary, known: Array, at: Vector3, to: Vector3) -> Array:
 	var out := []
 	var mid := G.flat(at)
 	var end := G.flat(to)
 	if mid.distance_to(end) > FAR * 0.6:
 		end = mid + (end - mid).normalized() * FAR * 0.6
-	var seen := {}
 	var now := Time.get_ticks_msec()
-	var fresh := true
+	var level := Build.region_of(at).y
+	var keys := {}
+	short = false
 	for i in ceili(mid.distance_to(end) / 8.0) + 1:
 		var p := mid.move_toward(end, i * 8.0)
 		var c := Build.region_of(Vector3(p.x, at.y, p.y))
@@ -83,35 +94,126 @@ static func folk(v: Dictionary, known: Array, at: Vector3, to: Vector3) -> Array
 			for dz in range(-1, 2):
 				for dy in range(-1, 2):
 					var k := c + Vector3i(dx, dy, dz)
-					if seen.has(k):
-						continue
-					seen[k] = true
 					var r: Variant = G.build._regions.get(k)
-					if r == null or (r.ids as Array).size() == (r.free as Array).size():
+					if keys.has(k) or r == null or (r.ids as Array).size() == (r.free as Array).size():
 						continue
+					keys[k] = true
 					var m: Array = _own.get(k, [])
-					if fresh and (m.is_empty() or m[0] != r.rev and now > int(m[2])):
-						fresh = false
-						m = [r.rev, _region(_apart(v, r.ids)), now + 5000]
-						_own[k] = m
+					if m.is_empty() or m[0] != r.walls and now > int(m[2]):
+						_want[Vector4i(k.x, k.y, k.z, 0)] = v
+						# До участка ближе шести метров: в эти стены упрётся прямо сейчас.
+						var lo := Vector2(k.x, k.z) * Build.REGION
+						if k.y == level and mid.distance_to(mid.clamp(lo, lo + Vector2.ONE * Build.REGION)) < 6.0:
+							_hot[Vector4i(k.x, k.y, k.z, 0)] = true
+					short = short or _want.has(Vector4i(k.x, k.y, k.z, 0)) or not m.is_empty() and not m[3]
 					if not m.is_empty():
 						_sift(out, m[1], mid, end, at.y)
 	# Стройка целиком - один след. Но кто внутри неё или идёт внутрь, тому нужны сами стенки.
 	known = known.filter(func(h: Array) -> bool: return Route.gap(h, at) >= -0.02 and Route.gap(h, to) >= -0.02)
-	return out.filter(func(r: Array) -> bool: return not known.any(func(h: Array) -> bool: return Route.gap(h, (r[3] as Transform3D).origin) < 0.25))
+	# Лишняя - только стенка, что вся внутри чужого следа. Торчит наружу хоть один торец - в него упрутся.
+	return out.filter(func(r: Array) -> bool:
+		var f: Transform3D = r[3]
+		var e := Vector3(r[1], 0, 0) if float(r[1]) > float(r[2]) else Vector3(0, 0, r[2])
+		return not known.any(func(h: Array) -> bool: return Route.gap(h, f.origin) < 0.25 and Route.gap(h, f * e) < 0.25 and Route.gap(h, f * -e) < 0.25))
 
 
-## Деревенские детали участка, что стоят не в доме.
-static func _apart(v: Dictionary, ids: Array) -> Array:
-	var homes: Array[Vector3] = []
+const SLICE := 450  # мкс на кадр
+
+
+## Раз в кадр: следы участков, которых ждут люди, те, что у ног, вперёд. В квартале высоких домов на участке тысячи деталей,
+## поэтому отбираем их понемногу, а в стенки собирает рабочий поток.
+static func tick() -> void:
+	Pits.tick()
+	var t0 := Time.get_ticks_usec()
+	while not _want.is_empty() and Time.get_ticks_usec() - t0 < SLICE:
+		var key: Vector4i = (_hot if not _hot.is_empty() else _want).keys()[0]
+		var k := Vector3i(key.x, key.y, key.z)
+		if not _want.has(key) or not G.build._regions.has(k):
+			(_of if key.w else _own).erase(k)
+			_drop(key)
+		elif _part(key, k, t0):
+			_drop(key)
+
+
+static func _drop(key: Vector4i) -> void:
+	_want.erase(key)
+	_hot.erase(key)
+	_jobs.erase(key)
+
+
+## Кусок одного участка. Правда - детали кончились, следы собирает поток.
+static func _part(key: Vector4i, k: Vector3i, t0: int) -> bool:
+	var r: Dictionary = G.build._regions[k]
+	var own := key.w == 1
+	if not _jobs.has(key):
+		_jobs[key] = {"rev": r.rev if own else r.walls, "ids": (r.free if own else r.ids as Array).duplicate(), "i": 0, "foot": [], "homes": _homes(_want[key], k), "roof": _roof(k)}
+	var j: Dictionary = _jobs[key]
+	var ids: Array = j.ids
+	var foot: Array = j.foot
+	var homes: Array[Vector3] = j.homes
+	var roof: float = j.roof
+	var i: int = j.i
+	while i < ids.size() and (i % 16 != 0 or Time.get_ticks_usec() - t0 < SLICE):
+		var p: Build.Piece = G.build.parts.get(ids[i])
+		i += 1
+		if p == null or p.xf.origin.y > roof or not own and (p.folk <= 0 or p.v != null or p.item == "door" or p.data.has("gate")):
+			continue
+		var in_ := false
+		for o in homes:
+			if G.flat(o - p.xf.origin).length_squared() < 25.0:
+				in_ = true
+				break
+		if not in_:
+			var e := _foot(p)
+			if not e.is_empty():
+				foot.append(e)
+	j.i = i
+	if i < ids.size():
+		return false
+	# Пока поток собирает, служат прежние следы.
+	var book := _of if own else _own
+	if book.size() > 400:
+		book.clear()
+	var now := Time.get_ticks_msec()
+	var rev: int = j.rev
+	if own:
+		r.tread = now + 1200
+	book[k] = [rev, book[k][1] if book.has(k) else [], now + (2500 if _hot.has(key) else 5000), false]
+	if foot.is_empty():
+		_ready_(key, rev, [])
+	else:
+		Mill.add(func() -> void: Detour._ready_.call_deferred(key, rev, Detour._joined(foot)), Mill.QUICK)
+	return true
+
+
+static func _ready_(key: Vector4i, rev: int, all: Array) -> void:
+	var m: Array = (_of if key.w else _own).get(Vector3i(key.x, key.y, key.z), [])
+	if m.size() > 3 and m[0] == rev:
+		m[1] = all
+		m[3] = true
+
+
+## Выше этого на участке детали уже никому не мешают: верхние этажи пропускаем сразу. Запас - на высокую стену и на склон.
+static func _roof(k: Vector3i) -> float:
+	var y := -1e9
+	for x: float in [0.0, 0.5, 1.0]:
+		for z: float in [0.0, 0.5, 1.0]:
+			y = maxf(y, G.world.top((k.x + x) * Build.REGION, (k.z + z) * Build.REGION))
+	return y + TALL + 5.0
+
+
+## Дома деревни, чьи детали могут попасть на этот участок: у них свои следы, см. Route.yards.
+static func _homes(v: Dictionary, k: Vector3i) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var c := Vector2(k.x + 0.5, k.z + 0.5) * Build.REGION
 	var done: Array = v.get("done", [])
 	var plots: Array = v.get("plots", [])
 	for i in mini(done.size(), plots.size()):
 		if not done[i] in Route.OPEN:
-			homes.append(G.vec(plots[i]))
-	return ids.filter(func(id: int) -> bool:
-		var p: Build.Piece = G.build.parts.get(id)
-		return p != null and p.folk > 0 and p.v == null and p.item != "door" and not p.data.has("gate") and not homes.any(func(o: Vector3) -> bool: return G.flat(o - p.xf.origin).length() < 5.0))
+			var o := G.vec(plots[i])
+			if G.flat(o).distance_to(c) < Build.REGION * 0.71 + 5.0:
+				out.append(o)
+	return out
 
 
 static var _heap := []
@@ -136,7 +238,7 @@ static func heaps() -> Array:
 		var s := b._size * 0.5
 		var tall := absf(xf.basis.x.y) * s.x + absf(xf.basis.y.y) * s.y + absf(xf.basis.z.y) * s.z
 		var g := G.world.top(xf.origin.x, xf.origin.z)
-		if xf.origin.y + tall - g < Person.STEP or xf.origin.y - tall - g > 1.4:
+		if xf.origin.y + tall - g < Person.STEP or xf.origin.y - tall - g > 1.4 or _flush(xf, s):
 			continue
 		var x := ((xf.basis.x if absf(xf.basis.x.y) < 0.7 else xf.basis.z) * Vector3(1, 0, 1)).normalized()
 		var z := x.cross(Vector3.UP)
@@ -145,6 +247,18 @@ static func heaps() -> Array:
 		all.append(_slab(Transform3D(Basis(x, Vector3.UP, z), Vector3(xf.origin.x, g, xf.origin.z)), hx, hz, ""))
 	_heap = _lump(all)
 	return _heap
+
+
+## Лежит вдоль склона: сам конец бревна выше середины, а над землёй под ним - нет. Такое перешагивают.
+static func _flush(xf: Transform3D, s: Vector3) -> bool:
+	if absf(xf.basis.x.y) > 0.7:
+		return false
+	var thick := absf(xf.basis.y.y) * s.y + absf(xf.basis.z.y) * s.z
+	for e: float in [-1.0, 0.0, 1.0]:
+		var p := xf.origin + xf.basis.x * s.x * e
+		if p.y + thick - G.world.top(p.x, p.z) >= Person.STEP:
+			return false
+	return true
 
 
 static func _slab(xf: Transform3D, hx: float, hz: float, kind: String) -> Array:
@@ -180,24 +294,35 @@ static func _region(ids: Array) -> Array:
 	var foot := []
 	for id: int in ids:
 		var p: Build.Piece = G.build.parts.get(id)
-		if p == null or Shaped.of(p.data) or p.item in ["rug", "rope", "hammock"]:
-			continue
-		var b := p.xf.basis
-		var o := p.xf.origin
-		var g := G.world.top(o.x, o.z)
-		var hy := (absf(b.x.y) * p.size.x + absf(b.y.y) * p.size.y + absf(b.z.y) * p.size.z) * 0.5
-		if o.y + hy - g < LOW or o.y - hy - g > TALL:
-			continue
-		if absf(b.y.y) > 0.9 and p.size.y < 0.3 and p.size.x * p.size.z > 0.4 and p.fix == "":
-			continue  # настил: по нему ходят
-		var x := (b.x if absf(b.x.y) < 0.8 else b.z) * Vector3(1, 0, 1)
-		x = x.normalized()
-		var z := x.cross(Vector3.UP)
-		var hx := (absf(b.x.dot(x)) * p.size.x + absf(b.y.dot(x)) * p.size.y + absf(b.z.dot(x)) * p.size.z) * 0.5
-		var hz := (absf(b.x.dot(z)) * p.size.x + absf(b.y.dot(z)) * p.size.y + absf(b.z.dot(z)) * p.size.z) * 0.5
-		var tent: bool = p.data.has("tent") or p.data.has("halt") or p.data.has("trek") or p.item in ["bough", "bough_fir"]
-		foot.append(_slab(Transform3D(Basis(x, Vector3.UP, z), Vector3(o.x, g, o.z)), hx, hz, "hut" if tent else ""))
+		var e := _foot(p) if p != null else []
+		if not e.is_empty():
+			foot.append(e)
+	return _joined(foot)
+
+
+static func _joined(foot: Array) -> Array:
 	return _lump(foot) if foot.size() <= MANY else _raster(foot)
+
+
+## След одной детали. Пусто - через неё перешагивают, проходят под ней или по ней ходят.
+static func _foot(p: Build.Piece) -> Array:
+	if Shaped.of(p.data) or p.item in ["rug", "rope", "hammock"]:
+		return []
+	var b := p.xf.basis
+	var o := p.xf.origin
+	var g := G.world.top(o.x, o.z)
+	var hy := (absf(b.x.y) * p.size.x + absf(b.y.y) * p.size.y + absf(b.z.y) * p.size.z) * 0.5
+	if o.y + hy - g < LOW or o.y - hy - g > TALL:
+		return []
+	if absf(b.y.y) > 0.9 and p.size.y < 0.3 and p.size.x * p.size.z > 0.4 and p.fix == "":
+		return []  # настил: по нему ходят
+	var x := (b.x if absf(b.x.y) < 0.8 else b.z) * Vector3(1, 0, 1)
+	x = x.normalized()
+	var z := x.cross(Vector3.UP)
+	var hx := (absf(b.x.dot(x)) * p.size.x + absf(b.y.dot(x)) * p.size.y + absf(b.z.dot(x)) * p.size.z) * 0.5
+	var hz := (absf(b.x.dot(z)) * p.size.x + absf(b.y.dot(z)) * p.size.y + absf(b.z.dot(z)) * p.size.z) * 0.5
+	var tent: bool = p.data.has("tent") or p.data.has("halt") or p.data.has("trek") or p.item in ["bough", "bough_fir"]
+	return _slab(Transform3D(Basis(x, Vector3.UP, z), Vector3(o.x, g, o.z)), hx, hz, "hut" if tent else "")
 
 
 ## Соседние детали - одно целое, если вместе они занимают немногим больше, чем порознь: шалаш - один след, а угол изгороди - два.

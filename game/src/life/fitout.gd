@@ -16,6 +16,10 @@ var _by := 1
 func _init(s: Vehicle, plan: String, rig_: bool, stage := 3) -> void:
 	ship = s
 	var k: Build.Piece = s.bilge.keel_piece
+	for p in s.parts if k == null else []:
+		if p.data.get("form", "") == "keel":
+			k = p  # голый набор без обшивки трюма ещё не имеет, и киля трюм не помнит
+			break
 	if k == null:
 		return
 	var have := {}

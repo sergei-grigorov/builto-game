@@ -27,7 +27,8 @@ func run(t: Node, seed_v: int) -> void:
 		G.opt.quality = 2
 		Options.smooth(2)
 		G.sky.apply_quality()
-		T.get_tree().root.scaling_3d_scale = 0.75
+		Lens.share = 0.75
+		Lens.fit()
 	if only.contains("c"):
 		await _alone()
 	if only.contains("p"):

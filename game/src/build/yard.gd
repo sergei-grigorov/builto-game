@@ -1593,11 +1593,11 @@ static func beak_at(s: Ship, i: int, k: float, y: float, r: float) -> Vector3:
 
 
 ## Пояс передней стены бака. С проёмом для двери низ собирается из двух половин.
-static func _plan_beak(s: Ship, i: int, q: Vector3) -> Dictionary:
+static func _plan_beak(s: Ship, i: int, q: Vector3, round_ := beak_round, door := beak_door) -> Dictionary:
 	var a := s.stations[i]
 	var low := beak_low(s, i)
 	var top := minf(float(a.top[0]), float(a.top[1]))
-	var r := beak_out(s, i, beak_round)
+	var r := beak_out(s, i, round_)
 	var had := s.skins.filter(func(p: Build.Piece) -> bool: return int(p.data.get("row", 0)) >= 1000)
 	if not had.is_empty():
 		# Стену ведём так, как начали.
@@ -1606,7 +1606,7 @@ static func _plan_beak(s: Ship, i: int, q: Vector3) -> Dictionary:
 	var bd := 1e9
 	for j in ceili((top - low - 0.06) / BELT):
 		var y := low + j * BELT
-		var open := beak_door and y < low + BEAK_DOOR.y
+		var open := door and y < low + BEAK_DOOR.y
 		var wide := maxf(0.6, Shaped.breadth(a, y))
 		var g := BEAK_DOOR.x * 0.5 / wide
 		var spans: Array = [Vector2(-1, -g), Vector2(g, 1)] if open else [Vector2(-1, 1)]

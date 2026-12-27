@@ -154,8 +154,10 @@ func death(why: String) -> void:
 	v.add_child(s)
 	v.add_child(Kit.spacer(8))
 	var b := Kit.button(Lang.t("Очнуться"), func() -> void:
+		var from := G.player.global_position
 		G.player.respawn()
-		close(), true)
+		close()
+		G.game.cover(from), true)
 	b.custom_minimum_size = Vector2(280, 60)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(b)

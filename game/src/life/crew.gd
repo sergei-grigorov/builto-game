@@ -185,8 +185,8 @@ func drop(i: int) -> void:
 func next(q: Person) -> Array:
 	if v.has("tear"):
 		return _prying()
-	if v.has("pit"):
-		return _digging()
+	if v.has("pit") and not _curb():
+		return [] if _curbing() else _digging()
 	var stage: String = v.get("stage", "")
 	if stage in ["crash", "launch"]:
 		return []
@@ -225,9 +225,12 @@ func next(q: Person) -> Array:
 	if not given.is_empty():
 		return given
 	var queue: Array = v.queue
-	if able() and (q.role in ["builder", "smith", "hunter"] or gifts.have(Gifts.kin(queue[0][0])) > 0.0):
-		return lay()
+	if _down():
+		return []  # в шахте кто-то есть: крышу над ним не ставят, ждут, пока вылезет
 	var want := minf(need(), ROOM)
+	# Куча почти полна - носить больше некуда: кладут все, кто свободен, а не только плотник, кузнец и охотник.
+	if able() and (q.role in ["builder", "smith", "hunter"] or gifts.have(Gifts.kin(queue[0][0])) > 0.0 or pile >= want - TRIP * 0.5):
+		return lay()
 	if queue.is_empty():
 		want = 9.0 if G.rng.randf() < 0.35 else 0.0  # запас впрок
 	if pile < want:
@@ -253,7 +256,7 @@ func lay() -> Array:
 	var src: Array = []
 	var large := (v.queue as Array).size() > 90 or (v.get("plan", []) as Array).size() > 150
 	while not (v.queue as Array).is_empty() and got.size() < (3 if not large else 9):
-		if not got.is_empty() and (not able() or (got[0][1] as Transform3D).origin.distance_to((v.queue[0][1] as Transform3D).origin) > 3.2):
+		if not got.is_empty() and (_apart(got[-1], v.queue[0]) or not able() or (got[0][1] as Transform3D).origin.distance_to((v.queue[0][1] as Transform3D).origin) > 3.2):
 			break
 		var c := cost(v.queue[0])
 		pile = maxf(0.0, pile - (c - gifts.pay(Gifts.kin(v.queue[0][0]), c, src)))
@@ -275,12 +278,50 @@ func lay() -> Array:
 		steps.append({"go": store(), "r": 1.9, "wait": 14.0, "do": "lift", "t": 0.5, "face": place().origin, "carry": "", "fn": Callable()})
 	for i in got.size():
 		var e: Array = got[i]
-		steps.append({"go": stand if i == 0 else Vector3.INF, "r": 1.5, "do": "build", "t": 0.9 if not large else 0.3, "face": e[1].origin, "carry": str(src[0].id) if i == 0 and not src.is_empty() else raw() if i == 0 and not steps.is_empty() else "", "undo": func() -> void: G.folk._put(v, e), "fn": func() -> void:
+		steps.append({"curb": (e[3] as Dictionary).get("ring", false), "go": stand if i == 0 else Vector3.INF, "r": 1.5, "do": "build", "t": 0.9 if not large else 0.3, "face": e[1].origin, "carry": str(src[0].id) if i == 0 and not src.is_empty() else raw() if i == 0 and not steps.is_empty() else "", "undo": func() -> void: G.folk._put(v, e), "fn": func() -> void:
 			G.folk._put(v, e)
 			G.snd.at("place_wood" if Items.get_def(e[0]).get("part", {}).get("stuff", "wood") == "wood" else "place_stone", (e[1] as Transform3D).origin, -6.0)
 			if (v.queue as Array).is_empty() and i == got.size() - 1:
 				done()})
 	return steps
+
+
+## Колодец: сперва кольцо из камня, потом шахта внутри него, лестница в шахту и только тогда столбы с крышей.
+func _curb() -> bool:
+	return (v.queue as Array).any(func(e: Array) -> bool: return (e[3] as Dictionary).get("ring", false))
+
+
+## Последние камни кольца ещё в руках.
+func _curbing() -> bool:
+	return G.folk.people.any(func(q: Variant) -> bool: return is_instance_valid(q) and is_same((q as Person).village, v) and (q as Person)._steps.any(func(e: Dictionary) -> bool: return e.get("curb", false)))
+
+
+## Кольцо и лестницу кладут отдельно от того, что за ними.
+static func _apart(a: Array, b: Array) -> bool:
+	return (a[3] as Dictionary).get("ring", false) != (b[3] as Dictionary).get("ring", false) or (a[3] as Dictionary).get("shaft", false) != (b[3] as Dictionary).get("shaft", false)
+
+
+var _runged := false  # лестницу в старую шахту уже несут
+
+
+## Сидит ли кто-нибудь в шахте недостроенного колодца. Лестницу ему опустят, а накрывать подождут.
+func _down() -> bool:
+	var left: Array = v.queue
+	if not v.has("site") or left.is_empty() or (left[0][3] as Dictionary).has("shaft") or not left.any(func(e: Array) -> bool: return e[0] == "wellhead"):
+		return false
+	var o: Vector3 = v.site
+	var inside := func(p: Vector3) -> bool: return p.y < o.y - 0.4 and G.flat(p).distance_to(G.flat(o)) < 1.0
+	var sits: bool = inside.call(G.player.global_position) or G.folk.people.any(func(q: Variant) -> bool: return is_instance_valid(q) and inside.call((q as Person).global_position))
+	if sits and not _runged and not (left.any(func(e: Array) -> bool: return (e[3] as Dictionary).has("shaft"))) and not Array(G.build.structure.near(o - Vector3(0, 2.0, 0), 3.0)).any(func(id: int) -> bool: return G.build.parts.has(id) and G.build.parts[id].item == "ladder"):
+		# Колодец из прежней записи, без лестницы в чертеже: несут её первой.
+		var t := Transform3D(Basis(Vector3.UP, atan2(o.x - v.p.x, o.z - v.p.z)), o)
+		var add := Blueprint.well().filter(func(e: Array) -> bool: return (e[3] as Dictionary).has("shaft"))
+		for e: Array in add:
+			e[1] = t * (e[1] as Transform3D)
+		v.queue = add + left
+		_runged = true
+		return false
+	return sits
 
 
 ## Яма под погреб или колодец: копают лопатами, по выемке.

@@ -10,9 +10,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.time = 3.45
 	var F := G.folk
 	var v: Dictionary = {}
-	for q in F.around(G.player.global_position, 3):
-		if q.style in ["wood", "stone"] and v.is_empty():
-			v = q
+	v = load("res://tests/run_towns.gd").roomy(3)
 	await t.put(v.p + Vector3(40, 1, 0))
 	await t.sec(7.0)
 	v.pop = 14
@@ -20,6 +18,11 @@ func run(t: Node, seed_v: int) -> void:
 	F.era = {"brick": true, "iron": true, "tiles": true}
 	for k: String in ["jail", "stone2", "stone3", "store", "barrack", "tall", "tower3", "manor", "barn", "cellar", "loft"]:
 		v.erase("next")
+		if k != "loft" and not load("res://tests/run_towns.gd").places(v, 1):
+			v = load("res://tests/run_towns.gd").roomy(3)  # здесь уже всё занято
+			await t.put(v.p + Vector3(40, 1, 0))
+			await t.sec(7.0)
+			(v.queue as Array).clear()
 		if k == "loft" and F._old_house(v, "loft") < 0:
 			print("    надстраивать нечего: во дворах дома из каталога")
 			continue
@@ -44,8 +47,8 @@ func run(t: Node, seed_v: int) -> void:
 			t.ok(up > 0.9, "%s: по лестницам поднялся на %.0f%% высоты" % [k, up * 100.0])
 	# Порт у прибрежной деревни.
 	var w: Dictionary = {}
-	for q in F.around(v.p, 4):
-		if w.is_empty() and F._shore(q) and Harbor.water(q, 14.0) > 1.2:
+	for q in F.around(v.p, 9):
+		if w.is_empty() and F._shore(q) and Harbor.water(q, 14.0) > 1.2 and not Port.scout(F._port_job(q)).is_empty():  # порт бывает только у большой воды
 			w = q
 	Ages.hurry(w)
 	await t.put(w.p + Vector3(5, 1.0, 5))

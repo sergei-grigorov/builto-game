@@ -19,6 +19,14 @@ func run(t: Node, seed_v: int) -> void:
 	var a := OS.get_cmdline_user_args()
 	var only: String = a[3] if a.size() > 3 else "gscvd"
 	var v := G.folk.around(G.player.global_position, 1, true)[0]
+	if only.contains("m") or only.contains("o"):
+		# На проводы нужны руки: на хуторе троим не разорваться.
+		for q in G.folk.around(G.player.global_position, 6):
+			if q.style in ["wood", "stone"] and not q.has("empty") and not Fate.holds(q):
+				Ages.hurry(q)
+				if int(q.pop) >= 7:
+					v = q
+					break
 	if only.contains("k"):
 		await _city()
 	if only.contains("v"):
@@ -138,7 +146,9 @@ func _called(v: Dictionary) -> void:
 		b.done = true
 		var again := Brain.new()
 		await T.sec(1.0)
-		if is_instance_valid(q) and q.brain is Leaver:
+		if is_instance_valid(q) and q.brain is Leaver and (q.brain as Leaver).away():
+			print("    уже на пороге: такого не окликают")
+		elif is_instance_valid(q) and q.brain is Leaver:
 			var o := Brain.spawn(v, 961 + i, "farmer", p, again)
 			T.ok(o == q, "позвали снова - вернулся тот же")
 			again.done = true

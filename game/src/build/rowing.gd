@@ -327,24 +327,43 @@ static func hull(parent: Node3D, parts: Array, turn: Transform3D) -> Array[Rowin
 	return oars
 
 
-static var _base: Array = []
-
-
 static func base() -> Array:
-	if _base.is_empty():
-		_base = Shipwright.parts("dinghy", 3)
-	return _base
+	return G.once("dinghy", func() -> Array: return Shipwright.parts("dinghy", 3))
 
 
 ## Свою лодку игрока показываем такой, какая она есть: те же куски, что нарисованы на ней самой.
 static func copy(v: Vehicle, parent: Node3D) -> void:
+	if not v.formed() and v.guise == null:
+		# Лодка только что вошла в мир. Малую лепим сразу, большую доделает рабочий поток.
+		v._dirty = false
+		v._redraw()
+	if not v.formed():
+		parent.add_child(Later.new(v))
+		return
 	for n: Node in v.get_children():
-		if n is Rowing or not n is Node3D:
+		if n is Rowing or not n is Node3D or n == v.guise or n.is_queued_for_deletion():
 			continue
 		_dup(n as Node3D, parent, (n as Node3D).transform)
 	for n: Node in v.rig.get_children() if v.rig else []:
 		if n is Node3D:
 			_dup(n as Node3D, parent, (n as Node3D).transform)
+
+
+## Корпус ещё лепится: пока лодка идёт в прежнем виде, а готовый встаёт на его место в тот же кадр.
+class Later extends Node3D:
+	var v: Vehicle
+
+	func _init(of: Vehicle) -> void:
+		v = of
+		if v.guise:
+			add_child(v.guise.duplicate())
+
+	func _process(_dt: float) -> void:
+		if not is_instance_valid(v) or v.lost:
+			set_process(false)  # самой лодки уже нет: остаётся прежний вид
+		elif v.formed():
+			Rowing.copy(v, get_parent())
+			queue_free()
 
 
 static func _dup(n: Node3D, parent: Node3D, t: Transform3D) -> void:

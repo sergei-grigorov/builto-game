@@ -7,6 +7,7 @@ extends RefCounted
 const PACE := 1.7
 const CLIMB := 0.85  # м/с вверх и вниз по борту
 const FAR := 40.0  # дальше через борт не шагают: человек только что взят из дальней записи и здесь ещё не стоял
+const STEPS := 8.0  # ближе этого, м, не переставляют и вне взгляда
 const STEEP := 1.3  # выше этого не перешагнуть: лезут
 
 var base: Node3D = null
@@ -31,7 +32,8 @@ static func send(q: Person, to: Vector3, on: Node3D = null, hull: Vehicle = null
 static func walk(q: Person, way: Array, on: Node3D = null, after := Callable()) -> void:
 	if way.is_empty():
 		return
-	if hidden(q.global_position) and hidden(way[-1]) or q.global_position.distance_to(way[-1]) > FAR:
+	# Несколько шагов проходят всегда: обернуться игрок успеет раньше, чем они сойдут.
+	if hidden(q.global_position) and hidden(way[-1]) and q.global_position.distance_to(way[-1]) > STEPS or q.global_position.distance_to(way[-1]) > FAR:
 		q.global_position = way[-1]
 		q.reset_physics_interpolation()
 		q.boarding = null
@@ -167,6 +169,8 @@ func step(q: Person, dt: float) -> bool:
 		else:
 			_at += d / l * pace * left
 			left = 0.0
+	if _on and base is Vehicle:
+		q.ride(base as Vehicle)
 	q.global_position = t * _at
 	q.velocity = Vector3.ZERO
 	q.collision_layer = 0

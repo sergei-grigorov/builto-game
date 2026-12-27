@@ -20,17 +20,40 @@ func run(t: Node, seed_v: int) -> void:
 		await _m(t, "без " + q[0])
 
 
+## Время самого потока, без ожидания видеосервера. Окно рисует процессор, кадры там долгие, и на каждый приходится по нескольку шагов
+## физики. На телефоне при 60 кадрах шаг один, поэтому считаем их отдельно: «кадр» - это работа кадра и один шаг.
 func _m(t: Node, n: String) -> void:
 	await t.sec(0.6)
-	var a := 0.0
-	var b := 0.0
-	var k := 0
-	var worst := 0.0
+	var tree: SceneTree = t.get_tree()
+	var c := {"steps": 0, "at": 0}
+	var beat := func() -> void:
+		if c.at == 0:
+			c.at = BuiltoStructure.cpu_time()
+		c.steps += 1
+	var all := 0.0
+	var phys := 0.0
+	var steps := 0
+	var own: Array[float] = []  # работа кадра без шагов физики
+	var step: Array[float] = []  # средний шаг физики в этом кадре
+	await tree.process_frame
+	tree.physics_frame.connect(beat)
+	var was := BuiltoStructure.cpu_time()
 	for i in 90:
-		await t.get_tree().process_frame
-		var x := Performance.get_monitor(Performance.TIME_PROCESS)
-		a += x
-		worst = maxf(worst, x)
-		b += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
-		k += 1
-	print("%-46s процесс %.2f мс (худший %.1f), физика %.2f мс" % [n, a / k * 1000.0, worst * 1000.0, b / k * 1000.0])
+		c.steps = 0
+		c.at = 0
+		await tree.process_frame
+		var now := BuiltoStructure.cpu_time()
+		var ph: float = (now - int(c.at)) / 1000.0 if c.steps > 0 else 0.0
+		all += (now - was) / 1000.0
+		own.append((now - was) / 1000.0 - ph)
+		if c.steps > 0:
+			step.append(ph / int(c.steps))
+		phys += ph
+		steps += int(c.steps)
+		was = now
+	tree.physics_frame.disconnect(beat)
+	own.sort()
+	step.sort()
+	var mean: float = own.reduce(func(a: float, b: float) -> float: return a + b, 0.0) / own.size()
+	var one := phys / maxi(1, steps)
+	print("%-46s всего %.2f мс, шагов %.1f; кадр %.2f = работа %.2f + шаг %.2f; девять из десяти: работа до %.1f, шаг до %.2f; худшие %.1f и %.2f" % [n, all / 90.0, steps / 90.0, mean + one, mean, one, own[81], step[step.size() * 9 / 10] if not step.is_empty() else 0.0, own[-1], step[-1] if not step.is_empty() else 0.0])

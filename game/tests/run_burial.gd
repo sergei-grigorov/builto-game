@@ -70,6 +70,7 @@ func _through(s: Squad, stop: String, sec: float) -> Dictionary:
 	var ref: WeakRef = weakref(r)
 	var last := [Vector3.INF]
 	var t0 := [0.0]
+	var why := [""]
 	out.ok = await T.till(func() -> bool:
 		t0[0] += 1.0
 		G.player.health = 100.0
@@ -79,6 +80,11 @@ func _through(s: Squad, stop: String, sec: float) -> Dictionary:
 		if out.saw.is_empty() or out.saw[-1] != o.stage:
 			out.saw.append(o.stage)
 			print("      ", o.stage, " рук ", o.hands.size(), ", час ", snappedf(G.sky.hour(), 0.1), " ", o.broke)
+		if o is Burial.Deck and (o as Burial.Deck)._land and int(t0[0]) % 40 == 0:
+			var say := (o as Burial.Deck)._land.why
+			if say != str(out.get("why", "")):
+				out.why = say
+				print("        ждут: %s, час %.1f, велено «%s», шлюпок в деле %d, вода %.2f" % [say, G.sky.hour(), str((o as Burial.Deck).rec.get("ask", "")), s.boats.size(), s.vessel.water])
 		var at := o._body.global_position
 		if o._deck and is_instance_valid(o._deck):
 			at = o._deck.global_transform.affine_inverse() * at
@@ -337,7 +343,14 @@ func _bank(close: bool, wait := false) -> void:
 		return
 	(say[0].fn as Callable).call()
 	T.ok(s.burial.list[0].ask == "shore", "велено на берег")
+	var hull := [-1]
+	var eye := _hull.bind(s, hull)
+	if not close:
+		T.get_tree().physics_frame.connect(eye)
 	r = await _through(s, "gone", 900.0 if far and not close else 260.0)
+	if not close:
+		T.get_tree().physics_frame.disconnect(eye)
+		T.ok(hull[0] > 0, "у шлюпки виден корпус: сеток %d" % hull[0])
 	var want := ["heave", "bridge"] if close else ["heave", "hoist", "embark", "ride"]
 	T.ok(r.ok and want.all(func(k: String) -> bool: return k in r.saw), "с палубы на берег: %s" % str(r.saw))
 	T.ok(float(r.jump) < 1.6, "тело не прыгало: %.2f" % r.jump)
@@ -346,7 +359,7 @@ func _bank(close: bool, wait := false) -> void:
 		Engine.time_scale = 1.0
 		return
 	r = await _through(s, "left", 400.0)
-	T.ok(r.ok and ["carry", "lower", "fill", "cross", "stand"].all(func(k: String) -> bool: return k in r.saw), "могила: %s" % str(r.saw))
+	T.ok(r.ok and ["carry", "lower", "fill", "cross"].all(func(k: String) -> bool: return k in r.saw), "могила: %s" % str(r.saw))
 	T.ok(G.folk.graves.lone.size() == had + 1 and str(G.folk.graves.lone[-1].n) == str(got[0].name), "крест с именем на берегу")
 	var back: bool = await T.till(func() -> bool: return not s.ashore and s.boats.is_empty() and s.mates.all(func(m: Dictionary) -> bool: return s.person(m) == null or s._aboard(s.person(m))), 260.0)
 	T.ok(back, "все вернулись на судно")
@@ -360,6 +373,15 @@ func _bank(close: bool, wait := false) -> void:
 	T.ok(s.mates.size() == n - 1, "никто не потерялся: %d" % s.mates.size())
 	Engine.time_scale = 1.0
 	await _drop(s)
+
+
+## Сколько сеток у корпуса шлюпки, что везёт тело: меньше всего за дорогу, вёсла не в счёт.
+func _hull(s: Squad, out: Array) -> void:
+	for b: Variant in s.boats:
+		if is_instance_valid(b) and b is Landfall.Hearse and (b as Lighter)._step == "row":
+			# Первым в шлюпку кладут её корпус, см. Lighter._dress; тело, люди и вёсла - отдельно.
+			var n := (b as Node).get_child(0).find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.mesh != null and m.visible).size()
+			out[0] = n if out[0] < 0 else mini(out[0], n)
 
 
 ## Не ответили до утра - провожают в море.

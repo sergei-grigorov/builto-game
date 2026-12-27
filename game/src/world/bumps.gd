@@ -140,6 +140,8 @@ func tick(eye: Vector3) -> void:
 	_lock.unlock()
 	for q: Array in got:
 		_flying.erase(q[0])
+		if (q[2] as Array).is_empty():
+			q[3].bare[q[0][2]] = q[4]  # у стены здесь травы нет
 		var mi: MeshInstance3D = instance_from_id(q[1])
 		if mi != null and mi.mesh != null and mi.mesh.get_instance_id() == q[0][0]:
 			lay(mi, q[2])
@@ -217,7 +219,5 @@ func _grow(mi: MeshInstance3D, rock: Dictionary, eye: Vector3, r: float) -> void
 		G.job(func() -> void:
 			var t := bake(w, rock, [c], walls)
 			_lock.lock()
-			if t.is_empty():
-				rock.bare[c] = hash(walls)  # у стены здесь травы нет
-			_done.append([key, node, t])
+			_done.append([key, node, t, rock, hash(walls)])
 			_lock.unlock(), false, mi.position + Vector3(c) * CELL)

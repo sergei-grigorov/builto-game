@@ -1,3 +1,6 @@
+#include <atomic>
+#include <chrono>
+#include <thread>
 #include "builto/relief.hpp"
 #include "builto/thin.hpp"
 #include "builto/world.hpp"
@@ -388,6 +391,20 @@ TEST_CASE("Дорога ложится на землю отрезками, кр�
     w.set_roads(3, {});
     CHECK(w.road(112, 100) == 0.0F);
     CHECK(w.road(100, 118) > 0.6F);
+}
+
+TEST_CASE("Проба с памятью отвечает то же, что сам мир: и внутри короба, и снаружи, и в яме") {
+    World w(7);
+    const float top = w.top(40, 40);
+    w.dig({40, top - 1, 40}, 2.5F, 0.98F, 1);
+    World::Probe probe(w, {32, top - 8, 32}, {48, top + 8, 48});
+    int bad = 0;
+    for (int i = 0; i < 4000; ++i) {
+        const auto k = [i](int step, int n) { return static_cast<float>(i * step % n) / 97.0F; };
+        const float x = 31 + k(37, 1800), y = top - 9 + k(53, 1800), z = 31 + k(71, 1800);
+        bad += probe.density(x, y, z) == w.density(x, y, z) ? 0 : 1;
+    }
+    CHECK(bad == 0);
 }
 
 TEST_CASE("Копка в пещере не открывает щель у нетронутого соседа: крайние вершины у них общие") {
@@ -835,4 +852,49 @@ TEST_CASE("Берег реки у шестой версии уходит под 
     MESSAGE("круче всего, м на метр: было " << was / static_cast<float>(n) << ", стало "
                                             << now / static_cast<float>(n));
     CHECK(now < was * 0.7F);
+}
+
+TEST_CASE("Пустота у самой травы: вход в пещеру, тонкий свод и яма, а под цельной землёй её нет") {
+    World w(7, 6);
+    int natural = 0, open = 0;
+    for (float x = -400; x < 400; x += 7)
+        for (float z = -400; z < 400; z += 7) {
+            const bool empty = w.hollow(x, z, 2.5F);
+            natural += empty ? 1 : 0;
+            if (w.gen().height(x, z) > 4 && w.top(x, z) < w.gen().height(x, z) - 3 && w.gen().column(x, z).rock < 0.1F) {
+                ++open;
+                CHECK(empty);
+            }
+        }
+    CHECK(natural >= open);
+    CHECK(open > 0);
+    float x = 0;
+    while (w.gen().height(x, 5) < 6 || w.hollow(x, 5, 2.5F))
+        x += 3;
+    const float y = w.top(x, 5);
+    for (int i = 0; i < 5; ++i)
+        w.dig({x, y - 0.5F * static_cast<float>(i), 5}, 1.0F, 1.0F, 0.0F);
+    CHECK(w.hollow(x, 5, 2.5F));
+}
+
+TEST_CASE("Кто меняет землю, не ждёт, пока её читают без остановки") {
+    World w(7, 6);
+    std::atomic<bool> stop{false};
+    std::vector<std::thread> readers;
+    for (int i = 0; i < 4; ++i)
+        readers.emplace_back([&w, &stop, i] {
+            float x = static_cast<float>(i) * 500;
+            while (!stop.load())
+                (void)w.top(x += 0.7F, 30.0F);
+        });
+    const auto from = std::chrono::steady_clock::now();
+    for (int i = 0; i < 60; ++i) {
+        const float x = static_cast<float>(i) * 2;
+        w.paint({x, w.top(x, 5), 5}, 1.4F, M_MUD);
+    }
+    const std::chrono::duration<double> took = std::chrono::steady_clock::now() - from;
+    stop = true;
+    for (std::thread& t : readers)
+        t.join();
+    CHECK(took.count() < 5.0);
 }

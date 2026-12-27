@@ -209,32 +209,49 @@ static func mesh(kind: String, near: bool) -> ArrayMesh:
 	var had: ArrayMesh = _mesh.get(key)
 	_lock.unlock()
 	if had == null:
-		var all := Shaped.Soup.new()
-		for q: Array in Dinghy.sample(kind):
-			var d: Dictionary = q[3]
-			if not Shaped.of(d) or not near and d.form in ["rib", "ballast", "bag", "lock", "grate", "kit", "oars"]:
-				continue
-			var s := Shaped.soup(q[0], q[2], d, true, not near)
-			var t: Transform3D = q[1]
-			all.v.append_array(t * s.v)
-			all.n.append_array(Transform3D(t.basis, Vector3.ZERO) * s.n)
-			all.c.append_array(s.c)
-			all.uv.append_array(s.uv)
-			all.uv2.append_array(s.uv2)
-		had = Shaped.stepped(all) if near else Shaped.to_mesh(all)
+		had = Baked.mesh("boat/%s_%s" % key, _mould.bind(kind, near))
 		_lock.lock()
 		_mesh[key] = had
 		_lock.unlock()
 	return had
 
 
+static func _mould(kind: String, near: bool) -> ArrayMesh:
+	var all := Shaped.Soup.new()
+	for q: Array in Dinghy.sample(kind):
+		var d: Dictionary = q[3]
+		if not Shaped.of(d) or not near and d.form in ["rib", "ballast", "bag", "lock", "grate", "kit", "oars"]:
+			continue
+		var s := Shaped.soup(q[0], q[2], d, true, not near)
+		var t: Transform3D = q[1]
+		all.v.append_array(t * s.v)
+		all.n.append_array(Transform3D(t.basis, Vector3.ZERO) * s.n)
+		all.c.append_array(s.c)
+		all.uv.append_array(s.uv)
+		all.uv2.append_array(s.uv2)
+	return Shaped.stepped(all) if near else Shaped.to_mesh(all)
+
+
 static func make(p: Build.Piece) -> Boats:
 	var o := Boats.new()
 	o.piece = p
 	o.transform = p.xf
+	_look(o, p.data.kind)
+	return o
+
+
+## Вид такой шлюпки целиком, в осях её судна: им её показывают, пока её собственный корпус ещё лепится. См. Vehicle.guise.
+static func guise(kind: String) -> Node3D:
+	var o := Node3D.new()
+	o.transform = Dinghy.TURN
+	_look(o, kind)
+	return o
+
+
+static func _look(o: Node3D, kind: String) -> void:
 	for i in 3:
 		var m := MeshInstance3D.new()
-		m.mesh = mesh(p.data.kind, i == 0)
+		m.mesh = mesh(kind, i == 0)
 		m.material_override = G.mat("solid")
 		Shade.cast(m, i == 2, i == 2)
 		if i == 0:
@@ -242,7 +259,6 @@ static func make(p: Build.Piece) -> Boats:
 		elif i == 1:
 			Shaped.ranged(m, NEAR, 0.0)
 		o.add_child(m)
-	return o
 
 
 ## Ростры: поперечная балка на двух стойках у бортов и подушки под киль.
@@ -301,6 +317,11 @@ static func unship(v: Vehicle, p: Build.Piece) -> Vehicle:
 	b.moored = true
 	b.global_transform = at
 	b.stow(v, true)
+	# С палубы она не пропадает ни на кадр: до готового корпуса на ней прежний вид.
+	b.guise = guise(str(p.data.kind))
+	b.add_child(b.guise)
+	b.remove_meta("raw")
+	b.visible = true
 	b.reset_physics_interpolation()
 	return b
 

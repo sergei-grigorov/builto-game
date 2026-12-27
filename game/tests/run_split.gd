@@ -3,7 +3,8 @@ extends RefCounted
 ## f - лес, v - деревня, c - город, s - судно в море, d - копка, z - окно меняет размер и сворачивается, w - запись, выход и загрузка
 ## трижды подряд; t - ловушка: сорок секунд сетки рождаются и гаснут в рабочих потоках, пока главный спорит за них с отрисовкой;
 ## o - та же ловушка по-старому, через общий пул движка: с отдельным потоком отрисовки обязана зависнуть, нужна, чтобы проверить
-## саму ловушку. Везде: сколько главный поток считал сам и сколько ждал отрисовку.
+## саму ловушку; g - общие таблицы: полторы минуты рабочие потоки лепят дома, суда и лодки, а главный зовёт те же функции, меняет язык,
+## листает карту и каталог верфи и бежит по городу. Везде: сколько главный поток считал сам и сколько ждал отрисовку.
 
 var T: Node
 
@@ -44,7 +45,9 @@ func _light() -> void:
 	Engine.max_fps = 0
 	Engine.max_physics_steps_per_frame = 3
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	T.get_tree().root.scaling_3d_scale = 0.35  # видеочипа нет, рисует процессор: чем меньше точек, тем ближе к телефону
+	Lens.share = 0.35  # видеочипа нет, рисует процессор: чем меньше точек, тем ближе к телефону
+	Lens.fit()
+	Lens.fit()
 	G.sky._shade.setup(false, 512)
 
 
@@ -157,6 +160,99 @@ func _z() -> void:
 
 func _t() -> void:
 	await _trap(func(fn: Callable) -> void: G.job(fn))
+
+
+func _g() -> void:
+	await _c()
+	Baked.live = true  # готовое не берём: лепить должны потоки
+	var keys := []
+	for id: String in Houses.BOOK:
+		keys.append(Houses.key_of(id, keys.size() % 4))
+	for k: String in Publics.T:
+		keys.append(Publics.key_of(k, ["wood", "stone", "adobe"][keys.size() % 3]))
+	var ships := Kinds.LIST.keys().filter(func(k: String) -> bool: return Kinds.size(k).x < 20.0).map(func(k: String) -> String: return Traders.MARK + k)
+	var tags := ["rail_turned", "rail_slat", "rail_cross", "rail_plain", "fence", "wattle"]
+	var tables: Array[Dictionary] = [Quarter._arrays, Quarter._mesh, Quarter._leaves, Ruins._kept, Rig._meshes, Stock._meshes, Props._all, Ores._lumps, Traders._line, G._once]
+	var done := [0, 0]
+	var lock := Mutex.new()
+	var tell := func(i: int) -> void:
+		lock.lock()
+		done[i] += 1
+		lock.unlock()
+	var sent := [0, 0]
+	var chart := MapView.new()
+	chart.size = Vector2(600, 400)
+	G.hud.add_child(chart)
+	var from := Time.get_ticks_msec()
+	var frames := 0
+	var kept := Lang.code
+	var things := ["pallet", "slipway", "nest", "crate", "bale", "hook", "hatchnet"]
+	G.player.want_run = true
+	while Time.get_ticks_msec() - from < 90000:
+		frames += 1
+		var a: String = keys[frames * 7 % keys.size()]
+		var plan: String = ships[frames * 5 % ships.size()]
+		var tag := "%s:%d" % [tags[frames % tags.size()], 4 + frames % 40]
+		if sent[0] - int(done[0]) < 6:
+			sent[0] += 1
+			G.job(func() -> void:
+				var list := Quarter.pieces(a)
+				Quarter.bake(list)
+				Quarter.shell(a, list)
+				Ruins.pieces(a[0] + "~1" + a.substr(1))
+				tell.call(0))
+			G.rush(func() -> void:
+				Trims.ready(tag)
+				Skiff.warm()
+				Quarter.pieces(a, frames % 12))
+		if sent[1] - int(done[1]) < 2:
+			sent[1] += 1
+			G.job(func() -> void:
+				var v := Vehicle.new()
+				var later := v.assemble(Traders.parts(plan), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO))
+				Traders.sit(plan, v)
+				Shaped.prepare(v)
+				later.clear()
+				v.free()
+				tell.call(1), true)
+		# А в это время то же самое из кадра.
+		for id: String in ["plank", "log", "ashlar", "brick", "roof_tiles"]:
+			var d: Dictionary = Items.get_def(id)
+			if d.has("part") and G.has_mesh(d.part.mesh):
+				Paint.over(Color.BROWN, G.mesh(d.part.mesh), d.part.mesh)
+				Quarter._prime(G.mesh(d.part.mesh), id)
+		Trims.ready(tag)
+		Props.mesh(things[frames % things.size()])
+		Props.brush("%06x" % (frames * 7919 % 0xffffff))
+		Rig._mesh_of(["spar", "tube", "furl", "square", "gaff", "slant"][frames % 6])
+		Ores.lump(["coal", "ore_iron", "ore_copper", "ore_tin"][frames % 4])
+		Traders.line(plan)
+		Quarter.cooked(a)
+		Squad.boat_far()
+		Skiff._floats()
+		G.mat("solid")
+		if frames % 60 == 0:
+			Lang.pick(["de", "fr", "ja", "ru"][frames / 60 % 4])
+		if frames % 40 == 0:
+			G._guard.lock()  # забываем вылепленное, чтобы таблицы всё время пополнялись
+			var gone: Array = tables.map(func(t: Dictionary) -> Array: return t.values())
+			for t in tables:
+				t.clear()
+			G._guard.unlock()
+			gone.clear()
+		if frames % 25 == 0:
+			chart._c += Vector2(900.0, 700.0)
+			chart.queue_redraw()
+		if frames % 90 == 30:
+			ShipView.cook(Kinds.order(plan.trim_prefix(Traders.MARK)))
+		G.player.stick = Vector2(sin(frames * 0.01), -1)
+		await T.get_tree().process_frame
+	G.player.stick = Vector2.ZERO
+	Lang.pick(kept)
+	chart.queue_free()
+	await T.till(func() -> bool: return done == sent, 60.0)
+	Baked.live = false
+	T.ok(frames > 30 and done == sent and int(done[0]) > 3 and int(done[1]) > 1, "общие таблицы: кадров %d, домов %s, судов %s" % [frames, "%d из %d" % [done[0], sent[0]], "%d из %d" % [done[1], sent[1]]])
 
 
 func _o() -> void:

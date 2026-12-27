@@ -35,6 +35,8 @@ func run(t: Node, seed_v: int) -> void:
 	var built := list.map(func(v: Dictionary) -> int: return (v.done as Array).size())
 	_line(list)
 	var home: Dictionary = list[0]
+	for v: Dictionary in list:
+		Larder.book[v.id] = []
 	if only.contains("n"):
 		await t.stand((home.fire as Vector3) + Vector3(5, 0.8, 5))
 		await t.sec(8.0)
@@ -78,6 +80,13 @@ func run(t: Node, seed_v: int) -> void:
 			_line(list)
 	print("    на глазах в %s было не меньше %d" % [home.name, seen_low])
 	print("    самое малое %s, голодных суток %s, построек %s -> %s" % [low, hungry, built, list.map(func(v: Dictionary) -> int: return (v.done as Array).size())])
+	for i in list.size():
+		var d: Array = list[i].done
+		if hungry[i] >= DAYS / 3:
+			print("    голодает %s: людей %d, огородов %d, загонов %d, причал %s, сверх потолка %d, просят %s" % [list[i].name, int(list[i].pop), d.count("field"), d.count("pen"), d.has("pier"), int(list[i].get("over", 0)), list[i].get("want", "-")])
+	for i in list.size():
+		if hungry[i] > 0:
+			_books(list[i])
 	for v: Dictionary in list:
 		var why := {}
 		for e: Dictionary in Graves.book(v).get("list", []) if not v.has("empty") else []:
@@ -95,6 +104,35 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(list.all(func(v: Dictionary) -> bool: return v.has("empty") or not Kin.lonely(v)), "мужчины и женщины есть везде")
 	if only.contains("n"):
 		t.ok(home.has("empty") or seen_low >= 1, "при игроке деревня не вымерла: %d жителей" % int(home.pop))
+
+
+## Приход и расход по пять суток: порций в сутки и откуда, сколько съедали, сколько дней шла чёрная полоса и что осталось.
+func _books(v: Dictionary) -> void:
+	print("    припасы, %s: пашни %d участков на %.0f порций" % [v.name, (v.get("acres", []) as Array).size(), Larder._land(v)])
+	var rows: Array = Larder.book[v.id]
+	var i := 0
+	while i < rows.size():
+		var from := float(rows[i][0])
+		var days := 0.0
+		var ate := 0.0
+		var got := 0.0
+		var bad := 0.0
+		var part := PackedFloat32Array()
+		part.resize(Larder.FROM.size())
+		var left := 0.0
+		while i < rows.size() and float(rows[i][0]) < from + 5.0:
+			var r: Array = rows[i]
+			var dt := float(r[1])
+			days += dt
+			got += float(r[3]) * dt
+			ate += float(r[4]) * dt
+			bad += dt * int(r[5])
+			for k in part.size():
+				part[k] += (r[2] as PackedFloat32Array)[k] * dt
+			left = float(r[6])
+			i += 1
+		days = maxf(days, 0.001)
+		print("      день %5.1f: приход %.0f, едят %.0f, худых дней %.1f, осталось %.0f | %s" % [from, got / days, ate / days, bad, left, ", ".join(range(part.size()).map(func(k: int) -> String: return "%s %.0f" % [Larder.FROM[k], part[k] / days]))])
 
 
 func _line(list: Array) -> void:

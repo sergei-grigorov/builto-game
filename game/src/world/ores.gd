@@ -234,7 +234,8 @@ static var _lumps: Dictionary = {}
 
 ## Крупный кусок отдельно: камень, облепленный рудой.
 static func lump(id: String) -> ArrayMesh:
-	if not _lumps.has(id):
+	var had: Variant = G.peek(_lumps, id)
+	if had == null:
 		var st := Pile.new()
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash(id)
@@ -247,8 +248,8 @@ static func lump(id: String) -> ArrayMesh:
 			var h := 0.85 - i * 0.17
 			var d := Vector3(sqrt(maxf(0.0, 1.0 - h * h)), h, 0.0).rotated(Vector3.UP, i * 2.4)
 			shard(st, rng, d * Vector3(0.29, 0.24, 0.27), rng.randf_range(0.18, 0.27), m, d, true)
-		_lumps[id] = st.commit()
-	return _lumps[id]
+		had = G.keep(_lumps, id, st.commit())
+	return had
 
 
 ## Вывалить кусок: мелкий - рудой, крупный - глыбой, которую ещё колоть.

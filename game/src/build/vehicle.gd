@@ -273,10 +273,21 @@ func _init() -> void:
 	linear_damp = 0.05  # у судна с килем - ноль: воду считаем сами
 	angular_damp = 0.5
 	contact_monitor = true
-	max_contacts_reported = 6
+	max_contacts_reported = 24  # матросы на палубе тоже касания: при шести удар о камень или таран среди них терялся
 	can_sleep = true
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	add_child(rig)
+
+
+var guise: Node3D = null  # временный вид целиком, пока корпус лепят
+
+
+## Корпус слеплен и стоит: его можно показывать и копировать.
+func formed() -> bool:
+	return not _dirty and not _moulding
+
+
+var _moulding := false  # хотя бы один корпус ещё в рабочем потоке
 
 
 ## Только что вошло в мир: пока корпус не слеплен и не поставлен, судна не видно, иначе на кадр показались бы одни снасти.
@@ -403,7 +414,7 @@ func _burst(p: Build.Piece) -> void:
 	Fx.burst(at, Color("b98a58"), 14, 3.0)
 	_free_part(p)
 	if G.rng.randf() < 0.7:
-		G.loose.spawn({"id": p.item, "n": 1} if p.fix != "" and p.fix != "lamp" else G.build.stack_of(p), global_transform * p.xf, linear_velocity + Vector3(0, 1, 0))
+		G.loose.spawn({"id": p.item, "n": 1} if p.fix != "" and not p.fix in ["lamp", "lashed"] else G.build.stack_of(p), global_transform * p.xf, linear_velocity + Vector3(0, 1, 0))
 
 
 ## keep - деталь тут же вернут в другом виде, судно не пропадёт.
@@ -871,7 +882,8 @@ func go_water(slip := false, shores: Array = []) -> void:
 	var spare := 1.0 if _len > 6.6 else 0.45
 	var deep := 1e9
 	var since := 0.0  # на каком метре дно последний раз было глубже
-	while gone < float(w.r) + _len + (0.0 if not far else 150.0 if _len > 6.6 else 45.0):
+	# Не всплыло там, где мерили, - катят ещё: бросить у кромки с пустой водой под килем нельзя, канатом его потом не сдёрнуть.
+	while gone < float(w.r) + _len + (150.0 if far and _len > 6.6 else 45.0 if far else 0.0 if swims else 14.0):
 		await get_tree().physics_frame
 		if not is_instance_valid(self) or lost:
 			return
@@ -1202,6 +1214,9 @@ func _process(dt: float) -> void:
 			_dirty = false
 			_redraw()
 			drawn = true
+	if guise and formed():
+		guise.queue_free()
+		guise = null
 	bilge.show(self, dt)
 	if not drawn or not battery._moves.is_empty():
 		battery.tick(dt)
@@ -1264,6 +1279,7 @@ func _redraw() -> void:
 		tints[key].append(Paint.tint(p, p.mesh))
 	_hewn = Build.show_hewn(self, _hewn, hewn)
 	_forms = Shaped.show(self, _forms, forms)
+	_moulding = forms.keys().any(func(k: int) -> bool: return not _forms.has(k))
 	if _tie:
 		_tie.queue_free()
 		_tie = null
@@ -1949,14 +1965,26 @@ func _check_sunk() -> void:
 		_calm = 0.0
 
 
+## Колесо катится: кочку ниже своей оси оно переезжает, а не бьётся о неё. Удар - это камень или стена вровень с осью и выше.
+func _rolls_over(shape: int, where: Vector3) -> bool:
+	if _wheels.is_empty() or shape >= get_shape_owners().size() * 2:
+		return false
+	var p: Build.Piece = _owner.get(shape_find_owner(shape))
+	return p != null and p.item == "wheel" and where.y < (global_transform * p.xf.origin).y - p.size.y * 0.1
+
+
 func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
 	for i in s.get_contact_count():
+		if s.get_contact_collider_object(i) is CharacterBody3D:
+			continue  # возница и люди на палубе едут вместе с ней, а человек на пути - не скала: доски от него не ломаются
 		var n := s.get_contact_local_normal(i)
 		var o := s.get_contact_collider_object(i) as Vehicle
 		# Бьёт встречная скорость: стоящему судну достаётся от того, кто в него пришёл.
 		var v := -(_speed_in - (o._speed_in if o and not o.freeze else Vector3.ZERO)).dot(n)
 		if v > 3.4:
 			var sh := s.get_contact_local_shape(i)
+			if _rolls_over(sh, s.get_contact_collider_position(i)):
+				continue
 			if o and folk != "" and (G.player.vehicle == o or o.folk == "" and G.player.deck == o):
 				G.folk.hole.struck.call_deferred(self, s.get_contact_local_position(i), true)  # таранят судном игрока
 			_crash.call_deferred(sh, v, s.get_contact_local_position(i))
@@ -2235,7 +2263,7 @@ func save() -> Dictionary:
 		if p.nailed:
 			x.nail = true
 		out.append([p.item, G.xf_arr(p.xf), G.arr(p.size), x, snappedf(p.hp, 0.1)])
-	var d := {"xf": G.xf_arr(global_transform), "water": water, "rooms": bilge.rooms.map(func(r: Dictionary) -> float: return snappedf(r.water, 0.001)), "moored": moored, "trap": trap, "held": held, "sunk": sunk, "folk": folk,  "on": [stowed.get_index(), G.xf_arr(_berth)] if stowed and is_instance_valid(stowed) else [], "parts": out}
+	var d := {"xf": G.xf_arr(global_transform), "water": water, "rooms": bilge.rooms.map(func(r: Dictionary) -> float: return snappedf(r.water, 0.001)), "moored": moored, "trap": trap, "held": held, "sunk": sunk, "folk": folk,  "on": [G.game.hulls().find(stowed), G.xf_arr(_berth)] if stowed and is_instance_valid(stowed) else [], "parts": out}
 	if _down > 0:
 		d.down = [_down, G.arr(berth) if berth != Vector3.INF else [], berth_by.map(func(p: Vector3) -> Array: return G.arr(p))]
 	if kind != "":

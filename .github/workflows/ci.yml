@@ -123,6 +123,9 @@ jobs:
           godot --headless --path game --import
           godot --headless --path game --script res://tests/load_all.gd
 
+      - name: Чертежи и модели, одинаковые на каждом телефоне
+        run: tools/bake.sh
+
       - name: Автопрогоны
         run: tools/ci/play.sh start build mason dig stone sail misc life village save ui words zoo menu
 

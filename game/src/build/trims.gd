@@ -19,7 +19,7 @@ static func clad(xf: Transform3D, s: Vector3, data: Dictionary) -> Array:
 	if data.has("skin"):
 		return _bricks(xf, s, data)
 	var name := ready(data.trim)
-	var n: Vector3 = _size[name]
+	var n: Vector3 = G.peek(_size, name)
 	var b := xf.basis
 	if str(data.trim).begins_with("straw") and b.x.y > 0.0:
 		b = Basis(-b.x, b.y, -b.z)  # солому кладут рядами вниз по скату
@@ -48,13 +48,16 @@ static func _bricks(xf: Transform3D, s: Vector3, data: Dictionary) -> Array:
 ## Имя готовой сетки; лепится один раз.
 static func ready(tag_: String) -> String:
 	var name := "p_tr_" + tag_
-	if G.has_mesh(name) and _size.has(name):
+	if G.has_mesh(name) and G.peek(_size, name) != null:
 		return name
 	# Вторая сетка - простая: для дали и для тени.
 	for far: bool in [true, false]:
 		var got := _mould(tag_, far)
-		_size[name] = got[0]
-		G.keep_mesh(name + ("_far" if far else ""), got[1])
+		G.keep(_size, name, got[0])
+		var m := G.sewn(got[1], true)
+		if far:
+			G.note(m, "husk", [[0.0, got[1][Mesh.ARRAY_VERTEX]]])
+		G.keep_mesh(name + ("_far" if far else ""), m)
 	return name
 
 
@@ -106,7 +109,7 @@ static func _mould(tag_: String, far: bool) -> Array:
 			size = _cheek(s)
 		_:
 			Props.plate(s, Vector3.ZERO, Vector3(0.5, 0.5, 0.5), WHITE)
-	return [size, Shaped.to_mesh(s)]
+	return [size, Shaped._arrays(s)]
 
 
 ## Точёная стойка по кольцам [высота, радиус].

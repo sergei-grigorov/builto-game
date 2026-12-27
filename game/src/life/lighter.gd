@@ -50,8 +50,11 @@ static func launch(q: Squad, who: Array, at: Vector3, k: int, craft: Variant) ->
 	b._dress(own)
 	G.folk.add_child(b)
 	b.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	if is_instance_valid(q.vessel):
+		b._put(b._side(1.0), q.vessel.global_rotation.y)  # сразу у борта: люди садятся в неё в тот же миг
 	if own:
 		own.visible = false
+		own.remove_meta("raw")  # спрятана нарочно: сама не откроется
 	return b
 
 
@@ -157,7 +160,7 @@ func _fetch() -> void:
 		var fill := Freight._step(from, "lift", 3.0, "keg", func() -> void: G.snd.at("splash1", from, -6.0))
 		var put_ := Freight._step(global_position, "lift", 0.6, "keg", func() -> void:
 			wet += 1
-			_show_pile(), Callable(), 2.8)
+			_show_pile(), Callable(), 3.6)  # лодка на плаву у кромки: ближе с берега не подойти, бочонок подают с воды
 		fill.wet = true
 		put_.wet = true
 		q._steps = [fill, put_]
@@ -282,13 +285,15 @@ func _physics_process(dt: float) -> void:
 				var q := s.person(m)
 				if q != null and _wets(q) and _t < 110.0:
 					continue  # ещё несёт воду
+				if q != null and q.boarding != null and _t < 60.0:
+					continue  # ещё сходит на берег: пусть встанет на ноги, без него не отойдут
 				if q == null or _t > (14.0 if m.has("held") or trip or not errand.is_empty() else 45.0) or q.global_position.distance_to(global_position) < 3.6:
 					here += 1
 			if here == men.size():
 				if not trip and errand.is_empty():
 					# Кто не дошёл, того возьмут следующей ходкой: по воздуху в шлюпку не попадают.
 					var all := men.size()
-					men = men.filter(func(m: Dictionary) -> bool: return s.person(m) == null or m.has("held") or s.person(m).global_position.distance_to(global_position) < 4.5)
+					men = men.filter(func(m: Dictionary) -> bool: return s.person(m) == null or m.has("held") or s.person(m).boarding == null and s.person(m).global_position.distance_to(global_position) < 4.5)
 					s.passage.late = s.passage.late or men.size() < all
 				if me and G.player.global_position.distance_to(global_position) < 25.0:
 					_take_me()
@@ -480,14 +485,16 @@ func _aboard() -> void:
 	elif men.all(func(m: Dictionary) -> bool: return s.person(m) == null):
 		s.stock.ferried(land)
 	s.passage.empty(self, false)
-	for m: Dictionary in men:
-		var q := s.person(m)
+	for i in men.size():
+		var q := s.person(men[i])
 		if q and q.brain is Mate:
 			var b := q.brain as Mate
 			b.shore = false
+			b._served = true  # постоял у борта - и на свой пост
 			# Ступил на палубу у того борта, где подняли шлюпку, и дальше идёт сам.
 			var o := s.vessel.global_transform.affine_inverse() * global_position
-			b.post = {"at": Mate.on_deck(s.vessel, Vector3(signf(o.x) * s.vessel._wide * 0.3, 0, clampf(o.z, -s.vessel._len * 0.35, s.vessel._len * 0.35))), "yaw": q._yaw - s.vessel.global_rotation.y}
+			var z := o.z + (i - (men.size() - 1) * 0.5) * 0.8  # через планширь лезут рядом, а не все в одном месте
+			b.post = {"at": Mate.on_deck(s.vessel, Vector3(signf(o.x) * s.vessel._wide * 0.3, 0, clampf(z, -s.vessel._len * 0.35, s.vessel._len * 0.35))), "yaw": q._yaw - s.vessel.global_rotation.y}
 			b.ship = s.vessel
 			Boarding.send(q, s.vessel.global_transform * (b.post.at as Vector3), s.vessel, s.vessel)
 	if me:
