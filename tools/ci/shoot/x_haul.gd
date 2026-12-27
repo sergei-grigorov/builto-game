@@ -31,20 +31,25 @@ func go(t: Node, _f: Vector3, Y: RefCounted) -> void:
 	var sea: Vector3 = Y._sea()
 	eye(sea + Vector3(14, 8, 14), sea)
 	await t.sec(5.0)
-	var ship := Shipwright.spawn("cutter", Transform3D(Basis.IDENTITY, sea + Vector3(0, 0.1, 0)), 3)
-	ship.folk = str(towns[0].id)
-	await t.sec(6.0)
 	H.trips.clear()
 	for side: float in [1.0, -1.0]:
+		# На каждый разворот своё судно со своей командой.
+		for n: Node in G.game.vehicles.get_children():
+			if n is Vehicle and (n as Vehicle).global_position.distance_to(sea) < 90.0:
+				(n as Vehicle).lost = true
+				n.queue_free()
+		H.trips.clear()
+		await t.sec(2.0)
+		var own: Dictionary = towns[0 if side > 0.0 else 1]
+		var ship := Shipwright.spawn("cutter", Transform3D(Basis.IDENTITY, sea + Vector3(0, 0.1, 0)), 3)
+		ship.folk = str(own.id)
+		await t.sec(6.0)
 		# Дорога сперва с подветренной стороны, потом с наветренной: стаксель и гик.
 		var lee := Vehicle.wind_dir() * side
 		ship.global_rotation = Vector3(0, atan2(-lee.cross(Vector3.UP).x, -lee.cross(Vector3.UP).z), 0)
 		ship.angular_velocity = Vector3.ZERO
 		var aim := ship.global_position + (lee * 40.0 + ship.global_basis.z * 30.0)
-		for q: Dictionary in H.trips:
-			H._crew_off(q)
-		H.trips.clear()
-		H.trips.append({"id": 700 + int(side), "from": towns[0].id, "to": towns[1].id, "ship": ship, "at": G.arr(ship.global_position), "home": G.arr(sea), "yaw": 0.0, "way": [G.arr(aim)], "back": [G.arr(sea)], "leg": "out", "t": 0.0, "last": G.sky.time, "need": ship.draft() + 0.15, "load": {}, "stuck": 0.0, "look": 900.0, "fresh": 0.9, "spin": true})
+		H.trips.append({"id": 700 + int(side), "from": own.id, "to": towns[1 if side > 0.0 else 0].id, "ship": ship, "at": G.arr(ship.global_position), "home": G.arr(sea), "yaw": 0.0, "way": [G.arr(aim)], "back": [G.arr(sea)], "leg": "out", "t": 0.0, "last": G.sky.time, "need": ship.draft() + 0.15, "load": {}, "stuck": 0.0, "look": 900.0, "fresh": 0.9, "spin": true})
 		var tr: Dictionary = H.trips[-1]
 		var from := ship.global_rotation.y
 		var ok: bool = await t.till(func() -> bool: return ship.deck_line != null and ship.deck_line.count() > 0, 40.0)
@@ -59,7 +64,7 @@ func go(t: Node, _f: Vector3, Y: RefCounted) -> void:
 				eye(ship.global_transform * Vector3(0.4, 3.0, -end * 1.5), ship.global_transform * Vector3(o.x * 0.6, 1.4, end * 4.0))
 			await t.sec(0.35)
 			var turns: Array = ship.rig.lines.filter(func(q: Build.Piece) -> bool: return q.data.role == "stay" and q.data.has("sail")).map(func(q: Build.Piece) -> float: return snappedf(float(q.data.get("turn", 0.0)), 0.01))
-			print("КАДР x_haul_%d%d: у снасти %d, выбрали %.1f м, угол стакселей %s, шкот гика %s, повернули на %.2f рад, крутит %.3f" % [int(side < 0.0), i, l.count() if l else 0, l._run if l else 0.0, turns, ship.rig.spars.filter(func(q: Build.Piece) -> bool: return q.fix == "boom").map(func(q: Build.Piece) -> float: return snappedf(float(q.data.get("sheet", -1.0)), 0.01)), angle_difference(from, ship.global_rotation.y), ship.angular_velocity.y])
+			print("КАДР x_haul_%d%d: в рейсе %s, на борту %d, у снасти %d, выбрали %.1f м, угол стакселей %s, шкот гика %s, повернули на %.2f рад, крутит %.3f" % [int(side < 0.0), i, tr in H.trips and tr.get("spin", false), H._hands_on(tr), l.count() if l else 0, l._run if l else 0.0, turns, ship.rig.spars.filter(func(q: Build.Piece) -> bool: return q.fix == "boom").map(func(q: Build.Piece) -> float: return snappedf(float(q.data.get("sheet", -1.0)), 0.01)), angle_difference(from, ship.global_rotation.y), ship.angular_velocity.y])
 			await t.shot("x_haul_%d%d" % [int(side < 0.0), i])
 			await t.sec(1.2)
 	H.trips.clear()

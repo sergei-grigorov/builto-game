@@ -65,22 +65,23 @@ static func of(s: Vehicle) -> SideLadder:
 func _look(sec: float) -> void:
 	_feel(sec)
 	_age += sec
+	var off := Harbor.under_way(v)  # отходят: хоть и ползком, на шестах, а трап за бортом уже ни к чему
 	if not _sound():
 		furl()  # тонет, на стапеле или на колёсах: трапа уже нет
 	elif _side != 0.0:
-		if _calm == 0.0 or not _fit():
+		if _calm == 0.0 or not _fit() or off:
 			_side = 0.0
 			_lines.clear()
 			set_process(false)
 	elif _job != "":
-		if _job == "down" and (_calm == 0.0 or not _fit()):
+		if _job == "down" and (_calm == 0.0 or not _fit() or off):
 			_quit()
-		elif _job == "up" and _calm >= 1.0 and _fit() and v.folk != "":
+		elif _job == "up" and _calm >= 1.0 and _fit() and v.folk != "" and not off:
 			_leave()  # пошли было и снова встали: трап оставляют, а не тянут наверх, чтобы тут же спускать
 	elif pieces.is_empty():
-		if _calm >= CALM and _fit() and not v._cols.is_empty() and not Climb.let_down(v):
+		if _calm >= CALM and not off and _fit() and not v._cols.is_empty() and not Climb.let_down(v):
 			_seek()
-	elif not _fit() or _calm == 0.0 and not _held():
+	elif not _fit() or (_calm == 0.0 or off) and not _held():
 		_job = "up"  # поднимет матрос; некому - так и висит за бортом
 
 
