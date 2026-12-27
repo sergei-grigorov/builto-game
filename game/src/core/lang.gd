@@ -9,6 +9,7 @@ const SAVED := "user://options.json"  # как в Options. Других клас
 static var code := ""
 static var _tr: Dictionary = {}
 static var _lock := Mutex.new()
+static var _set := false
 static var _made: Array[Array] = []  # [русская таблица, готовая]: при смене языка готовые переписываются на месте
 
 
@@ -23,6 +24,7 @@ static func _has(k: String) -> bool:
 
 static func _start() -> void:
 	code = "ru"
+	_set = true
 	if "--auto" in OS.get_cmdline_user_args() and not "--lang" in OS.get_cmdline_user_args():
 		return  # прогоны ищут кнопки по русским названиям
 	var want := OS.get_locale_language()
@@ -40,13 +42,15 @@ static func _start() -> void:
 
 ## Сменить язык на ходу: и надписи, и готовые таблицы. Снаружи зовут Options.speak.
 static func pick(k: String) -> void:
-	if code == "":
+	if not _set:
 		_start()
 	if k == code or not _has(k):
 		return
-	_read(k)
-	for q in _made:
-		_renew(q[0], q[1])
+	# Таблицы со словами рабочие потоки читают без замка: пока их переписываем, пусть постоят.
+	Mill.pause(func() -> void:
+		_read(k)
+		for q in _made:
+			_renew(q[0], q[1]))
 
 
 static func _renew(from: Variant, to: Variant) -> void:
@@ -81,7 +85,7 @@ static func _read(want: String) -> void:
 
 
 static func t(s: String) -> String:
-	if code == "":
+	if not _set:  # не code == "": строку читал бы поток, а главный в этот миг меняет её
 		_start()
 	if OS.get_thread_caller_id() != OS.get_main_thread_id():
 		_lock.lock()

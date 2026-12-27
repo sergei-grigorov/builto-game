@@ -96,12 +96,15 @@ func run(t: Node, seed_v: int) -> void:
 			var walk := 0.0
 			var jump := 0.0
 			var was := {}
+			var tick := Engine.get_physics_frames()
 			for i in 240:
 				await t.sec(0.1)
+				var past := maxf(0.1, float(Engine.get_physics_frames() - tick) / Engine.physics_ticks_per_second)  # на занятой машине между взглядами проходит больше
+				tick = Engine.get_physics_frames()
 				for q: Person in F.seize.men:
 					var at := ship.to_local(q.global_position)
 					if was.has(q):
-						jump = maxf(jump, at.distance_to(was[q]))
+						jump = maxf(jump, at.distance_to(was[q]) - maxf(0.0, past - 0.1) * 2.0)
 						walk += at.distance_to(was[q])
 					was[q] = at
 					least = minf(least, q.global_position.distance_to(P.global_position))

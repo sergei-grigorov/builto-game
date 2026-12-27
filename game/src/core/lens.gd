@@ -1,9 +1,9 @@
 class_name Lens
 extends SubViewport
-## Мир рисуется в своё окно, меньше экрана, и одним проходом ложится под надписи: растягивается и сразу сглаживается (lens.gdshader).
-## Когда масштаб задан самому главному окну, движок не может закончить кадр внутри прохода сцены: пишет её в память, читает обратно,
-## сглаживает в промежуточную картинку и третьим проходом растягивает. А у окна в свой размер цвет готов сразу. Камера, лучи и мышь
-## остаются у главного окна: ему выключен только показ.
+## Мир рисуется в своё окно, меньше экрана. Там же, точка в точку, сглаживаются края (lens.gdshader), а растягивается картинка уже вместе
+## с надписями, в их проходе. Когда масштаб задан самому главному окну, движок не может закончить кадр внутри прохода сцены: пишет её в
+## память, читает обратно, сглаживает и ещё одним проходом, во весь экран, растягивает. А у окна в свой размер цвет готов сразу.
+## Камера, лучи и мышь остаются у главного окна: ему выключен только показ.
 
 static var on := true  # прежний путь остался для сравнения в замере, см. Bench
 static var share: float = ProjectSettings.get_setting("rendering/scaling_3d/scale", 1.0)  # чёткость: какая доля экрана рисуется
@@ -13,8 +13,9 @@ static var _one: Lens
 static var _put := Vector2(-1.0, 0.0)  # что главному окну задано в прошлый раз: масштаб и показывает ли мир оно само
 
 var _seen := RID()
-var _back := CanvasLayer.new()
+var _back := G.sheet(-100)
 var _sheet := TextureRect.new()
+var _soft := SubViewport.new()  # та же картинка со сглаженными краями
 
 
 ## Окно, в котором сейчас рисуется мир: ему ставят заслоны, подробность сеток, у него спрашивают счёт.
@@ -22,15 +23,22 @@ static func view() -> Viewport:
 	return _one if _one != null else G.tree.root
 
 
-## Время видеочипа на весь кадр: мир и надписи - разные окна.
+## Время видеочипа на весь кадр: мир, сглаживание и надписи - разные окна.
 static func gpu() -> float:
-	var out := RenderingServer.viewport_get_measured_render_time_gpu(G.tree.root.get_viewport_rid())
-	return out + (RenderingServer.viewport_get_measured_render_time_gpu(_one.get_viewport_rid()) if _one != null else 0.0)
+	return _sum(RenderingServer.viewport_get_measured_render_time_gpu)
 
 
 static func cpu() -> float:
-	var out := RenderingServer.viewport_get_measured_render_time_cpu(G.tree.root.get_viewport_rid())
-	return out + (RenderingServer.viewport_get_measured_render_time_cpu(_one.get_viewport_rid()) if _one != null else 0.0)
+	return _sum(RenderingServer.viewport_get_measured_render_time_cpu)
+
+
+static func _sum(ask: Callable) -> float:
+	var out: float = ask.call(G.tree.root.get_viewport_rid())
+	if _one != null:
+		out += ask.call(_one.get_viewport_rid())
+		if kind == 1:
+			out += ask.call(_one._soft.get_viewport_rid())
+	return out
 
 
 ## Привести окна к настройкам. Зовётся после каждой смены on, share, fine или kind.
@@ -64,21 +72,31 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	RenderingServer.viewport_set_measure_render_time(get_viewport_rid(), true)
+	# Общие для игры чёткость и сглаживание движок ставит и этим окнам: мир рисовался бы вдвое мельче и с теми же лишними проходами.
+	for v: SubViewport in [self, _soft]:
+		RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(), true)
+		RenderingServer.viewport_set_scaling_3d_scale(v.get_viewport_rid(), 1.0)
+		RenderingServer.viewport_set_screen_space_aa(v.get_viewport_rid(), RenderingServer.VIEWPORT_SCREEN_SPACE_AA_DISABLED)
 	RenderingServer.viewport_set_disable_2d(get_viewport_rid(), true)
-	# Общие для игры чёткость и сглаживание движок ставит и этому окну: мир рисовался бы вдвое мельче и с теми же лишними проходами.
-	RenderingServer.viewport_set_scaling_3d_scale(get_viewport_rid(), 1.0)
-	RenderingServer.viewport_set_screen_space_aa(get_viewport_rid(), RenderingServer.VIEWPORT_SCREEN_SPACE_AA_DISABLED)
-	_back.layer = -100
+	_soft.disable_3d = true
+	_soft.gui_disable_input = true
+	_soft.handle_input_locally = false
+	var pic := TextureRect.new()
+	pic.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	pic.texture = get_texture()
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/lens.gdshader")
+	pic.material = m
+	_soft.add_child(pic)
 	_sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sheet.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_sheet.stretch_mode = TextureRect.STRETCH_SCALE
 	_sheet.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	_sheet.texture = get_texture()
-	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/lens.gdshader")
-	_sheet.material = m
+	_back.add_child(_soft)  # соседние окна движок рисует по порядку в дереве: сперва мир, потом это
 	_back.add_child(_sheet)
 	add_sibling.call_deferred(_back)
 	G.tree.root.disable_3d = true
@@ -91,7 +109,11 @@ func _size() -> void:
 	msaa_3d = Viewport.MSAA_2X if kind > 1 else Viewport.MSAA_DISABLED
 	# Порог движок делит на ширину окна: в окне поменьше сетки сами стали бы грубее.
 	mesh_lod_threshold = fine * share
-	(_sheet.material as ShaderMaterial).set_shader_parameter("soft", kind == 1)
+	# При масштабе движок сам берёт рисунок на долю уровня чётче, а у окна в свой размер - нет: рельеф камня бледнел бы.
+	texture_mipmap_bias = log(minf(share, 1.0)) / log(2.0)
+	_soft.size = size
+	_soft.render_target_update_mode = SubViewport.UPDATE_ALWAYS if kind == 1 else SubViewport.UPDATE_DISABLED
+	_sheet.texture = _soft.get_texture() if kind == 1 else get_texture()
 
 
 func _process(_dt: float) -> void:

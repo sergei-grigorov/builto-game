@@ -43,14 +43,16 @@ static func dress(n: MeshInstance3D, item: String, size: Vector3, cuts: Array, t
 	var src := [[lists(whole), Transform3D.IDENTITY, Color.WHITE]]
 	var c := cuts.duplicate(true)
 	var t := tips.duplicate()
+	var who: WeakRef = weakref(n)  # пока режут, бревно могли расколоть или поднять
 	G.rush(func() -> void:
 		var m := carve(src, size, 0.0, size.x, c, t)
 		(func() -> void:
 			if _done.size() > 200:
 				_done.clear()
 			_done[key] = m
-			if is_instance_valid(n) and n.get_meta("cut", 0) == key:
-				n.mesh = m).call_deferred())
+			var o := who.get_ref() as MeshInstance3D
+			if o and o.get_meta("cut", 0) == key:
+				o.mesh = m).call_deferred())
 
 
 ## Вырезать из целого. src - [[списки сетки, где она в целом, краска]], full - размеры целого, x0 и long - середина и длина того куска,

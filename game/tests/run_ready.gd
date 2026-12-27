@@ -190,4 +190,14 @@ func go(t: Node, to: Vector3, limit := 6.0, tilt := 0.0) -> bool:
 
 ## По лестнице, глядя вверх или вниз, до настила.
 func climb(t: Node, p: Vector3, tilt: float) -> bool:
-	return await go(t, kx(p), 9.0, tilt)
+	if await go(t, kx(p), 9.0, tilt):
+		return true
+	# Что мешает: на чём стоит и во что упёрся.
+	var on := []
+	for i in P.get_slide_collision_count():
+		var c := P.get_slide_collision(i)
+		var s: Variant = c.get_collider()
+		var p_: Build.Piece = (s as Vehicle)._owner.get((s as Vehicle).shape_find_owner(c.get_collider_shape_index())) if s is Vehicle else null
+		on.append("%s %s, нормаль %s" % [p_.item if p_ else str(s), p_.data.get("form", "") if p_ else "", c.get_normal().snappedf(0.1)])
+	print("      не дошёл до %s на %s, лезет %s, касается %s" % [p.snappedf(0.01), (kx(p) - P.global_position).snappedf(0.01), P.climbing, on])
+	return false

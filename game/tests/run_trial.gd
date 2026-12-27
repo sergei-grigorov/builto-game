@@ -327,15 +327,16 @@ func _out() -> void:
 	await T.put(T.open(v.p + Vector3(12, 1.0, 10)))
 	await T.sec(1.0)
 	await _steal({"log": 5})
-	await _to_fire()
+	var came := await _to_fire()
+	var was := str(K.now.get("stage", "-"))
 	K.answer("own")
 	K.now.sent = {"guilty": true, "level": 9, "what": "ban", "coins": 0, "goods": {}, "days": 0.0, "greedy": false, "text": ""}
 	K.now.fast = true
-	for i in 12:
+	for i in 20:  # сперва подойдут и заберут краденое
 		if K.now.get("stage", "") == "out":
 			break
 		await T.sec(1.0)
-	T.ok(K.now.get("stage", "") == "out" and v.has("banned"), "изгнан, провожают")
+	T.ok(K.now.get("stage", "") == "out" and v.has("banned"), "изгнан, провожают: дошёл %s, спросили на «%s», теперь «%s» %.0f с, игрок %s, место %s" % [came, was, K.now.get("stage", "-"), float(K.now.get("t", 0.0)), G.player.global_position.snappedf(0.1), K.now.get("spot", "-")])
 	var ok: bool = await W._walk(G.vec(K.now.spot), 3.5, 60.0)
 	await T.sec(1.0)
 	T.ok(ok and K.now.is_empty() and G.flat(G.player.global_position).distance_to(G.flat(v.p)) > 34.0, "вышел за околицу сам: %.0f м" % G.flat(G.player.global_position).distance_to(G.flat(v.p)))

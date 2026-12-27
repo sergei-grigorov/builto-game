@@ -102,7 +102,8 @@ func one(t: Node, kind: String, at: Vector3, pics: bool) -> void:
 	for k: String in goods:
 		kinds[k] = goods[k].size()
 	t.ok(kinds.size() >= (2 if kind == "ketch" else 4), "%s: товар рейса в трюме: %s" % [kind, str(kinds)])
-	# Издали нутра нет, изнутри есть.
+	# Издали нутра нет, изнутри есть. Большое судно спрятано, пока его корпус лепят в рабочем потоке: ждём, когда покажется.
+	await load("res://tests/run_ships.gd").ready(t, v)
 	await t.sec(1.0)
 	var slings := v.parts.filter(func(p: Build.Piece) -> bool: return p.fix == "sling" and p.node)
 	t.ok(slings.all(func(p: Build.Piece) -> bool: return not p.node.visible), "%s: издали гамаки не рисуются (%d)" % [kind, slings.size()])

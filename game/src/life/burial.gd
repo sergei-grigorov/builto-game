@@ -394,6 +394,8 @@ class Deck extends Farewell.Rite:
 			if q == null or not crew._aboard(q) or not q.alarm.is_empty() or m.has("held") or m.role == "helm" and crew.go:
 				continue
 			var b := q.brain as Mate
+			if is_same(G.folk.report.now.get("m"), m):
+				continue  # идёт с докладом: к телу его не ставят, иначе не дойдёт
 			if b.ship == ship() and b.loose() and q.state != "sleep":
 				out.append(q)
 		var here := global_position

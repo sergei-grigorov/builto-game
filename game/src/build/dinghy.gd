@@ -10,7 +10,6 @@ const TURN := Transform3D(Basis(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 
 
 static var _all := {}  # вид -> образец
 static var _coat := {}  # вид -> сетки лодки на воде: у всех целых лодок они одни
-static var _flat: ArrayMesh = null
 static var _lock := Mutex.new()
 
 
@@ -32,7 +31,7 @@ static var _busy := false
 ## Готовы ли чертёж и сетка. Нет - их лепит рабочий поток, спроси попозже.
 static func ready() -> bool:
 	_lock.lock()
-	var ok := _flat != null and KINDS.all(func(k: String) -> bool: return _coat.has(k))
+	var ok := G.peek(G._once, "boat/flipped") != null and KINDS.all(func(k: String) -> bool: return _coat.has(k))
 	_lock.unlock()
 	if not ok and not _busy:
 		_busy = true
@@ -237,11 +236,15 @@ static func coat(kind: String) -> Dictionary:
 	var had: Dictionary = _coat.get(kind, {})
 	_lock.unlock()
 	if had.is_empty():
-		var list := []
-		for q: Array in sample(kind):
-			if Shaped.of(q[3]) and q[3].form != "rudder":
-				list.append(_piece(q, TURN))
-		had = Shaped._press(list, Shaped._head(list)[0])
+		var got: Variant = Baked.take("boat/coat_" + kind)
+		if got != null:
+			had = got
+		else:
+			var list := []
+			for q: Array in sample(kind):
+				if Shaped.of(q[3]) and q[3].form != "rudder":
+					list.append(_piece(q, TURN))
+			had = Shaped._press(list, Shaped._head(list)[0])
 		_lock.lock()
 		_coat[kind] = had
 		_lock.unlock()
@@ -316,8 +319,10 @@ static func post(v: Vehicle, i: int) -> Array:
 
 ## Перевёрнутая лодка одной сеткой: лежит бортами на песке. Вёсла кладут рядом отдельно.
 static func flipped(list := []) -> ArrayMesh:
-	if list.is_empty() and _flat:
-		return _flat
+	return G.once("boat/flipped", Baked.mesh.bind("boat/flipped", _turned_up.bind([]))) if list.is_empty() else _turned_up(list)
+
+
+static func _turned_up(list: Array) -> ArrayMesh:
 	var all := Shaped.Soup.new()
 	var low := INF
 	var turn := Transform3D(Basis(Vector3.BACK, PI) * TURN.basis, Vector3.ZERO)
@@ -336,10 +341,7 @@ static func flipped(list := []) -> ArrayMesh:
 		all.uv.append_array(s.uv)
 		all.uv2.append_array(s.uv2)
 	all.v = Transform3D(Basis.IDENTITY, Vector3(0, -low, 0)) * all.v
-	var m := Shaped.stepped(all)
-	if list.is_empty():
-		_flat = m
-	return m
+	return Shaped.stepped(all)
 
 
 # --- миры прежних версий

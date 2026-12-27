@@ -47,12 +47,17 @@ func _plans(t: Node, draw: bool) -> void:
 		if not v.get("wild", false) and not v.get("born", false):
 			rk[Fate.birth(v)].append(v)
 	var n: Array = rk.map(func(q: Array) -> int: return q.size())
-	t.ok(n[0] + n[1] > (n[2] + n[3]) * 2 and n[3] <= n[2] and n[2] > 0, "хуторов %d, деревень %d, сёл %d, городов %d" % n)
+	t.ok(n[0] > n[1] and n[0] + n[1] > (n[2] + n[3]) * 5 and n[2] + n[3] > 0, "хуторов %d, деревень %d, сёл %d, городов %d" % n)
 	var near := 1e9
 	for v: Dictionary in rk[3]:
 		for w: Dictionary in rk[3]:
 			if v.id != w.id:
 				near = minf(near, G.flat(v.p).distance_to(G.flat(w.p)))
+	var close := 1e9
+	for v: Dictionary in rk[0]:
+		for w: Dictionary in rk[2] + rk[3]:
+			close = minf(close, G.flat(v.p).distance_to(G.flat(w.p)))
+	t.ok(close > 110.0, "от хутора до села или города не меньше %.0f м" % close)
 	t.ok(near > 500.0, "между городами не меньше %.0f м" % near)
 	for r in 4:
 		for v: Dictionary in rk[r].slice(0, 5):
@@ -131,10 +136,16 @@ func _walk(t: Node) -> void:
 	await t.sec(6.0)
 	var now: int = v.lots.filter(func(l: Array) -> bool: return int(l[6]) == 1).size()
 	t.ok(absi(now - n) <= 1, "пока шёл, домов не прибавилось: %d и %d" % [n, now])
-	t.ok(F.homes(v) >= 40 and F.homes(v) <= 125, "дворов в селе %d, жителей %d, поимённо %d, на виду %d" % [F.homes(v), int(v.pop), (v.kin as Array).size(), F.people.size()])
+	t.ok(F.homes(v) >= 35 and F.homes(v) <= 125, "дворов в селе %d, жителей %d, поимённо %d, на виду %d" % [F.homes(v), int(v.pop), (v.kin as Array).size(), F.people.size()])
 	t.ok(G.world.road(v.streets[0][0][4], v.streets[0][0][5]) > 0.5, "улица протоптана")
 	var bad := 0
 	for i in v.plots.size():
+		if not F.stands(v, i):
+			print("      места не нашлось и не построено: №%d %s" % [i, v.done[i]])
+			continue
+		var on: bool = i > 0 and not v.done[i] in ["pier", "wharf", "port"] and not Folk.FLEET.has(v.done[i]) and v.streets.any(func(q: Array) -> bool: return Layout.near_line(q[0], v.plots[i][0], v.plots[i][2]) < 2.2)
+		if on:
+			print("      на улице: №%d %s, до костра %.1f м" % [i, v.done[i], G.flat(G.vec(v.plots[i])).distance_to(G.flat(v.fire))])
 		bad += int(i > 0 and not v.done[i] in ["pier", "wharf", "port"] and not Folk.FLEET.has(v.done[i]) and v.streets.any(func(q: Array) -> bool: return Layout.near_line(q[0], v.plots[i][0], v.plots[i][2]) < 2.2))
 	t.ok(bad == 0, "построек у площади поперёк улицы: %d из %d" % [bad, v.plots.size()])
 

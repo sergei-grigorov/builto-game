@@ -588,6 +588,14 @@ class Rite extends Node3D:
 
 	func halt(why := "") -> void:
 		broke = "%s: %s" % [stage, why]
+		if why in ["долго несут", "не собрались", "долго копают"]:
+			# Видно в проверках: кто где застрял и куда шёл.
+			for part: String in ["front", "rear", "spade"]:
+				var q := _man(part)
+				if q:
+					var to := _end(part == "front") if stage == "call" and part != "spade" else _goal if part == "front" else _spot.origin
+					broke += "; %s %s в %.1f м, выше на %.1f, %s, путь %d, вода %s" % [part, q.pname, G.flat(q.global_position).distance_to(G.flat(to)), G.world.top(to.x, to.z) - q.global_position.y, q.state, q._way.size(), G.world.water_level(to.x, to.z) > -900.0]
+			broke += "; вырыто %.1f" % _dug
 		if stage in ["lie", "left", "broken"]:
 			return
 		if stage in ["stand", "home"]:
@@ -1153,9 +1161,17 @@ class Hand extends Brain:
 			if _slow > 5.0:
 				# Мешает соседний крест, куча земли, плетень: протискивается боком.
 				_slow = 0.0
-				var y := G.world.top(p.x, p.z) + 0.04
 				q._gate = {}
-				q._way = PackedVector3Array([Vector3(p.x, y if absf(y - q.global_position.y) < 1.2 else q.global_position.y, p.z)])
+				q._way = PackedVector3Array()
+				var o := q.global_position
+				if absf(G.world.top(o.x, o.z) - o.y) < 0.9:
+					# По самой земле, шаг за шагом: на крутом берегу прямая ушла бы в склон, и оттуда выталкивало бы назад.
+					var n := maxi(1, ceili(v.length() / 0.4))
+					for i in range(1, n + 1):
+						var c := o.lerp(p, float(i) / n)
+						q._way.append(Vector3(c.x, G.world.top(c.x, c.z) + 0.04, c.z))
+				else:
+					q._way.append(Vector3(p.x, o.y, p.z))  # на полу или на мостках
 				q._exit = true
 				q._pause = 0.0
 				return [Vector3.ZERO, 0.0]

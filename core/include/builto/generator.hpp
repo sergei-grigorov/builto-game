@@ -1,4 +1,6 @@
 #pragma once
+#include "builto/noise.hpp"
+
 #include <array>
 #include <cstdint>
 #include <vector>
@@ -94,6 +96,17 @@ public:
     /// Бывают ли устья на этом квадрате. Дёшево: почти везде их нет.
     [[nodiscard]] bool mouths(float x, float z, float size) const;
     [[nodiscard]] float density(float x, float y, float z, const Column& c) const;
+    /// Столбец породы сверху донизу: что не зависит от высоты, посчитано один раз.
+    class Shaft {
+    public:
+        Shaft(const Generator& g, float x, float z, const Column& c);
+        [[nodiscard]] float density(float y);
+        [[nodiscard]] float cave(float y);
+
+    private:
+        float height_, rock_, roof_, floor_;
+        NoiseLine rough_, tube_, bend_, hall_;
+    };
     [[nodiscard]] Mat material(float x, float y, float z, const Column& c) const;
     /// Насколько здесь песчаный берег, 0..1; меняется плавно, граница - на 0,5.
     [[nodiscard]] float beach(float x, float z, const Column& c) const;

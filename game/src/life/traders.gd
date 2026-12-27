@@ -51,8 +51,9 @@ static func of(plan: String) -> Dictionary:
 
 
 static func line(plan: String) -> float:
-	if _line.has(plan):
-		return _line[plan]
+	var had: Variant = G.peek(_line, plan)
+	if had != null:
+		return had
 	if plan.begins_with(MARK):
 		return -float(of(plan).draw) - Shaped.KEEL.x * 0.5
 	return float(Dockside.LINE.get(plan, 0.0))
@@ -81,7 +82,9 @@ static func parts(plan: String, stage := 3) -> Array:
 	var had: Array = _kept.get(plan, [])
 	_lock.unlock()
 	if had.is_empty():
-		had = Whole.list(Kinds.order(plan.trim_prefix(MARK)))
+		had = Baked.plan(plan)
+		if had.is_empty():
+			had = Whole.list(Kinds.order(plan.trim_prefix(MARK)))
 		_lock.lock()
 		if _kept.size() > 5:
 			_kept.erase(_kept.keys()[0])
@@ -113,7 +116,7 @@ static func sit(plan: String, v: Vehicle) -> void:
 			lo = y
 		else:
 			hi = y
-	_line[plan] = -lo
+	G.keep(_line, plan, -lo)
 
 
 static func spawn(plan: String, at: Transform3D, stage := 3) -> Vehicle:

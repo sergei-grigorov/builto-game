@@ -2203,15 +2203,9 @@ func _boats(q: Person) -> Array:
 	return BoatOrder.work(self, q)
 
 
-static var _boat_mesh: ArrayMesh
-static var _boat_far: ArrayMesh
-
-
 ## Шлюпка целиком одной сеткой: на ней только сидят и гребут. Дальше она сама рисуется попроще.
 static func boat_mesh() -> ArrayMesh:
-	if _boat_mesh == null:
-		_boat_mesh = Shaped.stepped(_boat(false))
-	return _boat_mesh
+	return G.once("boat/whole", Baked.mesh.bind("boat/whole", func() -> ArrayMesh: return Shaped.stepped(_boat(false))))
 
 
 const BOAT := 13.0  # дальше шлюпка рисуется простой сеткой
@@ -2235,9 +2229,7 @@ static func boat_node() -> Node3D:
 
 ## Она же для взгляда издали: без шпангоутов и фасок.
 static func boat_far() -> ArrayMesh:
-	if _boat_far == null:
-		_boat_far = Shaped.to_mesh(_boat(true))
-	return _boat_far
+	return G.once("boat/far", Baked.mesh.bind("boat/far", func() -> ArrayMesh: return Shaped.to_mesh(_boat(true))))
 
 
 static func _boat(far: bool) -> Shaped.Soup:

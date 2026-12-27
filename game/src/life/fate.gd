@@ -50,11 +50,13 @@ static func birth(v: Dictionary) -> int:
 	return int(v.rank)
 
 
-## Как были рассеяны поселения: на округу в километр - один город, и только у глубокой воды, на полкилометра - одно село с рынком,
+## Как были рассеяны поселения: на округу в километр - один город, и только у глубокой воды, на ту же округу - не больше одного села с рынком,
 ## а вокруг деревни и хутора, их больше всего.
 static func _lot(v: Dictionary) -> int:
 	var id: String = v.id
-	var small := 0 if _roll(v, "rank") < 0.54 else 1
+	if id.ends_with("h"):
+		return 0
+	var small := 0 if _roll(v, "rank") < 0.62 else 1
 	if not id.contains(",") or id.ends_with("r"):
 		return small
 	var c := Vector2i(int(id.get_slice(",", 0)), int(id.get_slice(",", 1)))
@@ -62,14 +64,14 @@ static func _lot(v: Dictionary) -> int:
 	var one := absi(hash([G.seed_value, "city", big.x, big.y])) % 9
 	if c - big * 3 == Vector2i(one % 3, one / 3):
 		return 3 if G.folk._shore(v) and Harbor.water(v, 14.0) > 1.8 else 2
-	var part := Vector2i(floori(c.x / 2.0), floori(c.y / 2.0))
-	var two := absi(hash([G.seed_value, "town", part.x, part.y])) % 4
-	return 2 if c - part * 2 == Vector2i(two % 2, two / 2) and _roll(v, "rank") < 0.7 else small
+	var two := absi(hash([G.seed_value, "town", big.x, big.y])) % 9
+	return 2 if c - big * 3 == Vector2i(two % 3, two / 3) else small
 
 
-## Ступень с учётом игрока: друг поднимает её на одну, для родной деревни - на две. Поднятое не отнимают.
+## Ступень с учётом игрока. Друг поднимает хутор до деревни, а село из деревни и город из села выходят только у того, кто там свой.
+## Поднятое не отнимают.
 static func rank(v: Dictionary) -> int:
-	var up := 2 if int(v.rep) >= 80 else 1 if int(v.rep) > 12 else 0
+	var up := (2 if birth(v) == 0 else 1) if int(v.rep) >= 80 else 1 if int(v.rep) > 12 and birth(v) == 0 else 0
 	var was := int(v.get("lift", 0))
 	if up > was:
 		v.lift = up
@@ -609,7 +611,7 @@ func _embark(v: Dictionary, from: Dictionary, men: Array) -> bool:
 	_voyage = q
 	var to := Harbor.dock(v, 7.0)
 	var need := (mine[0] as Vehicle).draft() + 0.15 if not mine.is_empty() else float(Harbor.DRAFT.get("sloop", 1.0)) + 0.1
-	G.job(func() -> void: q.way = Harbor.fairway(start, to, need), true)
+	G.ask(q, "way", func() -> Array: return Harbor.fairway(start, to, need))
 	return true
 
 
@@ -682,6 +684,7 @@ static func trouble(v: Dictionary) -> void:
 				v.beaten = 0
 				wane(v, "war")
 				return
+	plough(v)
 	if float(v.starve) > 3.0 or float(v.poor) > 7.0:
 		v.starve = 0.0
 		v.poor = -20.0
@@ -689,15 +692,25 @@ static func trouble(v: Dictionary) -> void:
 			wane(v, "hunger")
 
 
+## Едоков больше, чем еды: прежде домов распахивают ещё один огород. И там, где игрока нет, тоже.
+static func plough(v: Dictionary) -> bool:
+	if holds(v) or v.get("want") is String or int(v.get("over", 0)) >= 6 or v.get("new", false) or (v.done as Array).size() < 7:
+		return false
+	if float(v.get("starve", 0.0)) <= 0.8 or not fits(v, "field"):
+		return false
+	v.want = "field"
+	return true
+
+
 ## Не справляются с потоком: людей больше, чем мест или еды, судов больше, чем причалов. Тогда нужное строят вне очереди и даже
 ## сверх потолка.
 static func press(v: Dictionary) -> void:
 	if holds(v) or v.get("want") is String or int(v.get("over", 0)) >= 6 or v.get("new", false) or (v.done as Array).size() < 7:
 		return
+	if plough(v):
+		return
 	var want := ""
-	if float(v.get("starve", 0.0)) > 0.8 and fits(v, "field"):
-		want = "field"  # едоков больше, чем еды: прежде домов распахивают ещё один огород
-	elif int(v.pop) >= F_homes(v) * 3 or (v.get("kids", []) as Array).size() + int(v.pop) > F_homes(v) * 3:
+	if int(v.pop) >= F_homes(v) * 3 or (v.get("kids", []) as Array).size() + int(v.pop) > F_homes(v) * 3:
 		want = "barrack" if fits(v, "barrack") else "loft" if fits(v, "loft") else "house"
 	else:
 		var berths := 0
