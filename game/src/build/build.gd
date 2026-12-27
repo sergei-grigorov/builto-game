@@ -219,12 +219,12 @@ var aloft := false  # ставим заведомо выше земли: не и
 
 
 func _grounded(p: Piece) -> bool:
-	if aloft:
-		return false
 	if p.data.get("tree", false) or p.data.get("stack", false) or p.fix == "lamp" and (p.data.has("how") or p.data.has("hold")):
 		return true
 	if p.data.get("form", "") == "keel" and float(p.data.get("legs", 0.0)) > 0.0 or p.data.has("scaf") and p.data.has("foot"):
 		return true
+	if aloft:
+		return false  # после меток: печь под трубой - огонь, а не деталь, и без метки труба дома повисла бы ни на чём
 	var h := p.size * 0.5
 	for x: float in [-0.92, -0.45, 0.0, 0.45, 0.92]:
 		for y: float in [-1.0, 1.0]:
@@ -1112,6 +1112,9 @@ func _finish(j: Dictionary) -> void:
 		logs = logs.merged(j.logs)
 		j.logs = {}
 	r.hewn = Build.show_hewn(self, logs, j.hewn)
+	for k: Variant in j.forms:
+		# Пока участок готовили, стапель мог опустеть: детали уже на судне, и рисует их оно.
+		j.forms[k] = (j.forms[k] as Array).filter(func(p: Piece) -> bool: return is_same(parts.get(p.id), p))
 	r.forms = Shaped.show(self, r.get("forms", {}), j.forms)
 	var cast := {}
 	for m: String in groups.keys():
@@ -1273,15 +1276,27 @@ const BLUR := 0.05  # точка карты теней - 8 см, упрощен�
 
 ## Ступени модели от подробной к грубой: [на сколько отступает от настоящей, точки граней подряд].
 static func _husk(mesh: Mesh) -> Array:
-	if mesh.has_meta("husk"):
-		return mesh.get_meta("husk")
+	var had: Variant = G.noted(mesh, "husk")
+	if had != null:
+		return had
 	var out := [[0.0, mesh.get_faces()]]
 	if mesh.get_surface_count() == 1:
 		var d := RenderingServer.mesh_get_surface(mesh.get_rid(), 0)
 		var l: Array = d.get("lods", [])
+		var a: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if not l.is_empty() else PackedVector3Array()
 		for i in l.size():
-			out.append([float(l[i].edge_length), Shaped.lean(mesh, i + 1).get_faces()])
-	mesh.set_meta("husk", out)
+			out.append([float(l[i].edge_length), _corners(a, l[i].index_data)])
+	G.note(mesh, "husk", out)
+	return out
+
+
+## Углы граней по номерам точек, как их держит видеочип.
+static func _corners(v: PackedVector3Array, raw: PackedByteArray) -> PackedVector3Array:
+	var short := v.size() <= 65536
+	var out := PackedVector3Array()
+	out.resize(raw.size() / (2 if short else 4))
+	for i in out.size():
+		out[i] = v[raw.decode_u16(i * 2) if short else raw.decode_u32(i * 4)]
 	return out
 
 
@@ -1995,6 +2010,7 @@ func doom(id: int, t: float, push := Vector3.ZERO) -> void:
 
 
 func ground_changed(p: Vector3, r: float) -> void:
+	Pits.touch(p, r)
 	for id in structure.near(p, r):
 		var q: Piece = parts.get(id)
 		if q:
@@ -2058,8 +2074,10 @@ func _patrol() -> void:
 		var up: Dictionary = _regions[asleep[i][1]]
 		# Дома города до поры стоят моделями: рисовать их участок одним махом, на весь кадр, незачем.
 		var town := _towns_only(up)
-		up.calm = town or float(asleep[i][0]) > 2.5 * REGION
-		if town:
+		# Остальное в игре тоже встаёт по частям, ближнее первым: сразу целиком - только то, до чего рукой подать.
+		var near: bool = town or G.player.active and _region_gap(asleep[i][1]) > CLOSE
+		up.calm = near or float(asleep[i][0]) > 2.5 * REGION
+		if near and float(asleep[i][0]) <= 2.5 * REGION:
 			up.want = true
 		if i > 0 and Time.get_ticks_usec() > until + 5000:
 			break

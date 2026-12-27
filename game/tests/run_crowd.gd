@@ -1,7 +1,7 @@
 extends RefCounted
 ## Люди не стоят друг в друге и во весь рост в шалаше: двое из одной точки расходятся (p), вечер у костра деревни (e),
 ## лагерь отряда вечером, ночью и утром (c); из ямы вылезают сами (y);
-## колодец: сперва кольцо, потом шахта, а упавший вылезает по лестнице (w).
+## колодец: сперва кольцо, потом шахта, а упавший вылезает по лестнице (w); яму на дороге обходят (h).
 
 
 func run(t: Node, seed_v: int) -> void:
@@ -9,7 +9,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.opt.tips = false
 	G.sky.set_weather("clear", 60.0)
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "pecyw"
+	var only: String = a[3] if a.size() > 3 else "pecywh"
 	for c: String in only:
 		await call("_" + c, t)
 
@@ -205,6 +205,40 @@ func _y(t: Node) -> void:
 	print("    где он: от середины %.1f м, ниже края на %.1f, на земле %s, шаг %s, застрял %.1f, путь %d, рельеф под ним %.1f" % [G.flat(q.global_position - c).length(), c.y - q.global_position.y, q.is_on_floor(), q.state, q._stuck, q._path.size(), c.y - G.world.top(q.global_position.x, q.global_position.z)])
 	t.ok(c.y - low > 1.6 and out, "вылез из ямы и дошёл: осталось %.1f м" % G.flat(q.global_position - b.to_).length())
 	t.ok(float(jump[0]) < 1.5, "без скачков: за кадр не больше %.2f м" % float(jump[0]))
+	G.folk.people.erase(q)
+	q.queue_free()
+
+
+class Strolls extends Walks:
+	func drive(q: Person, _dt: float) -> Array:
+		var d := Brain.to(q, to_)
+		q.state = "walk" if d.length() > 1.0 else "idle"
+		return [d, 1.6 if d.length() > 1.0 else 0.0]
+
+
+## Яма прямо на дороге: обходят край, а не идут сквозь пустоту. По мосткам через неё - идут.
+func _h(t: Node) -> void:
+	var Y: RefCounted = load("res://tests/run_yard.gd").new()
+	var o: Vector3 = await Y._flat(t)
+	await t.stand(o + Vector3(0, 0.4, 8))
+	var c: Vector3 = t.ground(o.x, o.z)
+	for k in 5:
+		for i in 6:
+			var a := i * TAU / 6.0
+			G.terrain.dig(c + Vector3(cos(a) * 0.9, 0.2 - k * 0.6, sin(a) * 0.9), 0.8, 0.98)
+	await t.sec(3.0)
+	t.ok(G.world.top(c.x, c.z) < c.y - 2.0, "яма на дороге: глубина %.1f м" % (c.y - G.world.top(c.x, c.z)))
+	var b := Strolls.new()
+	b.to_ = t.ground(c.x + 7.0, c.z + 0.3)
+	var q := Brain.spawn(G.folk.around(o, 2)[0], 940, "trader", c, b)
+	q.global_position = t.ground(c.x - 7.0, c.z) + Vector3(0, 0.1, 0)
+	q.inbound = Vector3.INF
+	var box := {"low": 9.0, "near": 9.0}
+	var there: bool = await t.till(func() -> bool:
+		box.low = minf(box.low, q.global_position.y - c.y)
+		box.near = minf(box.near, G.flat(q.global_position - c).length())
+		return G.flat(q.global_position - b.to_).length() < 1.6, 40.0)
+	t.ok(there and float(box.low) > -0.8, "яму обошёл: дошёл %s, ниже всего %.1f м, ближе всего к середине %.1f м, следов %d" % [there, box.low, box.near, Pits.near(q.global_position, t.ground(c.x - 7.0, c.z)).size()])
 	G.folk.people.erase(q)
 	q.queue_free()
 

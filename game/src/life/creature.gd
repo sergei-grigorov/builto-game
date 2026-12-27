@@ -1017,11 +1017,15 @@ func _ooze(dt: float) -> bool:
 static var _hides: Dictionary = {}  # вид -> грани простого тела, по ним ищем место раны
 
 
+static func hide_of(k: String) -> TriangleMesh:
+	if not _hides.has(k):
+		_hides[k] = G.people("a_" + k + "_far").generate_triangle_mesh()
+	return _hides[k]
+
+
 ## Точка на шкуре, куда приходится удар со стороны from в точку to: [место, наружу].
 func _skin(from: Vector3, to: Vector3) -> Array:
-	if not _hides.has(kind):
-		_hides[kind] = G.people("a_" + kind + "_far").generate_triangle_mesh()
-	var tm: TriangleMesh = _hides[kind]
+	var tm := hide_of(kind)
 	var xf := _sk.mi.global_transform
 	var inv := xf.affine_inverse()
 	var out := (from - to).normalized() if from.distance_to(to) > 0.01 else Vector3.UP

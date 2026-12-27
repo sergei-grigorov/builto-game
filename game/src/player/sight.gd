@@ -67,6 +67,57 @@ static func faces(m: Mesh) -> Array:
 	return _tri[m]
 
 
+static var _ask: Variant = null  # чьи точки ещё не спросили: имена сеток
+
+
+## Грани всего, на что игрок станет смотреть, готовят на загрузке: первый взгляд на костёр или куст ждал видеосервера. Точки спрашивает
+## главный поток, понемногу за кадр, а дерево граней строит рабочий, из своей копии. until - до какой мкс можно. Правда - спросили всё.
+static func warm(until: int) -> bool:
+	if _ask == null:
+		var names := {}
+		for id: String in Items.all:
+			var d: Dictionary = Items.all[id]
+			if d.has("part") and d.part.get("real", false):
+				names[d.part.mesh] = true
+		for d in FloraDefs.LIST:
+			if d.t in ["bush", "berry", "pick"] or d.t == "rock" and not d.has("h"):
+				for i in int(d.get("v", 1)):
+					var n := "%s%d" % [d.get("m", ""), i]
+					names[n + "_l0" if G.has_mesh(n + "_l0") else n] = true
+		names["f_fire"] = true
+		for q in Oven.LIST:
+			names["f_" + str(q.id)] = true
+		_ask = names.keys()
+	while not (_ask as Array).is_empty():
+		if Time.get_ticks_usec() > until:
+			return false
+		var m := G.mesh((_ask as Array).pop_back())
+		if m == null or _tri.has(m):
+			continue
+		var lists := []
+		for s in m.get_surface_count():
+			lists.append(m.surface_get_arrays(s))
+		G.job(func() -> void:
+			var got := shell(_corners(lists))
+			(func() -> void:
+				if _ask != null and not _tri.has(m) and not got.is_empty():
+					_tri[m] = got).call_deferred(), true, Vector3.INF, false)
+	return true
+
+
+## Углы всех граней. Свой счёт, а не Mesh.get_faces: та запоминает ответ в самой сетке, и двум потокам разом её звать нельзя.
+static func _corners(lists: Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for a: Array in lists:
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		if a[Mesh.ARRAY_INDEX] == null:
+			out.append_array(v)
+			continue
+		for i: int in a[Mesh.ARRAY_INDEX]:
+			out.append(v[i])
+	return out
+
+
 static func shell(tri: PackedVector3Array) -> Array:
 	if tri.size() < 3:
 		return []

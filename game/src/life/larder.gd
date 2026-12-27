@@ -59,7 +59,9 @@ static func dear(v: Dictionary) -> float:
 ## Прожить dt суток. При игроке охотники добывают сами, поэтому в счёт идёт только малая часть их доли.
 static func live(v: Dictionary, dt: float, seen: bool) -> void:
 	var done: Array = v.done
-	var got: float = done.count("field") * 3.0 * HARVEST[clampi(G.sky.season(), 0, 3)] + done.count("pen") * 1.4 + done.count("pier") * 2.2 + done.count("port") * 9.0 + done.count("market") * 5.0 + done.count("store") * 3.0  # в порт и на рынок еду везут со стороны
+	var now := Ages.now()  # дни разлуки проходят по порядку: у каждого своё время года, а не то, в которое игрок вернулся
+	var got: float = done.count("field") * 3.0 * HARVEST[(int(now) / Sky3D.SEASON_DAYS) % 4] + done.count("pen") * 1.4 + done.count("pier") * 2.2 + done.count("port") * 9.0 + done.count("market") * 5.0 + done.count("store") * 3.0  # в порт и на рынок еду везут со стороны
+	got += _land(v) * HARVEST[(int(now) / Sky3D.SEASON_DAYS) % 4]
 	got += Ruins.alive(v) * 0.9  # у каждого дома свои грядки, а в город везут со всей округи
 	# Проспали ночь или отлучились - охотники за это время сходили без игрока: доля считается целиком.
 	got += ceilf(int(v.pop) / 4.0) * 2.0 * (0.4 if seen and dt < 0.1 else 1.0)
@@ -70,9 +72,28 @@ static func live(v: Dictionary, dt: float, seen: bool) -> void:
 	add(v, (got - eaters(v)) * dt)
 
 
+const RYE := 145.0  # столько квадратных метров пашни за околицей дают порцию в сутки: не огород, её не поливают
+static var _acres := {}  # место -> [сколько участков считали, порций в сутки]
+
+
+## Пашня и выгон вокруг села: что игрок видит на земле, тем и кормятся. Огороды за дворами считаются с домами.
+static func _land(v: Dictionary) -> float:
+	var all: Array = v.get("acres", [])
+	if all.is_empty():
+		return 0.0
+	var had: Array = _acres.get(v.id, [])
+	if had.is_empty() or int(had[0]) != all.size():
+		var n := 0.0
+		for a: Array in all:
+			n += float(a[3]) * float(a[4]) / RYE if int(a[5]) == 1 else 1.4 if int(a[5]) == 2 else 0.0
+		had = [all.size(), n]
+		_acres[v.id] = had
+	return had[1]
+
+
 ## Чёрная полоса: неурожай, зверь ушёл, сети пустые. Раз в пять-шесть полос бывает у каждого.
 static func lean(v: Dictionary) -> bool:
-	return absi(hash([str(v.get("id", "")), int(G.sky.time / SPELL)])) % 11 < 2 and G.sky.time > SPELL
+	return absi(hash([str(v.get("id", "")), int(Ages.now() / SPELL)])) % 11 < 2 and Ages.now() > SPELL
 
 
 ## Пора ли охотнику за зверем.

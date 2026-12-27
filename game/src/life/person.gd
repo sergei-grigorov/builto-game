@@ -1299,6 +1299,8 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 					continue
 				if e[1]:
 					tail.append(to)
+				elif G.flat(to - G.player.global_position).length() > 3.0:
+					continue  # издали смотрят только на игрока, а к лежанке, делу и костру подходят вплотную
 				to = e[0]
 				break
 			if not home_v.is_empty():
@@ -1314,6 +1316,9 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 				all.append(_block[0])
 			else:
 				_block.clear()
+		if Pits.short:
+			_path_t = minf(_path_t, 0.4)  # земля впереди ещё не промерена: дорогу прикинут снова, пока он не дошёл до края
+			_path_long = _path_t
 		_path_free = not tail.is_empty() or G.flat(to - _path_to).length() < 0.05
 		_asked += 1
 		if all.is_empty():
@@ -1835,7 +1840,7 @@ func _follow(dt: float) -> Vector3:
 					_left = 0.0
 					_baffled()
 					return to if not _steps.is_empty() else Vector3.ZERO
-				if blind:
+				if blind and to.length() > float(s.r) + 3.0:  # а кому шага-другого не хватило, тот отсюда и дотянется
 					var over := Brain.footing(s.go)
 					global_position = Vector3(s.go.x, (over if over > G.world.top(s.go.x, s.go.z) + 0.05 else G.world.surface(s.go.x, s.go.z, minf(s.go.y, over) + 1.0)) + 0.1, s.go.z)
 				elif s.do in Toil.HARD and to.length() > float(s.r) + 3.0:

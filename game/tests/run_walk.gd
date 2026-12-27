@@ -13,7 +13,7 @@ func run(t: Node, seed_v: int) -> void:
 	for q in G.folk.around(G.player.global_position, 14):
 		if q.style == "wood" and not q.has("empty") and not Fate.holds(q):
 			Ages.hurry(q)
-			if (q.done as Array).size() > 4 and int(q.pop) > 3 and Ages.room(q):
+			if (q.done as Array).size() > 4 and int(q.pop) > 3 and Ages.room(q) and load("res://tests/run_towns.gd").places(q, 2, false):
 				v = q
 				break
 	if v.is_empty():
@@ -283,7 +283,7 @@ func _site(t: Node, v: Dictionary) -> void:
 	for i in 4:
 		if (v.queue as Array).is_empty():
 			G.folk._start_next(v)
-	t.ok(not (v.queue as Array).is_empty() and v.has("site"), "стройка начата: %s" % v.done[-1])
+	t.ok(not (v.queue as Array).is_empty() and v.has("site"), "стройка начата: %s, тесно %s, домов %d, участков %d" % [v.done[-1], v.has("tight"), v.done.size(), (v.get("lots", []) as Array).size()])
 	if (v.queue as Array).is_empty():
 		return
 	c.begin(v.done[-1], true)
@@ -402,6 +402,9 @@ func _night(t: Node, v: Dictionary, bare: bool) -> void:
 					G.folk._start_next(v)
 			(v.crew as Crew).begin(v.done[-1], true)
 		(v.crew as Crew).pile = 0.0
+		if (v.queue as Array).is_empty() or not v.has("site"):
+			t.ok(false, "для ночёвки у соседей начата стройка: %s" % v.done[-1])
+			return
 		house = v.site
 		for i in 2:
 			(_men(v)[i] as Person).home = house + Vector3(0, 0.4, 0)

@@ -109,14 +109,18 @@ func run(t: Node, seed_v: int) -> void:
 	# Балласт с борта - крен. Судно качает на волне: меряем в среднем за несколько секунд.
 	await t.sec(8.0)
 	var roll: float = await _roll(t, v)
-	for x in 12:
-		var r := Yard._plan_ballast(_ship(v), Vector3(-6.0 + x, 0.6, 2.4))
-		if r.has("data"):
-			v.attach("stone", r.xf, r.size, r.data)
+	# Галеон тяжёлый: дюжину камней не отличить от качки, кладут три ряда вдоль борта.
+	var laid := 0
+	for z: float in [2.1, 2.8, 3.5]:
+		for x in 18:
+			var r := Yard._plan_ballast(_ship(v), Vector3(-6.0 + x * 0.7, 0.6, z))
+			if r.has("data"):
+				v.attach("stone", r.xf, r.size, r.data)
+				laid += 1
 	await t.sec(6.0)
 	var lean: float = await _roll(t, v)
-	print("    крен до ", snappedf(roll, 0.0001), " после ", snappedf(lean, 0.0001), " масса ", int(v.mass))
-	t.ok(absf(lean - roll) > 0.004, "камни с борта кренят")
+	print("    крен до ", snappedf(roll, 0.0001), " после ", snappedf(lean, 0.0001), " масса ", int(v.mass), " камней ", laid)
+	t.ok(absf(lean - roll) > 0.008, "камни с борта кренят: %.4f" % absf(lean - roll))
 	# Люк в борту.
 	var pr := Yard._plan_port(_ship(v), Vector3(-0.9, 2.6, 3.0), Vector3(-0.9, 2.6, 6.0))
 	if pr.has("data"):

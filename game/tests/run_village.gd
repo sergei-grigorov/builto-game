@@ -36,10 +36,23 @@ func run(t: Node, seed_v: int) -> void:
 			trod += 1
 			hid += int(G.flora._lawn._pic.get_pixel(int(fposmod(x, 128.0) * 4.0), int(fposmod(z, 128.0) * 4.0)).r > 0.5)
 	t.ok(trod > 20 and hid * 20 < trod, "дороги видны: под травой %d из %d" % [hid, trod])
+	# Дома вокруг раскрываются на детали по частям: пока верх стоит, а низа ещё нет, считать рано.
+	# И наоборот: свёрнутые в модель убирают по деталям, низ бывает раньше верха.
+	var towns: Dictionary = G.folk.quarter.towns
+	t.ok(await t.till(func() -> bool: return towns.values().all(func(q: Quarter.Town) -> bool: return q.drop.is_empty() and q.real.values().all(func(r: Variant) -> bool: return r.done)), 60.0), "дома вокруг раскрыты и лишнее убрано: %s" % [towns.values().map(func(q: Quarter.Town) -> String: return "%d/%d" % [q.real.size(), q.drop.size()])])
 	var ids := PackedInt32Array(G.build.parts.keys())
 	var r: Dictionary = G.build.structure.solve(ids)
 	var bad := {}
 	for i: int in r.fall:
+		var o: Vector3 = G.build.parts[i].xf.origin
+		var by := ["-", 1e9]
+		for k in mini(v.done.size(), v.plots.size()):
+			if G.flat(G.vec(v.plots[k]) - o).length() < float(by[1]):
+				by = ["%s №%d" % [v.done[k], k], G.flat(G.vec(v.plots[k]) - o).length()]
+		for l: Array in v.get("lots", []):
+			if Vector2(l[0], l[2]).distance_to(G.flat(o)) < float(by[1]):
+				by = ["участок %s ступень %s" % [l[4], l[6]], Vector2(l[0], l[2]).distance_to(G.flat(o))]
+		print("      без опоры: %s %s, %s, в %.1f м от середины, над землёй %.1f, данные %s" % [G.build.parts[i].item, G.build.parts[i].size.snappedf(0.01), by[0], by[1], o.y - G.world.top(o.x, o.z), G.build.parts[i].data.keys()])
 		bad[G.build.parts[i].item] = int(bad.get(G.build.parts[i].item, 0)) + 1
 	for i: int in r.crack:
 		bad["x" + G.build.parts[i].item] = [G.build.parts[i].size, G.build.parts[i].xf.origin.y - v.p.y]
@@ -70,16 +83,22 @@ func run(t: Node, seed_v: int) -> void:
 	# Рост: ждём следующую постройку.
 	var n0: int = v.done.size()
 	var lots0: Array = (v.get("lots", []) as Array).duplicate(true)
-	var parts0 := G.build.parts.size()
+	var most := 0  # сколько деталей было в чертеже начатой стройки
+	var laid := 0
 	v.work = 3.0
 	G.sky.time = floorf(G.sky.time) + 0.4
-	for i in 14:  # до леса и обратно бывает далеко, а в дождь не работают
-		await t.sec(20.0)
+	for i in 140:  # до леса и обратно бывает далеко, а в дождь не работают
+		await t.sec(2.0)
 		G.sky.rain = 0.0
-		if i > 3 and G.build.parts.size() > parts0:
+		var left := (v.queue as Array).size()
+		most = maxi(most, left)
+		if most == 0 and i % 5 == 4:
+			v.work = 3.0  # начали с огорода, там класть нечего: берутся за следующее
+		laid = maxi(laid, most - left)
+		if i > 40 and laid > 0:
 			break
 	t.ok(v.done.size() > n0 or v.has("lot") or (v.get("lots", []) as Array).any(func(l: Array) -> bool: return int(l[6]) == 1 and not (l as Array) in lots0), "начали строить: %s" % ("двор на улице" if v.has("lot") else str(v.done[-1])))
-	t.ok(G.build.parts.size() > parts0, "кладут по детали: +%d" % (G.build.parts.size() - parts0))
+	t.ok(laid > 0, "кладут по детали: %d из %d" % [laid, most])
 	if v.has("site"):
 		var s: Vector3 = v.site
 		await t.put(t.ground(s.x + 9, s.z + 5) + Vector3(0, 0.5, 0))
