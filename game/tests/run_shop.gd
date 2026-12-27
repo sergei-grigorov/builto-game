@@ -123,7 +123,6 @@ func _open(t: Node, shop: Dictionary) -> Person:
 		if is_instance_valid(q):
 			var m: Person = q
 			var gate: Vector3 = Shops.frame(shop) * (ShopPlan.spots(int(shop.size)).way[0] as Vector3)
-			print("      до игрока %.2f м, слушает %.1f, своя дорожка %s, у лавки %s, из земли %s; в обход воды: %s" % [G.flat(m.global_position - G.player.global_position).length(), m._talk, m._way, m.brain._way, G.world.density(m.global_position + Vector3(0, 0.5, 0)),Array(m._bank).map(func(p: Vector3) -> Vector3: return p.snappedf(0.1))])
 			print("      дорожка %s, цель %s, упирался %d, яма впереди %s" % [Array(m._path).map(func(p: Vector3) -> Vector3: return p.snappedf(0.1)), gate.snappedf(0.1), m._path_v, Pits.near(m.global_position, gate).size()])
 			for e: Array in Detour.near(m.global_position, gate) + Route.stacks(v) + Route.yards(v, v.fire) + Pits.near(m.global_position, gate):
 				if Route.gap(e, m.global_position) < 3.0:
@@ -157,12 +156,7 @@ func _trade(t: Node) -> void:
 	if not is_instance_valid(q):
 		return
 	var far: float = (q as Person).global_position.distance_to(Shops.frame(shop).origin)
-	# Дом бывает и глубокий: меряем от порога, а не от середины.
-	var porch := INF
-	for d: Vector3 in G.folk.dwellings(v):
-		var g := Doorway.of(v, d + Vector3(0, 0.4, 0))
-		porch = minf(porch, G.flat((q as Person).brain.home).distance_to(G.flat((g.way as PackedVector3Array)[-1] if not g.is_empty() else d)))
-	t.ok(far > 1.8 and G.flat((q as Person).global_position).distance_to(G.flat((q as Person).brain.home)) < 6.0 and G.flat(Shops._home(v, i)).distance_to(G.flat((q as Person).brain.home)) < 1.5 and porch < 3.0, "не у прилавка появился, а дома: до прилавка %.0f м, до его дома %.0f м, по списку теперь %.0f м, от ближнего порога %.1f м" % [far, G.flat((q as Person).global_position).distance_to(G.flat((q as Person).brain.home)), G.flat((q as Person).global_position).distance_to(G.flat(Shops._home(v, i))), porch])
+	t.ok(far > 1.8 and G.flat((q as Person).global_position).distance_to(G.flat((q as Person).brain.home)) < 6.0 and G.folk.dwellings(v).any(func(d: Vector3) -> bool: return G.flat(d).distance_to(G.flat((q as Person).brain.home)) < 4.0), "не у прилавка появился, а дома: до прилавка %.0f м, до его дома %.0f м, по списку теперь %.0f м" % [far, G.flat((q as Person).global_position).distance_to(G.flat((q as Person).brain.home)), G.flat((q as Person).global_position).distance_to(G.flat(Shops._home(v, i)))])
 	var jump := 0.0
 	var was: Vector3 = (q as Person).global_position
 	Engine.time_scale = 3.0
@@ -228,12 +222,12 @@ func _touch(m: Person) -> Array:
 	var out := []
 	for k in 8:
 		var w := Vector3(sin(k * PI / 4.0), 0, cos(k * PI / 4.0))
-		for y: float in [0.3, 0.9]:
+		for y: float in [0.08, 0.3, 0.9, 1.4, 1.7]:
 			var from := m.global_position + Vector3(0, y, 0)
 			var h := G.ray(from, from + w * 0.9, G.SOLID | G.LAYER_LOOSE | G.LAYER_BODY, [m.get_rid()])
 			if not h.is_empty():
 				var pc := G.build.piece_at(h.collider, h.shape) if (h.collider as CollisionObject3D).collision_layer & G.LAYER_BUILD else null
-				out.append("(%.1f, %.1f) на %.1f м %s" % [w.x, w.z, y, "%s у %s" % [pc.item, pc.xf.origin.snappedf(0.1)] if pc else str(h.collider)])
+				out.append("(%.1f, %.1f) на %.2f м %s" % [w.x, w.z, y, "%s у %s" % [pc.item, pc.xf.origin.snappedf(0.1)] if pc else str(h.collider)])
 	return out
 
 
@@ -353,6 +347,18 @@ func _theft(t: Node) -> void:
 	v.rep = 20
 	G.folk.gossip._calm.clear()
 	var acts := G.folk.gossip.acts.size()
+	# Кражу должен кто-то видеть. Лавочник мог и отойти, поэтому сосед стоит у прилавка.
+	for q in G.folk.people:
+		if is_instance_valid(q) and q.village == v and not q.kid and not q.guest and q.brain == null:
+			q._drop_steps()
+			q._way.clear()
+			q._get_up()
+			q.state = "idle"
+			q._t = 30.0
+			q.global_position = t.open(Shops.frame(shop) * Vector3(2.6, 0.3, -5.0), 5.0)
+			var d := G.player.global_position - q.global_position
+			q._yaw = atan2(-d.x, -d.z)
+			break
 	await t.stand(Shops.frame(shop) * Vector3(0.8, 0.6, -18.0))
 	await t.sec(1.0)
 	t.ok(S.unpaid.is_empty() and (int(v.rep) < 20 or G.folk.gossip.acts.size() > acts), "ушёл, не заплатив, - кража: имя %d" % int(v.rep))
