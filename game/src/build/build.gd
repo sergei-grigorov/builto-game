@@ -1523,11 +1523,13 @@ static func _hewn(n: MeshInstance3D, p: Piece, key: int) -> void:
 	var src := _wood(p)
 	if n.mesh == null:
 		n.mesh = Notch.carve(src[0], src[1], src[2], src[3], [], [0.0, 0.0])  # без среза, но со своей краской: резать почти нечего, это быстро
+	var id := n.get_instance_id()  # делу - номер, а не узел: см. G.rush
 	G.rush(func() -> void:
 		var m: ArrayMesh = Notch.carve.callv(src)
 		(func() -> void:
-			if is_instance_valid(n) and n.get_meta("cut", 0) == key:
-				n.mesh = m).call_deferred())
+			var o := instance_from_id(id) as MeshInstance3D
+			if o != null and o.get_meta("cut", 0) == key:
+				o.mesh = m).call_deferred())
 
 
 ## Рубленые детали рисуются каждая своей сеткой. was - прежние узлы: номер -> [узел, метка состояния].

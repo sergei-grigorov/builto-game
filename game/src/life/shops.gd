@@ -531,13 +531,6 @@ static func _home(v: Dictionary, i: int) -> Vector3:
 		return v.fire
 	var d: Vector3 = list[(i * 3 + 1) % list.size()]
 	var out := d + ((v.fire as Vector3) - d).normalized() * Vector3(1, 0, 1) * 3.6
-	# У большого дома в стольких шагах от середины ещё стена: ждут его у порога, а то лавочник так и ломился бы внутрь.
-	var g := Doorway.of(v, d + Vector3(0, 0.4, 0))
-	if not g.is_empty():
-		var way: PackedVector3Array = g.way
-		out = way[-1] - (g.f as Transform3D).basis.z * 0.6
-	for r: Array in Route.yards(v, out):
-		out = Route.outside(r, out, 0.9)
 	out.y = G.world.top(out.x, out.z)
 	return out
 
