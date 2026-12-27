@@ -51,7 +51,7 @@ static func world(v: Vehicle, at: Dictionary) -> Vector3:
 ## десятку досок, а не по всей палубе.
 static func boards(v: Vehicle) -> Array:
 	var was: Array = _boards.get(v.get_instance_id(), [])
-	if not was.is_empty() and int(was[0]) == v.rev:
+	if not was.is_empty() and int(was[0]) == v.deck_rev:
 		return was[1]
 	var lv := Berth.levels(v)
 	var out := []
@@ -77,7 +77,7 @@ static func boards(v: Vehicle) -> Array:
 			((out[i] as Dictionary).get_or_add(c, []) as Array).append(r)
 	if _boards.size() > 12:
 		_boards.clear()
-	_boards[v.get_instance_id()] = [v.rev, out]
+	_boards[v.get_instance_id()] = [v.deck_rev, out]
 	return out
 
 
@@ -1253,7 +1253,7 @@ class Lift extends RefCounted:
 			var r := MeshInstance3D.new()
 			r.mesh = Rig._mesh_of("tube")
 			r.material_override = G.mat("solid")
-			r.set_instance_shader_parameter("tint", Color("b99a63"))
+			G.dye(r, "tint", Color("b99a63"))
 			r.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			Shade.cast(r, i < 1)
 			G.folk.add_child(r)
@@ -1728,7 +1728,7 @@ class Sling extends Node3D:
 			_rope = MeshInstance3D.new()
 			_rope.mesh = Rig._mesh_of("tube")
 			_rope.material_override = G.mat("solid")
-			_rope.set_instance_shader_parameter("tint", Color("b99a63"))
+			G.dye(_rope, "tint", Color("b99a63"))
 			_rope.top_level = true
 			Shade.cast(_rope, false)
 			add_child(_rope)

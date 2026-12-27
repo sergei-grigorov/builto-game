@@ -88,10 +88,8 @@ static func soup(s: Shaped.Soup, data: Dictionary) -> void:
 
 
 static func of(v: Vehicle) -> Build.Piece:
-	for p in v.parts:
-		if p.data.get("form", "") == "galley":
-			return p
-	return null
+	var all := v.sort("form:galley")
+	return all[0] if not all.is_empty() else null
 
 
 static func touch(p: Build.Piece) -> void:
@@ -166,7 +164,7 @@ static func options(a: Acts, q: Build.Piece) -> void:
 	var n := count(p)
 	a.label = Lang.t("%s\n%s, топлива на %d закладок") % [Items.title(p.data.kind), Lang.t("Готовых мисок: %d") % n if n > 0 else Lang.t("Готовой еды нет"), int(p.data.fuel)]
 	if FUEL.has(id):
-		a.list.append(Acts.act(Lang.t("Подложить"), id, "put", 0.4, func() -> void:
+		a.list.append(Acts.act(Lang.t("Подложить"), "flame", "put", 0.4, func() -> void:
 			p.data.fuel = int(p.data.fuel) + int(FUEL[id])
 			b.use_hand()
 			touch(p)

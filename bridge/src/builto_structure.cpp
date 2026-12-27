@@ -3,6 +3,7 @@
 #include <ctime>
 
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/core/error_macros.hpp>
 
 using namespace godot;
 
@@ -28,8 +29,15 @@ PackedInt32Array ints(const std::vector<std::int32_t>& v) {
 
 } // namespace
 
+void BuiltoStructure::home() const {
+#ifdef DEBUG_ENABLED
+    if (std::this_thread::get_id() != home_)
+        ERR_PRINT("прочность построек тронул чужой поток");
+#endif
+}
 void BuiltoStructure::add(int id, const Transform3D& xf, Vector3 size, Vector4 props, bool grounded,
                           double press, bool roof, bool pinned) {
+    home();
     Part p = make(xf, size);
     p.mass = props.x;
     p.bend = props.y;
@@ -42,15 +50,19 @@ void BuiltoStructure::add(int id, const Transform3D& xf, Vector3 size, Vector4 p
     s_.add(id, p);
 }
 PackedInt32Array BuiltoStructure::neighbors(int id) const {
+    home();
     return ints(s_.neighbors(id));
 }
 PackedInt32Array BuiltoStructure::cluster(int id, int limit) const {
+    home();
     return ints(s_.cluster(id, static_cast<std::size_t>(limit)));
 }
 PackedInt32Array BuiltoStructure::near(Vector3 p, double r) const {
+    home();
     return ints(s_.near({p.x, p.y, p.z}, static_cast<float>(r)));
 }
 Dictionary BuiltoStructure::solve(const PackedInt32Array& seeds) const {
+    home();
     const Verdict v = s_.solve({seeds.ptr(), seeds.ptr() + seeds.size()});
     Dictionary d;
     d["fall"] = ints(v.fall);
@@ -96,6 +108,7 @@ void BuiltoStructure::_bind_methods() {
     ClassDB::bind_method(D_METHOD("remove", "id"), &BuiltoStructure::remove);
     ClassDB::bind_method(D_METHOD("set_grounded", "id", "v"), &BuiltoStructure::set_grounded);
     ClassDB::bind_method(D_METHOD("set_extra", "id", "v"), &BuiltoStructure::set_extra);
+    ClassDB::bind_method(D_METHOD("set_loose", "id", "v"), &BuiltoStructure::set_loose);
     ClassDB::bind_method(D_METHOD("neighbors", "id"), &BuiltoStructure::neighbors);
     ClassDB::bind_method(D_METHOD("cluster", "id", "limit"), &BuiltoStructure::cluster);
     ClassDB::bind_method(D_METHOD("near", "p", "r"), &BuiltoStructure::near);

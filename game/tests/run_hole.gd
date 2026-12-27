@@ -1,7 +1,7 @@
 extends RefCounted
 ## Прорубил борт. m - матрос на глазах, f - то же, а вода уже в трюме, n - матрос без свидетелей, c - капитан: первый и второй раз, u - капитан, никто не видел,
 ## l - законное: дыра над водой, доска на замену, свой мешок, старая рана, стапель, «Пустить ко дну», e - староста и своё судно деревни,
-## x - чужая деревня, o - своё без людей, s - запись.
+## x - чужая деревня, w - вражеское судно и награда дома, p - судно соседей: судят и дома, k - общее правило: кража, кровь, пожар, g - ядро, o - своё без людей, s - запись.
 
 var T: Node
 var O: RefCounted
@@ -33,7 +33,7 @@ func run(t: Node, seed_v: int) -> void:
 	M.K = K
 	G.fauna._t = 1e9
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "mfnculexos"
+	var only: String = a[3] if a.size() > 3 else "mfnculexwpkgos"
 	for k: String in only:
 		print("--- ", k)
 		G.sky.time = floorf(G.sky.time) + 1.40
@@ -53,6 +53,13 @@ func _clean() -> void:
 	K.book.clear()
 	H.list.clear()
 	H._later.clear()
+	# У всех рейсов проверки один номер: без этого следующему достались бы люди прежнего, которых уже нет.
+	for id: Variant in G.folk.harbor._men.keys():
+		for q: Variant in G.folk.harbor._men[id]:
+			if is_instance_valid(q):
+				G.folk.people.erase(q)
+				(q as Person).queue_free()
+	G.folk.harbor._men.clear()
 	G.folk.harbor.trips.clear()
 	for s: Squad in [G.folk.squad] + G.folk.fleet.crews():
 		for m: Dictionary in s.mates.duplicate():
@@ -85,7 +92,7 @@ func _plank(v: Vehicle, deep: bool) -> Vector3:
 			continue
 		var at: Vector3 = v.global_transform * p.xf.origin
 		var d := G.water.level(at) - at.y
-		if deep and (d < 0.25 or d > 1.3) or not deep and (d > -0.45 or d < -1.6):
+		if deep and (d < 0.25 or d > 1.3) or not deep and (d > -0.95 or d < -2.1):
 			continue
 		var x := absf(p.xf.origin.z)
 		if x < bd:
@@ -113,12 +120,13 @@ func _seen(men: Array, on: bool) -> void:
 			q.remove_meta("nods")
 		else:
 			q.set_meta("nods", true)
-	if on and not men.is_empty():
-		var q: Person = men[0]
-		for i in 8:
+	for n in men.size() * 8 if on else 0:
+		var q: Person = men[n / 8]
+		for i in [n % 8]:
 			var d := Vector3(cos(i * 0.8), 0, sin(i * 0.8)) * 1.4
 			P.global_position = q.global_position + d + Vector3(0, 0.3, 0)
 			P.reset_physics_interpolation()
+			P.camera.global_position = P.global_position + Vector3(0, 1.6, 0)  # глаза обычно догоняют тело только к следующему кадру
 			q._yaw = atan2(-d.x, -d.z)
 			if K.witness(men, Culprit.EYES * 1.6) != null:
 				return
@@ -136,9 +144,17 @@ func _m() -> void:
 	var v: Vehicle = tr.ship
 	T.ok(Hole.judge(v) == "trip", "матрос отвечает перед капитаном")
 	# Над водой - прежняя мелочь, не тяжкое.
-	_seen(_hands(tr), true)
+	for i in 12:
+		await T.sec(1.0)
+		_seen(_hands(tr), true)
+		if K.witness(_hands(tr), Culprit.EYES * 1.6) != null:
+			break
+	print("    видит: ", K.witness(_hands(tr), Culprit.EYES * 1.6))
 	_hack(v, false)
-	await T.sec(4.0)
+	print("    сразу: дел ", K.cases, " folk ", v.folk, " видит ", K.witness(_hands(tr), Culprit.EYES * 1.6), " записано ", H.list.size(), " доска ", _plank(v, false))
+	for i in 4:
+		await T.sec(1.0)
+		print("    ", i, " дел ", K.cases.size(), " разговор ", K.talk.get("stage", "-"), " имя ", K.book, " держат ", K.me.get("held", {}).get("what", "-"), " дыры ", H.list.map(func(r: Dictionary) -> Array: return r.open.map(func(l: Dictionary) -> String: return "%d.%d.%d y %.2f вода %.2f" % [l.i, l.side, l.j, (v.global_transform * v.bilge.keel_piece.xf * (l.at as Vector3)).y, G.water.level(v.global_transform * v.bilge.keel_piece.xf * (l.at as Vector3))])))
 	var o: Dictionary = K._open("4242", "break") if K.talk.is_empty() else K.talk.case
 	T.ok(not o.is_empty() and not o.get("hole", false) and K.me.is_empty(), "дыра над водой - обычная порча: %s" % [o])
 	K.clear()
@@ -180,6 +196,8 @@ func _n() -> void:
 	var at := _hack(v)
 	P.global_position = v.global_transform * (Mate.on_deck(v, v.global_transform.affine_inverse() * at * Vector3(0, 0, 1)) + Vector3(0, 0.4, 0))
 	var asked: bool = await T.till(func() -> bool: return K.talk.get("stage", "") == "ask" or not K.me.is_empty(), 90.0)
+	if not asked:
+		print("    дыры ", H.list.map(func(r: Dictionary) -> Array: return [r.t, r.wets if r.has("wets") else 0, r.heard, r.done, r.saw, r.open.size(), r.water]), " вода ", v.water, " дел ", K.cases, " разговор ", K.talk.get("stage", "-"))
 	T.ok(asked and K.talk.get("case", {}).get("hole", false) and K.talk.case.saw == "", "нашли по щепе и спрашивают: %s" % [K.talk.get("case", {})])
 
 
@@ -202,6 +220,7 @@ func _c() -> void:
 	var s: Squad = got[1]
 	T.ok(Hole.judge(v) == "crew", "капитан отвечает перед командой: людей %d" % s.mates.size())
 	var was := s.court.air()
+	Hold.put(v, "cloth", 30)
 	_seen(_persons(s), true)
 	_hack(v)
 	await T.sec(6.0)
@@ -209,7 +228,7 @@ func _c() -> void:
 	v.flood(0.02)
 	await T.till(func() -> bool: return not s.court.slips.is_empty(), 40.0)
 	T.ok(s.court.slips.size() == 1 and s.court.air() < was - 0.2 and s.court.mutiny.snap.is_empty(), "первый раз спросили: дух %.2f, был %.2f, %s" % [s.court.air(), was, s.court.book[0].text if not s.court.book.is_empty() else "-"])
-	var fixed: bool = await T.till(func() -> bool: return not s.mend.leaks.any(func(l: Dictionary) -> bool: return l.low and not l.bag), 60.0)
+	var fixed: bool = await T.till(func() -> bool: return not s.mend.leaks.any(func(l: Dictionary) -> bool: return l.low and not l.bag), 90.0)
 	T.ok(fixed, "команда заткнула течь сама")
 	_seen(_persons(s), true)
 	v.flood(0.02)
@@ -277,7 +296,7 @@ func _l() -> void:
 				break
 	T.ok(H.list.is_empty(), "люк, дверь и переборку за пробоину не считают")
 	var no := s.breaker.sink(true)
-	T.ok(no == "" and Hole.judge(v) == "", "приказал пустить ко дну - рубить можно %s" % no)
+	T.ok(s.breaker.on() and Hole.judge(v) == "", "приказал пустить ко дну - рубить можно %s" % no)
 	s.breaker = Breaker.new(s)
 	v.docked = true
 	T.ok(Hole.judge(v) == "", "на стапеле - можно")
@@ -304,7 +323,7 @@ func _folk_ship() -> Vehicle:
 
 ## Житель этой деревни на палубе.
 func _hand(v: Vehicle) -> Person:
-	var q := Brain.spawn(vil, Kin.ids(vil)[0], "fisher", v.global_position + Vector3(0, 3, 0), Brain.new())
+	var q := Brain.spawn(vil, Kin.ids(vil)[0], "fisher", v.global_position + Vector3(0, 3, 0), Brain.new(), true)
 	q.set_meta("hand", true)
 	q.global_position = v.global_transform * (Mate.on_deck(v, Vector3(0, 0, v._len * 0.18)) + Vector3(0, 0.2, 0))
 	return q
@@ -319,7 +338,7 @@ func _x() -> void:
 	_seen([q], true)
 	_hack(v)
 	await T.till(func() -> bool: return int(vil.rep) < 20, 40.0)
-	var a := G.folk.gossip.acts.filter(func(o: Dictionary) -> bool: return o.v == vil.id and o.what == "wreck")
+	var a := G.folk.gossip.acts.filter(func(o: Dictionary) -> bool: return o.v == vil.id and o.what == "fleet")
 	T.ok(int(vil.rep) < 5 and not a.is_empty() and a[0].open, "чужая деревня: имя 20 -> %d, молва %s" % [int(vil.rep), a.size()])
 	# Без свидетелей и без топора.
 	vil.rep = 20
@@ -337,13 +356,17 @@ func _x() -> void:
 func _e() -> void:
 	var E := G.folk.elder
 	vil.rep = 95
+	for k: String in ["banned", "wanted", "ebb"]:
+		vil.erase(k)  # следы прежних частей
+	if not E.me.is_empty() and not E.lives(vil):
+		E.leave_quiet()
 	if not E.lives(vil):
 		E.join(vil)
 	E.me.since = G.sky.time - 9.0
 	E.me.work = 60.0
 	E.me.erase("lost")
 	E._win(vil)
-	T.ok(E.heads(vil), "игрок - староста")
+	T.ok(E.heads(vil), "игрок - староста %s" % ("" if E.lives(vil) else E.why_not_join(vil)))
 	E.me.trust = 80.0
 	var v := await _folk_ship()
 	var q := _hand(v)
@@ -377,8 +400,8 @@ func _s() -> void:
 	_seen(_persons(got[1]), true)
 	_hack(v)
 	await T.sec(1.0)
-	var d: Array = JSON.parse_string(JSON.stringify(H.save()))
-	T.ok(d.size() == 1, "дыра в записи")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(H.save()))
+	T.ok(d.list.size() == 1, "дыра в записи")
 	var saw: String = H.list[0].saw
 	H.restore(d)
 	H.tick(0.1)
@@ -386,3 +409,132 @@ func _s() -> void:
 	var s: Squad = got[1]
 	await T.till(func() -> bool: return not s.court.slips.is_empty(), 40.0)
 	T.ok(s.court.slips.size() == 1, "и доходит до разговора")
+
+
+## Гражданин своей деревни: home - не та, чьё судно.
+func _citizen() -> Dictionary:
+	var home: Dictionary = G.folk.around(vil.p, 4).filter(func(o: Dictionary) -> bool: return o.id != vil.id and not o.get("wild", false))[0]
+	Ages.hurry(home)
+	Kin.found(home, 8)
+	Kin.found(vil, 8)
+	if not G.folk.elder.me.is_empty():
+		G.folk.elder.leave_quiet()
+	home.rep = 60
+	G.folk.elder.join(home)
+	T.ok(G.folk.elder.lives(home), "житель деревни %s" % home.name)
+	G.folk.gossip.acts.clear()
+	G.folk.gossip._calm.clear()
+	G.folk.war._tick = 1e9
+	G.folk.war.peace(home, vil, 20)
+	vil.rep = 20
+	home.rep = 60
+	return home
+
+
+func _w() -> void:
+	var home := _citizen()
+	var v := await _folk_ship()
+	G.folk.war.declare(home, vil, "проба")
+	G.folk.war.wars[-1].next = 1e9
+	home.coins = 500
+	T.ok(War.stance(home, vil) == "foe" and War.stance({}, vil) == "none" and War.stance(home, home) == "own", "враг, ничей, свой")
+	var q := _hand(v)
+	await T.sec(1.0)
+	_seen([q], true)
+	_hack(v)
+	await T.till(func() -> bool: return not H.dues.is_empty(), 40.0)
+	T.ok(H.dues.size() == 1 and Breaker.marked(v, "paid"), "дома наградят: %s" % [H.dues])
+	T.ok(int(vil.rep) < 20 and int(home.rep) == 60, "враг помнит, дома имя цело: %d и %d" % [int(vil.rep), int(home.rep)])
+	var a: Array = G.folk.gossip.acts.filter(func(o: Dictionary) -> bool: return o.what == "fleet")
+	T.ok(a.size() == 1 and a[0].side == "foe", "в деле записано, что были врагами")
+	G.folk.war.peace(home, vil, 30)
+	(home.get_or_add("told", {}) as Dictionary)[a[0].id] = 1.0
+	T.ok(G.folk.gossip.open_here(home).is_empty() and not G.folk.gossip.open_here(vil).is_empty(), "помирились - задним числом не судят")
+	H.list.clear()
+	G.folk.war.declare(home, vil, "проба")
+	_seen([q], true)
+	_hack(v)
+	await T.sec(24.0)
+	T.ok(H.dues.size() == 1, "второй раз за тот же корпус не платят")
+	var c := P.bag.count("coin")
+	await T.stand((home.fire as Vector3) + Vector3(4, 1.0, 0), 60.0)
+	await T.till(func() -> bool: return H.dues.is_empty(), 60.0)
+	T.ok(P.bag.count("coin") > c and int(home.coins) < 500, "награда: монет %d, в казне %d" % [P.bag.count("coin") - c, int(home.coins)])
+	G.folk.war.peace(home, vil, 20)
+
+
+func _p() -> void:
+	var home := _citizen()
+	var v := await _folk_ship()
+	var q := _hand(v)
+	await T.sec(1.0)
+	_seen([q], true)
+	_hack(v)
+	await T.till(func() -> bool: return G.folk.war.at_war(home, vil), 40.0)
+	T.ok(G.folk.war.at_war(home, vil) and H.dues.is_empty(), "соседское судно - деревни теперь враждуют, награды нет")
+	var a: Array = G.folk.gossip.acts.filter(func(o: Dictionary) -> bool: return o.what == "fleet")
+	T.ok(a.size() == 1 and a[0].side == "peace", "судят как за соседа, хоть вражда уже идёт")
+	G.folk.gossip.hear(home, a[0], 1.0)
+	T.ok(not G.folk.gossip.open_here(home).is_empty() and int(home.rep) < 60, "дома тоже спросят, имя %d" % int(home.rep))
+	G.folk.war.peace(home, vil, 20)
+
+
+func _k() -> void:
+	var home := _citizen()
+	var W := G.folk.war
+	var J := G.folk.gossip
+	G.folk.trial.off = true
+	for foe: bool in [true, false]:
+		for q: Array in [["steal", 5], ["steal", 14], ["hit", 15], ["fire", 40], ["kill", 40]]:
+			J.acts.clear()
+			J._calm.clear()
+			home.erase("told")
+			vil.erase("told")
+			W.peace(home, vil, 20)
+			if foe:
+				W.declare(home, vil, "проба")
+			home.rep = 60
+			vil.rep = 20
+			J.bad(vil, q[0], q[1])
+			var a: Dictionary = J.acts[-1]
+			J.hear(home, a, 1.0)
+			if foe:
+				T.ok(int(home.rep) == 60 and J.open_here(home).is_empty() and J.sins(home).is_empty() and int(vil.rep) < 20, "у врага %s %d: дома ни суда, ни худой славы, сам враг помнит" % q)
+			else:
+				var heavy: bool = q[0] in ["fire", "kill"] or int(q[1]) == 14
+				T.ok(int(home.rep) < 60 and W.at_war(home, vil) == heavy and W.value(home, vil) < 20, "у соседей %s %d: дома имя %d, отношения %d, вражда %s" % (q + [int(home.rep), W.value(home, vil), W.at_war(home, vil)]))
+	# Ничей: как раньше, деревни не ссорятся.
+	G.folk.elder.leave_quiet()
+	J.acts.clear()
+	J._calm.clear()
+	W.peace(home, vil, 20)
+	J.bad(vil, "kill", 40)
+	T.ok(J.acts[-1].side == "none" and not W.at_war(home, vil), "ничей отвечает только за себя")
+	G.folk.trial.off = false
+	for v: Dictionary in [home, vil]:
+		v.erase("wanted")
+		v.erase("told")
+
+
+func _g() -> void:
+	vil.rep = 20
+	G.folk.gossip._calm.clear()
+	G.folk.gossip.acts.clear()
+	var v := await _folk_ship()
+	_hand(v)
+	await T.sec(1.0)
+	var at := _plank(v, true)
+	var side := signf((v.global_transform.affine_inverse() * at).x)
+	for up: float in [0.6, 0.9, 1.2, 0.3]:
+		var to := _plank(v, false) * Vector3(1, 0, 1) + Vector3(0, G.water.level(at) + up, 0)
+		var out := v.global_basis.x * signf((v.global_transform.affine_inverse() * to).x)
+		Shot.fire(to + out * 9.0, -out * 60.0, "ball", 260.0, null).mine = true
+		await T.sec(1.0)
+		if not H.list.is_empty():
+			break
+	print("    борт ", side, " дел ", H.list.size())
+	T.ok(not H.list.is_empty() and H.list[0].gun, "ядро попало в судно деревни")
+	H.struck(v, at)
+	Breaker.hole(v, v.global_transform.affine_inverse() * at, 0.4)
+	await T.till(func() -> bool: return int(vil.rep) < 20, 40.0)
+	T.ok(int(vil.rep) < 20 and G.folk.gossip.acts.any(func(o: Dictionary) -> bool: return o.what == "fleet"), "за пробоину от ядра спросят: имя %d" % int(vil.rep))

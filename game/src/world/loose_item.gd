@@ -2,6 +2,8 @@ class_name LooseItem
 extends RigidBody3D
 ## Одна вещь на земле. Дерево плавает, камень тонет, тяжёлое на голову - больно.
 
+const BLACK := Color(0.27, 0.23, 0.21)  # обгорело
+
 var st: Dictionary
 var _size: Vector3
 var _calm := 0.0
@@ -13,6 +15,7 @@ var _mi: MeshInstance3D
 var _cut: Dictionary = {}
 var _was := Vector3.ZERO  # скорость до удара
 var _smudge: MeshInstance3D = null  # тень вплотную под лежащей вещью
+var packed: Array = []  # с кем вместе её рисует Litter
 var _trunk := 0.0  # радиус бревна и другого длинного кругляка, 0 - вещь не из них
 
 
@@ -60,9 +63,10 @@ func setup(s: Dictionary, size: Vector3) -> void:
 			add_child(c)
 	var mi := G.item_model(s, self)
 	_mi = mi
+	if s.has("soot"):
+		G.dye(mi, "tint", BLACK)
 	if s.has("tips"):
-		mi.mesh = Notch.make(s.id, size, [], s.tips)
-		mi.scale = Vector3.ONE
+		Notch.dress(mi, s.id, size, [], s.tips)
 	if d.get("heavy", false):
 		# Валун катится и бьёт: форма по самой модели, задевает и живых.
 		var c := mi.mesh.get_aabb()
@@ -79,7 +83,7 @@ func setup(s: Dictionary, size: Vector3) -> void:
 		if G.player:
 			add_collision_exception_with(G.player)
 		body_shape_entered.connect(_strike)
-	mi.set_instance_shader_parameter("lift", clampf(0.55 - size.y, 0.0, 0.5))
+	G.dye(mi, "lift", clampf(0.55 - size.y, 0.0, 0.5))
 	var real: bool = not str(d.m).begins_with("p_")
 	if real and mi.mesh:
 		var a := mi.mesh.get_aabb()
@@ -162,6 +166,25 @@ func crack(power: float, at: Vector3) -> bool:
 	return true
 
 
+var _slip: Array = []  # выкатывается из стены: [откуда, на сколько, сколько ещё шагов ждать]
+
+
+## Выкатиться из стены: пока бревно не вышло на свою толщину, соседние венцы его не держат.
+func slip_out(thick: float) -> void:
+	_slip = [global_position, thick * 1.15, 60]
+	collision_mask &= ~G.LAYER_BUILD
+	gravity_scale = 0.1
+
+
+func _slide() -> void:
+	_slip[2] -= 1
+	if G.flat(global_position - (_slip[0] as Vector3)).length() < float(_slip[1]) and int(_slip[2]) > 0:
+		return
+	_slip = []
+	collision_mask |= G.LAYER_BUILD
+	gravity_scale = 1.0
+
+
 ## Показать зарубку на лежащем бревне.
 func hew(at: Vector3, saw: bool, k: float) -> void:
 	# У каждой зарубки своя глубина: в этом месте бревно всё тоньше, а начатое рядом никуда не девается.
@@ -170,8 +193,8 @@ func hew(at: Vector3, saw: bool, k: float) -> void:
 
 
 func _hewn() -> void:
-	_mi.mesh = Notch.make(st.id, _size, _cut.get("cuts", []), st.get("tips", [0.0, 0.0]))
-	_mi.scale = Vector3.ONE
+	G.loose.litter.out(self)
+	Notch.dress(_mi, st.id, _size, _cut.get("cuts", []), st.get("tips", [0.0, 0.0]))
 
 
 ## Глубина зарубки под рукой: по ней видно, сколько осталось рубить.
@@ -220,6 +243,7 @@ func _bump(_b: Node) -> void:
 
 ## Воды в бочке прибыло или убыло.
 func look_again() -> void:
+	G.loose.litter.out(self)
 	if _mi and Stock.has(st.id):
 		_mi.mesh = Stock.mesh(st)
 	refresh_mass()
@@ -268,6 +292,8 @@ func let_go() -> void:
 
 
 func _physics_process(dt: float) -> void:
+	if not _slip.is_empty():
+		_slide()
 	if towed and rolled:
 		if not Haul.step(self, dt) and towed:
 			let_go()
@@ -368,7 +394,8 @@ func _still(dt: float) -> bool:
 ## Ноги на пути: лёгкое бревно встаёт, тяжёлое с разгона бьёт и толкает. Сквозь человека не катится, но и не запирает его: отойти можно всегда.
 func _shins(dt: float) -> void:
 	_legs_t -= dt
-	if linear_velocity.length_squared() < 0.02:
+	# Прижатое к ногам ползёт еле-еле, и если его тогда не держать, просочится насквозь.
+	if linear_velocity.length_squared() < (0.02 if _legs.is_empty() else 0.0004):
 		return
 	if _legs_t < 0.0:
 		_legs_t = 0.15
@@ -400,6 +427,9 @@ func _shins(dt: float) -> void:
 		var into := speed - maxf(0.0, his) + clampf((room - gap) * 5.0, 0.0, 0.5)
 		if into <= 0.0:
 			continue
+		if gap < room - 0.03 and speed < 0.4:
+			# Прижатое склоном ползёт, хотя скорость и гасят: трение о землю сильнее толчка. Выдвигаем понемногу само бревно.
+			global_position -= n * minf(room - gap - 0.03, 0.012)
 		# Толчок туда, где коснулось: длинное бревно поворачивается вокруг ног. Скорости меняем сами: apply_impulse до конца шага
 		# в angular_velocity не виден, и правка вращения стирала поворот - бревно, задевшее краем, проходило сквозь ноги.
 		var k := 12.0 / (_size.x * _size.x)
@@ -438,7 +468,14 @@ func _rise() -> void:
 			return
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED and not packed.is_empty():
+		G.loose.litter.moved(self)
+
+
 func _exit_tree() -> void:
+	if not packed.is_empty() and G.loose and is_instance_valid(G.loose):
+		G.loose.litter.out(self)
 	if not has_meta("far") and G.game and G.loose and is_instance_valid(G.loose) and mass > 1.0:
 		G.loose.stir.call_deferred(global_position if is_inside_tree() else position, _size.length() * 0.5)
 
@@ -487,6 +524,7 @@ static func _spot() -> PlaneMesh:
 
 
 func wake() -> void:
+	G.loose.litter.out(self)
 	if _smudge != null:
 		_smudge.queue_free()
 		_smudge = null

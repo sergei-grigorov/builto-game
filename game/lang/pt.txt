@@ -2953,3 +2953,3093 @@ Subir a bordo
 Não há onde pisar a bordo
 Faz uma bancada: 1 tronco, 4 paus, 2 cordas
 Com chuva a lenha fica molhada, o fogo é mais fraco e consome-se mais depressa, e a trovoada apaga-o: constrói um abrigo.
+O barril de água virou: a água toda no convés
+Soltou-se %s e quebrou o corrimão
+%s, ao mar
+um caixote de balas de canhão
+um barrilete de pólvora
+um barril de água
+um barrilete
+um fardo
+um caixote
+um baú
+A carga solta arrombou a porta da antepara
+caiu da rede
+A carga solta rasgou uma rede
+Um barrilete quebrou: a pólvora se espalhou pelo convés
+Um barril quebrou: a água se espalhou pelo convés
+Partiu-se %s: o conteúdo rolou para todo lado
+na popa toda
+saída para a sacada
+por igual
+no meio
+pelos costados
+A sacada da popa toda vai numa popa cortada: ponha a caverna de popa
+A sacada se prende às vigas: primeiro o convés ou vigas transversais
+Aqui já há uma sacada na popa toda
+Sacada na popa toda, fora da galeria, saídas: %d
+Sacada na popa toda, portas: %d
+Aqui não cabe sacada
+A porta sairia bem na beira da sacada: prolongue-a mais um vão
+Aqui o costado é curvo ou apertado demais para uma porta
+Saídas: %d
+Saídas: %s
+, na popa toda\nSaídas da galeria: %d
+Sacada por fora da galeria
+%s: vem tempestade e as portinholas estão abertas. Manda fechar? “Grupo”, “Portinholas”
+Colocar: %s
+Levar o alheio
+Rolar
+Arrastar
+Roubar tudo
+A mochila está cheia, o resto ficou no lugar
+Rampa
+Andaimes
+Vigas
+Piso do porão
+Conveses
+Escotilhas e escadas
+Castelo de proa
+Chapitéu e tombadilho
+Anteparas
+Cabines
+Galerias e sacadas
+Torre redonda
+Alcatrate e corrimões
+Portinholas
+Canhões
+Mastros
+Gurupés
+Vergas
+Estais
+Adriças e braços
+Roda e leme
+Âncoras
+Figura de proa
+Entalhes e bandeiras
+Lampiões
+Bomba
+Bote com turco
+Cozinha de bordo
+Pintura
+Lançamento
+Parte submersa
+Costado
+Popa e painel
+Por dentro
+Fundo
+Faixa sob o alcatrate
+Borda superior
+Superestruturas
+Quilha, leme, alcatrate
+Corrimões e galeria
+Tampas das portinholas
+Costado por dentro
+Quente
+De gala
+Marinha
+Escura
+primeiro a quilha
+primeiro as cavernas: as pedras e o piso se apoiam nelas
+primeiro as cavernas da popa
+primeiro as cavernas
+primeiro o forro do costado
+primeiro o convés
+primeiro o chapitéu ou o castelo coberto: a cabine fica sob o convés dele
+primeiro as portinholas
+primeiro os mastros
+primeiro o gurupés ou um segundo mastro
+primeiro as vergas
+o mastro é curto: acima do convés novo sobram %s m
+há um canhão numa portinhola que vai sair com o costado
+há um canhão no convés que vai ser retirado
+há um canhão no lugar da parede da frente
+o canhão ficaria debaixo do teto
+convés rente à água: com carga a água entra pelas portinholas
+as cavernas estão juntas demais
+o costado é baixo acima do convés
+convés estreito: não se passa atrás de um canhão recolhido
+lugar ocupado por ovéns, galeria ou torre
+num bote não se põem canhões
+há um canhão na portinhola que sobra
+o andar é baixo para janelas
+na popa deste andar há uma galeria fechada: ela tem janelas próprias
+as tábuas da popa já estão cortadas para outra coisa
+o mastro
+o mastro do traquete
+o mastro grande
+o mastro da mezena
+o primeiro mastro
+o segundo mastro
+o terceiro mastro
+o quarto mastro
+junto à proa
+junto à popa
+antes do chapitéu
+antes do castelo
+Todo o convés
+Entre %s e %s
+Ante %s, %s
+Após %s, %s
+a escotilha de carga fica no convés superior e desce sozinha até o fundo
+aqui não cabe a de carga: precisa de pelo menos %s m
+A escotilha se abre no convés: faça o convés primeiro
+Este é o piso do porão: embaixo só há lastro
+A escotilha de carga vai no convés principal, não na superestrutura
+A escotilha de carga se abre por cima, no convés principal: ela desce sozinha até o fundo
+Há um convés em cima: a escotilha de carga precisa de céu aberto
+A escotilha de carga não cabe aqui: precisa de pelo menos %s m
+Perto demais do costado
+Aqui há um mastro
+Aqui já há uma escotilha
+Escotilha de carga, %s m por %s, através de todos os conveses até o porão. Em cima uma grade a cobre
+Escotilha de passagem com tampa. Depois ponha uma escada: ela alcança sozinha o convés de baixo
+Esta escotilha já tem escada
+Escada na escotilha: desce %s m
+Pôr no fundo
+Pesado, %d kg: precisa de corda, arrastando você leva
+Acabaram as forças: descanse
+O barril escapou rolando das mãos
+%d kg de %d
+Aqui não dá para pôr: %s
+Aqui só se guarda: %s
+Não cabe mais: %d coisas diferentes
+Estoque: %s
+É de todos, não seu: pôr pode, pegar é roubo
+Todo o estoque do grupo
+Do estoque do grupo
+%s não vai para o estoque comum
+%s se guarda em outro recipiente: %s
+Não passa: a escotilha é estreita, precisa de um vão de pelo menos %s por %s m
+Não há escotilha de carga até este convés: deixe um vão nos de cima e feche com uma grade
+Não há com que içar: precisa de um mastro com verga e roldana ou de um guindaste no cais
+Não há com que içar: precisa de um mastro com verga mais larga que o costado ou de um guindaste no cais
+A verga não tem roldana com gancho. Traga ao navio ou pendure você: %s
+O navio ainda não tem convés
+Isto se leva nas mãos
+O bote com a carga foi embora
+A carga está ao lado do navio: não há quem ice, precisa de pelo menos três dos seus
+A carga está ao lado do navio: não há lugar para ela a bordo
+O canhão está no porão, preso: vai para a primeira portinhola livre
+Carga no convés, presa: %s
+Já estão carregando canhões: espere ou diga “Cancelar”
+Tirando os canhões, no total %d
+Pondo os canhões, no total %d
+O navio não está parado: foi preciso baixar a carga
+Afaste-se, carga em cima da cabeça!
+Num bote não se põe canhão: ele vira
+Não há o que tirar: ali não há canhões
+Ali não há portinholas livres
+Não há o que pôr: os canhões precisam estar perto na margem, no porão ou no estoque
+Faltam braços: para a corda e as lingas são precisos pelo menos três, melhor seis
+Não há onde pôr o canhão: chegue a um cais ou a uma margem íngreme, ou traga uma balsa ao costado
+Canhões retirados: %d
+Canhões no lugar e presos: %d
+Não dá para içar
+Canhão na margem: %d de %d
+Canhão no lugar: %d de %d
+telhado da torre
+suporte da torre
+nervura
+bolinha
+friso
+tábua do teto
+escada
+O feixe é pequeno: um canhão pede %d troncos e aqui há %d
+A balsa não aguenta mais canhões: amarre duas balsas juntas
+Dois canhões por balsa é o limite: o terceiro a afunda
+Num bote não se põe canhão: o recuo quebra o costado e vira o bote. Ponha numa balsa ou num navio maior
+O andaime vai em volta do navio, na margem
+Uma construção ao lado do navio atrapalha o andaime
+Andaime de %d %s, peças: %d
+andar
+andares
+andares
+O costado é baixo: do chão já alcançam o topo
+Não há navio na rampa perto: primeiro assente a quilha
+Aqui há um andaime velho: primeiro mande desmontar
+O andaime já chega até o topo
+Não há andaimes perto
+andaime desmontado, varas e tábuas no estoque
+o andaime está de pé. Pelas escadas se chega até o topo
+não há navio na rampa, o andaime não tem onde ficar
+%s: desça do andaime, vamos desmontar este andar
+Há andaimes no navio: tire primeiro. Mande o grupo “Desmontar andaimes” ou aperte de novo para lançar assim mesmo
+
+
+
+
+. Há andaimes: tire primeiro
+vazio: ponha água doce com um balde
+água salgada, não dá para beber: jogue fora
+água doce, baldes: %d de %d
+Despejar no barril
+É água do mar: do barril não se bebe mais, só jogando fora
+Jogar fora
+%s: as ondas entram pelas portinholas abertas, mande fechar
+As ondas entram pelas portinholas abertas. Feche-as
+cúpula
+cone
+plataforma
+passagem aberta
+porta
+porta de duas folhas
+A torre se prende a um costado pronto: precisa de cavernas e convés
+A torre fica no nível do convés: primeiro faça o convés
+Baixo demais: as ondas vão inundar a torre
+Entre as cavernas não cabe a entrada: mova a torre ou faça maior
+Torre, andares: %d, topo: %s. Entrada: %s
+Aqui já há uma torre
+Os ovéns atrapalham: mova a torre
+O turco atrapalha: mova a torre
+Vidro necessário: %d
+Raio %s m
+Andares: %d
+Topo: %s
+Entrada: %s
+Torre, topo: %s
+\nCom sacada, saídas: %d
+Saídas para a sacada: %d
+Tirar sacada
+Sacada em volta da torre
+Na cana do leme. A vela sobe pela adriça, o vento faz o resto
+Escotilha com tampa
+Escotilha de carga
+Torre
+A rampa é curta para uma quilha de %s m: na margem há %s. Acrescente trechos em cima: %d
+A quilha de %s m vai ao longo da rampa
+Laço
+Laço grande
+Caixa de balas
+Barrilete de pólvora
+Barril aberto
+O guarda espera, não é hora de dormir
+O guarda bate à porta: de pé, comida!
+Sacodem o seu ombro: de pé, comida!
+Aqui não forjam isso, e não há de onde trazer: não há estrada nem navio até a cidade
+O mestre está ocupado com a sua encomenda anterior
+Isso não se faz aqui
+Falta para o sinal: %d
+ninguém veio buscar
+prenderam você
+o navio já não existe
+o navio foi embora
+o acampamento foi desmontado
+%s: a encomenda não está pronta, %s. Se for embora, perde junto com o sinal de %d. Se vai mesmo assim, ordene de novo
+%s: a encomenda se perdeu no caminho, trazem outra
+%s: a encomenda está pronta, ao lado da oficina: %s. Falta pagar %d
+A encomenda da oficina, %s, se perdeu com o sinal de %d: %s
+A encomenda ainda não está pronta
+Faltam moedas: %d
+falta menos de um dia
+dias que faltam: %d
+%s: forjam aqui, %s
+%s: trazem de %s, %s
+%s: preparam em %s, %s
+%s: levam para fora da oficina
+%s: pronto, está ao lado da oficina. Falta pagar %d. Guardam por mais dias: %d
+Pagar %d e levar
+Leve: está ao lado da oficina
+Entregar...
+Arriar o bote
+O navio está andando: o bote pode encher de água. Solte com cuidado
+Bote: proa %d%%, popa %d%%
+Arriar proa
+Arriar popa
+Bote na água
+Descer pela talha
+Alcançaram você. O que fazer?
+Subir com eles
+Resistir
+O bote está na água, com o remo dentro. Desça pela talha
+No bote há pão e um odre de água, para uns dois dias. Boa sorte
+%s: quem está aí no bote? Alto!
+Homem de vigia
+%s: ei, no bote! Voltem ou atiramos!
+Do navio
+Alcançaram você: %s. Suba, e sem gracinhas
+Estão atirando! O primeiro passou longe, só de aviso
+levou uma remada
+%s: é a última vez que digo, suba!
+Arrombaram o bote e tiraram você da água
+Ficaram para trás. O bote agora é seu, mas ainda vão falar dele
+arria o bote
+leva mantimentos ao bote
+abre o fundo a machadadas
+vai para o bote
+pula no mar
+vai buscar o capitão
+desmancha o navio
+desce o mastro
+espera junto ao bote
+Perdão, capitão. Não podíamos deixar o senhor lá
+Pode nos castigar, mas não íamos abandonar o senhor
+Gostamos do senhor, é só isso
+Pelo menos está vivo
+e mais coisas: %d
+Botes: %d, lugares: %d, gente: %d
+. Faltam lugares: %d vão ficar na água, agarrados à borda
+comida
+o que tem valor
+o resto
+. Cabem mantimentos: %d kg
+. A margem está perto: faremos várias viagens
+. Vai para o fundo: %s
+. Vai para o fundo tudo o que está no porão: %s
+. O navio é alheio: a aldeia %s vai achar isso tão grave quanto um incêndio
+A tripulação vai sentir muito
+Porão alagado: %d%%
+, faltam uns %d s
+Já estão nisso
+O navio está sendo desmanchado: mande parar primeiro
+A tripulação não obedece a você
+Só se afunda o que está flutuando
+Não há botes: abrimos o fundo e pulamos, vamos nos segurar nos destroços
+Botes ao mar! Salvamos os mantimentos e depois abrimos o fundo
+Botes ao mar! Abrimos o fundo
+%s: machados na mão, vamos abrir o fundo
+Todos aos botes!
+Todos ao mar!
+Larguem a carga, aos botes!
+O capitão está na água! Remem com força!
+Homem ao mar! Remem com força!
+O navio afundou
+o navio se perdeu
+mandaram a nossa casa para o fundo
+O navio se perdeu, todos estão abatidos
+Afundaram o navio, todos estão abatidos
+Remamos para a margem, faltam %d m
+Os botes ainda estão ao lado do navio
+Parem os remos! Fiquemos juntos
+Para aquele lado não se vê terra
+Sim, senhor! Remamos para lá
+Todos em terra, os mantimentos ficaram ao lado
+A salvo. Os mantimentos ficaram ao lado
+Não tem salvação! Botes ao mar!
+Não tem salvação! Ao mar, segurem-se nos destroços!
+É tarde, capitão: a água sobe mais rápido do que tiramos
+Vamos aguentar! Todos às bombas e aos baldes
+Aqui, capitão, no bote!
+Capitão, vamos embora. Não nos obrigue a amarrar o senhor
+Capitão, o navio está afundando, ao bote!
+O que faz aí parado? Ao bote!
+O bote está ao lado: chegue perto e passe para ele
+Não dá para esperar, vamos!
+Não abandonamos o capitão. Vamos buscá-lo
+Amarraram as suas mãos e levam você ao bote
+No bote soltaram você na hora. Ninguém encara você
+Sim, capitão. Foi uma honra
+o capitão ficou no navio
+Recuaram, bateram continência e vão para os botes. O navio é seu até o fim
+Está vivo! A mão, capitão. Não há outro igual
+O capitão não abandonou o navio. Vão contar isso em todos os portos
+Tome, capitão: %s
+o capitão perdoou terem levado ele à força
+Obrigado, capitão. Tirou um peso da gente
+castigou quem o salvou
+Eu perdoo
+Vão sem mim. Eu fico no meu navio
+Irregular demais: desnível de %s m, o máximo é %s
+Perto demais de outra casa: deixe passagem
+Aqui há uma fogueira: afaste-se do fogo
+Aqui está o estoque do grupo
+Uma casa da aldeia atrapalha
+Uma construção atrapalha: %s
+Um navio atrapalha
+%s: falta para a casa e não há por perto: %s. Traga e continuamos
+%s: não há por perto: %s. Usamos outra coisa: %s
+%s: afaste-se, você está no lugar da obra
+%s: %s, pronto. Mande mobiliar e já dá para morar
+marcação
+fundação
+laje
+escada
+paredes
+telhado
+portas e janelas
+varandinha
+Cabana
+Um só cômodo, forno e porta para a rua
+Barracão
+Casa comprida: cômodos em fila, cada um com sua porta
+Casa de pedra
+Paredes grossas, escada dentro, um cômodo por andar
+Sobrado
+Em cada andar uma moradia, entrada pela galeria, pela escada
+Toras
+Tábuas
+Pedra rebocada
+Pedra e viga
+Plano
+Pequena
+Média
+Grande
+Sua casa
+, andares: %d
+%s: viu no que deu, chefe? E eu junto com você
+%s: eu dizia para eles aguentarem. E você sempre botando mais lenha
+%s: tantos anos no mar e é a primeira vez que fico preso no próprio porão
+%s: é melhor ficar quieto. Foi a sua língua que nos trouxe aqui
+%s: a culpa é minha. Não cuidei da gente
+%s: desculpe, chefe. Fui ganancioso e pagamos os dois
+%s: se a gente sair dessa, eu retribuo
+%s: era para ouvir o que diziam no alojamento. E eu não ouvi
+%s: reme e não olhe para trás
+%s: juntos até a terra, depois a gente vê
+%s: fale baixo. Na água a voz vai longe
+%s: você levou a gente ao limite e eu paguei junto. Nunca mais me contrata, e em casa vou contar tudo
+%s: bom, adeus, chefe. A culpa é minha e não esqueço. Se a gente se encontrar, eu pago
+capitão, preso com você
+vai com você até a terra
+%s: levante, ao trabalho. Come de noite
+Arriando o bote: %s, com escolta
+%s: levam para a terra pela prancha
+%s: é, eu mereci. Adeus
+%s: você me expulsa sem motivo. Vou lembrar
+%s: a guarda recebeu, %s. Dias de prisão: %d
+%s: chefe, julgue você. %s: %s, %s
+%s: acharam com ele %s
+%s: quem viu foi %s
+%s: não vi, mas não pode ter sido outro
+não fui eu! Pergunte a quem quiser
+estava com fome, por isso peguei. Culpa minha
+achei que ninguém ia notar. Devolvo o que sobrou
+todo mundo pega, e fui eu o apanhado
+foi ele que começou
+perdi a cabeça. Não encosto mais nele
+ele mereceu
+estou cansado, chefe. Culpa minha
+acontece com qualquer um
+não vai se repetir
+agora mesmo
+hoje
+ontem
+dias atrás: %d
+%s: segurem! Ele fugiu!
+%s fugiu sem deixar rastro. Não volta mais ao grupo
+roubo do estoque
+bebedeira no barril
+briga com um companheiro
+dormir no quarto de vigia
+vadiagem em vez de trabalho
+motim
+dívida não paga
+velhos pecados
+incitação
+mau comando
+túmulo violado
+dano à moradia ou ao navio
+navio dos vizinhos afundado
+bate nos seus
+%s: bater nos nossos? Mais uma e você é que vai preso
+%s: chefe, assim já não dá
+%s: não é mais o chefe
+%s é chefe do grupo %d. Vai amarrar os culpados e trazer a você
+%s é chefe do grupo. Vai amarrar os culpados e trazer a você
+Acampamento: 
+há fome
+estão magoados
+estão parados há muito tempo
+animado
+normal
+resmungam
+estão com raiva
+prestes a se amotinar
+A tripulação se cala: por isso bastava um castigo mais leve
+Todos se calam: por isso bastava um castigo mais leve
+castigado com razão
+%s: fez bem, dos nossos não se rouba
+%s: já era hora. Agora vai ficar mais calmo
+%s: bem merecido. Obrigado, chefe
+%s: bem merecido
+%s: ele pediu por isso
+%s: é justo
+castigado sem culpa
+%s: por que ele? Não fez nada
+%s: desse jeito chega a minha vez. Isso não está certo
+%s: não tinha culpa, e o levaram
+%s conta: %s
+escolheram outro chefe
+Escolheram um novo chefe: %s. O anterior, %s, agora é como os outros
+%s não quer ceder. Amarram e expulsam
+todos
+escolheram você como chefe
+Escolheram você como chefe. São %d, o acampamento e o estoque agora são seus
+a mão coça sozinha
+está com fome
+está magoado
+está parado há muito tempo
+faz tempo que não pisa em terra
+esvazia o estoque comum
+%s: chefe, e o que sobra para nós?
+%s: é de todos, e você de mãos cheias
+%s: desse jeito logo o caldeirão fica vazio
+você mesmo
+%s: %s. Você mesmo viu
+%s viu: %s, %s
+Sumiu do estoque: %s. Rondavam por perto: %s
+%s: na bolsa dele havia %s
+revista
+%s: olhe, se não acredita. Não há nada dos outros
+%s já está sob custódia
+%s já está juntando as coisas
+Precisa de corda: no estoque não há corda nem fibra para fazer
+Você
+%s: manda trancar no porão. %s, %s
+%s: não há porão, manda amarrar ao mastro. %s, %s
+%s: manda amarrar. %s, %s
+não acharam culpa
+Não há quem leve: vire-se você
+Há pouca gente: um só leva, não haverá sentinela
+%s: dois levam ao porão
+%s: dois levam ao mastro
+%s: dois vão amarrar
+%s não está sob custódia
+Não conhecemos cadeia por perto: não há a quem entregar
+Não há o que ressarcir: não acharam culpa
+%s decidiu: %s, detenção, dias: %d
+%s decidiu: %s sai da tripulação assim que houver terra
+%s: detenção, dias: %d
+%s: vai desembarcar assim que se vir terra
+%s: vão soltar, e que vá aonde quiser
+%s: vai para a cadeia, aldeia %s
+%s decidiu: %s vai ressarcir, %d moedas da própria parte
+%s vai ressarcir: %d moedas da própria parte
+%s consertou o abrigo que tinha quebrado
+o culpado ressarciu tudo
+%s acertou as contas com %s
+%s acertou as contas com o estoque comum
+esclareceram e soltaram
+soltou um ladrão
+deixou passar
+%s: obrigado, chefe. Não vai se repetir
+%s: quer dizer que dá para roubar e não acontece nada?
+%s: comeu o que era nosso e ainda ganha carinho
+%s: da próxima vez eu também pego
+%s: soltou de novo! A paciência tem limite
+%s: assim não dá para continuar, chefe
+%s saiu da detenção: entendi tudo, não faço mais
+%s saiu da detenção e não fala com ninguém
+%s: me prenderam por nada. Vou embora
+%s gastou a corda até romper e está fugindo!
+%s escapou da tranca e está fugindo!
+%s: capturado, de novo sob custódia. Ração reduzida%s
+, um dia a mais de pena
+%s: segunda fuga. Desembarcamos assim que houver terra
+%s: segunda fuga. Decida, chefe: expulsar ou cadeia
+%s fugiu duas vezes. Detenção é pouco: desembarcar ou cadeia
+%s: não foi longe
+%s: %s não foi pego pela primeira vez. Desembarcar, cadeia ou detenção, decida você
+menos de um dia
+%d dia
+%d dias
+%d dias
+está sendo preso
+levado sob custódia
+trazido para você julgar
+espera a sua palavra
+está sendo levado para fora
+levado para a terra
+levado à cadeia
+solto em terra
+fugiu, estão atrás
+trancado no porão
+amarrado ao mastro
+amarrado
+trabalha sob vigilância
+com ração reduzida
+faltam %s
+vai desembarcar na margem
+logo será expulso
+espera a cadeia
+espera a decisão
+Trancar no porão
+Amarrar ao mastro
+Amarrar
+Falar com os amotinados
+Responder à exigência
+Decidir o que fazer com ele
+Esclarecer: %s
+%s rosna: vá embora!
+Capitão
+%s: ei, isso não é seu! Ladrão!
+%s: trouxe para todos? Assim é que se faz
+toda a tripulação
+todo o grupo
+%s: bater nos nossos? Já vamos resolver isso
+%s: ei! O que você está pegando do que é de todos?
+%s: o que está aprontando? Vou contar já ao chefe
+Sumiu do estoque comum: %s. Não sabem quem pegou. Todos se olham torto
+%s vem até você: quer conversar
+%s: segurem! Ele furou o costado, está afundando o navio!
+Capitão %s
+%s: pare quando falam com você!
+%s: %s viu você pegar do que é de todos: %s. O que me diz?
+%s: sumiu do que é de todos: %s. Você rondava por lá. Foi você?
+%s: aqui não se bate nos nossos. O que me diz?
+%s: você está quebrando o navio em que viaja. O que me diz?
+%s: o costado foi furado por dentro, lascas frescas, e o machado está com você. Foi você?
+%s: furou o navio dos vizinhos? Agora olham torto para todos nós. O que me diz?
+%s: o prazo acabou e a dívida continua sem pagar. O que me diz?
+%s: soubemos como você largou os outros. E não disse nada. O que me diz?
+%s: anda atiçando a gente pelas minhas costas? O que me diz?
+%s: você perturbou os mortos. Não vivemos assim. O que me diz?
+%s: é o seu quarto de vigia, e você dorme ou passeia. O que me diz?
+%s: todos trabalham, menos você. O que me diz?
+%s: tudo bem, acredito. Mas vou ficar de olho em você
+%s: e ainda mente! E isso na bolsa, o que é?
+%s: e ainda mente! Viram você
+%s: pela primeira vez, perdoo. Quebrou, conserte, e multa, moedas: %d
+%s: pela primeira vez, perdoo. Multa, moedas: %d
+%s: num bote não há onde prender. Seguimos sem você
+jogador
+para o porão
+para o mastro
+para perto do fogo, sob vigilância
+%s: você vai %s, dias: %d
+%s: gente assim não nos serve. Vai ficar trancado, e assim que houver terra desembarcamos você
+%s: gente assim não nos serve. De manhã acompanhamos você, e não apareça mais
+%s: chega. Vou entregar você à guarda, para a cadeia
+Não há mais quem vigie você
+%s: vá para o porão. Sozinho, sem gracinhas
+%s: vá para o mastro
+%s: me dê as mãos. Agora vá para onde levarem
+Ferrolho fechado. Pena: %s
+Amarraram você. Pena: %s
+Ferrolho fechado. Vão soltar quando se vir terra
+Amarraram você. Espere até decidirem
+%s: saia. Suba ao convés
+%s: levante, vamos soltar você
+%s: entre no bote. Daqui em diante, sem nós
+%s: vá até a guarda, o portão é ali
+Alarme! Estão atrás de você: vá para longe e suma de vista
+%s: não ouviu? Ande!
+%s: saia, não demore
+%s: ande!
+%s: é a última vez que digo. Ande, ou vai ser pior
+apanhou da escolta
+%s: mexa-se!
+%s: entendeu ou não?
+%s: chega. Ponham no bote, e que vá para onde quiser
+%s: levante e suma. Se eu vir você de novo, vai se arrepender
+%s: não chegamos à cadeia. Desembarcamos você na primeira terra
+Não chegaram à cadeia. Vão desembarcar você na primeira terra
+A cadeia fica longe. Vai cumprir aqui, dias: %d
+%s: levante. Você vai conosco para a terra
+%s: vamos partir. Vá para o bote
+%s: de novo? Mais um dia para você, e meia tigela
+%s: tire a mão do ferrolho! Sente
+%s: quieto, estou vendo!
+O ferrolho cedeu. Silêncio: não acorde quem dorme e não deixe que vejam você
+Nó desfeito. Saia em silêncio antes que percebam
+Passam as horas
+%s: homem ao mar! Segurem!
+%s: ia longe? De volta. Meia tigela por dia, e pena maior
+%s: terceira vez. A guarda que cuide de você
+%s: segunda fuga. Detenção é pouco para você: desembarcamos e pronto
+%s: cumpriu, está bem. Mãos à obra, e que não se repita
+Você escapou. Não há por que voltar a eles, e a fama vai chegar antes de você
+%s: vá. E não apareça mais na nossa frente
+%s: não há quem receba você. Suma
+%s: espere aí. Era de você que falavam!
+%s: troca. Você fez a vigia direito, tome um extra
+%s: hoje a vigia é sua, das dez à meia-noite. Não durma nem se afaste
+%s espera uma resposta
+Confessar e devolver
+Confessar
+Pedir perdão
+Negar
+A escolta vem buscar você
+Vá para o porão
+Vá para o mastro
+Vá para onde levarem
+Suba ao convés
+Estão soltando você
+Vá até a guarda, no portão da cadeia
+Vá para o bote
+Corra: estão atrás de você
+Silêncio: ainda não perceberam
+Amarrado ao mastro
+Amarrado
+espera por terra
+Passar o tempo
+Abrir o ferrolho
+Desfazer o nó
+Devolver à carga: %s
+Pegar escondido: %s
+Cobraram de você, moedas: %d
+Você tem uma dívida: %s. Pagar a: %s, prazo %s dias
+%s, aldeia %s
+aldeia %s
+moedas: %d
+medidas de material: %d
+nada
+%s: vejo que se esforça. Perdoo uma parte
+Recebido. Falta: %s
+Dívida paga: %s
+Descontaram da dívida, moedas: %d. Falta: %s
+A dívida continua: %s. Dias para pagar: %s, se não pagar, prendem você de novo
+Pagar a dívida: %d %s
+moeda
+Você deve: %s, %s
+depois da pena
+prazo vencido
+dias restantes: %s
+Dívida: %s. A quem: %s, %s
+Lembram uma dívida: %s. A quem: %s, %s
+O prazo venceu e a dívida não foi paga: %s. A notícia vai correr, e isso dá cadeia
+Dívida: %d
+%s: morreu um morador, %s. Ataque de animal: %s
+%s: fera por perto! %s!
+%s: %s! Todos aqui!
+Levando carga
+Indo buscar a carga
+Negociar do navio
+chefe da aldeia
+prefeito da cidade
+vice-chefe da aldeia
+, você é %s
+, você é morador
+Você já é dos nossos
+Depois do que você fez? Não
+Com amigos dos nossos inimigos não dividimos o teto
+Conhecemos você pouco. Ajude a aldeia de verdade, aí conversamos
+Você já mora na aldeia %s. Primeiro despeça-se de lá
+Daqui a própria gente vai embora. Não é lugar para vida nova
+More conosco! Não há casa vazia agora, faremos uma, e até lá durma perto do fogo
+More conosco! A sua casa estava esperando você
+More conosco! Há uma casa vazia para você. Fica para %s, a uns %d metros
+A sua casa está pronta
+construíram o que planejaram
+Hoje você já recebeu a sua parte. Volte amanhã
+Nem nós temos o que comer. Aguente junto conosco
+Tome, é a sua parte: %s, 2 un.
+Disso não há no estoque
+Por hoje chega: o estoque é de todos
+É coisa cara, de graça não damos
+fica com o que é de todos
+%s: boa viagem. Volte quando quiser, você é dos nossos
+Primeiro more um tempo conosco
+Você já é o chefe
+Você mal chegou. More aqui mais %d %s
+Nem todos confiam em você. Faça mais pela gente
+Você fez pouco ainda: traga comida, madeira, ajude nas obras
+A assembleia decidiu há pouco. Deixe a gente repensar
+A assembleia já está se reunindo
+A assembleia se reúne de dia e com tempo bom
+provavelmente vão escolher
+podem escolher
+dificilmente vão escolher
+%s: o chefe continua o mesmo, %s
+%s: agora você é %s. Os assuntos se resolvem falando com qualquer um dos seus
+%s: você deixou o cargo. Escolheram outro chefe: %s
+%s: a assembleia destituiu você. O chefe agora é %s. Viva como os outros
+%s: a assembleia destituiu você e mandou sair da aldeia
+%s: a aldeia não existe mais, e você não a comanda mais
+%s: a aldeia onde você morava não existe mais
+%s: aqui souberam do motim no seu navio. Escolheram outro chefe: %s
+estão com você até o fim
+confiam
+querem outro
+o povo passa fome
+a comida está no fim
+comida de sobra
+o estoque comum está vazio
+pagamos tributo
+a obra é grande demais para nós
+O povo se acalmou: veem que você se esforça
+deram mais uma chance
+%s: a assembleia deu a você mais uma chance
+O povo está descontente: %s. Você tem dois dias para resolver, depois a assembleia decide
+levou quase todo o estoque comum
+O armazém está vazio, e todos viram quem levou. Devolva agora mesmo ou convocamos a assembleia
+devolveu o que pegou
+Devolveu, está bem. Mas o povo vai lembrar
+não devolveu o que roubou
+%s: a assembleia destituiu você por roubar bens comuns. O chefe agora é %s, e ele vai julgar
+%s: enquanto você esteve fora, chegaram notícias: %d. A última: %s
+%s: estão descontentes com o chefe e pedem você no lugar dele
+%s: tiraram o chefe anterior, agora é %s
+Os vizinhos resmungam: mora conosco e não se vê serviço seu. Traga comida ou madeira, ajude na obra
+Os vizinhos estão bravos: mais três dias sem fazer nada e vão pedir que se mude
+%s: não precisamos de quem vive às custas dos outros. A casa foi para quem trabalha
+Entendi
+Assuntos da aldeia
+com você
+no acampamento
+esperam na margem
+em terra
+, %d m
+Seu grupo, gente: %d. Esperam você no acampamento, no comando fica %s
+Seu grupo, gente: %d. Esperam você na margem, no comando fica %s
+Navio “%s”, gente: %d. Parado à espera, capitão %s
+navio da aldeia %s, vai para a aldeia %s
+Como marinheiro: o capitão manda, trabalho e vigias são com você. Dão comida, no porto pagam moedas: %d
+Dá para sair em qualquer dia
+Você está sob custódia: %s
+Você está em outro grupo: %s, chefe %s, gente: %d
+Você é marinheiro num navio da aldeia %s
+Você é passageiro num navio da aldeia %s
+, indo para a aldeia %s
+Sair da tripulação
+Quero um bote
+Capitão: você é livre para ir. Vamos arriar o bote
+Quero descer em terra
+Capitão: quando a costa aparecer, paramos à deriva e arriamos o bote
+Quando a costa aparecer, você desembarca
+A embarcação é pequena, sem bote: você desce quando atracar, ou pule no mar
+Parada: agora dá para descer a terra
+Capitão: como quiser. Levamos você como passageiro e você desce na margem
+Capitão: como quiser. Boa sorte
+Você desceu a terra. Daqui em diante é por sua conta
+O navio partiu. Daqui em diante é por sua conta
+%s: você voltou! Estávamos esperando. Vamos com você
+%s: trouxe como pediram. Aqui está o pagamento, moedas: %d
+O pessoal já saiu para negociar: %s
+Não há o que vender nem foi escolhido o que comprar
+%s: lá não vão negociar conosco
+Está tarde para ir: vamos de manhã
+Não há quem vá: são precisos pelo menos dois livres em terra
+Não dá para chegar: há água em volta
+%s: foram negociar, pessoas: %d
+ Não levam tudo, o resto fica para outra vez
+Voltaram da aldeia %s: venderam por %d
+, compraram: %s
+. No caixa: %d moedas
+Os que foram negociar voltaram de mãos vazias
+Os que foram negociar não voltaram: a carga e as moedas se perderam
+se preparam para negociar: %s
+vão negociar: %s
+negociam: %s
+voltam da negociação: %s
+Tripulação: há um canhão e uma portinhola vazia, vamos pôr
+Procuram um lugar novo
+Navegam para a aldeia %s
+vai pela água procurar um lugar novo
+navega para a aldeia %s
+%s: isso está podre, nem porco come
+%s: comida! Obrigado, nossas crianças já estão com fome
+%s: %s, para a mesa comum. Obrigado pelo agrado!
+Mesa comum: %s
+Mantimentos para %s dias
+Aqui ninguém come coisa podre
+Dar a carcaça à aldeia
+Oferecer: %s
+Dar à aldeia: %s
+%s: que banquete! Obrigado
+%s: %s, %d para o estoque comum
+não restam famílias
+Levando a carga do navio à margem
+Levando a carga ao navio
+Guardando o bote no lugar
+Indo buscar a carga
+O bote com a sua encomenda voltou à margem: não havia quem recebesse
+Indo para casa
+Iegor
+Foma
+Gordei
+Zakhar
+Prokhor
+Ielisei
+Nazar
+Matvei
+Gleb
+Demian
+Ignat
+Makar
+Semion
+Fiodor
+Arsen
+Danila
+Varvara
+Daria
+Anfissa
+Vassilissa
+Praskovia
+Ksenia
+Sofia
+Vera
+Liubava
+Nastassia
+Pelagueia
+Aliona
+Rada
+Mila
+Faina
+Olga
+uma banca de comida
+uma banca de artesão
+uma venda de comida
+uma loja de artesão
+uma loja de miudezas
+uma loja grande
+uma oficina grande
+inimiga
+pacífica
+alheia
+própria
+O pessoal já está numa missão
+Primeiro desçam a terra
+%s: lá ainda lambem as feridas, não há o que levar
+%s: não se veem navios na margem
+Por terra não dá para chegar até eles
+manda atacar gente pacífica
+Não há quem vá: são precisos pelo menos dois
+%s: numa coisa dessas não vamos
+Vamos quebrar os navios: %s. Esperamos escurecer
+Vamos ao assalto: %s
+Recusaram: %s
+Sob custódia: %s, saem %s
+Em missão: indo para a aldeia %s
+Em missão: esperam escurecer perto da aldeia %s
+Em missão: %s
+Voltando da missão
+Viram a gente! Vamos embora
+seu grupo
+%s: assalto! A sua gente está chegando
+%s: luta perto dos navios
+%s morreu no assalto
+%s: os seus venceram, trazem o butim
+%s: o assalto foi repelido, os seus voltam sem nada
+Butim no estoque: %s
+%s: lá não sabem quem furou os navios
+%s: %s foi pego e vai para a cadeia
+%s: %s foi pego e vai pagar com trabalho
+%s está livre de novo e volta ao grupo
+%s: %s, eu reconheço você! Foi você que nos roubou. Fora daqui
+paga com trabalho
+Vocês já são muitos
+Isso não é para mim
+Tenho medo. Chame alguém mais corajoso
+chama para atacar os vizinhos
+Eles são nossos amigos! O chefe da aldeia vai saber disso
+Não, sem mim
+Vamos. Quando você disser, estou junto
+%s vai para casa, na aldeia %s
+seu navio
+um navio da aldeia %s
+com um bote
+com dois botes
+com três botes
+com quatro botes
+com cinco botes
+com seis botes
+duas balsas
+três balsas
+quatro balsas
+cinco balsas
+seis balsas
+Não há botes na aldeia: vamos amarrar %s para levar
+Carga para %d %s e botes: %d. Levamos e amarramos mais %s
+viagem
+viagens
+viagens
+viagem
+começamos de manhã
+terminamos até o meio-dia
+terminamos até a noite
+terminamos amanhã
+terminamos em uns %d dias
+Não há povoado perto: não há com quem negociar
+%s: ninguém mora aqui, não há com quem negociar
+%s: você jogou os nossos no mar. Não vão negociar com você
+%s: aqui falam mal de você. Não negociam até você se redimir
+A margem está longe: chegue uns %d metros mais perto
+%s: é noite, todos dormem. Negociamos de manhã
+Ainda levam o pedido anterior ao navio: espere ou cancele o resto
+No navio não há tanto: %s
+Eles não precisam de tanto: %s, aceitam %d
+Aqui não há tanto: %s
+Escolha o que vender ou comprar
+Não cabe tanto no porão: livres %d kg
+Faltam moedas: %d. Acrescente mercadoria na troca
+Eles não têm tantas moedas, só %d. Receba a diferença em mercadoria
+Os botes não chegam ao navio: só há baixios. Pare em outro lugar
+%s: negócio fechado. A carga vai pela prancha
+%s: negócio fechado. %s
+%s: faltou no navio a mercadoria prometida, contamos o que veio
+%s: acertamos a mercadoria anterior, moedas: %d
+o navio está partindo
+%s: o resto foi cancelado. O que está a caminho vai chegar
+%s: %s. Acertamos pelo que deu para levar
+Carga a bordo, capitão, tudo conferido. Negócio com %s fechado
+%s: tudo levado. Negócio concluído
+%s: acertamos o que foi entregue
+%s: a balsa está pronta, levamos nela também
+, amarramos a próxima
+no depósito
+ao lado do navio
+nos botes
+no convés
+ainda no porão
+Carga: %s
+Levados %d de %d
+Só colchonetes
+Palha e pano no chão, mas é rápido
+Simples
+Camas, mesa com banco, baú, vela e fogãozinho com cano
+Aconchegante
+Camas, fogão a lenha, mesa com cadeiras, prateleira, baú, barril, luz e tapete
+Não há casa perto: chegue mais ou entre
+A casa não está pronta: primeiro paredes e telhado, depois móveis
+Mobília: faltam %d
+%s: a casa está mobiliada. Lugares para dormir: %d
+Outros %d não couberam: precisa de outra casa ou de um acampamento. Por enquanto vão pôr colchonetes no chão
+Pedir para entrar no grupo...
+gente: %d
+Você vive e come com eles, o chefe dá trabalho e paga por ele. Dá para sair em qualquer dia
+levou os seus ao motim
+fugiu da custódia
+derruba casas
+afunda navios alheios
+não paga as dívidas
+levou a gente e a aldeia ficou vazia
+perturba os mortos
+um morador de vocês nos fez mal
+Você pagou tudo: não é mais procurado em lugar nenhum. Mas o bom nome se recupera com atos
+Por isso não procuram mais você. Casos restantes: %d, %s
+%s: aqui contam que um capitão não abandonou o navio. Reputação %d
+O nome se apagou
+ano
+anos
+anos
+Dia %d: %s
+morreu de velhice
+morreu de velhice
+morta num assalto
+morto num assalto
+não voltou da expedição
+não voltou da expedição
+esmagado por uma árvore
+morta pelas suas mãos
+morto pelas suas mãos
+morto por um urso
+morto por lobos
+morto por um tigre
+atacado por um javali
+ataque de animal: %s
+ataque de animal
+morreu
+morreu
+Esqueleto
+Pegar os ossos
+%s: abriram um túmulo no cemitério. Procuram quem perturbou os mortos
+%s: e esses ossos, de onde vieram? Do nosso cemitério!
+Há um esqueleto na terra
+%s: visitas da aldeia %s contaram que você anda com a aldeia %s. E elas são inimigas
+%s: chegou aqui que você anda com a aldeia %s. E elas são inimigas
+Com uns e com outros... Não, não vou
+Hoje por nós, amanhã por eles. Não, fico em casa
+Primeiro decida de que lado está, depois chame gente
+Você divide o pão com a aldeia %s. Procure gente lá
+Você divide o pão com a aldeia %s, e eles são nossos inimigos. Não vamos negociar.
+Soubemos que você anda com a aldeia %s. Fale rápido e suma.
+Com uns e com outros... Nem se sabe de que lado está. Fale, o que quer?
+Soubemos da surra que você deu nos nossos inimigos. É dos nossos, entre!
+com uns e com outros... De que lado você está, afinal?
+olhem quem chegou. O amiguinho da aldeia %s
+O que era seu já se foi: comemos ou vendemos. Sem mágoas.
+Reviramos tudo deles. Aqui está o que é seu, pegue.
+O que sobrou é seu. Eram tempos assim, sem mágoas.
+Não abandonamos os nossos! Vamos juntar gente, a aldeia %s vai pagar.
+Você sofreu por nossa causa. Não temos força para atacá-los, mas tome: %s.
+pão e %d moedas
+pão
+%s: os nossos foram à aldeia %s, vão cobrar por você
+%s: soubemos da surra que você deu no povo da aldeia %s. Muito bem, obrigado!
+Você divide o pão com a aldeia %s. Vá embora enquanto há luz
+Ah, o amiguinho da aldeia %s! Venha cá
+Amigo da aldeia %s? Entregue tudo ou morre
+Eu disse: vá embora. Não vou repetir uma terceira vez
+Você pediu!
+Pare! Peguem ele!
+morto numa briga
+%s larga a briga e foge
+provavelmente dá certo
+pode dar certo
+difícil dar certo
+Não quero ouvir nada. Vá embora
+Não me enrole! Agora vai sair mais caro
+Está bem, hoje não. Mas a gente se vê
+Você que escolheu. Pau nele!
+Então vá. Eu acompanho
+Calado? Nós mesmos pegamos!
+Suma. Não vamos mais mexer com você
+Serve. Vá enquanto deixamos
+Tá, você é bom de lábia. Vá
+Tá, fique até a noite. Mas estamos de olho
+Então vá
+E não apareça mais aqui!
+Foi embora... A gente ainda se vê
+Você se livrou! Na aldeia %s não vão gostar de você, mas eles começaram
+Os ladrões levaram o mais valioso da bolsa
+Está bem, vou embora
+Explicar-se
+Responder
+Dar um soco
+%s: está escurecendo, paramos para a noite
+Está clareando, o grupo se levanta
+Seguir caminho
+De pé, seguimos caminho
+Ei, você na água! Suba, levamos você até a margem
+A bordo, como passageiro até a margem
+Tome pão e se aqueça. Você é nosso passageiro até a aldeia %s, pode descer quando quiser
+Vou com vocês, no meu comando
+Entrar para a tripulação...
+O costado foi furado por dentro, lascas frescas. Não sabem quem foi
+alguém está estragando o navio
+furou o costado com a gente a bordo
+%s: afundando o navio com a gente dentro? Chega, me dê as mãos
+%s: chefe, por que furou o costado? Está entrando água! Vamos tapar. Uma segunda vez não vamos aturar
+%s: o costado está furado, lascas frescas, e o machado está com você. Por quê? Vamos tapar, mas uma segunda vez não vamos aturar
+%s: o costado do navio foi furado, lascas frescas. Não sabem quem foi
+O navio inimigo está no fundo ou quase. Em casa, na aldeia %s, haverá recompensa
+%s: obrigado pelo navio inimigo. Sua recompensa: %s
+%s: obrigado pelo navio inimigo. Por enquanto não há com que recompensar
+Você viu: %s
+Contar: %s
+Jogar contra o chefe
+Propor eleição
+O novato
+%s: eu também reparei nisso. Que chefe, hein...
+%s: acredito em você. Precisamos contar aos outros
+%s: mal chegou e já fala mal do chefe
+%s: muito obrigado. Você é dos nossos, não é como uns e outros
+%s: obrigado
+%s: já falamos disso. Deixe eu pensar
+%s: eu também não aguento mais ele. Vou falar com os meus
+%s: pare com isso. Vou contar ao chefe
+%s: não é da minha conta
+%s: hoje já decidimos
+%s: para nós este serve. Não crie confusão
+Escolheram você! Agora o grupo é seu
+A tripulação escolheu outro capitão: %s
+Plantar nas coisas do chefe: %s
+%s: o que está escondendo nas coisas do chefe? Pare aí!
+Está feito. Se acharem, a conta é dele
+Debaixo do colchonete do chefe acharam o que sumiu: %s
+Não dá para passar o comando a ele
+O navio e a gente são da aldeia: devolva a ela, não passe adiante
+Agora não é hora: estão esperando resposta
+%s agora é o chefe. Você é como os outros no grupo: ele vai dar as tarefas
+%s agora é o chefe. Você vai embora sozinho, eles seguem a vida deles
+Primeiro reúna todos a bordo
+Eles não têm para onde ir: não há aldeias costeiras perto. Chegue mais perto de um porto
+%s agora é o capitão. Você é um simples marinheiro no navio
+%s agora é o capitão. O navio vai com eles, e você desce
+Guarda: Vamos. As suas coisas ficam comigo. A cadeia é onde está a marca, a uns %d passos. Vá sozinho, não me faça empurrar
+O guarda tomou o machado
+Guarda: Saia, já falei! O trabalho espera
+Guarda: Por que parou? Vá para a cadeia!
+Guarda: É a última vez que digo: ande, ou vai ser pior
+O guarda não gosta de teimosos
+Guarda: Mexa-se!
+Guarda: Entendeu ou não?
+Guarda: Você pediu por isso
+Guarda: Teimoso? Vai ficar mais tempo preso
+Trancaram você na cadeia. O guarda está com as suas coisas. De manhã é trabalho, comida de manhã e à noite. Se fizer tudo ou cumprir a pena, soltam você, mas também dá para fugir
+Trancado de novo. A sentença continua valendo
+Trancado de novo. Agora a pena é maior
+Porta trancada. A cota não foi cumprida: meia janta e pena maior
+Porta trancada. Cota cumprida, janta às oito
+Guarda: Ao trabalho! Saia
+Guarda: Tome o machado. A cota de hoje é de %d medidas, no total faltam %d. Troncos, tábuas, pedra. Não vá longe, come de noite
+%s: o passado está esquecido, não procuram mais você
+%s: agora aqui há cadeia, e lembram do que você fez. Redima-se com boas ações ou fique longe
+Guarda: Coma. Não fez a cota: meia tigela e meia concha para você
+O guarda passou uma tigela de mingau e uma concha de água
+Guarda: Escureceu, para a cela. O machado, entregue na porta
+Guarda: Por que parou? Trabalhe!
+O guarda não gosta de vadios
+Guarda: Peguei você! De volta, e rápido
+Guarda: Você cumpriu a pena, saia. Pegue as suas coisas no posto
+Guarda: Aqui estão as suas coisas. Mas o seu nome é ruim: vá embora, só entra de novo com presentes
+Guarda: Aqui estão as suas coisas. Vá, mas nós lembramos
+Você fugiu da custódia! Nesta aldeia você não é bem-vindo
+Comida e água de manhã e à noite, de dia é trabalho
+O guarda olhou a cela e foi embora
+%s: não há onde trancar você. Suma da aldeia, e não apareça mais
+Belov
+Lessin
+Iershov
+Gordeiev
+Savin
+Tumanov
+Vetrov
+Zorin
+Snegov
+Roschin
+Sokolov
+Juravliov
+Orlov
+Lebedev
+Voronov
+Kalinin
+Beriozin
+Dubov
+Klionov
+Rutchiov
+Ozerov
+Gromov
+Morozov
+Krylov
+Zimin
+Veshniakov
+Serov
+Riabov
+Tikhonov
+Frolov
+Nazarov
+Larin
+Panin
+Iudin
+Severov
+Gorin
+Kotov
+Volkov
+Stepanov
+Malinin
+Riabinin
+Travin
+Tchaikin
+Ossokin
+Medvedev
+Iassenev
+Ustinov
+Drozdov
+Belova
+Lessina
+Iershova
+Gordeieva
+Savina
+Tumanova
+Vetrova
+Zorina
+Snegova
+Roschina
+Sokolova
+Juravliova
+Orlova
+Lebedeva
+Voronova
+Kalinina
+Beriozina
+Dubova
+Klionova
+Rutchiova
+Ozerova
+Gromova
+Morozova
+Krylova
+Zimina
+Veshniakova
+Serova
+Riabova
+Tikhonova
+Frolova
+Nazarova
+Larina
+Panina
+Iudina
+Severova
+Gorina
+Kotova
+Volkova
+Stepanova
+Malinina
+Riabinina
+Travina
+Tchaikina
+Ossokina
+Medvedeva
+Iasseneva
+Ustinova
+Drozdova
+tirados
+nasceu
+chegou
+saiu
+morreu
+cresceu
+%s: %s cresceu e começa a trabalhar
+%s: %s cresceu e começa a trabalhar
+%s: %s morreu de velhice, a aldeia toda se despediu dela
+%s: %s morreu de velhice, a aldeia toda se despediu dele
+%s: nasceu uma menina, %s
+%s: nasceu um menino, %s
+%s: há de novo quem possa criar filhos
+%s: só restaram homens. Não haverá crianças, a aldeia vai se esvaziar
+%s: só restaram mulheres. Não haverá crianças, a aldeia vai se esvaziar
+Vou morar na aldeia %s: me chamaram
+Vamos nos mudar para a aldeia %s: lá há casas vazias
+Vão ficar sem caçador
+Vão ficar sem artesão
+Quem é que vai caçar agora?
+Quem é que vai fazer as coisas agora?
+Já resta pouca gente
+Quem é que vai arar agora?
+Se for embora, a aldeia não se recupera
+Só vão restar homens
+Só vão restar mulheres
+Só restaram homens. Isto já não é viver, é esperar o fim
+Só restaram mulheres. Isto já não é viver, é esperar o fim
+%s: obrigado por trazer gente. Agora sim vamos viver!
+%s: pronto, %s no espeto! Quem tem fome, para perto do fogo
+%s, de trás da porta: %s
+A porta está trancada, estão arrombando
+A porta foi arrombada
+Perdoar
+Multa para o estoque comum
+Trabalho para a aldeia
+Para a cadeia
+Expulsar
+Sumiu pão
+Na despensa falta pão. Quem acusa é {a}, quem responde é {b}.
+Vi com os meus próprios olhos: a camisa cheia e correndo para trás da esquina.
+Sim, o pão está comigo. As crianças não tinham o que comer, e pedir dá vergonha.
+É a minha parte da semana, separaram ontem na frente de todos!
+É isso mesmo: levaram o pão escondido, e depois houve choro.
+A parte foi mesmo separada na frente de todos. Aqui se enganaram.
+O machado alheio
+{a} não acha o próprio machado e culpa os vizinhos. Em julgamento, {b}.
+À noite vieram de visita, e de manhã cadê o machado? Quem mais seria?
+O machado está comigo. O meu quebrou, pensei em devolver depois.
+Não está comigo! Fomos juntos ao rio, é lá que se deve procurar.
+Nós vimos esse machado, está atrás do forno de outra casa.
+O machado está na margem, junto à passarela. Esqueceram lá.
+Briga
+{a} mostra o lábio machucado. Ao lado, {b}, olhando para o chão.
+Nem uma palavra ofensiva, e já veio com os punhos!
+Sim, fui eu. Não aguento mais essas piadas.
+O primeiro soco não foi meu, pergunte a quem quiser.
+Foi assim: bateram sem motivo.
+Quem começa a briga é quem agora reclama.
+Dívida antiga
+{a} cobra seis moedas emprestadas na primavera. Quem deve é {b}.
+Prometeram devolver no outono, e agora riem na minha cara.
+A dívida existe, não discuto. Pago quando tiver com quê.
+Está tudo pago em lenha, foram duas semanas carregando!
+Não pagaram nada, todo mundo sabe.
+A lenha foi levada, uma pilha inteira. A dívida está paga.
+Horta comida
+As cabras comeram repolho alheio. A horta é de {a}, as cabras, de {b}.
+A porteira estava escancarada, por isso entraram.
+A porteira ficou aberta, a culpa é minha.
+A porteira estava fechada! Foram os meninos que tiraram uma vara.
+Essa porteira vive escancarada.
+As crianças brincavam ali e levaram uma vara, nós vimos.
+Quase pegou fogo
+De noite a palha pegou fogo junto ao celeiro. Quem dá o alarme é {a}, quem vigiava o fogo era {b}.
+Dormindo junto ao fogo! Mais um pouco e ficávamos sem mantimentos.
+O sono me venceu, confesso. Passei o dia cortando árvores.
+Ninguém dormia! O vento levou uma faísca, e quem apagou fui eu.
+O ronco junto ao fogo se ouvia na aldeia toda.
+Quem vigiava foi quem apagou. Olhe só as mãos queimadas.
+De noite no armazém
+{a} traz a julgamento quem foi pego de noite no armazém. É {b}, com cordas e pregos no saco.
+Já é a segunda vez, e de noite outra vez.
+Pensei em trocar com algum viajante. O diabo me tentou.
+Me mandaram buscar corda para amarrar o bote! Estava ventando.
+Não é a primeira vez que mexem lá de noite, e é sempre a mesma cara.
+É verdade, mandaram mesmo. O bote está amarrado desde então.
+Boato ruim
+{a} dá o alarme: {b} joga alguma coisa no poço.
+De um saquinho, direto na água! E depois a barriga dói.
+O sal caiu, e tive medo de contar. A água está salgada, sim.
+É cinza do balde. A água está limpa, bebo dela todo dia.
+Três dias sem poder beber a água, e ninguém confessava.
+A água está normal. A barriga é por causa dos cogumelos de ontem.
+não quis julgar, eles se resolveram
+a aldeia não tem cadeia
+já somos poucos
+julgou com justiça
+condenou um inocente
+deixou um culpado impune
+duro demais
+julgou com brandura
+O povo diz: %s
+perdoou um preso
+Julgue por nós
+Espera julgamento
+Ouvir e julgar
+julgue por nós! %s
+%s, voltando para casa
+Balsa
+Amarrando: %d de %d troncos
+mantimentos
+uma cabana para dormir
+uma fogueira sobre argila
+vazia, amarrada
+pela manhã
+pelo meio-dia
+pela tarde
+pela noite
+hoje %s
+amanhã %s
+em %d dias, %s
+Buscando madeira: %s, voltam %s
+Lenhadores da aldeia %s
+Vamos de balsa ao bosque buscar troncos
+prepara munição no convés
+leva munição aos canhões
+leva água doce
+amarra a carga com corda
+leva o que sobra para o porão
+bebe água
+apaga o incêndio
+Convés superior
+Castelo e chapitéu
+Convés de bateria %d
+Porão
+Convés inferior
+balas à mão: %d, pólvora para %d tiros, baldes de água: %d
+sem amarrar: %d
+a carga não está amarrada, e não há corda
+não há com que montar: %s. São precisas tábuas: %d, cordas: %d
+os barris de água estão vazios, e não há água doce perto: chegue a uma margem com rio ou poço
+Trouxeram água doce no bote, baldes: %d
+chefe
+passa a noite em casa
+traz troncos do bosque distante
+vai ao bosque distante
+corta árvores no bosque distante
+em missão
+Construção do navio
+Fazer algo...
+%s morreu lutando com uma fera
+%s morreu atacada por uma fera
+%s e %s se atracaram!
+%s: só queria olhar!
+%s: foi só um golinho...
+%s: não estou dormindo! Só fechei os olhos
+%s: que vá tudo para o inferno!
+%s: só me sentei um pouco
+%s: todos chamados à assembleia junto ao fogo
+%s: a assembleia acabou, não esperaram você
+A favor: %d, contra: %d
+Vizinhos! Entre nós há alguém que quer liderar a aldeia. Quem é a favor, levante a mão
+Vizinhos! O chefe levou o estoque comum e não devolveu. Quem quer que ele fique, levante a mão
+Vizinhos! As coisas vão mal. Quem quer que o chefe fique, levante a mão
+A seu favor
+Contra você
+A favor
+Contra
+troque o capitão, %s não serve para nada
+devolva ao estoque comum o que pegou
+castigue o ladrão que você soltou: %s
+dê comida farta a todos, duas porções para cada um
+encoste na margem e deixe todos descerem
+reparta o que tem, 3 moedas para cada um
+Não obedecem mais a você: há motim a bordo
+Não obedecem mais a você
+Recusam o trabalho pesado: %s
+Todos resmungam: %s
+Estão com raiva e recusam o trabalho pesado: %s
+está tudo errado
+O pessoal se animou, pararam de resmungar
+Escolheram um para falar por todos. %s diz: %s. Prazo: até amanhã à noite
+fez o que pediram
+Estão esperando resposta. Se não vier até a noite, a culpa é sua: %s
+nem quis ouvir o porta-voz
+%s: você é que sabe. Pedimos por bem
+Todos estão contentes: %s
+%s e mais %d amarram eles mesmos o ladrão: %s. Se você não castigar, haverá motim
+Motim! %s vão embora, mas sem mantimentos: os leais ficaram ao seu lado
+Motim! Agora quem manda é %s. Você está sendo preso
+Motim! %s pegaram a parte deles e foram embora: %s
+parte de todo o estoque
+os descontentes foram embora
+Os que eram seus desmontam o acampamento e vão viver a vida deles
+Motim a bordo! %s e mais %d vêm até você. Negocie, lute ou pule no mar
+Motim a bordo! %s e mais %d trancaram o capitão e estão levando o navio. Alcance-o e suba a bordo
+%s: de novo? Já perdoamos uma vez. Chega, me dê as mãos
+%s: pare. Isso era de todos. Ponha de volta, já
+%s: pare. Você nos deixou sem teto. Ponha no estoque madeira para outro: seis troncos ou duas dúzias de tábuas
+deu madeira para uma nova moradia
+Aceitaram a madeira. Mas não faça mais isso
+roubou os seus, mas devolveu
+Você devolveu, e eles se dispersaram. Mas vão lembrar
+%s: é a última vez que digo: devolva ao estoque
+%s: é a última vez que digo: ponha a madeira no estoque
+Você levou a tripulação ao limite: não manda mais. O capitão agora é %s
+Você levou o grupo ao limite: não manda mais. Agora é %s, e ele vai julgar
+agora o chefe é outro
+Os seus leais foram deixados em terra, esperam lá: %s
+O navio “%s” agora é deles, capitão: %s, e você é um simples marinheiro
+O navio “%s” agora é dos amotinados, capitão: %s. Só dá para recuperar à força
+Os amotinados cercaram você: no comando, %s
+%s agora é o capitão: para o porão com ele!
+o motim acabou
+O motim acabou. O líder está preso, os outros voltaram a obedecer a você
+São precisas %d moedas: %d para cada um
+Pouca comida: são precisas %d porções
+O ladrão não está mais aqui
+%s: bate nele!
+%s: chega, chega, eu me rendo
+apanhou dos amotinados
+%s: já chega para ele
+%s: falo por todos. %s
+Para o navio: %s
+Ao acampamento
+Para a sua casa
+Espere a entrega: se zarpar ou desmontar o acampamento, o pedido se perde
+Seu baú
+objetos: %d
+A aldeia não tem acesso à água
+O navio está longe: os botes não chegam
+Longe demais: não levam até lá
+%s não dá para embalar: leve assim mesmo
+Não há o que levar ou para onde
+Comprado com o caixa, então é de todos: vai para o acampamento ou o navio, não para você
+Não há lugar no convés: libere a passagem
+%s: amarramos e enviamos. %s
+o navio em que você serve
+O fardo ainda não chegou, faltam uns %d min. Se você for mais longe, ele se perde
+O pedido da loja, %s, se perdeu: %s
+As compras da loja, %s, foram passadas para o seu recipiente
+%s ao lado do navio: a tripulação cuida do resto
+%s ao lado do navio, no cais. Não há tripulação a bordo: carregue você antes de zarpar
+Içar com corda: %s
+Canhão comum
+Fardo comum
+Barrilete comum
+Baú comum
+Seu canhão
+Seu fardo
+Seu barrilete
+Não coube tudo no seu recipiente, o resto está no fardo
+tempestade
+noite
+assustaram o carregador
+O que foi comprado com o caixa está no estoque comum: %s
+junto à casa
+O fardo ainda não chegou, faltam uns %d min. Se for embora, ele se perde. Se vai mesmo assim, ordene de novo
+Isto foi comprado com o caixa, é de todos
+Você mesmo pegou, não vão mais levar
+O pedido se perdeu: %s. Vai voltar para a loja
+Preparando o envio: %d%%
+Amarrando: %d%%
+Espera ser amarrado
+Deixaram aqui: %s. Depois levam adiante
+Levando para o navio: %s, minutos: %d
+Levando para o acampamento, minutos: %d
+Levando para casa, minutos: %d
+Pegar eu mesmo
+%s, carregador
+Vai buscar o seu fardo
+%s: de pé, comida. Meia tigela e meia caneca, mais que isso você não mereceu
+%s: de pé, comida. Mingau e água
+. Soltei as suas mãos, coma na minha frente
+%s: comeu? Então me dê as mãos de volta
+%s: não quer, problema seu. Levo a tigela, até a próxima vez
+%s: coma logo, não vou esperar
+%s: ao trabalho! %s. Comida só à noite
+Há água no porão: tire
+O costado está vazando: tape com sacos
+O costado está furado: pregue uma tábua
+Esfregue o convés
+Traga troncos, varas ou tábuas
+Traga pedra ou argila
+Vazamento tapado
+Rombo fechado
+%s: por hoje chega. De volta
+%s: está escurecendo. De volta, e meia janta: era para trabalhar
+%s: está escurecendo. De volta
+%s: aonde vai? Mais um passo e é fuga
+%s: por que parou? Trabalhe!
+%s: por hoje está tudo feito. Descanse
+%s: sim, senhor. %s
+%s: muito bem. Vou somar à sua parte
+Comer mingau
+Beber água
+Tirar a água
+Tapar o vazamento
+Pregar a tábua
+Esfregar o convés
+%s: não encoste na criança!
+Não há grupo
+Não há canhão: encomende (“Fazer qualquer coisa”) ou traga ao estoque
+A balsa se amarra junto à água: chegue à margem
+troncos: %d de %d
+a balsa está amarrada, mas no estoque não há mais canhão
+a balsa com o canhão está pronta, na margem
+a balsa foi levada pela água, o canhão está no estoque
+a balsa está pronta, na margem
+Pegar a ração
+Pedir comida
+%s: o mais grosso é de quem mereceu. Para você, o que sobrar
+%s: tome a ração, é a sua parte
+%s: o caldeirão está quase vazio. É o que temos
+%s: não se atrase para a comida. Tome, é o que sobrou
+%s: a comida sai de manhã e à noite. Perdeu a hora, aguente
+Seu caixote
+%s, é seu
+De todos, podem pegar
+Pessoal, não mexer
+É seu, a tripulação não vai mexer
+Agora toda a tripulação pega daqui
+Dar ao estoque comum
+Foi para o estoque comum: %s
+Parando: levamos o que começamos e chega. O resto espera ordem
+Primeiro levamos o que está nas mãos. Depois ordene de novo
+Primeiro terminamos com os canhões
+Primeiro devolvemos as coisas: na margem ficaram %d. Se vai mesmo assim, ordene de novo, elas ficam lá sem guarda
+Na margem sob guarda: %d
+Terminando o que começamos
+Levando à margem: %d de %d
+Pondo no lugar: %d de %d
+Esvaziando até o casco, tirar: %d. Arrumamos em fileiras na margem, sob guarda
+Equipando o navio: levar %d, cada coisa no seu lugar
+Faltam braços: a tripulação está longe ou ocupada
+A margem está longe: chegue a um cais ou a menos de cinquenta metros
+Primeiro traga a gente a bordo: no navio não há ninguém para receber as coisas
+As coisas retiradas estão longe: leve o navio para onde foi descarregado
+Não há o que tirar: o navio é só casco
+O navio está completo, falta aparelhar os mastros. O material vem do porão
+O navio já está completo
+Não há o que levar. Falta: %s
+faltam braços
+não dá para içar
+Trabalho parado. Na margem sob guarda: %d
+Trabalho parado
+. Não conseguimos: %s (%s)
+O navio está vazio até o casco, tudo na margem sob guarda
+Navio equipado
+. Falta: %s
+Trechos de corrimão quebrados: %d
+Portas arrancadas: %d
+. Tábuas necessárias: %d, há %d
+Não há rombos
+Rombos: %d
+, abaixo da água %d, tapados com sacos %d
+Parar o conserto
+Não há o que consertar: não há rombos
+Não é hora: debaixo de fogo ninguém desce pelo costado. Abaixo da água tapamos com sacos, o resto depois do combate
+Penduramos a prancha, consertamos navegando
+Penduramos a prancha e consertamos dela
+Abaixo da água consertamos a vau: uma tábua por fora, outra por dentro
+Calado de %s m, e a vau chegamos até %s m: abaixo da água só se conserta na rampa. Os sacos seguram
+Abaixo da água se conserta no raso: leve o navio à margem e lance âncora
+Aqui é fundo, a vau não se chega ao rombo: precisa de profundidade de até %s m ou de uma rampa. Os sacos seguram
+%s: rombos fechados, o costado está inteiro
+largamos o conserto, todos a bordo!
+leva um saco ao vazamento
+tira água com baldes
+recolhe água com um trapo
+bombeia água
+conserta o costado da prancha
+passa tábuas pela borda
+conserta o costado a vau
+segura a tábua por dentro
+conserta corrimões e portas
+não há com que tapar: precisa de sacos de areia, e não há sacos, nem tecido, nem fibra
+não há com que tirar a água: precisa de um balde, ou de três tábuas e uma corda para fazer
+não há com que recolher o resto da água: precisa de trapo, tecido ou fibra
+não há com que consertar corrimões e portas: precisa de tábuas
+faltam tábuas: necessárias %d, há %d
+vazamento tapado com sacos, tirando a água
+o porão está seco, baldes jogados ao mar: %d
+Não há navio na rampa por perto
+%s: os rombos estão no alto, primeiro montamos o andaime
+%s: costado fechado com tábuas novas, sacos retirados. Já dá para lançar
+Permissão, capitão?
+Não dá para dormir: batem à porta, é urgente
+Não é hora de dormir: esperam a sua resposta
+Capitão, vazamento! A água sobe no porão
+Capitão, vazamento! Rombos abaixo da água: %d, a água está subindo
+Consertar
+Todos às bombas
+Sim, senhor, fechar portinholas!
+Fechar portinholas
+Recolher as velas
+Vem tempestade, capitão! Vamos amarrar a carga.
+ Fechamos as portinholas?
+%s: há comida de sobra outra vez, ração normal
+Reduzir a ração
+reduziram a ração
+%s: sim, senhor, ração reduzida. Assim dura mais
+Ir ao porto mais próximo: %s
+A comida acabou, capitão. Todos estão com fome
+Há comida para %s dias, capitão. O que manda?
+A água potável acabou, capitão
+Há água potável para %s dias, capitão
+Pegamos, capitão: %s está sob custódia. O que fazemos com ele?
+Decidir agora
+Uma vela %s, capitão. Parece um mercante
+Ao combate
+Vamos fugir, todas as velas
+Vela estranha %s, bandeira negra! Piratas, capitão!
+pela popa
+pela amura de bombordo
+pela amura de estibordo
+por bombordo
+por estibordo
+%s: terra! Terra %s!
+Rumar para a costa
+para a costa
+Contornar: raso à frente
+Sim, senhor, contornar! Viramos %s
+Capitão, terra! %s, metros: %d. %s
+Há casas, mas não há fumaça: parece abandonado
+cidade
+aldeia
+Fumaça sobre os telhados, é %s
+Fumaça sobre os telhados: ali há %s, não sabemos o nome
+Uma ilha, não se vê fumaça
+Costa vazia, lugar desconhecido
+Costa vazia, não se vê fumaça
+quebra a nossa moradia
+%s: ei, a gente dorme aí!
+%s: chefe, o que é isso? Deixe a parede
+deixou a gente sem cama
+quebrou o nosso navio
+quebrou o nosso acampamento
+O abrigo desabou: foi você que quebrou. Uma segunda vez não vão aturar
+Na casa não dá mais para morar: foi você que quebrou. Uma segunda vez não vão aturar
+O convés está destruído: foi você que quebrou. Uma segunda vez não vão aturar
+Não há onde dormir: você tirou os lugares. Uma segunda vez não vão aturar
+%s: e onde vamos dormir agora?
+%s: destruiu tudo com as próprias mãos
+tábuas do costado
+tábuas de dentro
+tábuas do convés
+alcatrate
+corrimões e sacadas
+anteparas
+portinholas
+ovéns
+portas
+torres
+âncoras e turcos
+bandeira
+cordame dos mastros
+lastro
+grades das escotilhas
+%s: desmontado, %s
+. Próximo da ordem: %s
+. Já dá para começar: %s. Aguardamos ordem
+. Aguardamos ordem
+atrapalha: %s
+%s: %s em espera, não conseguimos sozinhos: %s. Traga
+%s: não dá para assentar a quilha. %s
+primeiro o forro do costado, senão inunda
+primeiro a rampa até a água
+primeiro tire os andaimes
+%s: estoque do navio pronto. Madeira: %d de %d toras, tábuas: %d
+%s: %s em espera, %s
+Venda de comida
+Oficina
+Loja de miudezas
+Oficina: armas
+Grande venda de comida
+Grande oficina
+Grande loja
+Aqui falam mal de você. Não negociam até você se redimir
+Almoço: o lojista volta à uma
+Fechado. A loja abre das oito às sete da noite
+O lojista saiu, já volta
+Comprado com o caixa, então é de todos. Não dá para levar para você: peça entrega no acampamento ou no navio
+No balcão não há tanto: %s
+Não aceitamos tanto: %s
+No caixa não há tantas moedas, só %d. Receba a diferença em mercadoria
+%s: está ao lado da oficina, pode levar
+%s: olhe, olhe. São %d moedas, se for levar
+Você saiu sem pagar: %d moedas
+%s ×%d, %d moedas cada
+Comprar: %d moedas
+Toda a mercadoria
+Pegar na mão
+lojista
+lojista
+Pagar: %d moedas
+Devolver ao balcão
+arma laços
+recolhe os laços
+amarra uma balsa
+leva a carga comprada e vendida
+negocia para o grupo
+faz objetos
+constrói o navio
+prepara madeira para o navio
+mobilia a casa
+monta andaimes
+desmonta andaimes
+fecha rombos
+Eu sou o chefe aqui, não posso largar a minha gente
+Estou velho para viagens. Chame os jovens
+%s: o bosque em volta acabou, não há de onde tirar troncos. Traga ou plante árvores
+%s: não há mais capim para fibra em volta. Traga
+%s: a rampa é curta para a quilha de %s m, primeiro vamos aumentar. Trechos: %d
+
+A rampa precisa de %s m de margem plana, e aqui não há tanto
+Uma construção atrapalha a rampa: precisa de %s m de margem livre
+Agora não: estamos deixando o navio
+Espere, há gente na margem com baldes. Já estão correndo de volta
+Pôr no estoque
+Roubar
+Todo o estoque
+Casa espaçosa
+Barracão para duas famílias
+Casa de dois andares
+Curral
+Celeiro
+Adega
+Armazém
+Ferraria
+Mercado
+Taverna
+Prefeitura
+Cadeia
+Torre de vigia
+Cerca
+Cais
+Passarelas do cais
+Bote
+Veleiro
+Chalupa
+Cúter
+Queche
+Brigue
+Galeão
+lugar para uma família
+lugar para uma família, com forno
+lugar para duas famílias
+mais comida no verão e no outono
+carne e leite o ano todo
+água perto de casa
+comida para mais dois dias
+mais lugar para o estoque
+cordas, tecido, utensílios
+ferramentas e pregos
+mais mercadoria e comida por dia
+noites mais alegres para o povo
+casa para assembleias e assuntos da cidade
+onde trancar um ladrão
+o inimigo se vê de longe
+uma cerca em volta das casas
+peixe e lugar para botes
+lugar para navios
+pescar e levar carga
+levar carga
+andar à vela
+negociar com os vizinhos
+negociar, leva muito
+grande navio mercante
+o maior navio
+Por igual
+Madeira
+aqui não se constrói assim
+não precisa mais
+o povo está indo embora, não há quem construa
+três bastam
+precisa de 9 moradores
+precisa de 14 moradores
+não há água perto
+primeiro o cais
+não há onde
+nunca viram um assim
+não há lugar para a rampa
+raso, vai encalhar
+Quem manda aqui é o chefe da aldeia
+Já há %d na fila. Primeiro deixe terminar
+%s: não se achou lugar na aldeia
+não há lugar
+%s: não dá para construir, %s
+Na rampa se desmancha até a última tábua, quase tudo se recupera
+Na água se tira tudo acima da linha de flutuação, e o casco é afundado. Demora mais, com tempestade para, e rende menos material
+Já estamos desmanchando
+O navio não é seu, é da aldeia: não vamos desmanchar
+O navio está na rampa: desmancha-se ali mesmo
+A margem está longe: na água se desmancha junto à margem ou a um cais
+Não há em que levar o material: precisa de um bote ou de um cais
+Vamos desmanchar na água: primeiro descarregamos tudo
+Desmanchando na água, de cima para baixo
+Montamos o andaime, depois desmanchamos
+Desmanchando, de cima para baixo
+Desmanche parado. O navio fica como está: peças retiradas %d
+%s: o navio não subiu a rampa, o desmanche foi adiado
+%s: navio desmanchado. Nas pilhas: %s
+Abaixo da água não alcançamos o casco, vamos afundá-lo
+%s: tempestade, esperamos para continuar o desmanche
+levando para a rampa
+montando o andaime
+descarregando tudo
+tirado %d, falta %d
+ganancioso
+grosseiro
+medroso
+desajeitado
+gosta de beber
+justo
+o chefe fica com o que é de todos
+o chefe segurou a parte da gente
+o chefe castigou um inocente
+o chefe perdoou o roubo de um amigo
+o chefe roubou os seus
+o chefe se acovardou
+o chefe estragou os mantimentos
+o chefe encalhou o navio
+o chefe esperou o caldeirão esvaziar
+o chefe, bêbado, dormiu na vigia
+o chefe divide por igual
+%s: %s conta, %s
+Os marinheiros cochicham: %s
+A tripulação destituiu o capitão e escolheu outro: %s
+nos pagam tributo
+pagamos tributo a eles
+em guerra
+amigos
+nos damos bem
+nos olhamos torto
+em pé de guerra
+Estamos em guerra com eles
+Já partiram para lá. Espere voltarem
+Não dá para chegar: não há navio nem estrada
+Escolha o que levar
+Faltam braços aqui mesmo
+Não dá para levar tanto: no máximo %d kg
+No armazém não há tanto: %s
+O navio está ocupado
+Não conhecemos portos: não há para onde ir
+se prepara para partir
+carregando, vai para %s
+vai para %s, chega em umas %d horas
+, portos depois: %d
+está no porto de %s
+parou na costa por água e comida
+volta para casa, chega em umas %d horas
+em conserto na margem
+no cais
+O navio não partiu: todos os portos são rasos demais
+Não dá para chegar à aldeia %s, voltaram do meio do caminho
+%s: os vizinhos da aldeia %s vieram ajudar
+O navio voltou da viagem. Moedas para o caixa: %s%s
+, trouxeram: %s
+o comércio vai bem
+Voltaram da aldeia %s. Moedas para o caixa: %s%s
+Voltaram da aldeia %s: lá agradecem a você
+deu aos vizinhos quando nos faltava
+ajudamos os vizinhos
+somos muito mais fortes
+somos mais fortes
+forças iguais
+eles são mais fortes
+A guerra já começou
+Não há quem lute
+assim decidiu %s
+nos meteu numa guerra
+Primeiro declare guerra
+O grupo já está a caminho
+%s: os homens pegam em armas e marcham contra a aldeia %s
+Não há guerra nenhuma
+O mensageiro acabou de voltar. Tente amanhã
+No caixa não há tanto
+%s: não querem nem ouvir falar de paz. Presentes ajudariam
+Agora há paz com a aldeia %s
+há paz na aldeia
+vencemos
+a expedição fracassou
+Vitória! %s agora nos paga tributo
+%s resistiu, os nossos voltaram de mãos vazias
+perdemos a guerra
+repelimos o assalto
+Fomos derrotados: pagamos tributo à aldeia %s
+Repelimos o assalto da aldeia %s
+%s pagou para não lutar, moedas: %d. Agora nos paga tributo
+Somos poucos demais para lutar. Pagamos tributo à aldeia %s, moedas: %d
+%s trouxe a caça do laço: %s
+%s, vai à guerra contra a aldeia %s
+%s, vai ajudar a aldeia %s
+%s, leva ajuda à aldeia %s
+%s, leva mercadoria à aldeia %s
+%s, leva uma encomenda à aldeia %s
+Mamãe! Tem um estranho aqui!
+Papai, quem é esse na nossa casa?
+O que faz aqui? Vá embora, volte de manhã
+Já é noite! Vá, de manhã conversamos
+Quem está aí?.. Saia já daqui, deixe a gente dormir
+Você de novo! Já falei: de manhã
+Posso ajudar?
+Procura alguém?
+Entre, já que entrou. O que deseja?
+Você de novo? O que quer na nossa casa?
+Não estou brincando. Vá embora, as crianças dormem
+Está me ouvindo? A porta é ali
+Agora chega!
+Esta casa é minha, sabia?
+Eu moro aqui, sabe. Vai demorar?
+Na sua casa ande à vontade, esta é a minha
+É a última vez que peço: saia por bem
+Pronto, você pediu!
+Se fosse um estranho, eu já teria expulsado. Tenha vergonha e saia
+Ainda aí? Amigo não faz isso
+Poxa. E eu achando que a gente se dava bem
+expulso pelo dono da casa
+%s: fora da minha casa! Reputação %d
+Assim é melhor. Volte de manhã
+Assim está melhor
+Ei, ponha de volta! Devolva ou pague, e fica por isso mesmo
+Ei, não quebre! Pague por isso, e fica por isso mesmo
+Por que está batendo? Peça desculpas ou vamos ao chefe da aldeia
+Devolver: %s
+Pedir desculpas
+Pagar: %d
+%s: tudo bem, esquecido. Mas na próxima, ao chefe da aldeia
+quebra o que é dos outros
+furou um navio
+derrubou uma casa
+perturbou os mortos
+comete abusos
+%s: é o chefe e maltrata os seus! O povo exige assembleia
+%s: chega. Você não é mais o chefe e vai ser julgado como todos
+%s: pare! Precisamos conversar
+Não há mais escolta por perto
+%s: vamos ao chefe da aldeia. Vá sozinho, a marca é ali
+%s: vá. Sem presentes, não volte
+%s: por que parou? Vamos!
+%s: é a última vez que digo: ande, ou vai ser pior
+Chegou um boato da aldeia %s: %s
+ele atacou o nosso gado, eu mesmo vi
+alguém atacou o nosso gado, e ele estava lá
+coisas alheias
+vi com os meus próprios olhos: ele pegou %s
+sumiu: %s. De longe parecia com ele
+ele quebrava a nossa construção, bem na minha frente
+ouço que quebram algo, saio, e ele indo embora
+ele derrubou uma casa! Não há onde dormir
+ele furou o nosso navio, vi a água entrar
+o costado furado, lascas frescas, e quem estava lá com um machado era ele
+ele afundou um navio alheio
+ele veio para cima de mim com os punhos, me deu uma surra
+ele me bateu sem motivo
+ele matou uma pessoa
+ele pôs fogo numa casa
+ele não paga a dívida, e o prazo venceu
+ele fugiu do julgamento
+ele levou os seus ao motim
+ele perturbou os mortos: abriu um túmulo, eu mesmo vi
+abriram um túmulo, perturbaram os mortos. Achamos que foi ele
+reclamam dele
+Pagar agora: %d
+Entregam a quem você deve, e caso encerrado
+Admito
+A dívida continua, mas antes você cumpre a pena
+Vou devolver
+Quem confessa é julgado com mais brandura
+Vou pagar: %d
+Tudo de uma vez, a quem foi prejudicado
+Não fui eu
+Acreditam, se não viram direito
+Viram você muito bem
+Aceito tudo
+Sem conversa, direto ao assunto
+Viram mal, não dá para provar a culpa. Vá, mas vamos ficar de olho
+Pela primeira vez, perdoo. Se eu vir de novo, a conversa vai ser outra
+Vejo a culpa. Devolva o alheio, e multa: moedas %d
+Vejo a culpa. Vai pagar: moedas %d
+Vai trabalhar para a aldeia. Traga medidas de material: %d, e moedas para quem foi prejudicado: %d
+Derrubou, reconstrua. Traga para a casa: %s. E moedas para quem ficou sem teto: %d
+Vamos entregar o dinheiro. Não se meta mais em dívidas
+Ninguém perturba os mortos aqui. Para a cadeia com ele
+Para a cadeia com ele
+Gente assim não nos serve. Levem-no para fora da aldeia, e sem presentes não entra
+Tomaram o que foi roubado: %s
+Tomaram os ossos e enterraram de novo
+navio furado
+casa derrubada
+multa
+trabalho de castigo
+%s: não há onde trancar você. Suma
+%s: aqui você não tem mais onde morar
+Você fugiu do julgamento. Agora vão cobrar em todo lugar que souber disso
+%s: aqui souberam o que você fez. Você não é mais o chefe
+Você abandonou o trabalho. Agora vão cobrar em todo lugar que souber disso
+Não vá longe: enquanto não terminar o trabalho, é fuga
+Leva você ao chefe da aldeia
+Vigia para você não fugir
+Você atacou a escolta
+Julga
+Testemunha
+Ouve
+Você começou uma briga no julgamento
+Vigia o seu trabalho
+caminho com um ponto sem lugar: %s
+%s: deixe, o que passou, passou. Você é dos nossos
+%s: olhem só, o próprio chefe carregando balde
+%s: dê uma ordem a ele. Ah, é, agora não pode mais
+%s: excelência, a tigela vai esfriar
+%s: as mãos não doem, sem costume?
+%s: antes você apontava com o dedo, agora esfregue com ele
+%s: olhe só, sabe até trabalhar quando obrigam
+%s: mandar era mais fácil, hein?
+%s: lugar para a autoridade! Ali, perto da lavagem
+%s: não corra tanto, senão vira chefe de novo
+%s: conte de novo para nós como se faz
+%s: capitão, ô capitão! Cadê o seu esfregão?
+%s: chefe, ô chefe! Que tal pôr mais lenha?
+%s: nada, você se acostuma. Nós nos acostumamos
+%s: de graça não levamos. Desça a terra ou faça a sua parte
+%s: há dias você come conosco e não ajuda em nada. Trabalhe ou vá embora
+%s: então vá. Sem ressentimentos
+%s: então boa sorte. Não esqueça as suas coisas
+%s: obrigado pela honestidade, mas isso não nos serve
+%s: que bom que você mesmo contou. Mas não vou tirar os olhos de você
+Tem trabalho?
+Vou embora, quero um bote
+%s: você é livre para ir. Vamos arriar o bote
+%s: quando a costa aparecer, paramos à deriva e arriamos o bote
+%s: aí está a sua terra. O bote está ao lado
+Quero trabalho
+Desço aqui
+Vou embora
+Notícia do “%s”: estamos %s, e nada de você. A tripulação comenta que você não volta
+perto da aldeia %s
+a %d m, %s
+O navio espera %s, gente: %d, %s
+comida para %d %s
+comida para menos de um dia
+. Vão embora em %s dias se você não voltar
+A tripulação do “%s” achou que você não voltaria e levou o navio para casa
+A tripulação do “%s” achou que você não voltaria e desceu a terra. O navio está ancorado
+O navio da aldeia obedece ao chefe dela
+Você já conduz um navio da aldeia
+Este navio não está em condições de navegar
+O navio ainda está carregando, espere
+Há pouca gente na aldeia, não há quem vá
+%s, capitão: estou reunindo a gente, logo todos estarão a bordo. A cabine é sua, conduza. Se ficar calado, eu governo
+%s, capitão: bem-vindo a bordo. A cabine é sua, conduza. Se ficar calado, eu governo
+Você não tem nenhum navio da aldeia
+Todos já estão descendo a terra
+Já não há a quem devolver: o navio e a gente agora são seus
+O navio já não existe
+Primeiro traga o navio para casa
+%s: o navio está em casa. A carga vai para o armazém, a gente desce a terra
+nem todos voltaram do mar
+o navio voltou com ganhos
+o navio voltou inteiro
+%s, capitão
+%s, vigia
+À frente o porto de %s, metros: %d. Entramos?
+ Só que lá não somos bem-vindos: estamos em guerra
+%s: sim, senhor, seguimos no mesmo rumo
+Entrar no porto: %s
+Passamos direto
+%s: então passamos direto
+%s: quem cala consente. Vamos entrar, sem comida não vamos longe
+para o porto de %s
+%s: lá não dá para chegar, é raso
+%s: tomo rumo %s
+%s: chegamos%s. Âncora lançada
+%s: é o chefe dos inimigos! Peguem!
+%s: vá embora enquanto está inteiro. Estamos em guerra com a sua aldeia
+%s, %s: bem-vindo, hóspede da aldeia %s!
+ A sua casa fica para %s, metros: %d.
+ Vamos dar comida à sua gente
+%s e %s fizeram as pazes: não há quem lute
+%s paga tributo à aldeia %s, não haverá assalto
+Carregar você: %s ×%d
+Como vai a carga
+Roubar: %s ×%d
+Não há a quem pedir
+%s: não há com que fazer. Não conseguimos sozinhos: %s. Traga e fazemos
+No navio não dá para fazer isso: vamos a terra
+%s: vou ver se damos conta
+%s: eu faço, mas levo comigo mais %d
+%s: vamos fazer. %s
+%s: vou fazer. %s
+fazendo: %s
+%s: não damos conta de levar: %s. Precisa de %d %s e somos %d. Contrate mais e fazemos
+pessoas
+pessoa
+%s: não há a bordo: %s. Em terra a gente consegue
+%s: um só não levanta, levo comigo: %s
+%s: não damos conta de levar: %s, os outros estão ocupados. Precisa de %d %s
+%s: para “%s” não achamos por perto: %s. Traga ou leve a gente aonde tem
+%s: %s, pronto. Está junto ao depósito
+%s: %s, pronto. Guardado no estoque
+%s: %s, pronto. Estou levando
+%s: aqui, tome: %s
+Pedir ao grupo
+Amarrar
+, amarrado
+Grade sobre o lastro: embaixo fica a água do porão
+Escotilha com escada para baixo
+Fechar a tampa
+Abrir a tampa
+Leme com cana
+Ir à cana
+: canhão em bateria
+: canhão recolhido
+Fechar portinhola
+Abrir portinhola
+Janela da cabine
+Pendurar a porta: tábuas %d de 2
+Precisa de 2 tábuas
+Porta trancada por dentro
+Fechar o ferrolho
+Recolher o canhão
+Pôr em bateria
+: recolhido, portinhola aberta
+: recolhido, portinhola fechada
+\nHá andaimes: tire primeiro
+Grupo: desmontar andaimes
+Puxar para perto
+Primeiro levante âncora
+Mãos ocupadas
+Não há apoio sob os pés
+Não se move: é pesado
+Sem forças, descanse
+A corda escapou das mãos
+Dar impulso
+Não alcança o fundo
+Com uma vara dá para empurrar o fundo
+Modo: *
+De outro jeito: *
+Suspensão: *
+Parede: *
+Vão da porta: *
+Saliência *
+Forma: *
+Saídas: *
+Saídas para a sacada: *
+Saídas: *
+Corrimão: *
+Topo: *
+Entrada: *
+Raio *
+Andares: *
+Não construir
+Aqui não dá
+Outra casa
+Colocar: *
+Não abandonamos o capitão. Vamos buscar você
+O fundo está furado, capitão, ao bote!
+Gritar: não me toquem!
+Vão recuar, bater continência e ir sem você. O navio é seu até o fim
+Vou sozinho
+Não vão amarrar você
+Entrar no bote
+Chegue à borda, o bote espera
+Eu fico
+Virão convencer você, e depois amarrar
+Vão partir sem você
+Aguentem! Todos às bombas
+Ainda há esperança
+A fileira de cima é o friso
+A pilha
+A metade
+Uma a uma
+Guardar: %s
+É de todos, não seu. Se pegar, é roubo. Aperte de novo se decidiu
+Guardado: %d
+Não há disso na mochila
+Amotinados: %d, do seu lado: %d
+Ele fala por todos: %s
+Ânimo da gente: %s. %s
+Prazo: %s. Se não cumprir, haverá motim
+repartiu o que tinha
+Castigar: %s
+Ele será preso, e todos se acalmam. Depois você decide: detenção, desembarque ou cadeia
+Alimentar a todos
+Porções necessárias: %d, no estoque e no porão %d. Se faltar, tiram da sua mochila
+Que escolham outro
+O anterior vira simples marinheiro, se não resistir
+Devolver o que peguei
+O estoque comum vai abrir: ponha ali comida e coisas
+Chegue à margem e ordene “Todos a terra”
+Distribuir moedas: %d para cada
+São precisas %d, juntos vocês têm %d
+Lutar
+Os leais ficarão ao seu lado. Quem apanhar se rende
+Vão trancar você no porão, e o novo capitão vai julgar: detenção, depois desembarque. Dá para fugir
+Vou pensar
+O prazo está correndo. Dá para responder na tela do grupo
+O prazo vai encurtar, e a raiva vai aumentar
+Não há nada contra ele. Se prender sem culpa, os outros vão se magoar como se você o tivesse expulsado à toa.
+Viu: %s
+Sumiu do estoque: %s, %s
+Ele rondava por perto, mas ninguém viu quem pegou
+Motivo: %s
+Dois levam para baixo e fecham a grade, na entrada fica uma sentinela
+O navio não tem porão. Dois levam, e uma sentinela fica ao lado
+Dois amarram as mãos. Fica perto do fogo sob vigilância, e na estrada vai na corda
+Mostrar o que há na bolsa
+Se acharem algo alheio, culpa provada. Se não, ele fica um pouco magoado
+. Acharam com ele: %s
+Não acharam culpa nele. Os outros estão magoados, e quanto mais tempo preso, pior
+Ele já está a caminho: é tarde para mudar a decisão
+Detenção: cumpre e volta ao trabalho. Quanto mais longa, mais certo que se emende
+Ressarcir: %d %s
+Soltam na hora, e ele paga aos poucos da própria parte. Quebrou, ele mesmo conserta
+. Por uma coisinha dessas ninguém vai agradecer
+Desembarcar quando houver terra
+A escolta leva de bote até a primeira margem, e ele sai do grupo
+Soltam, e que vá embora. Não volta ao grupo
+Entregar à cadeia
+Entregar à cadeia: %s
+Nenhuma aldeia conhecida tem cadeia: precisa de uma cidade ou de uma aldeia maior
+A cadeia fica perto: dois levam até a guarda
+Até a cadeia são %d m. Fica sob custódia até chegarmos perto
+Foi preso à toa: melhor soltar logo
+Os outros não vão gostar: ele pegava o que é de todos
+Os outros vão resmungar
+. Nos últimos dias já foram %d vezes
+Do caixa: %d
+Pago do meu
+Seu navio
+Por pilha
+Pela metade
+No navio: vender
+No povoado: comprar
+Fechado
+No porão não há nada à venda
+há %d
+há %d, não precisam de mais
+há %d, aceitam %d
+Escolha o que vender ou comprar. Moedas no caixa da tripulação: %d, eles têm: %d
+Escolha o que vender ou comprar. Suas moedas: %d, as deles: %d
+Você vende %d, compra %d: 
+paga %d de %d
+recebe %d de %d
+troca igual
+Para o navio %d kg, cabem %d
+Navio no cais: a carga vai pela prancha
+Carga: %s - %s
+Cancelar o resto
+Para terra: %s
+%d de %d
+Árvores e pedras no lugar: %d, o grupo vai tirar
+Lugar bom
+Começar aqui
+%s: vamos começar. %s
+Construir
+Mobiliar
+Construir casa
+Paredes
+Telhado
+%s, lugares: %d
+Tamanho
+Andares
+Casas em fila
+Varanda coberta
+Porão ao lado
+Acrescentar
+Lugares: %d. Pessoas: %d, vai levar cerca de %d min
+Agora constroem: %s. A casa nova vem em seguida
+Escolher lugar
+Não há quem construa: junte gente nas aldeias
+Preciso e já há
+O que faltar o grupo consegue: primeiro do estoque e do chão por perto
+Mobiliar a casa
+Não há casa perto. Chegue à porta ou entre: o grupo mobilia a casa dele e também a que você construiu. Precisa de piso, telhado e porta.
+Qual casa
+%s, a %d m
+%s ainda em obras. Dá para mobiliar quando terminarem
+O que colocar
+Cômodos: %d. Gente contando você: %d, lugares para dormir: %d. Portas e passagens ficam livres
+segundo andar de beliches
+Vão fazer: 
+Não há quem mobilie: junte gente nas aldeias
+%s: fazendo os móveis e levando para a casa
+Desenhando a casa...
+Sim, vou com eles
+Lá quem manda não é você. Dá para sair na tela do grupo
+Lá quem manda não é você. Dá para sair em qualquer dia
+Sim, e confessar que larguei os outros
+Podem não aceitar, mas depois ninguém joga na cara
+Não, só como passageiro
+Até a margem, sem serviço e sem pagamento
+Você continua dono de si mesmo
+você é marinheiro
+você é passageiro
+seu grupo: %d
+sua turma de trabalho
+Para o navio
+Pedir: %s
+Pedir aos escolhidos: %d
+Escolha uma coisa. O que faltar, eles conseguem e fazem. O pesado fazem juntos: um chama os outros e, se faltar gente, avisa.
+De toras: %d
+Unidades: %d
+Pessoas necessárias: %d, há %d
+%d / %d, vão conseguir
+%d / %d, traga
+Não conseguem sozinhos: %s
+Cancelar
+%s e mais %d
+aldeia %s, todos armados
+Entregar tudo
+Mochila e cinto. Eles vão embora e deixam você por uns dias
+Pagar para ir
+Na lábia
+Recusar
+Vai ter briga, os seus vão ajudar
+Vai ter briga. Eles são %d, você está só
+Fugir
+Vão perseguir, mas não longe
+Construção do navio: %s m
+Fila vazia, o pessoal aguarda ordens
+Fazendo: %s
+, depois %s
+Pessoas no navio: %d
+Madeira: há %d de %d toras
+Medidas, modelo e madeira
+assentada
+Fila de tarefas
+pulado
+falta: %s
+em andamento, faltam %d
+na fila: %d
+pronto
+feito %d, faltam %d
+%s: preciso %d, há %d
+Qual navio
+A quilha está assentada: %s m. Largura e altura vêm da primeira caverna: costado %s m, largura %s m. Superestruturas, conveses, mastros e cor mudam depois.
+Pelo modelo
+Bote, 6 m
+Barcaça, 9 m
+Nau das Índias, 34 m
+Comprimento da quilha
+Largura do casco
+Altura do costado
+Estreito e alto: vai balançar com onda de lado
+Largo e baixo: estável, mas as ondas invadem
+Linhas do casco
+Madeira para o navio
+Toras necessárias: %d, há: %d (contando tábuas e peças). Ficam onde a quilha vai ficar.
+Lugar não escolhido: fique na margem onde será a rampa e olhe para lá.
+%s: preparando %s para o navio
+madeira
+Juntar madeira
+Madeira e tábuas
+Talhar cavernas
+Mastros de reserva
+Peças prontas: cavernas %d, mastros %d
+Tudo de uma vez
+Vão construir do início ao fim por este pedido, sem mais perguntas. Cada etapa pode ser mudada, cancelada ou pulada no caminho.
+Construir tudo
+Pedir outro navio
+%s: construindo o navio inteiro, %d m. Etapas: %d
+Vazio. Escolha uma etapa à esquerda e mande fazer: farão e esperarão a próxima ordem. Dá para mandar várias, farão na ordem.
+Fazem de cima para baixo. Se à próxima faltar algo, pegam o que der.
+Cancelar tudo
+Trilhos da margem seca até onde o navio flutua. Sem eles só descem navios de até nove metros.
+A espinha do navio. Talhada no próprio lugar em toras inteiras.
+Cada uma é talhada em cavaletes junto à rampa, dois a levam à quilha e a fixam.
+Tablado com escadas em volta do casco: dali se alcança o topo do costado.
+Vigas de um costado ao outro: nelas vai o convés, e as ondas não dobram os costados.
+Tábuas por fora, fiada a fiada desde a quilha.
+Segunda camada de tábuas por dentro: segura a água se a de fora furar.
+Pedras sob o piso do porão, ao longo da quilha: quanto mais baixo o peso, mais firme o navio nas ondas. A quantidade depende do tamanho.
+Piso plano sobre o lastro, de um costado ao outro: nele se anda e se põe a carga. Junto ao mastro há um alçapão com grade, por ali se tira a água.
+O convés principal e os que ficam abaixo dele. De piso a piso, não menos de dois metros e trinta e cinco: anda-se em pé.
+A escotilha de carga fica no meio, entre os mastros e através de todos os conveses até o porão, sob uma grade. As de passagem têm tampa, corrimão em três lados e escada. E ainda uma escada de corda pelo costado.
+Proa elevada. O castelo alto é coberto, com convés em cima e porta.
+Popa elevada: tombadilho, e acima o chapitéu e o chapitéu alto. O andar coberto abriga cabines.
+Paredes atravessando o porão. Um furo inunda um compartimento, não o navio todo.
+Cômodos sob o chapitéu e a mobília: cama, mesa, cadeira, baú.
+Em cada andar, uma escolha: nada, sacada aberta ou galeria fechada com janelas. A passagem para dentro eles mesmos abrem.
+Torre redonda com janelas junto ao costado: na popa, junto ao castelo ou no meio. O costado sob ela será retirado, e a entrada, aberta por dentro.
+Viga na borda do costado e corrimões no castelo e no chapitéu.
+Janelas com tampa no costado. Cada convés tem o seu número, todas acima da água mesmo com o navio carregado. Os canhões ficam para outra etapa.
+Um canhão por portinhola. O bronze eles não conseguem sozinhos.
+Ficam sobre a quilha e atravessam os conveses.
+Tronco inclinado sobre a proa: dele saem os estais das bujarronas.
+Vergas em andares e a retranca da mezena.
+Redes do costado ao topo do mastro: seguram o mastro e se sobe por elas.
+Cabos para a frente, ao gurupés ou ao mastro vizinho.
+Velas redondas nas vergas, latinas na retranca e nos estais.
+As adriças içam as velas, os braços giram as vergas.
+Plataforma no mastro para o vigia.
+Roda, leme e o comando dele.
+Numa viga do costado, perto da proa.
+Talhada em cavaletes numa tora inteira e posta na roda de proa.
+Cintas no costado, coroa entalhada na popa, flâmulas e bandeira.
+Na popa e nos mastros. À noite a tripulação os acende.
+Bomba de madeira junto ao mastro: a água sai duas vezes mais rápido.
+Dois turcos no costado e um bote para eles. Ele vai esperar na margem.
+Fogão para o cozinheiro: comida quente para toda a tripulação.
+A tinta eles mesmos fazem: capim, argila, carvão e cal. Um pote dá para quarenta tábuas.
+Tiram as escoras e o navio vai para a água exatamente como foi feito.
+Feito: %d, faltam: %d
+. Primeiro vão tirar o que atrapalha: %s. O material volta ao estoque
+É preciso gente, pelo menos %d, há %d. Trabalho para uns %d min
+Atrapalha: %s. Sem a sua ordem não tiram
+Tirar isso também
+Não há quem comandar: ninguém do grupo está em terra
+Refazer
+%s: desmontando e refazendo, %s
+%s: desmontando, %s
+Fazer primeiro
+%s: parem, %s
+Fazer
+Na fila
+Fazer agora
+Devolver
+Pular
+. Vai esperar: %s
+Quantas anteparas
+Em que andar fica a cabine do capitão
+Cômodos em sequência
+Corrimões no castelo e chapitéu
+Não precisa
+Comprimento
+Quais velas
+Redondas nas vergas
+Latina da mezena
+Bujarronas, velas de estai
+Qual
+De pedra
+De madeira
+De ferro
+Quantos
+Cintas no costado
+Coroa na popa
+Simples, de tábua e osso
+De cobre, com vidro
+De pedra
+De argila
+Com que frequência
+pouco
+normal
+muitas vezes
+Lugares da popa à proa. Os escuros já estão, os marcados serão postos e o resto espera
+Todos os lugares
+De qual lado
+Ambos
+Bombordo
+Estibordo
+Contornar
+Em volta da proa
+Em volta da popa
+Quantos andares
+Até o topo
+Até qual fiada, são %d
+costado todo
+Ripas sobre as juntas
+fiada de cima
+a cada duas fiadas
+Onde
+Costado todo
+Só o porão
+Só acima do convés
+Tábua clara
+Feitos com outra tábua: %d lugares. Ao reforrar, tiram as velhas e põem novas, precisa de tábuas: %d. As velhas voltam ao estoque.
+Reforrar
+%s: reforrando, %s
+Convés principal acima da quilha
+Amurada acima dele %s m, abaixo até a quilha %s m
+. Altura sob as vigas: %s m
+Faltam ao convés %s m de altura para andar em pé, e as cavernas já estão postas
+Costado elevado até %s m para se andar em pé sob cada convés
+Conveses abaixo
+Abaixo deles fica o piso do porão, a %s m, e sob ele o lastro: são etapas à parte
+tombadilho
+chapitéu
+chapitéu alto
+castelo de proa
+castelo alto
+terceiro andar do castelo
+Andares de baixo para cima
++1 andar
+−1 andar
+Acima do costado, em fiadas
+Coberto: convés próprio em cima, %s m dentro
+. Porta precisa de dois metros: suba mais uma fiada
+Só um costado alto. Para caber uma cabine, precisa de fiadas: %d
+Comprimento no navio
+Proa na frente do castelo
+Castelo até a roda de proa
+Plataforma até o gurupés
+Portinholas por costado
+No alto da superestrutura: roda
+Em cima
+Embaixo, diante da cabine
+Não mexer
+Corrimão nas bordas
+Em outra etapa
+Lampiões de popa
+Escadas para cima, dos lados da porta
+Duas
+Uma
+Sem escadas
+Sem entrada
+Uma
+Porta dupla
+Duas, pelos costados
+Três
+Entradas pelo convés
+Entradas pelo convés, por ora ficam como estão
+Onde a entrada
+À esquerda
+No meio
+À direita
+Parede estreita: só cabe uma porta no meio
+Janelas na popa deste andar
+Janelas por costado
+Os conveses já existiam quando o grupo começou o navio: os vãos neles ficaram como estão.
+Abrir conforme o pedido
+Principal
+Abaixo do principal
+Inferior
+Calculando...
+Primeiro cavernas e mastros no pedido: as escotilhas ficam entre mastros
+Intervalo, da proa à popa
+Escotilha de carga, %s m por %s, por todos os conveses
+Aqui fica o vão da escotilha de carga do convés superior.
+De passagem, à frente dela
+De passagem, atrás dela
+não cabem, é apertado
+uma, no eixo
+duas lado a lado
+Escotilhas de passagem
+Junto a que mastro
+Ao da frente
+Ao de trás
+Como descer
+Escada de mão
+Escada com corrimão
+não dá, %s
+%s, no máximo %d
+Convés principal
+Convés abaixo dele
+As portinholas do castelo se pedem na página do castelo
+Portinholas nos dois costados: %d. Tábuas para elas %d, canhões, um para cada: %d, não é obrigatório pôr
+Convés abaixo do principal
+Andar do chapitéu
+Andar do chapitéu alto
+Não há onde prender: primeiro o convés da popa
+Andar
+Sacada aberta
+Galeria fechada
+Como está
+O que vai aqui
+Ao longo dos dois costados do castelo, com uma porta em cada.
+Avanço nos costados
+só a popa
+um vão
+dois
+quatro
+Por fora da galeria
+Sacada na popa toda
+Saídas para a sacada
+Onde as saídas
+Torre %d
+, demolir
+Torres
+Por enquanto nenhuma. Acrescente uma torre e escolha o lugar.
+Na popa
+Junto ao castelo
+Bombordo
+Estibordo
+A partir de que andar
+Diâmetro
+Andares
+Entrada por dentro
+Sacada em volta, saídas para ela
+sem sacada
+Deixar
+Demolir
+Tirar do pedido
+Mastros da proa à popa
+Mastro %d
+Tirar este
+Lugar
+%s m para a proa
+%s m para a popa
+meio
+Altura desde a quilha
+%s m acima do convés, vergas: %d
+Cores
+Ou por partes: escolha a parte, depois a cor
+madeira
+Encomendar...
+Vender: aqui compram
+Balcão vazio: a mercadoria ainda está vindo
+No estoque do grupo não há o que compram aqui: %s
+Na mochila não há o que compram aqui: %s
+carne, peixe, grão, verduras, sal, lenha
+gravetos, pedra, troncos, tábuas, minério, lingotes, couro
+tecido, lã, luminárias, louça, recipientes, sementes
+, leva %d
+, dá %d
+, aceitam %d
+Quem paga é o caixa do grupo: %d moedas, a aldeia tem %d. O comprado é de todos: será levado ao acampamento ou ao navio
+Toque num produto. Suas moedas: %d, no caixa: %d
+Leva por %d, dá por %d: 
+você recebe %d moedas
+Levar agora
+Trocar
+Por encomenda: %s
+Pagar %d e levar eu mesmo
+Entregar, %s: %d com o transporte
+Pago %d de %d. Se zarpar, desmontar o acampamento ou for preso antes do prazo, a encomenda se perde com o sinal.
+Isto não fica no balcão. O sinal é a metade, o resto quando estiver pronto. Se zarpar, desmontar o acampamento ou for preso antes do prazo, a encomenda se perde com o sinal. Nas cidades grandes o mesmo se vende pronto e mais barato.
+forjam aqui
+trazem de %s
+%s: %d, sinal %d, dias %d, %s
+Suas moedas: %d
+Ao balcão
+Entrega: para onde e em que embalar
+Não há para onde levar: nem o seu navio nem o acampamento do grupo estão perto.
+Para onde
+Em que embalar: o recipiente fica com você
+%s: entrega, %d moedas
+Com entrega: pagar %d, há %d
+Com entrega: recebe %d, há %d
+Entregar
+Embalamos e levamos. Pago: %d
+Você não tem gente sua.
+. Navio: %s
+foi buscar madeira
+espera você
+Ânimo: %s
+Motim: quem comanda a gente é %s. Suba a bordo e negocie ou retome o navio
+Exigem: %s. Resta: %s
+o tempo acabou
+%s: sob suspeita
+Ordem
+Ajudante sem mim
+Destituir, que escolham outro
+Novo capitão: %s
+Não há quem escolher
+Trancar o capitão
+Não há quem pôr no lugar dele
+Nomear capitão
+O ajudante cuida da gente quando você não está perto: amarra o culpado e traz para você julgar. Quem manda é você
+Os culpados são julgados pelo capitão
+Os culpados são presos pelo chefe
+Ele mesmo
+Primeiro pergunta a mim
+O navio, o porão e tudo a bordo ficam com eles. Aperte de novo se decidiu
+O acampamento e o estoque comum ficam com eles. Aperte de novo se decidiu
+tiraram um mau capitão
+tiraram o capitão sem motivo
+O capitão agora é %s
+, e %s é um simples marinheiro
+Certeza? Não tem volta
+E ficar como simples membro
+E ir embora sozinho
+Entregar a tripulação de vez: o comando será de %s
+Entregar o grupo de vez: o comando será de %s
+O navio, o porão e tudo a bordo ficam com eles
+O acampamento e o estoque comum ficam com eles
+Devolver o navio à aldeia %s
+Conserto. %s. Vão consertar sozinhos quando acalmar
+Conserto. %s
+Consertar os rombos
+Cessar fogo
+Munição no convés: %s
+Munição e água aos canhões...
+Pôr ou tirar canhões...
+Fim do navio
+Afundar...
+Desmanchar o navio...
+Afundar o navio
+Salvar os bens?
+Sim, o que couber
+Não, abrir o fundo já
+Certeza? O navio não volta
+Afundar
+Desmanchar o navio
+Parar o desmanche
+Na rampa
+Na água
+Certeza? O navio deixa de existir
+A tripulação deixa o navio
+Aos botes
+Para a margem mais próxima
+Para onde olho
+Ficar juntos, esperar
+Equipamento. %s
+Cancelar
+Equipar o navio
+Esvaziar até o casco
+Esvaziar: vai tudo para a margem, menos casco, mastros e portas. Equipar: devolvem ao lugar e completam com o estoque do acampamento
+Escotilhas dos conveses: abertas %d de %d
+Abrir as tampas
+Fechar as tampas
+Portinholas: abertas %d de %d
+Abrir portinholas
+Convés médio
+Convés nº %d de baixo para cima
+%s: abrir
+%s: fechar
+As escotilhas dos conveses já estão fechadas
+As escotilhas dos conveses já estão abertas
+Fechar as escotilhas dos conveses: %d
+Abrir as escotilhas dos conveses: %d
+As portinholas já estão abertas, os canhões em bateria
+As portinholas já estão fechadas
+Abrir portinholas! Canhões em bateria: %d
+Fechar portinholas! Canhões para dentro: %d
+Cessar fogo! Tempestade: recolher canhões, fechar portinholas
+Cessar fogo! As portinholas ficam abertas
+Cessar fogo!
+A tripulação vai montar caixotes e barris, amarrar ao convés e encher: balas e pólvora do porão, água da margem em baldes. De um caixote próximo se carrega mais rápido. Agora: %s.
+Balas: %s, caixotes
+Pólvora, barriletes
+Longe do fogo
+Onde guardar a pólvora
+Água no convés superior, barris abertos
+A chuva completa o barril aberto, a tempestade derrama. Não ponha água do mar: não dará para beber
+O canhão é lingado, içado com verga e roldana ou guindaste, descido pela escotilha de carga e puxado com cordas até o convés. Canhões no navio: %d, portinholas livres: %d, canhões à mão: %d.
+Todos os conveses
+Superior
+Médio
+Médio %d
+Convés: canhões postos
+Os dois
+Em andamento: %d de %d
+Parar: terminar este e chega
+Terminamos este e paramos
+Pôr canhões
+Tirar canhões
+Comércio. Moedas no caixa da tripulação: %d
+Negociar: %s
+Carga: %s, como está
+A esquadra abre as portinholas. Salva: %d, outros %d atiram assim que estiverem em bateria
+Portinholas em manobra: %d
+Portinholas
+Caixa do grupo: %d moedas
+Chamar os mercadores de volta
+Voltem! O que não venderam, tragam de volta
+Negociar com uma aldeia...
+Chamar de volta
+Chamando de volta
+Você ainda não conhece nenhuma outra aldeia
+Aldeia
+A sua aldeia está em guerra com ela: em casa ninguém vai cobrar
+Não há guerra com ela: vão de má vontade, e quem responde é você
+Quebrar navios
+Assalto
+Não há perto uma aldeia conhecida aonde se possa chegar
+Com quem negociar
+%s, %d m
+Guardar comida, dias: %d
+Vender: toque para mudar o número
+Comprar com o ganho e o caixa
+Vendem por umas %d, compram por %d. No caixa %d, a aldeia tem %d. Levam %d kg, cada um carrega até %d
+Mandar negociar
+nada
+, %d moe.
+Caça
+Missão
+Outra aldeia...
+Fabricar
+Fazer qualquer coisa...
+Casa...
+Mobiliar a casa...
+Uma cabana aqui
+Navio...
+Montar andaimes...
+Desmontar andaimes
+Navio na rampa. %s
+Fechar os rombos
+Amarrar uma balsa
+Balsa com canhão
+Ajudar a carregar
+Abrir...
+Armar laços
+Recolher laços
+Vão recolher os laços e pôr no estoque
+Rampa, quilha e todo o resto para um navio do tamanho certo ficam na página “Navio”: lá também estão a madeira e as peças prontas.
+%s %d, há %d
+%s. Precisa de: %s. O que faltar eles conseguem; ao desmontar, tudo volta ao estoque.
+Montar andaimes
+Você está num navio alheio. A sua gente espera na margem
+Salva: %d. Outros %d atiram assim que estiverem em bateria
+Abrir portinholas, canhões em bateria! Carregados: %d, atiram assim que estiverem prontos
+. E outras dívidas: %d
+. Estamos com fome, vizinho. É preciso fazer alguma coisa.
+! O que manda?
+, vizinho!
+, vizinho! Dormiu bem no lugar novo?
+! Venha à noite para perto do fogo, a gente conversa.
+%s. Ouvimos dizer que os seus se amotinaram contra você. Não espere que alguém vá junto.
+Reclamar: fui roubado
+Recuperar o que levaram
+Negociar do navio “%s”
+O seu bom nome aqui vai sofrer. Chama mesmo assim?
+Assuntos da cidade
+Pegar a ração
+Estoque comum e meus assuntos
+Vamos à missão: %s
+Me oferecer como chefe
+Pedir para morar aqui
+Quem é o chefe aqui?
+O nosso chefe é %s
+. Procure para %s, a uns %d metros
+. À noite fica perto do fogo
+Viva com decência e use a cabeça.
+Tudo está disponível desde o começo. Se faltam braços, contrate gente ou faça você mesmo.
+Ajudou uma aldeia, vão lembrar. Roubou, vão lembrar também, e contar aos vizinhos.
+O bom nome se ganha em semanas e se perde numa noite.
+O boato vai atrás de você: a pé de aldeia em aldeia, e com os navios, mais rápido.
+Pagou, não é mais procurado. Mas o bom nome se recupera com atos.
+Tripulação com fome se amotina. Bem alimentada, perdoa.
+Se você solta um ladrão, os outros vão achar que todos podem.
+Quem manda pega por último. Senão, outro vai mandar.
+Não carregue peso nas costas: barril se rola, fardo se arrasta, canhão se ergue com guindaste.
+Feche as portinholas antes da tempestade, não durante.
+Antes de zarpar, veja quanta água há nos barris.
+Casa sem apoio cai. A que está sobre a sua cabeça também.
+O teto da mina se segura com escoras, não com esperança.
+Na chuva a fogueira come mais lenha.
+Durma bem. Quem está cansado demora mais para cortar e se machuca mais.
+Se você se perder, siga o rio: perto da água mora gente.
+A aldeia que você ajuda um dia vai construir uma cadeia. Pense em quem vai entrar nela primeiro.
+O mar não perdoa buracos abaixo da água. Tenha sacos de areia à mão.
+Quer mandar? Primeiro trabalhe junto com todos.
+Casa alheia não é lugar de passagem. Ainda mais de noite.
+Animal ferido deixa gotas no chão. Siga-as.
+Peça lugar num navio que passa: o mundo é maior do que parece da margem.
+Cortou uma árvore, plante outra. Depois vai agradecer a si mesmo.
+Pegar um bote alheio sem pedir tem outro nome.
+Julga-se pelos atos, não pelas palavras. Você e o seu capitão.
+Um chefe justo vale mais que um celeiro cheio.
+Não sabe como fazer? Pense em como faria em casa. É bem provável que funcione.
+Na loja dá para trocar: entregue carne crua, leve assada. Pegou uma coisa na mão, pague ou devolva ao balcão: se sair com ela, vão achar que é ladrão.
+Na aldeia o canhão se forja por encomenda: o sinal é a metade, o prazo é de dois a três dias. Se zarpar antes, perde o canhão e o sinal. Na cidade o mesmo se vende pronto e mais barato.
+As aldeias guerreiam entre si, e ajudar uma ofende a outra. A notícia demora: primeiro olham torto e não negociam, depois mandam ir embora, batem ou recebem com armas. Entregue, pague, convença, fuja ou lute: você decide.
+Com o grupo junto ninguém tenta roubar. Se roubarem, reclame com os amigos: vão juntar gente ou repartir. E, acabada a guerra, dá para recuperar parte. Ajudar os dois lados também sai caro: os dois confiam menos.
+Assassinato e incêndio dão cadeia. Você vai andando, até a marca, com um guarda ao lado: se parar ou desviar, ele grita, depois bate. Cumpra a pena, trabalhe de dia, afrouxe um tronco com as mãos ou cave sob a parede. O guarda ouve batidas por perto e olha lá dentro.
+Balas junto ao canhão: carrega-se mais rápido. Amarre com corda.
+Mantenha longe do fogo. Amarre com corda.
+Água doce no convés. Encha com balde, beba, apague incêndios.
+Arme junto aos arbustos, longe de gente e de fogo, com isca. Pega lebre, raposa, galinha e macaco.
+Para corça e cervo. Javali e lobo rompem o laço.
+julga, aldeia %s
+Notícias
+Navios
+Comércio
+Ajuda
+Guerra
+Lei
+Você está longe, no comando está %s. As ordens antigas seguem valendo, as novas eles ouvem quando você voltar
+O que aconteceu na aldeia nos últimos dias
+Diga o que construir a seguir. À direita, quanto material há e quanto é preciso; o que faltar eles conseguem
+Toque num navio livre para mandá-lo em viagem. Só constroem navios como os que já viram aqui
+Escolha os vizinhos, depois toque na mercadoria: quanto levamos e o que pegar em troca
+Os vizinhos lembram do bem: mande comida, material ou gente para ajudar
+A guerra custa gente e confiança. Se perder, vamos pagar tributo
+Ouça todos e decida pela culpa. Se condenar um inocente ou soltar um ladrão, o povo vai lembrar
+Em que se esforçar e quanta comida guardar. Toque num objeto para pegar ou dar
+Estoque comum: por dia dá para pegar um pouco. O que é seu também se dá aqui, e conta a seu favor
+Adultos %d, crianças %d
+Homens %d, mulheres %d
+Lugares para famílias: %d
+Comida para %s %s
+dias
+Gente: %s
+A assembleia será %s
+amanhã
+em dois dias
+Vice-chefe: %s
+Deixar o cargo
+Certeza? Toque de novo
+Vão escolher outro, e você continua morador. O seu bom nome não sofre
+A sua parte do trabalho: %d de %d
+Vão conferir em %s %s. Contam comida, material e ajuda à aldeia
+Casa: a %d metros daqui
+A sua casa ainda está em obras, durma perto do fogo
+Sair da aldeia
+A casa vai para outros, mas o bom nome fica com você
+Por enquanto tudo calmo
+há %d d.
+Agora e a seguir
+Não há obras agora
+Antes
+Casas
+Economia
+%s: pronto em %d%%
+%s: ordem recebida
+Em que se esforçar
+Guardar comida para %d %s
+Estoque comum: pegar
+Pegou: %s
+O que é seu: dar
+Deu: %s
+Vazio
+Nossos navios
+Bote, %s m
+Navio, %d m
+em viagem
+Sem ordem não saem em viagem
+Também saem em viagem por conta própria
+Ainda não conhecemos vizinhos
+Vai um navio, leva %d kg
+Vão levar nos ombros, no máximo %d kg
+. Escolhidos %d kg
+Nada
+Enviar: ganhamos %d, gastamos %d
+No nosso caixa %s, eles têm %s
+Levamos para vender
+dão %d
+Comprar deles
+pedem %d
+Ordem recebida: preparam-se para ir à aldeia %s
+lá há fome, esperam comida
+estão construindo, material e braços vêm a calhar
+vivem sem aperto, mas um presente alegra
+Enviar o escolhido
+Mandar três para ajudar, sem carga
+O que enviar
+%s: moradores %d. Se houver luta, %s
+Declarar guerra
+Declarar mesmo? Toque de novo
+O comércio com eles vai parar, os amigos deles vão nos dar as costas, os nossos vão resmungar
+Guerra declarada
+Levar a gente à guerra
+Vão até %d pessoas. Se vencermos, pagam tributo
+Pegam em armas e partem
+Presentes: %s
+Propor paz
+Com presentes aceitam mais fácil
+Fizemos as pazes
+Agora não há quem julgar. Se vierem com uma disputa, chamam você
+Perguntar: %s
+Perguntar aos vizinhos
+Vizinhos
+A sua decisão: %s
+Deixar ir em paz
+Seis moedas para o caixa
+Cortar árvores e construir para todos
+Um dia e meio trancado
+Vai embora e não volta
+Estão na cadeia
+sai em %s %s. Toque para soltar
+Mandar em viagem
+Mandar aos portos próximos
+Ordem recebida: carregam e partem. Dá para ir junto, suba a bordo antes da partida
+Portos em ordem
+Ainda não conhecemos portos
+O que levar, %d kg
+%s: cuidado, árvore caindo!
+atingido por um tronco
+ do grupo
+ da tripulação
+alheio
+, armado
+Isca: 
+Pôr isca
+. Há gente ou fogo perto: os animais não chegam
+. Lugar descampado: precisa de isca
+. No laço 
+, já podre
+, se debate
+Abater
+, disparou em vão
+, vazio
+Armar
+, laço rompido
+Consertar
+Mais de %d laços não dá para cuidar: tire um velho
+Aqui está molhado
+Íngreme demais
+O laço se arma a céu aberto, no chão
+Já há um laço perto
+O laço disparou: %s!
+tropeçou
+Você tropeçou num laço
+Bom lugar: animais passam por aqui
+Gente ou fogo perto: os animais não chegam

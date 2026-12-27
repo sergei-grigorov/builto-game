@@ -26,7 +26,7 @@ func run(t: Node, seed_v: int) -> void:
 	if only.contains("w"):
 		await _walk(f, w)
 	if only.contains("s"):
-		for z: float in [470.0, 380.0, 250.0, 120.0, 4.0]:
+		for z: float in [470.0, 250.0, 4.0]:
 			await _spot(f, z, w)
 
 
@@ -64,6 +64,13 @@ func _spot(f: Transform3D, z: float, w: Dictionary) -> void:
 		ms.append((Time.get_ticks_usec() - u) / 1000.0)
 		u = Time.get_ticks_usec()
 	ms.sort()
+	# Счётчик движка держит худшее за секунду: берём по одному числу в секунду и середину из них.
+	var cpu: Array[float] = []
+	for i in 15:
+		await T.get_tree().create_timer(1.05, true, false, true).timeout
+		cpu.append(_cpu())
+	cpu.sort()
+	print("  процессор за 15 с: середина %.2f мс, худшая секунда %.2f" % [cpu[7], cpu[-1]])
 	print("место %.0f м: кадр %.2f мс, p95 %.2f, худший %.2f, процессор %.2f мс, вызовов %d, треугольников %d тыс, судов %d (ближе 330 м %d), людей %d, узлов %d" % [z, ms[120], ms[228], ms[-1], _cpu(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, _ships(), _ships(330.0), G.folk.people.size(), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))])
 
 

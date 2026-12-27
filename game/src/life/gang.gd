@@ -91,7 +91,7 @@ class Band:
 				Debt.options(a, Culprit.debtor(id))
 			if me:
 				G.folk.culprit.plot.options(a, G.folk.culprit.crew(), q, false)
-			if me and trust >= 4 and G.folk.squad.mates.size() < Squad.MOST:
+			if me and trust >= 4 and not Complement.crowded(G.folk.squad):
 				a.list.append(Acts.act(Lang.t("Позвать к себе в отряд"), "@talk", "", 0.0, func() -> void:
 					var sly := G.folk.grudge.split(q.village)
 					if absi(hash([q.seed_v, G.sky.day()])) % 10 < 4 + trust - roundi(7.0 * sly):
@@ -309,10 +309,11 @@ class Band:
 			for id: String in ids:
 				var p := Mine.vein(w, near, Mine.mat_of(id), Mine.SEEK)
 				if p != Vector3.INF:
-					m.id = id
-					Mine._found.call_deferred(s, m, p)
+					(func() -> void:
+						m.id = id
+						Mine._found(s, m, p)).call_deferred()
 					return
-			Mine._found.call_deferred(s, m, Vector3.INF))
+			Mine._found.call_deferred(s, m, Vector3.INF), true)
 
 	func step(dt: float) -> void:
 		var p := G.player.global_position
@@ -371,14 +372,20 @@ class Band:
 		hull.last = G.sky.time
 		var k := float(hull.got) / float(hull.need)
 		var st := 0 if k < 0.3 else 1 if k < 0.6 else 2 if k < 0.85 else 3
-		if k >= 1.0 and d < 130.0:
-			_launch()
+		if hull.has("going"):
+			_afloat()
 			return
 		if d > 130.0:
 			return
-		if not is_instance_valid(ship) or int(hull.stage) != st:
+		if not is_instance_valid(ship) or int(hull.stage) != st and not _watched():
 			hull.stage = st
 			raise_hull(st)
+			_fit = null
+		elif int(hull.stage) < st:
+			_grow()
+		if k >= 1.0 and int(hull.stage) == 3:
+			_launch()
+			return
 		# Кто-то всегда у корпуса с молотком.
 		for i in range(1, squad.mates.size()):
 			var q := squad.person(squad.mates[i])
@@ -392,6 +399,21 @@ class Band:
 			q._left = 0.0
 
 	## Корпус на берегу на полозьях: киль и шпангоуты, обшивка, палуба, мачта.
+	var _fit: Fitout = null  # что ещё не поставлено до следующей стадии
+
+	## Игрок смотрит: корпус растёт деталь за деталью, пока у борта кто-то работает.
+	func _grow() -> void:
+		if not squad.mates.any(func(m: Dictionary) -> bool:
+			var q := squad.person(m)
+			return q != null and q._on and q.global_position.distance_to(ship.global_position) < ship._len * 0.5 + 4.0):
+			return
+		if _fit == null or _fit.ship != ship:
+			_fit = Fitout.new(ship, hull.kind, false, int(hull.stage) + 1)
+		_fit.step()
+		if _fit.done():
+			hull.stage = int(hull.stage) + 1
+			_fit = null
+
 	func raise_hull(st: int) -> void:
 		drop_hull()
 		var to := G.arr_xf(hull.to)
@@ -413,15 +435,48 @@ class Band:
 			ship.queue_free()
 		ship = null
 
-	## Спуск: судно у берега, команда на борту. Есть куда плыть - идут первым рейсом, игрок в доле.
+	## Смотрит ли игрок на корпус: при нём разом ничего не прибавляется.
+	func _watched() -> bool:
+		var cam := G.player.camera.global_transform
+		var o := G.arr_xf(hull.to).origin + Vector3(0, 1.0, 0) - cam.origin
+		return o.length() < 7.0 or o.length() < 130.0 and o.normalized().dot(-cam.basis.z) > 0.15
+
+	## Спуск: артель выбивает подпорки, и тот самый корпус съезжает в воду.
 	func _launch() -> void:
-		var a := home()
 		var l := float(Shipwright.PLANS[hull.kind].l)
-		var berth := Harbor.dock({"shore": hull.shore}, l)
-		drop_hull()
-		var s := Shipwright.spawn(hull.kind, Transform3D(Basis(Vector3.UP, float(hull.shore[2])), berth), 3)
+		var s := ship
+		hull.going = true
+		s.remove_meta("gang")
+		s.set_physics_process(true)
+		s.helpers = squad
+		s.berth = Harbor.dock({"shore": hull.shore}, l)
+		s.go_water(true, (hull.get("props", []) as Array).map(func(i: Variant) -> int: return int(i)))
+		hull.props = []
+		G.say(Lang.t("Энтузиасты спускают своё судно"), "ok")
+
+	## Судно на воде: команда поднимается на борт сама. Есть куда плыть - идут первым рейсом, игрок в доле.
+	func _afloat() -> void:
+		var s := ship
+		if not is_instance_valid(s) or s.lost:
+			# Открыли запись посреди спуска: корпус уже сам по себе, ищем его у берега.
+			var o := G.arr_xf(hull.to).origin
+			for n: Node in G.game.vehicles.get_children():
+				var w := n as Vehicle
+				if w and not w.lost and w.folk == v and w.global_position.distance_to(o) < 70.0 and absf(w._len - float(Shipwright.PLANS[hull.kind].l)) < 2.5:
+					ship = w
+					w.helpers = squad
+					return
+			hull = {}
+			return
+		if s.hauling:
+			return
+		if s.berth != Vector3.INF and s.global_position.distance_to(G.player.global_position) < 130.0:
+			return  # ещё подводят к причалу
+		var a := home()
+		ship = null
+		s.helpers = null
+		s.berth = Vector3.INF
 		s.moored = true
-		G.snd.any("splash", 2, berth)
 		var was := me
 		var go := false
 		for b in G.folk.around(at, 3, true):
@@ -433,6 +488,7 @@ class Band:
 				t.t = 0.09
 				t.hired = was
 				t.share = 30 + trust * 4 if was else 0
+				_man(t, s)
 				G.say(Lang.t("Судно спущено! Поднимайся на борт: идём в деревню %s, выручка на всех") % b.name if was else Lang.t("Энтузиасты спустили своё судно и уходят в деревню %s") % b.name, "ok")
 				go = true
 				break
@@ -443,6 +499,17 @@ class Band:
 		G.folk.gang.list.erase(self)
 
 	## Разойтись: лагерь снят, люди ушли.
+	## Те же люди идут на судно командой, остальные расходятся.
+	func _man(t: Dictionary, s: Vehicle) -> void:
+		var who := []
+		for m: Dictionary in squad.mates.duplicate():
+			var q := squad.person(m)
+			if q and not q.dead and who.size() < (1 if s._len < 5.0 else 2 if s._len < 9.0 else 4):
+				squad._free(q)
+				who.append(q)
+				squad.mates.erase(m)
+		G.folk.harbor.take_on(t, s, who)
+
 	func close() -> void:
 		drop_hull()
 		if not squad.camp.is_empty():
@@ -451,8 +518,7 @@ class Band:
 			var q := squad.person(m)
 			if q:
 				squad._free(q)
-				G.folk.people.erase(q)
-				q.queue_free()
+				q.depart()
 		if is_instance_valid(squad._heap):
 			squad._heap.queue_free()
 		squad.mates.clear()

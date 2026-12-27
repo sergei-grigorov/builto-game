@@ -14,7 +14,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.set_weather("clear", 90.0)
 	G.sky.wind = 0.1
 	G.sky.time = 3.35
-	vil = G.folk.around(G.player.global_position, 3)[0]
+	vil = load("res://tests/run_towns.gd").alive(8)
 	var a := OS.get_cmdline_user_args()
 	var only: String = a[3] if a.size() > 3 else "tlrsc"
 	_rules(t)
@@ -388,11 +388,14 @@ func _ship(t: Node) -> void:
 	if afloat:
 		var l := c.convoy.of(m).boat
 		await wait(t, func() -> bool: return is_instance_valid(l) and l._step == "row" and l._t > 4.0, 60.0)
-		var gaze := s.mates.filter(func(o: Dictionary) -> bool:
+		var look := func() -> int: return s.mates.filter(func(o: Dictionary) -> bool:
 			var q := s.person(o)
 			if q == null or (q.brain as Mate).post.is_empty():
 				return false
 			return Convoy._rail(v, 1.0).any(func(p: Vector3) -> bool: return p.distance_to((q.brain as Mate).post.at) < 0.3) or Convoy._rail(v, -1.0).any(func(p: Vector3) -> bool: return p.distance_to((q.brain as Mate).post.at) < 0.3)).size()
+		# Дело ночью: поднимаются из гамаков в трюме, и дойти до борта надо время.
+		await wait(t, func() -> bool: return look.call() >= 2 or not is_instance_valid(l) or l._step != "row", 40.0)
+		var gaze: int = look.call()
 		t.ok(l.men.size() == 3 and gaze >= 2, "в шлюпке %d, у борта смотрят %d" % [l.men.size(), gaze])
 		if is_instance_valid(l):
 			await Y._look(t, l.global_position + Vector3(0, 0.6, 0), Vector3(5.0, 3.0, 6.0), "or_boat")
@@ -433,6 +436,8 @@ func _anchor(t: Node) -> void:
 	t.ok(rode, "вывели на палубу, связали и посадили в шлюпку")
 	await wait(t, func() -> bool: return m.held.step == "in" and m.held.how == "rope", 200.0)
 	var q := s.person(m)
+	var run := c.convoy.of(m)
+	print("    шаг ", m.held, " где ", q.global_position.snappedf(0.1), " вода ", G.world.water_level(q.global_position.x, q.global_position.z), " земля ", G.world.top(q.global_position.x, q.global_position.z), " лагерь ", s.camp.get("at"), " берег ", shore.snappedf(0.1), " шлюпка ", run.boat._step if run and is_instance_valid(run.boat) else "-", " сидит ", q.state, q.tied)
 	t.ok(m.held.step == "in" and m.held.how == "rope" and G.world.water_level(q.global_position.x, q.global_position.z) < -900.0, "сидит в лагере: %s" % Court.word(m))
 	await shoot(t, s, m, "or_camp")
 	print("    ", s.command("aboard"))
@@ -568,6 +573,8 @@ func _riot(t: Node) -> void:
 	await spoil(t, s)
 	G.sky.time += 0.25
 	await t.sec(1.5)
+	for o: Dictionary in s.mates.slice(1):
+		o.stale = 1.6  # кто верен, решает нрав, а нам нужен бунт, где недовольных больше
 	var had := s.mates.size()
 	var food := s.count("bread")
 	var d := s.save()

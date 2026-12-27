@@ -6,11 +6,12 @@ var kind := "arrow"
 var vel := Vector3.ZERO
 var dmg := 30.0
 var who: Node3D
+var mine := false  # ядро с судна игрока
 var _life := 6.0
 var _stuck := false
 
 
-static func fire(from: Vector3, v: Vector3, k: String, damage: float, shooter: Node3D) -> void:
+static func fire(from: Vector3, v: Vector3, k: String, damage: float, shooter: Node3D) -> Shot:
 	var s := Shot.new()
 	s.kind = k
 	s.vel = v
@@ -24,6 +25,7 @@ static func fire(from: Vector3, v: Vector3, k: String, damage: float, shooter: N
 	elif k == "ball":
 		var m := G.model("p_stone0", s, false)
 		m.scale = Vector3.ONE * 0.2
+	return s
 
 
 var _held := 0.0  # сколько ещё ждём, пока дом впереди станет твёрдым
@@ -109,6 +111,8 @@ func _physics_process(dt: float) -> void:
 		G.snd.at("collapse", h.position, 2.0)
 		G.build.blast(h.position, 1.5, 320.0)
 		if c is Vehicle:
+			if mine:
+				G.folk.hole.struck(c, h.position)
 			(c as Vehicle).smash(h.shape, 320.0, h.position)
 		if c.collision_layer == G.LAYER_TERRAIN:
 			G.terrain.dig(h.position, 0.8, 0.45)

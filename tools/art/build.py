@@ -12,6 +12,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import animals
 import bpy
+import dress
 import fish
 import flora
 import human
@@ -35,7 +36,7 @@ only = sys.argv[2] if len(sys.argv) > 2 else ""
 bpy.ops.wm.read_factory_settings(use_empty=True)
 os.makedirs(out, exist_ok=True)
 if only == "rigs":
-    r = {**human.rigs(), **animals.rigs()}
+    r = {**human.rigs(), **{"w_" + k: q for k, q in dress.rigs().items()}, **animals.rigs()}
     safe(write_rigs, f"{out}/rigs.bin", r)
     meta = json.load(open(f"{out}/meta.json"))
     meta |= {"animals": animals.META, "rig": human.RIG, "parent": human.PARENT, "beast": BEAST, "beast_parent": BEAST_PARENT}
@@ -50,7 +51,7 @@ if only == "models":
     json.dump(meta, open(f"{out}/meta.json", "w"))
     print(len(m), "моделей,", sum(len(x.arrays()[4]) for x in m.values()), "треугольников")
     sys.exit()
-r = {**human.rigs(), **animals.rigs()}
+r = {**human.rigs(), **{"w_" + k: q for k, q in dress.rigs().items()}, **animals.rigs()}
 safe(write_rigs, f"{out}/rigs.bin", r)
 json.dump({"animals": animals.META, "rig": human.RIG, "parent": human.PARENT, "trunks": flora.TRUNKS, "beast": BEAST, "beast_parent": BEAST_PARENT}, open(f"{out}/meta.json", "w"))
 print(len(m), "моделей,", sum(len(x.arrays()[4]) for x in m.values()), "треугольников;", len(r), "тел с костями,", sum(len(q[4]) for q in r.values()))

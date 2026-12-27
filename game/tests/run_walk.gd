@@ -13,7 +13,7 @@ func run(t: Node, seed_v: int) -> void:
 	for q in G.folk.around(G.player.global_position, 14):
 		if q.style == "wood" and not q.has("empty") and not Fate.holds(q):
 			Ages.hurry(q)
-			if (q.done as Array).size() > 4 and int(q.pop) > 3 and Ages.room(q):
+			if (q.done as Array).size() > 4 and int(q.pop) > 3 and Ages.room(q) and load("res://tests/run_towns.gd").places(q, 2, false):
 				v = q
 				break
 	if v.is_empty():
@@ -22,6 +22,9 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.time = floorf(G.sky.time) + 0.40
 	await t.stand(t.ground(v.p.x - 9, v.p.z - 5) + Vector3(0, 0.6, 0))
 	t.ok(await t.till(func() -> bool: return v.get("crew") != null and _men(v).size() > 3, 40.0), "жители на месте: %d" % _men(v).size())
+	if int(v.pop) < 8:
+		v.pop = 8  # на хуторе строят втроём: дом за две минуты не поднять
+		G.folk._people(v)
 	v.queue.clear()
 	v.erase("site")
 	v.stage = ""
@@ -48,9 +51,9 @@ func _men(v: Dictionary) -> Array:
 	return G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == v and not q.guest)
 
 
-func _one(v: Dictionary) -> Person:
+func _one(v: Dictionary, no: Array = []) -> Person:
 	for q: Person in _men(v):
-		if not q.kid and q.brain == null:
+		if not q.kid and q.brain == null and not q in no:
 			return q
 	return null
 
@@ -158,9 +161,29 @@ func _lane(t: Node, v: Dictionary, long: float) -> Array:
 	return []
 
 
-## Послать жителя из a в b и смотреть за ним каждый шаг. see(житель) зовётся, пока он не дойдёт. Возвращает, дошёл ли.
-func _send(t: Node, q: Person, a: Vector3, b: Vector3, see: Callable, limit := 30.0) -> bool:
+## Послать жителя из a в b и смотреть за ним каждый шаг. see(житель) зовётся, пока он не дойдёт. Отдаёт дошедшего, null - никто.
+## Деревня живёт своей жизнью: его могут позвать по делу (тогда идёт заново) или послать к игроку с разговором (тогда идёт другой).
+func _send(t: Node, v: Dictionary, a: Vector3, b: Vector3, see: Callable, limit := 30.0) -> Person:
+	var busy := []
+	for turn in 6:
+		var q := _one(v, busy)
+		if q == null:
+			print("    послать некого: занятых %d из %d" % [busy.size(), _men(v).size()])
+			return null
+		var got: String = await _walked(t, q, a, b, see, limit)
+		if got == "дошёл":
+			return q
+		if got == "не дошёл":
+			return null
+		if got == "занят":
+			busy.append(q)
+	return null
+
+
+func _walked(t: Node, q: Person, a: Vector3, b: Vector3, see: Callable, limit: float) -> String:
 	q._drop_steps()
+	q._way.clear()
+	q._path.clear()
 	q._get_up()
 	q.global_position = a + Vector3(0, 0.1, 0)
 	q.velocity = Vector3.ZERO
@@ -169,15 +192,24 @@ func _send(t: Node, q: Person, a: Vector3, b: Vector3, see: Callable, limit := 3
 	q._go(b)
 	q._t = 200.0
 	var t0 := Time.get_ticks_msec()
+	var trace := []
 	while Time.get_ticks_msec() - t0 < limit * 1000.0:
 		await t.get_tree().physics_frame
+		if q.brain != null or not q._steps.is_empty():
+			print("    %s позвали: разум %s %s, дело %s" % [q.pname, q.brain.label(q) if q.brain else "-", q.brain.task if q.brain else "", q._steps.map(func(s: Dictionary) -> String: return str(s.get("do", "")))])
+			if q.brain != null:
+				return "занят"
+			return "позвали"
 		see.call(q)
 		if G.flat(q.global_position - b).length() < 1.0:
-			return true
+			return "дошёл"
+		if Time.get_ticks_msec() - t0 > trace.size() * 2000:
+			trace.append("%.1f м %s %s%s%s путь %s дорожка %d упирался %d говорит %.1f испуг %.1f" % [G.flat(q.global_position - b).length(), str(q.global_position.snappedf(0.1)), q.state, " стена" if q.is_on_wall() else "", "" if q.is_on_floor() else " в воздухе", str(Array(q._path).slice(0, 2).map(func(e: Vector3) -> Vector3: return e.snappedf(0.1))), q._way.size(), q._path_v, q._talk, q._scare])
 		q._goal = b
 		q.state = "walk"
 		q._t = 200.0
-	return false
+	print("    не дошёл ", q.pname, ": ", " | ".join(trace))
+	return "не дошёл"
 
 
 func _log(t: Node, v: Dictionary) -> void:
@@ -185,28 +217,43 @@ func _log(t: Node, v: Dictionary) -> void:
 	t.ok(not way.is_empty(), "дорожка для бревна есть")
 	if way.is_empty():
 		return
-	var q := _one(v)
 	var d := (way[1] as Vector3 - way[0] as Vector3).normalized()
 	var c: Vector3 = t.ground((way[0].x + way[1].x) * 0.5, (way[0].z + way[1].z) * 0.5)
 	var b := G.loose.spawn({"id": "log", "n": 1}, Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)), c + Vector3(0, 0.25, 0)), Vector3.ZERO)
 	(v.crew as Crew).take(b.get_instance_id())  # занято: никто не унесёт
 	await t.sec(1.5)
 	b.freeze = true
+	var off := G.flat(b.global_position - c).length()
+	var box := {"on": 0, "in": 9.0, "up": 0.0, "shot": 0, "by": 99.0}
 	await t.put(c + Vector3(0, 0.2, 0) + d.cross(Vector3.UP) * 4.5)
 	await t.aim(c + Vector3(0, 0.5, 0))
-	var box := {"on": 0, "in": 9.0, "up": 0.0, "shot": 0}
 	var top := b.global_position.y + b._size.y * 0.5
-	var ok: bool = await _send(t, q, way[0], way[1], func(m: Person) -> void:
+	var road := []
+	var q: Person = await _send(t, v, way[0], way[1], func(m: Person) -> void:
+		if road.size() < 40 and G.flat(m.global_position - c).length() < 5.0 and (road.is_empty() or (road[-1] as Vector3).distance_to(m.global_position) > 1.0):
+			road.append(m.global_position)
 		var o := b.global_transform.affine_inverse() * m.global_position
 		var feet := m.global_position.y + m._sk.position.y * m.scale.y
 		box.up = maxf(box.up, feet - m.global_position.y)
+		box.by = minf(box.by, G.flat(m.global_position - b.global_position).length())
 		if absf(o.x) < b._size.x * 0.5 and absf(o.z) < b._size.z * 0.5:
 			box.on = int(box.on) + 1
 			box["in"] = minf(box["in"], feet - top)
 			if int(box.shot) == 0:
 				box.shot = 1
 				t.shot("w_log"))
-	t.ok(ok and int(box.on) > 0, "перешёл через бревно: %d шагов над ним" % int(box.on))
+	t.ok(q != null and int(box.on) > 0, "перешёл через бревно: %d шагов над ним" % int(box.on))
+	print("    бревно откатилось на %.1f м от дорожки, прошёл от его середины в %.1f м, наклон его %.2f" % [off, box.by, b.global_basis.x.y])
+	if int(box.on) < 1:
+		var f := Transform3D(Basis(d.cross(Vector3.UP), Vector3.UP, -d), c).affine_inverse()
+		print("      шёл (вбок, вдоль): ", road.map(func(p: Vector3) -> Vector2: return G.flat(f * p).snappedf(0.1)))
+		for e: Array in Detour.near(way[0], way[1]) + Route.stacks(v) + Route.yards(v, v.fire):
+			var o: Vector3 = f * (e[3] as Transform3D).origin
+			if G.flat(o).length() < 6.0:
+				print("      рядом преграда %s: (%.1f, %.1f), %.1f x %.1f м" % [e[5] if e.size() > 5 else "дом", o.x, o.z, e[1] * 2.0, e[2] * 2.0])
+	if q == null:
+		b.queue_free()
+		return
 	t.ok(float(box["in"]) > -0.05, "ступни над бревном, а не в нём: %.2f м" % float(box["in"]))
 	await t.sec(0.6)
 	t.ok(absf(q._sk.position.y) < 0.03, "а сойдя, снова на земле: %.2f, поднимался на %.2f" % [q._sk.position.y, float(box.up)])
@@ -217,7 +264,6 @@ func _heap(t: Node, v: Dictionary) -> void:
 	var way := _lane(t, v, 9.0)
 	if way.is_empty():
 		return
-	var q := _one(v)
 	var d := (way[1] as Vector3 - way[0] as Vector3).normalized()
 	var x := d.cross(Vector3.UP)
 	var c: Vector3 = t.ground((way[0].x + way[1].x) * 0.5, (way[0].z + way[1].z) * 0.5)
@@ -230,7 +276,7 @@ func _heap(t: Node, v: Dictionary) -> void:
 	await t.put(c + Vector3(0, 0.2, 0) - d * 3.0 + x * 5.0)
 	await t.aim(c + Vector3(0, 0.5, 0))
 	var box := {"in": 0, "shot": 0}
-	var ok: bool = await _send(t, q, way[0], way[1], func(m: Person) -> void:
+	var q: Person = await _send(t, v, way[0], way[1], func(m: Person) -> void:
 		for b in all:
 			var o := b.global_transform.affine_inverse() * m.global_position
 			if absf(o.x) < b._size.x * 0.5 and absf(o.z) < b._size.z * 0.5:
@@ -238,7 +284,7 @@ func _heap(t: Node, v: Dictionary) -> void:
 		if int(box.shot) == 0 and G.flat(m.global_position - c).length() < 1.6:
 			box.shot = 1
 			t.shot("w_heap"))
-	t.ok(ok and int(box["in"]) == 0, "бочки на дороге обошёл: дошёл %s, внутри них %d шагов" % [ok, int(box["in"])])
+	t.ok(q != null and int(box["in"]) == 0, "бочки на дороге обошёл: дошёл %s, внутри них %d шагов" % [q != null, int(box["in"])])
 	for b in all:
 		b.queue_free()
 
@@ -250,7 +296,7 @@ func _site(t: Node, v: Dictionary) -> void:
 	for i in 4:
 		if (v.queue as Array).is_empty():
 			G.folk._start_next(v)
-	t.ok(not (v.queue as Array).is_empty() and v.has("site"), "стройка начата: %s" % v.done[-1])
+	t.ok(not (v.queue as Array).is_empty() and v.has("site"), "стройка начата: %s, тесно %s, домов %d, участков %d" % [v.done[-1], v.has("tight"), v.done.size(), (v.get("lots", []) as Array).size()])
 	if (v.queue as Array).is_empty():
 		return
 	c.begin(v.done[-1], true)
@@ -277,8 +323,21 @@ func _site(t: Node, v: Dictionary) -> void:
 	var lay := 0.0
 	var t0 := Time.get_ticks_msec()
 	var shots := 0
+	var book := {}
+	var piles := PackedStringArray()
+	var was_ms := t0
+	var beasts := {}
 	while Time.get_ticks_msec() - t0 < 150000 and not (v.queue as Array).is_empty():
 		await t.sec(0.2)
+		# Меряем стройку, а не оборону: пришёл зверь - дерутся и прячутся все, и дом стоит. Хищников уводим.
+		for b: Creature in G.fauna.list.filter(func(q: Creature) -> bool: return Defend.wild(q)):
+			beasts[b.kind] = int(beasts.get(b.kind, 0)) + 1
+			G.fauna.list.erase(b)
+			b.queue_free()
+		tally(book, v, (Time.get_ticks_msec() - was_ms) * 0.001)
+		was_ms = Time.get_ticks_msec()
+		if was_ms - t0 > piles.size() * 15000:
+			piles.append("%.0f/%d" % [c.pile, need - (v.queue as Array).size()])
 		if (v.queue as Array).size() < need and c.pile < 6.0:
 			c.pile = 12.0  # чтобы стройка не ждала брёвен
 		elif Time.get_ticks_msec() - t0 > 40000:
@@ -305,7 +364,7 @@ func _site(t: Node, v: Dictionary) -> void:
 			var y := G.world.top(q.global_position.x, q.global_position.z)
 			if q.global_position.y - y > 0.75 and Route.gap(site, q.global_position) < 1.5:
 				air[k] = float(air.get(k, 0.0)) + 0.2
-			if not q._steps.is_empty() and not q._on and q._steps[0].go != Vector3.INF:
+			if not q._steps.is_empty() and not q._on and q.alarm.is_empty() and q._steps[0].go != Vector3.INF:
 				var w: Array = walk.get(k, [q.global_position, 0.0])
 				w[1] = float(w[1]) + 0.2
 				if G.flat(q.global_position - (w[0] as Vector3)).length() > 1.2:
@@ -322,6 +381,12 @@ func _site(t: Node, v: Dictionary) -> void:
 	lay = need - (v.queue as Array).size()
 	print("    за %.0f с положено %d деталей из %d; внутри %s, в воздухе %s, топтались %s" % [(Time.get_ticks_msec() - t0) / 1000.0, lay, need, inside.values(), air.values(), stuck.values()])
 	t.ok(lay > 12, "дом растёт: %d деталей" % lay)
+	print("    хищников увели: ", beasts)
+	print("    деталей в минуту: %.1f" % (lay / maxf(0.1, (Time.get_ticks_msec() - t0) / 60000.0)))
+	print("    материал/уложено раз в 15 с: ", " ".join(piles))
+	told(book, v)
+	if lay <= 12:
+		print("    до костра %.0f м, материала %.0f, ступень %s, первая деталь %s, люди: %s" % [G.flat(o - f).length(), c.pile, v.get("stage", ""), str((v.queue as Array)[0][0]), _men(v).map(func(q: Person) -> String: return "%s %s %s" % [q.role, last.get(q.get_instance_id(), "?"), q.brain.label(q).split("\n")[0] if q.brain else ""])])
 	t.ok(inside.values().all(func(s: float) -> bool: return s < 2.5), "внутрь стен с ношей не лезут")
 	t.ok(air.values().all(func(s: float) -> bool: return s < 1.0), "по воздуху и по стенам не ходят")
 	t.ok(stuck.size() < 2, "никто не топчется у стены: %d" % stuck.size())
@@ -352,8 +417,17 @@ func _inside(t: Node, v: Dictionary) -> void:
 		q.state = "walk"
 		q._goal = v.fire
 		q._t = 60.0
-		var out: bool = await t.till(func() -> bool: return Route.gap(site, q.global_position) > 0.1, 14.0)
+		# Четырнадцать секунд игры, а не по часам на стене: на занятой машине после кладки кадры стоят, и человек не успевает и шагнуть.
+		var ms := Time.get_ticks_msec()
+		var out := false
+		for i in 140:
+			await t.sec(0.1)
+			out = Route.gap(site, q.global_position) > 0.1
+			if out:
+				break
 		t.ok(out or (v.queue as Array).is_empty(), "стены вокруг, положено %d%%: вышел" % int(100.0 - part * 100.0))
+		if not out:
+			print("    по часам на стене прошло %.0f с, разум %s, говорит %.1f, тревога %s, лежит %s" % [(Time.get_ticks_msec() - ms) * 0.001, q.brain.label(q).split("\n")[0] if q.brain else "-", q._talk, not q.alarm.is_empty(), q._lying])
 		if not out:
 			print("    от стены ", Route.gap(site, q.global_position), " место ", site[0] * q.global_position, " путь ", Array(q._way).map(func(e: Vector3) -> Vector3: return site[0] * e), " состояние ", q.state, " шаги ", q._steps.size(), " выход ", Array(Route.leave(site, q.global_position)).map(func(e: Vector3) -> Vector3: return site[0] * e), " дверь ", site[4])
 
@@ -369,6 +443,9 @@ func _night(t: Node, v: Dictionary, bare: bool) -> void:
 					G.folk._start_next(v)
 			(v.crew as Crew).begin(v.done[-1], true)
 		(v.crew as Crew).pile = 0.0
+		if (v.queue as Array).is_empty() or not v.has("site"):
+			t.ok(false, "для ночёвки у соседей начата стройка: %s" % v.done[-1])
+			return
 		house = v.site
 		for i in 2:
 			(_men(v)[i] as Person).home = house + Vector3(0, 0.4, 0)
@@ -397,9 +474,13 @@ func _night(t: Node, v: Dictionary, bare: bool) -> void:
 		if not q._roofed(q.home) or G.flat(q.global_position - q.home).length() > 3.6:
 			out.append("%s %s, подстилка %s" % [q.pname, q.home, q._pad != null and q._pad.visible])
 		var chest := q._sk.global_transform * Vector3(0, 0.9, 0)
-		for p: Vector3 in spots:
-			close = minf(close, p.distance_to(chest))
-		spots.append(chest)
+		for p: Array in spots:
+			var gap := (p[0] as Vector3).distance_to(chest)
+			close = minf(close, gap)
+			if gap < 0.55:
+				var o: Person = p[1]
+				print("    вповалку %.2f м: %s дом %s место %d, крыша %s | %s дом %s место %d, крыша %s; чужой дом %s и %s" % [gap, o.pname, o.home, o._slot, o._roofed(o.home), q.pname, q.home, q._slot, q._roofed(q.home), o._own, q._own])
+		spots.append([chest, q])
 	t.ok(face > 0.9, "лежат лицом вверх: %.2f" % face)
 	t.ok(out.is_empty(), "%s: %s" % ["чей дом строят - ночуют у соседей" if bare else "спят дома", out])
 	t.ok(close > 0.55, "друг на друге не лежат: ближе всего %.2f м" % close)
@@ -452,3 +533,70 @@ func _camp(t: Node, v: Dictionary) -> void:
 	q._get_up()
 	q.state = "idle"
 	t.ok(not q._pad.visible and q._sk.rotation == Vector3.ZERO, "встал: подстилка убрана")
+
+
+# --- чем заняты люди
+
+
+## Чем человек занят сейчас. Чьё это поручение, видно по тому, кто его выдал.
+static func busy(q: Person, v: Dictionary) -> String:
+	if q.brain != null:
+		var sc: Script = q.brain.get_script()
+		var n := str(sc.get_global_name())
+		return "разум " + (n if n != "" else q.brain.label(q).replace("\n", " "))
+	if not q.alarm.is_empty():
+		return "тревога"
+	if q._steps.is_empty():
+		if q.state == "walk" and q._post != Vector3.INF:
+			return "идёт к своей работе"
+		return {"work": "своя работа", "walk": "гуляет", "idle": "стоит", "sit": "сидит", "sleep": "спит"}.get(q.state, q.state)
+	var how := "" if q._on else ", в пути"
+	var does := q._steps.map(func(e: Dictionary) -> String: return str(e.get("do", "")))
+	var who := ""
+	for e: Dictionary in q._steps:
+		var fn: Variant = e.get("fn")
+		if who == "" and fn is Callable and (fn as Callable).is_valid() and (fn as Callable).get_object() != null:
+			var sc: Variant = (fn as Callable).get_object().get_script()
+			who = str((sc as Script).get_global_name()) if sc is Script else ""
+	if q._steps.any(func(e: Dictionary) -> bool: return e.has("track")) or "aim" in does:
+		return "охота" + how
+	if "build" in does:
+		return "кладёт" + how
+	if who == "Crew" or who == "":
+		var c: Variant = v.get("crew")
+		var goal := Vector3.INF
+		for e: Dictionary in q._steps:
+			if e.get("do", "") == "drop" and e.get("go", Vector3.INF) != Vector3.INF:
+				goal = e.go
+		var home := is_instance_valid(c) and goal != Vector3.INF and (c as Crew).placed() and G.flat(goal).distance_to(G.flat((c as Crew).store())) < 4.0
+		return ("несёт на стройку" if home and q._load.visible else "за материалом" if home else "Crew " + "+".join(does)) + how
+	return "%s %s%s" % [who, "+".join(does), how]
+
+
+static func tally(book: Dictionary, v: Dictionary, dt: float) -> void:
+	var seen := 0
+	for q: Variant in G.folk.people:
+		if not is_instance_valid(q) or not is_same((q as Person).village, v) or (q as Person).kid:
+			continue
+		if (q as Person).guest and not (q as Person).brain is Lumber.Woodsman:
+			continue
+		seen += 1
+		var k := busy(q, v)
+		var row: Dictionary = book.get_or_add(k, {})
+		row[(q as Person).role] = float(row.get((q as Person).role, 0.0)) + dt
+	if int(v.pop) > seen:
+		var row: Dictionary = book.get_or_add("не на виду (в лесу %d)" % (G.folk.lumber.away(v).size() if v.has("cut") else 0), {})
+		row["все"] = float(row.get("все", 0.0)) + dt * (int(v.pop) - seen)
+
+
+static func told(book: Dictionary, v: Dictionary) -> void:
+	var sums := {}
+	var all := 0.0
+	for k: String in book:
+		sums[k] = (book[k] as Dictionary).values().reduce(func(a: float, b: float) -> float: return a + b, 0.0)
+		all += float(sums[k])
+	var keys := sums.keys()
+	keys.sort_custom(func(a: String, b: String) -> bool: return float(sums[a]) > float(sums[b]))
+	print("    занятия взрослых, всего %.1f человеко-минут, жителей %d, еды на %.1f дня, лесоповал %s, рядом вырублено %s:" % [all / 60.0, int(v.pop), Larder.days(v), v.has("cut"), v.has("bare")])
+	for k: String in keys:
+		print("      %4.1f мин %3.0f%%  %s: %s" % [float(sums[k]) / 60.0, 100.0 * float(sums[k]) / maxf(0.001, all), k, ", ".join((book[k] as Dictionary).keys().map(func(r: String) -> String: return "%s %.1f" % [r, float(book[k][r]) / 60.0]))])

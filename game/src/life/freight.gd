@@ -76,8 +76,11 @@ class Order extends RefCounted:
 	var last := 0.0
 	var toil := 0.0
 	var land_toil := 0.0
+	var mark := 0  # где что лежало и сколько с это длится без перемен
+	var stall := 0.0
 	var still := 0.0
 	var short := false  # лодка есть, а грести некому: новых дел на берегу пока не раздают
+	var idle := 0  # сколько раз подряд не нашлось свободных рук
 	var away := 0.0
 	var fit := 0.0
 	var hands := 0  # сколько своих на палубе
@@ -279,7 +282,7 @@ static func berth(v: Dictionary, s: Vehicle) -> Dictionary:
 		var z := clampf(q.z, -s._len * 0.30, s._len * 0.30)
 		var gap := Vector2(maxf(0.0, absf(q.x) - hw), q.z - z).length()
 		var cost := gap + absf(z) * 0.08 + (0.0 if (c[1] as Array).is_empty() else 0.05)
-		if gap < GANG and cost < bs:
+		if gap < GANG and cost < bs and (c.size() < 3 or _our_bank(v, p)):
 			bs = cost
 			best = {"foot": p, "root": c[1], "side": side, "z": z, "gap": gap}
 	if best.is_empty():
@@ -323,6 +326,10 @@ static func _stands(v: Dictionary, s: Vehicle, level: float) -> Array:
 			side *= 1.0 if side.dot(c - a) >= 0.0 else -1.0
 			for i in ceili(a.distance_to(b)):
 				out.append([a + d * i + side * (float(q.wide) * 0.5 - 0.5), [a - d * 1.0, a + d * i]])
+			var half := Dockside._head(p, Dockside._piers(p).find(q))
+			if half > 0.0:
+				for k: float in [-1.0, 0.5, 2.0]:  # площадка на конце пирса
+					out.append([b + d * k + side * (half - 0.6), [a - d * 1.0, b + d * k]])
 		for q: Array in Dockside._quays(p):
 			var f: Transform3D = q[0]
 			for i in ceili(float(q[1]) / 1.5):
@@ -343,9 +350,23 @@ static func _stands(v: Dictionary, s: Vehicle, level: float) -> Array:
 				var h := G.ray(Vector3(o.x, level + 3.4, o.z), Vector3(o.x, level + 0.12, o.z), G.LAYER_BUILD | G.LAYER_TERRAIN)
 				if h.is_empty() or (h.normal as Vector3).y < 0.75:
 					continue
-				out.append([h.position, []])
+				out.append([h.position, [], true])  # голый берег: ещё вопрос, чей он
 				break
 	return out
+
+
+## Дойдут ли сюда из деревни посуху или вброд. На реке судно стоит и у чужого берега: сходни туда не кладут, груз повезли бы вплавь.
+static func _our_bank(v: Dictionary, p: Vector3) -> bool:
+	var a := bank_near(v, p)
+	var n := ceili(G.flat(a).distance_to(G.flat(p)) / 1.5)
+	var deep := 0
+	for i in range(1, n):
+		var o := a.lerp(p, float(i) / n)
+		var l := G.world.water_level(o.x, o.z)
+		deep = deep + 1 if l > -900.0 and l - G.world.height(o.x, o.z) > 1.3 else 0
+		if deep > 1:
+			return false
+	return true
 
 
 ## Где на палубе складывают груз у люка и куда его опускают. flat - трюма нет, всё лежит прямо в лодке.
@@ -1056,10 +1077,13 @@ func _fit_out(o: Order) -> void:
 	for c: Dictionary in list:
 		if o.ferries.size() >= want:
 			return
+		if o.short and c.kind in ["idle", "own"]:
+			continue  # и эту вести тем же людям
 		var f := Ferry.launch(self, o, c)
 		if f == null:
-			o.short = true
-			return  # грести некому: попробуем, когда кто-нибудь освободится
+			o.short = true  # грести некому: попробуем, когда кто-нибудь освободится, а пока пусть идёт шлюпка самого судна
+			continue
+		o.short = false
 		if c.kind == "raft":
 			o.rafts -= 1
 		o.ferries.append(f)
@@ -1140,6 +1164,16 @@ func _turn(o: Order) -> void:
 			_clock(o, work)
 		elif not o.land or o.still > 25.0:
 			_ashore(o, work)
+		# Кто-то держит ношу, а дело стоит: матрос ушёл в другое дело, лодка ждёт палубу, палуба лодку. Все бросают и берутся заново,
+		# а одна ноша проходит по часам, чтобы не встать на том же месте.
+		var mark := hash(o.lots.map(func(l: Dictionary) -> String: return str(l.at)))
+		o.stall = o.stall + 0.5 if mark == o.mark and work > 0.0 and not o.left().is_empty() else 0.0
+		o.mark = mark
+		if o.stall > 180.0:
+			o.stall = 0.0
+			_rest(o)
+			o.toil = 0.0
+			_clock(o, LOT * 1.01)
 		o.fit -= gone * Sky3D.DAY
 		if o.fit <= 0.0:
 			o.fit = 3.0
@@ -1656,10 +1690,26 @@ func _muster() -> void:
 		for q: Person in idlers(o.v):
 			if near == null or q.global_position.distance_to(o.pile.origin) < near.global_position.distance_to(o.pile.origin):
 				near = q
+		o.idle = o.idle + 1 if near == null and busy == 0 else 0
+		if o.idle > 20 and o.lots.any(func(l: Dictionary) -> bool: return l.has("parcel") and l["in"] and l.at in ["store", "shore"] and not l.get("done", false)):
+			near = _spare(o)  # покупку игрока оплатили: ради неё отрывают от обычных дел
 		if near:
 			var steps := next(o.v, near)
 			if not steps.is_empty():
 				near.assign(steps)
+
+
+## Все при деле: ближний, кто ещё ничего не несёт и не держит в руках чужой работы.
+func _spare(o: Order) -> Person:
+	var best: Person = null
+	for q: Variant in G.folk.people:
+		if not is_instance_valid(q) or (q as Person).village != o.v or q.brain != null or q.guest or q.kid or q.dead or q.state == "sleep" or q._angry > 0.0 or q._scare > 0.0 or q._steps.is_empty() or q._on or q._load.visible or _jobs.has(q.get_instance_id()):
+			continue
+		if q._steps[0].has("ride") or q._steps[0].get("late", false) or q._steps.any(func(s: Dictionary) -> bool: return str(s.do) == "wrap"):
+			continue
+		if best == null or q.global_position.distance_to(o.pile.origin) < best.global_position.distance_to(o.pile.origin):
+			best = q
+	return best
 
 
 ## Кого можно позвать.
@@ -1691,8 +1741,15 @@ func help(s: Squad, q: Person) -> Array:
 	return []
 
 
+## Судна уже нет, а заказ об этом ещё не узнал: он сверяется раз в полсекунды, а носильщик берёт следующую ношу сразу.
+static func _bereft(o: Order) -> bool:
+	return not o.gone and (not is_instance_valid(o.ship) or o.ship.lost)
+
+
 ## Что сейчас нужнее: где больше ждёт и меньше рук. near - только у воды (гребцы, пока лодка стоит).
 func _job(o: Order, q: Person, near := false) -> Array:
+	if _bereft(o):
+		return []
 	var wait := {}
 	for l: Dictionary in o.lots:
 		if l.get("done", false) or int(l.get("busy", 0)) != 0 or l.has("sling"):
@@ -2098,7 +2155,7 @@ func _framed(o: Order) -> void:
 	o.frame = Rafting.craft(st)
 	G.folk.add_child(o.frame)
 	var p := _slip(o)
-	o.frame.global_transform = Transform3D(Basis(Vector3.UP, float(o.docks[mini(o.docks.size() - 1, 2 if o.docks.size() > 3 else 0)][1])), Vector3(p.x, G.world.water_level(p.x, p.z) - 0.12, p.z))
+	o.frame.global_transform = Transform3D(Basis(Vector3.UP, float(o.docks[mini(o.docks.size() - 1, 2 if o.docks.size() > 3 else 0)][1])), Vector3(p.x, Dockside.mirror(p) - 0.12, p.z))
 
 
 # --- подъём через борт
@@ -2137,6 +2194,8 @@ static func gear(v: Dictionary, s: Vehicle, by: Vector3) -> Callable:
 ## Одна ноша через борт, вверх или вниз. place - где она за бортом: {p} на причале, {boat, p} в осях лодки. done получает, куда легла:
 ## "deck" или "hold". Единственное место, где груз поднимают: через него ходят и лодки, и причал. Возвращает, сколько это займёт, с.
 func hoist(o: Order, l: Dictionary, up: bool, place: Dictionary, done: Callable) -> float:
+	if not is_instance_valid(o.ship) or o.ship.lost:
+		return 0.1  # поднимать некуда: ноша остаётся, где лежала
 	var s := o.ship
 	var outside := func() -> Vector3:
 		if not place.has("boat"):
@@ -2167,7 +2226,7 @@ func hoist(o: Order, l: Dictionary, up: bool, place: Dictionary, done: Callable)
 
 ## Ноша, за которую взяться между палубой и трюмом.
 func deck_job(o: Order, guest := false) -> Dictionary:
-	if o.gone or not working():
+	if o.gone or _bereft(o) or not working():
 		return {}
 	# Заказ игрока принимают только свои: гребец чужой лодки его не касается.
 	if not guest:

@@ -11,7 +11,7 @@ func run(t: Node, seed_v: int) -> void:
 	var a := OS.get_cmdline_user_args()
 	var only: String = a[3] if a.size() > 3 else "bhkeqst"
 	var P := G.player
-	var v: Dictionary = G.folk.around(P.global_position, 2)[0]
+	var v: Dictionary = load("res://tests/run_towns.gd").alive(8, func(q: Dictionary) -> bool: return q.style != "tent")
 	await t.put(v.p + Vector3(9, 1.0, 12))
 	await t.sec(6.0)
 	if only.contains("b"):
@@ -201,7 +201,7 @@ func _ask(t: Node, Y: RefCounted, v: Dictionary) -> void:
 	P.health = 100.0
 	for i in Bag.SIZE:
 		P.bag.slots[i] = {}
-	t.give("bread", 14)
+	t.give("bread", ceili(6.0 + 0.6 * int(v.pop)))  # просят по числу ртов
 	await t.put(v.p + Vector3(120, 1, 0))
 	await t.sec(4.0)
 	# Гонец, которого послали ещё от сорока ртов, просил бы втрое больше.

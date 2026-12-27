@@ -71,7 +71,7 @@ func lack() -> int:
 ## Свободные для ходки. Кто на привале, под стражей, в карауле или ослаб, остаётся.
 func _spare() -> Array:
 	var s: Squad = _s.get_ref()
-	return s.mates.filter(func(m: Dictionary) -> bool: return m.job in JOBS and not m.has("haul_away") and not m.has("halt") and not m.has("held") and not m.get("out", false) and not m.get("weak", false) and not m.get("watch", false) and not m.get("away", false) and s.person(m) != null)
+	return s.mates.filter(func(m: Dictionary) -> bool: return m.job in JOBS and not m.has("haul_away") and not m.has("foray") and not m.has("halt") and not m.has("held") and not m.get("out", false) and not m.get("weak", false) and not m.get("watch", false) and not m.get("away", false) and s.person(m) != null)
 
 
 ## Собраться за лесом. true - ходка идёт или собирается, самому туда бежать не надо.
@@ -91,7 +91,7 @@ func gather() -> bool:
 			var f := forest(c, full + towns)
 			f.append_array(forest(c, full + towns, 380.0, 12.0))
 			f.append(beyond(c))
-			_judge.bind(f).call_deferred())
+			_judge.bind(f).call_deferred(), true)
 		return true
 	return _leave(_spare())
 
@@ -366,7 +366,7 @@ func _show(t: Dictionary, men: Array, p: Vector3) -> void:
 	t.shy = 0
 	for i in men.size():
 		var m: Dictionary = men[i]
-		if s.person(m) or not G.folk.villages.has(m.village):
+		if s.person(m) or not G.folk.knows(m.village):
 			continue
 		var o := from + Vector3(cos(i * 2.0), 0, sin(i * 2.0)) * (1.6 + i * 0.4)
 		var b := Mate.new()
@@ -473,6 +473,7 @@ func _fell(q: Person, t: Dictionary) -> Array:
 	var beats := [0]
 	var side := ((at - (it.p as Vector3)) * Vector3(1, 0, 1)).normalized()
 	var heap := at + Vector3(-3.4, 0, 2.2)
+	var due := {}  # брёвна на плече: запись их не теряет
 	return [{"go": (it.p as Vector3) + side * 0.9, "r": 1.4, "do": "chop", "t": 60.0, "face": it.p, "carry": "", "undo": func() -> void: s._taken.erase(it.id), "each": func() -> bool:
 			if G.flora.gone.has(it.id):
 				return true
@@ -482,8 +483,10 @@ func _fell(q: Person, t: Dictionary) -> Array:
 					G.flora.fell_far(it)
 				return int(beats[0]) > 9
 			return G.flora.chop(it, q.global_position, 2.4) <= 0.0, "fn": func() -> void: s._taken.erase(it.id)},
-		{"go": Vector3.INF, "r": 1.0, "do": "cut", "t": 5.0, "face": it.p, "carry": "", "fn": func() -> void: s.lift_logs(it.p)},
-		{"go": heap, "r": 2.0, "do": "drop", "t": 0.6, "face": heap, "carry": "log", "fn": func() -> void:
+		{"go": Vector3.INF, "r": 1.0, "do": "cut", "t": 5.0, "face": it.p, "carry": "", "fn": func() -> void:
+			due.log = 3
+			s.lift_logs(it.p)},
+		{"go": heap, "r": 2.0, "do": "drop", "t": 0.6, "face": heap, "carry": "log", "due": due, "fn": func() -> void:
 			if t in list:
 				t.got = int(t.got) + 3
 			else:

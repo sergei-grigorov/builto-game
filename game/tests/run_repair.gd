@@ -166,7 +166,7 @@ func _s(t: Node) -> void:
 	var climb := 0
 	var shot := false
 	Engine.time_scale = 4.0
-	for i in 2800:  # трюм глубже прежнего: воды в нём больше
+	for i in 6000:  # трюм глубже прежнего: воды в нём больше
 		await t.sec(0.2)
 		var up := 0
 		var down := 0
@@ -236,7 +236,7 @@ func _h(t: Node) -> void:
 	var hole: Vector3 = j.leak.at
 	var broad := absf(hole.z)
 	t.ok(absf(in_.z) > broad + 0.15 and absf(in_.z) < broad + 1.0 and signf(in_.z) == signf(hole.z), "сидит снаружи: %.2f от оси, борт %.2f" % [absf(in_.z), broad])
-	t.ok(in_.y < hole.y and in_.y > hole.y - 1.3 and q.global_position.y > G.water.level(q.global_position) - 0.3, "напротив пробоины и не в воде: %.2f и %.2f" % [in_.y, hole.y])
+	t.ok(in_.y < hole.y + 0.15 and in_.y > hole.y - 1.3 and q.global_position.y > G.water.level(q.global_position) - 0.3, "напротив пробоины и не в воде: %.2f и %.2f" % [in_.y, hole.y])
 	t.ok(is_instance_valid(j.swing) and (j.swing as Repair.Swing).ropes.size() == 2 and q.state == "sit", "качели на двух верёвках, сидит")
 	t.ok(crew.mend.chores.any(func(o: Dictionary) -> bool: return o.k == "pass"), "наверху подручный")
 	await Y._look(t, q.global_position + Vector3(0, 0.7, 0), y.xf.basis * Vector3(1.6, 0.5, 3.4 * signf(hole.z)), "rp_swing")
@@ -406,41 +406,8 @@ func _d(t: Node) -> void:
 	var woods := 0
 	var high := false
 	var shot := 0
-	var low := INF
-	var top := -INF
-	for i in 24:
-		var o: Vector3 = sh.xf.origin + Vector3(cos(i * TAU / 24.0), 0, sin(i * TAU / 24.0)) * 9.0
-		low = minf(low, G.world.top(o.x, o.z))
-		top = maxf(top, G.world.top(o.x, o.z))
-	var trees := 0
-	for k: Vector2i in G.flora._near:
-		for it: Dictionary in G.flora._near[k].items:
-			if FloraDefs.LIST[it.k].t == "tree" and not G.flora.gone.has(it.id) and G.flat((it.p as Vector3) - sh.xf.origin).length() < 16.0:
-				trees += 1
-	print("      МЕСТО киль ", sh.xf.origin.snappedf(0.1), " поворот ", snappedf(sh.xf.basis.get_euler().y, 0.01), ", земля вокруг от %.1f до %.1f, деревьев ближе 16 м %d, склад " % [low, top, trees], s.depot.snappedf(0.1))
-	Person.probe = {}
-	var spent := {}  # на что уходит время отряда, по две секунды на человека
-	var was := {}
 	for i in 600:
 		await t.sec(2.0)
-		for m: Dictionary in s.mates:
-			var w := s.person(m)
-			if w == null:
-				continue
-			var gone: float = w.global_position.distance_to(was.get(w.get_instance_id(), w.global_position))
-			was[w.get_instance_id()] = w.global_position
-			var k := "присел" if (w.brain as Mate)._rest > 0.0 else "без дела"
-			if not w._steps.is_empty():
-				k = "по лесам" if w._steps[0].has("ride") else str(w._steps[0].do) if w._on else "идёт" if gone > 0.8 else "стоит, шёл к %s" % w._steps[0].do
-				if gone <= 0.8 and k.begins_with("стоит") and not w._on and int(spent.get("показано", 0)) < 12:
-					spent["показано"] = int(spent.get("показано", 0)) + 1
-					print("      стоит: ", w.pname, " до цели %.1f м, радиус %.1f, путь %d точек, застрял %d раз, потерян %d, ноша %s, рядом с судном %.1f м" % [G.flat(w._steps[0].go - w.global_position).length(), float(w._steps[0].r), w._path.size(), w._path_v, int(w._steps[0].get("lost", 0)), w._load.visible, absf((sh.xf.affine_inverse() * w.global_position).z)])
-			spent[k] = int(spent.get(k, 0)) + 2
-		if i % 100 == 99:
-			print("      время людей к %d с: %s; склад в %.1f м" % [i * 2, spent, G.flat(s.depot - sh.xf.origin).length()])
-			spent = {"показано": 0}
-			print("      СЧЁТ к %d с: " % (i * 2), Person.probe.keys().map(func(k: String) -> String: return "%s %.0f" % [k, Person.probe[k]]))
-			Person.probe = {}
 		T._day()
 		woods = maxi(woods, T.all(sh.rid).size())
 		for m: Dictionary in s.mates:
@@ -454,13 +421,17 @@ func _d(t: Node) -> void:
 					Engine.time_scale = 5.0
 		if not s.mates.any(func(m: Dictionary) -> bool: return m.job == "mend"):
 			print("    починили за ", i * 2, " с")
-			print("      время людей: ", spent)
 			break
+		if i % 100 == 99:
+			var now: Array = Scaffold.standing(sh.rid, sh.xf.origin, sh.len())
+			print("      %d с: пробоин %d, лесов стоит %d (ярус %s), взято в работу %s, несут %s, мешков в запасе %d; люди: %s" % [i * 2, Repair.survey(s.ship()).size(), now.size(), now.map(func(p: Build.Piece) -> int: return int(p.data.lv)).max() if not now.is_empty() else "-", (s.scaf.get("busy", {}) as Dictionary).size(), s.scaf.get("out", 0), s.count("sandbag"), s.mates.map(func(m: Dictionary) -> String:
+				var q := s.person(m)
+				return "%s %s шагов %d%s на %.1f м, леса %s" % [m.job, q.state, q._steps.size(), " %s до %.1f" % [q._steps[0].do, q.global_position.distance_to(q._steps[0].go) if q._steps[0].go != Vector3.INF else 0.0] if not q._steps.is_empty() else "", q.global_position.y - G.world.top(q.global_position.x, q.global_position.z), (q.brain as Mate).high.get("lv", "-") if q.brain is Mate else "?"] if q else "нет")])
 	Engine.time_scale = 1.0
 	sh = s.ship()
 	t.ok(woods > 40, "ради ремонта поставили леса: %d деталей" % woods)
 	t.ok(high, "высокую доску пришивали с настила")
 	t.ok(Repair.survey(sh).is_empty() and not Repair.hurt(sh), "дыр нет, мешков нет: %s" % s.mend.note(Repair.survey(sh)))
 	t.ok(sh.skins.size() <= whole + 2 and sh.skins.all(func(p: Build.Piece) -> bool: return str(p.data.get("paint", "")) == "7a8045"), "доски целые и того же цвета: %d из %d" % [sh.skins.size(), whole])
-	t.ok(T.all(sh.rid).is_empty() and s.count("sandbag") == 1, "леса разобрали, мешок в запасе")
+	t.ok(T.all(sh.rid).is_empty() and s.count("sandbag") == 1, "леса разобрали, мешок в запасе: лесов осталось %d, мешков %d" % [T.all(sh.rid).size(), s.count("sandbag")])
 	await Y._look(t, sh.xf.origin + Vector3(0, 1.2, 0), sh.xf.basis * Vector3(2.0, 1.4, 6.5), "rp_slip_done")

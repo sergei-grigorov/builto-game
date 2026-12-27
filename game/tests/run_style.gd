@@ -100,8 +100,7 @@ func run(t: Node, seed_v: int) -> void:
 			row += "%d " % int(G.world.column(P.global_position.x, P.global_position.z - 40.0 - i * 20.0).biome)
 		var cnt := 0
 		for k: Vector2i in G.flora._far:
-			var mm: MultiMesh = (G.flora._far[k] as MultiMeshInstance3D).multimesh
-			cnt += mm.instance_count if mm != null else 0
+			cnt += (G.flora._far[k] as PackedFloat32Array).size() / 16
 		print("биомы вперёд ", row, " дальних деревьев ", cnt, " плиток ", G.flora._far.size())
 		var v: Dictionary = {}
 		for q: Dictionary in G.folk.around(P.global_position, 2):
