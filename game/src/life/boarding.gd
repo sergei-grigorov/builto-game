@@ -117,9 +117,10 @@ static func over(b: Node3D, inside: Vector3, outside: Vector3) -> Array:
 
 
 ## Высота подошв в этой точке: настил, камень, песок или дно, а над глубиной - насколько погружён пловец.
-static func sole(p: Vector3) -> float:
+## aim - высота места, куда идёт: кому надо на настил, тот у его края лезет наверх, а не плывёт под досками.
+static func sole(p: Vector3, aim := -INF) -> float:
 	var y := G.world.top(p.x, p.z)
-	var h := G.ray(p + Vector3(0, 0.9, 0), p - Vector3(0, 1.6, 0), G.LAYER_BUILD | G.LAYER_TERRAIN)
+	var h := G.ray(Vector3(p.x, maxf(p.y, minf(aim, p.y + 3.0)) + 0.9, p.z), p - Vector3(0, 1.6, 0), G.LAYER_BUILD | G.LAYER_TERRAIN)
 	if not h.is_empty() and (h.normal as Vector3).y > 0.5:
 		y = (h.position as Vector3).y + skin(h)
 	else:
@@ -352,13 +353,16 @@ func _plod(q: Person, dt: float) -> void:
 	sp = q._wade(PACE if _t < 12.0 else PACE * 2.0, dt)
 	if d.length() > 0.05:
 		q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), 1.0 - exp(-dt * 8.0))
-	if d.length() <= sp * dt:
+	var aim := pts[0].y
+	if sole(_at, aim) > _at.y + 0.7:
+		sp = 0.0  # уступ: сперва забирается
+	elif d.length() <= sp * dt:
 		var p: Vector3 = pts.pop_front()
 		_at = Vector3(p.x, _at.y, p.z)
 	else:
 		_at += d.normalized() * sp * dt
-	var y := sole(_at)
-	_at.y = move_toward(_at.y, y, dt * 4.0)
+	var y := sole(_at, aim)
+	_at.y = move_toward(_at.y, y, dt * (4.0 if y < _at.y + 0.7 else CLIMB * 2.0))
 	if pts.is_empty() and _legs.is_empty() and absf(_at.y - y) > 0.05:
 		pts.append(_at)  # дошёл, но ещё не встал на обе ноги
 

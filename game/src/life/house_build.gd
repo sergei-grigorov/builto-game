@@ -4,6 +4,7 @@ class_name HouseBuild
 
 const WIN := [0.84, 1.22]  # окно: ширина и высота
 const SILL := 0.90
+const ROW := 0.30  # венец сруба, см. Blueprint.S
 const SHOP := [1.9, 1.35, 0.85]  # витрина: ширина, высота, низ
 const DOOR := 2.10
 const RUN := 2.55  # заложение внутренней лестницы
@@ -101,7 +102,7 @@ static func _bays(h: Dictionary, f: int) -> Array:
 	var bays := str(q.front[mini(f, (q.front as Array).size() - 1)])
 	var wide := (float(h.w) - 0.5) / bays.length()
 	var win := _win(h)
-	var low := SILL if not h.logs else 0.76
+	var low := SILL
 	var out := []
 	for i in bays.length():
 		var x := snappedf((i + 0.5 - bays.length() * 0.5) * wide, 0.01)
@@ -120,7 +121,8 @@ static func _bays(h: Dictionary, f: int) -> Array:
 static func _win(h: Dictionary) -> Vector2:
 	var q: Dictionary = h.q
 	var v := Vector2(q.win[0], q.win[1]) if q.has("win") else Vector2(WIN[0], WIN[1])
-	return Vector2(minf(v.x, 0.74), minf(v.y, 0.90)) if h.logs else v
+	# В срубе проём - целые венцы: окно другой высоты низом стояло поверх бревна, а над ним зияла щель.
+	return Vector2(minf(v.x, 0.74), maxf(1.0, roundf(minf(v.y, 0.90) / ROW)) * ROW) if h.logs else v
 
 
 ## Этаж: четыре стены с проёмами, окна и двери, каркас, если он есть, и комната.
@@ -137,7 +139,7 @@ static func _storey(k: Arch.Pack, h: Dictionary, f: int) -> void:
 	var thick := 0.50 if logs or skin == "ashlar" else 0.56 if framed else 0.42
 	var over := _over(h, f)
 	var win := _win(h)
-	var low := SILL if not h.logs else 0.76
+	var low := SILL
 	var fit := _bays(h, f)
 	var holes := fit.map(func(e: Array) -> Array: return [float(e[1]) - float(e[2]) * 0.5, float(e[1]) + float(e[2]) * 0.5, e[3], e[4]])
 	# Сбоку: у трубы на торце окно в стороне от неё.
@@ -145,6 +147,8 @@ static func _storey(k: Arch.Pack, h: Dictionary, f: int) -> void:
 	var side := [[-win.x * 0.5, win.x * 0.5, low, low + win.y]]
 	if q.get("chim", "") in ["side", "two"]:
 		side = [[-d * 0.22 - win.x * 0.5, -d * 0.22 + win.x * 0.5, low, low + win.y]] if d > 5.0 else []
+	if logs:
+		side = side.map(func(o: Array) -> Array: return [o[0], o[1], float(o[2]) - ROW * 0.5, float(o[3]) - ROW * 0.5])  # боковые венцы сдвинуты на полбревна
 	# Сзади у дома в этажи - ряд окон, как и спереди; внизу - только там, где не идёт лестница.
 	var back := []
 	var many := 1 if int(h.floors) < 2 and w < 7.0 else maxi(2, roundi(w / 2.5))

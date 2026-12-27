@@ -511,6 +511,7 @@ func _physics_process(dt: float) -> void:
 			return
 		hover = 0.0
 	if not G.terrain.loaded(global_position):
+		_reveal()
 		if not _way.is_empty():
 			# Дома, к чьей двери шёл, здесь ещё нет. Иначе на краю построенной земли его водило бы туда-сюда: дорожкой к двери, делом обратно.
 			_way.clear()
@@ -754,6 +755,8 @@ func _physics_process(dt: float) -> void:
 	if _afloat and not off and _pier_up(dt):
 		return
 	if off:
+		var lift := _rise if global_position.is_equal_approx(_rose_at) else 0.0
+		global_position.y -= lift
 		if sp <= 0.0 and d < 70.0 and (not (state in ["sit", "sleep"]) or _on_lap(_elbow(dt, 0.8))):
 			# Издали тоже видно, когда двое стоят в одной точке.
 			var e := _elbow(dt, 0.8)
@@ -774,7 +777,9 @@ func _physics_process(dt: float) -> void:
 				sp = j[1]
 		_yaw = Creature.glide(self, dir.normalized(), sp, _yaw, dt, DRAFT * scale.y)
 		if up:
-			global_position.y = y  # под ногами пол, а не земля под домом
+			global_position.y = y + lift  # под ногами пол, а не земля под домом
+		else:
+			_stand_up(dt, d, lift)
 		_animate(dt, sp, d)
 		return
 	_hop_t -= dt
@@ -805,7 +810,7 @@ func _physics_process(dt: float) -> void:
 	velocity = Vector3(lerpf(velocity.x, f.x, dt * 8.0), velocity.y - 13.0 * dt, lerpf(velocity.z, f.z, dt * 8.0))
 	if _afloat:
 		velocity.y = clampf((_wet - DRAFT * scale.y) * 5.0, -1.5, 2.2)
-	_rest = 0.2
+	_rest = 0.2 if d < 12.0 else 0.6  # стоящему поодаль опору проверяем реже
 	var was := global_position
 	var led := Creature.slide(self, _span)
 	var gone := was.distance_to(global_position) + ran
@@ -877,6 +882,27 @@ func _physics_process(dt: float) -> void:
 
 
 # --- вода
+
+
+var _rise := 0.0  # насколько то, на чём стоит издали, выше рельефа: бревно, штабель, сетка земли
+var _rise_to := 0.0
+var _rise_t := 0.0
+var _rose_at := Vector3.INF
+
+
+## Издали идёт по высотам рельефа, а под ногами бывает штабель, бревно и сама сетка земли чуть иная: без этого стоял в них по колено.
+func _stand_up(dt: float, d: float, was: float) -> void:
+	_rise_t -= dt
+	if d > 70.0 or _afloat or _swim > 0.0:
+		_rise_to = 0.0
+	elif _rise_t <= 0.0:
+		_rise_t = 0.2
+		var p := global_position
+		var h := G.ray(p + Vector3(0, 0.8, 0), p - Vector3(0, 0.6, 0), G.LAYER_BUILD | G.LAYER_TERRAIN)
+		_rise_to = (h.position as Vector3).y + Boarding.skin(h) - p.y if not h.is_empty() and (h.normal as Vector3).y > 0.5 else 0.0
+	_rise = move_toward(was, _rise_to, dt * 3.0)
+	global_position.y += _rise
+	_rose_at = global_position
 
 
 const SWIM := 1.05  # вода глубже этого, в росте жителя, - поплыл; мельче - бредёт
@@ -2682,6 +2708,7 @@ func _lie_down() -> void:
 
 ## Лёг: на спину, лицом вверх, головой к изголовью. Глаза закрыты, шляпа рядом.
 func _flat_out() -> void:
+	_reveal()
 	_tool.mesh = null
 	_blaze(false)
 	_hop = 0.0
@@ -2967,19 +2994,56 @@ func wrists() -> Vector3:
 	return _cord.global_transform * Cords.hold() if _cord else global_transform * Vector3(0, 0.88, -0.36)
 
 
+var _covered := false  # закрыт от глаз стеной или холмом, см. Creature._look_out
+var _cover_t := 0.0
+
+
+## Закрыт ли от глаз: голова, грудь, колени и плечи. Спрашиваем несколько раз в секунду, закрытого - чаще. Тело такого не рисуем, а костям
+## спешить некуда: в городке за домами половина людей.
+func _look_out(dt: float, dist: float) -> void:
+	_cover_t -= dt
+	if _cover_t > 0.0:
+		return
+	_cover_t = 0.12 if _covered else 0.4
+	var now := false
+	if dist > 15.0 and boarding == null and _deck_of == null and not _placed and not _lying:
+		var p := global_position
+		var side := Vector3(cos(_yaw), 0, -sin(_yaw)) * 0.45 * scale.y
+		var fwd := Vector3(-sin(_yaw), 0, -cos(_yaw)) * 0.5
+		var h := scale.y
+		var pts: Array[Vector3] = [p + Vector3(0, 1.75 * h, 0), p + Vector3(0, 1.0 * h, 0), p + Vector3(0, 0.35 * h, 0), p + side + fwd + Vector3(0, 1.3 * h, 0), p - side + fwd + Vector3(0, 1.3 * h, 0)]
+		now = Veil.hidden(G.player.camera.global_position, Veil.drift(0.25), pts)
+	_hide(now)
+
+
+## Дальше его некому проверять (лёг, ушёл на недостроенную землю): за стеной его больше не прячем.
+func _reveal() -> void:
+	if _covered:
+		_hide(false)
+		_sk.near(global_position.distance_to(G.player.global_position), 11.0)
+
+
+func _hide(on: bool) -> void:
+	_covered = on
+	_sk.shut = on
+
+
 func _animate(dt: float, sp: float, dist: float) -> void:
 	# Кого ведут по палубе, тот живёт каждый шаг физики, а рисуют его раз в кадр: руки и ноги чаще не нужны.
 	_gait = sp
-	if Engine.get_process_frames() - _posed < (2 if dist > 30.0 else 1):  # издали руки и ноги - через кадр
+	if Engine.get_process_frames() - _posed < (3 if _covered else 2 if dist > 30.0 else 1):  # издали руки и ноги - через кадр; закрытого стеной выдаёт только тень
 		return
 	_posed = Engine.get_process_frames()
 	var tick := get_physics_process_delta_time()
 	dt = clampf((Engine.get_physics_frames() - _posed_step) * tick, tick, 0.25)
 	_posed_step = Engine.get_physics_frames()
+	var out := Creature.unseen(self)
+	if not out:
+		_look_out(dt, dist)
 	_sk.near(dist, 11.0)
 	if tied or _cord:
 		_bind(dist)
-	if dist > 60.0 or Creature.unseen(self):
+	if dist > 60.0 or out or _covered and dist > Shade.REACH + 5.0:
 		return
 	var hews := _afloat and brain != null and brain.task == "hew" and sp < 0.2  # рубит борт, держась на воде
 	var w := _want_tool() if _swim < 0.3 or hews else ""

@@ -2066,10 +2066,15 @@ static func ride(pts: Array, carry: String, undo := Callable()) -> Dictionary:
 		# По земле и настилу - по тому, что под ногами: прямая от берега к середине мостков шла сквозь доски.
 		var soil: bool = not e.has("on") and not (box.from as Dictionary).has("on") and G.flat(v).length() > 0.05
 		var pace := q._wade(PACE, dt) if soil else PACE
+		if soil and Boarding.sole(q.global_position, b.y) > q.global_position.y + 0.7:
+			# Подплыл или подошёл к настилу сбоку: сперва лезет на него.
+			q.global_position.y += dt * Boarding.CLIMB * 2.0
+			me.pace = 0.0
+			return false
 		box.k = float(box.k) + dt * pace * (1.0 if me.carry == "" else 0.9) / maxf(0.05, G.flat(v).length() if soil else v.length())
 		var foot := a.lerp(b, minf(1.0, box.k))
 		if soil:
-			foot.y = move_toward(q.global_position.y, Boarding.sole(Vector3(foot.x, q.global_position.y, foot.z)), dt * 4.0)
+			foot.y = move_toward(q.global_position.y, Boarding.sole(Vector3(foot.x, q.global_position.y, foot.z), b.y), dt * 4.0)
 		q.global_position = foot
 		q.state = "walk"
 		me.pace = PACE if v.length() > 0.1 else 0.0

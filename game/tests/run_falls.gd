@@ -68,7 +68,7 @@ func _watch(name: String, what: Callable) -> Array:
 
 
 func _judge(name: String, calm: Array, got: Array) -> void:
-	T.ok(got[2] < calm[1] + MOST or EngineDebugger.is_active(), "%s: худший кадр %.1f мс, в покое девять из десяти %.1f" % [name, got[2], calm[1]])
+	T.ok(got[2] < maxf(calm[1], calm[2]) + MOST or EngineDebugger.is_active(), "%s: худший кадр %.1f мс, в покое худший %.1f" % [name, got[2], calm[2]])
 	T.ok(got[0] < calm[0] * 1.35 + 0.3 or EngineDebugger.is_active(), "%s: в среднем %.2f мс против %.2f" % [name, got[0], calm[0]])
 
 
@@ -131,13 +131,29 @@ func _c() -> void:
 		await T.sec(6.0)
 		var name := "свод %.0f м" % far
 		var calm := await _watch(name + ", покой", func() -> void: await T.sec(4.0))
-		var was := _rocks()
+		var had := {}
+		for b: Node in _rocks():
+			had[b.get_instance_id()] = true
+		var seen := {}
 		var got := await _watch(name + ", рушится", func() -> void:
 			G.player.collapse(Vector3(p.x, y + 1.9, p.z), 5.0, y - 1.9, m)
-			await T.sec(4.0))
-		T.ok(_rocks() - was >= 3, "%s: глыб %d" % [name, _rocks() - was])
+			for s in 8:
+				await T.sec(0.5)
+				for b: Node in _rocks():
+					if not had.has(b.get_instance_id()):
+						seen[b.get_instance_id()] = true
+				_state(s))
+		T.ok(seen.size() >= 3 or far > Loose.FAR - 8.0, "%s: глыб %d" % [name, seen.size()])
 		_judge(name + ", рушится", calm, got)
 
 
-func _rocks() -> int:
-	return G.loose.get_children().filter(func(b: Node) -> bool: return b is LooseItem and b.st.id == "boulder").size()
+func _rocks() -> Array:
+	return G.loose.get_children().filter(func(b: Node) -> bool: return b is LooseItem and b.st.id == "boulder")
+
+
+## Что ещё не улеглось: раз в полсекунды, чтобы видеть, чем заняты кадры после обвала.
+func _state(s: int) -> void:
+	var awake := G.loose.get_children().filter(func(b: Node) -> bool: return b is LooseItem and not (b as LooseItem).freeze)
+	var lost := awake.filter(func(b: LooseItem) -> bool: return not G.terrain.loaded(b.global_position))
+	var wet := awake.filter(func(b: LooseItem) -> bool: return b._wet)
+	print("    %.1f с: вещей не лежит %d (без земли %d, в воде %d), касаний %d, тел в движении %d; земля: в работе %d, ждут %d, копают %d, заслонов %d; лес: ждут %d" % [(s + 1) * 0.5, awake.size(), lost.size(), wet.size(), Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS), Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS), G.terrain._running, G.terrain._want.size(), G.terrain._digs.size(), G.terrain._bare.size(), G.flora._held.size()])

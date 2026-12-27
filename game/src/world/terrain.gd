@@ -308,6 +308,8 @@ static func _mesh(parts: Array) -> ArrayMesh:
 func _process(dt: float) -> void:
 	if G.world == null:
 		return
+	if not _after.is_empty():
+		(_after.pop_front() as Callable).call()
 	var limit := 4 if G.player == null or not G.player.active else 3
 	while _running < limit and not _want.is_empty():
 		var best: Vector3i
@@ -674,6 +676,59 @@ func dig(p: Vector3, r: float, hard: float, squash := 1.0) -> Dictionary:
 		if G.folk:
 			G.folk.graves.ground_changed(p, r)
 	return d
+
+
+var _after: Array[Callable] = []  # что осталось сделать после обвала: по одному делу за кадр
+var _deeds: Dictionary = {}  # номер обвала -> кого позвать, когда землю вынут
+var _deed := 0
+
+
+## Отложить на следующие кадры, по одному делу в каждом.
+func soon(fn: Callable) -> void:
+	_after.append(fn)
+
+
+## То же, что dig, но для обвала: ждать его в этом кадре некому. Куски руды кругом (это тысячи клеток), саму выемку и воду считает рабочий
+## поток, а остальные узнают о новой земле по очереди. done получает, что вынуто.
+func dig_soon(p: Vector3, r: float, hard: float, done: Callable) -> void:
+	_deed += 1
+	var no := _deed
+	_deeds[no] = done
+	var w := G.world
+	var me := get_instance_id()
+	Mill.add(func() -> void:
+		var ores := Ores.around(w, p, r + 0.35)
+		var d: Dictionary = w.dig(p, r, hard, 1.0)
+		var loose: Array[Dictionary] = []
+		var wet := []
+		if not (d.chunks as Array).is_empty():
+			for q in ores:
+				if w.density(q.p) < -float(q.s) * 0.3:
+					loose.append(q)
+			wet = w.flood(p.x, p.z, r + 1.0)
+		(func() -> void:
+			var t: Variant = instance_from_id(me)
+			if t != null and G.world == w:
+				(t as Terrain)._dug(no, p, r, d, loose, wet)).call_deferred(), Mill.RUSH, p, false)
+
+
+func _dug(no: int, p: Vector3, r: float, d: Dictionary, ores: Array[Dictionary], wet: Array) -> void:
+	var done: Callable = _deeds[no]
+	_deeds.erase(no)
+	if not (d.chunks as Array).is_empty():
+		refresh(d)
+		for q in ores:
+			soon(func() -> void: Ores.drop(q, G.player.eye() if G.player else p))
+		soon(func() -> void:
+			G.build.ground_changed(p, r + 1.5)
+			G.water.wash(wet, p)
+			G.loose.undercut(p, r + 0.6))
+		soon(func() -> void:
+			G.flora.ground_changed(p, r)
+			if G.folk:
+				G.folk.graves.ground_changed(p, r))
+	if done.is_valid():
+		done.call(d)
 
 
 ## Неглубокая ямка с голым дном, вокруг неё трава цела. См. Flora._dent.

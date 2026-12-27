@@ -178,7 +178,7 @@ func crack(power: float, at: Vector3) -> bool:
 	if k > 1.3:
 		# Большая глыба раскалывается на те, что уже можно унести.
 		for i in 2:
-			G.loose.drop({"id": "boulder", "n": 1, "s": maxf(0.8, k * (0.62 - 0.08 * i))}, global_position + Vector3(0.3 - 0.6 * i, 0.1, 0) * k)
+			G.loose.later({"id": "boulder", "n": 1, "s": maxf(0.8, k * (0.62 - 0.08 * i))}, global_position + Vector3(0.3 - 0.6 * i, 0.1, 0) * k)
 	G.flora.rubble(global_position, {"stone": 3, "flint": 1} if k > 0.7 else {"stone": 1})
 	queue_free()
 	return true
@@ -309,6 +309,11 @@ func let_go() -> void:
 		G.player.acts.tug.drop()
 
 
+var _dip := false  # в воде ли
+var _dip_t := 0.0
+var _dip_at := Vector3.ZERO
+
+
 func _physics_process(dt: float) -> void:
 	if not _slip.is_empty():
 		_slide()
@@ -330,7 +335,17 @@ func _physics_process(dt: float) -> void:
 		linear_velocity = Vector3.ZERO
 		return
 	var l := G.water.level(global_position)
-	if l > -900.0 and global_position.y < l + _size.y * 0.5 and G.water.covers(global_position):
+	if l > -900.0 and global_position.y < l + _size.y * 0.5:
+		# Ниже уровня моря бывает и сухая пещера. Есть ли здесь вода, ядро ищет долго: спрашиваем, когда вещь сдвинулась на две ладони.
+		_dip_t -= dt
+		if _dip_t < 0.0 or _dip_at.distance_squared_to(global_position) > 0.04:
+			_dip_t = 0.15
+			_dip_at = global_position
+			_dip = G.water.covers(global_position)
+	else:
+		_dip = false
+		_dip_t = 0.0
+	if _dip:
 		if not _wet:
 			_wet = true
 			if linear_velocity.y < -2.0:

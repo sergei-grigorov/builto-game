@@ -985,25 +985,24 @@ func collapse(at: Vector3, span: float, floor_y: float, m: int) -> void:
 	G.snd.at("collapse", at, 6.0)
 	G.snd.at("rumble", at, 4.0)
 	shake(1.0)
-	var d := G.terrain.dig(at + Vector3(0, rr * 0.35, 0), rr, 0.98)
-	var vol := 0.0
-	for v: float in d.removed:
-		vol += v
-	# Землю вынули - пыль и обломки уже в следующем кадре.
-	G.tree.process_frame.connect(func() -> void:
+	Fx.burst(at, BuiltoWorld.material_color(m), 40, 3.0, 0.10)
+	Fx.dust(Vector3(at.x, floor_y + 1.0, at.z), 3.0)
+	G.terrain.dig_soon(at + Vector3(0, rr * 0.35, 0), rr, 0.98, func(d: Dictionary) -> void:
+		var vol := 0.0
+		for v: float in d.removed:
+			vol += v
 		if G.game:
-			_crumble(at, rr, floor_y, m, vol), CONNECT_ONE_SHOT)
+			_crumble(at, rr, floor_y, m, vol))
 
 
 func _crumble(at: Vector3, rr: float, floor_y: float, m: int, vol: float) -> void:
-	Fx.burst(at, BuiltoWorld.material_color(m), 40, 3.0, 0.10)
-	Fx.dust(Vector3(at.x, floor_y + 1.0, at.z), 3.0)
 	if BuiltoWorld.material_hardness(m) >= 0.35:
 		_boulders(at, rr, vol)
 		return
 	for i in 3:
 		var a := G.rng.randf() * TAU
-		G.terrain.pour(Vector3(at.x + cos(a) * rr * 0.4, floor_y + 0.3, at.z + sin(a) * rr * 0.4), minf(vol, 9.0) * 0.38, m)
+		var to := Vector3(at.x + cos(a) * rr * 0.4, floor_y + 0.3, at.z + sin(a) * rr * 0.4)
+		G.terrain.soon(func() -> void: G.terrain.pour(to, minf(vol, 9.0) * 0.38, m))
 	# Горсть земли только пугает, засыпает по-настоящему большой обвал.
 	if G.flat(global_position - at).length() < rr and global_position.y < at.y:
 		crushed(minf(vol, 9.0) * 3.2)

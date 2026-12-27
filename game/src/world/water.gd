@@ -336,7 +336,12 @@ func _done(k: Vector2i, m: ArrayMesh) -> void:
 
 
 func flood(p: Vector3, r: float) -> void:
-	for t: Vector2i in G.world.flood(p.x, p.z, r):
+	wash(G.world.flood(p.x, p.z, r), p)
+
+
+## Перерисовать плитки, куда дошла вода, и ту, где копали.
+func wash(tiles: Array, p: Vector3) -> void:
+	for t: Vector2i in tiles:
 		for dx in range(-1, 2):
 			for dz in range(-1, 2):
 				if _tiles.has(t + Vector2i(dx, dz)):

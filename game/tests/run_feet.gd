@@ -1,6 +1,6 @@
 extends RefCounted
 ## Подошвы и повороты у всех людей порта, каждый шаг физики. Арг: v - деревенские мостки: дорога с берега на настил, лодочники вечером,
-## p - порт: суда под разгрузкой, грузчики, шлюпки, команда на стоянке и на отходе. Четвёртый арг - сколько минут смотреть (3).
+## g - города со снимков пользователя, зерно 202211650, p - порт: суда под разгрузкой, грузчики, шлюпки, команда на стоянке и на отходе. Четвёртый арг - сколько минут смотреть (3).
 ## Провал: подошвы выше опоры на 0.12 или ниже на 0.06, трижды за секунду повернулся туда-обратно на месте, шагает, а не движется.
 ## Кадры ft_*: первый провал каждого вида.
 
@@ -199,8 +199,8 @@ func _v(mins: float) -> void:
 	var F := G.folk
 	var w := {}
 	for q in F.around(P.global_position, 12):
-		if w.is_empty() and q.style != "tent" and F._shore(q) and not q.has("port") and Harbor.water(q, 8.0) > 0.8:
-			w = q
+		if w.is_empty() and q.style != "tent" and F._shore(q) and not q.has("port") and Harbor.water(q, 8.0) > 0.8 and not Dockside.moorings({"shore": q.shore, "yard": []}, []).is_empty():
+			w = q  # и лодке есть где стоять
 	T.ok(not w.is_empty(), "деревня у воды: %s" % w.get("name", "-"))
 	if w.is_empty():
 		return
@@ -226,10 +226,10 @@ func _v(mins: float) -> void:
 	land.y = G.world.top(land.x, land.z) + 0.1
 	var q := Brain.spawn(w, 71, "hunter", land, Brain.new(), true)
 	q.global_position = land
-	q.brain = null
-	await T.sec(1.5)
+	await T.sec(0.3)
 	var out := f * Vector3(0, 0.6, -Folk.PIER + 1.5)
 	q._drop_steps()
+	q.brain = null
 	q._steps = [Freight.ride([{"p": out, "do": "drop", "t": 1.5, "carry": "", "fn": Callable()}, {"p": land}], "crate")]
 	var top := -INF
 	for i in 60:
@@ -238,10 +238,21 @@ func _v(mins: float) -> void:
 			break
 		if G.flat(q.global_position).distance_to(G.flat(out)) < 0.2:
 			top = q.global_position.y
+			if absf(top - f.origin.y - 0.605) > 0.05:
+				print("      не на досках: ", (f.affine_inverse() * q.global_position).snapped(Vector3.ONE * 0.01), " ", q.state, " шагов ", q._steps.size(), " на плаву ", q._afloat, " через борт ", q.boarding != null)
 			if i % 8 == 0:
 				await T.aim(q.global_position + Vector3(0, 0.3, 0))
 				await T.shot("ft_pier")
 	T.ok(absf(top - f.origin.y - 0.605) < 0.05, "на настиле стоит на досках: %.2f над водой" % (top - f.origin.y))
+	# И сбоку, из воды: к настилу подплывают и лезут, а не проходят под ним.
+	if is_instance_valid(q):
+		q._drop_steps()
+		var wet := f * Vector3(3.2, 0, -5.0)
+		q.global_position = Vector3(wet.x, Boarding.sole(wet), wet.z)
+		q._steps = [Freight.ride([{"p": out, "do": "drop", "t": 60.0, "carry": "", "fn": Callable()}], "")]
+		var up: bool = await T.till(func() -> bool: return is_instance_valid(q) and G.flat(q.global_position).distance_to(G.flat(out)) < 0.2, 20.0)
+		T.ok(up and absf(q.global_position.y - f.origin.y - 0.605) < 0.06, "из воды вылез на доски: %.2f над водой" % (q.global_position.y - f.origin.y))
+		q._drop_steps()
 	await _boats(m, w, mins, f)
 	_sum(m, "мостки")
 
@@ -277,10 +288,31 @@ func _boats(m: Meter, w: Dictionary, mins: float, f: Transform3D) -> void:
 	T.ok(wet == 0, "сошли вброд или посуху, не вплавь: %d" % wet)
 
 
+## Мир пользователя (зерно 202211650): города с его снимков как есть, со всеми, кто у воды живёт.
+func _g(mins: float) -> void:
+	var F := G.folk
+	var list := F.around(P.global_position, 40).filter(func(q: Dictionary) -> bool: return q.name in ["Глинище", "Берёзовка"] and F._shore(q))
+	T.ok(not list.is_empty(), "города со снимков: %s" % [list.map(func(q: Dictionary) -> String: return "%s, %d м" % [q.name, int(q.p.distance_to(P.global_position))])])
+	for w: Dictionary in list.slice(0, 2):
+		Ages.hurry(w)
+		var f := F._shore_xf(w)
+		var at := f * Vector3(3.0, 0, 4.0)
+		at.y = G.world.top(at.x, at.z) + 0.3
+		await T.stand(at)
+		await T.sec(8.0)
+		G.sky.time = floorf(G.sky.time) + 0.38
+		print("    ", w.name, ": порт ", w.has("port"), ", мостки ", "pier" in w.done, ", людей ", w.pop, ", судов ", G.folk.dockside.ships_at(w.id).size())
+		var m := Meter.new()
+		G.folk.add_child(m)
+		await _boats(m, w, mins, f)
+		_sum(m, str(w.name))
+
+
 func _p(mins: float) -> void:
 	var B := G.folk.dockside
 	var w: Dictionary = await D._city()
-	if w.is_empty():
+	if w.is_empty() or (w.get("port", {}) as Dictionary).is_empty():
+		T.ok(false, "порта нет: проверять нечего")
 		return
 	var f := G.arr_xf(w.port.xf)
 	await T.put(f * Vector3(0, 1.5, 445.0))
@@ -294,6 +326,8 @@ func _p(mins: float) -> void:
 	await T.sec(6.0)
 	var stay: Array = B.ships_at(w.id).filter(func(t: Dictionary) -> bool: return t.leg == "stay")
 	T.ok(not stay.is_empty(), "стоят у причала и на рейде: %d" % stay.size())
+	if stay.is_empty():
+		return
 	for t: Dictionary in stay:
 		if G.folk.freight.of_trip(t) == null:
 			B._goods(t, t.ship)

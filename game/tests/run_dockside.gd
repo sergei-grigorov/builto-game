@@ -70,7 +70,7 @@ func _city(deep := false) -> Dictionary:  # deep - самый глубокий �
 			if minf(float(out[0]), road) > best:
 				best = minf(float(out[0]), road)
 				w = q
-		elif w.is_empty() and q.style in ["wood", "stone"] and F._shore(q) and Harbor.water(q, 16.0) > 1.4 and not Port.site(F._shore_xf(q), F._port_side(q)).is_empty():
+		elif w.is_empty() and q.style in ["wood", "stone"] and F._shore(q) and Harbor.water(q, 16.0) > 1.4 and not Port.scout(F._port_job(q)).is_empty():
 			w = q
 	T.ok(not w.is_empty(), "место: %s" % w.get("name", "-"))
 	if w.is_empty():
