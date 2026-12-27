@@ -14,12 +14,16 @@ static var _lock := Mutex.new()
 static func take(name: String, part := "") -> Variant:
 	var q := _of(name, part)
 	if q.is_empty():
+		if part != "" and name != "" and not live:
+			push_warning("запечённого нет: %s, %s, связок %d" % [name, part, _sizes.size() if _sizes != null else -1])
 		return null
 	var raw := FileAccess.get_file_as_bytes(DIR + file(name)).decompress(q[0], FileAccess.COMPRESSION_ZSTD)
 	if raw.size() != q[0]:
 		push_error("запечённое не читается: " + name)
 		return null
 	var got: Variant = bytes_to_var(raw)
+	if part != "" and got.get(part) == null:
+		push_error("в связке нет вещи: %s, %s" % [name, part])
 	return unpack(got if part == "" else got.get(part))
 
 
