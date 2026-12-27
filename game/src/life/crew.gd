@@ -198,7 +198,8 @@ func next(q: Person) -> Array:
 	var away := over.next(q)
 	if not away.is_empty():
 		return away
-	var got := gifts.job(q)
+	# Материал лежит, а плотник свободен - он кладёт. Разбросанное снесут остальные.
+	var got := gifts.job(q) if not lays(q) else []
 	if not got.is_empty():
 		return got
 	if q.role == "smith" and Folk.tier(v) < Ages.metal(v) and G.rng.randf() < 0.6:
@@ -229,13 +230,23 @@ func next(q: Person) -> Array:
 		return []  # в шахте кто-то есть: крышу над ним не ставят, ждут, пока вылезет
 	var want := minf(need(), ROOM)
 	# Куча почти полна - носить больше некуда: кладут все, кто свободен, а не только плотник, кузнец и охотник.
-	if able() and (q.role in ["builder", "smith", "hunter"] or gifts.have(Gifts.kin(queue[0][0])) > 0.0 or pile >= want - TRIP * 0.5):
+	if able() and (q.role in ["builder", "smith", "hunter"] or gifts.have(Gifts.kin(queue[0][0])) > 0.0 or pile >= want - TRIP * 0.5 or _masters() < 1):
 		return lay()
 	if queue.is_empty():
 		want = 9.0 if G.rng.randf() < 0.35 else 0.0  # запас впрок
 	if pile < want:
 		return _fetching(q)
 	return []
+
+
+## Мастер, которому есть что класть прямо сейчас: носить за других его не зовут.
+func lays(q: Person) -> bool:
+	return q.role in ["builder", "smith"] and able()
+
+
+## Сколько плотников и кузнецов сейчас дома. Ушли все в лес или в поход - кладут, кто остался, а не копят брёвна до полной кучи.
+func _masters() -> int:
+	return G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and is_same((q as Person).village, v) and not (q as Person).guest and (q as Person).brain == null and (q as Person).role in ["builder", "smith"]).size()
 
 
 ## Сперва развалины: пока на участке хлам, новый дом не поставить. Принесённым игроком заняты носильщики: см. Gifts.

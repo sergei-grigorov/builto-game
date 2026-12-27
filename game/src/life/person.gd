@@ -694,8 +694,6 @@ func _physics_process(dt: float) -> void:
 		if not _way.is_empty():
 			return
 		dir = go if go != Vector3.ZERO else dir
-		if _queued:
-			sp = 0.0
 	var aside := Vector3.ZERO
 	if d < 3.4 and not off:
 		var g := _give_way(dir, sp)
@@ -706,10 +704,7 @@ func _physics_process(dt: float) -> void:
 		var e := _elbow(dt)
 		if e != Vector3.ZERO:
 			if sp > 0.0:
-				if aside == Vector3.ZERO:
-					var j := _jostle(dir, sp, e)
-					dir = j[0]
-					sp = j[1]
+				dir = dir.normalized() * dir.length() if aside != Vector3.ZERO else dir + e * minf(dir.length(), 1.0) * 0.8
 			elif not (state in ["sit", "sleep"]) and (not _on or _steps.is_empty() or not _steps[0].do in Toil.HARD or e.length() > 0.55):
 				# Занятого делом с места не сталкивают, разве что другой встал прямо в него.
 				dir = e
@@ -734,13 +729,6 @@ func _physics_process(dt: float) -> void:
 				global_position = Vector3(p2.x, maxf(G.world.surface(p2.x, p2.z, p2.y + 1.0), Dockside.pave(p2) if p2.y > Dockside.pave(p2) - 2.0 else -INF) if _gate.is_empty() or not Doorway.inside(_gate, p2) else p2.y, p2.z)
 		var y := global_position.y
 		var up := not _gate.is_empty() and _gate_home == home and Doorway.inside(_gate, global_position)
-		if sp > 0.0 and not up and d < 70.0 and G.water.level(global_position) < -900.0:
-			# И двое на ходу не идут друг в друге: издали это тоже видно. На пирсе и в воде вбок не берут.
-			var e := _elbow(dt, 0.4)
-			if e != Vector3.ZERO:
-				var j := _jostle(dir, sp, e)
-				dir = j[0]
-				sp = j[1]
 		_yaw = Creature.glide(self, dir.normalized(), sp, _yaw, dt, DRAFT * scale.y)
 		if up:
 			global_position.y = y  # под ногами пол, а не земля под домом
@@ -1011,19 +999,6 @@ var _crowd_t := 0.0
 var _crowd := Vector3.ZERO
 
 
-## Идёт, а кто-то в той же точке: берёт в сторону. Тот впереди и мешает - пропускает его, сам чуть отстаёт и держится правее: иначе двое
-## к одной цели так и шли бы друг в друге. Отдаёт [куда, как быстро].
-func _jostle(dir: Vector3, sp: float, e: Vector3) -> Array:
-	var u := (dir * Vector3(1, 0, 1)).normalized()
-	if u == Vector3.ZERO:
-		return [dir, sp]
-	if e.dot(u) < -0.3 * e.length():
-		sp *= 0.55
-		e += u.cross(Vector3.UP) * 0.6 * e.length()
-	var to := u + e * 0.8
-	return [to.normalized() * dir.length() if to.length() > 0.05 else dir, sp]
-
-
 ## Двое не занимают одно место: чуть расходятся, не поворачиваясь. Отдаёт, куда посторониться, 0..1.
 func _elbow(dt: float, every := 0.18) -> Vector3:
 	_crowd_t -= dt
@@ -1251,8 +1226,6 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 	if _path.is_empty() or G.flat(to - _path_to).length() > 0.6 and _path_t < _path_long - 0.35 or _path_t <= 0.0:
 		if G.flat(to - _path_to).length() > 1.5:
 			_path_v = 0
-			_snags.clear()
-		_queued = false
 		_path_to = to
 		_path_t = 4.0 + float(seed_v % 10) * 0.1
 		_path_long = _path_t
@@ -1265,8 +1238,6 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 			_pause = 0.0
 			return dir
 		var more := Detour.near(global_position, to)
-		var waits := false
-		var lane := false  # впереди вход в шалаш: кто там первый, меняется быстро
 		for r: Array in more:
 			if r[5] == "ship":
 				if Route.gap(r, to) < 0.1:
@@ -1286,21 +1257,9 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 				if in_ == into:
 					continue
 				var e := Detour.mouth(r, global_position if into else to)
-				if into:
-					# Вход один на троих: лезут по очереди, остальные ждут снаружи в шаге друг за другом.
-					var k := _ahead_at(e)
-					lane = G.flat(e - global_position).length() < 6.0
-					if k > 0:
-						var out := ((e - (r[3] as Transform3D).origin) * Vector3(1, 0, 1)).normalized()
-						to = e + out * 0.95 * k
-						to.y = G.world.top(to.x, to.z)
-						waits = G.flat(to - global_position).length() < 0.4
-						continue
-					if G.flat(e - global_position).length() > 0.6:
-						to = e
-						continue
-				else:
-					e += ((r[3] as Transform3D).basis.z if float(r[1]) >= float(r[2]) else (r[3] as Transform3D).basis.x) * 0.35 * float(seed_v % 3 - 1)  # и вылезают не в одну точку
+				if into and G.flat(e - global_position).length() > 0.6:
+					to = e
+					continue
 				_way = PackedVector3Array([Vector3(to.x, G.world.top(to.x, to.z) + 0.03, to.z) if into else e])
 				_gate = {}
 				_exit = true
@@ -1358,10 +1317,6 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 				all.append(_block[0])
 			else:
 				_block.clear()
-		_queued = waits
-		if lane:
-			_path_t = 0.4 if waits else 0.9
-			_path_long = _path_t
 		if Pits.short:
 			_path_t = minf(_path_t, 0.4)  # земля впереди ещё не промерена: дорогу прикинут снова, пока он не дошёл до края
 			_path_long = _path_t
@@ -1446,6 +1401,14 @@ func _over_land(to: Vector3, dt: float) -> Vector3:
 		return global_position if heavy and Ford.deep(p.x, p.z) else to
 	_bank = (way as PackedVector3Array).duplicate()
 	_bank_t = 25.0
+	# Дорогу вокруг воды ищут, не глядя на дома: поворот, что пришёлся на дом, выносят за стену, а то к нему не подойти.
+	var at_v := G.folk.at(global_position, 80.0)
+	for r: Array in Route.yards(at_v, global_position) if not at_v.is_empty() else []:
+		for i in _bank.size() - 1:
+			if Route.gap(r, _bank[i]) < 0.6:
+				var o := Route.outside(r, _bank[i], 0.9)
+				if not Ford.deep(o.x, o.z):
+					_bank[i] = o
 	# Дорога могла быть найдена для соседа: в начало не возвращается.
 	while _bank.size() > 1 and not Ford.crosses(global_position, _bank[1]):
 		_bank.remove_at(0)
@@ -1471,44 +1434,7 @@ func _rounded() -> bool:
 	return (G.flat(a - global_position).length() < 0.9 or left < G.flat(_path[1] - a).length()) and Route.clear(global_position, _path[1])
 
 
-var _queued := false  # стоит у входа в шалаш и ждёт, пока влезут другие
-
-
-## Сколько человек полезут в шалаш раньше него: кто ближе к входу e и сам идёт туда или уже лезет.
-func _ahead_at(e: Vector3) -> int:
-	var mine := G.flat(e - global_position).length()
-	if mine > 6.0:
-		return 0
-	var n := 0
-	for q in G.folk.people:
-		if q == self or not is_instance_valid(q) or q._lying or q.dead or q.state != "walk" or not q.is_inside_tree() or absf(q.global_position.y - e.y) > 1.5:
-			continue
-		var d := G.flat(e - q.global_position).length()
-		if not q._way.is_empty():
-			n += int(d < 1.4 and mine < 2.5)  # уже лезет или вылезает
-		elif d < mine and d < 6.0 and not q._path.is_empty() and G.flat(q._path[-1] - e).length() < 2.2:
-			n += 1
-	return mini(n, 3)
-
-
-var _snags: Array = []  # где упирался по дороге к этой цели: [место, сколько раз]
-
-
-## Который раз упёрся на этом самом месте. Дорога бывает и в сорок шагов: зацепился в начале, обошёл, зацепился в конце - это не тупик.
-## Но кто цепляется без конца, тому всё равно не дойти.
-func _snag() -> int:
-	var n := 0
-	for e: Array in _snags:
-		n += int(e[1])
-	for e: Array in _snags:
-		if G.flat((e[0] as Vector3) - global_position).length() < 2.5:
-			e[1] = int(e[1]) + 1
-			return maxi(int(e[1]), 3 if n >= 7 else 0)
-	_snags.append([global_position, 1])
-	return 3 if n >= 7 else 1
-
-
-## Упёрся и стоит: сперва ищет другую дорогу, в третий раз на том же месте кладёт ношу и отходит.
+## Упёрся и стоит: сперва ищет другую дорогу, в третий раз кладёт ношу и отходит.
 func _baffled() -> void:
 	if not _bank.is_empty():
 		_bank.clear()
@@ -1516,13 +1442,12 @@ func _baffled() -> void:
 	_path.clear()
 	_told = _asked  # дорога, которую ещё ищут, ведёт туда же, где упёрся
 	_path_t = 0.0
-	_path_v = _snag()
+	_path_v += 1
 	if _path_v >= 2 and (_climb_out() or _squeeze_out()):
 		return
 	var f := Vector3(-sin(_yaw), 0, -cos(_yaw))
 	if _path_v >= 3 and not _steps.is_empty():
 		_path_v = 0
-		_snags.clear()
 		_block.clear()
 		_drop_steps()
 		_goal = global_position - f * 3.5

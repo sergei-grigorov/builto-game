@@ -123,6 +123,7 @@ func _open(t: Node, shop: Dictionary) -> Person:
 		if is_instance_valid(q):
 			var m: Person = q
 			var gate: Vector3 = Shops.frame(shop) * (ShopPlan.spots(int(shop.size)).way[0] as Vector3)
+			print("      в обход воды: %s" % [Array(m._bank).map(func(p: Vector3) -> Vector3: return p.snappedf(0.1))])
 			print("      дорожка %s, цель %s, упирался %d, яма впереди %s" % [Array(m._path).map(func(p: Vector3) -> Vector3: return p.snappedf(0.1)), gate.snappedf(0.1), m._path_v, Pits.near(m.global_position, gate).size()])
 			for e: Array in Detour.near(m.global_position, gate) + Route.stacks(v) + Route.yards(v, v.fire) + Pits.near(m.global_position, gate):
 				if Route.gap(e, m.global_position) < 3.0:
@@ -217,31 +218,6 @@ func _trade(t: Node) -> void:
 	G.hud.close()
 
 
-## Что стоит вплотную: по лучу в восемь сторон.
-func _touch(m: Person) -> Array:
-	var out := []
-	for k in 8:
-		var w := Vector3(sin(k * PI / 4.0), 0, cos(k * PI / 4.0))
-		for y: float in [0.3, 0.9]:
-			var from := m.global_position + Vector3(0, y, 0)
-			var h := G.ray(from, from + w * 0.9, G.SOLID | G.LAYER_LOOSE | G.LAYER_BODY, [m.get_rid()])
-			if not h.is_empty():
-				var pc := G.build.piece_at(h.collider, h.shape) if (h.collider as CollisionObject3D).collision_layer & G.LAYER_BUILD else null
-				out.append("(%.1f, %.1f) на %.1f м %s" % [w.x, w.z, y, "%s у %s" % [pc.item, pc.xf.origin.snappedf(0.1)] if pc else str(h.collider)])
-	return out
-
-
-func _bearer(q: Variant) -> String:
-	if not is_instance_valid(q):
-		return "пропал"
-	var m: Person = q
-	var by := ""
-	for e: Array in Route.yards(v, m.global_position):
-		if Route.gap(e, m.global_position) < 1.0:
-			by += ", дом %s в %.2f м" % [(e[3] as Transform3D).origin.snappedf(0.1), Route.gap(e, m.global_position)]
-	return "%s %s, дело %s, несёт %s, упирался %d, в обход воды %s, дорога %s%s" % [m.state, m.global_position.snappedf(0.1), "-" if m._steps.is_empty() else m._steps[0].do, m._load.visible, m._path_v, Array(m._bank).map(func(p: Vector3) -> Vector3: return p.snappedf(0.1)), Array(m._path).map(func(p: Vector3) -> Vector3: return p.snappedf(0.1)), by]
-
-
 func _work(t: Node) -> void:
 	var S := G.folk.shops
 	var shop := _shop("food")
@@ -282,26 +258,9 @@ func _work(t: Node) -> void:
 			break
 	t.ok(men > 0 and Shops.on_shelf(shop, "cheese") == 0, "человек пошёл на склад, на прилавке ещё пусто")
 	Engine.time_scale = 3.0
-	var bear: Array = F.people.filter(func(q: Person) -> bool: return is_instance_valid(q) and q.village == v and q._steps.size() == 2 and q._steps[1].do == "drop" and q._steps[1].has("undo"))
-	var trace := PackedStringArray()
-	var t0 := Time.get_ticks_msec()
-	await t.till(func() -> bool:
-		var m: Person = bear[0] if not bear.is_empty() and is_instance_valid(bear[0]) else null
-		var n := m._snags.size() if m else 0
-		for e: Array in m._snags if m else []:
-			n += int(e[1])
-		if n > int(seen.get("snag", 0)) and m._load.visible:
-			trace.append("УПЁРСЯ с ношей: %s, вплотную %s" % [_bearer(m), _touch(m)])
-		seen.snag = n
-		if Time.get_ticks_msec() - t0 > int(seen.get("said", 0)) * 4000:
-			seen.said = int(seen.get("said", 0)) + 1
-			trace.append(_bearer(bear[0]) if not bear.is_empty() else "никто не несёт")
-		return Shops.on_shelf(shop, "cheese") > 0, 60.0)
+	await t.till(func() -> bool: return Shops.on_shelf(shop, "cheese") > 0, 60.0)
 	Engine.time_scale = 1.0
 	t.ok(Shops.on_shelf(shop, "cheese") > 0, "донёс: %s, на складе %d" % [shop.shelf, Market.have(v, "cheese")])
-	if Shops.on_shelf(shop, "cheese") == 0:
-		print("    со склада %s к лавке %s:\n      %s" % [Beach.store(v).snappedf(0.1), Shops.frame(shop).origin.snappedf(0.1), "\n      ".join(trace)])
-		shop.shelf["cheese"] = 2  # покупателя проверяем отдельно от того, кто не донёс: с пустого прилавка купить нечего
 	# Покупатель.
 	var who: Person = null
 	for q in F.people:
@@ -315,9 +274,7 @@ func _work(t: Node) -> void:
 	Engine.time_scale = 3.0
 	await t.till(func() -> bool: return Shops.on_shelf(shop, "cheese") < had, 60.0)
 	Engine.time_scale = 1.0
-	t.ok(had > 0 and Shops.on_shelf(shop, "cheese") < had, "житель купил и понёс домой")
-	if Shops.on_shelf(shop, "cheese") >= had:
-		print("    покупатель: ", _bearer(who))
+	t.ok(Shops.on_shelf(shop, "cheese") < had, "житель купил и понёс домой")
 	S._slow = 5.0
 	# Без игрока - числом.
 	shop.raw = {"meat": 6}
