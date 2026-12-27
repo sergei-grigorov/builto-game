@@ -12,10 +12,12 @@ static var _lock := Mutex.new()
 
 ## Готовое по имени, null - нет такого. part - только это из связки. Можно из рабочего потока.
 static func take(name: String, part := "") -> Variant:
-	var q := _of(name, part)
+	return read(name, find(name, part), part)
+
+
+## Прочесть то, что нашёл find. Рабочему потоку отдают уже найденное: пока до него дойдёт очередь, в настройках могут включить контуры.
+static func read(name: String, q: Array, part := "") -> Variant:
 	if q.is_empty():
-		if part != "" and name != "" and not live:
-			push_warning("запечённого нет: %s, %s, связок %d" % [name, part, _sizes.size() if _sizes != null else -1])
 		return null
 	var raw := FileAccess.get_file_as_bytes(DIR + file(name)).decompress(q[0], FileAccess.COMPRESSION_ZSTD)
 	if raw.size() != q[0]:
@@ -27,11 +29,8 @@ static func take(name: String, part := "") -> Variant:
 	return unpack(got if part == "" else got.get(part))
 
 
-static func has(name: String, part := "") -> bool:
-	return not _of(name, part).is_empty()
-
-
-static func _of(name: String, part: String) -> Array:
+## Есть ли готовое: пусто - нет. Ответ годится для read.
+static func find(name: String, part := "") -> Array:
 	if live:
 		return []
 	_lock.lock()

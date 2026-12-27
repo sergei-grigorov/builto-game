@@ -53,7 +53,7 @@ static func speak(k: String) -> void:
 	G.opt.lang = k
 	save()
 	Lang.pick(k)
-	Items.rename()
+	Mill.pause(Items.rename)  # названия тех же предметов читают и рабочие потоки
 	Kit.refont()
 
 
