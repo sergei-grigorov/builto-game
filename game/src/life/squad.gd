@@ -679,7 +679,7 @@ func _bring(m: Dictionary) -> void:
 		m.at = G.arr(at)
 	if at.distance_to(G.player.global_position) > 90.0:
 		return
-	at = cabins.outside(at)
+	at = Person.clear_spot(cabins.outside(at))  # не в прилавок и не в штабель
 	var b := Mate.new()
 	b.m = m
 	b.s = self
@@ -694,6 +694,7 @@ func _warp(q: Person) -> void:
 		var a := i * 0.8
 		var p := G.player.global_position + Vector3(cos(a), 0, sin(a)) * 14.0
 		p.y = G.world.top(p.x, p.z)
+		p = Person.clear_spot(p)
 		if G.world.water_level(p.x, p.z) < -900.0 and not Brain.seen(p + Vector3(0, 1, 0)):
 			q.global_position = p + Vector3(0, 0.4, 0)
 			q.reset_physics_interpolation()
