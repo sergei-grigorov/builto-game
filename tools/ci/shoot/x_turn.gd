@@ -139,6 +139,10 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 				eye(c + ship.global_basis * out * 11.0 + fw * 5.0 + Vector3(0, 5.0, 0), c + Vector3(0, 1.6, 0))
 		await t.sec(0.35)
 		print("КАДР x_turn_%d: парус растравлен на %.2f, дела у команды %s, у шестов %d, разворот на месте %s, повернули на %.2f рад, крутит %.3f рад/с, ход %.2f, корпус над водой %.2f, спускают кормой %.1f, на мели %.3f" % [i, ship.rig._ease, (H._men.get(tr.id, []) as Array).map(func(q: Variant) -> String: return "%s/%s" % [(q as Person).state, (q as Person).brain.task] if is_instance_valid(q) and (q as Person).brain else "-"), ship.deck_line.count() if ship.deck_line else 0, tr.get("spin", false), angle_difference(from, ship.global_rotation.y), ship.angular_velocity.y, G.flat(ship.linear_velocity).length(), ship.global_position.y - G.water.level(ship.global_position), float(tr.get("astern", 0.0)), float(tr.stuck)])
+		for n: Node in t.get_tree().root.find_children("*", "", true, false):
+			if n is Person and (n as Person).global_position.distance_to(c) < 30.0 and G.water.level((n as Person).global_position) > (n as Person).global_position.y + 0.3:
+				var q := n as Person
+				print("  В ВОДЕ ", q.name, " ", q.state, "/", q.brain.task if q.brain else "-", ", кто ведёт ", (q.brain.get_script() as Script).get_global_name() if q.brain else "никто", ", наш рейс ", q in (H._men.get(tr.id, []) as Array), ", в осях судна ", ship.to_local(q.global_position).snappedf(0.1))
 		await t.shot("x_turn_%d" % i)
 		await t.sec(1.4)
 	P.set_physics_process(true)

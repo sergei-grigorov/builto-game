@@ -697,7 +697,8 @@ func _to_bed(q: Person, b: Build.Piece, how: String) -> Array:
 	if far < _near_bed - 0.5:
 		_near_bed = far
 		_toss = 0.0  # идёт, а не топчется: время считают только без толку
-	if v.length() > (2.6 if came.distance_to(b.xf.origin) < 0.1 else 1.55) or absf(q.global_position.y - b.xf.origin.y) > 1.6:
+	# В шалаше садятся и ложатся на свою лежанку: кто сел в полутора шагах от неё, тот загородил вход остальным.
+	if v.length() > (2.6 if came.distance_to(b.xf.origin) < 0.1 else 0.5 if b.data.has("tent") and b.fix != "sling" and _toss < 30.0 else 1.55) or absf(q.global_position.y - b.xf.origin.y) > 1.6:
 		q.state = "walk"
 		_bed_at = b.xf.origin
 		return [v.normalized(), 1.8]
@@ -1495,7 +1496,7 @@ func _shoal(want: float, fw: Vector3, dt: float) -> float:
 		return want if _alt == INF else _alt
 	_shoal_t = 0.5
 	# Шлюпке с осадкой по колено метр под килем ни к чему: иначе она к берегу не подойдёт вовсе. По дороге, что капитан промерил, - тоже.
-	var need := ship.draft() + (0.35 if not Pilot._way_of(self).is_empty() else clampf(0.35 + (ship._len - 7.0) * 0.14, 0.35, 0.9))
+	var need := ship.draft() + (0.35 if not Pilot._way_of(self).is_empty() else clampf(0.35 + (ship._len - 7.0) * 0.05, 0.35, 0.6))
 	var way := maxf(0.0, ship.linear_velocity.dot(fw))
 	var far := ship._len * 0.5 + 12.0 + way * clampf(ship._len * 0.6, 7.0, 16.0)
 	var here := _deep(Vector3.ZERO, 0.0)
@@ -1610,6 +1611,7 @@ func _hauled(_dt: float) -> bool:
 		return ship.kedge.ready()
 	if DeckLine.able(ship) == 0:
 		return true  # на борту один рулевой, он и толкает
+	ship.rig.slack()
 	var l := DeckLine.hold(ship, "pole", ship.pilot.shove)
 	l.draw()
 	return l.count() > 0 or Time.get_ticks_msec() - l.since > 20000

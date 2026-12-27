@@ -77,9 +77,9 @@ func go(t: Node, _f: Vector3, Y: RefCounted) -> void:
 				0:  # общий: какой парус тянут
 					eye(ship.global_transform * Vector3(side_ * 8.5, 5.0, one.z + 5.0), ship.global_transform * Vector3(0, 2.4, one.z))
 				1:  # руки на снасти, 3 м
-					eye(ship.global_transform * (one + Vector3(side_ * 2.4, 1.5, 0.9)), ship.global_transform * (one + Vector3(0, 0.95, 0)))
-				2:  # вдоль снасти к борту, откуда она идёт
-					eye(ship.global_transform * (end + Vector3(side_ * 0.5, 2.0, signf(end.z - o.z + 0.01) * 2.4)), ship.global_transform * (one + Vector3(0, 0.9, 0)))
+					eye(ship.global_transform * (one + Vector3(side_ * 2.4, 1.7, signf(one.z) * 1.3)), ship.global_transform * (one + Vector3(0, 0.95, 0)))
+				2:  # с палубы, из-за спин к борту: руки и снасть между ними
+					eye(ship.global_transform * (end + Vector3(side_ * 1.5, 1.7, -signf(one.z) * 1.5)), ship.global_transform * (one + Vector3(0, 0.95, 0)))
 				3:  # бухта за последним
 					eye(ship.global_transform * (end + Vector3(side_ * 1.8, 2.1, signf(end.z - o.z + 0.01) * 1.6)), ship.global_transform * (end + Vector3(0, 0.2, signf(end.z - o.z + 0.01) * 0.7)))
 				4:  # тот же общий: куда ушёл парус

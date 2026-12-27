@@ -124,6 +124,11 @@ func run(t: Node, seed_v: int) -> void:
 		q.data.up = 0.0
 	P.global_position = ship.global_position + Vector3(0, 6, 0)
 	await t.sec(1.5)
+	# Дом и корпус строят до ночи, а ночью команда встаёт на якорь и спит: паруса смотрят днём.
+	var day := func() -> void:
+		if G.sky.hour() < 7.0 or G.sky.hour() > 15.0:
+			G.sky.time = floorf(G.sky.time) + (0.36 if G.sky.hour() < 7.0 else 1.36)
+	day.call()
 	var cw := G.folk.crew
 	cw.vessel = ship
 	cw._vessel_at = ship.global_position
@@ -143,6 +148,7 @@ func run(t: Node, seed_v: int) -> void:
 	Engine.time_scale = 2.0
 	for i in 20:
 		await t.sec(2.0)
+		day.call()
 		P.global_position = ship.global_position + Vector3(4, 8, 0)
 	Engine.time_scale = 1.0
 	t.ok(ship.water < w0 or w0 < 0.05, "матрос откачал: %.2f -> %.2f" % [w0, ship.water])
@@ -154,6 +160,7 @@ func run(t: Node, seed_v: int) -> void:
 		if ship.rig.spars.is_empty() or up.call() > 0.8:
 			break
 		await t.sec(2.0)
+		day.call()
 		P.global_position = ship.global_position + Vector3(4, 8, 0)
 	Engine.time_scale = 1.0
 	print("    команда: ", cw.mates.map(func(m: Dictionary) -> String: return "%s %s %s, забота %s, долг %s, поход %s, держат %s, лес %s" % [m.role, cw.person(m).state if cw.person(m) else "нет", (cw.person(m).brain as Mate).task if cw.person(m) else "", (cw.person(m).brain as Mate).chore.get("k", "-") if cw.person(m) else "", (cw.person(m).brain as Mate).duty.get("k", "-") if cw.person(m) else "", (cw.person(m).brain as Mate).trip != null if cw.person(m) else false, m.has("held"), m.has("haul_away")]), " час %.1f вода %.2f ход %s паруса %.1f задача %s тревога %s доклад %s" % [G.sky.hour(), ship.water, cw.go, cw.canvas, cw.task, cw.alert, G.folk.report.now.get("key", "-")])
