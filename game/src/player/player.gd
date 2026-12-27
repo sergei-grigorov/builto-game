@@ -682,7 +682,10 @@ func _shove() -> void:
 		push += best
 		q.transform.origin += best
 	if push != Vector3.ZERO:
-		global_position += push.limit_length(0.7)
+		# Сдвигают, а не переставляют: под днищем бывает мелко, и сквозь дно пловца не вдавит. Вниз некуда - выталкивает вбок.
+		var hit := move_and_collide(push.limit_length(0.7))
+		if hit and push.y < 0.0:
+			move_and_collide(away * maxf(hit.get_remainder().length(), 0.12))
 		var n := push.normalized()
 		velocity -= n * minf(0.0, velocity.dot(n) - _hull.linear_velocity.dot(n))
 
