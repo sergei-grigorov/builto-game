@@ -9,6 +9,7 @@ static var GROUPS: Array = Lang.deep([
 	["Земля, глина и ил", ["dirt", "clay", "mud"], [["9a6a48", "глинистая"], ["6e4e38", "бурая"], ["45362c", "чёрно-бурая"], ["6f6b62", "землисто-серая"]]],
 	["Известь", ["lime"], [["f2ecdf", "белая"]]],
 ])
+const SOOT := "3d3330"  # обгорелое дерево
 const DROP := 40  # сколько частей покроет одна мера краски
 static var PART: Dictionary = Lang.deep({"floor": "доска настила", "rim": "обвязка", "knee": "кронштейн", "post": "столбик", "hand": "поручень", "leg": "ножка перил", "arch": "арка", "rope": "канат", "carve": "резьба", "frame": "окантовка", "lid": "крышка", "door": "доска двери", "bar": "петли", "row": "доска", "board": "доска", "rail": "брус", "wall": "доска стены", "glass": "стекло", "sash": "рама окна", "frieze": "фриз", "cornice": "карниз", "roof": "доска крыши", "dome": "крыша башни", "corbel": "кронштейн башни", "rib": "ребро", "ball": "шарик", "belt": "поясок", "ceil": "доска потолка", "ladder": "трап", "cloth": "полотнище", "stripe": "полоса", "gilt": "позолота"})
 
@@ -129,6 +130,19 @@ static func put(q: Build.Piece, c: String) -> bool:
 		p.data.paint = c
 	_fresh(q, p)
 	return true
+
+
+## Дерево обгорело: чернеет само, чем бы ни было крашено.
+static func scorch(p: Build.Piece) -> void:
+	if p == null or p.v != null or p.data.has("soot") or not Items.STUFF[p.stuff].burn:
+		return
+	if p.data.has("lot"):
+		G.folk.quarter.hurt(p.data.lot)
+	for k: String in ["paints", "back", "face"]:
+		p.data.erase(k)
+	p.data.soot = true
+	p.data.paint = SOOT
+	_fresh(p, p)
 
 
 static func _side(q: Build.Piece, p: Build.Piece, c: String, f: int) -> bool:

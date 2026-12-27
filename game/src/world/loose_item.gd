@@ -2,6 +2,8 @@ class_name LooseItem
 extends RigidBody3D
 ## Одна вещь на земле. Дерево плавает, камень тонет, тяжёлое на голову - больно.
 
+const BLACK := Color(0.27, 0.23, 0.21)  # обгорело
+
 var st: Dictionary
 var _size: Vector3
 var _calm := 0.0
@@ -61,6 +63,8 @@ func setup(s: Dictionary, size: Vector3) -> void:
 			add_child(c)
 	var mi := G.item_model(s, self)
 	_mi = mi
+	if s.has("soot"):
+		G.dye(mi, "tint", BLACK)
 	if s.has("tips"):
 		Notch.dress(mi, s.id, size, [], s.tips)
 	if d.get("heavy", false):

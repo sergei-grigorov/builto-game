@@ -422,16 +422,11 @@ func _d(t: Node) -> void:
 		if not s.mates.any(func(m: Dictionary) -> bool: return m.job == "mend"):
 			print("    починили за ", i * 2, " с")
 			break
-		if i % 100 == 99:
-			var now: Array = Scaffold.standing(sh.rid, sh.xf.origin, sh.len())
-			print("      %d с: пробоин %d, лесов стоит %d (ярус %s), взято в работу %s, несут %s, мешков в запасе %d; люди: %s" % [i * 2, Repair.survey(s.ship()).size(), now.size(), now.map(func(p: Build.Piece) -> int: return int(p.data.lv)).max() if not now.is_empty() else "-", (s.scaf.get("busy", {}) as Dictionary).size(), s.scaf.get("out", 0), s.count("sandbag"), s.mates.map(func(m: Dictionary) -> String:
-				var q := s.person(m)
-				return "%s %s шагов %d%s на %.1f м, леса %s" % [m.job, q.state, q._steps.size(), " %s до %.1f" % [q._steps[0].do, q.global_position.distance_to(q._steps[0].go) if q._steps[0].go != Vector3.INF else 0.0] if not q._steps.is_empty() else "", q.global_position.y - G.world.top(q.global_position.x, q.global_position.z), (q.brain as Mate).high.get("lv", "-") if q.brain is Mate else "?"] if q else "нет")])
 	Engine.time_scale = 1.0
 	sh = s.ship()
 	t.ok(woods > 40, "ради ремонта поставили леса: %d деталей" % woods)
 	t.ok(high, "высокую доску пришивали с настила")
 	t.ok(Repair.survey(sh).is_empty() and not Repair.hurt(sh), "дыр нет, мешков нет: %s" % s.mend.note(Repair.survey(sh)))
 	t.ok(sh.skins.size() <= whole + 2 and sh.skins.all(func(p: Build.Piece) -> bool: return str(p.data.get("paint", "")) == "7a8045"), "доски целые и того же цвета: %d из %d" % [sh.skins.size(), whole])
-	t.ok(T.all(sh.rid).is_empty() and s.count("sandbag") == 1, "леса разобрали, мешок в запасе: лесов осталось %d, мешков %d" % [T.all(sh.rid).size(), s.count("sandbag")])
+	t.ok(T.all(sh.rid).is_empty() and s.count("sandbag") == 1, "леса разобрали, мешок в запасе")
 	await Y._look(t, sh.xf.origin + Vector3(0, 1.2, 0), sh.xf.basis * Vector3(2.0, 1.4, 6.5), "rp_slip_done")
