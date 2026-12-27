@@ -701,20 +701,12 @@ func _physics_process(dt: float) -> void:
 		sp = g[1]
 		aside = g[2]
 	if not off:
-		var e := _elbow(dt, 0.18, sp > 0.0)
+		var e := _elbow(dt)
 		if e != Vector3.ZERO:
 			if sp > 0.0:
-				if aside == Vector3.ZERO:
-					var j := _jostle(dir, sp, e)
-					dir = j[0]
-					sp = j[1]
+				dir = dir.normalized() * dir.length() if aside != Vector3.ZERO else dir + e * minf(dir.length(), 1.0) * 0.8
 			elif not (state in ["sit", "sleep"]) and (not _on or _steps.is_empty() or not _steps[0].do in Toil.HARD or e.length() > 0.55):
 				# Занятого делом с места не сталкивают, разве что другой встал прямо в него.
-				dir = e
-				sp = 0.8
-				aside = e.normalized()
-			elif _on_lap(e):
-				state = "idle"
 				dir = e
 				sp = 0.8
 				aside = e.normalized()
@@ -726,7 +718,7 @@ func _physics_process(dt: float) -> void:
 	if _afloat and not off and _pier_up(dt):
 		return
 	if off:
-		if sp <= 0.0 and d < 70.0 and (not (state in ["sit", "sleep"]) or _on_lap(_elbow(dt, 0.8))):
+		if sp <= 0.0 and d < 70.0 and not (state in ["sit", "sleep"]):
 			# Издали тоже видно, когда двое стоят в одной точке.
 			var e := _elbow(dt, 0.8)
 			if e != Vector3.ZERO:
@@ -737,13 +729,6 @@ func _physics_process(dt: float) -> void:
 				global_position = Vector3(p2.x, maxf(G.world.surface(p2.x, p2.z, p2.y + 1.0), Dockside.pave(p2) if p2.y > Dockside.pave(p2) - 2.0 else -INF) if _gate.is_empty() or not Doorway.inside(_gate, p2) else p2.y, p2.z)
 		var y := global_position.y
 		var up := not _gate.is_empty() and _gate_home == home and Doorway.inside(_gate, global_position)
-		if sp > 0.0 and not up and d < 70.0 and G.water.level(global_position) < -900.0:
-			# И двое на ходу не идут друг в друге: издали это тоже видно. На пирсе и в воде вбок не берут.
-			var e := _elbow(dt, 0.4, true)
-			if e != Vector3.ZERO:
-				var j := _jostle(dir, sp, e)
-				dir = j[0]
-				sp = j[1]
 		_yaw = Creature.glide(self, dir.normalized(), sp, _yaw, dt, DRAFT * scale.y)
 		if up:
 			global_position.y = y  # под ногами пол, а не земля под домом
@@ -782,7 +767,7 @@ func _physics_process(dt: float) -> void:
 	Creature.slide(self, _span)
 	var gone := was.distance_to(global_position) + ran
 	if is_on_floor() and not is_on_wall() and sp > 0.0:
-		_coast = Creature.coast(self, global_position - was, _span, maxf(sp, G.flat(velocity).length()))
+		_coast = Creature.coast(self, global_position - was, _span)
 	_face()
 	if velocity.y < -2.5 and not is_on_floor():
 		var y := G.world.surface(global_position.x, global_position.z, global_position.y + 1.2)
@@ -1009,58 +994,24 @@ func _off_eyes(dt: float) -> void:
 
 
 const SHOULDER := 0.62  # ближе друг к другу не стоят
-const ROUND := 1.5  # с такого расстояния обходят того, кто стоит на дороге
 
 var _crowd_t := 0.0
 var _crowd := Vector3.ZERO
-var _tails := false  # впритык за тем, кто идёт туда же
-
-
-func _goes() -> bool:
-	return velocity.x * velocity.x + velocity.z * velocity.z > 0.09 or _gait > 0.3 and not state in ["sit", "sleep", "idle"]
-
-
-## Сел туда, где уже сидят: встаёт и отсаживается. За столом, на своей постели и в лодке места заданы, там не двигаются.
-func _on_lap(e: Vector3) -> bool:
-	return state == "sit" and e.length() > 0.75 and not _bench and lodging == null and collision_mask != 0
-
-
-## Идёт, а кто-то в той же точке: берёт в сторону. Тот впереди и мешает - пропускает его, сам чуть отстаёт и держится правее: иначе двое
-## к одной цели так и шли бы друг в друге. Стоящего и сидящего просто обходит, не сбавляя шага. Отдаёт [куда, как быстро].
-func _jostle(dir: Vector3, sp: float, e: Vector3) -> Array:
-	var u := (dir * Vector3(1, 0, 1)).normalized()
-	if u == Vector3.ZERO:
-		return [dir, sp]
-	if _tails and e.dot(u) < -0.3 * e.length():
-		sp *= 0.55
-		e += u.cross(Vector3.UP) * 0.6 * e.length()
-	var to := u + e * 0.8
-	return [to.normalized() * dir.length() if to.length() > 0.05 else dir, sp]
 
 
 ## Двое не занимают одно место: чуть расходятся, не поворачиваясь. Отдаёт, куда посторониться, 0..1.
-func _elbow(dt: float, every := 0.18, go := false) -> Vector3:
+func _elbow(dt: float, every := 0.18) -> Vector3:
 	_crowd_t -= dt
 	if _crowd_t > 0.0:
 		return _crowd
 	_crowd_t = every + float(seed_v % 5) * 0.01
 	_crowd = Vector3.ZERO
-	_tails = false
 	if collision_layer == 0 or _afloat or _lying:
 		return _crowd
-	var fwd := Vector3(-sin(_yaw), 0, -cos(_yaw))
 	for q in G.folk.people:
 		if q == self or not is_instance_valid(q) or q._lying or q.collision_layer == 0 or not q.is_inside_tree():
 			continue
 		var d := (global_position - q.global_position) * Vector3(1, 0, 1)
-		var still := go and not q._goes()
-		if still and absf(d.x) < ROUND and absf(d.z) < ROUND and absf(global_position.y - q.global_position.y) < 1.2 and G.flat(_path_to - q.global_position).length() > 0.9:
-			# Впереди стоят, сидят или работают: обходит заранее. Кто идёт к этому самому человеку, тот не сворачивает.
-			var far := -d.dot(fwd)
-			var by := d + fwd * far
-			if far > 0.0 and far < ROUND and by.length() < SHOULDER:
-				_crowd += (by.normalized() if by.length() > 0.05 else fwd.cross(Vector3.UP)) * (1.0 - far / ROUND) * 1.1
-				continue
 		if absf(d.x) > SHOULDER or absf(d.z) > SHOULDER or absf(global_position.y - q.global_position.y) > 1.2:
 			continue
 		var l := d.length()
@@ -1071,7 +1022,6 @@ func _elbow(dt: float, every := 0.18, go := false) -> Vector3:
 			var a := float(seed_v % 628) / 100.0 + (0.0 if get_instance_id() < q.get_instance_id() else PI)
 			d = Vector3(cos(a), 0, sin(a))
 		_crowd += d.normalized() * clampf((need - l) / need * 1.6, 0.25, 1.0)
-		_tails = _tails or go and not still and d.dot(fwd) < 0.0 and Vector3(-sin(q._yaw), 0, -cos(q._yaw)).dot(fwd) > 0.3
 	_crowd = _crowd.limit_length(1.0)
 	# Не в огонь и не в стену.
 	if _crowd != Vector3.ZERO:
@@ -1360,8 +1310,6 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 				if Detour.short:
 					_path_t = 0.7
 					_path_long = _path_t
-		if G.flat(to - global_position).length() < 30.0 and all.any(func(r: Array) -> bool: return r.size() == 4 and Route.gap(r, to) < -0.02 and Route.gap(r, global_position) >= -0.02):
-			all.append_array(Route.posts(to))
 		_high = _high.filter(func(h: Array) -> bool: return float(h[1]) > Route._now())
 		for h: Array in _high:
 			all.append(h[0])

@@ -116,25 +116,6 @@ func _air(q: Person) -> float:
 	return -1.0 if top - low > 0.45 else maxf(0.0, q.global_position.y - top)
 
 
-## Какие тела касаются человека на этом месте и движутся ли они.
-func _around(p: Vector3, q: Person) -> Array:
-	var s := CapsuleShape3D.new()
-	s.radius = 0.4
-	s.height = 1.7
-	var a := PhysicsShapeQueryParameters3D.new()
-	a.shape = s
-	a.transform = Transform3D(Basis.IDENTITY, p + Vector3(0, 0.95, 0))
-	a.collision_mask = q.collision_mask
-	a.exclude = [q.get_rid()]
-	var out := []
-	for h: Dictionary in q.get_world_3d().direct_space_state.intersect_shape(a, 6):
-		var c := h.collider as CollisionObject3D
-		var pc := G.build.piece_at(c, h.shape) if c.collision_layer & G.LAYER_BUILD else null
-		var up: Script = c.get_parent().get_script() if c.get_parent() else null
-		out.append("%s%s слой %d, скорость %s, над ним %s" % [c.get_class(), " " + pc.item if pc else "", c.collision_layer, PhysicsServer3D.body_get_state(c.get_rid(), PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY).snappedf(0.1) if c is PhysicsBody3D else "-", up.resource_path.get_file() if up else str(c.get_parent().name)])
-	return out
-
-
 func _roam(t: Node, name: String, spots: PackedVector3Array) -> void:
 	var v: Dictionary = G.folk.around(o, 3)[0]
 	var men: Array[Person] = []
@@ -180,7 +161,6 @@ func _roam(t: Node, name: String, spots: PackedVector3Array) -> void:
 				if d > 0.15 and told < 12:
 					told += 1
 					print("      %s рывок %.2f м, %s -> %s, у стены %s, дорожка %d, углов %d" % [q.pname, d, (was[q] as Vector3).snappedf(0.01), p.snappedf(0.01), q.is_on_wall(), q._way.size(), q._path.size()])
-					print("        ход %s, решал %.2f с назад, инерция %s, вплотную: %s" % [q.velocity.snappedf(0.1), q._acc, q._coast.snappedf(0.1), _around(was[q], q) + ["ПОСЛЕ"] + _around(p, q)])
 				e[5] += absf(p.y - (was[q] as Vector3).y)
 				var gait: Variant = q.get("_gait")
 				e[1] += maxf(float(gait), 0.0) / 60.0 if gait != null else d

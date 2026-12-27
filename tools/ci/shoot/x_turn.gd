@@ -14,24 +14,24 @@ func eye(at: Vector3, to: Vector3) -> void:
 	P.pitch = asin(clampf(d.normalized().y, -1.0, 1.0))
 
 
-## Где нос встанет над отмелью, а за кормой вода: [место, куда нос]. need - осадка судна, l - длина.
+## Где нос встанет над отмелью, а за кормой вода: [место, куда нос]. need - сколько воды судну нужно, l - длина.
 func spot(c: Vector3, l: float, need: float) -> Array:
-	for r in range(0, 90, 4):
-		for i in 20:
-			var p := c + Vector3(cos(i * TAU / 20.0), 0, sin(i * TAU / 20.0)) * r
+	for r in range(0, 180, 6):
+		for i in 24:
+			var p := c + Vector3(cos(i * TAU / 24.0), 0, sin(i * TAU / 24.0)) * r
 			var here := Seaway.depth(p)
-			if here < need + 1.0 or here > 4.0 or not G.terrain.loaded(p):
+			if here < need + 0.6 or here > 4.2:
 				continue
 			for k in 16:
 				var a := Vector3(cos(k * TAU / 16.0), 0, sin(k * TAU / 16.0))
-				# Впереди мелко, но под носом и под бортами ещё чисто: развернуться есть где.
-				if Seaway.depth(p + a * (l * 0.5 + 9.0)) > need + 0.7:
+				# Впереди мелко, но под самим судном чисто: развернуться есть где.
+				if Seaway.depth(p + a * (l * 0.5 + 9.0)) > need + 0.4:
 					continue
 				var clear := true
 				for j in 12:
-					clear = clear and Seaway.depth(p + a.rotated(Vector3.UP, j * TAU / 12.0) * (l * 0.5 + 0.5)) > need + 0.4
+					clear = clear and Seaway.depth(p + a.rotated(Vector3.UP, j * TAU / 12.0) * (l * 0.5 + 0.5)) > need + 0.2
 				for q: float in [12.0, 18.0, 24.0, 30.0]:
-					clear = clear and Seaway.depth(p - a * q) > need + 1.0
+					clear = clear and Seaway.depth(p - a * q) > need + 0.5
 				if clear:
 					return [Vector3(p.x, G.world.water_level(p.x, p.z) + 0.1, p.z), a]
 	return []
@@ -51,14 +51,20 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 	var H := F.harbor
 	var v: Dictionary = {}
 	var w: Dictionary = {}
-	for q: Dictionary in F.around(P.global_position, 6):
+	var got: Array = []
+	for q: Dictionary in F.around(P.global_position, 8):
 		if v.is_empty() and q.style != "tent" and F._shore(q) and Harbor.water(q, 14.0) > 1.9:
+			var here := spot(Harbor.dock(q, 11.5), 12.3, 1.15)
+			print("деревня ", q.name, ", отмель рядом с глубиной: ", not here.is_empty())
+			if here.is_empty():
+				continue
 			for o: Dictionary in F.around(q.p, 3):
-				if v.is_empty() and o.id != q.id and F._shore(o) and not Harbor.fairway(Harbor.dock(q, 11.5), Harbor.dock(o, 11.5), 1.4).is_empty():
+				if v.is_empty() and o.id != q.id and F._shore(o) and not Harbor.fairway(Harbor.dock(q, 11.5), Harbor.dock(o, 11.5), 1.2).is_empty():
 					v = q
 					w = o
+					got = here
 	if v.is_empty():
-		print("НЕТ деревень, между которыми пройдёт тендер. ГОТОВО x_turn")
+		print("НЕТ деревень с отмелью, между которыми пройдёт тендер. ГОТОВО x_turn")
 		return
 	Ages.hurry(v)
 	Ages.hurry(w)
@@ -84,12 +90,12 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 	F.freight._clock(F.freight.of_trip(tr), 9.0)
 	tr.t = 0.0
 	await t.sec(3.0)
-	var got := spot(at, ship._len, float(tr.need))
-	if got.is_empty():
-		print("НЕТ отмели рядом с глубиной, длина ", ship._len, " осадка ", tr.need, ". ГОТОВО x_turn")
-		return
 	var p: Vector3 = got[0]
 	var a: Vector3 = got[1]
+	eye(p + a.rotated(Vector3.UP, 1.2) * 12.0 + Vector3(0, 5.0, 0), p)
+	ship.global_position = p
+	await t.sec(1.0)
+	await t.till(func() -> bool: return G.terrain.loaded(p) and G.terrain._running == 0 and G.terrain._want.is_empty(), 60.0)
 	ship.moored = false
 	ship.weigh = {}
 	ship.linear_velocity = Vector3.ZERO
@@ -100,6 +106,8 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 	tr.leg = "out"
 	tr.off = G.arr(p)
 	tr.hail = 0.0
+	tr.stuck = 0.0
+	tr.astern = 0.0
 	tr.look = 900.0
 	tr.way = [G.arr(aft)] + (tr.back as Array).slice(0, 1)
 	eye(p + a.rotated(Vector3.UP, 1.2) * 12.0 + Vector3(0, 5.0, 0), p)
