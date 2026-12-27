@@ -217,7 +217,14 @@ static func _sheet(k: Ink, a: Array, x: float, w: float, col: Color, up: float) 
 				var p := f * Vector3(x + (i + e.x) * w / cols, 0, (float(j + e.y) / rows - 0.5) * float(a[4]))
 				q.append(_ground(p.x, p.z, up))
 			var up_ := (q[2] - q[0]).cross(q[1] - q[0]).normalized()
-			k.quad(q[0], q[1], q[2], q[3], col, up_)
+			if up_.y < 0.0:
+				up_ = -up_
+			# Свет ложится, как на гряды: у них есть бока, и поле, повёрнутое ими к солнцу, светлее ровного.
+			k.soft(q[0], q[1], q[2], q[3], col, _slant(up_, f.basis.x, i), _slant(up_, f.basis.x, i + 1))
+
+
+static func _slant(up: Vector3, side: Vector3, i: int) -> Vector3:
+	return (up + side * [-0.55, 0.0, 0.55, 0.0][i % 4]).normalized()
 
 
 ## Рядом: гряды, на них всходы, вокруг огорода плетень.
