@@ -4,6 +4,7 @@ extends RefCounted
 ## Outcry.mend), а стражник сам выносит лишнее, засыпает подкоп лопатой и закрепляет расшатанное. Всё ногами и руками, на глазах.
 
 const STUCK := 14.0  # столько стоит на месте - значит, застрял
+const DISH := 0.5  # порций в миске: кормят дважды в день, а порция - сутки сытой жизни, см. Larder
 const LATE := 80.0  # столько ждут несущего миску, потом шлют другого
 const STALE := 0.45  # суток: нетронутую миску уносят
 const FIND := 11.0  # с такого расстояния видно брошенный топор
@@ -13,6 +14,10 @@ var chore := {}  # {kind, start, trip, drop}
 var meal := {}  # {q, stage, t}
 var _bad := {}  # кто не донёс
 var _fails := 0
+var _news := false  # еды нет: надо пойти и сказать
+var _walk := 0.0
+var _porter: Person = null  # несёт мешок с вещами узника
+var _bag: Node3D = null  # этот мешок у поста
 var _dish: Node3D = null
 var _state := ""
 var _ms := -9999
@@ -325,6 +330,12 @@ func serve(dt: float) -> void:
 	_show()
 	if not j.on.has("due"):
 		return
+	if meal.is_empty() and Larder.food(village()) < dish():
+		# В деревне пусто: стражник придёт и скажет, один раз за приём пищи. Появится еда - понесут.
+		if int(j.on.get("bare", -1)) != Jail._meal_no():
+			j.on.bare = Jail._meal_no()
+			_news = true
+		return
 	if meal.is_empty():
 		var q := _bearer()
 		if q == null:
@@ -350,8 +361,34 @@ func serve(dt: float) -> void:
 	stop()
 
 
+## Сколько порций берут из запасов деревни: узнику и тем, кто сидит с ним. Не выработал норму - вполовину.
+func dish() -> float:
+	var n := 0.5 if j.on.get("half", false) else 1.0
+	for o in G.folk.people:
+		if is_instance_valid(o) and (o.brain is Jail.Inmate or o.brain is Jail.Convict) and j.inside(o.global_position):
+			n += 1.0
+	return DISH * n
+
+
+## Стражник без миски: подходит к решётке и говорит, что есть нечего.
+func tell(q: Person, _dt: float) -> Array:
+	var to := Brain.to(q, _place())
+	_walk += _dt
+	if to.length() > 1.6 and _walk < 25.0:
+		q.state = "walk"
+		return [to.normalized(), 1.7]
+	_walk = 0.0
+	_news = false
+	if j.on.has("due") and Larder.food(village()) < dish():
+		G.snd.say(q, "no")
+		G.say(Lang.t("Стражник: сегодня без каши, самим есть нечего"), "bad")
+	return [Vector3.ZERO, 0.0]
+
+
 func stop() -> void:
 	var q: Variant = meal.get("q")
+	if meal.has("took"):
+		Larder.add(meal.v, float(meal.took))  # не донёс: каша вернулась в котёл
 	if is_instance_valid(q):
 		Convoy._tray(q, false)
 		if (q as Person).brain is Bearer:
@@ -411,6 +448,13 @@ func carry(q: Person, dt: float) -> Array:
 		"scoop":
 			q.state = "idle"
 			if float(meal.w) > 1.6:
+				var n := dish()
+				if Larder.food(v) < n:
+					stop()  # пока шёл, котёл опустел
+					return [Vector3.ZERO, 0.0]
+				Larder.add(v, -n)
+				meal.took = n
+				meal.v = v
 				Convoy._tray(q, true)
 				G.snd.at("splash1", q.global_position, -14.0)
 				meal.stage = "bring"
@@ -430,6 +474,7 @@ func carry(q: Person, dt: float) -> Array:
 				q.brain.task = ""
 			if float(meal.w) > 1.1:
 				Convoy._tray(q, false)
+				meal.erase("took")
 				placed(q)
 				stop()
 	return [Vector3.ZERO, 0.0]
@@ -454,6 +499,8 @@ func placed(q: Person) -> void:
 	j.on.bowl = {"at": G.arr(at), "t": G.sky.time, "half": half}
 	j.on.fed = Jail._meal_no()
 	j.on.erase("due")
+	j.on.erase("bare")
+	_news = false
 	_bad.clear()
 	_fails = 0
 	if is_instance_valid(_dish):
@@ -488,6 +535,40 @@ func _show() -> void:
 	k.position = Vector3(0.24, 0, 0.05)
 	_dish.add_child(k)
 	G.item_model({"id": "tea_cup", "n": 1}, k)
+
+
+## Вещи узника видны: по дороге в острог мешок несёт стражник, потом мешок стоит у поста.
+func pack() -> void:
+	var on := j.on
+	var full: bool = not (on.things as Array).is_empty() and not on.out
+	var led: bool = full and on.get("go", "") in ["in", "yard"] and on.get("why", "") == "arrest" and is_instance_valid(j.guard) and chore.is_empty()
+	if led:
+		if _porter != j.guard:
+			_drop_pack()
+			_porter = j.guard
+		_porter._carry("sack")
+	elif _porter != null:
+		_drop_pack()
+	if not full or led:
+		if is_instance_valid(_bag):
+			_bag.queue_free()
+		_bag = null
+	elif not is_instance_valid(_bag):
+		_bag = Node3D.new()
+		G.folk.add_child(_bag)
+		var p := G.vec(on.post) + Basis(Vector3.UP, float(on.yaw)) * Vector3(0.7, 0, 0.3)
+		p.y = G.world.top(p.x, p.z)
+		_bag.global_position = p
+		G.model("sack", _bag)
+
+
+func _drop_pack() -> void:
+	if is_instance_valid(_porter):
+		_porter._carry("")
+	_porter = null
+	if is_instance_valid(_bag):
+		_bag.queue_free()
+	_bag = null
 
 
 func by_bowl() -> bool:
@@ -542,6 +623,8 @@ static func axe(q: Person, far := FIND) -> LooseItem:
 
 func clear() -> void:
 	stop()
+	_drop_pack()
+	_news = false
 	chore = {}
 	_bad.clear()
 	_fails = 0
