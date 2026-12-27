@@ -106,6 +106,8 @@ func _process(dt: float) -> void:
 	_held = []
 	for f: Callable in held:
 		f.call()
+	if not _swaps.is_empty():
+		_step_swaps(dt)
 	var quota := 1 if G.player and G.player.active else 6
 	if not _half.is_empty():
 		var q := _half
@@ -599,7 +601,9 @@ func _plant_cell(q: Dictionary) -> void:
 	for id: String in _stump_cells.get(k, []):
 		var s: Dictionary = stumps[id]
 		var n := MeshInstance3D.new()
-		n.mesh = _trunk_mesh(s.it, {"cut": s.cut, "y": s.y}, -0.30, s.y)
+		if not s.has("mesh"):
+			s.mesh = _hewn(s.it, s.cut, s.y, false)
+		n.mesh = s.mesh
 		n.material_override = G.mat("solid")
 		n.transform = item_xf(s.it)
 		Shade.cast(n, true)
@@ -795,6 +799,9 @@ func _ask_stones(k: Vector2i) -> void:
 func _stones_done(k: Vector2i, b: PackedFloat32Array) -> void:
 	if G.world == null or not _stones.has(k):
 		return
+	if G.terrain.digging(k):
+		_held.append(_stones_done.bind(k, b))  # комья на дне ямы - вместе с ямой
+		return
 	if _stones[k] != null:
 		_stones[k].queue_free()
 		_stones[k] = null
@@ -880,6 +887,9 @@ func _ask_grass(k: Vector2i) -> void:
 
 
 func _grass_done(k: Vector2i, b: PackedFloat32Array) -> void:
+	if G.world != null and G.terrain.digging(k):
+		_held.append(_grass_done.bind(k, b))  # трава уходит вместе с дёрном, а не раньше и не позже
+		return
 	var again: bool = _grass_wait.get(k, 1) == 2
 	_grass_wait.erase(k)
 	if G.world == null:
@@ -1224,14 +1234,51 @@ func grub(id: String) -> void:
 	(_stump_cells[cell(p)] as Array).erase(id)
 	stumps.erase(id)
 	_dent(p, r)
-	rebuild_at(p)
+	_swap(p, "stump:" + id)
 
 
 ## Валун выворотили, пень выкорчевали - в земле остаётся неглубокая ямка с голым дном. r - насколько широко он сидел.
 func _dent(p: Vector3, r: float) -> void:
+	G.terrain.bumps.foot.forget(p)  # иначе новая земля легла бы ещё вокруг того, чего уже нет: с валиком и тёмной дырой посередине
+	G.terrain.bumps._wait = 0.0
+	G.loose.undercut(p, r + 1.0)
 	if r < 0.3 or not G.terrain.loaded(p) or G.water.level(p) > p.y - 0.4 or absf(G.world.surface(p.x, p.z, p.y + 1.0) - p.y) > 0.6:
 		return
 	G.terrain.dent(p, minf(r, 2.2), clampf(r * 0.45, 0.22, 0.45))
+	# Что росло на вывороченном дёрне, ушло вместе с ним.
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for it: Dictionary in _near.get(cell(p) + Vector2i(dx, dz), {}).get("items", []):
+				if not it.has("pit") and FloraDefs.LIST[it.k].t in ["pick", "deco"] and G.flat(it.p).distance_to(G.flat(p)) < maxf(r, 0.45) + 0.2 and not planted.has(it.id):
+					gone[it.id] = 0
+
+
+var _swaps: Array = []  # [место, сколько ещё ждать]: растения сменятся в тот же кадр, что и земля под ними
+
+
+## Пень или валун убрали, а яма ещё лепится. Прежняя картинка постоит до неё, чтобы на миг не открылась дыра, но упереться в неё уже нельзя.
+func _swap(p: Vector3, id: String) -> void:
+	var q: Dictionary = _near.get(cell(p), {})
+	if q.is_empty() or not G.terrain.digging(cell(p)):
+		rebuild_at(p)
+		return
+	var b: StaticBody3D = q.body
+	if b != null:
+		var i := (b.get_meta("ids") as Array).find(id)
+		if i >= 0:
+			b.shape_owner_set_disabled(b.shape_find_owner(i), true)
+	_swaps.append([p, 3.0])
+	if _grass.has(cell(p)):
+		_ask_grass(cell(p))
+
+
+func _step_swaps(dt: float) -> void:
+	for i in range(_swaps.size() - 1, -1, -1):
+		_swaps[i][1] = float(_swaps[i][1]) - dt
+		if not G.terrain.digging(cell(_swaps[i][0])) or float(_swaps[i][1]) < 0.0:
+			var p: Vector3 = _swaps[i][0]
+			_swaps.remove_at(i)
+			rebuild_at(p)
 
 
 func by_body(body: Node, shape: int) -> Dictionary:
@@ -1239,6 +1286,8 @@ func by_body(body: Node, shape: int) -> Dictionary:
 		return {}
 	var id: String = (body.get_meta("ids") as Array)[shape]
 	if id.begins_with("stump:"):
+		if not stumps.has(id.trim_prefix("stump:")):
+			return {}  # уже выкорчеван, см. _swap
 		return {"stump": id.trim_prefix("stump:"), "k": stumps[id.trim_prefix("stump:")].it.k, "id": id, "p": stumps[id.trim_prefix("stump:")].it.p}
 	for it: Dictionary in _near.get(cell(_solid_at(body, shape)), {}).get("items", []):
 		if it.id == id:
@@ -1282,7 +1331,7 @@ func fell_far(it: Dictionary) -> void:
 	if not _near.has(cell(it.p)):
 		var cut := PackedFloat32Array()
 		for i in 20:
-			cut.append(clampf(0.9 + 0.3 * cos(i * TAU / 20.0), 0.0, 1.3))
+			cut.append(maxf(0.0, 1.05 * cos(i * TAU / 20.0)))
 		_stump(it, cut, 0.8)
 		remove(it, 0)
 
@@ -1295,7 +1344,11 @@ func remove(it: Dictionary, days: int) -> void:
 	var d: Dictionary = FloraDefs.LIST[it.k]
 	if d.t == "rock" and days < 900:  # на 900 дней убирают под стройку: там землю ровняют
 		_dent(it.p, float(d.r) * float(it.s) * 0.9)
-	rebuild_at(it.p)
+		_swap(it.p, str(it.id))
+	else:
+		rebuild_at(it.p)
+		if d.t == "tree":
+			G.loose.undercut(it.p, 1.0)
 	if not d.t in ["pick", "deco"]:
 		_far_redo(it.p)
 
@@ -1604,6 +1657,173 @@ func _trunk_mesh(it: Dictionary, q: Dictionary, y0 := -0.30, y1 := -1.0) -> Arra
 	return m
 
 
+const BARK := 0.075  # толщина коры, долей радиуса
+
+
+## Срубленный ствол у самого среза: пень (up - ложь) или комель падающего дерева. Срез один: кольца сверху, со стороны топора - скос с
+## волокном, кора доходит до кромки. Раньше сетку зарубленного дерева просто обрезали поперёк, и на вырубленном месте оставался целый
+## кружок шире того, что под ним.
+static func _hewn(it: Dictionary, cut: PackedFloat32Array, hc: float, up: bool) -> ArrayMesh:
+	const N := 32
+	var t := trunk_of(it)
+	var lean := Vector2(t.lean[0], t.lean[1])
+	var on := func(p: Vector2, y: float) -> Vector3:
+		var k := maxf(0.0, y / float(t.h))
+		return Vector3(p.x + lean.x * k * k, y, p.y + lean.y * k * k)
+	# Удары ложатся неровно, но край у среза гладкий.
+	var deep := PackedFloat32Array()
+	var ways := PackedVector2Array()
+	var radii := PackedFloat32Array()
+	var mean := 0.0
+	var m := cut.size()
+	for i in N:
+		var at := float(i) * m / N
+		var c := 0.0
+		for q in 5:
+			var x := at + q - 2.0
+			var a := int(floorf(x))
+			c += lerpf(cut[posmod(a, m)], cut[posmod(a + 1, m)], x - a) * [0.08, 0.24, 0.36, 0.24, 0.08][q]
+		deep.append(maxf(0.0, c))
+		ways.append(Vector2.from_angle(i * TAU / N))
+		radii.append(trunk_radius(t, i * TAU / N, hc))
+		mean += radii[i] / N
+	# Что осталось поперёк ствола: круг, срезанный с каждой стороны на глубину её зарубки. Середина - где до краёв дальше всего.
+	var mid := Vector2.ZERO
+	var edge := PackedFloat32Array()
+	edge.resize(N)
+	for pass_ in 14:
+		for i in N:
+			edge[i] = radii[i] * (1.0 - deep[i])
+		var best := -INF
+		for r in 5:
+			for i in range(0, N, 2) if r > 0 else [0]:
+				var p := ways[i] * mean * 0.18 * r
+				var gap := INF
+				for j in N:
+					gap = minf(gap, edge[j] - p.dot(ways[j]))
+				if gap > best:
+					best = gap
+					mid = p
+		if best > mean * 0.30:
+			break
+		for i in N:
+			deep[i] *= 0.88  # перерублено почти целиком: последнее дерево доламывается само
+	var side := 1.0 if up else -1.0
+	var bark := Color(t.col[0], t.col[1], t.col[2])
+	var top := Color(0.925, 0.776, 0.549)  # как торец бревна
+	var chip := top.lerp(Notch.WOOD, 0.45)
+	# Кольца точек от коры к середине: край коры, её толщина, скос посередине, край среза.
+	var rings: Array[PackedVector3Array] = []
+	for k in 4:
+		rings.append(PackedVector3Array())
+	for i in N:
+		var out := ways[i] * radii[i]
+		var d := out - mid
+		var far := 1.0
+		for j in N:
+			var den := d.dot(ways[j])
+			if den > 1e-5:
+				far = minf(far, (edge[j] - mid.dot(ways[j])) / den)
+		var skin := mean * BARK
+		var gone_ := (1.0 - far) * d.length()
+		var most := mean * 1.25
+		var down := maxf(skin * 0.35, most * tanh(gone_ / (0.80 if not up else 1.15) / most))
+		var y := hc + side * down
+		var from := ways[i] * trunk_radius(t, i * TAU / N, y)
+		var to := mid + d * minf(far, 1.0 - skin / d.length())
+		var span := from.distance_to(to)
+		var f := clampf(skin / maxf(span, 1e-4), 0.0, 1.0)
+		rings[0].append(on.call(from, y))
+		rings[1].append(on.call(from.lerp(to, f), lerpf(y, hc, f)))
+		# След топора: скос чуть выбран, а не выстроган.
+		var dip := 0.05 * down * (0.6 + 0.4 * sin(i * 2.4 + it.a * 7.0)) if f < 0.5 else 0.0
+		rings[2].append(on.call(from.lerp(to, lerpf(f, 1.0, 0.5)), lerpf(y, hc, lerpf(f, 1.0, 0.5)) + side * dip))
+		rings[3].append(on.call(to, hc))
+	var ys: Array[float] = []
+	if up:
+		var y := 0.35
+		while hc + y < float(t.h) - 0.3:
+			ys.append(hc + y)
+			y += 0.7
+		ys.append(t.h)
+	else:
+		ys.assign([-0.30, 0.0, 0.10, 0.26])
+	# Кольца коры не заходят за скос.
+	var trunk: Array[PackedVector3Array] = []
+	for j in ys.size():
+		var ring := PackedVector3Array()
+		for i in N:
+			var e := rings[0][i].y
+			var y := maxf(ys[j], e + 0.02 * (j + 1)) if up else minf(ys[j], e - 0.02 * (ys.size() - j))
+			y = minf(y, t.h)
+			ring.append(on.call(ways[i] * trunk_radius(t, i * TAU / N, y), y))
+		trunk.append(ring)
+	# Снизу вверх: у пня кора, толщина коры, скос, срез; у комля наоборот.
+	var line: Array = []  # [нижнее кольцо, верхнее, краска, вид, гладко ли по стволу]
+	var tag := int(t.kind)
+	for j in trunk.size() - 1:
+		line.append([trunk[j], trunk[j + 1], bark, tag, true])
+	var skins := [[rings[0], rings[1], bark.darkened(0.30), 0, false], [rings[1], rings[2], chip, 18, false], [rings[2], rings[3], chip, 18, false]]
+	if up:
+		line.append([rings[0], trunk[0], bark, tag, true])
+		for q: Array in skins:
+			line.append([q[1], q[0], q[2], q[3], q[4]])
+	else:
+		line.append([trunk[-1], rings[0], bark, tag, true])
+		line.append_array(skins)
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var cs := PackedColorArray()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var add := func(p: Vector3, nn: Vector3, col: Color, kind: int) -> void:
+		v.append(p)
+		n.append(nn)
+		cs.append(col)
+		uv.append(Vector2(kind, 0))
+		uv2.append(octa(nn))
+	for q: Array in line:
+		var lo: PackedVector3Array = q[0]
+		var hi: PackedVector3Array = q[1]
+		var faces := PackedVector3Array()
+		for i in N:
+			var i2 := (i + 1) % N
+			faces.append((lo[i] - hi[i2]).cross(hi[i] - lo[i2]))
+		for i in N:
+			var i2 := (i + 1) % N
+			var na := faces[(i + N - 1) % N] + faces[i]
+			var nb := faces[i] + faces[i2]
+			if q[4]:
+				na = Vector3(ways[i].x, 0.0, ways[i].y) + na.normalized() * 0.3
+				nb = Vector3(ways[i2].x, 0.0, ways[i2].y) + nb.normalized() * 0.3
+			na = na.normalized() if na.length_squared() > 1e-14 else Vector3(0, -side, 0)
+			nb = nb.normalized() if nb.length_squared() > 1e-14 else Vector3(0, -side, 0)
+			for tri: Array in [[lo[i], na, lo[i2], nb, hi[i2], nb], [lo[i], na, hi[i2], nb, hi[i], na]]:
+				if ((tri[2] as Vector3) - tri[0]).cross((tri[4] as Vector3) - tri[0]).length_squared() < 1e-12:
+					continue
+				for k in 3:
+					add.call(tri[k * 2], tri[k * 2 + 1], q[2], q[3])
+	var caps: Array = [[rings[3], on.call(mid, hc), -side]]
+	if up:
+		caps.append([trunk[-1], on.call(Vector2.ZERO, t.h), 1.0])
+	for q: Array in caps:
+		for i in N:
+			var a: Vector3 = q[0][i]
+			var b: Vector3 = q[0][(i + 1) % N]
+			for p: Vector3 in [q[1], a, b] if q[2] > 0.0 else [q[1], b, a]:
+				add.call(p, Vector3(0, q[2], 0), top, 32)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = n
+	arr[Mesh.ARRAY_COLOR] = cs
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_TEX_UV2] = uv2
+	var out_ := ArrayMesh.new()
+	out_.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return out_
+
+
 ## Направление двумя числами 0..1 - в таком виде контур ждёт нормаль.
 static func octa(n: Vector3) -> Vector2:
 	var q := n / (absf(n.x) + absf(n.y) + absf(n.z) + 1e-9)
@@ -1639,7 +1859,7 @@ func fell(it: Dictionary, dir: Vector3, uproot: bool, folk := false, men := fals
 	piv.add_child(inner)
 	var tr := MeshInstance3D.new()
 	tr.material_override = G.mat("solid")
-	tr.mesh = _trunk_mesh(it, q, hy - 0.02 if not uproot else -0.30)
+	tr.mesh = _hewn(it, q.cut, q.y, true) if not uproot else _trunk_mesh(it, q, -0.30)
 	Shade.cast(tr, true, false, true)
 	inner.add_child(tr)
 	var cn := "%s%d_crown" % [d.m, int(it.t * 0.999 * int(d.get("v", 1)))]
@@ -1732,7 +1952,8 @@ func _landed(f: Dictionary, line: Vector3, L: float) -> void:
 		p1.y = maxf(p1.y, G.world.surface(p1.x, p1.z, p1.y + 3.0) + 0.3)
 		var ax := (p1 - p0).normalized()
 		var side := ax.cross(Vector3.UP).normalized()
-		G.loose.spawn({"id": d.log, "n": 1, "l": ln}, Transform3D(Basis(ax, side.cross(ax), side).orthonormalized(), (p0 + p1) * 0.5), Vector3.ZERO)
+		var st := {"id": d.log, "n": 1, "l": ln}
+		G.loose.spawn(st, Loose.clear_of(st, Transform3D(Basis(ax, side.cross(ax), side).orthonormalized(), (p0 + p1) * 0.5), base), Vector3.ZERO)
 	for i in int(d.branch):
 		var p := base + line * L * G.rng.randf_range(0.45, 1.0) + Vector3(G.rng.randf_range(-1.2, 1.2), 0.7, G.rng.randf_range(-1.2, 1.2))
 		G.loose.drop({"id": "stick" if i % 2 == 0 else "firewood", "n": 1 + int(i % 3 == 0)}, p)

@@ -134,8 +134,10 @@ class Spoiler extends Brain:
 	var _beat := 0.0
 	var _life := 0.0
 	var _said := false
+	var _nigh := 0.0  # сколько уже подходит вплотную
 
 	func aim(t: Dictionary) -> void:
+		_nigh = 0.0
 		part = t.get("p")
 		ship = t.get("v")
 		spot = t.at
@@ -217,6 +219,13 @@ class Spoiler extends Brain:
 			if ship and G.world.water_level(q.global_position.x, q.global_position.z) > -900.0:
 				return [d.normalized(), 1.4]
 			return [d.normalized(), 2.8]
+		if part and d.length() > 0.4 and not Toil.something(q, spot, false, false):
+			# Рукой ещё не достать: ближе. Не подойти совсем - ломает что-нибудь другое, а не бьёт воздух.
+			_nigh += dt
+			if _nigh > 4.0:
+				quota -= 1
+				_next(q)
+			return [d.normalized(), 1.3]
 		q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), q.lag(0.2))
 		var wood := ship != null or part.stuff == "wood"
 		tool = Folk.arm(q.village, "axe" if wood else "hammer")
