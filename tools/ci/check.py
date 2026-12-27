@@ -336,6 +336,14 @@ def window(what, seed=SEED, *more):
     return max([once(what, seed, f"_{i + 1}" if times else "", *more) for i in range(max(1, times))])
 
 
+def keep_core(to):
+    """Упало - положить рядом с журналом ту самую связку: без неё адреса libbuilto в следе не прочесть."""
+    import glob
+    import shutil
+    for q in glob.glob(f"{ROOT}/game/native/bin/*linux*.so"):
+        shutil.copy(q, to)
+
+
 def heap_works():
     """Ловит ли строгая куча порчу на этой машине: запись за край блока обязана кончиться «free(): invalid pointer» и кодом -6."""
     bad = ("import ctypes; c = ctypes.CDLL(None); c.malloc.restype = ctypes.c_void_p; c.malloc.argtypes = [ctypes.c_size_t]; c.free.argtypes = [ctypes.c_void_p]; "
@@ -393,6 +401,7 @@ def once(what, seed, nth, *more):
     if code not in (0, None):
         with open(log, "ab") as g:
             g.write(f"\nКОД ВЫХОДА {code}\n".encode())
+        keep_core(shots)
     fails = re.findall(r"^ +FAIL.*$", text, re.M)
     errs = errors(text)
     print(f"СНЯТО|{name}|кадров {len(pics)}|{'дошёл' if end else 'не дошёл до конца'}{', ' + why if why else ''}, код {code}|провалов {len(fails)}|всего {int(time.monotonic() - t)} с|{'; '.join(errs)[:400]}", flush=True)
@@ -450,6 +459,8 @@ def shoot(name):
             except subprocess.TimeoutExpired:
                 pass
         code = p.poll()
+        if code not in (0, None):
+            keep_core(shots)
         try:
             os.killpg(p.pid, signal.SIGKILL)
         except ProcessLookupError:
