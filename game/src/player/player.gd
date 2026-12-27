@@ -404,9 +404,13 @@ func _move(dt: float) -> void:
 		_low = _crouch > 0.5 and Camp.low_near(global_position)
 		_crept = _crept and _low
 	_crawl = move_toward(_crawl, 1.0 if _low and _crouch > 0.5 else 0.0, dt * 6.0)
-	_cap.radius = 0.30 - _crawl * 0.12
-	_cap.height = 1.76 - _crouch * 0.66 - _crawl * 0.52
-	_shape.position.y = _cap.height * 0.5
+	var wide := 0.30 - _crawl * 0.12
+	var tall := 1.76 - _crouch * 0.66 - _crawl * 0.52
+	if not (is_equal_approx(_cap.radius, wide) and is_equal_approx(_cap.height, tall)):
+		_cap.radius = wide  # на каждую запись физика лепит тело заново, даже если число прежнее
+		_cap.height = tall
+	if not is_equal_approx(_shape.position.y, _cap.height * 0.5):
+		_shape.position.y = _cap.height * 0.5
 	var f := Vector3(-sin(yaw), 0, -cos(yaw))
 	var s := Vector3(cos(yaw), 0, -sin(yaw))
 	var dir := f * -stick.y + s * stick.x

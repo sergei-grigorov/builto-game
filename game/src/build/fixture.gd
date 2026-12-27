@@ -120,6 +120,11 @@ func burning() -> bool:
 	return piece.data.get("on", true) and float(piece.data.get("left", 1.0)) > 0.0
 
 
+## Привязанный груз и гамак сами не живут: спрашивать их каждый кадр незачем.
+func _ready() -> void:
+	set_process(_pivot != null)
+
+
 func _process(dt: float) -> void:
 	if _pivot == null:
 		return
@@ -275,4 +280,6 @@ func _swing(dt: float) -> void:
 		up = Vector3(-_sway.x, 1.0, -_sway.y).normalized()
 	# В кольце лампа всегда ровная, как бы ни кренилось судно.
 	var b := global_basis.orthonormalized()
-	_pivot.global_basis = Basis(Quaternion(b.y, up)) * b
+	b = Basis(Quaternion(b.y, up)) * b
+	if not _pivot.global_basis.is_equal_approx(b):  # висит спокойно - не трогаем: за подвесом движок двигает и модель, и огонь
+		_pivot.global_basis = b

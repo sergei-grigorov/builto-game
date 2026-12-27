@@ -893,7 +893,13 @@ func answers() -> Array:
 
 
 static func price(c: Dictionary) -> int:
-	return maxi(6, ceili(float(c.cost) * 2.0)) if c.k != "hit" else 20 if c.get("down", false) else 10
+	if c.k == "hit":
+		return 20 if c.get("down", false) else 10
+	var n := maxi(6, ceili(float(c.cost) * 2.0))
+	return mini(n, WHOLE) if c.k == "break" else n
+
+
+const WHOLE := 160  # столько самое большее берут за целый дом: за сломанное в нём больше не спросят
 
 
 static func _late() -> Dictionary:
@@ -957,7 +963,7 @@ static func weigh(v: Dictionary, c: Dictionary, how: String, mood := nature(v)) 
 		out.what = "jail" if v.has("prison") else "work"
 	elif c.k == "wreck":
 		out.goods = (c.get("goods", {}) as Dictionary).duplicate()
-		out.coins = clampi(ceili(float(c.cost) / 3.0), 20, 160)
+		out.coins = clampi(ceili(float(c.cost) / 3.0), 20, WHOLE)
 		out.days = 8.0
 		out.what = "rebuild" if level <= 6 else "jail"
 	elif c.k == "breakout":

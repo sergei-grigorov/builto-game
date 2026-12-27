@@ -1224,11 +1224,12 @@ EditResult World::dent(Vec3 p, float r, float deep) {
     EditResult out;
     const std::unique_lock lock(mutex_);
     r = std::max(r, 0.45F); // столбцы стоят через полметра: в круг поменьше не попал бы ни один
-    const float reach = r + VOX / 2;
+    const float reach = r + 0.45F; // края покатые: до дна земля сходит плавно, а не ступенькой в один столбик
     for (std::int32_t z = cell((p.z - reach) / VOX); z <= cell((p.z + reach) / VOX) + 1; ++z)
         for (std::int32_t x = cell((p.x - reach) / VOX); x <= cell((p.x + reach) / VOX) + 1; ++x) {
             const float dx = fl(x) * VOX - p.x, dz = fl(z) * VOX - p.z;
-            const float low = deep * clamp01((reach - std::sqrt(dx * dx + dz * dz)) / VOX);
+            const float low =
+                deep * smooth(reach, std::max(r - 0.40F, 0.0F), std::sqrt(dx * dx + dz * dz));
             if (low < 0.02F)
                 continue;
             const Column c = gen_.column(fl(x) * VOX, fl(z) * VOX);
@@ -1239,7 +1240,7 @@ EditResult World::dent(Vec3 p, float r, float deep) {
             for (std::int32_t y = cell(now / VOX) - 1; y <= top; ++y) {
                 const Mat m = point_m(x, y, z, &c);
                 set_point(x, y, z, std::min(point_d(x, y, z, &c), now - fl(y) * VOX),
-                          m == M_TURF ? M_DIRT : m, out);
+                          low > deep * 0.35F && (m == M_TURF || m == M_DIRT) ? M_LOOSE : m, out);
             }
         }
     return out;

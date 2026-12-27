@@ -117,6 +117,7 @@ func _rules() -> void:
 	b = w.call(_c("wreck", {"goods": {"log": 20}, "cost": 90.0}), "own")
 	T.ok(b.what == "rebuild" and int(b.goods.log) == 20 and int(b.coins) == 30, "порушил дом - отстроить и %d монет семье" % int(b.coins))
 	T.ok(w.call(_c("wreck", {"ran": true, "n": 3}), "deny").what == "jail", "а упорствует - острог")
+	T.ok(Trial.price(_c("break", {"cost": 260.0})) <= 160 and Trial.price(_c("break", {"cost": 20.0})) == 40, "за сломанное в доме берут не больше, чем за весь дом: %d" % Trial.price(_c("break", {"cost": 260.0})))
 	b = w.call(_c("steal", {"from": "x", "things": {"log": 5}}), "own")
 	T.ok(int(b.level) == int(a.level) + 2 - (1 if int(v.rep) >= 40 else 0) or int(b.level) == int(a.level) + 1, "за дела на стороне строже: %d против %d" % [int(b.level), int(a.level)])
 	var many := 0

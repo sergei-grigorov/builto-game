@@ -1579,6 +1579,8 @@ func _start_next(v: Dictionary) -> void:
 		q[1] = t * (q[1] as Transform3D)
 	if k == "jail":
 		v.prison = [G.arr(t.origin), yaw]
+		if G.player == null or G.flat(G.player.global_position - t.origin).length() > 45.0:
+			Jail.clear(Transform3D(Basis(Vector3.UP, yaw), t.origin))  # на глазах корчует и ровняет стражник, см. Ward
 	elif k == "pub":
 		(v.get_or_add("pubs", []) as Array).append([G.arr(t.origin), yaw])
 	elif k in ["sober", "block"]:

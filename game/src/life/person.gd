@@ -548,11 +548,14 @@ func _physics_process(dt: float) -> void:
 	if _talk <= 0.0:
 		_stand = Vector3.INF
 	_wave = maxf(0.0, _wave - dt)
-	_meet -= dt
+	if _meet > 0.0:
+		_meet -= dt  # здороваются раз: пока игрок рядом, второй раз не машут
 	var dir := Vector3.ZERO
 	var sp := 0.0
 	var p := G.player
 	var d := global_position.distance_to(p.global_position)
+	if d < 14.0 and _meet > 5.0:
+		_meet = maxf(_meet, 25.0)
 	if d < 1.2 and state != "sleep":
 		_off_eyes(dt)
 	if not _held or not _way.is_empty():
@@ -656,7 +659,9 @@ func _physics_process(dt: float) -> void:
 			sp = 1.45 if not kid else 3.2
 		elif state == "walk":
 			_arrive()
-		if d < 6.0 and _meet < 0.0 and int(village.rep) > -20 and state != "sleep":
+		if d < 6.0 and _meet <= 0.0 and int(village.rep) > -20 and state in ["idle", "walk"] and not Chase.open(self, p.global_position):
+			_meet = 2.0  # за стеной его не видно: махать некому
+		if d < 6.0 and _meet <= 0.0 and int(village.rep) > -20 and state in ["idle", "walk"]:
 			_meet = 60.0
 			if not G.folk.grudge.scowl(self):
 				_wave = 1.6
@@ -1206,6 +1211,12 @@ func _balk(want: bool, dt: float) -> void:
 	if _balk_t > (20.0 if _queued else 4.0):
 		_balk_t = 0.0
 		_press = 8.0
+		var p := G.player.global_position
+		if not _queued and G.flat(p - global_position).length() < 2.2:
+			# Мешает игрок: его обходят, как любую преграду, если есть где. Негде - протискиваются.
+			_block = [Route.slab(Transform3D(Basis.IDENTITY, Vector3(p.x, global_position.y, p.z)), 0.4, 0.4), Route._now() + 9.0]
+			_path.clear()
+			_path_t = 0.0
 
 
 const STEP := 0.47  # ниже этого вещь на земле перешагивают, выше - обходят

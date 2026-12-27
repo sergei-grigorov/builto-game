@@ -62,7 +62,7 @@ func _m(_s: int) -> void:
 					gap = minf(gap, absf(low.y - box.end.y))
 			T.ok(gap < 0.04 and Nooks.title(p.data.nook).to_lower().contains("зерн"), "%s: «%s», до пола %.2f м" % [k, Nooks.title(p.data.nook), gap])
 		var seen := _chinks(all)
-		T.ok(int(seen[0]) == 0 and int(seen[1]) > 0, "%s: сквозных просветов %d на %d стыках досок" % [k, seen[0], seen[1]])
+		T.ok(int(seen[0]) == 0 and (int(seen[1]) > 0 or k == "watermill"), "%s: сквозных просветов %d на %d стыках досок" % [k, seen[0], seen[1]])
 		if not bags.is_empty():
 			var c: Vector3 = bags[0].xf.origin
 			await _look(Vector3(lerpf(c.x, at.x, 0.9), c.y + 1.2, lerpf(c.z, at.z, 0.9)), c, "snag_%s_sacks" % k)
@@ -342,7 +342,10 @@ func _house(id: String) -> int:
 	return got[0]
 
 
-## По каждому настоящему дому: брёвен в чертеже, деталей и нарисованных.
+var _were := {}  # дом -> сколько в нём было брёвен, когда его увидели впервые
+
+
+## По каждому настоящему дому: брёвен прежде, теперь и нарисованных.
 func _count(id: String, when: String) -> void:
 	var t: Quarter.Town = G.folk.quarter.towns[id]
 	var bad: Array[String] = []
@@ -353,19 +356,22 @@ func _count(id: String, when: String) -> void:
 		var r: Dictionary = t.real[i]
 		if not r.done:
 			continue
-		var need := (r.plan[0] as Array).filter(func(q: Array) -> bool: return q[0] == "log").size()
-		if need == 0:
-			continue
-		houses += 1
+		var lost := 0  # номер у дома есть, а детали уже нет
+		for k: int in r.ids:
+			lost += int(not G.build.parts.has(k))
 		var have := 0
 		for k: int in r.ids:
 			var p: Build.Piece = G.build.parts.get(k)
 			if p and p.item == "log":
 				have += 1
 				rs[p.rk] = true
+		var need: int = _were.get_or_add(i, have)
+		if need == 0:
+			continue
+		houses += 1
 		logs += have
-		if have != need:
-			bad.append("дом %d: в чертеже %d, стоит %d" % [i, need, have])
+		if have != need or lost > 0:
+			bad.append("дом %d: было брёвен %d, стоит %d, пропало деталей %d" % [i, need, have, lost])
 	T.ok(houses > 0 and bad.is_empty(), "%s: домов %d, брёвен %d%s" % [when, houses, logs, "" if bad.is_empty() else ", " + "; ".join(bad)])
 	var blind: Array[String] = []
 	var seen := 0

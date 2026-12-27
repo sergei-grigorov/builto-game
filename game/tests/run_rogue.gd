@@ -20,9 +20,22 @@ var _close := {}  # кто вплотную и сколько уже
 
 
 func run(t: Node, seed_v: int) -> void:
-	T = t
 	var a := OS.get_cmdline_user_args()
 	var only: String = a[3] if a.size() > 3 else "abcdefghijkmnpqrsuxyz"
+	if not await ready(t, seed_v):
+		return
+	_guard()
+	for c: String in only:
+		print("--- ", c)
+		await _calm()
+		await call("_" + c)
+	_on = false
+	t.ok(_bad.is_empty(), "за всё время никто не пропал и не возник на глазах, противоречий нет: %s" % [_bad])
+
+
+## Мир, деревня из брёвен и люди в ней. Этим же начинает run_cell.
+func ready(t: Node, seed_v: int) -> bool:
+	T = t
 	await t.begin(seed_v)
 	G.opt.tips = false
 	G.sky.set_weather("clear", 9.0)
@@ -41,7 +54,7 @@ func run(t: Node, seed_v: int) -> void:
 				break
 	t.ok(not v.is_empty(), "деревня из брёвен есть")
 	if v.is_empty():
-		return
+		return false
 	G.sky.time = floorf(G.sky.time) + 0.40
 	await t.stand(t.ground(v.p.x - 9, v.p.z - 5) + Vector3(0, 0.6, 0))
 	v.pop = maxi(int(v.pop), 9)
@@ -52,13 +65,7 @@ func run(t: Node, seed_v: int) -> void:
 	v.stage = ""
 	v.work = -500.0
 	print("    деревня %s, людей %d, домов %d, постройки %s" % [v.name, _folks().size(), F.dwellings(v).size(), v.done])
-	_guard()
-	for c: String in only:
-		print("--- ", c)
-		await _calm()
-		await call("_" + c)
-	_on = false
-	t.ok(_bad.is_empty(), "за всё время никто не пропал и не возник на глазах, противоречий нет: %s" % [_bad])
+	return true
 
 
 ## Провал без слов и состояния не разобрать: печатает, что говорили последним.
@@ -244,6 +251,9 @@ func _wait(f: Callable, limit: float) -> float:
 func _jailed(work := false) -> bool:
 	J.lock(v)
 	var ok: bool = await W._enter()
+	if J.on.has("yard") or J.on.get("go", "") == "yard":
+		await _until_in(150.0)  # деревня поставила сруб на пне: сперва выкорчуют
+		ok = J.inside(P.global_position)
 	if J.on.has("go") or J.on.has("yard"):
 		print("    не заперли: ", J.on, " осмотр: ", J.ward.state(true), " лишнее ", J.ward.junk(), " дыр ", (v.get("holes", []) as Array).size())
 		return false
@@ -328,7 +338,7 @@ func _a() -> void:
 	await W._walk(f * Jail.YARD, 0.8, 30.0)
 	await _wait(func() -> bool: return J.on.has("yard"), 10.0)
 	_ok(J.on.get("tied", false) and F.culprit.tied(), "ждёт связанным")
-	_ok(J.gate.get("node") != null and float(J.gate.get("k", 0.0)) > 0.5, "дверь всё это время открыта")
+	_ok(await _wait(func() -> bool: return J.gate.get("node") != null and float(J.gate.get("k", 0.0)) > 0.5, 25.0) >= 0.0, "дверь стражник отпер, чтобы выносить")
 	t = await _wait(func() -> bool: return J.ward.junk().is_empty(), 170.0)
 	_ok(t >= 0.0 and not G.build.parts.has(keel), "лишнее вынесли ногами: %.0f с, осталось %s" % [t, J.ward.junk()])
 	t = await _wait(func() -> bool: return Outcry.holes(v, true).is_empty(), 200.0)

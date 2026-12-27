@@ -1634,7 +1634,7 @@ func _scan(t: Town, me: Vector3) -> void:
 		if q > AHEAD + 24.0 and not t.real.has(i) and not t.ward.has(i):
 			continue
 		var g := _gap(l, me)
-		var e := _turn(l, me)
+		var e := _turn(l, me, g)
 		if e < AHEAD and not t.real.has(i):
 			next.append([e, i])
 		_ward(t, i, l, q, me)
@@ -1968,7 +1968,10 @@ func _work(t: Town, me: Vector3) -> void:
 		_unfold(t, me)
 		G.cost(&"дом", u)
 	# Ближний дом раскладываем первым. У самого дома торопимся, а впрок хватает и миллисекунды на кадр.
-	var order := t.real.keys().filter(func(i: int) -> bool: return not t.real[i].done)
+	var order: Array[int] = []
+	for i: int in t.real:
+		if not t.real[i].done:
+			order.append(i)
 	if order.size() > 1:
 		order.sort_custom(func(a: int, b: int) -> bool: return _turn(t.v.lots[a], me) < _turn(t.v.lots[b], me))
 	var rush: bool = not order.is_empty() and _turn(t.v.lots[order[0]], me) < CLOSE
@@ -2042,10 +2045,15 @@ static func _gap(l: Array, p: Vector3) -> float:
 
 
 ## Чья очередь: больше весит то, как близко пройдём мимо дома за две с половиной секунды, меньше - сколько до него сейчас. Стоим - это _gap.
-static func _turn(l: Array, me: Vector3) -> float:
+## now - это _gap(l, me), если его уже посчитали.
+static func _turn(l: Array, me: Vector3, now := -1.0) -> float:
+	if now < 0.0:
+		now = _gap(l, me)
 	var go := G.player.velocity * Vector3(2.5, 0, 2.5)
+	if go == Vector3.ZERO:
+		return now
 	var at := Geometry2D.get_closest_point_to_segment(Vector2(l[0], l[2]), G.flat(me), G.flat(me + go))
-	return (_gap(l, Vector3(at.x, 0, at.y)) + _gap(l, me) * 0.3) / 1.3
+	return (_gap(l, Vector3(at.x, 0, at.y)) + now * 0.3) / 1.3
 
 
 static func _off(t: Town, i: int, me: Vector3) -> float:

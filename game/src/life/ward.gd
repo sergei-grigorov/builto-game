@@ -35,8 +35,8 @@ func village() -> Dictionary:
 # --- осмотр
 
 
-## Что не так: hole - нет бревна или решётки, junk - внутри лишнее или заставлен проём, pit - рыли, shake - расшатано. Пусто - можно
-## запирать.
+## Что не так: hole - нет бревна или решётки, junk - внутри лишнее или заставлен проём, root - торчит пень или валун, pit - рыли,
+## rough - пол буграми, shake - расшатано. Пусто - можно запирать.
 func state(fresh := false) -> String:
 	var now := Time.get_ticks_msec()
 	if not fresh and now - _ms < 1500:
@@ -47,8 +47,33 @@ func state(fresh := false) -> String:
 		_state = ""
 		return ""
 	survey(v)
-	_state = "hole" if not Outcry.holes(v, true).is_empty() else "junk" if not junk().is_empty() else "pit" if v.has("dug") or j.hole() > 0.4 else "shake" if j.broken() > 0 else ""
+	_state = "hole" if not Outcry.holes(v, true).is_empty() else "junk" if not junk().is_empty() else "root" if not roots().is_empty() else "pit" if v.has("dug") or j.hole() > 0.4 else "rough" if float(j.bump()[0]) > BUMP else "shake" if j.broken() > 0 else ""
 	return _state
+
+
+const BUMP := 0.32  # бугор ниже этого под ногами не мешает
+
+
+## Пни, валуны и кусты внутри: сруб поставили поверх них.
+func roots() -> Array:
+	var back := j._frame().affine_inverse()
+	return G.flora.standing(G.vec(j.on.at), Jail.HALF * 1.5 + 1.0).filter(func(e: Dictionary) -> bool:
+		var p := back * (e.p as Vector3)
+		var m := Jail.HALF - 0.1 + (minf(float(e.r) * 0.6, 0.9) if e.t in ["rock", "stump"] else 0.0)  # валун под стеной торчит и внутрь
+		return absf(p.x) < m and absf(p.z) < m and p.y > -1.2 and p.y < 1.5)
+
+
+var _in := false
+var _in_ms := -9999
+
+
+## Есть ли дело внутри, для которого нужна открытая дверь. Дыра в стене ему не помеха: брёвна тем временем ставят жители.
+func inner() -> bool:
+	var now := Time.get_ticks_msec()
+	if now - _in_ms > 1500:
+		_in_ms = now
+		_in = not junk().is_empty() or not roots().is_empty() or village().has("dug") or j.hole() > 0.4 or float(j.bump()[0]) > BUMP
+	return _in
 
 
 ## Сверить сруб с тем, каким его ставили. Чего нет - в список на починку, а note = false - только посчитать. Возвращает долю недостающего.
@@ -215,6 +240,10 @@ func _next(q: Person) -> bool:
 		chore = {"kind": "junk", "start": t * (Jail.OUT + Vector3(0, 0, -0.5)), "go": trip}
 		trip.acts = [{"t": 0.9, "face": t * o, "fn": func() -> void: trip.haul = _lift(e[0])}]
 		return true
+	var torn := roots() if not me else []
+	if not torn.is_empty():
+		_grub(torn[0])
+		return true
 	if v.has("dug") or j.hole() > 0.4:
 		if me and G.player.global_position.y < t.origin.y - 0.35:
 			return false  # сперва пусть вылезет
@@ -236,7 +265,46 @@ func _next(q: Person) -> bool:
 		trip.tool = "shovel_stone"
 		trip.acts = [{"t": 5.0, "face": at, "fn": func() -> void: fill(v)}]
 		return true
+	var hump := j.bump()
+	if float(hump[0]) > BUMP and not me:
+		var trip := _within(hump[1])
+		trip.task = "dig"
+		trip.tool = "shovel_stone"
+		trip.acts = [{"t": 6.0, "face": t * (hump[1] as Vector3), "fn": func() -> void:
+			Jail.smooth(t)
+			G.snd.any("dig", 3, t.origin, -2.0)}]
+		chore = {"kind": "rough", "start": t * (Jail.OUT + Vector3(0, 0, -0.5)), "go": trip}
+		return true
 	return false
+
+
+## Дорожка внутрь, к месту o в осях сруба: встать перед ним.
+func _within(o: Vector3) -> Trip:
+	var t := j._frame()
+	return Trip.work(PackedVector3Array([t * Jail.OUT, t * Jail.IN, t * Vector3(clampf(o.x, -1.5, 1.5), 0.05, clampf(o.z - 0.8, -Jail.HALF + 0.7, 1.2))]), [])
+
+
+## Пень рубит по корням и выворачивает, валун поддевает, а ямку тут же ровняет. Дрова и камень уносит за дверь.
+func _grub(e: Dictionary) -> void:
+	var t := j._frame()
+	var trip := _within(t.affine_inverse() * (e.p as Vector3))
+	var wood: bool = e.t != "rock"
+	trip.task = "chop" if wood else "dig"
+	trip.tool = "axe_stone" if wood else "pick_stone"
+	trip.acts = [{"t": 6.0, "face": e.p, "fn": func() -> void:
+			trip.task = "dig"
+			trip.tool = "shovel_stone"},
+		{"t": 4.0, "face": e.p, "fn": func() -> void:
+			if e.t == "stump":
+				G.flora.uproot(e.id)
+			else:
+				G.flora.remove(e.it, 900)
+			Jail.smooth(t)
+			chore.st = {"id": "log", "n": 1} if e.t in ["stump", "tree"] else {"id": "stone", "n": 3} if e.t == "rock" else {"id": "stick", "n": 2}
+			trip.haul = str(chore.st.id)
+			Fx.burst((e.p as Vector3) + Vector3(0, 0.3, 0), Color("6b5138"), 12, 2.0, 0.05)
+			G.snd.any("dig", 3, e.p, -2.0)}]
+	chore = {"kind": "root", "start": t * (Jail.OUT + Vector3(0, 0, -0.5)), "go": trip}
 
 
 ## Расшатанное закрепляют снаружи: подошёл к бревну и вбил клин.
@@ -331,6 +399,7 @@ func fill(v: Dictionary) -> void:
 	v.erase("dug")
 	if not j.on.is_empty():
 		j.mend()
+		Jail.smooth(j._frame())
 	G.snd.any("dig", 3, j._frame() * Vector3.ZERO if not j.on.is_empty() else G.vec(v.prison[0]), -2.0)
 	_ms = -9999
 

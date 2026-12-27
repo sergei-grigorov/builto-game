@@ -510,13 +510,6 @@ def cloth_item(kind, c, d):
     return m
 
 
-def sandbag():
-    m = Plump(4)
-    m.tube([[-0.34, 0.14, 0], [-0.24, 0.15, 0], [0, 0.16, 0], [0.24, 0.15, 0], [0.32, 0.14, 0], [0.40, 0.14, 0]], [0.05, 0.13, 0.17, 0.14, 0.05, 0.08], 12, lambda k, i: hx(0xC9AE78) * (0.94 + 0.08 * (i % 2)), caps=0xB59A62, sq=0.8)
-    m.tube([[0.30, 0.14, 0], [0.33, 0.14, 0]], 0.065, 10, 0x7A5C3A)
-    return m
-
-
 def items():
     o = {}
     for k in ("axe", "pick", "shovel", "hoe", "hammer", "knife", "saw", "spear", "sickle"):
@@ -1781,7 +1774,7 @@ def parts():
 
 
 # Чем покрыт предмет: 22 холст и верёвка, 23 глина, 24 кожа, тесто, плоды. Дерево узнаём по цвету.
-CLOTHY = "rope thread cloth rag bandage shirt sack seeds wool cotton line ropeladder bale sandbag hat p_cloth f_rug f_hammock f_bedroll f_bed fiber flax"
+CLOTHY = "rope thread cloth rag bandage shirt sack seeds wool cotton line ropeladder bale sandbag p_sandbag hat p_cloth f_rug f_hammock f_bedroll f_bed fiber flax"
 CLAYEY = "clay bowl bowl_raw pot pot_raw soup stew porridge tea_cup milk jam water_bowl lamp f_vase p_brick p_adobe brick_raw tile_raw brick adobe tile tiles"
 SOFT = "leather hide waterskin boots coat_leather coat_fur hat_fur saddle bread dough cheese potato pumpkin melon orange coconut apple mushroom cabbage meat poultry fat wax book book_red sap f_beehive pie meat_pie"
 OF = {k: n for n, line in ((22, CLOTHY), (23, CLAYEY), (24, SOFT)) for k in line.split()}
@@ -2483,7 +2476,6 @@ def build():
     o.update({f"f_{k}": v for k, v in {**furniture(), **ovens(), **cosy()}.items()})
     o.update(parts())
     o.update(camp())
-    o["sandbag"] = sandbag()
     o.update({f"f_{k}": v for k, v in h.items()})
     import house  # берут отсюда построители, поэтому подключаются последними
     import joinery

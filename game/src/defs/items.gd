@@ -344,7 +344,7 @@ static func _builds() -> void:
 	_part("keel", Lang.t("Киль"), "wood", Vector3(4.0, 0.30, 0.24), "p_beam", {"m": "p_beam", "st": 1, "shape": true, "p": {"carry": 0.06}})
 	_part("rib", Lang.t("Шпангоут"), "wood", Vector3(1.0, 0.2, 0.2), "p_beam", {"m": "p_beam", "st": 1, "shape": true, "p": {"carry": 0.22}})
 	_part("mast", Lang.t("Мачта"), "wood", Vector3(4.0, 0.24, 0.24), "p_mast", {"m": "p_mast", "st": 1, "p": {"far": "p_mast", "carry": 0.07, "round": true}})
-	_add("sandbag", Lang.t("Мешок с песком"), 12.0, "build", {"m": "sandbag", "st": 5, "part": {"stuff": "cloth", "size": Vector3(0.75, 0.34, 0.4), "mesh": "sandbag", "ship": true}})
+	_add("sandbag", Lang.t("Мешок с песком"), 12.0, "build", {"m": "sandbag", "st": 5, "part": {"stuff": "cloth", "size": Vector3(0.75, 0.34, 0.4), "mesh": "p_sandbag", "ship": true}})
 	_add("ropeladder", Lang.t("Верёвочный трап"), 3.0, "build", {"m": "rope", "st": 3, "part": {"stuff": "cloth", "size": Vector3(0.12, 2.0, 0.5), "mesh": "p_peeled1", "ship": true}})
 	_add("rudder", Lang.t("Руль"), 16.0, "build", {"m": "f_rudder", "st": 1, "part": {"stuff": "wood", "size": Vector3(0.6, 1.8, 0.1), "mesh": "f_rudder", "ship": true}})
 	_part("trestle", Lang.t("Козелки"), "wood", Vector3(1.0, 1.1, 0.14), "p_trestle", {"m": "p_trestle", "st": 1, "fuel": 90, "p": {"carry": 0.25, "fill": 0.2}})

@@ -78,6 +78,7 @@ static func berth(i: int) -> Vector3:
 static func place(v: Dictionary) -> Vector3:
 	var best := Vector3.INF
 	var low := 1e9
+	var seen := {}
 	for r: float in [13.0, 17.0, 21.0, 26.0, 32.0]:
 		for i in 20:
 			var p: Vector3 = v.fire + Vector3(cos(i * TAU / 20.0), 0, sin(i * TAU / 20.0)) * r
@@ -98,9 +99,71 @@ static func place(v: Dictionary) -> Vector3:
 				continue
 			var cost := (b - a) * 20.0 + r * 0.5
 			if cost < low:
+				# На пне, у дерева и на валуне сруб не ставят, пока есть место почище.
+				cost += 40.0 * G.flora.standing(p, HALF + 1.6, seen).size()
+			if cost < low:
 				low = cost
 				best = p + Vector3(0, minf(0.12, b - a), 0)
 	return best
+
+
+## Расчистить под сруб: деревья, валуны и пни долой, пол ровный. Зовут, пока этого никто не видит, а на глазах корчует и ровняет
+## стражник, см. Ward.
+static func clear(t: Transform3D) -> void:
+	for e: Dictionary in G.flora.standing(t.origin, HALF * 1.5 + 1.2):
+		var p: Vector3 = t.affine_inverse() * (e.p as Vector3)
+		if absf(p.x) > HALF + 1.2 or absf(p.z) > HALF + 1.2:
+			continue
+		if e.t == "stump":
+			G.flora.uproot(e.id)
+		else:
+			G.flora.remove(e.it, 900)
+	smooth(t)
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			G.flora.floor_laid(t * Vector3(x * HALF, 0, z * HALF))
+
+
+## Пол камеры: бугры срезать, ямки засыпать, по всей длине стен, но не дальше них.
+static func smooth(t: Transform3D) -> void:
+	var chunks := {}
+	var parts := {}
+	var y0 := t.origin.y
+	for i in 81:
+		var p := t * Vector3((i % 9 - 4) * 0.44, 0, (i / 9 - 4) * 0.44)
+		var top := G.world.top(p.x, p.z)
+		var done := []
+		if top > y0 + 0.08:
+			var y := y0 + 0.65
+			while y < top + 0.6:
+				done.append(G.world.dig(Vector3(p.x, y, p.z), 0.6, 1.0, 1.0))
+				y += 0.55
+		var n := 0
+		while top < y0 - 0.14 and n < 24:
+			done.append(G.world.pour(Vector3(p.x, top, p.z), 0.05, 2))
+			top = G.world.top(p.x, p.z)
+			n += 1
+		for d: Dictionary in done:
+			for k: Vector3i in d.chunks:
+				chunks[k] = true
+			for k: Vector3i in d.parts:
+				parts[k] = true
+	if not chunks.is_empty():
+		G.terrain.refresh({"chunks": chunks.keys(), "parts": parts.keys()})
+		G.build.ground_changed(t.origin, 2.5)
+
+
+## Самый высокий бугор пола: [насколько выше, где в осях сруба].
+func bump() -> Array:
+	var t := _frame()
+	var out := [0.0, Vector3.ZERO]
+	for i in 49:
+		var o := Vector3((i % 7 - 3) * 0.55, 0, (i / 7 - 3) * 0.55)
+		var p := t * o
+		var up := G.world.top(p.x, p.z) - t.origin.y
+		if up > float(out[0]):
+			out = [up, o]
+	return out
 
 
 ## Взять под стражу: вещи отбирают на месте, сруб ставят, если его ещё нет, а дальше узник идёт сам. q - кто взял, он и поведёт.
@@ -120,6 +183,7 @@ func lock(v: Dictionary, q: Person = null) -> bool:
 		p.stand_up()
 	var yaw := float(v.prison[1]) if v.has("prison") else atan2(at.x - v.fire.x, at.z - v.fire.z)
 	var post := at + Basis(Vector3.UP, yaw) * Vector3(2.6, 0, -HALF - 1.8)
+	var fresh := not v.has("prison")
 	_shut_gate()
 	v.erase("banned")  # сидит - значит, не выгнан
 	on = {"v": v.id, "at": G.arr(at), "yaw": yaw, "post": G.arr(post), "fed": _meal_no(), "left": TERM * strict(v), "look": GAP / strict(v), "last": G.sky.time, "ids": [], "out": false, "things": [], "from": G.sky.day()}
@@ -132,6 +196,8 @@ func lock(v: Dictionary, q: Person = null) -> bool:
 	_level()
 	p.food = maxf(p.food, 40.0)
 	p.thirst = maxf(p.thirst, 40.0)
+	if fresh and G.flat(p.global_position - at).length() > 12.0:
+		clear(_frame())  # место под новый сруб. В том, что уже стоит, корчует и ровняет стражник, на глазах
 	if q:
 		var b := Watch.new()
 		b.jail = self
@@ -145,8 +211,8 @@ func lock(v: Dictionary, q: Person = null) -> bool:
 	else:
 		on.work = 0.0
 	Debt.hold(true)  # пока сидишь, срок уплаты стоит
-	_send("in", "arrest")
-	G.say(Lang.t("Стражник: Пойдём. Вещи твои пока у меня. Острог там, где метка, шагов %d. Сам иди, не заставляй подгонять") % roundi(G.flat(p.global_position - at).length() / 0.7), "bad")
+	_call_in("arrest", false)
+	G.say(Lang.t("Стражник: Пойдём. Вещи твои пока у меня. Острог ещё поправляют, подождёшь рядом. Сам иди, не заставляй подгонять") if on.go == "yard" else Lang.t("Стражник: Пойдём. Вещи твои пока у меня. Острог там, где метка, шагов %d. Сам иди, не заставляй подгонять") % roundi(G.flat(p.global_position - at).length() / 0.7), "bad")
 	return true
 
 
@@ -167,10 +233,31 @@ func _send(to: String, why := "") -> void:
 		on.erase("fire")
 	if to == "in":
 		on.scan = 4 if why == "yard" else 0  # перед тем как запереть, стражник обойдёт сруб
+	if to == "yard":
+		on.nigh = 99.0
 	goad.reset()
+	# Метка сразу там, куда зовут: прежняя показывала бы ещё на старое место.
+	var here := G.player.global_position
+	goad.point(Vector3.INF if to == "in" and inside(here) or G.flat(here - goal()).length() < 1.6 else goal(), 0.0)
 	_blow = false
 	_pause = 0.0
 	G.player.acts.dirty = true
+
+
+## В камеру. Что с ней, известно заранее: не готова - сразу к столбу, внутрь и обратно не гоняют. И посреди рабочего дня запирать
+## незачем: от столба идут на работу.
+func _call_in(why: String, say := true) -> void:
+	_send("in", why)
+	if ward.state(true) != "":
+		_examined(say)
+	elif _toil(G.folk.villages[on.v]):
+		_send("yard", why)
+
+
+## Час ли работать: день не первый, не в кандалах, суда не ждёт и поел.
+func _toil(v: Dictionary) -> bool:
+	var h := G.sky.hour()
+	return on.has("work") and not on.has("hold") and not v.has("case") and h > TOIL.x and h < TOIL.y - 1.0 and G.sky.day() > int(on.get("from", -1)) and (not on.has("due") or on.has("bare"))
 
 
 const YARD := Vector3(-2.3, 0, -HALF - 2.7)  # где держат, пока острог не готов
@@ -186,6 +273,8 @@ func hold_at() -> Vector3:
 func _back_in(v: Dictionary) -> void:
 	on.erase("blamed")
 	blaze.home(v)
+	if _toil(v):
+		return  # день на дворе: от столба сразу на работу, см. _yard
 	_send("in", "yard")
 	G.say(Lang.t("Стражник: Готово. Заходи"), "bad")
 
@@ -246,13 +335,22 @@ func _walk(v: Dictionary, dt: float) -> void:
 		return
 	var there := inside(p.global_position) and me.z > -HALF + 0.55 and me.y > -0.6 if on.go == "in" else me.z < -HALF - 0.7 or not inside(p.global_position)
 	goad.point(to if not there else Vector3.INF, dt)
-	if on.go in ["in", "yard"] and on.get("axe", false) and me.z > -HALF - 2.6 and absf(me.x) < 2.6:
+	if on.go in ["in", "yard"] and on.get("axe", false) and (me.z > -HALF - 2.6 and absf(me.x) < 2.6 or on.go == "yard" and G.flat(p.global_position - to).length() < 3.0):
 		_count(dt)
-	if on.go == "yard":
+	if on.go == "in" and not there and int(on.get("scan", 0)) < 4:
 		_ask -= dt
 		if _ask <= 0.0:
 			_ask = 2.0
-			if not blaze.hot(v) and ward.chore.is_empty() and ward.state(true) == "":
+			if not blaze.hot(v) and ward.state(true) != "":
+				_examined()  # пока шёл, там что-то стало не так: внутрь уже не зовут
+				return
+	if on.go == "yard":
+		if _bolt(v, dt):
+			return
+		_ask -= dt
+		if _ask <= 0.0:
+			_ask = 2.0
+			if not blaze.hot(v) and ward.chore.is_empty() and not _toil(v) and ward.state(true) == "":
 				_back_in(v)  # пока шёл к столбу, хлам уже вынесли: ждать там нечего
 				return
 		there = G.flat(p.global_position - to).length() < 1.6
@@ -287,6 +385,11 @@ func _walk(v: Dictionary, dt: float) -> void:
 	_pause = 0.0
 	if p.asleep or on.go == "in" and not on.get("open", false) and G.flat(p.global_position - _frame() * OUT).length() < 3.0:
 		return  # стоит у запертой двери и ждёт, пока отопрут: подгонять не за что
+	if on.go == "in" and int(on.get("scan", 0)) < 4 and G.flat(p.global_position - _frame() * OUT).length() < 5.0:
+		return  # сруб ещё осматривают: постоять у двери можно
+	var mild: bool = on.go == "yard" and not on.has("fire") and float(on.get("nigh", 99.0)) <= 8.0  # уже пришёл, велено только ждать
+	if mild and not inside(p.global_position) and G.flat(p.global_position - to).length() < NEAR:
+		return  # у двери или у столба - не всё ли равно, где стоять
 	match goad.push(to, guard if is_instance_valid(guard) else null, dt, RISE if on.go == "out" else Goad.PATIENCE):
 		"run":
 			_flee(v)
@@ -297,7 +400,10 @@ func _walk(v: Dictionary, dt: float) -> void:
 			G.say(Lang.t("Стражник: Последний раз говорю: иди, или хуже будет"), "bad")
 			_bark()
 		"hit":
-			_blow = true
+			if mild:
+				goad.nag = 0  # стоит, а не бежит: бить не за что, окликнут снова
+			else:
+				_blow = true
 
 
 ## Стоит ли стражник у двери: сама она не открывается и не закрывается.
@@ -350,7 +456,9 @@ func _locked() -> void:
 				G.say(Lang.t("Приговор - казнь, до неё %s сут. Вещи у стражника. Выкупись за материал или беги") % G.fmt(WAIT), "bad")
 			else:
 				G.say(Lang.t("Тебя заперли в остроге. Вещи у стражника. С утра на работу, кормят утром и вечером. Сделаешь всё или досидишь - отпустят, а можно и сбежать"), "bad")
-		"back", "yard":
+		"yard", "return":
+			G.say(Lang.t("Снова под замком"), "bad")
+		"back":
 			G.say(Lang.t("Снова под замком. Приговор в силе") if on.has("doom") else Lang.t("Снова под замком. Сидеть теперь дольше"), "bad")
 		_:
 			G.say(Lang.t("Дверь заперли. Нормы нет: ужин вполовину, срок длиннее") if on.get("half", false) else Lang.t("Дверь заперли. Норма есть, ужин в восемь"), "bad" if on.get("half", false) else "ok")
@@ -834,7 +942,15 @@ func tick(dt: float) -> void:
 	on.left = float(on.left) - gone
 	on.look = float(on.look) - gone
 	if not inside(p.global_position):
+		if on.get("open", false) and is_instance_valid(guard) and G.flat(guard.global_position - at).length() < 14.0:
+			# Дверь открыл стражник: зашёл зарыть, забить, вынести. Шагнуть наружу - не побег, постоит у столба.
+			_send("yard", on.get("why", ""))
+			on.nigh = 0.0  # только что вышел из камеры
+			G.say(Lang.t("Стражник: Далеко не уходи. Стой у столба, пока не кончу"), "bad")
+			return
 		on.out = true
+		if not on.get("open", false):
+			on.wall = true
 		_lay_out()
 		G.say(Lang.t("Ты снаружи! Вещи лежат у поста, но стражник рядом"), "ok")
 		_eyes = 0.0
@@ -861,7 +977,7 @@ func alert() -> void:
 
 ## Брать: отнять инструмент, связать, вести назад. Зовёт Outcry, когда окрика не послушался или попался на побеге.
 func nab(why: String) -> void:
-	if on.is_empty() or on.has("nab"):
+	if on.is_empty() or on.has("nab") or why == "flee" and _back():
 		return
 	on.nab = {"why": why, "t": 0.0}
 	on.day = false
@@ -878,8 +994,85 @@ func nab(why: String) -> void:
 
 func _nabbing(v: Dictionary, d: float, dt: float) -> void:
 	on.nab.t = float(on.nab.t) + dt
+	_calm = _calm + dt if G.player.ground_speed() < 0.4 else 0.0
+	if on.nab.why == "flee" and _back():
+		_home()
+		return
 	if d > 170.0 or float(on.nab.t) > 240.0:
 		_flee(v)
+
+
+var _calm := 0.0  # сколько беглец стоит и не бежит
+
+
+## Там ли он, где ему быть: в камере или у столба, где велели ждать.
+func _back() -> bool:
+	var me := G.player.global_position
+	var q := _frame().affine_inverse() * me
+	return absf(q.x) < HALF - 0.1 and absf(q.z) < HALF - 0.1 and q.y > -0.7 and q.y < 2.2 or not on.has("wall") and G.flat(me - hold_at()).length() < 2.6
+
+
+## Вернулся сам. Не заметили - и говорить не о чем, а подняли тревогу - она снята: без побоев, без срока и без худой славы. Стену
+## он всё-таки ломал - за стену и спросят, см. _examined.
+func _home() -> void:
+	var known := on.has("nab")
+	var wall := on.has("wall")
+	on.erase("nab")
+	on.erase("wall")
+	on.out = false
+	G.folk.outcry.case = {}
+	if wall and not known:
+		_seize_sack()
+		return
+	_seize()
+	on.day = false
+	on.tied = true
+	_call_in("back" if wall else "return", false)
+	G.say(Lang.t("Стражник: Вернулся? То-то. Стой, где велено, и ни шагу") if known else Lang.t("Стражник: Где ходишь? Стой, где велено"), "bad")
+	_bark()
+
+
+## Отошёл от столба. Шаг в сторону - окрик, и есть время вернуться. Не послушался и ушёл далеко или скрылся с глаз - тогда побег.
+func _bolt(v: Dictionary, dt: float) -> bool:
+	var p := G.player
+	var far := G.flat(p.global_position - hold_at()).length()
+	on.nigh = minf(float(on.get("nigh", 99.0)), far)
+	if float(on.nigh) > 8.0 or on.has("fire") and blaze.hot(v) or p.asleep:
+		return false  # ещё не дошёл сюда в первый раз
+	if far < NEAR or inside(p.global_position):
+		_away = 0.0
+		_lost = 0.0
+		return false
+	if _away <= 0.0:
+		G.say(Lang.t("Стражник: Эй, куда? А ну назад, к столбу!"), "bad")
+		_bark()
+	_away += dt
+	_eyes -= dt
+	if _eyes <= 0.0:
+		_eyes = 0.5
+		if is_instance_valid(guard) and Chase.open(guard, p.global_position) and G.flat(guard.global_position - p.global_position).length() < 24.0:
+			_lost = 0.0
+		elif not (is_instance_valid(guard) and inside(guard.global_position)):
+			_lost += 0.5  # пока стражник сам в срубе, узник не прячется: тот на него и не смотрел
+	if _away < HEED or far < AWAY and _lost < HIDE:
+		return false
+	_away = 0.0
+	_lost = 0.0
+	on.erase("go")
+	on.erase("wall")
+	on.out = true
+	on.look = GAP
+	_eyes = 0.0
+	goad.point(Vector3.INF, 0.0)
+	return true
+
+
+const NEAR := 7.5  # дальше этого от столба - уже окрик: дверь и порог ближе
+const AWAY := 16.0  # дальше этого и не слушается - побег
+const HEED := 6.0  # столько дают, чтобы повернуть назад
+const HIDE := 8.0  # столько не видно - скрылся
+var _away := 0.0
+var _lost := 0.0
 
 
 ## Догнали: инструмент отобран, руки связаны, назад идёт сам.
@@ -904,14 +1097,17 @@ func nabbed(q: Person) -> void:
 		if not st.has("lent"):
 			(on.things as Array).append(st)
 	on.things = (on.things as Array).filter(func(st: Dictionary) -> bool: return not st.has("lent"))
-	q._work = 0.0
-	beat(minf(9.0, maxf(0.0, G.player.health - Goad.LEAST)))
-	if on.out or why == "flee":
+	# Стоит и не бежит - бить не за что. А кто успел вернуться, тот и не беглец.
+	if why != "flee" or _calm < 1.0 and not _back():
+		q._work = 0.0
+		beat(minf(9.0, maxf(0.0, G.player.health - Goad.LEAST)))
+	if (on.out or why == "flee") and not _back():
 		more(0.7)
 		v.rep = int(v.rep) - 3
 	on.out = false
+	on.erase("wall")
 	on.tied = true
-	_send("in", "back")
+	_call_in("back", false)
 	G.say(Lang.t("%s: Поймал! Инструмент сюда, руки давай. Назад, и живо") % (Lang.t("Стражник") if q.brain is Watch else q.pname), "bad")
 	G.player.acts.dirty = true
 
@@ -924,6 +1120,9 @@ func slipped() -> void:
 
 ## Выбрался, но этого ещё не видели. Заметит, кто увидит, или стражник на ближайшем обходе.
 func _slip(v: Dictionary, d: float, dt: float) -> void:
+	if _back():
+		_home()
+		return
 	_eyes -= dt
 	if _eyes <= 0.0:
 		_eyes = 0.5
@@ -955,7 +1154,7 @@ func alarm(v: Dictionary, seen := true) -> void:
 
 
 ## Осмотрел сруб снаружи и внутри. Вечером за расшатанное и вынутое спросят с узника: он тут жил.
-func _examined() -> void:
+func _examined(say := true) -> void:
 	on.scan = 4
 	var v: Dictionary = G.folk.villages[on.v]
 	var st := ward.state(true)
@@ -964,16 +1163,18 @@ func _examined() -> void:
 		return
 	if G.game.auto:
 		print("    осмотр: ", st, ", дыр ", Outcry.holes(v, true).map(func(h: Dictionary) -> Array: return [h.i, h.s]).slice(0, 4), ", лишнее ", ward.junk().slice(0, 3).map(func(e: Array) -> String: return "%s %s %s" % [(e[0] as LooseItem).st if e[0] is LooseItem else (e[0] as Build.Piece).item if e[0] is Build.Piece else e[0], (e[1] as Vector3).snappedf(0.1), "чужое" if e[0] is Node and (e[0] as Node).has_meta("own") else ""]), ", рыто ", v.get("dug", []), " яма ", hole(), ", расшатано ", broken(), " из ", (on.ids as Array).size())
-	if his and st != "junk":
+	if his and st in ["hole", "pit", "shake"]:
 		on.blamed = true
 		more(0.3)
 		if st == "hole":
 			_accuse(v)
 		G.say({"hole": Lang.t("Стражник: А бревно где? Стену мне разобрал? Ответишь"), "pit": Lang.t("Стражник: Подкоп рыл? Сейчас зароем, а ты посидишь подольше"), "shake": Lang.t("Стражник: Бревно расшатал? Думал, не замечу?")}[st], "bad")
-		if is_instance_valid(guard) and guard.global_position.distance_to(G.player.global_position) < 2.6:
-			beat(8.0)
+		if on.get("why", "") == "night" and is_instance_valid(guard) and guard.global_position.distance_to(G.player.global_position) < 2.6:
+			beat(8.0)  # пойманному уже досталось
 	_send("yard", on.get("why", ""))
-	G.say({"hole": Lang.t("Стражник: Туда тебя сажать нельзя, дыра. Подождёшь тут, пока чинят"), "junk": Lang.t("Стражник: Там хлам навален. Подожди тут, вынесем")}.get(st, Lang.t("Стражник: Постой тут, пока поправлю")), "bad")
+	if not say:
+		return
+	G.say({"hole": Lang.t("Стражник: Туда тебя сажать нельзя, дыра. Подождёшь тут, пока чинят"), "junk": Lang.t("Стражник: Там хлам навален. Подожди тут, вынесем"), "root": Lang.t("Стражник: Там пень да камни торчат. Подожди тут, выкорчуем"), "rough": Lang.t("Стражник: Пол там буграми. Подожди тут, срежем")}.get(st, Lang.t("Стражник: Постой тут, пока поправлю")), "bad")
 
 
 ## Взлом острога - отдельное дело: его разберёт суд, см. Trial.at_bars.
@@ -999,10 +1200,11 @@ func _yard(v: Dictionary, dt: float) -> void:
 	var to := hold_at()
 	var far := G.flat(p.global_position - to).length()
 	if far > 4.5 and not p.asleep:
-		on.erase("yard")
-		on.out = true
-		on.look = GAP
-		_eyes = 0.0
+		# Отошёл - зовут назад, а не ловят. Побег начинается дальше, см. _bolt.
+		_send("yard", on.get("why", ""))
+		on.nigh = 0.0  # здесь он уже был
+		G.say(Lang.t("Стражник: Рано ещё внутрь. Выйди к столбу") if inside(p.global_position) else Lang.t("Стражник: Далеко не уходи. К столбу, и стой тут"), "bad")
+		_bark()
 		return
 	if float(on.left) <= 0.0:
 		if on.has("doom"):
@@ -1010,8 +1212,7 @@ func _yard(v: Dictionary, dt: float) -> void:
 		else:
 			_free()
 		return
-	var h := G.sky.hour()
-	if not blaze.hot(v) and on.has("work") and not on.has("hold") and not v.has("case") and h > TOIL.x and h < TOIL.y - 1.0 and G.sky.day() > int(on.get("from", -1)) and not p.asleep and (not on.has("due") or on.has("bare")):
+	if not blaze.hot(v) and not p.asleep and _toil(v):
 		_at_work()
 		return
 	_ask -= dt
@@ -1494,8 +1695,8 @@ func _shift(v: Dictionary, d: float, dt: float) -> bool:
 		if on.half:
 			more(0.25)
 		on.axe = true
-		_send("in", "night")
 		G.say(Lang.t("Стражник: Стемнело, в камеру. Топор отдашь у двери"), "bad")
+		_call_in("night")
 		_bark()
 		return true
 	if not on.get("day", false):
@@ -1639,7 +1840,7 @@ func hole() -> float:
 		if i < 12 and i % 6 in [2, 3]:
 			continue  # у порога землю срезали сами
 		var p := t * Vector3((i % 6 - 2.5) * 0.68, 0, (i / 6 - 2.5) * 0.68)
-		var y := G.world.height(p.x, p.z)
+		var y := minf(G.world.height(p.x, p.z), t.origin.y)  # бугры под полом срезали сами
 		var o := Vector3(p.x, y + 0.3, p.z)
 		var n := 0
 		while n < 12 and G.world.density(o - Vector3(0, 0.4 + n * 0.15, 0)) < 0.0:
@@ -1664,7 +1865,7 @@ func mend() -> void:
 	for k in 4:
 		for i in 49:
 			var p := t * Vector3((i % 7 - 3) * 0.6, 0, (i / 7 - 3) * 0.6)
-			var y := G.world.height(p.x, p.z)
+			var y := minf(G.world.height(p.x, p.z), t.origin.y)
 			for h: float in [1.5, 1.1, 0.7, 0.3]:
 				if G.world.density(Vector3(p.x, y - h, p.z)) < 0.0:
 					G.terrain.pour(Vector3(p.x, y - h, p.z), 0.12, 2)
@@ -1976,6 +2177,9 @@ class Watch extends Brain:
 	var _late := 0.0
 	var _found: LooseItem = null  # топор, который увидел
 	var _owe := 0.0  # тумак за подкоп или расшатанное: сперва войти
+	var _deep := false  # идёт внутрь, к узнику
+
+	const ARM := 1.3  # ближе в камере не подходит: достать можно и отсюда
 
 	func label(q: Person) -> String:
 		return "%s, %s" % [q.pname, Lang.t("стражник")]
@@ -2043,6 +2247,8 @@ class Watch extends Brain:
 				q._work = 0.0
 				task = "stab"
 				_way = _back()
+			if _close(q):
+				_way = _back()
 			if not _way.go(q, dt):
 				return [Vector3.INF, 0.0]
 			_way = null
@@ -2072,7 +2278,7 @@ class Watch extends Brain:
 				return [Brain.to(q, side0).normalized(), 2.4]
 			if float(jail.gate.get("k", 0.0)) > 0.6:
 				_late = 0.0
-				_way = Trip.walk(PackedVector3Array([t0 * OUT, t0 * IN, me.lerp(t0 * IN, 0.2)]))
+				_way = _into(me)
 				return [Vector3.INF, 0.0]
 			q.state = "idle"
 			return [Vector3.ZERO, 0.0]
@@ -2082,6 +2288,15 @@ class Watch extends Brain:
 				return o
 		if on.has("go"):
 			_come = false
+			_owe = 0.0
+			if on.go == "yard" and not second:
+				# Узник стоит у двери или у столба - делает своё, а вошёл внутрь или уходит - сперва он.
+				if not jail.inside(me) and G.flat(me - jail.hold_at()).length() < NEAR:
+					var c := _upkeep(q, dt)
+					if not c.is_empty():
+						return c
+				if not jail.ward.chore.is_empty():
+					jail.ward.drop(q)
 			return _lead(q, dt)
 		if not second and jail.ward.meal.get("q") == q:
 			return jail.ward.carry(q, dt)
@@ -2092,6 +2307,10 @@ class Watch extends Brain:
 		if on.get("day", false):
 			# Присматривает: держится поодаль, вплотную не лезет.
 			_come = false
+			if not second and not jail.ward.chore.is_empty():
+				var c := jail.ward.step(q, dt)  # узника позвали на работу, а он ещё в срубе с лопатой: сперва доделает
+				if not c.is_empty():
+					return c
 			var v := Brain.to(q, me)
 			if jail._lash and not second:
 				polite = false
@@ -2150,8 +2369,25 @@ class Watch extends Brain:
 		q.state = "walk"
 		return [Brain.to(q, to).normalized(), 1.2]
 
+	## Дорога в камеру к узнику: внутрь, но не ближе вытянутой руки. Стоит он у самой двери - хватит и порога.
+	func _into(me: Vector3) -> Trip:
+		var t := jail._frame()
+		_deep = true
+		var a := t * IN
+		var o := t * OUT
+		var d := (me - a) * Vector3(1, 0, 1)
+		if d.length() > ARM:
+			return Trip.walk(PackedVector3Array([o, a, a + d * (1.0 - ARM / d.length())]))
+		var e := (me - o) * Vector3(1, 0, 1)
+		return Trip.walk(PackedVector3Array([o, o + e * maxf(0.0, 1.0 - ARM / maxf(e.length(), 0.01))]))
+
+	## Узник шагнул навстречу: в тесноте не напирает, а отходит к двери.
+	func _close(q: Person) -> bool:
+		return _deep and jail.inside(q.global_position) and G.flat(q.global_position - G.player.global_position).length() < ARM - 0.2
+
 	func _back() -> Trip:
 		var t := jail._frame()
+		_deep = false
 		return Trip.walk(PackedVector3Array([t * IN, t * OUT, t * (OUT + Vector3(1.5, 0, -0.3))]))
 
 	## Догнать, отнять, связать. Узник за целой решёткой - отпирает и входит.
@@ -2174,12 +2410,14 @@ class Watch extends Brain:
 				jail.nabbed(q)
 			return [Vector3.ZERO, 0.0]
 		if _way:
+			if _close(q):
+				_way = _back()
 			if not _way.go(q, dt):
 				return [Vector3.INF, 0.0]
 			_way = null
 		if jail.inside(me) and not Chase.open(q, me):
 			if jail.inside(q.global_position):
-				_way = Trip.walk(PackedVector3Array([me.lerp(q.global_position, 0.3)]))
+				_way = _back()  # внутри, а не достать: выходит и заходит снова
 				return [Vector3.INF, 0.0]
 			var side := t * (OUT + Vector3(0, 0, -0.3))
 			if Brain.to(q, side).length() > 0.8:
@@ -2191,8 +2429,13 @@ class Watch extends Brain:
 			if not jail.gate.is_empty() and float(jail.gate.k) < 0.7:
 				q.state = "idle"
 				return [Vector3.ZERO, 0.0]
-			_way = Trip.walk(PackedVector3Array([t * OUT, t * IN, me.lerp(t * IN, 0.35)]))
+			_way = _into(me)
 			return [Vector3.INF, 0.0]
+		if jail.inside(me) and jail.inside(q.global_position) and Brain.to(q, me).length() < ARM + 0.3:
+			var to := Brain.to(q, me)
+			q._yaw = atan2(-to.x, -to.z)
+			q.state = "idle"
+			return [Vector3.ZERO, 0.0]  # в тесноте дотянется и отсюда, вплотную не лезет
 		var go := _run.step(q, dt, 4.3)
 		if not go.is_empty():
 			return go
@@ -2231,10 +2474,26 @@ class Watch extends Brain:
 		G.say(Lang.t("Стражник: Вот он, топор. Прятал? Посидишь подольше"), "bad")
 		return [Vector3.ZERO, 0.0]
 
+	## Вынести, выкорчевать, заровнять. Дело внутри, а дверь заперта - сперва отпереть. Пусто - делать нечего.
+	func _upkeep(q: Person, dt: float) -> Array:
+		var c := jail.ward.step(q, dt)
+		if not c.is_empty():
+			return c
+		if not jail.ward.inner() or jail.on.get("open", false) or not jail.gate.is_empty() or jail.blaze.hot(jail.ward.village()):
+			return []
+		var side := jail._frame() * (OUT + Vector3(1.6, 0, -0.2))
+		_near += dt
+		if Brain.to(q, side).length() < 1.4 or _near > 10.0:
+			_near = 0.0
+			jail._open(true)
+			return [Vector3.ZERO, 0.0]
+		q.state = "walk"
+		return [Brain.to(q, side).normalized(), 2.2]
+
 	## Узник ждёт на дворе, а он тем временем убирает и поправляет. Чинить стену придут жители.
 	func _tend(q: Person, dt: float) -> Array:
 		if not second:
-			var c := jail.ward.step(q, dt)
+			var c := _upkeep(q, dt)
 			if not c.is_empty():
 				return c
 		var t := jail._frame()
@@ -2266,13 +2525,13 @@ class Watch extends Brain:
 			if not on.get("open", false):
 				jail._call_out()
 			elif jail._blow and jail.inside(me):
-				_way = Trip.walk(PackedVector3Array([t * OUT, t * IN, me.lerp(t * IN, 0.3)]))  # не вышел - зашли за ним
+				_way = _into(me)  # не вышел - зашли за ним
 				return [Vector3.INF, 0.0]
 			q._yaw = atan2(-to.x, -to.z)
 			q.state = "idle"
 			return [Vector3.ZERO, 0.0]
 		if on.go == "yard" and not second and jail._blow and jail.inside(me) and on.get("open", false):
-			_way = Trip.walk(PackedVector3Array([t * OUT, t * IN, me.lerp(t * IN, 0.3)]))  # не идёт из огня - выгоняют
+			_way = _into(me)  # не идёт из огня - выгоняют
 			return [Vector3.INF, 0.0]
 		if second:
 			q.state = "idle"
@@ -2392,8 +2651,8 @@ class Watch extends Brain:
 				G.say(Lang.t("Стражник: Роешь? Вылезай, сейчас зароем. Срок тебе длиннее"), "bad")
 				jail._open(true)
 				on.look = 0.004  # не дал зарыть - зайдёт снова
-			"junk":
-				pass  # днём вынесет, пока узник на работе
+			"junk", "root", "rough":
+				pass  # уберут, пока узник на дворе
 			"shake":
 				_owe = 10.0
 				jail.more(0.3)

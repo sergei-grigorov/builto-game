@@ -127,7 +127,7 @@ func step(q: Person, dt: float, sp := 4.2) -> Array:
 		_posts.clear()
 		if _clear or not _in and not roofed(me) and absf(q.global_position.y - me.y) < 2.2:
 			var v := Brain.to(q, me)
-			if v.length() < 0.95:
+			if v.length() < 1.15:  # вытянутая рука: ближе ни к чему
 				q.state = "idle"
 				return [Vector3.ZERO, 0.0]
 			q.state = "walk"

@@ -4,7 +4,7 @@
 import math
 
 import numpy as np
-from items import CUT, Kit, boulder, path, rom
+from items import CUT, Kit, boulder, path, rom, unit_of
 from lib import hx
 from rig import turn
 
@@ -47,6 +47,44 @@ def leaf(m, at, l, w, col, yaw=0.0, lift=0.0, th=0.014, bend=0.0):
 def stalk(m, pts, r, col, n=5):
     """Стебелёк или листик подешевле: кольца только в точках пути, концы сведены."""
     return m.limbs(pts, r, col, n)
+
+
+SANDBAG = (0.75, 0.34, 0.40)  # та же коробка, что у вещи в game/src/defs/items.gd
+NEW = ("sandbag", "p_sandbag")  # их в items.py нет: лепятся только здесь
+
+
+def sandbag(size):
+    """Набитый мешок лежит на боку и заполняет свою коробку: сверху и снизу приплюснут, бока пухлые, поэтому в стопке мешки ложатся
+    без просветов. Горло коротко перехвачено верёвкой. Середина коробки - в нуле."""
+    m = Kit(4)
+    L, H, W = size
+    N, neck = 16, 0.300
+    # (место вдоль мешка, доля ширины, доля высоты, насколько собрано складками)
+    rows = [(-0.375, 0, 0, 0), (-0.372, 0.42, 0.40, 0), (-0.352, 0.72, 0.70, 0), (-0.305, 0.90, 0.89, 0), (-0.210, 0.985, 0.985, 0), (-0.060, 1, 1, 0), (0.090, 0.99, 0.99, 0.01), (0.190, 0.93, 0.92, 0.04),
+            (0.252, 0.72, 0.70, 0.09), (0.284, 0.42, 0.44, 0.14), (neck, 0.24, 0.28, 0.10), (0.318, 0.25, 0.29, 0.10), (0.345, 0.40, 0.46, 0.15), (0.375, 0.47, 0.54, 0.17), (0.362, 0.26, 0.30, 0.08), (0.350, 0, 0, 0)]
+    th = np.arange(N) * 2 * np.pi / N
+    V = []
+    for x, w, h, fold in rows:
+        body = np.interp(x, [neck - 0.09, neck], [1, 0])  # туловище почти прямоугольное с круглыми углами, горло круглое
+        e = 2 / (2 + 1.6 * body)
+        c, s = np.sign(np.cos(th)) * np.abs(np.cos(th)) ** e, np.sign(np.sin(th)) * np.abs(np.sin(th)) ** e
+        r = 1 - fold * (0.5 + 0.5 * np.cos(th * 8))
+        V.append(np.stack([np.full(N, x), s * h * H / 2 * r, c * w * W / 2 * r], 1))
+    V = np.concatenate(V)
+    F = [f for i in range(len(rows) - 1) for j in range(N) for f in ([i * N + j, (i + 1) * N + j, (i + 1) * N + (j + 1) % N], [i * N + j, (i + 1) * N + (j + 1) % N, i * N + (j + 1) % N])]
+    F = np.array([f for f in F if len({tuple(np.round(V[a], 6)) for a in f}) == 3])
+    fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    if (fn * (V[F].mean(1) * [0, 1, 1])).sum() < 0:
+        F, fn = F[:, ::-1], -fn
+    nn = np.zeros_like(V)
+    for a in range(3):
+        np.add.at(nn, F[:, a], fn)
+    for i in (0, len(rows) - 1):
+        nn[i * N:(i + 1) * N] = nn[i * N:(i + 1) * N].sum(0)
+    m.add(V, F, hx(0xD5B981), nn)
+    for x in (neck - 0.003, neck + 0.015):
+        m.ring([x, 0, 0], 0.055, 0.012, 0x9A6236, 12, 5, R=turn("z", 90), k=0.7)
+    return m
 
 
 def heap2(cols, r=0.19, h=0.15, n=11, seed=1, size=(0.36, 0.46), su=9, sv=6):
@@ -316,15 +354,9 @@ def soft_goods(o):
         m.ring([0, y, 0], 0.024, 0.0062, 0xB5452F, 11, 5, k=0.7)
     roll(m, [[0.026, 0.092, 0.004], [0.044, 0.080, 0.020], [0.052, 0.056, 0.036]], 0.0050, 0xB5452F, 5, 2, 0.0)
     n["seeds"] = m
-    # Мешок с песком: пухлая подушка с перехваченным горлом.
-    m = Kit(4)
-    m.turned([0, 0, 0], [(0.0, -0.36), (0.06, -0.355), (0.125, -0.32), (0.165, -0.22), (0.178, -0.02), (0.168, 0.15), (0.115, 0.27), (0.052, 0.325), (0.046, 0.342), (0.066, 0.372), (0.086, 0.402), (0.060, 0.400), (0.0, 0.375)], 0xD5B981, 16, 22, R=turn("z", -90))
-    P = m.P[0]
-    P[:, 1] = P[:, 1] * 0.92
-    P[:, 1] = np.where(P[:, 1] < -0.118, -0.118 + (P[:, 1] + 0.118) * 0.15, P[:, 1])
-    for x in (0.326, 0.342):
-        m.ring([x, 0, 0], 0.052, 0.013, 0x9A6236, 12, 5, R=turn("z", 90), k=0.7)
-    n["sandbag"] = m.fit(o["sandbag"])
+    # Мешок с песком - вещью в руках и деталью: одна лепка, деталь приведена к кубу 1x1x1.
+    n["sandbag"] = sandbag(SANDBAG).turn(np.eye(3), 1.0, (0, SANDBAG[1] / 2, 0))
+    n["p_sandbag"] = unit_of(sandbag(SANDBAG), SANDBAG)
     # Сноп соломы на крышу.
     m = Kit(2)
     for q in range(19):
@@ -831,6 +863,6 @@ def build(o):
     Kit.FINE = 1.45  # вещь держат у самых глаз: края круглых тел не должны распадаться на отрезки
     try:
         n = {**woods(o), **earths(o), **soft_goods(o), **food(o), **gear_(o)}
-        return {**{k: v for k, v in n.items() if k in o}, **own(o)}
+        return {**{k: v for k, v in n.items() if k in o or k in NEW}, **own(o)}
     finally:
         Kit.FINE = 1.0

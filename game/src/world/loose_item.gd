@@ -299,6 +299,8 @@ func _physics_process(dt: float) -> void:
 			let_go()
 		last = global_position
 	if freeze:
+		if not _way.is_empty():
+			_step_out(dt)
 		return
 	_was = linear_velocity
 	if not G.terrain.loaded(global_position):
@@ -333,10 +335,115 @@ func _physics_process(dt: float) -> void:
 	if v < 0.08 or _trunk > 0.0 and _still(dt):
 		_calm += dt
 		if _calm > 1.5:
+			if _fidgets < 6 and _uneasy():
+				_fidgets += 1
+				_calm = 0.0
+				return
 			freeze = true
+			_lain = global_position if _tended else Vector3.INF
 			_settle()
 	else:
 		_calm = 0.0
+
+
+# --- держит ли лежачее хоть что-нибудь
+
+
+var _fidgets := 0  # сколько раз уже не дали застыть: в воздухе или торчком
+var _tended := false  # разбудил обход, а не человек
+var _lain := Vector3.INF  # где его уже проверили и где оно снова легло
+
+
+## Длинная вещь вдоль самой себя, м.
+func along() -> Vector3:
+	var b := global_basis.orthonormalized()
+	return b.x * _size.x if _size.x >= maxf(_size.y, _size.z) else b.y * _size.y if _size.y >= _size.z else b.z * _size.z
+
+
+func sure() -> bool:
+	return _lain != Vector3.INF and _lain.distance_to(global_position) < 0.05
+
+
+## Стоит ли уже под ним всё, что должно стоять: земля и постройки. Пока их нет, проверять нечего - опора ещё не встала.
+func settled_ground() -> bool:
+	var h := along() * 0.5
+	for p: Vector3 in [global_position, global_position - h, global_position + h]:
+		if not G.terrain.loaded(p) or G.build.waits(p) or G.build.waits(p - Vector3(0, 1.0, 0)) or G.terrain.digging(Flora.cell(p)):
+			return false
+	return true
+
+
+## Держат ли его с обеих сторон от середины. Щупаем самой его формой на ладонь ниже.
+func held() -> bool:
+	var cs: CollisionShape3D = null
+	for c: Node in get_children():
+		if c is CollisionShape3D:
+			cs = c
+			break
+	if cs == null or cs.shape == null:
+		return true
+	var u := PhysicsShapeQueryParameters3D.new()
+	u.shape = cs.shape
+	u.transform = cs.global_transform.orthonormalized().translated(Vector3(0, -0.07, 0))
+	u.collision_mask = collision_mask & ~G.LAYER_BODY
+	u.exclude = [get_rid()]
+	var pts := get_world_3d().direct_space_state.collide_shape(u, 32)
+	if pts.is_empty():
+		return G.water.level(global_position) > global_position.y - _size.y
+	var a := along()
+	var l := a.length()
+	if l < 0.6 or absf(a.y) > l * 0.8:
+		return true
+	a /= l
+	var lo := INF
+	var hi := -INF
+	for p in pts:
+		var x := (p - global_position).dot(a)
+		lo = minf(lo, x)
+		hi = maxf(hi, x)
+	return lo < l * 0.08 and hi > -l * 0.08
+
+
+## Рано застывать: под ним пусто или палка встала торчком. Стоячую чуть толкаем - сама она на весу не держится.
+func _uneasy() -> bool:
+	var a := along()
+	var l := a.length()
+	if l > 0.5 and l > 2.4 * _size[_size.max_axis_index() - 1 if _size.max_axis_index() > 0 else 1] and absf(a.y) > l * 0.9:
+		var way := Vector3(a.x, 0, a.z)
+		way = way.normalized() if way.length() > 0.02 else Vector3(cos(mass * 7.0 + _fidgets), 0, sin(mass * 7.0 + _fidgets))
+		angular_velocity += Vector3.UP.cross(way) * signf(a.y) * 2.2
+		return true
+	return settled_ground() and not held()
+
+
+var _way: Array = []  # [откуда, куда, доля пути]: застрявшее в стене выходит из неё на глазах, а не перескакивает
+
+
+func _step_out(dt: float) -> void:
+	var a: Transform3D = _way[0]
+	var b: Transform3D = _way[1]
+	_way[2] = minf(1.0, float(_way[2]) + dt * minf(2.0, 1.2 / maxf(a.origin.distance_to(b.origin), 0.01)))
+	global_transform = a.interpolate_with(b, smoothstep(0.0, 1.0, float(_way[2])))
+	if float(_way[2]) >= 1.0:
+		wake()
+		_tended = true
+
+
+## Лежит, а держит ли его что: см. Loose._tend. Застрявшее в стене выкладываем наружу.
+func tend() -> void:
+	if not _way.is_empty():
+		return
+	_tended = true
+	if _trunk > 0.0 and Loose.depth_in(_size, global_transform) > 0.14:
+		var to := Loose.clear_of(st, global_transform, global_position)
+		if not to.is_equal_approx(global_transform):
+			_way = [global_transform, to, 0.0]
+			return
+	if held() and not (absf(along().normalized().y) > 0.9 and _uneasy()):
+		_lain = global_position
+	else:
+		wake()
+		_tended = true
 
 
 # --- брёвна: лежат в траве, катятся только по крутому и упираются в ноги
@@ -532,6 +639,10 @@ func wake() -> void:
 	sleeping = false
 	_calm = 0.0
 	_lay_t = 0.0
+	_fidgets = 0
+	_way = []
+	_tended = false
+	_lain = Vector3.INF
 
 
 ## Разрубить или распилить длинную вещь в точке: выходит две короче.

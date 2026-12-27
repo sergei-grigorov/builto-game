@@ -54,7 +54,10 @@ static func size_of(what: String) -> Vector3:
 static func look(what: String) -> Array:
 	var d: Dictionary = Items.get_def(what)
 	if d.has("part"):
-		return [G.mesh(str(d.part.mesh) + ("0" if d.part.has("vary") else "")), Transform3D(Basis.from_scale(d.part.size), Vector3.ZERO)]
+		var one := G.mesh(str(d.part.mesh) + ("0" if d.part.has("vary") else ""))
+		if not str(d.part.mesh).begins_with("p_"):
+			return [one, Transform3D(Basis.IDENTITY, -one.get_aabb().get_center())]  # вылеплена в настоящую величину: второй раз не сжимаем
+		return [one, Transform3D(Basis.from_scale(d.part.size), Vector3.ZERO)]
 	var m := G.mesh(d.get("m", what))
 	return [m, Transform3D(Basis.IDENTITY, -m.get_aabb().get_center())]
 

@@ -326,6 +326,8 @@ static func around(from: Vector3, to: Vector3, all: Array, deep := true) -> Pack
 	# След берётся с запасом, по торцам брёвен: кто прижался к стене, тот формально уже в нём. Сперва отходит на шаг.
 	var a := _off(from, all)
 	var b := _off(to, all)
+	if a == from and G.flat(to - from).length() > 2.5:
+		a = _clear_of(from, to, all)
 	var out := _between(a, b, all, deep)
 	if a != from:
 		out.insert(0, a)
@@ -369,6 +371,18 @@ static func tight(from: Vector3, to: Vector3, all: Array) -> bool:
 	return all.any(func(r: Array) -> bool:
 		var g := gap(r, from)
 		return crosses(r, from, end, 0.0) if g >= 0.0 else g > -0.45 and gap(r, end) < g)  # прижался к стене и идёт вглубь
+
+
+## Стоит у самой стены, а идти вдоль неё: сперва шаг в сторону. Иначе скребётся о столбы и край кровли до самого угла.
+static func _clear_of(p: Vector3, to: Vector3, all: Array) -> Vector3:
+	for r: Array in all:
+		var g := gap(r, p)
+		if g < 0.0 or g > 0.36 or not crosses(r, p, to, WIDE):
+			continue
+		var o := outside(r, p, WIDE + 0.06)
+		if all.all(func(e: Array) -> bool: return gap(e, o) >= 0.34 or is_same(e, r)):
+			return o
+	return p
 
 
 static func _off(p: Vector3, all: Array) -> Vector3:

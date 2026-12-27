@@ -557,11 +557,17 @@ static func _keel(s: Soup, size: Vector3, data: Dictionary, afloat: bool) -> voi
 		_beam(s, inner, wide, deepk, BARK.lerp(SAPWOOD, 0.45), 12.0)
 	var low := deep(data, size.x)
 	if low > 0.0:
-		var y := -KEEL.x * 0.5 - low * 0.5
-		var a := Vector3(-size.x * 0.5 - 0.06, y, 0)
-		var b := Vector3(size.x * 0.5 - 0.30, y, 0)
-		var c := Vector3(size.x * 0.5 + 0.16, y + low * 0.75 + 0.10, 0)
-		_beam(s, PackedVector3Array([a, b, c]), [Vector3(0, 0, KEEL.y * 0.42), Vector3(0, 0, KEEL.y * 0.42), Vector3(0, 0, KEEL.y * 0.42)], [Vector3(0, low * 0.5 + 0.02, 0), Vector3(0, low * 0.5 + 0.02, 0), Vector3(0, low * 0.35, 0)], BARK.lerp(SAPWOOD, 0.25), 12.0)
+		# Фальшкиль врезан в киль до его оси: у лодки киль тоньше, у кормы и носа он поднимается, а щели между ними быть не должно.
+		var foot := -KEEL.x * 0.5 - low - 0.02
+		var wide := Vector3(0, 0, KEEL.y * 0.42 * slim)
+		var line := PackedVector3Array()
+		var sides := []
+		var ups := []
+		for q: Array in [[-size.x * 0.5 - 0.06, foot, 0.14], [-size.x * 0.5 + 0.24, foot, 0.0], [size.x * 0.5 - 0.42, foot, 0.0], [size.x * 0.5 + 0.10, foot * 0.25, 0.16]]:
+			line.append(Vector3(q[0], (float(q[1]) + float(q[2])) * 0.5, 0))
+			sides.append(wide)
+			ups.append(Vector3(0, (float(q[2]) - float(q[1])) * 0.5, 0))
+		_beam(s, line, sides, ups, BARK.lerp(SAPWOOD, 0.25), 12.0)
 	if afloat:
 		return
 	# Кильблоки: на берегу киль лежит на поперечных брусьях и никуда не заваливается.
@@ -848,7 +854,7 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false,
 		"ballast":
 			_ballast(s, data)
 		"bag":
-			_bag(s, data)
+			_bag(s, size)
 		"grate":
 			Props.lattice(s, size.x, size.z, 0.05)
 		"coam":
@@ -1366,12 +1372,19 @@ static func _ballast(s: Soup, data: Dictionary) -> void:
 		_beam(s, PackedVector3Array([p - Vector3(0.12, 0, 0.02), p + Vector3(0.12, 0.01, 0.02)]), [Vector3(0, 0, z), Vector3(0, 0, z * 0.8)], [Vector3(0, 0.09, 0), Vector3(0, 0.08, 0)], c, 13.0)
 
 
-static func _bag(s: Soup, data: Dictionary) -> void:
-	for i in 3:
-		var p := Vector3((i - 1) * 0.27 if i < 2 else -0.12, 0.10 if i < 2 else 0.24, 0.0)
-		var c := Color(0.80, 0.69, 0.48) * (0.92 + 0.07 * i)
-		c.a = 1.0
-		_beam(s, PackedVector3Array([p - Vector3(0.25, 0, 0), p - Vector3(0.12, 0, 0), p + Vector3(0.12, 0, 0), p + Vector3(0.25, 0, 0)]), [Vector3(0, 0, 0.12), Vector3(0, 0, 0.19), Vector3(0, 0, 0.19), Vector3(0, 0, 0.12)], [Vector3(0, 0.05, 0), Vector3(0, 0.10, 0), Vector3(0, 0.10, 0), Vector3(0, 0.05, 0)], c, 0.0)
+## Мешок в пробоине: та же лепка, что у вещи, в свою коробку. Начало - у подошвы, как у готовых вещей.
+static func _bag(s: Soup, size: Vector3) -> void:
+	var a: Array = Quarter._lists(G.once("sandbag", func() -> Mesh: return lean(G.mesh("p_sandbag"), 1)))
+	var kind: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	for i: int in a[Mesh.ARRAY_INDEX]:
+		var p: Vector3 = a[Mesh.ARRAY_VERTEX][i]
+		var n := ((a[Mesh.ARRAY_NORMAL][i] as Vector3) / size).normalized()
+		s.v.append((p + Vector3(0, 0.5, 0)) * size)
+		s.n.append(n)
+		s.c.append(a[Mesh.ARRAY_COLOR][i])
+		s.uv.append(kind[i])
+		if s.ink:
+			s.uv2.append(Flora.octa((p.normalized() + n * 0.35).normalized()))
 
 
 static func to_mesh(s: Soup) -> ArrayMesh:
@@ -1969,7 +1982,9 @@ static func shapes(p: Build.Piece) -> Array[Shape3D]:
 			for e: float in [-1.0, 1.0]:
 				var z := Vector2(float(p.data.get("aisle", Rowing.AISLE)), float(p.data.half))
 				out.append(_hull_of(Vector3(0, -float(p.data.leg) * 0.5, z.x * e), Vector3(0, -float(p.data.leg) * 0.5, z.y * e), Vector3(0.12, 0, 0), Vector3(0, float(p.data.leg) * 0.5, 0)))
-		"rudder", "ballast", "bag", "grate", "slipway", "figure", "galley", "thwart":
+		"bag":
+			out.append(_hull_of(Vector3(-p.size.x * 0.5, p.size.y * 0.5, 0), Vector3(p.size.x * 0.5, p.size.y * 0.5, 0), Vector3(0, p.size.y * 0.5, 0), Vector3(0, 0, p.size.z * 0.5)))  # начало у подошвы, см. _bag
+		"rudder", "ballast", "grate", "slipway", "figure", "galley", "thwart":
 			if p.data.has("head"):
 				out = Bowwork.shapes(p.data.head)
 			var b := BoxShape3D.new()

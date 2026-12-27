@@ -39,30 +39,37 @@ static var _share: Array[float] = [0.0, 0.0, 0.0, 0.0]  # и насколько 
 ## добавляет ровно столько, чтобы трава не выгорала до жёлтого.
 static func push(eye: Vector3, room: float, dt := 1.0) -> int:
 	var best: Array = []
-	var hearth: Glow = null
 	var most := 0.0
-	for g in all:
-		if g.is_visible_in_tree() and g.power > 0.0:
-			var d := g.global_position.distance_to(eye)
-			if d < 48.0 + g.reach:
-				best.append([d / (g.reach * 0.5 + 1.0), d, g])
-				var sum := g.power * g.reach * g.reach / (d + g.reach)
-				if d < 24.0 and sum > most:
-					most = sum
-					hearth = g
+	var top := -1
+	for i in all.size():
+		var g := all[i]
+		if g.power <= 0.0:
+			continue
+		var d := g.global_position.distance_to(eye)
+		if d < 48.0 + g.reach and g.is_visible_in_tree():
+			var sum := g.power * g.reach * g.reach / (d + g.reach)
+			if d < 24.0 and sum > most:
+				most = sum
+				top = best.size()
+			best.append([d / (g.reach * 0.5 + 1.0), i])
 	# Большому огню место всегда: иначе четверо с факелами, встав рядом с игроком, гасили костёр на всю деревню.
-	for q: Array in best:
-		if q[2] == hearth:
-			q[0] = -1.0
-	best.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	if top >= 0:
+		best[top][0] = -1.0
+	best.sort()  # по первому числу; сравнивает сам движок: огней в городке десятки, и расставляют их каждый кадр
 	# Свечи одной люстры - один огонь поярче: иначе они заняли бы все места.
 	var pick := {}  # огонь -> во сколько раз ярче
 	for q: Array in best:
-		var near: Array = pick.keys().filter(func(o: Glow) -> bool: return o.global_position.distance_to((q[2] as Glow).global_position) < 0.9)
-		if not near.is_empty():
-			pick[near[0]] = minf(pick[near[0]] + 0.12 * (q[2] as Glow).power / maxf((near[0] as Glow).power, 0.01), 1.5)
+		var g := all[q[1]]
+		var at := g.global_position
+		var near: Glow = null
+		for o: Glow in pick:
+			if o.global_position.distance_to(at) < 0.9:
+				near = o
+				break
+		if near:
+			pick[near] = minf(pick[near] + 0.12 * g.power / maxf(near.power, 0.01), 1.5)
 		elif pick.size() < LIMIT:
-			pick[q[2]] = 1.0
+			pick[g] = 1.0
 		else:
 			break
 	# Место переходит от огня к огню не рывком: прежний сперва гаснет, потом разгорается новый.
