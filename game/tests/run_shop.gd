@@ -302,6 +302,9 @@ func _work(t: Node) -> void:
 		if n > int(seen.get("snag", 0)) and m._load.visible:
 			trace.append("УПЁРСЯ с ношей: %s, вплотную %s" % [_bearer(m), _touch(m)])
 		seen.snag = n
+		if m and m._steps.is_empty() and not seen.has("lost") and Shops.on_shelf(shop, "cheese") == 0:
+			seen.lost = true
+			trace.append("ДЕЛО БРОШЕНО: тревога %s, воля %s, состояние %s, цель %s, рядом звери %s, набег %s, последние слова %s" % [m.alarm, m.brain, m.state, m._goal.snappedf(0.1), G.fauna.get_children().filter(func(c: Node) -> bool: return c is Creature and (c as Creature).global_position.distance_to(m.global_position) < 25.0).map(func(c: Creature) -> String: return "%s %s" % [c.kind, c.state]), not F.war.raid.is_empty(), Array(G.told).slice(-5)])
 		if Time.get_ticks_msec() - t0 > int(seen.get("said", 0)) * 4000:
 			seen.said = int(seen.get("said", 0)) + 1
 			trace.append(_bearer(bear[0]) if not bear.is_empty() else "никто не несёт")

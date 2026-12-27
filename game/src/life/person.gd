@@ -696,8 +696,13 @@ func _physics_process(dt: float) -> void:
 		if not _way.is_empty():
 			return
 		dir = go if go != Vector3.ZERO else dir
-		if _queued:
+		_balk(true, dt)
+		if _queued and _press <= 0.0:
 			sp = 0.0
+	if sp <= 0.0 and not _queued:
+		_balk(false, dt)
+	elif brain == null:
+		_balk(true, dt)
 	var aside := Vector3.ZERO
 	if d < 3.4 and not off:
 		var g := _give_way(dir, sp)
@@ -783,10 +788,10 @@ func _physics_process(dt: float) -> void:
 		velocity.y = clampf((_wet - DRAFT * scale.y) * 5.0, -1.5, 2.2)
 	_rest = 0.2
 	var was := global_position
-	Creature.slide(self, _span)
+	var led := Creature.slide(self, _span)
 	var gone := was.distance_to(global_position) + ran
 	if is_on_floor() and not is_on_wall() and sp > 0.0:
-		_coast = Creature.coast(self, global_position - was, _span, maxf(sp, G.flat(velocity).length()))
+		_coast = Creature.coast(self, global_position - was, _span, INF if led else maxf(sp, G.flat(velocity).length()))
 	_face()
 	if velocity.y < -2.5 and not is_on_floor():
 		var y := G.world.surface(global_position.x, global_position.z, global_position.y + 1.2)
@@ -1128,6 +1133,13 @@ func _give_way(dir: Vector3, sp: float) -> Array:
 	var u := dir.normalized()
 	if sp > 0.0 and u != Vector3.ZERO:
 		_aside = false
+		if _press > 0.0:
+			if r > 0.8 or u.dot(out) > 0.0:
+				return [dir, sp * 0.8, Vector3.ZERO]
+			if (me + dir).length() < 0.8:
+				return [Vector3.ZERO, 0.0, Vector3.ZERO]  # игрок стоит на самом месте: ближе уже некуда
+			var by := Vector3.UP.cross(out)
+			return [by * (1.0 if u.dot(by) >= 0.0 else -1.0) + out * 0.5, sp * 0.8, Vector3.ZERO]
 		var side := signf(u.dot(Vector3.UP.cross(out)))
 		var past := Vector3.UP.cross(out) * (side if side != 0.0 else 1.0)
 		if r < room:
@@ -1165,6 +1177,25 @@ func _give_way(dir: Vector3, sp: float) -> Array:
 			_yaw = lerp_angle(_yaw, atan2(me.x, me.z), lag(0.12))
 			return [q, clampf(run.length() * lerpf(1.25, 0.95, near), 1.2, 3.2), q]
 	return [dir, sp, Vector3.ZERO]
+
+
+var _balk_at := Vector3.INF
+var _balk_t := 0.0
+var _press := 0.0  # ждать больше не станет: проходит вплотную
+
+
+## Хочет идти, а стоит: ждёт, пока игрок уйдёт с дороги, или своей очереди у входа. Ждут недолго: пленного у костра с места не
+## сдвинешь, и к своей постели рядом с ним прошли бы только через сутки. want - ему есть куда идти.
+func _balk(want: bool, dt: float) -> void:
+	_press = maxf(0.0, _press - dt)
+	if not want or _balk_at == Vector3.INF or G.flat(global_position - _balk_at).length() > 0.5:
+		_balk_at = global_position
+		_balk_t = 0.0
+		return
+	_balk_t += dt
+	if _balk_t > (20.0 if _queued else 4.0):
+		_balk_t = 0.0
+		_press = 8.0
 
 
 const STEP := 0.47  # ниже этого вещь на земле перешагивают, выше - обходят
@@ -1966,11 +1997,6 @@ func _follow(dt: float) -> Vector3:
 			_left = 0.0
 		return Vector3.INF
 	if not _on:
-		if s.go == Vector3.INF and s.has("from") and s.do in Toil.HARD and not s.get("high", false) and G.flat((s.from as Vector3) - global_position).length() > 1.2 and not _sails():
-			# Дело продолжают там же, где кончили прежний шаг, а его отвлекли - тревога, гроза: сперва возвращается.
-			s.go = s.from
-			s.r = 0.5
-			s.ok = true
 		if not s.has("ok"):
 			s.ok = true
 			var yard := Route.plot(village)
@@ -2013,7 +2039,7 @@ func _follow(dt: float) -> Vector3:
 		if s.do in Toil.HARD:
 			# Ещё шаг-другой, чтобы топор доставал до дерева, а не до воздуха перед ним.
 			var gap := Toil.short(self, s)
-			if gap > 0.0 and float(s.get("near", 0.0)) < 2.2 and not s.get("high", false):  # с лесов за край не шагают
+			if gap > 0.0 and float(s.get("near", 0.0)) < 2.2 and not s.has("track") and not s.get("high", false):  # с лесов за край не шагают
 				s.near = float(s.get("near", 0.0)) + dt
 				var on := ((s.face as Vector3) - global_position) * Vector3(1, 0, 1)
 				# Половицу и печь кладут через низкую стену: за ней уже дом, внутрь стройки не ступают.
@@ -2024,23 +2050,10 @@ func _follow(dt: float) -> Vector3:
 				_drop_steps()
 				return Vector3.ZERO
 		_on = true
-		_began = global_position
-		_left = float(s.get("left", s.t))
+		_left = float(s.t)
 		_work = 0.0
 		_beat_t = 0.0
 		_struck = 0.0
-		return Vector3.ZERO
-	if s.do in Toil.HARD and not s.get("high", false) and G.flat(global_position - _began).length() > 1.2 and not _sails():
-		# Оттеснили или отвлекли посреди работы: махать здесь не по чему, возвращается и доделывает.
-		_on = false
-		s.left = maxf(0.6, _left)
-		_left = 0.0
-		s.erase("near")
-		if not s.has("track"):
-			s.go = _began
-			s.r = 0.5
-			s.ok = true
-		Toil.clear(self)
 		return Vector3.ZERO
 	state = "work"
 	if s.has("face"):
@@ -2076,17 +2089,9 @@ func _follow(dt: float) -> Vector3:
 			_carry("")
 			state = "idle"
 			_t = 0.0
-		elif _steps[0].go == Vector3.INF:
-			_steps[0].from = global_position
 	return Vector3.ZERO
 
 
-## Работает на судне: место дела уходит вместе с палубой.
-func _sails() -> bool:
-	return brain is Mate and is_instance_valid((brain as Mate).ship)
-
-
-var _began := Vector3.ZERO  # где взялся за дело
 var _stand := Vector3.INF  # где стоит на палубе, пока слушает, в осях судна
 
 
