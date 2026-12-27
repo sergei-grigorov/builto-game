@@ -98,7 +98,7 @@ func _pace(t: Node, f: Callable, limit: float, sneak: bool) -> bool:
 			return true
 		i[0] += 1
 		# Шаг задаём скоростью: на слабой машине стик не поспевает.
-		P.velocity = (r.gate.f as Transform3D).basis.x * (1.0 if i[0] / 12 % 2 else -1.0) * (0.9 if sneak else 2.6)
+		P.velocity = (r.gate.f as Transform3D).basis.x * (1.0 if i[0] / 12 % 2 else -1.0) * (0.9 if sneak else 2.6) + Vector3(0, P.velocity.y, 0)
 		await t.get_tree().physics_frame
 	return f.call()
 
@@ -120,6 +120,10 @@ func _n(t: Node) -> void:
 	var woke: bool = await _pace(t, func() -> bool: return not _hosts().is_empty(), 40.0, false)
 	t.ok(woke, "топал - разбудил через %.1f с" % ((Time.get_ticks_msec() - t0) / 1000.0))
 	if not woke:
+		print("    час %.1f, комната %s, на полу %s, скорость %.1f, слышали %s, жильцы %s" % [G.sky.hour(), T.room.keys(), P.is_on_floor(), P.ground_speed(), T._heard.values(), Trespass.tenants(r).map(func(q: Person) -> Array: return [q.state, snappedf(q.global_position.distance_to(P.global_position), 0.1), snappedf(q.global_position.y - P.global_position.y, 0.1)])])
+		for q in G.folk.people:
+			if is_instance_valid(q) and is_same(q.village, v):
+				print("      %s №%d %s%s%s, разум %s, дом его в %.1f м от этого, выше на %.1f, сам в %.1f м" % [q.pname, q.index, q.state, " ребёнок" if q.kid else "", " чужой" if q.guest else "", q.brain.label(q).split("\n")[0] if q.brain else "-", G.flat(q.home - (r.home as Vector3)).length(), q.home.y - (r.home as Vector3).y, q.global_position.distance_to(r.home)])
 		return
 	var q: Person = _hosts()[0]
 	t.ok(q.state == "sit" and not q._lying, "сел на постели")

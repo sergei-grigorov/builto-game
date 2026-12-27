@@ -2568,6 +2568,9 @@ func _arrive() -> void:
 	if state == "work":
 		_yaw = atan2(-to.x, -to.z)
 	_t = G.rng.randf_range(7.0, 16.0)
+	var late := h + float(seed_v % 10) * 0.08
+	if (late > 22.0 or late < 5.8) and global_position.distance_to(home) > 2.5:
+		_t = 1.0  # обошёл преграду - и дальше к постели, а не стоит посреди ночи
 
 
 func hurt(dmg: float, _from: Vector3, who: Node3D) -> void:
