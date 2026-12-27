@@ -58,6 +58,7 @@ func _pieces() -> Array:
 
 
 func refresh() -> void:
+	_ball = -1.0
 	dirty = false
 	_tall_of = -1
 	_by.clear()
@@ -1270,6 +1271,19 @@ func drive(deg: float, wind := 8.0) -> float:
 # --- руками
 
 
+var _ball := -1.0
+
+
+## Дальше стольких метров от середины судна снастей точно нет, с запасом на поднятые реи.
+func _girth() -> float:
+	if _ball < 0.0:
+		var most := 0.0
+		for p: Build.Piece in lines + spars + crane.pulleys:
+			most = maxf(most, p.xf.origin.length() + p.size.length() * 0.5)
+		_ball = most * 1.5 + 8.0
+	return _ball
+
+
 ## Ближайшая снасть под взглядом: {rig, p, at, d}.
 static func look_at_rig(from: Vector3, dir: Vector3, reach: float) -> Dictionary:
 	var best := {}
@@ -1279,6 +1293,8 @@ static func look_at_rig(from: Vector3, dir: Vector3, reach: float) -> Dictionary
 			continue
 		var inv := (r.get_parent() as Node3D).global_transform.affine_inverse()
 		var o := inv * from
+		if o.length() > r._girth() + reach:
+			continue  # чужое судно на рейде: рукой не достать ни до одной снасти
 		var v := inv.basis * dir
 		for p: Build.Piece in r.lines + r.spars + r.crane.pulleys:
 			var a: Vector3

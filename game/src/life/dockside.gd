@@ -601,7 +601,7 @@ func _populate(v: Dictionary) -> void:
 	var a: Vector3 = from.at
 	var g := G.vec(spot.gate)
 	var need := float(Traders.of(plan).deep)
-	G.job(func() -> void: q.way = Harbor.fairway(a, g, need))
+	G.job(func() -> void: q.way = Harbor.fairway(a, g, need), true)
 
 
 ## Промерить выход из порта: судно, которому из реки не выйти, туда и не заходило.
@@ -609,7 +609,7 @@ func _sound(v: Dictionary, gate: Vector3) -> void:
 	_exits[v.id] = [-1.0, gate]
 	G.job(func() -> void:
 		var got := _way_out(gate)
-		(func() -> void: _exits[v.id] = got).call_deferred())
+		(func() -> void: _exits[v.id] = got).call_deferred(), true)
 
 
 ## С какой осадкой отсюда уйдёшь дальше четырёхсот метров по воде: разливаемся от порта сперва по глубокой воде, потом по мелкой.
@@ -1124,7 +1124,7 @@ func _plot(t: Dictionary) -> void:
 	var from := G.vec(t.spot.gate) if t.spot.has("gate") else here
 	var to := G.vec(spot.gate)
 	t.at = G.arr(from)
-	G.job(func() -> void: q.way = Harbor.fairway(from, to, need))
+	G.job(func() -> void: q.way = Harbor.fairway(from, to, need), true)
 
 
 ## Товар с судна на склад порта, пока никто не видит: k - какую часть успели снять.
@@ -1249,7 +1249,7 @@ func _passing() -> void:
 		var p0 := G.vec(from.gate)
 		var p1 := G.vec(spot.gate)
 		var need := float(Traders.of(plan).deep)
-		G.job(func() -> void: q.way = Harbor.fairway(p0, p1, need))
+		G.job(func() -> void: q.way = Harbor.fairway(p0, p1, need), true)
 		return
 
 
@@ -1612,7 +1612,7 @@ func _ask(t: Dictionary, s: Vehicle, b: Dictionary, spot: Dictionary) -> void:
 	var need := float(t.need)
 	var q := {"t": t, "s": s, "b": b, "spot": spot, "way": null, "from": from}
 	_seek = q
-	G.job(func() -> void: q.way = Harbor.fairway(from, to, need))
+	G.job(func() -> void: q.way = Harbor.fairway(from, to, need), true)
 
 
 ## Путь найден: отдают концы.
@@ -1820,7 +1820,7 @@ func guide(k: Skipper, plan: String) -> void:
 			var way := Harbor.fairway(at, q[2], need)
 			if way.size() > 1:
 				out.merge({"to": q[0], "spot": q[1], "way": way})
-				return)
+				return, true)
 
 
 ## Торговец скрылся из виду или дошёл: дальше это обычный рейс-бродяга.
@@ -2556,7 +2556,7 @@ class Craft:
 		var used := Dockside.hulls_near(G.arr_xf(v.port.xf).origin if v.has("port") else Vector3(v.shore[0], 0, v.shore[1]))
 		G.job(func() -> void:
 			Skiff.warm()
-			q.spots = Dockside.moorings(w, used))
+			q.spots = Dockside.moorings(w, used), true)
 
 	func _key() -> String:
 		return "%s%s%d" % [v.has("port"), v.get("city", false), (v.get("port", {}).get("slips", []) as Array).size()]

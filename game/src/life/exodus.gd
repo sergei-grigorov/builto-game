@@ -132,7 +132,7 @@ func _by_water(b: Dictionary, at: Vector3) -> void:
 		var way := Harbor.fairway(from, to, 0.5)
 		(func() -> void:
 			if way.size() > 1 and b.step == "talk":
-				b.by = way.map(func(p: Vector3) -> Array: return G.arr(p))).call_deferred())
+				b.by = way.map(func(p: Vector3) -> Array: return G.arr(p))).call_deferred(), true)
 
 
 ## Ватага на плотах: вяжут, плывут, ночуют на воде, а у места сходят и дальше идут пешком.
@@ -418,7 +418,7 @@ func _step(b: Dictionary, dt: float) -> void:
 
 
 func _arrive(b: Dictionary, p: Vector3) -> void:
-	if b.nap != "":
+	if b.get("nap", "") != "":
 		_quench(b)  # не оставлять за собой вечно живую стоянку
 	bands.erase(b)
 	if b.to == "":

@@ -41,7 +41,7 @@ func _ready() -> void:
 				await get_tree().process_frame
 				until = Time.get_ticks_usec() + (8000 if _ui else 30000)  # меню отвечает пальцу, а под дощечкой спешим
 	Options.apply()
-	G.job(Dinghy.warm)
+	G.job(Dinghy.warm, true)
 	kept.clear()
 	_ready_art = true
 	if a.has("--auto"):

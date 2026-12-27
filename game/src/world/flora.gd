@@ -728,7 +728,7 @@ func _ask_rims(k: Vector2i) -> void:
 		var m: ArrayMesh = null
 		if not a.is_empty():
 			m = Terrain._mesh([a])
-		_rims_done.call_deferred(k, ver, m))
+		_rims_done.call_deferred(k, ver, m), false, Vector3((k.x + 0.5) * CELL, 0, (k.y + 0.5) * CELL))
 
 
 var _rims_ver: Dictionary = {}
@@ -785,7 +785,7 @@ func _ask_stones(k: Vector2i) -> void:
 				if not _covered(Vector2(b[i + 3], b[i + 11]), floors):
 					out.append_array(b.slice(i, i + 16))
 			b = out
-		_stones_done.call_deferred(k, b))
+		_stones_done.call_deferred(k, b), false, Vector3((k.x + 0.5) * CELL, 0, (k.y + 0.5) * CELL))
 
 
 func _stones_done(k: Vector2i, b: PackedFloat32Array) -> void:
@@ -872,7 +872,7 @@ func _ask_grass(k: Vector2i) -> void:
 				if not _covered(Vector2(b[i + 3], b[i + 11]), floors):
 					out.append_array(b.slice(i, i + 16))
 			b = out
-		_grass_done.call_deferred(k, b))
+		_grass_done.call_deferred(k, b), false, Vector3((k.x + 0.5) * CELL, 0, (k.y + 0.5) * CELL))
 
 
 func _grass_done(k: Vector2i, b: PackedFloat32Array) -> void:
@@ -1058,7 +1058,7 @@ func _ask_far(k: Vector2i) -> void:
 		if floori(q.p.x / FAR) == k.x and floori(q.p.z / FAR) == k.y:
 			more.append([q.k, q.p, clampf(0.12 + (G.sky.time - float(q.day)) / 4.0, 0.12, 1.0)])
 	Scape._load()
-	G.job(func() -> void: _far_done.call_deferred(k, _far_make(w, k, g, glades, more)))
+	G.job(func() -> void: _far_done.call_deferred(k, _far_make(w, k, g, glades, more)), false, Vector3((k.x + 0.5) * FAR, 0, (k.y + 0.5) * FAR))
 
 
 ## Срубили или посадили: картинку вдали тоже надо убрать или поставить, иначе с сорока шагов срубленное дерево опять стоит.

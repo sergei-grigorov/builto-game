@@ -74,7 +74,7 @@ func chart(from: Vector3, to: Vector3) -> void:
 	var q := {"way": null}
 	_ask = q
 	_lane = []
-	G.job(func() -> void: q.way = Harbor.fairway(from, to, 0.5))
+	G.job(func() -> void: q.way = Harbor.fairway(from, to, 0.5), true)
 
 
 ## Есть ли ещё, кому и зачем ходить.

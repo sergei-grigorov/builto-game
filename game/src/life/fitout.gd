@@ -12,8 +12,8 @@ var _same := {}  # номер детали в чертеже -> её номер 
 var _by := 1
 
 
-## rig_ - только рангоут, снасти и паруса.
-func _init(s: Vehicle, plan: String, rig_: bool) -> void:
+## rig_ - только рангоут, снасти и паруса. stage - до какой стадии постройки, см. Traders.parts.
+func _init(s: Vehicle, plan: String, rig_: bool, stage := 3) -> void:
 	ship = s
 	var k: Build.Piece = s.bilge.keel_piece
 	if k == null:
@@ -23,7 +23,7 @@ func _init(s: Vehicle, plan: String, rig_: bool) -> void:
 		(have.get_or_add(_key(p.item, p.data, p.xf.origin), []) as Array).append(p)
 	var used := {}
 	var lack := []
-	for q: Build.Piece in Traders.parts(plan, 3):
+	for q: Build.Piece in Traders.parts(plan, stage):
 		var xf := (k.xf * q.xf).orthonormalized()
 		var old := _find(have, q, xf.origin, used)
 		if old == null:

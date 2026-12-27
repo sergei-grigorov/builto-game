@@ -204,7 +204,7 @@ func _ask(a: Dictionary, b: Dictionary, s: Vehicle) -> void:
 	var to := dock(b, s._len)
 	var q := {"a": a, "b": b, "s": s, "way": null}
 	_seek = q
-	G.job(func() -> void: q.way = fairway(from, to, need * (0.45 if bold else 1.0)))
+	G.job(func() -> void: q.way = fairway(from, to, need * (0.45 if bold else 1.0)), true)
 
 
 func _answer() -> void:

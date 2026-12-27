@@ -8,6 +8,7 @@ const SAVED := "user://options.json"  # как в Options. Других клас
 
 static var code := ""
 static var _tr: Dictionary = {}
+static var _lock := Mutex.new()
 static var _made: Array[Array] = []  # [русская таблица, готовая]: при смене языка готовые переписываются на месте
 
 
@@ -61,26 +62,36 @@ static func _renew(from: Variant, to: Variant) -> void:
 			_renew(from[k], to[k])
 
 
+## Чертежи и суда считают в рабочих потоках, и слова им нужны тоже. Поэтому новый словарь собираем в стороне и меняем разом под замком:
+## иначе смена языка в меню выдёргивала таблицу из-под потока, который её читал, и игра падала.
 static func _read(want: String) -> void:
+	var fresh := {}
+	if want != "ru":
+		var a := FileAccess.get_file_as_string(DIR + "ru.txt").split("\n")
+		var b := FileAccess.get_file_as_string(DIR + want + ".txt").split("\n")
+		for k in mini(a.size(), b.size()):
+			if a[k] != "" and b[k] != "":
+				fresh[a[k].c_unescape()] = b[k].c_unescape()
+	_lock.lock()
+	var old := _tr  # прежний отпускаем уже без замка
+	_tr = fresh
 	code = want
-	_tr = {}
-	if code == "ru":
-		return
-	var a := FileAccess.get_file_as_string(DIR + "ru.txt").split("\n")
-	var b := FileAccess.get_file_as_string(DIR + code + ".txt").split("\n")
-	for k in mini(a.size(), b.size()):
-		if a[k] != "" and b[k] != "":
-			_tr[a[k].c_unescape()] = b[k].c_unescape()
+	_lock.unlock()
+	old = {}
 
 
 static func t(s: String) -> String:
 	if code == "":
 		_start()
-	var out: String = _tr.get(s, s)
-	if OS.get_thread_caller_id() == OS.get_main_thread_id():  # чертежи и судно считают в фоне: общую память оттуда не трогают
-		_ru = s
-		_to = out
-	return out
+	if OS.get_thread_caller_id() != OS.get_main_thread_id():
+		_lock.lock()
+		var word: String = _tr.get(s, s)
+		_lock.unlock()
+		return word
+	# Меняет словарь только главный поток: ему замок не нужен.
+	_ru = s
+	_to = _tr.get(s, s)
+	return _to
 
 
 static var _ru := ""  # что переводили последним и что вышло

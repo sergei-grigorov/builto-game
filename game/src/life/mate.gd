@@ -237,28 +237,42 @@ func _gangway(q: Person, dt: float) -> Array:
 	var foot: Vector3 = gang.p
 	if gang.on and not gang.has("up"):
 		var d := Brain.to(q, foot)
-		if d.length() > 1.6:
+		if d.length() < 5.0:
+			gang.near = float(gang.get("near", 0.0)) + dt
+		if d.length() > (1.6 if float(gang.get("near", 0.0)) < 6.0 else 2.8):
 			q.state = "walk"
+			bound = foot  # дорогу к доске ищут в обход, а не упираются в борт или кучу
 			return [d.normalized(), 2.6]
 		gang.up = true
 	var to_ship := v as Vehicle
-	var deck := Mate.on_deck(to_ship, Vector3(signf((to_ship.global_transform.affine_inverse() * foot).x) * to_ship._wide * 0.25, 0, (int(m.index) % 5 - 2) * 0.7))
-	var to := to_ship.global_transform * deck if gang.on else foot
+	if not gang.has("way"):
+		# Через планширь, а не сквозь борт: доска лежит на нём.
+		var f := to_ship.global_transform.affine_inverse() * foot
+		var side := signf(f.x) if f.x != 0.0 else 1.0
+		var z := clampf(f.z, -to_ship._len * 0.3, to_ship._len * 0.3)
+		var over := Vector3(side * to_ship._wide * 0.48, Freight.brim(to_ship, z) + 0.06, z)
+		gang.way = [over, Mate.on_deck(to_ship, Vector3(side * to_ship._wide * 0.25, 0, z + (int(m.index) % 5 - 2) * 0.5))] if gang.on else [over, f]
+	var way: Array = gang.way
+	var to: Vector3 = to_ship.global_transform * (way[0] as Vector3)
 	var go := to - q.global_position
 	q.collision_layer = 0
 	q.velocity = Vector3.ZERO
 	q.state = "walk"
-	q._yaw = atan2(-go.x, -go.z)
+	stride = 1.5
+	if G.flat(go).length() > 0.05:
+		q._yaw = lerp_angle(q._yaw, atan2(-go.x, -go.z), 1.0 - exp(-dt * 8.0))
 	q.global_position += go.limit_length(1.5 * dt)
 	if go.length() < 0.25:
-		shore = not gang.on
-		ship = to_ship if gang.on else null
-		post = {}
-		gang = {}
-		if shore:
-			q.collision_layer = G.LAYER_BODY
-			m.at = G.arr(q.global_position)
-	return [Vector3.ZERO, 0.0]
+		way.pop_front()
+		if way.is_empty():
+			shore = not gang.on
+			ship = to_ship if gang.on else null
+			post = {}
+			gang = {}
+			if shore:
+				q.collision_layer = G.LAYER_BODY
+				m.at = G.arr(q.global_position)
+	return [Vector3.INF, 0.0]  # ведут по доске: столкновения с бортом сюда не вмешиваются
 
 
 func _drive(q: Person, dt: float) -> Array:

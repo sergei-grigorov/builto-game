@@ -1739,7 +1739,7 @@ static func _knead(parent: Node3D, k: int, list: Array, base: Transform3D, sign_
 			if n is Vehicle:
 				(n as Vehicle)._dirty = true
 			elif n is Build:
-				(n as Build).touch_region(need[0][0])).call_deferred())
+				(n as Build).touch_region(need[0][0])).call_deferred(), false, (parent as Node3D).to_global((all[0] as Build.Piece).xf.origin) if parent.is_inside_tree() else Vector3.INF)
 	return true
 
 

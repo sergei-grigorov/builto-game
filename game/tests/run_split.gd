@@ -13,6 +13,7 @@ func run(t: Node, seed_v: int) -> void:
 	print("    поток отрисовки: ", "отдельный" if Options.apart() else "общий", ", ядер ", OS.get_processor_count())
 	var a := OS.get_cmdline_user_args()
 	var only: String = a[3] if a.size() > 3 else "fvsdzw"
+	Mill.tally = {}
 	if not only.contains("w") or only.length() > 1:
 		await t.begin(seed_v)
 		_light()
@@ -25,7 +26,18 @@ func run(t: Node, seed_v: int) -> void:
 			await _w(seed_v)
 		else:
 			await call("_" + k)
+		_tally()
 	_calm()
+
+
+## Что считали рабочие потоки, тяжёлое первым: где заказали, сколько раз, сколько всего, самое долгое и сколько ждало в котле.
+func _tally() -> void:
+	var t: Dictionary = Mill.tally
+	Mill.tally = {}
+	var all := t.keys()
+	all.sort_custom(func(a: String, b: String) -> bool: return t[a][1] > t[b][1])
+	for k: String in all.slice(0, 25):
+		print("      дела %-22s %4d раз, %7.0f мс, самое долгое %6.0f, ждало до %6.0f" % [k, t[k][0], t[k][1] / 1000.0, t[k][2] / 1000.0, t[k][3] / 1000.0])
 
 
 func _light() -> void:
