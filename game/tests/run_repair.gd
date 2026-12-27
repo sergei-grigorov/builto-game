@@ -406,6 +406,19 @@ func _d(t: Node) -> void:
 	var woods := 0
 	var high := false
 	var shot := 0
+	var low := INF
+	var top := -INF
+	for i in 24:
+		var o: Vector3 = sh.xf.origin + Vector3(cos(i * TAU / 24.0), 0, sin(i * TAU / 24.0)) * 9.0
+		low = minf(low, G.world.top(o.x, o.z))
+		top = maxf(top, G.world.top(o.x, o.z))
+	var trees := 0
+	for k: Vector2i in G.flora._near:
+		for it: Dictionary in G.flora._near[k].items:
+			if FloraDefs.LIST[it.k].t == "tree" and not G.flora.gone.has(it.id) and G.flat((it.p as Vector3) - sh.xf.origin).length() < 16.0:
+				trees += 1
+	print("      МЕСТО киль ", sh.xf.origin.snappedf(0.1), " поворот ", snappedf(sh.xf.basis.get_euler().y, 0.01), ", земля вокруг от %.1f до %.1f, деревьев ближе 16 м %d, склад " % [low, top, trees], s.depot.snappedf(0.1))
+	Person.probe = {}
 	var spent := {}  # на что уходит время отряда, по две секунды на человека
 	var was := {}
 	for i in 600:
@@ -426,6 +439,8 @@ func _d(t: Node) -> void:
 		if i % 100 == 99:
 			print("      время людей к %d с: %s; склад в %.1f м" % [i * 2, spent, G.flat(s.depot - sh.xf.origin).length()])
 			spent = {"показано": 0}
+			print("      СЧЁТ к %d с: " % (i * 2), Person.probe.keys().map(func(k: String) -> String: return "%s %.0f" % [k, Person.probe[k]]))
+			Person.probe = {}
 		T._day()
 		woods = maxi(woods, T.all(sh.rid).size())
 		for m: Dictionary in s.mates:

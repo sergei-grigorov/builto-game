@@ -1561,6 +1561,8 @@ func _snag() -> int:
 
 ## Упёрся и стоит: сперва ищет другую дорогу, в третий раз на том же месте кладёт ношу и отходит.
 func _baffled() -> void:
+	if brain is Mate:
+		tally("упёрся")
 	if not _bank.is_empty():
 		_bank.clear()
 		_bank_t = 20.0
@@ -1631,6 +1633,8 @@ func _squeeze_out() -> bool:
 	var o := clear_spot(p + Vector3(0, 0.04, 0), 3.4)
 	if G.flat(o - p).length() < 0.4:
 		return false
+	if brain is Mate:
+		tally("выбрался из тесного")
 	_way = PackedVector3Array([o])
 	_gate = {}
 	_exit = true
@@ -1907,7 +1911,16 @@ func depart(out := false) -> void:
 	queue_free()
 
 
+static var probe := {}
+
+
+static func tally(k: String, n := 1.0) -> void:
+	probe[k] = float(probe.get(k, 0.0)) + n
+
+
 func _drop_steps() -> void:
+	if brain is Mate and not _steps.is_empty():
+		tally("бросил охапку на шаге %s" % _steps[0].do)
 	bearing = false
 	Person.undo(_steps)
 	Toil.clear(self)
@@ -1944,7 +1957,14 @@ static func _alike(a: Callable, b: Callable) -> bool:
 
 
 ## Один шаг: дойти, поработать, закончить. Возвращает, куда идти.
+var _was_at := Vector3.INF
+
+
 func _follow(dt: float) -> Vector3:
+	if brain is Mate:
+		if _was_at != Vector3.INF and global_position.distance_to(_was_at) < 1.0:
+			tally("прошёл м" + (" с ношей" if _load.visible else ""), global_position.distance_to(_was_at))
+		_was_at = global_position
 	var s: Dictionary = _steps[0]
 	if s.has("track") and not is_instance_valid(s.track):
 		_drop_steps()  # зверь ушёл совсем
