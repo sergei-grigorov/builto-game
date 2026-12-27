@@ -140,7 +140,7 @@ func _g(_s: int) -> void:
 	var c := Vector3(a[0], G.world.height(a[0], a[1]), a[1])
 	await T.stand(c + Vector3(0, 0.6, 0))
 	await T.sec(6.0)
-	var soil := Acres.close(a, Vector3.ZERO, false)
+	var soil := Acres.close(a, Vector3.ZERO, false, true)
 	var open := _rim(soil)
 	var worst := -9.0
 	for p: Vector3 in open:

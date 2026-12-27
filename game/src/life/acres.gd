@@ -7,6 +7,7 @@ const NEAR := 70.0  # с этого места видны борозды
 const KINDS: Array[String] = ["garden", "field", "pasture"]
 const CROP: Array = [[Color("d9b64f"), 0.62], [Color("8fae4a"), 0.36], [Color("6f8f3e"), 0.44], [Color("c9a94e"), 0.55], [Color("7a5636"), 0.0], [Color("9db75c"), 0.30]]  # рожь, капуста, лён, ячмень, пар, горох
 const SOIL := Color("6e4d31")
+const TILLED := Color(0.43, 0.415, 0.405)  # вскопанная земля чуть темнее и сырее нетронутой
 const WOOD := Color("a07447")
 const LEAF := Color(0.86, 0.86, 0.80)  # всходы темнее колоса
 const FURLONGS: Array[int] = [1, 4, 6, 6]  # клиньев пашни по ступеням
@@ -141,6 +142,25 @@ class Ink:
 	func done() -> ArrayMesh:
 		return Quarter._done(v, n, c, uv)
 
+	## Вскопанная земля для краски "bare:fine": цвет - оттенок породы (0,5 - как нарисована), в CUSTOM1 точка стоит на своём месте.
+	func earth() -> ArrayMesh:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.set_custom_format(1, SurfaceTool.CUSTOM_RGBA8_UNORM)
+		for i in v.size():
+			st.set_custom(1, Color(0.0, 0.5, 0.0, 0.0))
+			st.set_normal(n[i])
+			st.set_color(c[i])
+			st.set_uv(Vector2.ZERO)
+			st.add_vertex(v[i])
+		st.index()
+		var im := ImporterMesh.new()
+		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays(), [], {}, null, "", Bumps.NEW)
+		im.generate_lods(60.0, -1.0, [])
+		var m := im.get_mesh()
+		G.note(m, "soil", true)
+		return m
+
 
 static func _ground(x: float, z: float, up: float) -> Vector3:
 	return Vector3(x, G.world.height(x, z) + up, z)
@@ -228,7 +248,8 @@ static func _slant(up: Vector3, side: Vector3, i: int) -> Vector3:
 
 
 ## Рядом: гряды, на них всходы, вокруг огорода плетень.
-static func close(a: Array, at: Vector3, winter: bool) -> ArrayMesh:
+## soil - одни гряды: их красит та же краска, что и землю вокруг, комьями и вмятинами.
+static func close(a: Array, at: Vector3, winter: bool, soil := false) -> ArrayMesh:
 	var k := Ink.new()
 	k.at = at
 	var f := Transform3D(Basis(Vector3.UP, a[2]), Vector3(a[0], 0, a[1]))
@@ -246,9 +267,12 @@ static func close(a: Array, at: Vector3, winter: bool) -> ArrayMesh:
 			var sort := absi(hash([a[0], i if kind == 1 else j + 7])) % CROP.size()
 			var crop: Array = CROP[sort]
 			var x := -float(a[3]) * 0.5 + i * w + (w - inside) * 0.5 + (j + 0.5) * inside / rows
-			_ridge(k, f, a, x, long - (0.8 if kind == 1 else 1.4) - _short(x, kind), inside / rows * 0.46, 0.30, SOIL, 0.14)
-			if not winter and float(crop[1]) > 0.0:
+			if soil:
+				_ridge(k, f, a, x, long - (0.8 if kind == 1 else 1.4) - _short(x, kind), inside / rows * 0.46, 0.30, TILLED, 0.14)
+			elif not winter and float(crop[1]) > 0.0:
 				_ridge(k, f, a, x, long - 1.8 - _short(x, kind), inside / rows * (0.27 if kind == 1 else 0.24), 0.35 if sort == 1 else 0.2 + float(crop[1]) * (0.62 if kind == 1 else 0.5), crop[0] * LEAF, 0.10)
+	if soil:
+		return k.earth()
 	if kind == 0:
 		_rails(k, a, true)
 	return k.done()

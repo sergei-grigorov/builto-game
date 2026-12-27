@@ -652,7 +652,7 @@ static func _painted(m: ArrayMesh) -> ArrayMesh:
 
 ## Чем красить узел с этой сеткой: null - у частей краски свои.
 static func _coat(m: Mesh) -> Material:
-	return null if G.noted(m, "plain") != null else G.mat("house")
+	return G.mat("bare:fine") if G.noted(m, "soil") != null else null if G.noted(m, "plain") != null else G.mat("house")
 
 
 static func _quad(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, t: Transform3D, w: float, h: float, col: Color, kind: float) -> void:
@@ -2243,12 +2243,12 @@ func _till(t: Town, me: Vector3) -> void:
 		var bare: bool = cold == 1 or t.v.has("empty")
 		var own := list.duplicate(true)  # лепят рабочие потоки, а пашню тем временем могут прирезать
 		var parts: Array[Callable] = [func() -> ArrayMesh: return Acres.flat(own.filter(func(a: Array) -> bool: return int(a[5]) == 2), at, bare)]
-		for part in 3:
+		for part in 4:
 			for a: Array in own:
 				parts.append(func() -> ArrayMesh:
 					if int(a[5]) == 2 or part == 1 and bare:
 						return null
-					return Acres.close(a, at, bare) if part == 0 else Acres.plants(a, at) if part == 1 else Acres.flat([a], at, bare))
+					return Acres.close(a, at, bare, true) if part == 3 else Acres.close(a, at, bare) if part == 0 else Acres.plants(a, at) if part == 1 else Acres.flat([a], at, bare))
 		G.batch(parts, func(all: Array) -> void:
 			_cooking = ""
 			if towns.get(id) != t:
@@ -2266,7 +2266,7 @@ func _till(t: Town, me: Vector3) -> void:
 					if part == 2:
 						n.visibility_range_begin = Acres.NEAR  # издали лоскутом, рядом - вскопанная земля
 					else:
-						n.visibility_range_end = Acres.NEAR if part == 0 else 38.0
+						n.visibility_range_end = 38.0 if part == 1 else Acres.NEAR
 				t.land.append(n), at)
 	for i in list.size():
 		var a: Array = list[i]
