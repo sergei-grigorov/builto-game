@@ -495,34 +495,24 @@ func _shore_boat(w: Dictionary, t: Dictionary, s: Vehicle) -> void:
 		await T.sec(1.0)
 	G.sky.time = floorf(G.sky.time) + 1.38
 	await T.sec(1.0)
-	var rest := func() -> void:
-		for q: Person in G.folk.people:
-			if is_instance_valid(q) and q.village == w and q.brain == null and not q.kid:
-				q._drop_steps()
-				if q.state == "sleep":
-					q._get_up()
-				q.state = "idle"
-	rest.call()
+	for q: Person in G.folk.people:
+		if is_instance_valid(q) and q.village == w and q.brain == null and not q.kid:
+			q._drop_steps()
+			if q.state == "sleep":
+				q._get_up()
+			q.state = "idle"
 	var free := Freight.idlers(w).size()
-	t.to = w.id  # разгрузился и уже выбрал следующий порт: возвращаем в этот, иначе лодок ждали бы там
 	t.leg = "stay"
 	t.t = 0.9
 	t.load = {"plank": 14}
 	G.folk.harbor._cargo(s, t.load)
 	var o := D._goods(t, s)
 	var kinds := []
-	# Пока лодку не вывели, люди и правда свободны: без присмотра они за полсекунды расходятся по своим делам.
-	var till := Time.get_ticks_msec() + 20000
-	while Time.get_ticks_msec() < till:
-		await T.get_tree().process_frame
-		rest.call()
+	for i in 40:
+		await T.sec(0.5)
 		kinds = o.ferries.filter(func(f: Variant) -> bool: return is_instance_valid(f)).map(func(f: Ferry) -> String: return f.craft.kind)
 		if not kinds.is_empty():
 			break
-	if kinds.is_empty() or not kinds[0] in ["idle", "own"]:
-		var c: Variant = D.craft.get(w.id)
-		print("      лодки: ", F.crafts(o).map(func(q: Dictionary) -> String: return "%s в %.0f м" % [q.kind, G.flat(q.at).distance_to(G.flat(o.pile.origin))]), ", всего ", c._idle.size() if c else -1, ", увели ", c._out.size() if c else -1, ", настоящие ", c._real.size() if c else -1, ", возят ", c.lent.size() if c else -1)
-		print("      деревня на виду ", G.folk._live.has(w.id), ", гребцов не нашлось ", o.short, ", свободны сейчас ", Freight.idlers(w).size(), ", заказов ", F.orders.size(), ", люди: ", G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).village == w and not (q as Person).kid).map(func(q: Person) -> String: return "%s %s %d %s" % [q.state, "дело" if q.brain else "-", q._steps.size(), "говорит" if q._talk > 0.0 else "злится" if q._angry > 0.0 else "боится" if q._scare > 0.0 else ""]))
 	T.ok(free >= 3 and not kinds.is_empty() and kinds[0] in ["idle", "own"], "жители свободны (%d) - лодку выводят они: %s, свободных лодок порта %d" % [free, kinds, F.crafts(o).filter(func(c: Dictionary) -> bool: return c.kind != "ship").size()])
 	F.cancel(o)
 
