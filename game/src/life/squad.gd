@@ -244,7 +244,6 @@ func hire(q: Person, out := {}) -> void:
 	var b := Mate.new()
 	b.m = m
 	b.s = self
-	b.afoot = true
 	q.brain = b
 	if depot == Vector3.INF:
 		depot = q.global_position
@@ -1503,8 +1502,6 @@ func _camp_next() -> Dictionary:
 	if camp.is_empty():
 		return {}
 	var at: Vector3 = camp.at
-	if not _hut.is_empty() and is_same(_hut.ids, camp.ids) and not (_hut.rest as Array).is_empty():
-		return {"what": "rise", "at": _hut.at}  # этот ещё ставят: его лежанок пока нет, и лагерь не готов
 	if not camp.get("fire", false):
 		return {"what": "fire", "at": at}
 	var need := mates.size() + 1
@@ -1863,8 +1860,8 @@ func recipe(id: String) -> Array:
 				if "paint_" + str(q[0]) == id:
 					var raw: String = {Lang.t("Зола и уголь"): "charcoal", Lang.t("Земля, глина и ил"): "clay", Lang.t("Известь"): "lime"}.get(g[0], "fiber")
 					return [{raw: 3}, 1]
-	for q: Dictionary in Recipes.of(id):
-		if (q.need as Dictionary).keys().all(func(e: String) -> bool: return e in ["log", "stone", "fiber"] or CRAFT.has(e) or MORE.has(e) or DIRT.has(e) or count(e) >= int(q.need[e])):
+	for q: Dictionary in Recipes.list:
+		if q.out == id and (q.need as Dictionary).keys().all(func(e: String) -> bool: return e in ["log", "stone", "fiber"] or CRAFT.has(e) or MORE.has(e) or DIRT.has(e) or count(e) >= int(q.need[e])):
 			return [q.need, q.n]
 	return []
 

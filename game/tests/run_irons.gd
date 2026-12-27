@@ -18,8 +18,7 @@ func run(t: Node, seed_v: int) -> void:
 	P.global_position = sea + Vector3(0, 9, 22)
 	await t.sec(3.0)
 	if only.contains("g"):
-		for k: String in kinds if a.size() > 4 else ["sloop"]:
-			await _quay(t, Y, k)
+		await _quay(t, Y, kinds[0])
 	for k: String in kinds:
 		if only.contains("i"):
 			var w := Vehicle.wind_dir()
@@ -97,7 +96,7 @@ func run(t: Node, seed_v: int) -> void:
 					for q: Variant in G.folk.people:
 						if is_instance_valid(q) and (q as Person).brain is Mate and ((q as Person).brain as Mate).s == c and ((q as Person).brain as Mate).m.role == "helm":
 							var b := (q as Person).brain as Mate
-							print("        лоцман %s, ведут %s, обход %s, велено идти %s, осадка %.2f, верп %s" % [v.pilot.stage if v.pilot else "нет", v.pilot.shove.snappedf(0.1) if v.pilot else "-", b._alt != INF, c.go, v.draft(), "%s %.0f м" % [v.kedge.step, G.flat(v.kedge.spot - v.global_position).length()] if is_instance_valid(v.kedge) else "-"])
+							print("        стоит %.0f с, толкают %s, простор %s, обход %s, велено идти %s, осадка %.2f, верп %s" % [b._still, b._shove.snappedf(0.1), b._roomy(), b._alt != INF, c.go, v.draft(), "%s %.0f м" % [v.kedge.step, G.flat(v.kedge.spot - v.global_position).length()] if is_instance_valid(v.kedge) else "-"])
 					print("      %d с: прошло %.0f м, ход %.2f, мель у носа %s, глубина %.1f" % [(i + 1) * 5, G.flat(v.global_position - at).length(), G.flat(v.linear_velocity).length(), c.lee, Seaway.depth(v.global_position)])
 				if G.flat(v.global_position - at).length() > 40.0 or free.call():
 					gone = (i + 1) * 5
@@ -127,13 +126,17 @@ func _quay(t: Node, Y: RefCounted, k: String) -> void:
 	c.vessel = v
 	await t.sec(4.0)
 	var at := v.global_position
-	OS.set_environment("BUILTO_HELM", "map")
 	print("    ", c.command("go"), " место ", at.snappedf(0.1), " нос ", (-v.global_basis.z).snappedf(0.1), " длина ", v._len, " ширина ", v._wide)
+	OS.set_environment("BUILTO_HELM", "1")
 	var gone := -1
 	for i in 60:
 		await t.sec(5.0)
 		if i % 3 == 0:
-			print("      %d с: прошло %.0f м, ход %.2f, место %s, нос %s, лоцман %s, ведут %s, отрезков %d, паруса %.1f, y %.1f, глубина %.1f" % [(i + 1) * 5, G.flat(v.global_position - at).length(), G.flat(v.linear_velocity).length(), v.global_position.snappedf(0.1), (-v.global_basis.z).snappedf(0.1), v.pilot.stage if v.pilot else "нет", v.pilot.shove.snappedf(0.1) if v.pilot else "-", v.pilot.lane.size() if v.pilot else -1, v.rig.spars.map(func(p: Build.Piece) -> float: return float(p.data.get("up", 0.0))).max() if not v.rig.spars.is_empty() else 0.0, v.global_position.y, Seaway.depth(v.global_position)])
+			var b: Mate = null
+			for q: Variant in G.folk.people:
+				if is_instance_valid(q) and (q as Person).brain is Mate and ((q as Person).brain as Mate).s == c and ((q as Person).brain as Mate).m.role == "helm":
+					b = (q as Person).brain
+			print("      %d с: прошло %.0f м, ход %.2f, место %s, нос %s, толкают %s, точек %d, дальше %s, y %.1f, глубина %.1f" % [(i + 1) * 5, G.flat(v.global_position - at).length(), G.flat(v.linear_velocity).length(), v.global_position.snappedf(0.1), (-v.global_basis.z).snappedf(0.1), b._shove.snappedf(0.1) if b else "-", b._lane.size() if b else -1, (b._lane[0] as Vector3).snappedf(0.1) if b and not b._lane.is_empty() else "-", v.global_position.y, Seaway.depth(v.global_position)])
 			for o: Node in v.get_colliding_bodies():
 				if o is Vehicle:
 					var q: Vehicle = o

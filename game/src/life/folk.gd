@@ -1743,7 +1743,7 @@ func _keel_ripe(v: Dictionary, k: String) -> bool:
 				Dinghy.sample(k)
 			else:
 				Traders.parts(name)
-			(func() -> void: _hulls[name] = true).call_deferred(), true)
+			(func() -> void: _hulls[name] = true).call_deferred())
 	return _hulls[name]
 
 

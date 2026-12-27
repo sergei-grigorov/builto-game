@@ -11,7 +11,6 @@ const HANDS := 3  # больше людей этим разом не заним�
 const FAR := 90.0  # дальше за водой пешком не ходят
 const DAY := 2.5  # литров на человека в сутки
 const BOAT := 10  # вёдер воды за один рейс шлюпки
-const KEG := 3  # вёдер в одном бочонке, что носят на руках
 
 static var DOES: Dictionary = Lang.deep({"set": "готовит припас на палубе", "fill": "носит припас к пушкам", "water": "носит пресную воду", "tie": "крепит груз верёвкой", "off": "уносит лишнее в трюм", "sip": "пьёт воду", "douse": "тушит пожар"})
 
@@ -423,8 +422,6 @@ func tick() -> void:
 			_return(q.brain, q, j)
 	if not is_instance_valid(v) or v.sunk or v.lost:
 		return
-	if casks > 0 and not is_instance_valid(_casks_node):
-		_stand()
 	aside = busy(v)
 	if aside:
 		halt()
@@ -562,14 +559,6 @@ func _end(mind: Mate, q: Person, j: Dictionary) -> void:
 ## Брошено: материал и ноша назад в трюм.
 func drop(j: Dictionary) -> void:
 	jobs.erase(j)
-	if j.has("keg"):
-		# Бросил дело с бочонком в руках: бочонок к остальным.
-		j.erase("keg")
-		casks += 1
-		_stand()
-		var who := s.person(j.m)
-		if who:
-			who._carry("")
 	var back := bears(j)
 	for id: String in back:
 		s.mend.give(id, int(back[id]))
@@ -635,8 +624,6 @@ func _assign(mind: Mate, q: Person) -> Dictionary:
 	if not (due[1] as Array).is_empty() and _count("off") < 1:
 		return {"k": "off", "p_": due[1][-1], "held": {}, "p": "go"}
 	var b := thirsty(v)
-	if casks > 0 and _count("water") < 2 and _roomy(v) != null:
-		return {"k": "water", "p_": _roomy(v), "from": {"kind": "deck"}, "held": {}, "p": "side"}
 	if b != null and _count("water") < 2 and s.mend.have("bucket") > 0:
 		var from := source()
 		if from.is_empty():
@@ -925,53 +912,7 @@ static func fresh(from: Vector3) -> Vector3:
 	return best
 
 
-var casks := 0  # бочонки с пресной водой с берега: стоят у борта, пока их не разнесут по большим бочкам
-var _casks_at := Vector3.ZERO  # где стоят, в осях судна
-var _casks_node: Node3D = null
-
-
-## Есть ли зачем и откуда везти воду этой шлюпкой: где на берегу пресная, INF - незачем или негде.
-func spring_near(land: Vector3) -> Vector3:
-	if not is_instance_valid(s.vessel) or casks > 0 or _roomy(s.vessel) == null:
-		return Vector3.INF
-	return fresh(land)
-
-
-## Бочка, куда ещё войдёт хотя бы бочонок.
-func _roomy(v: Vehicle) -> Build.Piece:
-	for p: Build.Piece in Stock.all(v, "waterbutt"):
-		if not p.data.st.get("salt", false) and not p.data.get("down", false) and float(p.data.st.get("water", 0.0)) < Stock.BUTT * 0.85:
-			return p
-	return null
-
-
-## Подняли на борт столько бочонков. from - где у борта висела шлюпка.
-func landed(n: int, from: Vector3) -> void:
-	var v := s.vessel
-	var a := v.global_transform.affine_inverse() * from
-	casks += n
-	_casks_at = Mate.on_deck(v, Vector3(signf(a.x) * v._wide * 0.30, 0, clampf(a.z, -v._len * 0.3, v._len * 0.3)))
-	_stand()
-	G.say(Lang.t("Шлюпкой привезли пресной воды, вёдер: %d") % (n * KEG), "ok")
-
-
-func _stand() -> void:
-	if is_instance_valid(_casks_node):
-		_casks_node.queue_free()
-	_casks_node = null
-	if casks <= 0 or not is_instance_valid(s.vessel):
-		return
-	_casks_node = Node3D.new()
-	s.vessel.add_child(_casks_node)
-	_casks_node.position = _casks_at
-	for i in mini(casks, 6):
-		var m := MeshInstance3D.new()
-		m.mesh = SitePile.look("keg")[0]
-		m.transform = Transform3D(Basis.IDENTITY, Vector3(0, SitePile.size_of("keg").y * 0.5, (i - (mini(casks, 6) - 1) * 0.5) * 0.6)) * (SitePile.look("keg")[1] as Transform3D)
-		_casks_node.add_child(m)
-
-
-## Шлюпка пришла с берега вдали от игрока: где там была пресная вода, оттуда привезли и её.
+## Шлюпка пришла с берега: где там была пресная вода, оттуда привезли и её.
 func ferried(land: Vector3) -> void:
 	var v := s.vessel
 	if not is_instance_valid(v) or land == Vector3.ZERO:
@@ -1014,13 +955,10 @@ static func gang(v: Vehicle) -> Dictionary:
 func _water(mind: Mate, q: Person, j: Dictionary, dt: float) -> void:
 	var v := mind.ship
 	var p: Build.Piece = j.p_
-	if not p in v.parts or float(p.data.st.get("water", 0.0)) > Stock.BUTT - 2.0 and not j.has("keg"):
+	if not p in v.parts or float(p.data.st.get("water", 0.0)) > Stock.BUTT - 2.0:
 		j.done = true
 		return
 	var from: Dictionary = j.from
-	if from.kind == "deck":
-		_keg(mind, q, j, dt)
-		return
 	match str(j.p):
 		"side":
 			mind.tool = "bucket"
@@ -1053,37 +991,6 @@ func _water(mind: Mate, q: Person, j: Dictionary, dt: float) -> void:
 					G.snd.at("splash1", q.global_position, -9.0)
 					Fx.burst(v.global_transform * (p.xf.origin + Vector3(0, 0.4, 0)), Color("9fc4d4"), 8, 1.0, 0.04)
 					j.p = "side"
-
-
-## Бочонок с берега: от борта на руках к большой бочке и вылить.
-func _keg(mind: Mate, q: Person, j: Dictionary, dt: float) -> void:
-	var v := mind.ship
-	var p: Build.Piece = j.p_
-	mind.tool = ""
-	if not j.has("keg"):
-		if casks <= 0:
-			j.done = true
-			return
-		var to := Mate.on_deck(v, _casks_at - Vector3(signf(_casks_at.x) * 0.8, 0, 0))
-		if _go(mind, q, j, dt, to, _to(to, _casks_at), 1.9) and _work(mind, q, j, dt, "lift", 0.8):
-			if casks <= 0:
-				return
-			casks -= 1
-			_stand()
-			j.keg = true
-			q._carry("keg")
-		return
-	q._carry("keg")
-	var at := beside(v, p)
-	if _go(mind, q, j, dt, at, _to(at, p.xf.origin), 1.4) and _work(mind, q, j, dt, "pour", 2.4):
-		for i in KEG:
-			Stock.pour(p.data.st, Stock.PAIL)
-		poured += KEG
-		_show(v, p)
-		G.snd.at("splash1", q.global_position, -9.0)
-		Fx.burst(v.global_transform * (p.xf.origin + Vector3(0, 0.4, 0)), Color("9fc4d4"), 8, 1.0, 0.04)
-		j.erase("keg")
-		q._carry("")
 
 
 var poured := 0  # сколько вёдер принесли
@@ -1159,7 +1066,7 @@ func save() -> Dictionary:
 		var b := bears(j)
 		for id: String in b:
 			back[id] = int(back.get(id, 0)) + int(b[id])
-	return {"given": given, "shot": d, "powder": powder, "on": powder_on, "water": water, "back": back, "casks": [casks + jobs.filter(func(j: Dictionary) -> bool: return j.has("keg")).size(), G.arr(_casks_at)]}
+	return {"given": given, "shot": d, "powder": powder, "on": powder_on, "water": water, "back": back}
 
 
 func restore(d: Dictionary) -> void:
@@ -1170,8 +1077,6 @@ func restore(d: Dictionary) -> void:
 	powder = int(d.get("powder", 0))
 	powder_on = int(d.get("on", -1))
 	water = int(d.get("water", 0))
-	casks = int(d.casks[0]) if d.has("casks") else 0
-	_casks_at = G.vec(d.casks[1]) if d.has("casks") else Vector3.ZERO
 	for id: String in d.get("back", {}):
 		s.add(id, int(d.back[id]))  # что было в руках, вернулось в запас
 	jobs.clear()

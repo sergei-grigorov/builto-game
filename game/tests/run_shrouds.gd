@@ -88,9 +88,6 @@ func _climb(t: Node, v: Vehicle, name: String, side: float) -> void:
 		if i == 9 and side > 0.0:
 			await t.shot("sr_%s_up" % name)
 	var top := float(P._held.get("t", 0.0)) if P.climbing else 0.0
-	if top < 0.9:
-		var c := P.global_position + Vector3(0, 0.9, 0)
-		print("      стоит %s в осях судна, основание вант %s, на полу %s, держится %s, рядом %s, упёрся %s" % [_at(v).snappedf(0.01), o.snappedf(0.01), P.is_on_floor(), P._held, Climb._try(net, v.global_transform * net.xf, c, 3.0), range(P.get_slide_collision_count()).map(func(i: int) -> String: return "%s %s" % [P.get_slide_collision(i).get_collider(), P.get_slide_collision(i).get_normal().snappedf(0.1)])])
 	t.ok(P.climbing and top > 0.9, "%s: долез до верха, доля пути %.2f, поднялся на %.1f м" % [tag, top, best - y0])
 	# Спускаемся до реи и переходим на неё.
 	var got := false

@@ -289,7 +289,7 @@ func _plan() -> void:
 	var b := _goal
 	var q := {"way": null}
 	_ask = q
-	G.job(func() -> void: q.way = Harbor.fairway(a, b, 0.7), true)
+	G.job(func() -> void: q.way = Harbor.fairway(a, b, 0.7))
 
 
 ## Отошли от стенки: отсюда уже можно идти куда угодно.
