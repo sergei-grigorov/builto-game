@@ -92,7 +92,7 @@ var _steps: Array[Callable] = []
 
 ## Всё ли вокруг посажено: дощечка загрузки ждёт этого.
 func settled() -> bool:
-	return _queue.is_empty() and _steps.is_empty() and _half.is_empty()
+	return _queue.is_empty() and _steps.is_empty() and _half.is_empty() and _far_due.is_empty() and _far_wait.is_empty()
 
 
 func _process(dt: float) -> void:
