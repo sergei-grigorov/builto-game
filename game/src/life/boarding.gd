@@ -17,6 +17,7 @@ var _at := Vector3.ZERO
 var _on := false
 var _t := 0.0
 var soil := false  # идёт ногами по тому, что под ним, а не через борт
+var rising := false  # лезет на настил
 var _legs: Array = []  # что ещё впереди, см. plan
 var _after := Callable()
 var _task := ""
@@ -113,6 +114,8 @@ static func over(b: Node3D, inside: Vector3, outside: Vector3) -> Array:
 	e.y = float(s[2]) + 0.04
 	var o := t * (a + d * (k + 0.4))
 	o.y = sole(o)
+	if outside.y - o.y > 0.7 and G.flat(outside - t * e).length() < 2.2:
+		o = outside  # рядом стенка: с борта прямо на неё, а не через воду
 	return [t * e, o]
 
 
@@ -354,8 +357,10 @@ func _plod(q: Person, dt: float) -> void:
 	if d.length() > 0.05:
 		q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), 1.0 - exp(-dt * 8.0))
 	var aim := pts[0].y
+	rising = false
 	if sole(_at, aim) > _at.y + 0.7:
 		sp = 0.0  # уступ: сперва забирается
+		rising = true
 	elif d.length() <= sp * dt:
 		var p: Vector3 = pts.pop_front()
 		_at = Vector3(p.x, _at.y, p.z)

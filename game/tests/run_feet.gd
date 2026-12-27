@@ -8,11 +8,12 @@ const UP := 0.12
 const DOWN := 0.06
 const HOLD := 8  # шагов физики подряд: кромка ступени под серединой стопы - ещё не провал
 const NEAR := 45.0
-const KINDS: Dictionary = {"air": "выше опоры", "sunk": "утоплен", "over": "идёт по воздуху за бортом", "spin": "крутится на месте", "vain": "шагает на месте"}
+const KINDS: Dictionary = {"air": "выше опоры", "sunk": "утоплен", "over": "идёт по воздуху за бортом", "spin": "крутится на месте", "vain": "шагает на месте", "upright": "стоя по глубокой воде"}
 
 var T: Node
 var P: Player
 var D: RefCounted
+var tag := ""  # чья часть: в имени кадра
 
 
 func run(t: Node, seed_v: int) -> void:
@@ -31,6 +32,7 @@ func run(t: Node, seed_v: int) -> void:
 	var mins := float(a[4]) if a.size() > 4 else 3.0
 	for c: String in a[3] if a.size() > 3 else "vp":
 		print("--- ", c)
+		tag = c
 		await call("_" + c, mins)
 
 
@@ -62,7 +64,7 @@ class Meter extends Node:
 
 	func _look(q: Person) -> void:
 		seen[q.get_instance_id()] = true
-		var m: Dictionary = men.get_or_add(q.get_instance_id(), {"air": 0, "sunk": 0, "over": 0, "log": [], "mute": {}})
+		var m: Dictionary = men.get_or_add(q.get_instance_id(), {"air": 0, "sunk": 0, "over": 0, "upright": 0, "log": [], "mute": {}})
 		var p := q.global_position
 		var kind := ""
 		var how := 0.0
@@ -76,8 +78,11 @@ class Meter extends Node:
 			kind = "" if near or _under(q, p, 0.25) - p.y > -0.4 else "over"
 		elif _sits(q, p):
 			pass
+		elif G.water.level(p) - p.y > 0.8 and G.water.level(p) - _under(q, p, 0.0) > 1.4 and _ship(q) == null:
+			kind = "upright"  # тонуть не тонет, но и не плывёт: на глаз - идёт по воде
+			how = G.water.level(p) - p.y
 		else:
-			var y := p.y + minf(q._hop, q._skin)
+			var y := p.y + (q._hop if q._placed else minf(q._hop, q._skin))
 			var mid := _under(q, p, 0.0)
 			var top := _under(q, p, 0.22)
 			if y - top > UP:
@@ -86,9 +91,9 @@ class Meter extends Node:
 			elif mid - y > DOWN:
 				kind = "sunk"
 				how = mid - y
-		for k: String in ["air", "sunk", "over"]:
+		for k: String in ["air", "sunk", "over", "upright"]:
 			m[k] = int(m[k]) + 1 if k == kind else 0
-		if kind != "" and int(m[kind]) >= HOLD:
+		if kind != "" and int(m[kind]) >= (HOLD if kind != "upright" else 45):
 			_fail(kind, q, m, how)
 		if steps % 3 == 0:
 			_turns(q, m)
@@ -97,8 +102,20 @@ class Meter extends Node:
 	func _sits(q: Person, p: Vector3) -> bool:
 		if q.state in ["sit", "sleep"] or q._lying or q._afloat or q._swim > 0.05 or q.tied or q.hover > 0.0:
 			return true
-		if q.brain and q.brain.task in ["climb", "nail"] or not q._way.is_empty() or q.velocity.y > 0.4:
+		if q.brain and q.brain.task in ["climb", "nail"] or not q._way.is_empty() or absf(q.velocity.y) > 0.4:
+			return true  # лезет, прыгнул или падает по-настоящему
+		var step: Dictionary = q._steps[0] if not q._steps.is_empty() else {}
+		if q.boarding and q.boarding.rising or step.has("rising"):
 			return true
+		if step.has("ride"):
+			for n: Variant in [_boat(q), Dockside.hull_at(p, 1.5)]:
+				if is_instance_valid(n) and _by(n, p):
+					return true  # через борт или по сходням
+		if q._afar:
+			# Издали из воды на стенку и настил лезут по сваям, см. Creature.glide.
+			var f := p + Vector3(-sin(q._yaw), 0, -cos(q._yaw)) * 0.8
+			if maxf(Dockside.pave(f), Dockside.pave(p)) > p.y + 0.5 and G.water.level(p) > -900.0:
+				return true
 		var b := _boat(q)
 		return b != null and Boarding.holds(b, p) and absf((b.global_transform.affine_inverse() * p).y - 0.3) < 0.7
 
@@ -109,14 +126,18 @@ class Meter extends Node:
 
 	## Верх того, на чём стоит. r - насколько широко щупать: берём самое высокое.
 	func _under(q: Person, p: Vector3, r: float) -> float:
+		if not G.terrain.loaded(p):
+			return p.y  # земли здесь ещё нет: мерить не от чего
 		var out := -INF
 		for d: Vector3 in [Vector3.ZERO] if r <= 0.0 else [Vector3.ZERO, Vector3(r, 0, 0), Vector3(-r, 0, 0), Vector3(0, 0, r), Vector3(0, 0, -r)]:
 			var h := G.ray(p + d + Vector3(0, 0.5, 0), p + d - Vector3(0, 3.0, 0), G.LAYER_BUILD | G.LAYER_TERRAIN | G.LAYER_VEHICLE, [q.get_rid()])
 			if not h.is_empty():
 				out = maxf(out, (h.position as Vector3).y + Boarding.skin(h))
-		if out == -INF and not G.terrain.loaded(p):
-			return p.y
-		return maxf(out, G.world.top(p.x, p.z)) if out == -INF else out
+		# Плит набережной вдали нет телом, но они нарисованы, и стоят на них.
+		var pave := Dockside.pave(p)
+		if q._afar and pave > out and p.y > pave - 0.6:
+			out = pave
+		return G.world.top(p.x, p.z) if out == -INF else out
 
 	## Раз в три шага: курс и место в осях судна, если стоит на нём.
 	func _turns(q: Person, m: Dictionary) -> void:
@@ -160,18 +181,31 @@ class Meter extends Node:
 			if path > 2.5 and far < 0.5:
 				_fail("vain", q, m, path)
 
+	## Что под ногами по мнению проверки и откуда высота у самого человека.
+	func _why(q: Person) -> String:
+		var p := q.global_position
+		var h := G.ray(p + Vector3(0, 0.5, 0), p - Vector3(0, 3.0, 0), G.LAYER_BUILD | G.LAYER_TERRAIN | G.LAYER_VEHICLE, [q.get_rid()])
+		var what := "пусто"
+		if not h.is_empty():
+			var b := h.collider as CollisionObject3D
+			var piece := G.build.piece_at(h.collider, h.shape)
+			what = "%s, слой %d, верх %.2f, уклон %.2f" % ["%s %s %s" % [piece.item, piece.data.get("form", ""), piece.size.snapped(Vector3.ONE * 0.01)] if piece else "земля" if b and b.collision_layer & G.LAYER_TERRAIN else str(h.collider), b.collision_layer if b else 0, (h.position as Vector3).y, (h.normal as Vector3).y]
+		var g := G.ray(p + Vector3(0, 1.5, 0), p - Vector3(0, 3.0, 0), G.LAYER_TERRAIN)
+		return "под ногами %s; сетка земли %.2f, surface %.2f, top %.2f, height %.2f, настил %.2f; ход %s, подъём %.2f к %.2f, сухо %s, плывёт %s, перешаг %.2f" % [what, (g.position as Vector3).y if not g.is_empty() else NAN, G.world.surface(p.x, p.z, p.y + 2.0), G.world.top(p.x, p.z), G.world.height(p.x, p.z), Dockside.pave(p), "дальний" if q._afar else "ближний", q._rise, q._rise_to, q._dry, q._afloat, q._hop]
+
 	func _fail(kind: String, q: Person, m: Dictionary, how: float) -> void:
 		worst[kind] = maxf(float(worst.get(kind, 0.0)), how)
 		if steps < int(m.mute.get(kind, 0)):
 			return
 		m.mute[kind] = steps + 300  # тот же человек с тем же - раз в пять секунд
 		bad[kind] = int(bad.get(kind, 0)) + 1
-		if not fresh.any(func(e: Array) -> bool: return e[0] == kind) and int(bad[kind]) == 1:
-			fresh.append([kind, q])
+		if int(bad[kind]) <= 3:
+			fresh.append(["%s%d" % [kind, bad[kind]], q])
 		told += 1
 		if told < 40:
 			var who: Script = q.brain.get_script() if q.brain else null
 			print("      ", KINDS[kind], " %.2f: " % how, q.pname, ", ", q.role, ", дело ", q.brain.label(q).replace("\n", " ") if q.brain else str(q._steps.map(func(e: Dictionary) -> String: return str(e.do) + ("+ride" if e.has("ride") else ""))), " (", who.resource_path.get_file() if who else "житель", " ", q.brain.task if q.brain else "", "), ", q.state, ", через борт " if q.boarding else "", ", у ", q.global_position.snapped(Vector3.ONE * 0.01), " до игрока %.0f" % q.global_position.distance_to(G.player.global_position), " вода %.2f" % G.water.level(q.global_position))
+			print("        ", _why(q))
 
 
 ## Смотреть столько секунд; at - куда глядит игрок.
@@ -182,8 +216,12 @@ func _watch(m: Meter, secs: float, at: Vector3) -> void:
 		while not m.fresh.is_empty():
 			var e: Array = m.fresh.pop_front()
 			if is_instance_valid(e[1]):
+				# Издали - в трубу: подходить нельзя, вблизи ход другой.
 				await T.aim((e[1] as Person).global_position + Vector3(0, 0.6, 0))
-				await T.shot("ft_%s" % e[0])
+				P.set_process(false)  # иначе он вернёт взгляд к обычному до снимка
+				P.camera.fov = clampf(430.0 / maxf(6.0, P.global_position.distance_to((e[1] as Person).global_position)), 8.0, 72.0) if is_instance_valid(e[1]) else 72.0
+				await T.shot("ft_%s_%s" % [tag, e[0]])
+				P.set_process(true)
 		if at != Vector3.INF:
 			await T.aim(at)
 
@@ -204,16 +242,7 @@ func _v(mins: float) -> void:
 	T.ok(not w.is_empty(), "деревня у воды: %s" % w.get("name", "-"))
 	if w.is_empty():
 		return
-	w.pop = maxi(int(w.pop), 8)
-	await T.put(w.p + Vector3(5, 1.0, 5))
-	await T.sec(6.0)
-	if not "pier" in w.done:
-		(w.queue as Array).clear()
-		F.force = "pier"
-		F._start_next(w)
-		F.force = ""
-		F._finish(w)
-		F.built(w)
+	await _seaside(w)
 	var f := F._shore_xf(w)
 	var root := f * Vector3(3.0, 0, 3.0)
 	root.y = G.world.top(root.x, root.z) + 0.3
@@ -257,12 +286,28 @@ func _v(mins: float) -> void:
 	_sum(m, "мостки")
 
 
+## Город у воды, как у пользователя: мостки стоят, людей хватает, лодки выходят.
+func _seaside(w: Dictionary) -> void:
+	var F := G.folk
+	w.town = true
+	w.pop = maxi(int(w.pop), 14)
+	await T.put(w.p + Vector3(5, 1.0, 5))
+	await T.sec(6.0)
+	if not "pier" in w.done and not w.has("port"):
+		(w.queue as Array).clear()
+		F.force = "pier"
+		F._start_next(w)
+		F.force = ""
+		F._finish(w)
+		F.built(w)
+
+
 ## Лодки жителей: днём выходят, вечером люди сходят на берег.
 func _boats(m: Meter, w: Dictionary, mins: float, f: Transform3D) -> void:
 	var k := G.folk.dockside.craft
 	await T.till(func() -> bool: return k.has(w.id) and not (k[w.id] as Dockside.Craft).boats.is_empty(), 60.0)
 	if not k.has(w.id) or (k[w.id] as Dockside.Craft).boats.is_empty():
-		T.ok(false, "лодок у деревни нет")
+		T.ok(false, "лодок у деревни нет: положено %s, мест %d, мостки %s, людей %d, вода у берега %.1f" % [Dockside.boats_of(w), Dockside.moorings(w, []).size(), "pier" in w.done, int(w.pop), Harbor.water(w, 8.0)])
 		return
 	var c: Dockside.Craft = k[w.id]
 	var o: Skiff = c.boats[0]
@@ -293,8 +338,12 @@ func _g(mins: float) -> void:
 	var F := G.folk
 	var list := F.around(P.global_position, 40).filter(func(q: Dictionary) -> bool: return q.name in ["Глинище", "Берёзовка"] and F._shore(q))
 	T.ok(not list.is_empty(), "города со снимков: %s" % [list.map(func(q: Dictionary) -> String: return "%s, %d м" % [q.name, int(q.p.distance_to(P.global_position))])])
-	for w: Dictionary in list.slice(0, 2):
+	var near := {}
+	for q: Dictionary in list:
+		near.get_or_add(q.name, q)  # ближняя из одноимённых
+	for w: Dictionary in near.values():
 		Ages.hurry(w)
+		await _seaside(w)
 		var f := F._shore_xf(w)
 		var at := f * Vector3(3.0, 0, 4.0)
 		at.y = G.world.top(at.x, at.z) + 0.3
@@ -350,6 +399,7 @@ func _p(mins: float) -> void:
 	G.sky.time = floorf(G.sky.time) + 1.4
 	m = Meter.new()
 	G.folk.add_child(m)
+	tag = "p2"
 	for t: Dictionary in stay:
 		t.t = 0.0
 	await _watch(m, mins * 30.0, Vector3.INF)

@@ -895,12 +895,13 @@ func _stand_up(dt: float, d: float, was: float) -> void:
 	_rise_t -= dt
 	if d > 70.0 or _afloat or _swim > 0.0:
 		_rise_to = 0.0
-	elif _rise_t <= 0.0:
+	elif _rise_t <= 0.0 or state == "walk" and d < 45.0:
+		# На ходу - каждый его шаг: штабель в два бревна он проходит за треть секунды, и с проверкой раз в пятую долю шёл сквозь него.
 		_rise_t = 0.2
 		var p := global_position
 		var h := G.ray(p + Vector3(0, 0.8, 0), p - Vector3(0, 0.6, 0), G.LAYER_BUILD | G.LAYER_TERRAIN)
-		_rise_to = (h.position as Vector3).y + Boarding.skin(h) - p.y if not h.is_empty() and (h.normal as Vector3).y > 0.5 else 0.0
-	_rise = move_toward(was, _rise_to, dt * 3.0)
+		_rise_to = (h.position as Vector3).y + Boarding.skin(h) - p.y if not h.is_empty() else 0.0
+	_rise = move_toward(was, _rise_to, dt * 8.0)
 	global_position.y += _rise
 	_rose_at = global_position
 
@@ -921,11 +922,15 @@ var _dry_t := 0.0
 var _edge_t := 0.0  # сколько стоит у края, не находя прохода
 
 
+const LEDGE := 0.8  # с настила выше этого не шагают и на мель: идут к сходу
+
+
 ## Идёт по пирсу или мосткам, а впереди вода: берёт вдоль края. Прохода нет долго - пусть прыгает, иначе простоит до вечера.
 func _brink(dir: Vector3, dt: float) -> Vector3:
 	var p := global_position
 	var l := G.water.level(p)
-	if _afloat or l < -900.0 or p.y < l + 0.15 or G.world.top(p.x, p.z) > l - 0.7:
+	var bed := G.world.top(p.x, p.z)
+	if _afloat or l < -900.0 or p.y < l + 0.15 or bed > l - 0.7 and p.y - bed < LEDGE:
 		_edge_t = 0.0
 		return dir  # не над водой
 	var d := (dir * Vector3(1, 0, 1)).normalized()
@@ -940,7 +945,8 @@ func _brink(dir: Vector3, dt: float) -> Vector3:
 
 ## Есть ли на что ступить в этой точке, не падая в воду.
 func _footed(p: Vector3, y: float, l: float) -> bool:
-	if G.world.top(p.x, p.z) > l - 0.7 or absf(Dockside.pave(p) - y) < 0.8:
+	var bed := G.world.top(p.x, p.z)
+	if bed > l - 0.7 and y - bed < LEDGE or absf(Dockside.pave(p) - y) < 0.8:
 		return true
 	return not G.ray(Vector3(p.x, y + 0.7, p.z), Vector3(p.x, y - 0.9, p.z), G.LAYER_BUILD | G.LAYER_VEHICLE).is_empty()
 
@@ -1295,6 +1301,16 @@ func _over(dt: float, sp: float, d: float) -> void:
 		if out < till:
 			up = maxf(up, (float(q[2]) - global_position.y) * (1.0 - smoothstep(from, till, out)))
 	_raise(move_toward(_hop, maxf(clampf(up, 0.0, STEP), _skin), dt * maxf(1.4, sp * 1.3)))
+
+
+## Идёт по палубе местом, что ему задано: через комингс, канат и банку перешагивает, а не проходит насквозь.
+func step_over(dt: float) -> void:
+	var p := global_position
+	if p.distance_squared_to(G.player.global_position) > 900.0:
+		return
+	var h := G.ray(p + Vector3(0, 0.75, 0), p + Vector3(0, 0.02, 0), G.LAYER_VEHICLE)
+	var up := (h.position as Vector3).y - p.y if not h.is_empty() else 0.0
+	_raise(move_toward(_hop, up if up > 0.05 and up < 0.6 else 0.0, dt * 2.2))
 
 
 func _raise(h: float) -> void:
@@ -3106,13 +3122,15 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 				var up := smoothstep(0.35, 0.95, sin(tm * 1.9))
 				_pose("arm" + q, Vector3(1.20 + (0.85 * up if q == "R" else 0.0), 0, -0.22 * o - (0.12 * up if q == "R" else 0.0)), k)
 				continue
-			_pose("arm" + q, Vector3(0.95, 0, -Cords.FOLD * o) if tied else Vector3(0.85, 0, 0.05 * o), k)
+			_pose("arm" + q, Vector3(1.30 if woman else 0.95, 0, -Cords.FOLD * o) if tied else Vector3(0.85, 0, 0.05 * o), 1.0 if tied else k)  # над юбкой на коленях руки выше
 		if _dine > 0.0:
 			# Наклоняется к куску, потом жуёт.
 			var bite := smoothstep(0.35, 0.95, sin(tm * 1.9))
 			_pose("head", Vector3(-0.10 - 0.14 * bite + sin(tm * 8.5) * 0.03 * (1.0 - bite), look * 0.35 * (1.0 - bite), 0), k)
 			return
 		_pose("head", Vector3(-0.10 + sin(tm * 0.6) * 0.06, look * 0.8, 0), 1.0 - exp(-dt * 4.0))
+		if tied:
+			_bind(dist)
 		return
 	if _duck > 0.02 and _swim <= 0.0 and state != "work":
 		# Согнулся под скатом: ноги в коленях не гнутся, поэтому идёт на полуприседе, руками касаясь земли.
@@ -3184,8 +3202,9 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 		return
 	if tied:
 		# Руки перед собой, запястья вместе, голова опущена.
-		_pose("armL", Vector3(0.62, 0, Cords.FOLD), k)
-		_pose("armR", Vector3(0.62, 0, -Cords.FOLD), k)
+		_pose("armL", Vector3(0.62, 0, Cords.FOLD), 1.0)  # связаны: не разводятся и на миг, иначе верёвка на них не лежит
+		_pose("armR", Vector3(0.62, 0, -Cords.FOLD), 1.0)
+		_bind(dist)
 		_pose("head", Vector3(-0.30, look * 0.4, 0), 1.0 - exp(-dt * 5.0))
 		return
 	var calm := sin(tm * 1.7)

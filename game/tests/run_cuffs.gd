@@ -129,6 +129,7 @@ func _v() -> void:
 			P.yaw = atan2(-d.x, -d.z)
 			P.pitch = asin(d.normalized().y)
 			await T.sec(0.35)
+		await T.till(func() -> bool: return q._cord != null and q._cord.visible, 5.0)
 		if q._cord == null:
 			T.ok(false, "%s: вязки нет" % k)
 			continue

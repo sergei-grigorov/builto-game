@@ -2070,7 +2070,9 @@ static func ride(pts: Array, carry: String, undo := Callable()) -> Dictionary:
 			# Подплыл или подошёл к настилу сбоку: сперва лезет на него.
 			q.global_position.y += dt * Boarding.CLIMB * 2.0
 			me.pace = 0.0
+			me.rising = true
 			return false
+		me.erase("rising")
 		box.k = float(box.k) + dt * pace * (1.0 if me.carry == "" else 0.9) / maxf(0.05, G.flat(v).length() if soil else v.length())
 		var foot := a.lerp(b, minf(1.0, box.k))
 		if soil:
@@ -2396,6 +2398,12 @@ class Stower extends RefCounted:
 		q.global_position = o.ship.global_transform * at
 		q.velocity = Vector3.ZERO
 		q.state = "walk"
+		if absf(v.y) > 0.3 and absf(v.y) > G.flat(v).length() * 1.2:
+			q.state = "work"  # по трапу лезут, а не шагают в воздухе
+			task = "climb"
+			pace = 0.0
+		else:
+			q.step_over(dt)
 
 	## Отходил по другому делу, на обед или по тревоге: продолжает оттуда, где стоит сейчас.
 	func resume(from: Vector3) -> void:

@@ -1863,6 +1863,11 @@ class Hand extends Brain:
 		q.state = "walk"
 		task = ""
 		tool = ""
+		if absf(d.y) > 0.3 and absf(d.y) > G.flat(d).length() * 1.2:
+			q.state = "work"  # по трапу лезут, а не шагают в воздухе
+			task = "climb"
+		else:
+			q.step_over(dt)
 		return false
 
 	var gift := {}  # хлеб для игрока: {n, say, t}

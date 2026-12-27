@@ -73,7 +73,7 @@ static func pave(p: Vector3) -> float:
 				continue
 			for q: Array in _quays(port):
 				var f: Transform3D = q[0]
-				_paves.append([f.affine_inverse(), float(q[1]) * 0.5, -0.2, Port.DEEP, f.origin.y, f.origin])
+				_paves.append([f.affine_inverse(), float(q[1]) * 0.5, -0.2, Port.DEEP, f.origin.y + 0.055, f.origin])  # булыжник пухлый: ноги на нём, см. Boarding.skin
 			for q: Dictionary in _piers(port):
 				var a := G.vec(q.root)
 				var b := G.vec(q.tip)
@@ -435,12 +435,70 @@ static func road(b: Dictionary, from: Vector3, to: Vector3) -> Array:
 	var a := _pier_of(p, from)
 	var c := _pier_of(p, to)
 	if a != c:
-		for i: int in [a, c]:
-			if i >= 0:
-				var q: Dictionary = _piers(p)[i]
-				out.append(G.vec(q.root) + (G.vec(q.root) - G.vec(q.tip)).normalized() * 1.2)
+		var root := func(i: int, at: Vector3) -> Vector3:
+			if i < 0:
+				return at
+			var q: Dictionary = _piers(p)[i]
+			return G.vec(q.root) + (G.vec(q.root) - G.vec(q.tip)).normalized() * 1.2
+		var one: Vector3 = root.call(a, from)
+		var two: Vector3 = root.call(c, to)
+		if a >= 0:
+			out.append(one)
+		out.append_array(_along(p, one, two))
+		if c >= 0:
+			out.append(two)
+	elif a < 0:
+		out.append_array(_along(p, from, to))
 	out.append(to)
 	return out
+
+
+## Набережная ломается вместе с берегом: прямая с участка на участок идёт по воде. Дорога - вдоль каждого, от стыка к стыку.
+static func _along(p: Dictionary, from: Vector3, to: Vector3) -> Array:
+	if not p.has("len"):
+		return []
+	var all := _quays(p)
+	var near := func(at: Vector3) -> int:
+		var best := -1
+		var bd := 3.0
+		for i in all.size():
+			var o := (all[i][0] as Transform3D).affine_inverse() * at
+			var d := Vector2(maxf(absf(o.x) - float(all[i][1]) * 0.5, 0.0), maxf(-o.z, maxf(o.z - Port.DEEP, 0.0))).length()
+			if d < bd:
+				bd = d
+				best = i
+		return best
+	var a: int = near.call(from)
+	var c: int = near.call(to)
+	if c < 0 or a == c:
+		return []
+	var f: Transform3D = all[c][0]
+	if a < 0:
+		var o := f.affine_inverse() * to
+		var side := f.affine_inverse() * from
+		# С берега: сперва на мостовую с тыла. Кто сбоку или с воды, тому выбирать не из чего.
+		return [f * Vector3(clampf(o.x, -float(all[c][1]) * 0.5 + 1.0, float(all[c][1]) * 0.5 - 1.0), 0, 2.4)] if side.z > Port.DEEP else []
+	var out := []
+	var step := signi(c - a)
+	var i := a
+	while i != c:
+		for e: Array in [[i, i + step], [i + step, i]]:
+			var g: Transform3D = all[e[0]][0]
+			var way := signf((g.affine_inverse() * (all[e[1]][0] as Transform3D).origin).x)
+			out.append(g * Vector3(way * (float(all[e[0]][1]) * 0.5 - 0.6), 0, 2.4))
+		i += step
+	return out
+
+
+## Направление к месту по дороге порта. memo помнит её между кадрами.
+static func toward(b: Dictionary, q: Person, to: Vector3, memo: Dictionary) -> Vector3:
+	if not memo.has("to") or (memo.to as Vector3).distance_to(to) > 1.0:
+		memo.to = to
+		memo.way = road(b, q.global_position, to)
+	var way: Array = memo.way
+	while way.size() > 1 and Brain.to(q, way[0]).length() < 1.6:
+		way.pop_front()
+	return Brain.to(q, way[0]).normalized()
 
 
 # --- общий ход
@@ -1937,7 +1995,7 @@ func crew(t: Dictionary, s: Vehicle, v: Dictionary) -> Array:
 		var z: Array = POSTS[i]
 		for k in 3:
 			var x: float = [0.0, 0.22, -0.22][(k + i) % 3] * s._wide * (0.7 if absf(z[k]) > 0.3 else 1.0)
-			b.spots.append(Mate.on_deck(s, Vector3(x, 0, float(z[k]) * s._len)))
+			b.spots.append(_bare(s, x, float(z[k]) * s._len))
 		b.at = b.spots[0]
 		_hire.append([self, func() -> void:
 			# Пока очередь дошла, судно могло и уйти из виду.
@@ -1945,6 +2003,19 @@ func crew(t: Dictionary, s: Vehicle, v: Dictionary) -> Array:
 				out.append(Brain.spawn(v, 430 + (int(t.id) + i * 7) % 60, "trader" if i == 0 else "fisher", s.global_transform * b.at, b))
 				_dolls(t, s, n)])
 	return out
+
+
+## Место на палубе, где под ногами доски, а не банка, люк или бухта: иначе капитан малого судна стоял в кормовой скамье по колено.
+static func _bare(s: Vehicle, x: float, z: float) -> Vector3:
+	for dz: float in [0.0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4]:
+		var at := Mate.on_deck(s, Vector3(x, 0, z + dz))
+		var free := true
+		for o: Vector3 in [Vector3.ZERO, Vector3(0.18, 0, 0), Vector3(-0.18, 0, 0), Vector3(0, 0, 0.18), Vector3(0, 0, -0.18)]:
+			var h := G.ray(s.global_transform * (at + o + Vector3(0, 1.3, 0)), s.global_transform * (at + o + Vector3(0, 0.12, 0)), G.LAYER_VEHICLE)
+			free = free and h.is_empty()
+		if free:
+			return at
+	return Mate.on_deck(s, Vector3(x, 0, z))
 
 
 ## Издали команда - простые фигурки на тех же местах.
@@ -2005,9 +2076,11 @@ class Sailor extends Harbor.Hand:
 	func drive(q: Person, dt: float) -> Array:
 		if not is_instance_valid(ship) or ship.lost or trip.get("foe", false) or trip.get("wreck", false):
 			return super(q, dt)
+		var goal := _to  # когда дел нет, chore забывает дорогу
 		if _stow == null and chore(q, dt):
 			_go = 0
 			return _held(q)
+		_to = goal
 		var close := q.global_position.distance_to(G.player.global_position) < 14.0
 		q.collision_layer = G.LAYER_BODY if close else 0
 		var quiet: bool = trip.leg in ["stay", "wait", "spoil"]
@@ -2040,15 +2113,8 @@ class Sailor extends Harbor.Hand:
 		var yaw := ship.global_rotation.y
 		if way.length() > 0.15:
 			# Переходит по палубе.
-			var d := way.normalized()
-			at += d * minf(way.length(), dt * 1.1)
-			at.y = move_toward(at.y, to.y, dt * 1.6)
-			q.global_position = ship.global_transform * at
-			var w := (ship.global_basis * d) * Vector3(1, 0, 1)
-			q._yaw = lerp_angle(q._yaw, atan2(-w.x, -w.z), 1.0 - exp(-dt * 8.0))
-			q.velocity = w * 1.1
-			q.state = "walk"
-			return [Vector3.INF, 1.1]
+			if not go(q, {"at": to, "yaw": 0.0}, dt, 1.1):
+				return [Vector3.INF, 1.1 if q.state == "walk" else 0.0]
 		at = to
 		q.global_position = ship.global_transform * at
 		q.velocity = Vector3.ZERO
@@ -2349,6 +2415,7 @@ class Porter extends Brain:
 	var i := 0
 	var off := false  # смена кончилась
 	var _t := 0.0
+	var _road := {}  # см. Dockside.toward
 
 	func label(q: Person) -> String:
 		return "%s, %s" % [q.pname, Lang.t("грузчик")] + ("" if q._steps.is_empty() else "\n" + (Lang.t("Ношу груз") if q._load.visible else Lang.t("Иду за грузом")))
@@ -2375,7 +2442,7 @@ class Porter extends Brain:
 			ghost = true
 			if not Brain.seen(q.global_position + Vector3(0, 1, 0)) or Brain.to(q, home).length() < 4.0:
 				done = true
-			return [Brain.to(q, home).normalized(), 1.5]
+			return [Dockside.toward(v, q, home, _road), 1.5]
 		_t -= dt
 		if _t < 0.0:
 			_t = 1.5
@@ -2387,7 +2454,7 @@ class Porter extends Brain:
 		var x := G.arr_xf(v.port.xf).basis.x
 		var seat := G.vec(v.port.store) + x * (1.4 + 1.1 * i) * (1.0 if i % 2 else -1.0)
 		if Brain.to(q, seat).length() > 0.8:
-			return [Brain.to(q, seat).normalized(), 1.3]
+			return [Dockside.toward(v, q, seat, _road), 1.3]
 		q.state = "sit" if i % 2 == 0 else "idle"
 		return [Vector3.ZERO, 0.0]
 
@@ -2650,7 +2717,8 @@ class Craft:
 			return Dockside.moorings(w, used), true, true)
 
 	func _key() -> String:
-		return "%s%s%d" % [v.has("port"), v.get("city", false), (v.get("port", {}).get("slips", []) as Array).size()]
+		# Мостки поставили или село стало городом при игроке - лодки у него тоже появятся, а не после того, как он уйдёт и вернётся.
+		return "%s%s%s%s%d" % [v.has("port"), v.get("city", false), v.get("town", false), "pier" in v.done, (v.get("port", {}).get("slips", []) as Array).size()]
 
 	func _lay_out() -> void:
 		var spots: Array = _plan.spots
