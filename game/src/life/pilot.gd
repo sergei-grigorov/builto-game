@@ -477,7 +477,8 @@ var _tight := []  # у самого причала корпус касается
 var _own := {}  # во что он упирается, стоя у причала
 var _core := []  # то же ещё уже: сквозь сваю не ходят и на первых шагах
 var _deep := {}  # что зашло и в него
-var _low := 0.0  # сколько воды нужно под носом и кормой
+var _low := 0.0  # сколько воды нужно под носом и кормой на первых шагах: стоит на мели - и меньшему рады
+var _well := 0.0  # а дальше - сколько нужно на ходу, иначе с одной мели ведут через другую
 
 
 func _open_path(margin: float) -> void:
@@ -485,6 +486,7 @@ func _open_path(margin: float) -> void:
 	_margin = margin
 	_step = clampf(v._len * 0.14, 1.6, 4.0)
 	_low = v.draft() + (0.10 if margin > 0.15 else -0.15)  # сперва ищут, где под килем есть вода, а нет такой дороги - ведут и впритирку ко дну
+	_well = _low
 	for e: float in KEEL:
 		_low = minf(_low, depth(_at + Vector3(sin(_yaw), 0, cos(_yaw)) * v._len * e) - 0.05)
 	_box = _shapes(margin)
@@ -520,12 +522,12 @@ func _fits(x: int, z: int, h: int, half := 0.0) -> int:
 	var yaw := _yaw + (h + half) * PI / HEADS
 	var ok := 1
 	var d := Vector3(sin(yaw), 0, cos(yaw))
+	var near := maxi(absi(x), absi(z)) <= 2
 	for e: float in KEEL:
-		if depth(p + d * v._len * e) < _low:
+		if depth(p + d * v._len * e) < (_low if near else _well):
 			ok = 0
 			break
 	if ok == 1:
-		var near := maxi(absi(x), absi(z)) <= 2
 		var core := {}
 		if near and not _own.is_empty():
 			for c: Dictionary in _hits(_core, p, yaw):

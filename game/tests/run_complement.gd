@@ -338,7 +338,7 @@ func _leap(was: Dictionary) -> float:
 				var far := (was[id] as Vector3).distance_to((q as Person).global_position)
 				if far > 12.0:
 					var b := (q as Person).brain as Mate
-					print("    скачок %.1f м: %s, на борту %s, берег %s, шлюпки %s" % [far, (q as Person).pname, b.ship != null, b.shore, b.s.boats.map(func(l: Lighter) -> String: return "%s %.0f" % [l._step, l._t])])
+					print("    скачок %.1f м: %s, на борту %s, берег %s, шлюпки %s, %s -> %s, перелезает %s, судно %s" % [far, (q as Person).pname, b.ship != null, b.shore, b.s.boats.map(func(l: Lighter) -> String: return "%s %.0f" % [l._step, l._t]), (was[id] as Vector3).snappedf(0.1), (q as Person).global_position.snappedf(0.1), (q as Person).boarding != null, ship.global_position.snappedf(0.1)])
 				top = maxf(top, far)
 			was[id] = (q as Person).global_position
 	return top

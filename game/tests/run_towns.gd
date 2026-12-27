@@ -35,6 +35,30 @@ static func alive(least := 8, fit := Callable(), far := 6) -> Dictionary:
 	return {}
 
 
+## Найдётся ли в деревне место под n новых построек сразу. big - большие дома.
+static func places(v: Dictionary, n: int, big := true) -> bool:
+	var q := v.duplicate()
+	q.plots = (v.plots as Array).duplicate()
+	for i in n:
+		var p: Vector3 = G.folk._find_place(q, 4.4 if big else 3.8, big, 0.0 if big else 8.6)
+		if p == Vector3.INF:
+			return false
+		(q.plots as Array).append(G.arr(p))
+	return true
+
+
+## Деревня из брёвен или камня, где есть место под n построек: тесное село для проверок стройки не годится.
+static func roomy(n: int, big := true, least := 14, styles := ["wood", "stone"]) -> Dictionary:
+	for q: Dictionary in G.folk.around(G.player.global_position, 9):
+		if not q.style in styles or q.get("wild", false) or q.has("empty") or Fate.holds(q) or Fate.birth(q) > 2:
+			continue
+		Ages.hurry(q)
+		if not q.has("empty") and places(q, n, big):
+			q.pop = maxi(int(q.pop), least)
+			return q
+	return {}
+
+
 static func radius(v: Dictionary) -> float:
 	var r: float = Layout.CORE[Layout.tier(v)]
 	for l: Array in v.get("lots", []):
@@ -137,9 +161,41 @@ func _check(t: Node, v: Dictionary) -> void:
 	t.ok(back == 0, "%s: боком к ближней улице %d из %d" % [v.name, back, v.lots.size()])
 
 
+## Места домов известны издали и потом не меняются.
+func _stay(t: Node) -> void:
+	var F := G.folk
+	var v := {}
+	for q in F.around(G.player.global_position, 9):
+		if v.is_empty() and Fate.birth(q) == 1 and not q.get("wild", false) and not q.get("born", false) and not q.has("sited") and Fate.doom(q) > 500.0 and Layout.fits(q):
+			v = q
+	t.ok(not v.is_empty(), "есть деревня, где ещё не были")
+	if v.is_empty():
+		return
+	await t.put(t.ground(v.p.x + 300.0, v.p.z) + Vector3(0, 1, 0))
+	await t.till(func() -> bool: return v.has("sited"), 60.0)
+	t.ok(v.has("sited") and not v.get("born", false), "%s: за 300 м места выбраны, а стройки нет: %d" % [v.name, (v.get("sited", []) as Array).size()])
+	if not v.has("sited"):
+		return
+	var was: Array = (v.sited as Array).duplicate(true)
+	await t.put(t.ground(v.p.x + 180.0, v.p.z) + Vector3(0, 1, 0))
+	await t.till(func() -> bool: return v.get("ready", false), 120.0)
+	var same := 0
+	var all := 0
+	for i in was.size():
+		if (was[i] as Array).is_empty() or i >= v.done.size():
+			continue
+		all += 1
+		if v.done[i] == was[i][0] and G.vec(v.plots[i]).distance_to(G.vec(was[i][1])) < 0.3:
+			same += 1
+		else:
+			print("      сдвинулся №%d: ждали %s, стоит %s в %.1f м" % [i, was[i][0], v.done[i], G.flat(G.vec(v.plots[i])).distance_to(G.flat(G.vec(was[i][1])))])
+	t.ok(v.get("ready", false) and all > 3 and same == all, "дома встали там, где их видели издали: %d из %d" % [same, all])
+
+
 ## Подойти к селу издалека: дома видны раньше, чем до них дойти, и по дороге сами не прибавляются.
 func _walk(t: Node) -> void:
 	var F := G.folk
+	await _stay(t)
 	var all := []
 	for far: int in [9, 14, 20]:  # сёла редки: ищем и за дальними соседями
 		if all.is_empty():

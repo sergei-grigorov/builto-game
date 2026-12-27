@@ -882,7 +882,8 @@ func go_water(slip := false, shores: Array = []) -> void:
 	var spare := 1.0 if _len > 6.6 else 0.45
 	var deep := 1e9
 	var since := 0.0  # на каком метре дно последний раз было глубже
-	while gone < float(w.r) + _len + (0.0 if not far else 150.0 if _len > 6.6 else 45.0):
+	# Не всплыло там, где мерили, - катят ещё: бросить у кромки с пустой водой под килем нельзя, канатом его потом не сдёрнуть.
+	while gone < float(w.r) + _len + (150.0 if far and _len > 6.6 else 45.0 if far else 0.0 if swims else 14.0):
 		await get_tree().physics_frame
 		if not is_instance_valid(self) or lost:
 			return

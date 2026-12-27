@@ -1838,7 +1838,7 @@ func _follow(dt: float) -> Vector3:
 					_left = 0.0
 					_baffled()
 					return to if not _steps.is_empty() else Vector3.ZERO
-				if blind:
+				if blind and to.length() > float(s.r) + 3.0:  # а кому шага-другого не хватило, тот отсюда и дотянется
 					var over := Brain.footing(s.go)
 					global_position = Vector3(s.go.x, (over if over > G.world.top(s.go.x, s.go.z) + 0.05 else G.world.surface(s.go.x, s.go.z, minf(s.go.y, over) + 1.0)) + 0.1, s.go.z)
 				elif s.do in Toil.HARD and to.length() > float(s.r) + 3.0:

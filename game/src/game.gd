@@ -174,6 +174,22 @@ func _loading() -> void:
 	G.player.camera.cull_mask = 0
 
 
+var _again := false  # дощечка легла посреди игры: краски уже показаны, игрок стоит где поставили
+
+
+## Игрока перенесло далеко: пока вокруг не поднялся новый мир, глаза закрывает та же дощечка, что при входе.
+func cover(from: Vector3) -> void:
+	if _load or auto or G.flat(from).distance_to(G.flat(G.player.global_position)) < 60.0:
+		return
+	_again = true
+	_shown = 0
+	_home = 0
+	_pull = 0.0
+	G.player.active = false
+	_loading()
+	refresh_all()
+
+
 func _process(dt: float) -> void:
 	if G.player == null:
 		return
@@ -188,11 +204,11 @@ func _process(dt: float) -> void:
 	if _load:
 		var k := G.terrain.progress()
 		_bar.value = ART + _pull + (1.0 - ART - _pull) * (k * 0.75 + _warm.done() * 0.25 if _warm else k * 0.75)
-		if _warm == null:
+		if _warm == null and not _again:
 			_warm = Warm.new()
 			G.player.camera.add_child(_warm)
 			G.player.camera.cull_mask = Warm.LAYER
-		var ready_ := _warm.step(4000)
+		var ready_: bool = _again or _warm.step(4000)
 		if Quarter.warm(6000) and ready_ and k >= 1.0 and G.flora.settled() and _at_home(dt):
 			# Несколько кадров мир рисуется ещё под дощечкой: телефон готовит краски, и первый шаг выйдет без запинки.
 			G.player.camera.cull_mask = _mask
@@ -250,13 +266,15 @@ func _show_stats(dt: float) -> void:
 
 func _begin() -> void:
 	var p := G.player
-	if _data.is_empty() or p.vehicle == null and not _data.is_empty() and p.global_position.y < G.world.surface(p.global_position.x, p.global_position.z, p.global_position.y + 2.0):
+	if not _again and _data.is_empty() or p.vehicle == null and not _data.is_empty() and p.global_position.y < G.world.surface(p.global_position.x, p.global_position.z, p.global_position.y + 2.0):
 		p.global_position.y = G.world.surface(p.global_position.x, p.global_position.z, p.global_position.y + 2.5) + 0.3
 		p.reset_physics_interpolation()
 	if _warm:
 		_warm.queue_free()
 		_warm = null
+	_again = false
 	p.active = true
+	Sight.warm()
 	p.hands.refresh()
 	board = null
 	var l := _load.get_parent()
