@@ -601,7 +601,7 @@ func _populate(v: Dictionary) -> void:
 	var a: Vector3 = from.at
 	var g := G.vec(spot.gate)
 	var need := float(Traders.of(plan).deep)
-	G.job(func() -> void: q.way = Harbor.fairway(a, g, need), true)
+	G.ask(q, "way", func() -> Array: return Harbor.fairway(a, g, need))
 
 
 ## Промерить выход из порта: судно, которому из реки не выйти, туда и не заходило.
@@ -772,18 +772,20 @@ func _lay(plan: String, at: Transform3D, fn: Callable, veil := false, drop := Ca
 	G.job(func() -> void:
 		var later := v.assemble(Traders.parts(plan), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO))
 		Traders.sit(plan, v)
-		var pics := Shaped.prepare(v)
 		v.bilge.picture()  # обводы трюма: в кадре, где судно подходит близко, это рывок
 		for p in later:
 			if p.data.get("form", "") == "boat":
 				Boats.mesh(p.data.kind, true)
 				Boats.mesh(p.data.kind, false)
+		var hulls := Shaped.hulls(v)
 		(func() -> void:
-			if not is_same(_laying, q):
-				v.free()  # пока строили, мир уже другой
-				return
-			Shaped._baked.merge(pics, true)
-			q.later = later).call_deferred(), true)
+			Shaped.knead_all(hulls.map(func(h: Array) -> Array: return h[1]), func(pics: Array) -> void:
+				if not is_same(_laying, q):
+					v.free()  # пока строили, мир уже другой
+					return
+				for i in hulls.size():
+					Shaped._baked[hulls[i][0][0]] = [hulls[i][0][1], pics[i]]
+				q.later = later, at.origin)).call_deferred(), true, at.origin)
 
 
 var _outfit: Array[Dictionary] = []  # суда уже в мире, а припас им раскладывают следующими кадрами: {v, part, todo}
@@ -1124,7 +1126,7 @@ func _plot(t: Dictionary) -> void:
 	var from := G.vec(t.spot.gate) if t.spot.has("gate") else here
 	var to := G.vec(spot.gate)
 	t.at = G.arr(from)
-	G.job(func() -> void: q.way = Harbor.fairway(from, to, need), true)
+	G.ask(q, "way", func() -> Array: return Harbor.fairway(from, to, need))
 
 
 ## Товар с судна на склад порта, пока никто не видит: k - какую часть успели снять.
@@ -1249,7 +1251,7 @@ func _passing() -> void:
 		var p0 := G.vec(from.gate)
 		var p1 := G.vec(spot.gate)
 		var need := float(Traders.of(plan).deep)
-		G.job(func() -> void: q.way = Harbor.fairway(p0, p1, need), true)
+		G.ask(q, "way", func() -> Array: return Harbor.fairway(p0, p1, need))
 		return
 
 
@@ -1612,7 +1614,7 @@ func _ask(t: Dictionary, s: Vehicle, b: Dictionary, spot: Dictionary) -> void:
 	var need := float(t.need)
 	var q := {"t": t, "s": s, "b": b, "spot": spot, "way": null, "from": from}
 	_seek = q
-	G.job(func() -> void: q.way = Harbor.fairway(from, to, need), true)
+	G.ask(q, "way", func() -> Array: return Harbor.fairway(from, to, need))
 
 
 ## Путь найден: отдают концы.
@@ -1819,7 +1821,7 @@ func guide(k: Skipper, plan: String) -> void:
 		for q: Array in tries:
 			var way := Harbor.fairway(at, q[2], need)
 			if way.size() > 1:
-				out.merge({"to": q[0], "spot": q[1], "way": way})
+				out.merge.call_deferred({"to": q[0], "spot": q[1], "way": way})
 				return, true)
 
 
@@ -2306,20 +2308,18 @@ class Porter extends Brain:
 
 
 ## Базовая лодка в осях узла, у которого начало на 12 см ниже воды.
-static var _trim := Transform3D.IDENTITY
-
-
 static func trim_boat() -> Transform3D:
-	if _trim != Transform3D.IDENTITY:
-		return _trim
+	return G.once("trim", _trimmed)
+
+
+static func _trimmed() -> Transform3D:
 	var parts: Array = Rowing.base()
 	var turn := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
 	var low := 0.0
 	for p: Build.Piece in parts:
 		if p.data.get("form", "") == "keel":
 			low = (turn * p.xf).origin.y - Shaped.KEEL.x * 0.5
-	_trim = Transform3D(Basis.IDENTITY, Vector3(0, 0.12 - Rowing.draft(parts) - low, 0)) * turn
-	return _trim
+	return Transform3D(Basis.IDENTITY, Vector3(0, 0.12 - Rowing.draft(parts) - low, 0)) * turn
 
 
 ## Где лодкам стоять: у рыбацких мостков, носом к набережной, а в деревне - носом в песок по сторонам от мостков. [место, поворот].
@@ -2552,11 +2552,14 @@ class Craft:
 		_was = _key()
 		var q := {"spots": null}
 		_plan = q
-		var w := v
+		# Рабочему потоку - копия: порт тем временем живёт и меняется.
+		var w := {"shore": v.get("shore"), "yard": (v.get("yard", []) as Array).duplicate()}
+		if v.has("port"):
+			w.port = (v.port as Dictionary).duplicate(true)
 		var used := Dockside.hulls_near(G.arr_xf(v.port.xf).origin if v.has("port") else Vector3(v.shore[0], 0, v.shore[1]))
-		G.job(func() -> void:
+		G.ask(q, "spots", func() -> Array:
 			Skiff.warm()
-			q.spots = Dockside.moorings(w, used), true)
+			return Dockside.moorings(w, used))
 
 	func _key() -> String:
 		return "%s%s%d" % [v.has("port"), v.get("city", false), (v.get("port", {}).get("slips", []) as Array).size()]

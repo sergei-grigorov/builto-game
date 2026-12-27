@@ -266,9 +266,7 @@ static func _stone(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorA
 	if absf(off) < 0.8 * absf(t.basis.z.dot(Vector3(joints.far.x, 0, joints.far.y).abs())):
 		return false
 	var m := G.mesh(MASONRY[q[0]])
-	if not _arrays.has(m):
-		_arrays[m] = m.surface_get_arrays(0)
-	var a: Array = _arrays[m]
+	var a := _lists(m)
 	var place := Transform3D(t.basis * Basis.from_scale(s * Vector3(1.01, 1.01, 1.0)), t.origin)
 	var sides: Array[int] = [78 if off > 0.0 else 24]  # с какой вершины грань в сетке, см. G._pillow: торцы по 6, верх и низ, лица по 54
 	for e in 2:
@@ -686,10 +684,14 @@ static func _roof_ends(v: PackedVector3Array, n: PackedVector3Array, c: PackedCo
 			uv.append(Vector2(kind + DULL, 0))
 
 
+## Точки сетки. Каждый раз спрашивать у видеочипа долго.
+static func _lists(m: Mesh) -> Array:
+	var a: Variant = G.peek(_arrays, m)
+	return a if a != null else G.keep(_arrays, m, m.surface_get_arrays(0))
+
+
 static func _add(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, m: Mesh, t: Transform3D, turn: Basis, tint: Color) -> void:
-	if not _arrays.has(m):
-		_arrays[m] = m.surface_get_arrays(0)  # каждый раз спрашивать у видеочипа долго
-	var a: Array = _arrays[m]
+	var a := _lists(m)
 	var mv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var mn: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 	var mc: PackedColorArray = a[Mesh.ARRAY_COLOR] if a[Mesh.ARRAY_COLOR] else PackedColorArray()
@@ -711,16 +713,22 @@ static func _add(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArr
 
 
 static func model(key: String) -> Array:
-	if not _mesh.has(key):
+	var had: Variant = G.peek(_mesh, key)
+	if had == null:
 		var got: Variant = Baked.take(_pack_of(key), key)
 		if got == null:
 			var list := pieces(key)
 			got = [_make(key, list), Cover.of(list)]
 		for m: ArrayMesh in got[0]:
 			_painted(m)
-		_leaves[key] = got[1]
-		_mesh[key] = got[0]
-	return _mesh[key]
+		G.keep(_leaves, key, got[1])
+		had = G.keep(_mesh, key, got[0])
+	return had
+
+
+## Вылеплена ли модель.
+static func cooked(key: String) -> bool:
+	return G.peek(_mesh, key) != null
 
 
 ## В какой связке лежит модель, испечённая при сборке, см. Baked. Стройки и развалины не пекут: их лепят из целого дома.
@@ -730,7 +738,7 @@ static func _pack_of(key: String) -> String:
 
 static func _cover(key: String) -> ArrayOccluder3D:
 	if not _covers.has(key):
-		_covers[key] = Cover.form(_leaves[key]) if _leaves.has(key) else null
+		_covers[key] = Cover.form(G.peek(_leaves, key)) if G.peek(_leaves, key) != null else null
 	return _covers[key]
 
 
@@ -776,7 +784,7 @@ static var _drafts: Dictionary = {}  # вид дома -> начерченные
 
 
 static func cook(key: String) -> bool:
-	if _mesh.has(key):
+	if cooked(key):
 		return true
 	if _cooking != "":
 		return false
@@ -788,8 +796,8 @@ static func cook(key: String) -> bool:
 			(func() -> void:
 				for m: ArrayMesh in got[0]:
 					_painted(m)
-				_leaves[key] = got[1]
-				_mesh[key] = got[0]
+				G.keep(_leaves, key, got[1])
+				G.keep(_mesh, key, got[0])
 				_cooking = "").call_deferred())
 		return false
 	if Publics.is_key(whole) and not Publics.ready(whole):
@@ -797,7 +805,7 @@ static func cook(key: String) -> bool:
 	if Ruins.stage(key) == 0:
 		if cook(whole):
 			model(key)
-		return _mesh.has(key)
+		return cooked(key)
 	# Чертёж дома на сотни деталей считает рабочий поток: в кадре каждый новый вид дома стоил рывка.
 	if not _drafts.has(key):
 		_cooking = key
@@ -819,10 +827,10 @@ static func cook(key: String) -> bool:
 		(func() -> void:
 			for m: ArrayMesh in made:
 				_painted(m)
-			_mesh[key] = made
-			_leaves[key] = leaves
+			G.keep(_leaves, key, leaves)
+			G.keep(_mesh, key, made)
 			if key != whole:
-				Ruins._kept[key] = list
+				G.keep(Ruins._kept, key, list)
 			_cooking = "").call_deferred())
 	return false
 
@@ -865,12 +873,10 @@ static func _ready_part(draft: Dictionary, us: int) -> bool:
 
 ## Числа готовой сетки спрашиваем у видеочипа один раз: это долго и можно только в главном потоке.
 static func _prime(m: Mesh, key: String) -> bool:
-	if m == null or _arrays.has(m) and _mean.has(key):
+	if m == null or G.peek(_arrays, m) != null and G.peek(_mean, key) != null:
 		return false
-	if not _arrays.has(m):
-		_arrays[m] = m.surface_get_arrays(0)
-	Paint.learn(key, _arrays[m][Mesh.ARRAY_COLOR], m)
-	_mean[key] = Paint._avg[key]
+	Paint.learn(key, _lists(m)[Mesh.ARRAY_COLOR], m)
+	G.keep(_mean, key, G.peek(Paint._avg, key))
 	return true
 
 
@@ -916,10 +922,10 @@ static func warm(us: int) -> bool:
 static func _dye(paint: Variant, m: Mesh, key: String) -> Color:
 	if str(paint) == "":
 		return Color.WHITE
-	if not _mean.has(key):
+	if G.peek(_mean, key) == null:
 		_prime(m, key)
 	var c := Color(str(paint))
-	var g: Vector3 = _mean[key]
+	var g: Vector3 = G.peek(_mean, key)
 	return Color(clampf(c.r / maxf(g.x, 0.12), 0.05, 4.0), clampf(c.g / maxf(g.y, 0.12), 0.05, 4.0), clampf(c.b / maxf(g.z, 0.12), 0.05, 4.0))
 
 
@@ -2039,7 +2045,7 @@ func _fold(t: Town, i: int, quick := false) -> void:
 	t.drop.append_array(r.ids)
 	if quick:
 		_clear(t, 1e9)
-	elif not t.fine.has(i) and _mesh.has(t.v.lots[i][4]):
+	elif not t.fine.has(i) and cooked(t.v.lots[i][4]):
 		# Модель - сразу: до ближайшей перерисовки вместо дома зияло бы пустое место.
 		t.fine[i] = _still(t, model(t.v.lots[i][4])[0], xf(t.v.lots[i]) * SNUG)
 		_curb(t, i)
@@ -2178,33 +2184,33 @@ func _till(t: Town, me: Vector3) -> void:
 		var id: String = t.v.id
 		var at: Vector3 = t.v.p
 		var bare: bool = cold == 1 or t.v.has("empty")
-		G.job(func() -> void:
-			var all := [Acres.flat(list.filter(func(a: Array) -> bool: return int(a[5]) == 2), at, bare)]
-			for a: Array in list:
-				all.append(Acres.close(a, at, bare) if int(a[5]) != 2 else null)
-			for a: Array in list:
-				all.append(Acres.plants(a, at) if int(a[5]) != 2 and not bare else null)
-			for a: Array in list:
-				all.append(Acres.flat([a], at, bare) if int(a[5]) != 2 else null)
-			(func() -> void:
-				_cooking = ""
-				if towns.get(id) != t:
-					return
-				for n: Variant in t.land:
-					if n is Node:
-						(n as Node).queue_free()
-				t.land = []
-				for i in all.size():
-					if all[i] == null or (all[i] as ArrayMesh).get_surface_count() < 1:
-						continue
-					var n := _still(t, all[i], Transform3D(Basis.IDENTITY, at))
-					if i > 0:
-						var part := (i - 1) / list.size()
-						if part == 2:
-							n.visibility_range_begin = Acres.NEAR  # издали лоскутом, рядом - вскопанная земля
-						else:
-							n.visibility_range_end = Acres.NEAR if part == 0 else 38.0
-					t.land.append(n)).call_deferred())
+		var own := list.duplicate(true)  # лепят рабочие потоки, а пашню тем временем могут прирезать
+		var parts: Array[Callable] = [func() -> ArrayMesh: return Acres.flat(own.filter(func(a: Array) -> bool: return int(a[5]) == 2), at, bare)]
+		for part in 3:
+			for a: Array in own:
+				parts.append(func() -> ArrayMesh:
+					if int(a[5]) == 2 or part == 1 and bare:
+						return null
+					return Acres.close(a, at, bare) if part == 0 else Acres.plants(a, at) if part == 1 else Acres.flat([a], at, bare))
+		G.batch(parts, func(all: Array) -> void:
+			_cooking = ""
+			if towns.get(id) != t:
+				return
+			for n: Variant in t.land:
+				if n is Node:
+					(n as Node).queue_free()
+			t.land = []
+			for i in all.size():
+				if all[i] == null or (all[i] as ArrayMesh).get_surface_count() < 1:
+					continue
+				var n := _still(t, all[i], Transform3D(Basis.IDENTITY, at))
+				if i > 0:
+					var part := (i - 1) / own.size()
+					if part == 2:
+						n.visibility_range_begin = Acres.NEAR  # издали лоскутом, рядом - вскопанная земля
+					else:
+						n.visibility_range_end = Acres.NEAR if part == 0 else 38.0
+				t.land.append(n), at)
 	for i in list.size():
 		var a: Array = list[i]
 		if int(a[5]) == 1:
@@ -2358,7 +2364,7 @@ func _draw(t: Town, me: Vector3) -> void:
 	var shut := {}
 	for i in lots.size():
 		var l: Array = lots[i]
-		if int(l[6]) != 1 or not _mesh.has(l[4]) or t.real.has(i) and t.real[i].get("seen", false):
+		if int(l[6]) != 1 or not cooked(l[4]) or t.real.has(i) and t.real[i].get("seen", false):
 			continue
 		var spot := _spot(t, i, l)
 		var f: Transform3D = spot.f

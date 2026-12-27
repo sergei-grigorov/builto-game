@@ -364,9 +364,10 @@ func _fresh(lv: Array) -> void:
 		return
 	_sign = now
 	_busy = true
-	var list := ship.parts.duplicate()
+	# Обставляет рабочий поток: детали, чьи данные он читает, - своими копиями, на судне они живут дальше.
+	var list := ship.parts.map(func(p: Build.Piece) -> Build.Piece: return Draft._copy(p, Transform3D.IDENTITY) if p.item == "table" or p.data.get("form", "") == "galley" else p)
 	var hull := Hull.new(s, keel.xf)
-	var home: Dictionary = keel.data.get("home", {})
+	var home: Dictionary = (keel.data.get("home", {}) as Dictionary).duplicate(true)
 	var q := Berth.quarters(ship)
 	var live := list.any(func(p: Build.Piece) -> bool: return p.data.has("berth"))
 	var tiers: Array = []

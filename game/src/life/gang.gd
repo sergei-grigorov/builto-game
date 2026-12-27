@@ -309,8 +309,9 @@ class Band:
 			for id: String in ids:
 				var p := Mine.vein(w, near, Mine.mat_of(id), Mine.SEEK)
 				if p != Vector3.INF:
-					m.id = id
-					Mine._found.call_deferred(s, m, p)
+					(func() -> void:
+						m.id = id
+						Mine._found(s, m, p)).call_deferred()
 					return
 			Mine._found.call_deferred(s, m, Vector3.INF), true)
 

@@ -6,7 +6,6 @@ const DIR := "res://assets/baked/"
 const SRC: Array[String] = ["res://src/build", "res://src/defs", "res://src/life"]
 
 static var live := false  # считать самим: так просят выпечка и проверки
-static var took := 0  # сколько раз взяли готовое
 static var _sizes: Variant = null  # имя -> [сколько байт без сжатия, сетки ли это, что в связке], пусто - запечённого нет
 static var _lock := Mutex.new()
 
@@ -20,7 +19,6 @@ static func take(name: String, part := "") -> Variant:
 	if raw.size() != q[0]:
 		push_error("запечённое не читается: " + name)
 		return null
-	took += 1
 	var got: Variant = bytes_to_var(raw)
 	return unpack(got if part == "" else got.get(part))
 

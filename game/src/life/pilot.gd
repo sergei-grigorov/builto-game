@@ -8,6 +8,7 @@ const CELL := 3.0  # клетка карты воды, м
 const HALF := 44  # клеток от судна до края карты
 const SIDE := HALF * 2 + 1
 const HEADS := 8  # направлений корпуса на пол-оборота: нос и корма равноценны
+const KEEL: Array[float] = [-0.47, 0.0, 0.47, -0.27, 0.27]  # где под корпусом меряют глубину: между носом и миделем тоже бывает бугор
 const SPARE := 700  # мкс на поиск за шаг физики
 const MOVES: Array[Vector2i] = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(1, -1), Vector2i(-1, -1), Vector2i(1, 1), Vector2i(-1, 1)]
 
@@ -399,8 +400,8 @@ func _open_path(margin: float) -> void:
 	stage = "path"
 	_margin = margin
 	_step = clampf(v._len * 0.14, 1.6, 4.0)
-	_low = v.draft() - 0.15  # в осадку уже заложен запас, а шестами ведут и впритирку ко дну
-	for e: float in [-0.45, 0.0, 0.45]:
+	_low = v.draft() + (0.10 if margin > 0.15 else -0.15)  # сперва ищут, где под килем есть вода, а нет такой дороги - ведут и впритирку ко дну
+	for e: float in KEEL:
 		_low = minf(_low, depth(_at + Vector3(sin(_yaw), 0, cos(_yaw)) * v._len * e) - 0.05)
 	_box = _shapes(margin)
 	_tight = _shapes(-0.1)
@@ -435,9 +436,10 @@ func _fits(x: int, z: int, h: int, half := 0.0) -> int:
 	var yaw := _yaw + (h + half) * PI / HEADS
 	var ok := 1
 	var d := Vector3(sin(yaw), 0, cos(yaw))
-	for e: float in [-0.47, 0.0, 0.47]:
+	for e: float in KEEL:
 		if depth(p + d * v._len * e) < _low:
 			ok = 0
+			break
 	if ok == 1:
 		var near := maxi(absi(x), absi(z)) <= 2
 		var core := {}
