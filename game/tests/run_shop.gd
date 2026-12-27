@@ -123,6 +123,7 @@ func _open(t: Node, shop: Dictionary) -> Person:
 		if is_instance_valid(q):
 			var m: Person = q
 			var gate: Vector3 = Shops.frame(shop) * (ShopPlan.spots(int(shop.size)).way[0] as Vector3)
+			print("      в обход воды: %s" % [Array(m._bank).map(func(p: Vector3) -> Vector3: return p.snappedf(0.1))])
 			print("      дорожка %s, цель %s, упирался %d, яма впереди %s" % [Array(m._path).map(func(p: Vector3) -> Vector3: return p.snappedf(0.1)), gate.snappedf(0.1), m._path_v, Pits.near(m.global_position, gate).size()])
 			for e: Array in Detour.near(m.global_position, gate) + Route.stacks(v) + Route.yards(v, v.fire) + Pits.near(m.global_position, gate):
 				if Route.gap(e, m.global_position) < 3.0:
