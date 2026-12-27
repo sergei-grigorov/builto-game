@@ -293,10 +293,13 @@ static func dormer(k: Pack, at: Vector3, w: float, h: float, slope: float, mat: 
 	k.on("roof")
 	var deep := minf(h / slope + 0.05, 2.4)
 	var hw := w * 0.5 + 0.17
-	k.all([p("plaster", at + Vector3(0, -0.12, 0), Vector3(hw * 2.0, 0.40, 0.14), 0.0, {"paint": paint, "nail": true})], Transform3D.IDENTITY, 21.0)
+	k.all([p("plaster", at + Vector3(0, -0.02, 0), Vector3(hw * 2.0, 0.22, 0.14), 0.0, {"paint": paint, "nail": true})], Transform3D.IDENTITY, 21.0)
 	for s: float in [-1.0, 1.0]:
-		k.all([p("plaster", at + Vector3(s * (hw - 0.07), h * 0.5 - 0.04, 0), Vector3(0.14, h + 0.54, 0.16), 0.0, {"paint": paint, "nail": true})], Transform3D.IDENTITY, 21.0)
-		k.all([p("plaster", at + Vector3(s * (hw - 0.05), h * 0.5 - 0.04, deep * 0.5), Vector3(0.10, h + 0.54, deep), 0.0, {"paint": paint, "nail": true})], Transform3D.IDENTITY, 21.0)
+		k.all([p("plaster", at + Vector3(s * (hw - 0.07), h * 0.5 + 0.05, 0), Vector3(0.14, h + 0.36, 0.16), 0.0, {"paint": paint, "nail": true})], Transform3D.IDENTITY, 21.0)
+		# Щека только над скатом: прямоугольная уходила сквозь крышу в комнату.
+		var tall := h + 0.36
+		var run := minf(tall / slope, 3.0)
+		k.all([p("plaster", at + Vector3(s * (hw - 0.05), h * 0.5 + 0.05, run * 0.5), Vector3(0.10, tall, run), 0.0, {"paint": paint, "nail": true, "trim": "cheek:1"})], Transform3D.IDENTITY, 21.0)
 		# Кровелька: два ската к своему коньку.
 		var a := 0.62
 		var len := (hw + 0.16) / cos(a)
@@ -310,16 +313,17 @@ static func dormer(k: Pack, at: Vector3, w: float, h: float, slope: float, mat: 
 
 ## Печная труба: из кровли от from до top, наверху расширение и поддувало.
 ## deep и yaw - дымоход плашмя к стене, у которой стоит очаг.
-static func chimney(k: Pack, x: float, z: float, from: float, top: float, skin := "ashlar", s := 0.62, deep := 0.0, yaw := 0.0) -> void:
+static func chimney(k: Pack, x: float, z: float, from: float, top: float, skin := "ashlar", s := 0.62, deep := 0.0, yaw := 0.0, stands := false) -> void:
 	k.on("roof")
 	var h := top - from
 	var e := deep if deep > 0.0 else s
+	var base := {"nail": true, "stack": true} if stands else {"nail": true}  # кладка очага под ней стоит на своём основании
 	if skin == "ashlar":
-		k.put(p("ashlar", Vector3(x, from + h * 0.5, z), Vector3(s, h, e), yaw, {"pipe": true}), 60.0)
+		k.put(p("ashlar", Vector3(x, from + h * 0.5, z), Vector3(s, h, e), yaw, base.merged({"pipe": true})), 60.0)
 	else:
-		k.put(p("brick", Vector3(x, from + h * 0.5, z), Vector3(s, h, e), yaw, {"paint": {"brick_brown": "8a4834", "brick_yellow": "d3aa66"}.get(skin, "ae5338")}), 60.0)
-	k.put(p("ashlar", Vector3(x, top + 0.06, z), Vector3(s + 0.20, 0.14, e + 0.20), yaw), 61.0)
-	k.put(p("ashlar", Vector3(x, top + 0.24, z), Vector3(s * 0.66, 0.24, e * 0.66), yaw, {"paint": "8d8478"}), 62.0)
+		k.put(p("brick", Vector3(x, from + h * 0.5, z), Vector3(s, h, e), yaw, base.merged({"paint": {"brick_brown": "8a4834", "brick_yellow": "d3aa66"}.get(skin, "ae5338")})), 60.0)
+	k.put(p("ashlar", Vector3(x, top + 0.06, z), Vector3(s + 0.20, 0.14, e + 0.20), yaw, {"nail": true}), 61.0)
+	k.put(p("ashlar", Vector3(x, top + 0.24, z), Vector3(s * 0.66, 0.24, e * 0.66), yaw, {"paint": "8d8478", "nail": true}), 62.0)
 
 
 # --- снаружи у двери

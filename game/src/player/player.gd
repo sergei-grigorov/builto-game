@@ -102,7 +102,7 @@ func _ready() -> void:
 	camera.top_level = true
 	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	camera.near = 0.04
-	camera.cull_mask = 0xFFFFF & ~Shade.LAYER
+	camera.cull_mask = 0xFFFFF & ~(Shade.LAYER | Shade.LIVE)
 	camera.far = 2400.0
 	camera.fov = 72.0
 	add_child(camera)
@@ -475,8 +475,8 @@ func _move(dt: float) -> void:
 	_vy_was = velocity.y
 	var fly := not is_on_floor()
 	_stair(dt)
-	# На плаву судно для пловца - не стена, и он для судна не камень: корпус отодвигает его, а сам идёт дальше.
-	var afloat := in_water and not climbing and deck == null
+	# Судно на ходу для пловца - не стена, и он для судна не камень: корпус отодвигает его, а сам идёт дальше.
+	var afloat := in_water and not climbing and deck == null and _rammed()
 	if afloat != _free_swim:
 		_free_swim = afloat
 		collision_mask = (collision_mask & ~G.LAYER_VEHICLE) if afloat else (collision_mask | G.LAYER_VEHICLE)
@@ -616,6 +616,22 @@ func _swim(dir: Vector3, dt: float, over: float) -> void:
 
 
 var _free_swim := false
+
+
+## Идёт ли на пловца судно. Кто внутри обводов - стоит в лодке или в залитом трюме, того борт и дно держат как всегда.
+func _rammed() -> bool:
+	for n: Node in G.game.vehicles.get_children():
+		var v := n as Vehicle
+		if v == null or not v._afloat or v._len < 4.0 or v.linear_velocity.length() < 0.3:
+			continue
+		var o := v.global_transform.affine_inverse() * global_position
+		var hl := v._len * 0.5
+		if absf(o.z) > hl + 2.0 or absf(o.x) > v._wide * 0.5 + 2.0:
+			continue
+		var k := absf(o.x) / maxf(v._wide * 0.5, 0.1) + pow(minf(absf(o.z) / hl, 1.2), 4.0)
+		if k > (0.72 if _free_swim else 0.95):
+			return true
+	return false
 
 
 ## Корпус рядом выталкивает пловца наружу и ведёт перед собой.

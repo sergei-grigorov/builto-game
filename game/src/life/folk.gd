@@ -522,6 +522,12 @@ func _grow(v: Dictionary) -> void:
 	if v.has("tear"):
 		_tear(v)
 		return
+	if v.has("keel_wait"):
+		if not keel_waits(v) and not (v.queue as Array).is_empty():
+			if v.get("crew"):
+				(v.crew as Crew).begin(v.done[-1])
+			_begun(v)
+		return
 	if (v.queue as Array).is_empty() and v.get("stage", "") == "" and elder.steward.waits(v):
 		# Приказ старосты: берутся сразу, не дожидаясь своей очереди.
 		v.work = 0.0
@@ -1480,8 +1486,11 @@ func _water_work(v: Dictionary, k: String) -> void:
 		v.site = p - Vector3(cos(a), 0, sin(a)) * 3.0
 	elif k in ["port", "wharf"]:
 		_quay(v, Transform3D(Basis(Vector3.UP, yaw), p - Vector3(cos(a), 0, sin(a)) * 2.0), k == "port")
-	else:
+	elif _keel_ripe(v, k):
 		_lay_keel(v, k)
+	else:
+		v.keel_wait = k
+		v.queue = []
 	v.plots.append(G.arr(v.get("site", p)))
 
 
@@ -1631,6 +1640,41 @@ func _yard(v: Dictionary) -> Array:
 
 
 ## Заложить судно: полозья от берега в глубину, корпус на подпорках. Дальше его собирает артель.
+static var _hulls: Dictionary = {}  # чертёж -> готов ли; считает рабочий поток
+
+
+## Готов ли чертёж судна, которое закладывают. Посчитать его в кадре - остановка на секунды, поэтому считает поток, а деревня подождёт.
+func _keel_ripe(v: Dictionary, k: String) -> bool:
+	if _yard(v).is_empty() or k in Dinghy.KINDS and Dinghy.known(k):
+		return true
+	var own := Traders.home(v, k)
+	var name := own if own != "" else harbor.tuned(v, k)
+	var small := k in Dinghy.KINDS
+	if not _hulls.has(name):
+		_hulls[name] = false
+		G.job(func() -> void:
+			if small:
+				Dinghy.sample(k)
+			else:
+				Traders.parts(name)
+			(func() -> void: _hulls[name] = true).call_deferred())
+	return _hulls[name]
+
+
+## Ждёт ли деревня чертёж. now - ждать некогда, считаем сразу.
+func keel_waits(v: Dictionary, now := false) -> bool:
+	if not v.has("keel_wait"):
+		return false
+	if not now and not _keel_ripe(v, v.keel_wait):
+		return true
+	var k: String = v.keel_wait
+	v.erase("keel_wait")
+	_lay_keel(v, k)
+	if not (v.plots as Array).is_empty() and v.has("site"):
+		v.plots[-1] = G.arr(v.site)
+	return false
+
+
 func _lay_keel(v: Dictionary, k: String) -> void:
 	var y := _yard(v)
 	if y.is_empty():
@@ -1777,6 +1821,7 @@ func spawn_boat(t: Transform3D, kind := "boat") -> Vehicle:
 
 
 func _finish(v: Dictionary) -> void:
+	keel_waits(v, true)
 	while v.has("tear"):  # старый дом разобран до того, как встанет новый, иначе из стен торчат куски прежней крыши
 		_tear(v, true)
 	for q: Array in v.queue:

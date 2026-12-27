@@ -11,6 +11,7 @@ var _i := -1
 var _t := 0.0
 var _n := 0
 var _gpu := 0.0
+var _dark := 0.0  # видеочип на картах теней: в счёт главного вида они не входят
 var _rows: Array[String] = []
 var _base := 0.0
 var _label: Label
@@ -41,7 +42,8 @@ func _ready() -> void:
 	get_tree().process_frame.connect(func() -> void: _at = Time.get_ticks_usec())
 	RenderingServer.frame_pre_draw.connect(_pre)
 	RenderingServer.frame_post_draw.connect(_post)
-	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	for v: Viewport in [get_viewport(), G.sky._shade, G.sky._shade._still]:
+		RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(), true)
 	Options._wait = 1e9
 	_was_scale = get_viewport().scaling_3d_scale
 	get_viewport().scaling_3d_scale = 0.75
@@ -61,6 +63,7 @@ func _ready() -> void:
 		[Lang.t("без дальнего леса"), func() -> Callable: return _hide([G.flora.field.node])],
 		[Lang.t("без бугров земли"), func() -> Callable: return _hide(_lumps())],
 		[Lang.t("без построек"), func() -> Callable: return _hide([G.build, G.fires])],
+		[Lang.t("без судов"), func() -> Callable: return _hide([G.game.vehicles])],
 		[Lang.t("без людей и зверей"), func() -> Callable: return _hide([G.folk, G.fauna, G.loose])],
 		[Lang.t("без ближней земли"), func() -> Callable: return _hide(_chunks())],
 		[Lang.t("без дальней земли"), func() -> Callable: return _hide(G.terrain._tiles.values())],
@@ -68,7 +71,7 @@ func _ready() -> void:
 		[Lang.t("без неба"), func() -> Callable: return _hide([G.sky._dome])],
 		[Lang.t("земля одним цветом"), func() -> Callable: return _flat(Terrain.PAINTED + ["terrain_far:mid", "terrain_far:far"])],
 		[Lang.t("кромка дёрна как дорога"), func() -> Callable: return _swap({"edge": "bare", "edge:fine": "bare:fine"})],
-		[Lang.t("предметы одним цветом"), func() -> Callable: return _flat(["multi", "multi:plain", "multi:grass", "multi:built", "built", "leaf", "leaf:0", "leaf:1", "leaf:2", "leaf:3", "leaf:4", "multi:0", "multi:1", "multi:2", "multi:3", "multi:4", "solid", "solid:skin", "person"])],
+		[Lang.t("предметы одним цветом"), func() -> Callable: return _flat(["multi", "multi:plain", "multi:grass", "multi:built", "built", "house", "leaf", "leaf:0", "leaf:1", "leaf:2", "leaf:3", "leaf:4", "multi:0", "multi:1", "multi:2", "multi:3", "multi:4", "solid", "solid:skin", "person"])],
 		[Lang.t("совсем пусто"), func() -> Callable: return _hide(_all())],
 		[Lang.t("пусто, чёткость 50%"), func() -> Callable:
 			var back := _hide(_all())
@@ -133,7 +136,7 @@ func _swap(pairs: Dictionary) -> Callable:
 
 
 func _all() -> Array:
-	return G.flora._grass.values() + _plants() + [G.flora.field.node] + _chunks() + G.terrain._tiles.values() + _water() + [G.sky._dome, G.player.hands, G.fauna, G.folk, G.build, G.loose, G.fires, G.hud.pad]
+	return G.flora._grass.values() + _plants() + [G.flora.field.node] + _chunks() + G.terrain._tiles.values() + _water() + [G.sky._dome, G.player.hands, G.fauna, G.folk, G.build, G.loose, G.fires, G.game.vehicles, G.hud.pad]
 
 
 ## Мелкая сетка земли у ног, см. Bumps.
@@ -192,19 +195,23 @@ func _process(dt: float) -> void:
 	if _i >= 0 and _i < _steps.size() and _t > SETTLE:
 		_n += 1
 		_gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+		var s: Shade = G.sky._shade
+		for v: SubViewport in ([s] if s.drawn else []) + ([s._still] if s.shot else []):
+			_dark += RenderingServer.viewport_get_measured_render_time_gpu(v.get_viewport_rid())
 	if _i >= 0 and _t < SETTLE + LONG:
 		return
 	if _i >= 0:
 		var ms := (_t - SETTLE) * 1000.0 / maxi(1, _n)
 		if _i == 0:
 			_base = ms
-		_rows.append(Lang.t("%s: %.1f мс (%+.1f), видеочип %.1f, расчёты %.1f, вывод %.1f") % [_steps[_i][0], ms, ms - _base, _gpu / maxi(1, _n), _logic / maxi(1, _n) / 1000.0, _draw / maxi(1, _n) / 1000.0])
+		_rows.append(Lang.t("%s: %.1f мс (%+.1f), видеочип %.1f, тени %.1f, расчёты %.1f, вывод %.1f") % [_steps[_i][0], ms, ms - _base, _gpu / maxi(1, _n), _dark / maxi(1, _n), _logic / maxi(1, _n) / 1000.0, _draw / maxi(1, _n) / 1000.0])
 		if _undo.is_valid():
 			_undo.call()
 	_i += 1
 	_t = 0.0
 	_n = 0
 	_gpu = 0.0
+	_dark = 0.0
 	_logic = 0.0
 	_draw = 0.0
 	if _i >= _steps.size():

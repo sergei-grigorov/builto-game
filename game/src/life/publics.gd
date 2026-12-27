@@ -432,10 +432,10 @@ static func _draft(key: String) -> Array:
 			if not (e[3] as Dictionary).has("fire") or WAYS[make_of(key)] == "stilt":
 				continue
 			var t: Transform3D = e[1]
-			var at := t.origin + t.basis.z * 0.27
+			var at := t.origin + (t.basis.z * 0.20 + t.basis.x * 0.18 if e[0] == "stove" else t.basis.z * 0.27)
 			if not pipes.any(func(q: Array) -> bool: return Vector2(q[1].x - at.x, q[1].z - at.z).length() < 1.05):
 				var from := (HouseBuild.STOVE if e[0] == "stove" else HouseBuild.HOOD) + t.origin.y - 0.04
-				k.stack(Vector3(at.x, from, at.z), 0.62, 0.50, maxf(top if top > 0.0 else _peak(k.out) + 0.6, from + 1.0) - from, "c98a68")
+				k.stack(Vector3(at.x, from, at.z), 0.62, 0.62 if e[0] == "stove" else 0.50, maxf(top if top > 0.0 else _peak(k.out) + 0.6, from + 1.0) - from, "c98a68")
 		k.out.append_array(fit)
 	return k.out
 

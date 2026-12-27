@@ -2312,7 +2312,7 @@ func _o_ship_part(q: Build.Piece) -> void:
 	if q.v and G.player.deck == q.v and not q.v.rows.is_empty() and form in ["rib", "deck", "grate", "keel", "inner", "skin", "cap", "kit"]:
 		# В лодке не выцеливают банку: стоишь рядом с парой вёсел - садись.
 		var here := q.v.global_transform.affine_inverse() * G.player.global_position
-		if q.v.rows.any(func(r: Rowing) -> bool: return is_instance_valid(r) and absf(r.position.z - 0.32 - here.z) < 1.3):
+		if q.v.rows.any(func(r: Rowing) -> bool: return is_instance_valid(r) and absf(r.position.z - 0.32 - here.z) < (2.2 if q.v._len < 5.0 else 1.3)):
 			var row := Build.Piece.new()
 			for p: Build.Piece in q.v.parts:
 				if p == q.v.rows[q.v._pair_at(here.z)].piece:

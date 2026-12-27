@@ -7,7 +7,7 @@ varying vec2 mark; // высота в мире и сила тени
 
 void vertex() {
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	mark = vec2(world.y, shade_left(world.xz));
+	mark = vec2(world.y, shade_share(CAMERA_VISIBLE_LAYERS, world.xz));
 }
 
 void fragment() {

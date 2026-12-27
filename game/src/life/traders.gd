@@ -84,7 +84,7 @@ static func parts(plan: String, stage := 3) -> Array:
 		had = Whole.list(Kinds.order(plan.trim_prefix(MARK)))
 		_lock.lock()
 		if _kept.size() > 5:
-			_kept.clear()
+			_kept.erase(_kept.keys()[0])
 		_kept[plan] = had
 		_lock.unlock()
 	if stage < 3:

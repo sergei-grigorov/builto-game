@@ -44,37 +44,52 @@ static var _jobs: Array[int] = []
 
 
 static func load_art() -> void:
+	for f in art_steps():
+		f.call()
+
+
+## То же по частям: каждую модель лепит свой шаг, чтобы меню и шкала под ним жили. Порядок важен.
+static func art_steps() -> Array[Callable]:
+	var out: Array[Callable] = []
 	if not _models.is_empty():
-		return
-	_mold_id = PhysicsServer3D.space_create()
-	_mold = PhysicsServer3D.space_get_direct_state(_mold_id)
-	var lib: MeshLibrary = load("res://assets/models/models.res")
-	for i in lib.get_item_list():
-		_models[lib.get_item_name(i)] = lib.get_item_mesh(i)
-	var helm: Mesh = _models.get("f_helm")
-	if helm and _rim(helm) < 0.0:
-		_models["f_helm"] = _about(helm)  # слеплен колесом к носу: рулевой видел бы перед собой стойку
+		return out
+	out.append(func() -> void:
+		_mold_id = PhysicsServer3D.space_create()
+		_mold = PhysicsServer3D.space_get_direct_state(_mold_id)
+		var lib: MeshLibrary = load("res://assets/models/models.res")
+		for i in lib.get_item_list():
+			_models[lib.get_item_name(i)] = lib.get_item_mesh(i))
+	out.append(func() -> void:
+		var helm: Mesh = _models.get("f_helm")
+		if helm and _rim(helm) < 0.0:
+			_models["f_helm"] = _about(helm))  # слеплен колесом к носу: рулевой видел бы перед собой стойку
 	for n: String in ["p_brick", "p_brick2", "p_plank", "p_plank_dark", "p_block", "p_ashlar", "p_plaster", "p_beam", "p_adobe", "p_tiles", "p_thatch", "p_shingle", "p_cloth", "p_ice", "p_metal"]:
-		if _models.has(n):
-			_models[n + "_far"] = _slab(_models[n], false, (PILLOW.get(n, [Vector3.ZERO]) as Array)[0])
-	if _models.has("p_ashlar"):
-		_models["p_step"] = _plain(_models["p_ashlar"], 13.0)
+		out.append(func() -> void:
+			if _models.has(n):
+				_models[n + "_far"] = _slab(_models[n], false, (PILLOW.get(n, [Vector3.ZERO]) as Array)[0]))
+	out.append(func() -> void:
+		if _models.has("p_ashlar"):
+			_models["p_step"] = _plain(_models["p_ashlar"], 13.0))
 	for n: String in PILLOW:
-		if _models.has(n):
-			_models[n + "_mid"] = _pillow(_models[n], PILLOW[n][0], PILLOW[n][1])
-			_models[n + "_grout"] = _grout(_models[n + "_far"])
+		out.append(func() -> void:
+			if _models.has(n):
+				_models[n + "_mid"] = _pillow(_models[n], PILLOW[n][0], PILLOW[n][1])
+				_models[n + "_grout"] = _grout(_models[n + "_far"]))
 	for n: String in ["p_log1", "p_peeled1", "p_bamboo", "p_stick"]:
-		if _models.has(n):
-			_models[n + "_far"] = _prism(_models[n], 7)
-	_models["p_mast"] = Rig._mesh_of("mast")
-	Snares.keep()
-	Stock.keep()
+		out.append(func() -> void:
+			if _models.has(n):
+				_models[n + "_far"] = _prism(_models[n], 7))
+	out.append(func() -> void: _models["p_mast"] = Rig._mesh_of("mast"))
+	out.append(Snares.keep)
+	out.append(Stock.keep)
 	for k: String in ["spar", "tube", "furl", "square", "course", "topsail", "gaff", "slant", "lateen", "lug"]:
-		Rig._mesh_of(k)  # заранее: иначе парус лепился бы в тот миг, когда к берегу подходит первое судно
-	var pl: MeshLibrary = load("res://assets/models/people.res")
-	for i in pl.get_item_list():
-		_people[pl.get_item_name(i)] = pl.get_item_mesh(i)
-	meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/meta.json"))
+		out.append(func() -> void: Rig._mesh_of(k))  # заранее: иначе парус лепился бы в тот миг, когда к берегу подходит первое судно
+	out.append(func() -> void:
+		var pl: MeshLibrary = load("res://assets/models/people.res")
+		for i in pl.get_item_list():
+			_people[pl.get_item_name(i)] = pl.get_item_mesh(i))
+	out.append(func() -> void: meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/meta.json")))
+	return out
 
 
 ## Где вдоль судна обод штурвала: выше стойки только он. Больше нуля - со стороны рулевого.
@@ -475,12 +490,14 @@ const PAINTS: Dictionary = {
 	"sky": {"clouds": "clouds"},
 	"solid": {"ground": "ground", "lumps": "lumps"},
 	"multi": {"ground": "ground", "lumps": "lumps"},
+	"house": {"ground": "ground", "lumps": "lumps"},
+	"melt": {"ground": "ground", "lumps": "lumps"},
 	"built": {"ground": "ground"},
 	"leaf": {"ground": "ground"},
 	"leaf_near": {"ground": "ground"},
 }
 ## У каких материалов есть контур и какой.
-const INK: Dictionary = {"solid": "ink", "solid:skin": "ink:skin", "solid:flip": "ink", "multi": "ink", "person": "ink:skin", "person:hand": "ink:hand", "solid:hand": "ink:hand", "multi:built": "ink", "built": "ink", "leaf": "ink", "leaf_near": "ink", "leaf:0": "ink:0", "leaf:1": "ink:1", "leaf:2": "ink:2", "leaf:3": "ink:3", "leaf:4": "ink:4", "multi:0": "ink:0", "multi:1": "ink:1", "multi:2": "ink:2", "multi:3": "ink:3", "multi:4": "ink:4"}
+const INK: Dictionary = {"solid": "ink", "solid:skin": "ink:skin", "solid:flip": "ink", "multi": "ink", "person": "ink:skin", "person:hand": "ink:hand", "solid:hand": "ink:hand", "multi:built": "ink", "built": "ink", "house": "ink", "leaf": "ink", "leaf_near": "ink", "leaf:0": "ink:0", "leaf:1": "ink:1", "leaf:2": "ink:2", "leaf:3": "ink:3", "leaf:4": "ink:4", "multi:0": "ink:0", "multi:1": "ink:1", "multi:2": "ink:2", "multi:3": "ink:3", "multi:4": "ink:4"}
 
 
 ## Материалы на весь мир одни и те же - меньше переключений у видеочипа. После двоеточия - разновидность:
@@ -516,6 +533,7 @@ static func mat(name: String) -> ShaderMaterial:
 
 
 const PLAIN_KINDS: Array[int] = [0, 12, 13, 16, 17, 18, 19, 20, 22, 23, 24, 25]  # виды, которым хватает лёгкого шейдера built
+const HOUSE_KINDS: Array[int] = [0, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]  # этим - house: всё, что не качается
 const LIVE_KINDS: Array[int] = [0, 1, 2, 3, 4, 10, 11, 14, 15, 21]  # а этим - leaf
 static var _simple: Dictionary = {}  # модель и список -> хватает ли
 
@@ -538,9 +556,9 @@ static func _only(model: String, kinds: Array[int]) -> bool:
 	return _simple[key]
 
 
-## Чем рисовать деталь постройки: дерево, камень и кирпич - лёгким built, черепицу и штукатурку - общим multi.
+## Чем рисовать деталь постройки: дерево, камень и кирпич - лёгким built, черепицу и штукатурку - house, ветки и фонари - общим multi.
 static func built_mat(model: String) -> ShaderMaterial:
-	return mat("built" if _only(model, PLAIN_KINDS) else "multi:built")
+	return mat("built" if _only(model, PLAIN_KINDS) else "house" if _only(model, HOUSE_KINDS) else "multi:built")
 
 
 ## Чем рисовать растение: дерево, куст и траву - лёгким leaf, камешки и палки на земле - общим multi.

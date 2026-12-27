@@ -376,6 +376,11 @@ func _trade(_t: Dictionary, v: Dictionary, from: Dictionary) -> void:
 	from.sea = minf(4.0, float(from.get("sea", 0.0)) + 0.5)
 
 
+## Сколько живых людей этого рейса на судне.
+func _hands_on(t: Dictionary) -> int:
+	return (_men.get(t.id, []) as Array).filter(func(q: Variant) -> bool: return is_instance_valid(q) and not (q as Person).dead).size()
+
+
 func _sail(t: Dictionary, dt: float) -> void:
 	var s: Vehicle = t.ship if is_instance_valid(t.ship) else null
 	var a: Dictionary = G.folk.villages.get(t.from, {})
@@ -388,6 +393,8 @@ func _sail(t: Dictionary, dt: float) -> void:
 		if t.has("camp"):
 			_strike(t.camp)
 		return
+	if s != null and s.driven and not s.lost and not s.sunk and _men.has(t.id) and _hands_on(t) > 0:
+		return  # у штурвала чужой, но команда на месте: разбирается с ним сама, см. Seize
 	if s == null or s.lost or s.sunk or a.is_empty() or b.is_empty() or s.driven:
 		trips.erase(t)
 		_crew_off(t)

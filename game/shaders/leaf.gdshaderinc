@@ -63,7 +63,7 @@ void vertex() {
 void fragment() {
 #ifdef NEAR
 	// Листва вплотную к глазам не рисуется: вокруг чистое место с мягким краем, а форма дерева прежняя.
-	if (veil.w > 0.5 && length(veil.xyz) < 0.82 + 0.16 * fract(52.9829 * fract(dot(FRAGCOORD.xy, vec2(0.0671106, 0.0058372))))) discard;
+	if (veil.w > 0.5 && length(veil.xyz) < 0.44 + 0.06 * fract(52.9829 * fract(dot(FRAGCOORD.xy, vec2(0.0671106, 0.0058372))))) discard;
 #endif
 	// Рисунок коры вдали не виден, и считать его незачем.
 	if (ready.w > 0.5 || beam.w >= 5.67 && season_b.x < 0.01) {

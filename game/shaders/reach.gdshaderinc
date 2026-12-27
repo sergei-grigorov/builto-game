@@ -22,8 +22,8 @@ float parted(vec2 at, vec4 ark, vec2 half_) {
 
 /// Во сколько раз уменьшить вещь: 1 - видна целиком, 0 - рисует другая ступень.
 float seen(vec2 at) {
+	if (span.y <= 0.0) return 1.0; // детали самого судна рисуются тем же шейдером: их вырез не касается
 	float open = parted(at, ark_a, ark_c.xy) * parted(at, ark_b, ark_c.zw);
-	if (span.y <= 0.0) return open;
 	float e = reach_of(at);
 	return e < span.x || e >= span.y ? 0.0 : open * (span.z > 0.0 ? 1.0 - st(span.y - span.z, span.y, e) : 1.0);
 }

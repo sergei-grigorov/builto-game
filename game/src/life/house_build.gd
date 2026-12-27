@@ -612,7 +612,7 @@ static func _chimneys(k: Arch.Pack, h: Dictionary) -> void:
 				k.put(Arch.p("ashlar", Vector3(x, float(s[0]) + hh * 0.5, at.y), Vector3(float(s[3]), hh, float(s[2])), 0.0, {"pipe": true}), maxf(0.6, 1.0 + float(s[0])))
 			Arch.chimney(k, x, at.y, top + 0.3, crest, "ashlar", 0.66)
 		else:
-			Arch.chimney(k, at.x, at.y, float(f.from), crest, skin, 0.62, 0.46, atan2(f.n.x, f.n.y))
+			Arch.chimney(k, at.x, at.y, float(f.from), crest, skin, 0.62, float(f.deep), atan2(f.n.x, f.n.y), float(f.y) < 0.5)
 
 
 const HOOD := 2.24  # верх кожуха над полом
@@ -647,7 +647,10 @@ static func _hearths(h: Dictionary) -> Array:
 			var t: Transform3D = f.t
 			var n := Vector2(t.basis.z.x, t.basis.z.z).normalized()
 			var p := Vector2(t.origin.x, t.origin.z)
-			return {"fire": p, "at": p + n * 0.27, "n": n, "y": y, "from": y + (STOVE if f.kind == "stove" else HOOD)}
+			if f.kind == "stove":
+				# У печи своя труба из камня, до 3,8 м: кладка надевается прямо на неё.
+				return {"fire": p, "at": p + n * 0.20 + Vector2(t.basis.x.x, t.basis.x.z) * 0.18, "n": n, "y": y, "from": y + STOVE, "deep": 0.62}
+			return {"fire": p, "at": p + n * 0.27, "n": n, "y": y, "from": y + HOOD, "deep": 0.46}
 		var got := {}
 		if mine.is_empty():
 			got = try.call(Vector2.INF)

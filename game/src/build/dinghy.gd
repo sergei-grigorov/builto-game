@@ -16,7 +16,7 @@ static var _lock := Mutex.new()
 
 ## Слепить загодя в рабочем потоке: посреди игры чертёж и сетка - это рывок.
 static func warm() -> void:
-	for k in KINDS:
+	for k in KINDS + SHIPS:
 		coat(k)
 	flipped()
 
@@ -35,6 +35,13 @@ static func ready() -> bool:
 			warm()
 			_busy = false)
 	return ok
+
+
+static func known(kind: String) -> bool:
+	_lock.lock()
+	var out := _all.has(kind)
+	_lock.unlock()
+	return out
 
 
 ## Образец в порядке постройки: общий, его только читают.

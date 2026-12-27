@@ -65,6 +65,7 @@ private:
     std::unordered_map<std::int32_t, Node> parts_;
     mutable std::uint32_t round_ = 0;
     std::unordered_map<ChunkKey, std::vector<std::int32_t>, KeyHash> grid_;
+    float span_ = 4.0F; // полуразмер самой длинной детали: дальше него соседей не бывает
 };
 
 [[nodiscard]] bool touch_boxes(const Part& a, const Part& b, float gap);

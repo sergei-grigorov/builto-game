@@ -108,6 +108,7 @@ var _job := ""  # down - спустить найденное, up - поднят�
 var _lines: Array = []  # найденные места: [верх, низ, борт]
 var _man: Object = null  # кто этим занят
 var _work := 0.0
+var _stand := Vector3.INF
 var _age := 0.0
 
 
@@ -130,6 +131,7 @@ func hand(b: Harbor.Hand, q: Person, dt: float) -> bool:
 	if _man == null or not is_instance_valid(_man):
 		_man = b
 		_work = 0.0
+		_stand = Vector3.INF
 	if _man != b:
 		return false
 	var top := Vector3.INF
@@ -146,7 +148,9 @@ func hand(b: Harbor.Hand, q: Person, dt: float) -> bool:
 	if top == Vector3.INF:
 		_quit()
 		return false
-	if not b.go(q, {"at": Mate.on_deck(v, Vector3(top.x - side * 0.6, 0, top.z)), "yaw": -side * PI * 0.5}, dt):
+	if _stand == Vector3.INF:
+		_stand = Mate.on_deck(v, Vector3(top.x - side * 0.6, 0, top.z))  # один раз: на волне замер каждый раз чуть другой, и путь начинался бы заново
+	if not b.go(q, {"at": _stand, "yaw": -side * PI * 0.5}, dt):
 		return true
 	q.state = "work"
 	b.task = "haul"
@@ -162,6 +166,7 @@ func hand(b: Harbor.Hand, q: Person, dt: float) -> bool:
 		roll.scale.y = k if _job == "down" else maxf(0.02, 1.0 - k)
 	if _work >= HAUL:
 		_work = 0.0
+		_stand = Vector3.INF
 		if _job == "down":
 			_lines.pop_front()
 		else:
