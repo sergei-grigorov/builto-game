@@ -68,17 +68,14 @@ func _ready() -> void:
 	for v: Viewport in [get_viewport(), G.sky._shade, G.sky._shade._still]:
 		RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(), true)
 	Options._wait = 1e9
-	_was_scale = Lens.share
-	Lens.share = 0.75
-	Lens.fit()
+	_was_scale = get_viewport().scaling_3d_scale
+	get_viewport().scaling_3d_scale = 0.75
 	# [название, что сделать; возвращает, как вернуть; сколько ждать: новую краску видеочип сперва собирает]
 	_steps = [
 		[_same, func() -> Callable: return Callable(), 4.0],  # подгрузка после меню не должна попасть в счёт
 		[Lang.t("чёткость 100%"), func() -> Callable: return _scale(1.0)],
 		[Lang.t("чёткость 50%"), func() -> Callable: return _scale(0.5)],
 		[Lang.t("без сглаживания"), func() -> Callable: return _smooth(0)],
-		[Lang.t("сглаживание при растяжке"), func() -> Callable: return _lens(1), PAINT],
-		[Lang.t("растяжка без сглаживания"), func() -> Callable: return _lens(0), PAINT],
 		[Lang.t("сглаживание: двойные точки"), func() -> Callable: return _smooth(2), PAINT],
 		[Lang.t("двойные точки, чёткость 67%"), func() -> Callable:
 			var soft := _smooth(2)
@@ -93,11 +90,8 @@ func _ready() -> void:
 		[Lang.t("без заслонов"), _bared],
 		[Lang.t("прежний порядок рисования"), _backwards],
 		[Lang.t("сетки вчетверо грубее"), func() -> Callable:
-			Lens.fine = 4.0
-			Lens.fit()
-			return func() -> void:
-				Lens.fine = 1.0
-				Lens.fit()],
+			get_viewport().mesh_lod_threshold = 4.0
+			return func() -> void: get_viewport().mesh_lod_threshold = 1.0],
 		[Lang.t("без травы и растений"), func() -> Callable: return _hide(G.flora._grass.values() + _plants() + [G.flora.field.node])],
 		[Lang.t("без построек"), func() -> Callable: return _hide([G.build, G.fires])],
 		[Lang.t("без домов вдали"), func() -> Callable: return _hide(_homes())],
@@ -147,11 +141,8 @@ func _ready() -> void:
 
 
 func _scale(v: float) -> Callable:
-	Lens.share = v
-	Lens.fit()
-	return func() -> void:
-		Lens.share = 0.75
-		Lens.fit()
+	get_viewport().scaling_3d_scale = v
+	return func() -> void: get_viewport().scaling_3d_scale = 0.75
 
 
 ## Сколько теряет кадр, пока ждёт обновления экрана.
@@ -166,16 +157,6 @@ func _paced(mode: DisplayServer.VSyncMode) -> Callable:
 func _smooth(kind: int) -> Callable:
 	Options.smooth(kind)
 	return func() -> void: Options.smooth(int(G.opt.quality))
-
-
-## Мир в своём окне: растяжка и сглаживание одним проходом, см. Lens.
-func _lens(kind: int) -> Callable:
-	var was := Lens.on
-	Lens.on = true
-	Options.smooth(kind)
-	return func() -> void:
-		Lens.on = was
-		Options.smooth(int(G.opt.quality))
 
 
 func _hide(list: Array) -> Callable:
@@ -359,7 +340,7 @@ func _pre() -> void:
 
 func _ask() -> void:
 	_asked += 1
-	_gpu += Lens.gpu()
+	_gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
 	var s: Shade = G.sky._shade
 	for v: SubViewport in ([s] if s.drawn else []) + ([s._still] if s.shot else []):
 		_dark += RenderingServer.viewport_get_measured_render_time_gpu(v.get_viewport_rid())
@@ -408,7 +389,7 @@ func _process(dt: float) -> void:
 
 ## Счёт главного вида, без карт теней и надписей.
 func _drawn(what: int) -> int:
-	return RenderingServer.viewport_get_render_info(Lens.view().get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, what)
+	return RenderingServer.viewport_get_render_info(get_viewport().get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, what)
 
 
 ## Сколько стоил бы кадр «как есть» в ту самую минуту: между двумя ближайшими повторами - по прямой. col - какое число ряда.
@@ -449,7 +430,7 @@ func _finish() -> void:
 	text += "\n".join(_told())
 	print(text)
 	DisplayServer.clipboard_set(text)
-	Lens.share = _was_scale
+	get_viewport().scaling_3d_scale = _was_scale
 	Options._wait = 4.0
 	Options.apply()
 	var win_ := get_viewport().get_visible_rect().size

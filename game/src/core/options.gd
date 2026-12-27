@@ -66,12 +66,13 @@ static func pace() -> void:
 static func apply() -> void:
 	Engine.max_fps = int(G.opt.fps)
 	pace()
+	var vp := G.tree.root
 	var s: float = G.opt.scale
 	_fit(s <= 0.0)
 	if s > 0.0:
-		Lens.share = s
-	Lens.fine = 1.0
-	Lens.fit()
+		vp.scaling_3d_scale = s
+	vp.mesh_lod_threshold = 1.0
+	Cover.apply()
 	if G.snd:
 		G.snd.apply_volume()
 	if G.sky:
@@ -89,7 +90,7 @@ static func apply() -> void:
 static func _fit(auto: bool) -> void:
 	var q: Array = LADDER[_step] if auto else LADDER[0]
 	if auto:
-		Lens.share = q[0]
+		G.tree.root.scaling_3d_scale = q[0]
 	var was := shadows_fit
 	grass_fit = q[1]
 	shadows_fit = q[2]
@@ -102,8 +103,8 @@ static func _fit(auto: bool) -> void:
 ## Сглаживание краёв. По готовой картинке (1) края ровнее, даль при повороте дрожит вдвое меньше, а стоит это одного прохода;
 ## двойные точки (2) заставляют видеочип рисовать каждый край дважды.
 static func smooth(kind: int) -> void:
-	Lens.kind = kind
-	Lens.fit()
+	G.tree.root.msaa_3d = Viewport.MSAA_2X if kind > 1 else Viewport.MSAA_DISABLED
+	G.tree.root.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if kind == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 
 
 ## Держит частоту. Решает по времени видеочипа: если не успевает он - меньше точек, сразу на сколько нужно.
@@ -182,8 +183,9 @@ static func _ask() -> void:
 	if f > _until or f < _next:
 		return
 	_next = f + ASK
-	_chip = Lens.gpu()
-	_hand = Lens.cpu()
+	var rid := G.tree.root.get_viewport_rid()
+	_chip = RenderingServer.viewport_get_measured_render_time_gpu(rid)
+	_hand = RenderingServer.viewport_get_measured_render_time_cpu(rid)
 	_gpu += _chip
 	_asked += 1
 
@@ -199,4 +201,4 @@ static func stats() -> String:
 	var calls := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
 	_heed(120)
 	var logic := (Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
-	return Lang.t("%d к/с · видеочип %.1f мс · процессор %.1f + %.1f мс · чёткость %d%% · %d тыс. треугольников · %d вызовов · %s") % [Engine.get_frames_per_second(), _chip, logic, _hand, roundi(Lens.share * 100.0), tris / 1000, calls, RenderingServer.get_video_adapter_name()]
+	return Lang.t("%d к/с · видеочип %.1f мс · процессор %.1f + %.1f мс · чёткость %d%% · %d тыс. треугольников · %d вызовов · %s") % [Engine.get_frames_per_second(), _chip, logic, _hand, roundi(G.tree.root.scaling_3d_scale * 100.0), tris / 1000, calls, RenderingServer.get_video_adapter_name()]

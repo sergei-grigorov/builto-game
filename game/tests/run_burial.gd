@@ -1,6 +1,6 @@
 extends RefCounted
 ## Своих не бросают. Арг: l - погиб в глуши, хоронит отряд; o - двое и мало рук; d - погиб на палубе, в море; p - игрок один;
-## b - с рейда на берег: вопрос, шлюпка, могила, возврат; g - берег вплотную, по сходням; r - то же, а капитан ждёт на берегу; n - капитан молчит, утром в море; c - на чужом судне;
+## b - с рейда на берег: вопрос, шлюпка, могила, возврат; g - берег вплотную, по сходням; r - то же, а капитан ждёт на берегу; n - капитан молчит, утром в море; c - на чужом судне; m - погиб на марсе;
 ## s - запись посреди похорон, на суше и на палубе; f - игрок ушёл, вдали похоронили по часам.
 
 var T: Node
@@ -20,7 +20,7 @@ func run(t: Node, seed_v: int) -> void:
 	R.Y = Y
 	R.vil = G.folk.around(G.player.global_position, 1)[0]
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "lodpsfbgrnc"
+	var only: String = a[3] if a.size() > 3 else "lodpsfbgrncm"
 	for c in only:
 		match c:
 			"l":
@@ -45,6 +45,8 @@ func run(t: Node, seed_v: int) -> void:
 				await _silent()
 			"c":
 				await _foreign()
+			"m":
+				await _aloft()
 
 
 func _face(p: Vector3) -> void:
@@ -399,4 +401,28 @@ func _foreign() -> void:
 	Engine.time_scale = 1.0
 	G.player.set_physics_process(true)
 	k._leave()
+	await _drop(s)
+
+
+## Погиб высоко на мачте: сперва спускают на палубу на верёвке.
+func _aloft() -> void:
+	print("  на марсе")
+	var s: Squad = await _ship()
+	G.sky.time = floorf(G.sky.time) + 1.0 + 9.0 / 24.0
+	var v := s.vessel
+	var i := s.mates.find(s.mates.filter(func(m: Dictionary) -> bool: return s._aboard(s.person(m)) and m.role != "helm")[0])
+	var q := s.person(s.mates[i])
+	var o := Mate.on_deck(v, Vector3(0, 0, 0.1 * v._len))
+	(q.brain as Mate).post = {"at": o + Vector3(0, 7.0, 0), "yaw": 0.0}
+	q.global_position = v.global_transform * (o + Vector3(0, 7.0, 0))
+	_kill(s, i)
+	s.burial.list[0].ask = "sea"
+	var r: Farewell.Rite = s.burial.of(s.burial.list[0].id)
+	if r._deck == null:
+		r._deck = v
+	Engine.time_scale = 4.0
+	var got := await _through(s, "left", 300.0)
+	Engine.time_scale = 1.0
+	T.ok(got.ok and "aloft" in got.saw and "tip" in got.saw, "спустили и проводили: %s" % str(got.saw))
+	T.ok(float(got.jump) < 1.4, "тело не прыгало: %.2f" % got.jump)
 	await _drop(s)
