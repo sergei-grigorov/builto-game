@@ -355,9 +355,9 @@ var _seats := []
 func reseat() -> void:
 	for s: Array in _seats:
 		var f: Fire = s[0]
-		var at := G.arr_xf(s[1][1])
-		var v: Vehicle = G.game.host_of(int(s[1][0]), at.origin, f.global_position)
-		if v:
-			f.global_transform = v.global_transform * at
+		var i := int(s[1][0])
+		if i < G.game.vehicles.get_child_count():
+			var v := G.game.vehicles.get_child(i) as Vehicle
+			f.global_transform = v.global_transform * G.arr_xf(s[1][1])
 			f.ride(v)
 	_seats.clear()
