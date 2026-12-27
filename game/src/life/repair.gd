@@ -800,6 +800,12 @@ func _along(mind: Mate, q: Person, j: Dictionary, dt: float, yaw: float, sp := 1
 	var v := (path[0] as Vector3) - p
 	var steep: bool = absf(v.y) > 0.5 and absf(v.y) > Vector2(v.x, v.z).length() * 1.2 and not j.get("free", false)
 	var crowd: Array = _stairs["in"]
+	# Кто на трапе, тот отмечается каждый шаг. Дело бросили, человека увели или сбили с ног - лаз за ним не держат.
+	var beat := Time.get_ticks_msec()
+	j.beat = beat
+	for k in range(crowd.size() - 1, -1, -1):
+		if beat - int((crowd[k] as Dictionary).get("beat", 0)) > 3000:
+			crowd.remove_at(k)
 	var next: Vector3 = path[1] if path.size() > 1 else path[0]
 	var hole: bool = not steep and not j.get("free", false) and absf(next.y - (path[0] as Vector3).y) > 0.5 and Vector2(next.x - (path[0] as Vector3).x, next.z - (path[0] as Vector3).z).length() < 0.2
 	j.erase("queue")
