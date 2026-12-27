@@ -1204,7 +1204,8 @@ func lead(q: Person, b: Mate, to: Vector3) -> Vector3:
 		return to
 	if not there.is_empty():
 		var way := way_in(there[0], there[1])
-		if G.flat(way[0] - q.global_position).length() < 1.0:
+		# У дверей толпа: кто ждёт вторым рядом, тоже идёт дорожкой, а не топчется, пока не решит спать на траве.
+		if G.flat(way[0] - q.global_position).length() < (1.0 if b._toss < 6.0 else 2.8):
 			b.trip = Trip.walk(way + _to_spot(there[0], there[1], to))
 			b.led = to
 			return to

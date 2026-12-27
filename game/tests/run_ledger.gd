@@ -68,6 +68,19 @@ func _orders() -> void:
 		s.order({}, q[1], true)
 		var was := _all(s)
 		Engine.time_scale = 3.0
+		if q[1] == "boats":
+			# Материал уходит в саму стройку сразу: сверяем запас с тем, что лежит у шлюпки.
+			var got: bool = await T.till(func() -> bool: return not s.skiff.is_empty(), 25.0)
+			Engine.time_scale = 1.0
+			var spent: Array = BoatOrder.NEED.keys().filter(func(id: String) -> bool: return s.count(id) != int(was.get(id, 0)) - int(BoatOrder.NEED[id]))
+			T.ok(got and spent.is_empty(), "шлюпка: заложена, из запаса ушло ровно по чертежу %s" % [spent])
+			var part := float(s.skiff.get("on", 0)) / maxf(1.0, BoatOrder.parts(s.skiff).size()) if got else 1.0
+			s.order({}, "stay", true)
+			BoatOrder.drop(s)
+			await T.sec(0.3)
+			var lost: Array = BoatOrder.NEED.keys().filter(func(id: String) -> bool: return s.count(id) < int(was.get(id, 0)) - ceili(int(BoatOrder.NEED[id]) * part) or s.count(id) > int(was.get(id, 0)))
+			T.ok(lost.is_empty() and s.skiff.is_empty(), "шлюпка: бросили - вернулось всё, чего ещё не прибили %s" % [lost])
+			continue
 		var had: bool = await T.till(func() -> bool: return not s.in_hand().is_empty(), 25.0)
 		if q[1] == "raft":
 			# Дождаться самой пушки: два шага помнят о ней.

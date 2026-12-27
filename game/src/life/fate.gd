@@ -50,11 +50,13 @@ static func birth(v: Dictionary) -> int:
 	return int(v.rank)
 
 
-## Как были рассеяны поселения: на округу в километр - один город, и только у глубокой воды, на полкилометра - одно село с рынком,
+## Как были рассеяны поселения: на округу в километр - один город, и только у глубокой воды, на ту же округу - не больше одного села с рынком,
 ## а вокруг деревни и хутора, их больше всего.
 static func _lot(v: Dictionary) -> int:
 	var id: String = v.id
-	var small := 0 if _roll(v, "rank") < 0.54 else 1
+	if id.ends_with("h"):
+		return 0
+	var small := 0 if _roll(v, "rank") < 0.62 else 1
 	if not id.contains(",") or id.ends_with("r"):
 		return small
 	var c := Vector2i(int(id.get_slice(",", 0)), int(id.get_slice(",", 1)))
@@ -62,14 +64,14 @@ static func _lot(v: Dictionary) -> int:
 	var one := absi(hash([G.seed_value, "city", big.x, big.y])) % 9
 	if c - big * 3 == Vector2i(one % 3, one / 3):
 		return 3 if G.folk._shore(v) and Harbor.water(v, 14.0) > 1.8 else 2
-	var part := Vector2i(floori(c.x / 2.0), floori(c.y / 2.0))
-	var two := absi(hash([G.seed_value, "town", part.x, part.y])) % 4
-	return 2 if c - part * 2 == Vector2i(two % 2, two / 2) and _roll(v, "rank") < 0.7 else small
+	var two := absi(hash([G.seed_value, "town", big.x, big.y])) % 9
+	return 2 if c - big * 3 == Vector2i(two % 3, two / 3) else small
 
 
-## Ступень с учётом игрока: друг поднимает её на одну, для родной деревни - на две. Поднятое не отнимают.
+## Ступень с учётом игрока. Друг поднимает хутор до деревни, а село из деревни и город из села выходят только у того, кто там свой.
+## Поднятое не отнимают.
 static func rank(v: Dictionary) -> int:
-	var up := 2 if int(v.rep) >= 80 else 1 if int(v.rep) > 12 else 0
+	var up := (2 if birth(v) == 0 else 1) if int(v.rep) >= 80 else 1 if int(v.rep) > 12 and birth(v) == 0 else 0
 	var was := int(v.get("lift", 0))
 	if up > was:
 		v.lift = up

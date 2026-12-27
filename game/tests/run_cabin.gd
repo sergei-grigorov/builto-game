@@ -172,7 +172,7 @@ func _enter(t: Node, i: int) -> void:
 				var up := to.y - P.global_position.y
 				P.energy = 100.0
 				P.pitch = 0.0
-				if P.climbing and absf(up) < 0.15:
+				if P.climbing and up < 0.15:
 					P.want_jump = true  # на свой этаж с лестницы сходят прыжком: шаг вперёд ведёт выше
 				if h.o.kind == "stone" and (absf(up) > 1.0 or P.climbing and up > 0.1):
 					P.yaw = x.basis.get_euler().y + PI  # лицом к приставной лестнице у задней стены
@@ -420,6 +420,7 @@ func _nights(t: Node, only := "") -> void:
 		t.ok(s.cabins.houses[0].built, "поставлен")
 		await _enter(t, 0)
 		var set_ := int(o.get("set", 2))
+		var office := false  # рабочий дом без кроватей: там никто и не должен спать
 		if set_ >= 0:
 			var plan := s.cabins.fit.guess(0, set_)
 			s.cabins.fit.order(0, set_)
@@ -434,9 +435,11 @@ func _nights(t: Node, only := "") -> void:
 				if s.cabins.spots(s.cabins.houses[0], r).is_empty():
 					_grid(s.cabins.fit.survey(s.cabins.houses[0], r))
 			var got := s.cabins.spots(s.cabins.houses[0])
-			t.ok(not s.cabins.fit.busy() and got.size() >= s.mates.size() + 1, "людей с игроком %d, мест %d (кроватей на полу %d), обещали %s" % [s.mates.size() + 1, got.size(), got.filter(func(p: Build.Piece) -> bool: return p.item == "bed" and p.xf.origin.y - (s.cabins.houses[0].t as Transform3D).origin.y < 0.8).size(), plan])
+			office = not ["bed", "bunk", "boxbed", "canopy", "cot", "bedroll"].any(func(k: String) -> bool: return plan.has(k))
+			t.ok(not s.cabins.fit.busy() and (office or got.size() >= s.mates.size() + 1), "людей с игроком %d, мест %d (кроватей на полу %d), обещали %s" % [s.mates.size() + 1, got.size(), got.filter(func(p: Build.Piece) -> bool: return p.item == "bed" and p.xf.origin.y - (s.cabins.houses[0].t as Transform3D).origin.y < 0.8).size(), plan])
 			s.cabins._beds_t = 0
-		await _night(t, 0)
+		if not office:
+			await _night(t, 0)
 
 
 ## Клетки комнаты: # занято, + сюда доходят, o проход у двери.

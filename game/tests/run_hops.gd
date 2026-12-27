@@ -133,9 +133,14 @@ func _roam(t: Node, name: String, spots: PackedVector3Array) -> void:
 	var turn := 0
 	var fr := Engine.get_physics_frames()
 	var told := 0
+	var leaps := []  # прыжки: [кто, откуда, на каком шаге, вышло ли]
+	var up := {}
 	while (Engine.get_physics_frames() - fr) / 60.0 < TIME:
 		await t.get_tree().physics_frame
 		turn += 1
+		for a: Array in leaps:
+			if not a[3] and turn - int(a[2]) < 180 and is_instance_valid(a[0]) and G.flat((a[0] as Person).global_position - (a[1] as Vector3)).length() > 0.8:
+				a[3] = true
 		var warm := (Engine.get_physics_frames() - fr) > 120
 		for i in men.size():
 			var q := men[i]
@@ -163,6 +168,9 @@ func _roam(t: Node, name: String, spots: PackedVector3Array) -> void:
 					var h := _air(q)
 					seen += int(h >= 0.0)
 					e[2] = maxf(e[2], h)
+					if h > HOP and not up.get(q, false):
+						leaps.append([q, p, turn, false])
+					up[q] = h > HOP
 					if h > HOP:
 						hops += 1
 						e[3] += 1
@@ -174,6 +182,10 @@ func _roam(t: Node, name: String, spots: PackedVector3Array) -> void:
 	var jerk := 0.0
 	var gone := 0.0
 	var feet := 0.0
+	var vain := 0
+	for a: Array in leaps:
+		var q: Variant = a[0]
+		vain += int(is_instance_valid(q) and not a[3])
 	var slip := 0
 	var shake := 0.0
 	for q: Variant in n:
@@ -185,7 +197,9 @@ func _roam(t: Node, name: String, spots: PackedVector3Array) -> void:
 		shake += e[5]
 		slip += int(absf(float(e[1]) - float(e[0])) > maxf(2.0, float(e[0]) * 0.15))
 	t.ok(n.size() >= MEN - 2 and gone / maxf(1.0, n.size()) > 15.0, "%s: ходят %d, в среднем по %.0f м" % [name, n.size(), gone / maxf(1.0, n.size())])
-	t.ok(hops == 0, "%s: на ровном не подпрыгивают: замеров выше %.2f м %d из %d, выше всего %.2f м" % [name, HOP, hops, seen, high])
+	print("      прыжков %d, из них впустую %d; замеров выше %.2f м %d из %d" % [leaps.size(), vain, HOP, hops, seen])
+	# На ступень или бревно запрыгнуть можно, скакать на месте - нет.
+	t.ok(vain <= 1 and (hops == 0 or not name in ["f", "w"]), "%s: зря не прыгают: впустую %d из %d, выше всего %.2f м" % [name, vain, leaps.size(), high])
 	t.ok(jerk < 0.15, "%s: без рывков: за шаг физики не больше %.3f м" % [name, jerk])
 	t.ok(shake < gone * 0.35, "%s: вверх-вниз не трясёт: прошли %.0f м, вверх и вниз %.0f м" % [name, gone, shake])
 	t.ok(slip <= 1, "%s: ноги не скользят: прошли %.0f м, отмерили ногами %.0f м, врозь у %d" % [name, gone, feet, slip])

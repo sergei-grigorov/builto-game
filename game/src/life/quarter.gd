@@ -1174,8 +1174,8 @@ func _survey(v: Dictionary) -> void:
 	if v.has("hist"):
 		if not v.has("streets"):
 			var c := Vector2i(floori(v.p.x / Folk.CELL), floori(v.p.z / Folk.CELL))
-			for i in 18:
-				if not G.folk.ready_at(c + Vector2i(i % 3 - 1, i / 3 % 3 - 1), i > 8):
+			for i in 9 * Folk.PLOT.size():
+				if not G.folk.ready_at(c + Vector2i(i % 3 - 1, i / 3 % 3 - 1), i / 9):
 					return  # соседей ещё не знаем: куда вести дороги?
 		t.busy = true
 		var job := _job(v)

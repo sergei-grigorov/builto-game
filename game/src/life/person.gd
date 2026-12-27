@@ -369,6 +369,17 @@ func lag(k: float) -> float:
 	return 1.0 - pow(1.0 - k, maxf(lived / Creature.STEP, 1.0))
 
 
+## Какой высоты ступень впереди. Ноль - ступать там не на что: жердь, стена или сосед.
+func _ledge(fwd: Vector3) -> float:
+	var h := 0.0
+	for r: float in [0.38, 0.55, 0.72]:
+		var p := global_position + fwd * r
+		var g := G.ray(p + Vector3(0, 0.95, 0), p + Vector3(0, 0.05, 0), G.SOLID, [get_rid()])
+		if not g.is_empty() and (g.normal as Vector3).y > 0.6:
+			h = maxf(h, (g.position as Vector3).y - global_position.y)
+	return h if h > 0.05 and h < 0.62 else 0.0
+
+
 ## Место ему задают другие, и оно едет: палуба, лодка, ноша вдвоём. Кто сидит на лавке, тот не едет.
 func _carried(from: Vector3) -> bool:
 	return global_position.distance_squared_to(from) > 0.0000001
@@ -766,8 +777,9 @@ func _physics_process(dt: float) -> void:
 		elif _hop_t <= 0.0:
 			_hop_t = 2.0  # не вышло с одного раза - не скачет на месте
 			# Наверху должно быть место всему телу: луч проходит и между жердями забора.
-			if Person.fits(global_position + fwd * 0.55 + Vector3(0, 0.55, 0)) and Detour.ship_at(global_position + fwd * 0.5, 0.05).is_empty():
-				velocity.y = 3.9
+			var h := _ledge(fwd)
+			if h > 0.0 and Person.fits(global_position + fwd * 0.55 + Vector3(0, h, 0)) and Detour.ship_at(global_position + fwd * 0.5, 0.05).is_empty():
+				velocity.y = sqrt(26.0 * (h + 0.07))  # ровно на эту ступень
 	_trod += Vector2(was.x - global_position.x, was.z - global_position.z).length() + ran
 	if _trod > 1.4:
 		_trod = 0.0

@@ -176,6 +176,8 @@ func _key() -> String:
 
 
 func _ask() -> void:
+	if d.hands.has("watch") and d._free().is_empty():
+		d._free_hands()  # спросить больше некому: караульный идёт сам
 	if G.folk.report.tell(d.crew, _key(), _text(), false, _acts()):
 		d.rec.ask = "wait"
 		return

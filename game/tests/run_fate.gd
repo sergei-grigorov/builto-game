@@ -29,7 +29,7 @@ func run(t: Node, seed_v: int) -> void:
 			old += int(d < 0.0)
 			fall += int(d > 0.0 and d < 1e8)
 		print("    мест %d: хуторов %d, деревень %d, городов %d, портовых %d; у глубокой воды %s; брошено до игрока %d, опустеют потом %d" % [all.size(), n[0], n[1], n[2], n[3], deep, old, fall])
-		t.ok(n[0] > all.size() * 0.12 and n[1] > all.size() * 0.28 and n[2] > all.size() * 0.16 and n[3] > all.size() * 0.05, "все ступени встречаются")
+		t.ok(n[0] > n[1] and n[1] > n[2] and n[2] > 0 and n[3] > 0 and n[0] + n[1] > (n[2] + n[3]) * 5, "хутора чаще деревень, деревни чаще сёл, городов меньше всего")
 		t.ok(old > 2 and old < all.size() * 0.14 and fall > all.size() * 0.08 and fall < all.size() * 0.35, "пустеет меньшая часть")
 		var h: Dictionary = all.filter(func(v: Dictionary) -> bool: return Fate.birth(v) == 0)[0]
 		var c0 := Fate.cap(h)
@@ -65,6 +65,8 @@ func run(t: Node, seed_v: int) -> void:
 				if not Ages.pending(q):
 					break
 				Ages.work(q, 10)
+				if i % 10 == 9:
+					await t.get_tree().process_frame  # дома чертит рабочий поток, без кадров он не успеет
 			some += 1
 			if not (q.queue as Array).is_empty():
 				got += 1
@@ -179,17 +181,20 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(3.0)
 		print("    живут: ", Kin.of(v).map(func(r: Dictionary) -> String: return "%d %s %.0f" % [r.i, Kin.full(r), Kin.age(r)]), " гости ", v.get("folks", []))
 		t.ok(not v.has("empty") and int(v.pop) == 3 and int(v.rep) == 0, "снова живут: %d" % int(v.pop))
-		t.ok(r0 > 0 and F.homes(v) < 3, "целых домов %d, развалин %d" % [F.homes(v), r0])
+		t.ok(r0 > 0 and F.homes(v) * 2 <= r0, "целых домов %d, развалин %d" % [F.homes(v), r0])
 		for i in 40:
 			await t.sec(1.0)
 			if F._lost(v) >= 0 and not v.has("tear"):
 				break
 		t.ok(F._lost(v) >= 0, "взялись за развалину")
-		v.work = 1.0
-		for i in 12:
+		# Развалину сперва разбирает бригада, и только потом закладывают новый дом.
+		Engine.time_scale = 3.0
+		for i in 90:
+			v.work = maxf(1.0, float(v.work))
 			await t.sec(1.0)
 			if not (v.queue as Array).is_empty():
 				break
+		Engine.time_scale = 1.0
 		t.ok(not (v.queue as Array).is_empty(), "ставят дом заново: деталей %d" % (v.queue as Array).size())
 		F._finish(v)
 		F.built(v)
@@ -436,8 +441,10 @@ func _near(t: Node, Q: Quarter, town: Quarter.Town, i: int) -> void:
 	for k in 60:
 		if town.real.has(i):
 			for j in 300:
-				if not town.real[i].done:
+				if town.real.has(i) and not town.real[i].done:
 					Q._work(town, G.player.global_position)
+				if j % 20 == 19:
+					await t.sec(0.05)  # детали дома кроит рабочий поток: ему нужно время
 			return
 		await t.sec(0.3)
 

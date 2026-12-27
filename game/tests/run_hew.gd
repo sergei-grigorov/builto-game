@@ -14,7 +14,15 @@ func run(t: Node, seed_v: int) -> void:
 	var one := lg.hacked(at)
 	lg.hew(at, false, 0.3)
 	t.ok(one > 0.25 and lg.hacked(at) > one + 0.25, "зарубка глубже: %.2f -> %.2f" % [one, lg.hacked(at)])
+	# Зарубку режет рабочий поток: сетка приходит через несколько кадров.
 	var thin := _waist(lg, 0.5)
+	var waited := 0
+	while thin >= lg.size().y * 0.40 and waited < 30:
+		await t.sec(0.1)
+		waited += 1
+		thin = _waist(lg, 0.5)
+	print("    сетка с зарубкой через %.1f с" % (waited * 0.1))
+	t.ok(waited < 10, "зарубка видна сразу после удара")
 	t.ok(thin < lg.size().y * 0.40, "бревно в этом месте тоньше: полутолщина %.3f из %.3f" % [thin, lg.size().y * 0.5])
 	var other := lg.global_transform * Vector3(-0.9, 0.1, 0)
 	lg.hew(other, false, 0.2)

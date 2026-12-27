@@ -210,6 +210,13 @@ func _ferry(t: Node, Y: RefCounted, O: RefCounted, vil: Dictionary) -> void:
 			print("      запас ", s.store, " шлюпки ", s.boats.map(func(l: Lighter) -> String: return "%s %d кг" % [l._step, int(l.weight())]), " ", s.mates.map(func(m: Dictionary) -> String: return m.job))
 		if not s.ashore and s.boats.is_empty():
 			break
+	# Привезённое люди сносят в трюм на руках: ждут, пока последний дойдёт.
+	for i in 90:
+		if not s.mates.any(func(m: Dictionary) -> bool: return m.has("tote")):
+			break
+		await t.sec(2.0)
+		G.sky.time = floorf(G.sky.time) + 0.45
+	print("      на руках осталось ", s.mates.filter(func(m: Dictionary) -> bool: return m.has("tote")).map(func(m: Dictionary) -> String: return "%s %s" % [m.name, m.tote]))
 	Engine.time_scale = 1.0
 	t.ok(Hold.count(v, "stone") >= 60 and Hold.count(v, "bread") >= 40, "в трюме камень %d, хлеб %d, бревно %d, волокно %d" % [Hold.count(v, "stone"), Hold.count(v, "bread"), Hold.count(v, "log"), Hold.count(v, "fiber")])
 	t.ok(not s.ashore and s.boats.is_empty(), "все на борту")

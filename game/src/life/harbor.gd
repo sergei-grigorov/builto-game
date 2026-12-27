@@ -893,7 +893,7 @@ func _work(j: Dictionary, dt: float) -> void:
 			var o := a.origin.lerp(b.origin, k)
 			o.y = lerpf(a.origin.y, b.origin.y, smoothstep(0.45, 1.0, k))
 			s.global_transform = Transform3D(a.basis.slerp(b.basis, smoothstep(0.0, 0.5, k)), o)
-			if (k >= 1.0 or k <= 0.0) and is_instance_valid(s.hands_on):
+			if (k >= 1.0 if j.stage == "up" else k <= 0.0) and is_instance_valid(s.hands_on):
 				s.hands_on.finish()
 			if j.stage == "up" and k >= 1.0:
 				j.stage = "work"

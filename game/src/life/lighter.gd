@@ -50,6 +50,8 @@ static func launch(q: Squad, who: Array, at: Vector3, k: int, craft: Variant) ->
 	b._dress(own)
 	G.folk.add_child(b)
 	b.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	if is_instance_valid(q.vessel):
+		b._put(b._side(1.0), q.vessel.global_rotation.y)  # сразу у борта: люди садятся в неё в тот же миг
 	if own:
 		own.visible = false
 	return b
