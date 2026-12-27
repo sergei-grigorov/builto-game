@@ -1077,13 +1077,10 @@ func _fit_out(o: Order) -> void:
 	for c: Dictionary in list:
 		if o.ferries.size() >= want:
 			return
-		if o.short and c.kind in ["idle", "own"]:
-			continue  # и эту вести тем же людям
 		var f := Ferry.launch(self, o, c)
 		if f == null:
-			o.short = true  # грести некому: попробуем, когда кто-нибудь освободится, а пока пусть идёт шлюпка самого судна
-			continue
-		o.short = false
+			o.short = true
+			return  # грести некому: попробуем, когда кто-нибудь освободится
 		if c.kind == "raft":
 			o.rafts -= 1
 		o.ferries.append(f)

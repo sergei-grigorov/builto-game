@@ -593,7 +593,6 @@ func _rush(t: Dictionary) -> void:
 		var p := G.vec(t.way[0])
 		p += ((from - p) * Vector3(1, 0, 1)).limit_length(9.0)
 		_ship.global_position = Vector3(p.x, G.world.water_level(p.x, p.z), p.z)
-		t.stuck = 0.0  # сидело на мели там, откуда его переставили
 	if t.leg in ["ashore", "stay", "load"]:
 		t.t = minf(float(t.t), 0.0)
 
@@ -631,10 +630,6 @@ func _tour() -> void:
 		if G.sky.hour() > 17.0:
 			G.sky.time = floorf(G.sky.time) + 1.34
 	var ports := seen.keys().filter(func(k: String) -> bool: return k.begins_with("stay"))
-	for t: Dictionary in G.folk.harbor.trips:
-		if is_same(t.get("ship"), _ship):
-			print("      ещё в рейсе: нога %s, точек %d, до цели %.0f м, ход %.1f, на мели %s, садилось %s, глубина %.1f при нужной %.1f, на якоре %s, окликают %s, остались порты %s" % [t.leg, (t.way as Array).size(), G.flat(G.vec(t.way[0])).distance_to(G.flat(_ship.global_position)) if not (t.way as Array).is_empty() else 0.0, _ship.linear_velocity.length(), t.stuck, t.get("hits", 0), Seaway.depth(_ship.global_position), float(t.need), _ship.moored, t.get("hail", 0.0), (t.get("deal", {}) as Dictionary).get("ports", [])])
-	print("      порты по плану: ", list.map(func(w: Dictionary) -> String: return "%s в %.0f м, причал на глубине %.1f, война %s, пуста %s" % [w.name, G.flat(w.p).distance_to(G.flat(v.p)), Seaway.depth(Harbor.dock(w, _ship._len)), G.folk.war.at_war(v, w), w.has("empty")]), ", судну нужно %.1f" % (_ship.draft() + 0.15))
 	T.ok(ports.size() == mini(2, list.size()) and not G.folk.harbor.trips.any(func(t: Dictionary) -> bool: return is_same(t.get("ship"), _ship)), "обошло портов %d и вернулось" % ports.size())
 	T.ok(int(v.coins) > coins or (v.stock as Dictionary).size() > 3, "с выручкой: монет %d -> %d, на складе %s" % [coins, int(v.coins), v.stock])
 	await _unload()

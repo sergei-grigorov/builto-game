@@ -33,6 +33,10 @@ extern "C" __attribute__((visibility("default"), used, no_sanitize("address"))) 
 }
 CPP
 fi
+# Заслонам не хватает четырёх байт запаса за последней вершиной: библиотека лучей пробует их прочесть, и проверка обрывает заход там,
+# не дойдя до игры. Число вершин от лишнего числа не меняется.
+sed -i 's/xformed_vertices\.resize(3 \* vertices_size + 3);/xformed_vertices.resize(3 * vertices_size + 4);/' modules/raycast/raycast_occlusion_cull.cpp
+grep -q 'vertices_size + 4);' modules/raycast/raycast_occlusion_cull.cpp || { echo "запас заслонов не нашёлся"; exit 1; }
 pip install -q scons
 # Не редактор, а отладочный шаблон: ему хватает готового проекта, а собирать вдвое меньше.
 scons -j"$(nproc)" platform=linuxbsd arch=x86_64 target=template_debug use_llvm=yes linker=lld use_static_cpp=no \
