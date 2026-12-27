@@ -97,6 +97,8 @@ public:
     /// Верх земли в столбце, если спускаться с высоты from.
     [[nodiscard]] float surface(float x, float z, float from) const;
     [[nodiscard]] float top(float x, float z) const;
+    /// Пусто ли под этим местом где-то между метром и deep: вход в пещеру, тонкий свод или яма.
+    [[nodiscard]] bool hollow(float x, float z, float deep) const;
 
     EditResult dig(Vec3 p, float r, float max_hard, float squash);
     /// Неглубокая ямка, где сидел валун или пень: дальше r от середины земля и дёрн прежние.

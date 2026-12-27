@@ -133,20 +133,14 @@ static func wet(x: float, z: float, dry: float) -> bool:
 ## Открыт ли здесь вход в пещеру или вырыта яма. Тонкая корка над пустотой - тот же вход: в полуметре земли сетка уже дырявая, и рядом
 ## со входом свод всегда такой.
 static func hole(x: float, z: float) -> bool:
-	var h: float = G.world.height(x, z)
-	if G.world.top(x, z) < h - 1.6:
-		return true
-	for deep: float in [1.0, 1.75, 2.5]:
-		if G.world.density(Vector3(x, h - deep, z)) <= 0.0:
-			return true
-	return false
+	return G.world.hollow(x, z, 2.5)
 
 
-## То же под всей постройкой: пробы не реже чем через два метра, вход в пещеру бывает уже дома.
+## То же под всей постройкой: пробы через метр, вход в пещеру бывает уже дома.
 static func over_hole(o: Spot) -> bool:
 	var f := Vector2(sin(o.yaw), cos(o.yaw))
-	var n := maxi(2, ceili(o.h.x))
-	var m := maxi(2, ceili(o.h.y))
+	var n := ceili(o.h.x * 2.0 + 1.0)
+	var m := ceili(o.h.y * 2.0 + 1.0)
 	for i in n + 1:
 		for k in m + 1:
 			var p := o.c + o.x * (2.0 * i / n - 1.0) * (o.h.x + 0.5) + f * (2.0 * k / m - 1.0) * (o.h.y + 0.5)
