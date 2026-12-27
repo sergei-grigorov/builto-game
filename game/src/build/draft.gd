@@ -3027,7 +3027,7 @@ func _cabins() -> void:
 		for e: Array in goods:
 			seen[e[0]] = int(seen.get(e[0], 0)) + 1
 			if e.size() > 3:
-				if not s.other.any(func(p: Build.Piece) -> bool: return p.data.form == "joinery" and p.data.kind == e[3].kind and absf(p.xf.origin.y - (e[1] as Transform3D).origin.y) < 0.4 and (e[3].kind != "locker" or signf(p.xf.origin.z) == signf((e[1] as Transform3D).origin.z))):
+				if not s.other.any(func(p: Build.Piece) -> bool: return p.data.form == "joinery" and p.data.kind == e[3].kind and absf(p.xf.origin.y - (e[1] as Transform3D).origin.y) < 0.4 and (e[3].kind != "locker" or absf(p.xf.origin.z - (e[1] as Transform3D).origin.z) < 0.5)):
 					put("cabin", "plank", e[1], e[2], (e[3] as Dictionary).merged({"n": 4, "pegs": 4}), {"plank": 4}, 1)
 				continue
 			if more.filter(func(p: Build.Piece) -> bool: return p.item == e[0] and p.xf.origin.y > float(q.low) and p.xf.origin.y < float(q.roof) and p.xf.origin.x < maxf(front, _edge(q))).size() >= int(seen[e[0]]):

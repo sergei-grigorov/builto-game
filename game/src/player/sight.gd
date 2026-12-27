@@ -67,6 +67,45 @@ static func faces(m: Mesh) -> Array:
 	return _tri[m]
 
 
+## Грани всего, на что игрок станет смотреть, рабочие потоки готовят загодя: первый взгляд на костёр или куст ждал видеосервера.
+static func warm() -> void:
+	var names := {}
+	for id: String in Items.all:
+		var d: Dictionary = Items.all[id]
+		if d.has("part") and d.part.get("real", false):
+			names[d.part.mesh] = true
+	for d in FloraDefs.LIST:
+		if d.t in ["bush", "berry", "pick"] or d.t == "rock" and not d.has("h"):
+			for i in int(d.get("v", 1)):
+				var n := "%s%d" % [d.get("m", ""), i]
+				names[n + "_l0" if G.has_mesh(n + "_l0") else n] = true
+	names["f_fire"] = true
+	for q in Oven.LIST:
+		names["f_" + str(q.id)] = true
+	for n: String in names:
+		var m := G.mesh(n)
+		if m != null and not _tri.has(m):
+			G.job(func() -> void:
+				var got := shell(_corners(m))
+				(func() -> void:
+					if not _tri.has(m) and not got.is_empty():
+						_tri[m] = got).call_deferred(), true, Vector3.INF, true)
+
+
+## Углы всех граней. Свой счёт, а не Mesh.get_faces: та запоминает ответ в самой сетке, и двум потокам разом её звать нельзя.
+static func _corners(m: Mesh) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for s in m.get_surface_count():
+		var a := m.surface_get_arrays(s)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		if a[Mesh.ARRAY_INDEX] == null:
+			out.append_array(v)
+			continue
+		for i: int in a[Mesh.ARRAY_INDEX]:
+			out.append(v[i])
+	return out
+
+
 static func shell(tri: PackedVector3Array) -> Array:
 	if tri.size() < 3:
 		return []

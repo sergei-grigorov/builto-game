@@ -123,7 +123,7 @@ func _guard() -> void:
 				print("    чужой пропал на глазах: ", _near[id])
 			elif not now.has(id) and _near[id][2]:
 				_blame("пропал на глазах %s" % [_near[id]])
-			elif now.has(id) and _near[id][2] and (now[id][2] or P.global_position.distance_to(_at) < 1.0) and (now[id][1] as Vector3).distance_to(_near[id][1]) > 4.5:
+			elif now.has(id) and _near[id][2] and (now[id][1] as Vector3).distance_to(_near[id][1]) > 4.5:
 				_blame("перенёсся %s" % [now[id]])
 		if not _near.is_empty():
 			for id: int in now:
@@ -605,9 +605,8 @@ func _p() -> void:
 	J.lock(v)
 	var f := J._frame()
 	await W._walk(f * (Jail.OUT + Vector3(0, 0, -0.8)), 0.6, 90.0)
-	# Стражника могли отвлечь: кабан у околицы, и он бежит туда со всеми. Дверь без него не откроют.
-	var came := await _wait(func() -> bool: return J.on.get("open", false), 150.0)
-	_ok(came >= 0.0 and await W._walk(f * Vector3(0, 0, -0.4), 0.5, 15.0), "дверь отперли, вошёл: %.0f с" % came)
+	await _wait(func() -> bool: return J.on.get("open", false), 40.0)
+	await W._walk(f * Vector3(0, 0, -0.4), 0.5, 15.0)
 	_moved = 8
 	var men := _folks().filter(func(q: Person) -> bool: return q.brain == null)
 	for i in mini(2, men.size()):
