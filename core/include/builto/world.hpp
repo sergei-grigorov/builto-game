@@ -78,21 +78,6 @@ public:
     [[nodiscard]] MeshData build_part(ChunkKey k) const;
     [[nodiscard]] MeshData build_far(float x0, float z0, float size, int res) const;
     [[nodiscard]] float density(float x, float y, float z) const;
-    /// Много проб плотности рядом: столбцы и точки решётки внутри короба считаются по разу. Числа
-    /// те же, что у density.
-    class Probe {
-    public:
-        Probe(const World& w, Vec3 lo, Vec3 hi);
-        [[nodiscard]] float density(float x, float y, float z);
-
-    private:
-        [[nodiscard]] float point(std::int32_t ix, std::int32_t iy, std::int32_t iz);
-        const World& w_;
-        std::array<std::int32_t, 3> lo_{}, n_{}; // угол короба и точек по осям
-        std::vector<Column> columns_;
-        std::vector<std::uint8_t> known_;
-        std::vector<float> points_; // не число - ещё не считали
-    };
     [[nodiscard]] Mat material(float x, float y, float z) const;
     /// Верх земли в столбце, если спускаться с высоты from.
     [[nodiscard]] float surface(float x, float z, float from) const;

@@ -50,42 +50,21 @@ float noise2(float x, float y, std::uint32_t seed) {
     return 1.5F * lerp(lerp(a, b, su), lerp(c, d, su), sv);
 }
 
-NoiseLine::NoiseLine(float x, float z, std::uint32_t seed) : seed_(seed) {
-    const float fx = std::floor(x), fz = std::floor(z);
-    ix_ = static_cast<std::int32_t>(fx);
-    iz_ = static_cast<std::int32_t>(fz);
-    u_ = x - fx;
-    w_ = z - fz;
-    su_ = fade(u_);
-    sw_ = fade(w_);
-}
-
-float NoiseLine::at(float y) {
-    const float fy = std::floor(y);
-    const auto iy = static_cast<std::int32_t>(fy);
-    if (!known_ || iy != iy_) {
-        known_ = true;
-        iy_ = iy;
-        for (std::size_t k = 0; k < h_.size(); ++k)
-            h_[k] = hash3(ix_ + static_cast<std::int32_t>(k & 1U),
-                          iy + static_cast<std::int32_t>((k >> 1U) & 1U),
-                          iz_ + static_cast<std::int32_t>(k >> 2U), seed_);
-    }
-    const float v = y - fy, sv = fade(v);
-    std::array<float, 2> r{};
-    for (std::size_t k = 0; k < 2; ++k) {
-        const float ww = w_ - static_cast<float>(k);
-        const float a = grad3(h_[k * 4], u_, v, ww);
-        const float b = grad3(h_[k * 4 + 1], u_ - 1, v, ww);
-        const float c = grad3(h_[k * 4 + 2], u_, v - 1, ww);
-        const float d = grad3(h_[k * 4 + 3], u_ - 1, v - 1, ww);
-        r[k] = lerp(lerp(a, b, su_), lerp(c, d, su_), sv);
-    }
-    return lerp(r[0], r[1], sw_);
-}
-
 float noise3(float x, float y, float z, std::uint32_t seed) {
-    return NoiseLine(x, z, seed).at(y);
+    const float fx = std::floor(x), fy = std::floor(y), fz = std::floor(z);
+    const auto ix = static_cast<std::int32_t>(fx), iy = static_cast<std::int32_t>(fy),
+               iz = static_cast<std::int32_t>(fz);
+    const float u = x - fx, v = y - fy, w = z - fz, su = fade(u), sv = fade(v), sw = fade(w);
+    float r[2];
+    for (int k = 0; k < 2; ++k) {
+        const float ww = w - static_cast<float>(k);
+        const float a = grad3(hash3(ix, iy, iz + k, seed), u, v, ww);
+        const float b = grad3(hash3(ix + 1, iy, iz + k, seed), u - 1, v, ww);
+        const float c = grad3(hash3(ix, iy + 1, iz + k, seed), u, v - 1, ww);
+        const float d = grad3(hash3(ix + 1, iy + 1, iz + k, seed), u - 1, v - 1, ww);
+        r[k] = lerp(lerp(a, b, su), lerp(c, d, su), sv);
+    }
+    return lerp(r[0], r[1], sw);
 }
 
 float fbm2(float x, float y, int octaves, std::uint32_t seed) {

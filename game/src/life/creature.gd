@@ -228,8 +228,6 @@ var _rest := 0.0  # когда снова проверить опору под �
 var _turn_t := 0.0
 var _shut := false  # закрыт холмом, домом или стеной
 var _shut_t := 0.0
-var _slow := 0.0
-var _half := false
 var _lain := 0.0
 
 
@@ -616,7 +614,9 @@ const LEGS: Array[String] = ["fl", "fr", "bl", "br"]
 
 func _animate(dt: float, sp: float) -> void:
 	_gait = sp
-	if _posed == Engine.get_process_frames():
+	var dist := global_position.distance_to(G.player.global_position)
+	# Поодаль ноги переставляет через кадр: мелкого зверя так не разглядеть уже за два десятка шагов, крупного - дальше.
+	if Engine.get_process_frames() - _posed < (2 if dist > minf(LAZY, 12.0 + 34.0 * float(d.rad)) else 1):
 		return
 	_posed = Engine.get_process_frames()
 	var tick := get_physics_process_delta_time()
@@ -627,20 +627,12 @@ func _animate(dt: float, sp: float) -> void:
 		_flinch = maxf(0.0, _flinch - dt * 3.6)
 		var j := sin(_flinch * _flinch * PI)
 		_body.rotation = Vector3(0.10 * j, 0.0, 0.16 * j * (1.0 if get_instance_id() % 2 == 0 else -1.0))
-	var dist := global_position.distance_to(G.player.global_position)
 	if unseen(self):
 		return
 	_look_out(dt, dist)
 	_sk.near(dist, 15.0)
 	if dist > 70.0 or _shut and dist > Shade.REACH + 5.0:
 		return
-	if dist > LAZY:
-		_slow += dt
-		_half = not _half
-		if _half:
-			return
-		dt = _slow
-	_slow = 0.0
 	var h := height() / maxf(0.3, _body.scale.y)
 	var tm := Time.get_ticks_msec() * 0.001 + float(get_instance_id() % 97)
 	var move := clampf(sp / maxf(0.25, float(d.w) * 0.6), 0.0, 1.0)
