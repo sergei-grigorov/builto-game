@@ -92,11 +92,7 @@ static func parts(v: Dictionary, i: int) -> Dictionary:
 	for id in G.build.structure.near(G.vec(v.plots[i]) + Vector3(0, 1.5, 0), 7.0):
 		var p: Build.Piece = G.build.parts.get(id)
 		if p and p.folk > 0 and p.v == null and Trial._plot(v, p.xf.origin) == i:
-			var d := p.data.duplicate(true)
-			if d.has("soot"):
-				d.erase("soot")  # новое ставят чистым
-				d.erase("paint")
-			out[id] = [p.item, p.xf, p.size, d]
+			out[id] = [p.item, p.xf, p.size, p.data.duplicate(true)]
 	return out
 
 
@@ -321,21 +317,10 @@ func _plan(o: Op) -> void:
 	for i in n + 1:
 		var p := _at(road, long * i / n)
 		p.y = G.world.top(p.x, p.z) + 0.05
-		o.spots.append(p if i in [0, n] else Person.clear_spot(_cool(p), 1.4))
+		o.spots.append(p if i in [0, n] else Person.clear_spot(p, 1.4))
 	for i in n:
 		((o.men[i] as Person).brain as Hand).i = i
 	o.row = o.men.duplicate()
-
-
-## У костра на площади не стоят: место отодвигают от него.
-static func _cool(p: Vector3) -> Vector3:
-	var f := G.fires.near_lit(p, 2.0)
-	if f == null:
-		return p
-	var d := (p - f.global_position) * Vector3(1, 0, 1)
-	var o := f.global_position + (d.normalized() if d.length() > 0.05 else Vector3.RIGHT) * 2.3
-	o.y = G.world.top(o.x, o.z) + 0.05
-	return o
 
 
 ## Откуда льют: где огонь ближе к воде, а прежде всего - где он подбирается к соседям. Пока там горит и стоять можно, цепочку не двигают.
@@ -423,13 +408,12 @@ func _hooks(o: Op) -> void:
 	if o.t < LOSING or o.torn >= TEAR or list.is_empty() or o.fires.size() < 4:
 		return
 	var busy := G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).brain is Hook)
-	var some := G.folk.people.filter(func(q: Variant) -> bool: return _free(o, q) and _grown(q))
-	some.sort_custom(func(a: Person, b: Person) -> bool: return a.woman and not b.woman)  # берут с конца: сперва мужчины
+	var some := G.folk.people.filter(func(q: Variant) -> bool: return _free(o, q) and _grown(q) and not (q as Person).woman)
 	while busy.size() < 2 and not list.is_empty():
 		var q: Person = null
 		if not some.is_empty():
 			q = some.pop_back()
-		elif o.men.size() > 2:
+		elif o.men.size() > 3:
 			var spare := o.men.filter(func(m: Person) -> bool: return (m.brain as Hand).hands == "")
 			if spare.is_empty():
 				return
@@ -837,7 +821,7 @@ class Hand extends Fighter:
 			return _stop(q, him.global_position, dt)
 		_k = 0.0
 		_wait += dt
-		if _wait > (9.0 if him.global_position.distance_to(q.global_position) >= HUG else 20.0):  # сосед рядом, но и у него полное: задержка впереди
+		if _wait > 9.0:
 			_wait = 0.0
 			alone = true  # не дождался: донесёт сам
 		if G.flat(o.spots[i + 1] - q.global_position).length() > 0.9 and stuck < 4.0:
@@ -906,7 +890,6 @@ class Hand extends Fighter:
 		var to := (o.front - q.global_position) * Vector3(1, 0, 1)
 		var at := best.xf.origin if best else q.global_position + to.limit_length(REACH) + Vector3(0, 0.5, 0)
 		o.thrown += 1
-		Fx.toss(q.global_position + Vector3(-sin(q._yaw) * 0.5, 1.25, -cos(q._yaw) * 0.5), at)
 		var n := G.fires.splash(at)
 		o.hits += n
 		o.miss = 0 if n > 0 else o.miss + 1

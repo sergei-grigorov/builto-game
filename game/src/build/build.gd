@@ -1724,8 +1724,6 @@ func knock(id: int, push := Vector3.ZERO) -> void:
 	var st := stack_of(p)
 	if p.data.has("tips"):
 		st.tips = p.data.tips  # упало таким, каким его срубили
-	if p.data.has("soot"):
-		st.soot = true  # и на земле чёрное
 	var stuck := int(p.data.get("sev", 0)) == 3 and absf(p.xf.basis.x.y) < 0.5 and p.stuff == "wood" and not p.data.has("slat")
 	if stuck:
 		# Середина зажата между венцами: выкатывается из стены к тому, кто рубил.
