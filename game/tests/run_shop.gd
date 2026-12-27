@@ -217,6 +217,17 @@ func _trade(t: Node) -> void:
 	G.hud.close()
 
 
+func _bearer(q: Variant) -> String:
+	if not is_instance_valid(q):
+		return "пропал"
+	var m: Person = q
+	var by := ""
+	for e: Array in Route.yards(v, m.global_position):
+		if Route.gap(e, m.global_position) < 1.0:
+			by += ", дом %s в %.2f м" % [(e[3] as Transform3D).origin.snappedf(0.1), Route.gap(e, m.global_position)]
+	return "%s %s, дело %s, несёт %s, упирался %d, в обход воды %s, дорога %s%s" % [m.state, m.global_position.snappedf(0.1), "-" if m._steps.is_empty() else m._steps[0].do, m._load.visible, m._path_v, Array(m._bank).map(func(p: Vector3) -> Vector3: return p.snappedf(0.1)), Array(m._path).map(func(p: Vector3) -> Vector3: return p.snappedf(0.1)), by]
+
+
 func _work(t: Node) -> void:
 	var S := G.folk.shops
 	var shop := _shop("food")
@@ -257,9 +268,18 @@ func _work(t: Node) -> void:
 			break
 	t.ok(men > 0 and Shops.on_shelf(shop, "cheese") == 0, "человек пошёл на склад, на прилавке ещё пусто")
 	Engine.time_scale = 3.0
-	await t.till(func() -> bool: return Shops.on_shelf(shop, "cheese") > 0, 60.0)
+	var bear: Array = F.people.filter(func(q: Person) -> bool: return is_instance_valid(q) and q.village == v and q._steps.size() == 2 and q._steps[1].do == "drop" and q._steps[1].has("undo"))
+	var trace := PackedStringArray()
+	var t0 := Time.get_ticks_msec()
+	await t.till(func() -> bool:
+		if Time.get_ticks_msec() - t0 > trace.size() * 4000:
+			trace.append(_bearer(bear[0]) if not bear.is_empty() else "никто не несёт")
+		return Shops.on_shelf(shop, "cheese") > 0, 60.0)
 	Engine.time_scale = 1.0
 	t.ok(Shops.on_shelf(shop, "cheese") > 0, "донёс: %s, на складе %d" % [shop.shelf, Market.have(v, "cheese")])
+	if Shops.on_shelf(shop, "cheese") == 0:
+		print("    со склада %s к лавке %s:\n      %s" % [Beach.store(v).snappedf(0.1), Shops.frame(shop).origin.snappedf(0.1), "\n      ".join(trace)])
+		shop.shelf["cheese"] = 2  # покупателя проверяем отдельно от того, кто не донёс: с пустого прилавка купить нечего
 	# Покупатель.
 	var who: Person = null
 	for q in F.people:
@@ -273,7 +293,9 @@ func _work(t: Node) -> void:
 	Engine.time_scale = 3.0
 	await t.till(func() -> bool: return Shops.on_shelf(shop, "cheese") < had, 60.0)
 	Engine.time_scale = 1.0
-	t.ok(Shops.on_shelf(shop, "cheese") < had, "житель купил и понёс домой")
+	t.ok(had > 0 and Shops.on_shelf(shop, "cheese") < had, "житель купил и понёс домой")
+	if Shops.on_shelf(shop, "cheese") >= had:
+		print("    покупатель: ", _bearer(who))
 	S._slow = 5.0
 	# Без игрока - числом.
 	shop.raw = {"meat": 6}

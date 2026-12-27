@@ -150,7 +150,8 @@ func _d(t: Node) -> void:
 	P.want_crouch = true
 	Engine.time_scale = 3.0
 	t.ok(await t.till(func() -> bool: return not _hosts().is_empty(), 20.0), "жилец бросил дела и идёт")
-	t.ok(await t.till(func() -> bool: return T._seen.has("said"), 40.0), "пришёл, спросил: %s" % T._seen.get("said", ""))
+	# Первым может крикнуть ребёнок: ждём самого хозяина.
+	t.ok(await t.till(func() -> bool: return _hosts().any(func(q: Person) -> bool: return (q.brain as Trespass.Host).met), 40.0), "пришёл, спросил: %s" % T._seen.get("said", ""))
 	if _hosts().is_empty():
 		Engine.time_scale = 1.0
 		return

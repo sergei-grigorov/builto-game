@@ -704,7 +704,10 @@ func _physics_process(dt: float) -> void:
 		var e := _elbow(dt)
 		if e != Vector3.ZERO:
 			if sp > 0.0:
-				dir = dir.normalized() * dir.length() if aside != Vector3.ZERO else dir + e * minf(dir.length(), 1.0) * 0.8
+				if aside == Vector3.ZERO:
+					var j := _jostle(dir, sp, e)
+					dir = j[0]
+					sp = j[1]
 			elif not (state in ["sit", "sleep"]) and (not _on or _steps.is_empty() or not _steps[0].do in Toil.HARD or e.length() > 0.55):
 				# Занятого делом с места не сталкивают, разве что другой встал прямо в него.
 				dir = e
@@ -729,6 +732,13 @@ func _physics_process(dt: float) -> void:
 				global_position = Vector3(p2.x, maxf(G.world.surface(p2.x, p2.z, p2.y + 1.0), Dockside.pave(p2) if p2.y > Dockside.pave(p2) - 2.0 else -INF) if _gate.is_empty() or not Doorway.inside(_gate, p2) else p2.y, p2.z)
 		var y := global_position.y
 		var up := not _gate.is_empty() and _gate_home == home and Doorway.inside(_gate, global_position)
+		if sp > 0.0 and not up and d < 70.0 and G.water.level(global_position) < -900.0:
+			# И двое на ходу не идут друг в друге: издали это тоже видно. На пирсе и в воде вбок не берут.
+			var e := _elbow(dt, 0.4)
+			if e != Vector3.ZERO:
+				var j := _jostle(dir, sp, e)
+				dir = j[0]
+				sp = j[1]
 		_yaw = Creature.glide(self, dir.normalized(), sp, _yaw, dt, DRAFT * scale.y)
 		if up:
 			global_position.y = y  # под ногами пол, а не земля под домом
@@ -999,6 +1009,19 @@ var _crowd_t := 0.0
 var _crowd := Vector3.ZERO
 
 
+## Идёт, а кто-то в той же точке: берёт в сторону. Тот впереди и мешает - пропускает его, сам чуть отстаёт и держится правее: иначе двое
+## к одной цели так и шли бы друг в друге. Отдаёт [куда, как быстро].
+func _jostle(dir: Vector3, sp: float, e: Vector3) -> Array:
+	var u := (dir * Vector3(1, 0, 1)).normalized()
+	if u == Vector3.ZERO:
+		return [dir, sp]
+	if e.dot(u) < -0.3 * e.length():
+		sp *= 0.55
+		e += u.cross(Vector3.UP) * 0.6 * e.length()
+	var to := u + e * 0.8
+	return [to.normalized() * dir.length() if to.length() > 0.05 else dir, sp]
+
+
 ## Двое не занимают одно место: чуть расходятся, не поворачиваясь. Отдаёт, куда посторониться, 0..1.
 func _elbow(dt: float, every := 0.18) -> Vector3:
 	_crowd_t -= dt
@@ -1073,7 +1096,8 @@ func _give_way(dir: Vector3, sp: float) -> Array:
 		var on := -me.dot(u)  # сколько до самого близкого места на пути
 		if on <= 0.0:
 			return [dir, sp, Vector3.ZERO]
-		if not busy and on > dir.length() - 0.2 and (me + dir).length() < room:
+		# Угол, который огибают по дороге, - не цель: у него не ждут, а обходят и игрока.
+		if not busy and _path.size() <= 1 and on > dir.length() - 0.2 and (me + dir).length() < room:
 			if r > room + 0.45:
 				return [dir, sp, Vector3.ZERO]  # идёт к самому игроку: подходит, чтобы можно было говорить, а не встаёт поодаль
 			_yaw = lerp_angle(_yaw, atan2(me.x, me.z), lag(0.1))
@@ -1343,7 +1367,7 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 	elif _path.size() == 1 and brain != null:
 		if _path_free:
 			_path[0] = to  # путь свободен, а цель идёт: смотрит на неё саму
-	while _path.size() > 1 and G.flat(_path[0] - global_position).length() < 0.55:
+	while _path.size() > 1 and (G.flat(_path[0] - global_position).length() < 0.55 or _rounded()):
 		_path.remove_at(0)
 		_aimed = Vector3.INF
 	var go := (_path[0] - global_position) * Vector3(1, 0, 1)
@@ -1413,6 +1437,16 @@ func _door_of(r: Array) -> Dictionary:
 		if G.flat(d - c).length() < 2.6 and absf(d.y + 0.4 - global_position.y) < 1.7:
 			return Doorway.of(village, d + Vector3(0, 0.4, 0))
 	return {}
+
+
+## У самого поворота дороги стоит игрок: вплотную к углу не подойти. Обошёл его и дальше путь свободен - угол пройден.
+func _rounded() -> bool:
+	var a := _path[0]
+	var p := G.player
+	if p.vehicle != null or absf(p.global_position.y - global_position.y) > 1.5 or G.flat(a - p.global_position).length() > ELBOW:
+		return false
+	var left := G.flat(_path[1] - global_position).length()
+	return (G.flat(a - global_position).length() < 0.9 or left < G.flat(_path[1] - a).length()) and Route.clear(global_position, _path[1])
 
 
 ## Упёрся и стоит: сперва ищет другую дорогу, в третий раз кладёт ношу и отходит.

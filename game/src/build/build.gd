@@ -313,8 +313,10 @@ func place(p: Piece, calm := false) -> int:
 			_hush(r)
 	if not calm:
 		_dirty[p.id] = true
-	if G.flora and G.player and G.player.active and Flora.low(p):
-		G.flora.floor_laid(p.xf.origin)
+	if G.world != null and Flora.low(p):
+		r.low[p.id] = true
+		if G.flora and G.player and G.player.active:
+			G.flora.floor_laid(p.xf.origin)
 	return p.id
 
 
@@ -391,7 +393,7 @@ func waits(p: Vector3) -> bool:
 
 func _region(k: Vector3i) -> Dictionary:
 	if not _regions.has(k):
-		_regions[k] = {"k": k, "ids": [], "live": false, "body": null, "bodies": [], "mm": {}, "sums": {}, "dirty": false, "lod": 0, "free": [], "rev": 0, "walls": 0}
+		_regions[k] = {"k": k, "ids": [], "live": false, "body": null, "bodies": [], "mm": {}, "sums": {}, "dirty": false, "lod": 0, "free": [], "low": {}, "rev": 0, "walls": 0}
 		if G.player and _region_dist(k) < 5.0 * REGION:
 			_wake_region(k)
 	return _regions[k]
@@ -461,8 +463,8 @@ func _wake_region(k: Vector3i) -> void:
 	if G.player:
 		_refine(k, r)  # сразу в том виде, что нужен отсюда: иначе дальний участок собирался бы дважды
 	r.body = _slab(r, k)
-	if _region_dist(k) > 2.5 * REGION and r.ids.size() > 40 and G.player.active:
-		# Далеко, спешить некуда: встаёт по частям, см. _rouse.
+	if G.player and G.player.active and r.ids.size() > 40 and _region_gap(k) > 24.0:
+		# Дойти сюда - секунды: тела и окна встают по частям, см. _rouse. Ближе двух десятков метров по стенам уже ходят и люди.
 		_waking.append([k, (r.ids as Array).duplicate(), 0])
 		r.waking = true
 		_hush(r)
@@ -934,6 +936,9 @@ func _gather(j: Dictionary, until: float) -> bool:
 		i += 1
 		if p == null:
 			continue
+		if until != INF and not _ripe(p):
+			i -= 1
+			break
 		if p.node != null:
 			j.nodes.append(p.node)
 			if p.node is Fitted:
@@ -979,6 +984,43 @@ func _gather(j: Dictionary, until: float) -> bool:
 				groups[q[0]] = (q[1] as PackedFloat32Array).duplicate()
 	j.i = i
 	return i >= ids.size()
+
+
+## Полы у земли в этом круге: участки помнят их сами. Перебирать ради них все детали улицы стоило десятка миллисекунд на плитку травы.
+func low_near(c: Vector3, r: float) -> Array[Piece]:
+	var out: Array[Piece] = []
+	var a := region_of(c - Vector3(r + 3.0, 14.0, r + 3.0))
+	var b := region_of(c + Vector3(r + 3.0, 14.0, r + 3.0))
+	for x in range(a.x, b.x + 1):
+		for z in range(a.z, b.z + 1):
+			for y in range(a.y, b.y + 1):
+				for id: int in _regions.get(Vector3i(x, y, z), {}).get("low", {}):
+					var p: Piece = parts.get(id)
+					if p != null and G.flat(p.xf.origin - c).length() < r + maxf(p.size.x, p.size.z) * 0.5:
+						out.append(p)
+	return out
+
+
+## Готова ли отделка этой детали. Нет - её лепит рабочий поток, а участок подождёт: в кадре первая черепица или вывеска стоила до 18 мс.
+static func _ripe(p: Piece) -> bool:
+	if p.item == "plank" and p.data.has("shop"):
+		return _cut_out("p_%s_%s" % ["fascia" if p.data.has("flat") else "sign", p.data.shop], (ShopPlan.fascia_mesh if p.data.has("flat") else ShopPlan.sign_mesh).bind(str(p.data.shop)))
+	var tag: String = Trims.face(p.data.skin) if p.data.has("skin") else str(p.data.get("trim", ""))
+	return tag == "" or _cut_out("p_tr_" + tag, Trims.ready.bind(tag))
+
+
+static var _cutting := {}  # какую отделку сейчас лепят
+
+
+static func _cut_out(name: String, fn: Callable) -> bool:
+	if G.has_mesh(name):
+		return true
+	if not _cutting.has(name):
+		_cutting[name] = true
+		G.rush(func() -> void:
+			fn.call()
+			(func() -> void: _cutting.erase(name)).call_deferred())
+	return false
 
 
 static func _tone(p: Piece) -> String:
@@ -1556,6 +1598,7 @@ func remove(id: int, burnt := false) -> void:
 		_shaken.append([p.xf.origin, p.size.length() * 0.5 + 1.8, Engine.get_physics_frames() + 2])
 	var r: Dictionary = _regions[p.rk]
 	r.ids.erase(id)
+	r.low.erase(id)
 	keels.erase(id)
 	if r.free.has(id):
 		r.free.erase(id)
@@ -1613,6 +1656,8 @@ func touch_region(p: Piece) -> void:
 func stack_of(p: Piece) -> Dictionary:
 	if p.fix == "lamp":
 		return Lamps.stack(p)
+	if p.fix == "lashed" and p.data.has("st"):
+		return (p.data.st as Dictionary).duplicate(true)  # увязанный груз - это сам груз, со всем, что внутри
 	var st := {"id": p.item, "n": 1}
 	if p.data.has("scaf"):
 		st.n = int(p.data.get("n", 1))

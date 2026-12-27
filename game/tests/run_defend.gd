@@ -176,6 +176,11 @@ func _camp() -> void:
 	await T.sec(50.0)
 	var down := s.mates.filter(func(m: Dictionary) -> bool: return s.person(m) != null and s.person(m).state == "sleep").size()
 	T.ok(down >= 3, "после тревоги снова спят: %d, %s" % [down, _all()])
+	if down < 3:
+		for m: Dictionary in s.mates:
+			var q := s.person(m)
+			if q and q.state == "walk":
+				print("      %s стоит %s, игрок %s, дорога %s, к %s, упирался %d, топчется %.0f с" % [m.name, (q.global_position - home).snappedf(0.1), (P.global_position - home).snappedf(0.1), Array(q._path).map(func(p: Vector3) -> Vector3: return (p - home).snappedf(0.1)), (q._path_to - home).snappedf(0.1), q._path_v, (q.brain as Mate)._toss])
 	Engine.time_scale = 1.0
 	s.strike_camp()
 
