@@ -109,8 +109,6 @@ func _size() -> void:
 	msaa_3d = Viewport.MSAA_2X if kind > 1 else Viewport.MSAA_DISABLED
 	# Порог движок делит на ширину окна: в окне поменьше сетки сами стали бы грубее.
 	mesh_lod_threshold = fine * share
-	# При масштабе движок сам берёт рисунок на долю уровня чётче, а у окна в свой размер - нет: рельеф камня бледнел бы.
-	texture_mipmap_bias = log(minf(share, 1.0)) / log(2.0)
 	_soft.size = size
 	_soft.render_target_update_mode = SubViewport.UPDATE_ALWAYS if kind == 1 else SubViewport.UPDATE_DISABLED
 	_sheet.texture = _soft.get_texture() if kind == 1 else get_texture()

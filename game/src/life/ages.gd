@@ -213,7 +213,7 @@ static func owe(v: Dictionary) -> void:
 	G.folk.war.apart(v)
 	var n := (v.done as Array).size()
 	var due := gone * pace(v) + float(v.work) * 0.6
-	v.owed = {"t": v.last, "n": clampi(int(due), 0, maxi(maxi(G.folk.elder.steward.line(v), limit(v) - count(v)), int(v.get("want") is String))), "k": 0, "was": n}
+	v.owed = {"t": v.last, "n": clampi(int(due), 0, maxi(G.folk.elder.steward.line(v), limit(v) - count(v))), "k": 0, "was": n}
 	v.work = fmod(due, 1.0) / 0.6  # начатое не пропадает: кто заходит часто, видит ту же стройку, что и пришедший раз в неделю
 	Ruins.pass_days(v, gone)
 	v.last = G.sky.time

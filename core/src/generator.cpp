@@ -414,44 +414,31 @@ bool Generator::mouths(float x, float z, float size) const {
 }
 
 float Generator::cave(float x, float y, float z, const Column& c) const {
-    return Shaft(*this, x, z, c).cave(y);
-}
-
-float Generator::density(float x, float y, float z, const Column& c) const {
-    return Shaft(*this, x, z, c).density(y);
-}
-
-Generator::Shaft::Shaft(const Generator& g, float x, float z, const Column& c)
-    : height_(c.height), rock_(c.rock),
-      // Вход на поверхность только местами и никогда под водой.
-      roof_(lerp(7.0F, -3.0F, g.gate(x, z))),
-      floor_(WORLD_BOTTOM + 3 + 2 * noise2(x / 15, z / 15, g.seed_ + 35)),
-      rough_(x / 9, z / 9, g.seed_ + 34), tube_(x / 34, z / 34, g.seed_ + 31),
-      bend_(x / 37 + 9, z / 37, g.seed_ + 32), hall_(x / 58, z / 58, g.seed_ + 33) {}
-
-float Generator::Shaft::cave(float y) {
-    const float depth = height_ - y;
-    if (depth < roof_ || (height_ < 4.0F && depth < 12))
+    const float depth = c.height - y;
+    // Вход на поверхность только местами и никогда под водой.
+    const float roof = lerp(7.0F, -3.0F, gate(x, z));
+    if (depth < roof || (c.height < 4.0F && depth < 12))
         return 100;
-    const float n1 = tube_.at(y / 24);
+    const float n1 = noise3(x / 34, y / 24, z / 34, seed_ + 31);
     if (std::fabs(n1) > 0.34F && depth < 18)
         return 100;
-    const float n2 = bend_.at(y / 27);
+    const float n2 = noise3(x / 37 + 9, y / 27, z / 37, seed_ + 32);
     float s = (std::sqrt(n1 * n1 + n2 * n2) - 0.105F) * 26;
     if (depth > 16) {
-        const float hall = hall_.at(y / 30);
+        const float hall = noise3(x / 58, y / 30, z / 58, seed_ + 33);
         s = std::min(s, (0.50F - hall) * 26);
     }
     return s;
 }
 
-float Generator::Shaft::density(float y) {
-    float d = (height_ - y) * (rock_ > 0.3F ? 0.72F : 0.92F);
-    if (rock_ > 0.2F && std::fabs(d) < 9)
-        d += rock_ * 2.4F * rough_.at(y / 7);
+float Generator::density(float x, float y, float z, const Column& c) const {
+    float d = (c.height - y) * (c.rock > 0.3F ? 0.72F : 0.92F);
+    if (c.rock > 0.2F && std::fabs(d) < 9)
+        d += c.rock * 2.4F * noise3(x / 9, y / 7, z / 9, seed_ + 34);
     if (d > -2)
-        d = std::min(d, cave(y));
-    return std::max(d, floor_ - y);
+        d = std::min(d, cave(x, y, z, c));
+    const float floor_d = WORLD_BOTTOM + 3 + 2 * noise2(x / 15, z / 15, seed_ + 35) - y;
+    return std::max(d, floor_d);
 }
 
 Mat Generator::material(float x, float y, float z, const Column& c) const {

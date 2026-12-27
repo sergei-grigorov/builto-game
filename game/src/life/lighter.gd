@@ -54,7 +54,6 @@ static func launch(q: Squad, who: Array, at: Vector3, k: int, craft: Variant) ->
 		b._put(b._side(1.0), q.vessel.global_rotation.y)  # сразу у борта: люди садятся в неё в тот же миг
 	if own:
 		own.visible = false
-		own.remove_meta("raw")  # спрятана нарочно: сама не откроется
 	return b
 
 
