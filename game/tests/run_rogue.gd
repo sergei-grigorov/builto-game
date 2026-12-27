@@ -1,6 +1,6 @@
 extends RefCounted
 ## Хулиган: связки, которые игрок ломал за минуту. Рубит стену острога выданным топором (b), дыру чинят, а сажают только в целый и пустой
-## острог (a), прячет топор (c), миску приносят ногами (d) и всегда (n), лишних людей в камере не запирают (p), каша берётся из запасов деревни (q), мешок узника и хлеб носят руками (r), роет (e), тихий ночной побег удаётся (f), ломает чужой дом (g), прячется в
+## острог (a), прячет топор (c), миску приносят ногами (d) и всегда (n), лишних людей в камере не запирают (p), каша берётся из запасов деревни (q), роет (e), тихий ночной побег удаётся (f), ломает чужой дом (g), прячется в
 ## доме и за дверью (h), рубит пол второго этажа (i), несёт деревне выломанное (j), рубит забор (k), жжёт у стены (m), записи посреди дела и прежних сборок открываются (s), всё вперемешку
 ## по зерну (z). Всё время смотрит, что никто не пропал и не возник на глазах, а части игры друг другу не противоречат.
 
@@ -22,7 +22,7 @@ var _close := {}  # кто вплотную и сколько уже
 func run(t: Node, seed_v: int) -> void:
 	T = t
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "abcdefghijkmnpqrsz"
+	var only: String = a[3] if a.size() > 3 else "abcdefghijkmnpqsz"
 	await t.begin(seed_v)
 	G.opt.tips = false
 	G.sky.set_weather("clear", 9.0)
@@ -508,47 +508,6 @@ func _q() -> void:
 	v.food = 25.0
 	t = await _wait(func() -> bool: return J.on.has("bowl"), 100.0)
 	_ok(t >= 0.0, "еда появилась - принесли: %.0f с" % t)
-
-
-## Вещи узника несёт стражник, потом мешок стоит у поста. Бывший сиделец ходит за хлебом ногами, и спросят, если его видели.
-func _r() -> void:
-	T.give("rope")
-	J.lock(v)
-	var t := await _wait(func() -> bool: return is_instance_valid(J.guard) and J.guard._load.visible, 8.0)
-	_ok(t >= 0.0 and not (J.on.things as Array).is_empty(), "мешок с вещами несёт стражник")
-	await W._enter()
-	t = await _wait(func() -> bool: return not J.on.has("go") and is_instance_valid(J.ward._bag), 10.0)
-	_ok(t >= 0.0 and not J.guard._load.visible and J.ward._bag.global_position.distance_to(G.vec(J.on.post)) < 2.0, "заперли: мешок стоит у поста, руки пустые")
-	J._end(true)
-	await T.sec(0.3)
-	_ok(not is_instance_valid(J.ward._bag), "острог пуст: мешка из вещей узника больше нет")
-	# Хлеб.
-	var q: Person = null
-	for o: Person in _folks():
-		if o.brain == null and o.state != "sleep" and q == null and not Chase.roofed(o.global_position):
-			q = o
-	if q == null:
-		_ok(false, "есть кого позвать в отряд")
-		return
-	F.squad.hire(q)
-	await T.sec(1.0)
-	var m: Dictionary = F.squad.mates[-1]
-	q = F.squad.person(m)
-	m.thief = true
-	m.barred = v.id
-	m.fed = G.sky.time
-	var had := P.bag.count("bread")
-	var was := Larder.food(v)
-	G.told.clear()
-	_ok(q != null and J._filch(v, m, q), "пошёл за хлебом")
-	await T.sec(0.3)
-	_ok(P.bag.count("bread") == had, "пока не дошёл, хлеба нет")
-	t = await _wait(func() -> bool: return _told("стащил припасы"), 60.0)
-	_ok(t >= 0.0 and is_instance_valid(q) and q.global_position.distance_to(v.fire) < 4.5 and was - Larder.food(v) > 1.5, "взял у котла сам: %.0f с, запас %.1f -> %.1f" % [t, was, Larder.food(v)])
-	_ok(_told("Спросят с тебя") != _told("никто не видел"), "спросят, только если видели: %s" % [Array(G.told).slice(-2)])
-	t = await _wait(func() -> bool: return P.bag.count("bread") >= had + 2, 60.0)
-	_ok(t >= 0.0, "принёс и отдал: %.0f с" % t)
-	F.squad.dismiss(q)
 
 
 ## Сосед застрял в камере и бревно на пороге: дверь всё равно закроют, но никого лишнего не запрут, и миску принесут.

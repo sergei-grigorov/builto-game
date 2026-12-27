@@ -12,7 +12,6 @@ var s: Squad
 var list: Array[Dictionary] = []  # {id, m, e, sea, at - в мире или в осях судна, yaw, sewn, t}
 var _rites := {}  # id -> Rite
 var _home := false  # похоронили на берегу: пора назад на судно
-var _foot := Vector3.INF  # сошли по сходням: где они касаются земли
 var _came := false  # и игрок плыл с ними
 
 
@@ -23,8 +22,6 @@ func _init(of: Squad) -> void:
 ## Человек отряда погиб: q ещё стоит, где стоял.
 func fell(m: Dictionary, q: Person, why: String) -> void:
 	var ship := Leaver._deck(q)
-	if ship == null and s.sea and is_instance_valid(s.vessel) and s._aboard(q):
-		ship = s.vessel  # на вантах или на рее: под ногами палубы нет, а он на судне
 	var sea := s.sea and is_instance_valid(s.vessel) and ship == s.vessel
 	var r := {"id": randi() & 0xffffff, "m": m, "sea": sea, "yaw": q._yaw + PI - (ship.global_rotation.y if sea else 0.0), "sewn": false, "t": G.sky.time,
 		"at": G.arr(ship.global_transform.affine_inverse() * q.global_position if sea else q.global_position),
@@ -80,9 +77,7 @@ func of(id: int) -> Farewell.Rite:
 func over(r: Dictionary) -> void:
 	list.erase(r)
 	_rites.erase(r.get("id", -1))
-	if r.has("trip") and not r.sea:
-		_home = true
-		_foot = G.vec(r.foot) if r.has("foot") else Vector3.INF
+	_home = _home or r.has("trip") and not r.sea
 
 
 ## Доску с телом вынесли на берег: дальше обычные проводы на суше.
@@ -106,19 +101,6 @@ func ashore(from: Deck) -> void:
 	from.queue_free()
 
 
-## Назад той же доской, что и сошли.
-func _by_gang() -> void:
-	s.ashore = false
-	s.goal = {}
-	for m: Dictionary in s.mates:
-		m.erase("watch")
-		var q := s.person(m)
-		if q and not s._aboard(q):
-			s._free(q)
-			(q.brain as Mate).gang = {"ship": s.vessel, "on": true, "p": _foot}
-	G.say(Lang.t("Все на борт, по сходням!"))
-
-
 func _return() -> void:
 	if list.any(func(r: Dictionary) -> bool: return r.has("trip") and not r.sea):
 		return
@@ -126,11 +108,7 @@ func _return() -> void:
 		return
 	_home = false
 	if s.sea and s.ashore and s.camp.is_empty() and is_instance_valid(s.vessel):
-		if _foot != Vector3.INF and _foot.distance_to(s.vessel.global_position) < s.vessel._len * 0.5 + 12.0:
-			_by_gang()
-		else:
-			G.say(s._go_aboard(_came))
-	_foot = Vector3.INF
+		G.say(s._go_aboard(_came))
 	_came = false
 
 
@@ -258,18 +236,13 @@ func save() -> Array:
 		if not r.sea and r.has("trip"):
 			back = false  # вернутся, когда похоронят
 	if back:
-		out.append({"back": true, "foot": G.arr(_foot) if _foot != Vector3.INF else []})
+		out.append({"back": true})
 	return out
 
 
 func restore(a: Array) -> void:
 	list.assign(a.filter(func(r: Dictionary) -> bool: return not r.has("back")))
 	_rites.clear()
-	Landfall._call = {}
-	_foot = Vector3.INF
-	for r: Dictionary in a:
-		if r.has("back") and not (r.get("foot", []) as Array).is_empty():
-			_foot = G.vec(r.foot)
 	_home = list.size() < a.size()  # могила готова, а люди ещё на берегу
 
 
@@ -415,57 +388,7 @@ class Deck extends Farewell.Rite:
 			_place()
 		_enlist(men.slice(0, 2), ["front", "rear"])
 		_got = false
-		_low = _under()
-		_go("fetch" if _low == Vector3.INF else "aloft")
-
-	var _low := Vector3.INF  # погиб на марсе или на вантах: сюда его спускают
-
-	## Палуба под этим местом, если он лежит высоко над ней.
-	func _under() -> Vector3:
-		var o := transform.origin
-		if o.y - _mid.y < 3.0:
-			return Vector3.INF
-		for z: float in [1.4, -1.4, 2.2, -2.2]:
-			for x: float in [0.0, 1.0, -1.0]:
-				var p := Mate.on_deck(ship(), Vector3(o.x + x, 0, o.z + z))
-				if p != Vector3.ZERO and o.y - p.y > 2.5:
-					return p
-		return Vector3.INF
-
-	## С высоты спускают на верёвке, вдвоём, понемногу.
-	func _lowered(f: Person, r: Person) -> void:
-		if not _up:
-			if _near(f, _low + Vector3(-0.5, 0, 1.1)) and (r == null or _near(r, _low + Vector3(0.5, 0, 1.1))) or _t > 40.0:
-				_up = true
-				_t = 0.0
-				_at0 = transform
-			return
-		var top := _at0.origin + Vector3(0, 1.6, 0)
-		var out := Vector3(_low.x, _at0.origin.y + 0.5, _low.z)
-		var down := maxf(0.0, _t - 2.0) * 1.1
-		var at := _at0.origin.lerp(out, smoothstep(0.0, 2.0, _t))
-		at.y = maxf(_low.y + 0.05, at.y - down)
-		transform = Transform3D(_at0.basis, at)
-		_rope(0, Vector3(out.x, top.y, out.z), at + Vector3(0, 0.3, 0))
-		if at.y <= _low.y + 0.06:
-			_unrope()
-			_low = Vector3.INF
-			_go("fetch")
-
-	func _rope(i: int, a: Vector3, c: Vector3) -> void:
-		while _lines.size() <= i:
-			var u := Shaped.Soup.new()
-			Props.bar(u, Vector3.ZERO, Vector3(0, 0, -1), 0.035, 0.035, Color("c2a878"))
-			_lines.append(Farewell._model(Shaped.to_mesh(u), _deck))
-		var d := c - a
-		if d.length() > 0.05:
-			_lines[i].transform = Transform3D(Basis.looking_at(d, Vector3.BACK if absf(d.normalized().z) < 0.9 else Vector3.UP) * Basis.from_scale(Vector3(1, 1, d.length())), a)
-
-	func _unrope() -> void:
-		for n in _lines:
-			if is_instance_valid(n):
-				n.queue_free()
-		_lines.clear()
+		_go("fetch")
 
 	func _enlist(men: Array, parts: Array) -> void:
 		for i in mini(men.size(), parts.size()):
@@ -481,7 +404,6 @@ class Deck extends Farewell.Rite:
 		if settled() or stage == "lie" or away():
 			return
 		_free_hands()
-		_unrope()
 		if _land and stage == "heave":
 			_land.cancel()
 		if rec.get("sewn", false):
@@ -524,8 +446,6 @@ class Deck extends Farewell.Rite:
 			halt("нет рук")
 			return
 		match stage:
-			"aloft":
-				_lowered(f, r)
 			"fetch":
 				if _got and (_board == null or _board.get_parent() != self):
 					_shoulder(f)
@@ -649,11 +569,20 @@ class Deck extends Farewell.Rite:
 		var bed := _deck.global_transform.affine_inverse() * b.global_transform * Transform3D(Basis.IDENTITY, b.bed)
 		var over := Transform3D(Basis.IDENTITY, Vector3(bed.origin.x, _edge.y + 1.3, _edge.z))
 		transform = _at0.interpolate_with(over, smoothstep(0.0, 2.0, _t)).interpolate_with(bed, smoothstep(2.0, 6.2, _t))
+		if _lines.is_empty():
+			for i in 2:
+				var u := Shaped.Soup.new()
+				Props.bar(u, Vector3.ZERO, Vector3(0, 0, -1), 0.035, 0.035, Color("c2a878"))
+				_lines.append(Farewell._model(Shaped.to_mesh(u), _deck))
 		for i in 2:
 			var z := -1.0 if i == 0 else 1.0
-			_rope(i, _edge + Vector3(-_side * 0.25, 1.1, z), transform * Vector3(0, 0.02, z * 0.95))
+			var a := _edge + Vector3(-_side * 0.25, 1.1, z)
+			var c := transform * Vector3(0, 0.02, z * 0.95)
+			_lines[i].transform = Transform3D(Basis.looking_at(c - a, Vector3.BACK) * Basis.from_scale(Vector3(1, 1, a.distance_to(c))), a)
 		if _t > 6.6:
-			_unrope()
+			for n in _lines:
+				n.queue_free()
+			_lines.clear()
 			reparent(b)
 			transform = Transform3D(Basis.IDENTITY, b.bed)
 			_go("embark")
@@ -857,12 +786,6 @@ class Deck extends Farewell.Rite:
 				b.stride = 0.9
 				q.state = "walk"
 				return
-		if stage == "aloft":
-			var o := _low + Vector3(-0.5 if h.part == "front" else 0.5, 0, 1.1)
-			if _arrive(b, q, o, 0.0, dt, 1.7) and _up:
-				b.task = "haul"
-				q.state = "work"
-			return
 		if stage in ["rail", "heave"] and not _up and h.part in ["front", "rear"]:
 			var z := -1.0 if h.part == "front" else 1.0
 			q.poles = 0

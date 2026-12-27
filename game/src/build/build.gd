@@ -407,6 +407,7 @@ func _region_gap(k: Vector3i) -> float:
 	return p.distance_to(p.clamp(lo, lo + Vector3.ONE * REGION))
 
 
+static var skins := true  # выключают только в замере, чтобы сравнить цену
 const CLOSE := 8.0  # до участка ближе - рисуется первым и своего кадра не ждёт
 const STEPS: Array[float] = [3.6, 7.2, 30.0]  # до скольких метров какая подробность
 const CLAD := 19.0
@@ -425,7 +426,7 @@ func _refine(k: Vector3i, r: Dictionary) -> bool:
 			lod = i
 			break
 	var clad := gap < CLAD * (LAG if r.get("clad", true) and not fresh else 1.0)  # дранка и камни цоколя поштучно - дальше брёвен: плоская крыша заметнее плоского бревна
-	if r.get("solo", false):
+	if r.get("solo", false) and skins:
 		# Дом города встаёт на место своей модели, а она в кирпиче и дранке: голая штукатурка вместо них бросалась бы в глаза.
 		lod = mini(lod, 2)
 		clad = true

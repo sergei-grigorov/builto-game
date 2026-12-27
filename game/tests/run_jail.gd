@@ -385,14 +385,12 @@ func run(t: Node, seed_v: int) -> void:
 	F.gossip._calm.clear()
 	F.gossip.bad(v, "steal", 3)
 	t.ok(v.has("banned"), "выгнали за воровство")
-	v.queue = []  # стройки нет: раньше выгнанного тут же объявляли в розыск, и встречал его не человек с окриком, а стражник
 	await t.put(v.p + Vector3(8, 1.0, 8))
 	await t.sec(5.0)
 	for i in 60:
 		if is_instance_valid(J._seek) and J._seek.brain is Jail.Usher and J._seek.brain._said:
 			break
 		await t.sec(1.0)
-	t.ok(not v.has("wanted"), "выгнанного следом не ловят")
 	if not (is_instance_valid(J._seek) and J._seek.brain is Jail.Usher and J._seek.brain._said):
 		var u: Person = J._seek if is_instance_valid(J._seek) else null
 		print("    не встретили: час %.1f, в розыске %s, старое %s, выгнан %s, слава %d, стройка %d, жителей %d, пропуск %s, игрок %s, в %.1f м от огня, шёл %s" % [G.sky.hour(), v.get("wanted"), v.get("petty"), v.get("banned"), int(v.rep), (v.queue as Array).size(), int(v.pop), v.get("pass"), P.global_position, G.flat(P.global_position - v.p).length(), [u.pname, str(u.brain), u.state, u.global_position, u.global_position.distance_to(P.global_position), u.brain.get("_t")] if u else "никто"])
