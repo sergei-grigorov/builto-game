@@ -612,9 +612,9 @@ func _embark(v: Dictionary, from: Dictionary, men: Array) -> bool:
 		return false
 	var q := {"v": v, "a": from, "men": men, "way": null, "s": mine[0] if not mine.is_empty() else null, "at": start}
 	_voyage = q
-	var to := Harbor.dock(v, 7.0)
+	var l: float = (mine[0] as Vehicle)._len if not mine.is_empty() else 7.0
 	var need := (mine[0] as Vehicle).draft() + 0.15 if not mine.is_empty() else float(Harbor.DRAFT.get("sloop", 1.0)) + 0.1
-	G.ask(q, "way", func() -> Array: return Harbor.fairway(start, to, need))
+	G.ask(q, "way", func() -> Array: return Harbor.route(start, v, l, need))
 	return true
 
 
@@ -769,16 +769,16 @@ static func _abed(v: Dictionary) -> bool:
 func _swarm(v: Dictionary) -> void:
 	if G.sky.time < _hive or int(v.pop) < 14 or int(v.pop) < Folk.crowd(v) * 0.7 or holds(v) or G.folk.born.size() > 9 or v.get("wild", false) or _abed(v):
 		return
-	# Молодые: пара с другом или подругой. Из тех, кто дома: лесорубов с полдороги уводило в эту ватагу, и артель шла прочь от леса.
+	_hive = G.sky.time + G.rng.randf_range(5.0, 11.0)
+	# Молодые: пара с другом или подругой.
 	var men := []
 	for w: bool in [false, true, G.rng.randf() < 0.5]:
 		for r: Dictionary in Kin.of(v):
-			if bool(r.w) == w and Kin.age(r) < 40.0 and int(r.i) != Elder.chief(v) and Kin.idle(v, int(r.i)):
+			if bool(r.w) == w and Kin.age(r) < 40.0 and int(r.i) != Elder.chief(v):
 				men.append(Kin.take(v, int(r.i)))
 				break
 	if men.is_empty():
-		return  # все при деле: соберутся в другой раз
-	_hive = G.sky.time + G.rng.randf_range(5.0, 11.0)
+		return
 	var b := G.folk.exodus.depart(men, v.fire + Vector3(4, 0, 4), "free")
 	b.t = 0.0
 	b.to = ""

@@ -248,7 +248,7 @@ static func clear(v: Vehicle, vd: Vector3, _dt: float) -> Array:
 static func _deep(v: Vehicle, vd: Vector3) -> Vector3:
 	if vd.length() < 0.3:
 		return vd
-	var need := maxf(1.2, v.draft() + 0.5)
+	var need := maxf(1.2, v.draft() + 0.35)
 	for a: float in [0.0, 0.5, -0.5, 1.1, -1.1, 1.8, -1.8]:
 		var w := vd.rotated(Vector3.UP, a)
 		var ok := true
