@@ -393,6 +393,11 @@ func _process(dt: float) -> void:
 			Ages.work(_owing[0], 10)
 		else:
 			_owing.pop_front()
+	elif _at < 0.0 and not _ahead.is_empty():
+		_at = 0.1
+		var next: Dictionary = _ahead.pop_front()
+		if not _foresee(next):
+			_ahead.append(next)
 	Dress.tick(dt)
 	feud.tick(dt)
 	war.tick(dt)
@@ -471,6 +476,8 @@ func _process(dt: float) -> void:
 				Ages.owe(v)
 			if Ages.pending(v):
 				_owing.append(v)
+		elif d < 340.0 and not v.get("born", false) and not v.get("ready", false) and not v.has("sited") and Layout.fits(v) and Fate.doom(v) > G.sky.time and not _ahead.has(v):
+			_ahead.append(v)
 		var wide := 24.0 if v.get("city", false) or v.has("hist") and v.get("town", false) else 0.0
 		if d < 62.0 + wide and not _live.has(v.id):
 			_enter(v)
@@ -1236,7 +1243,7 @@ func _shore(v: Dictionary) -> bool:
 
 ## Свободное место под дом: по кольцам вокруг огня, где ровнее. INF - места нет.
 func _find_place(v: Dictionary, half: float, big: bool, gap := 0.0, deep := 0.0, steep := 2.4) -> Vector3:
-	for ring: float in ([10.5, 17.5, 25.0, 32.0] if not big else [25.0, 32.0, 38.0]) + ([38.0] if v.get("town", false) else []) + ([45.0, 52.0, 59.0] if v.get("city", false) else []):
+	for ring: float in ([10.5, 17.5, 25.0, 32.0] if not big else [25.0, 32.0, 38.0]) + ([38.0] if v.get("town", false) else []) + ([45.0, 52.0, 59.0] if v.get("city", false) else [45.0, 52.0]):  # дальние кольца - когда ближе всё занято: лучше дом на отшибе, чем никакого
 		var seats := 9 if ring < 40.0 else 15 if ring < 50.0 else 19
 		var fits: Array = []  # [оценка, место]
 		for q in seats:
@@ -1362,6 +1369,88 @@ func drawing(v: Dictionary, k: String, i: int) -> Array:
 	return [list, plinth]
 
 
+## Где встать этой постройке: [место, полуширина, дом из каталога, на сваях ли, большая ли]. Ничего не ставит и не меняет.
+## again - номер прежнего участка, если дом поднимают на старом месте.
+func _seat_for(v: Dictionary, k: String, i: int, again := -1) -> Array:
+	var big := k in ["hall", "barrack", "tall", "tower3", "manor", "stone2", "stone3", "pub", "block", "belfry", "store_big", "store_craft"]
+	var half := 5.2 if k.begins_with("store_") else 4.0 if k.begins_with("shop_") else 4.4 if big else 3.8 if k == "store" else 3.4 if k == "barn" else 3.4 if k in ["house", "rich", "market", "sober"] else 2.4
+	var book := Houses.yard(v, k, i)
+	if book != "":
+		half = maxf(half, Houses.size(Houses.id_of(book)).x * 0.5 + 0.4)
+	var deep := float({"well": 7.0, "cellar": 4.5}.get(k, 0.0))
+	var piled: bool = v.style == "stilt" and k == "house" or book != "" and Houses.BOOK[Houses.id_of(book)].has("lift")
+	var best := Vector3.INF
+	var known: Array = v.get("sited", [])
+	if again >= 0:
+		best = G.vec(v.plots[again])
+	elif i < known.size() and not (known[i] as Array).is_empty() and known[i][0] == k:
+		# Место выбрали, когда игрок только подходил, и дом там уже видели издали.
+		best = G.vec(known[i][1])
+		for o: Array in v.plots:
+			if G.flat(G.vec(o)).distance_to(G.flat(best)) < 6.0:
+				best = Vector3.INF
+				break
+	if best == Vector3.INF and piled:
+		best = _find_place(v, half, big, 8.6 if book != "" else 0.0, deep, 1.2)  # на круче лестница свайного дома упёрлась бы в склон
+	if best == Vector3.INF:
+		best = _find_place(v, half, big, 8.6 if book != "" else 0.0, deep)
+	return [best, half, book, piled, big]
+
+
+var _ahead: Array[Dictionary] = []  # места впереди, где ещё не были: выбираем, где встанут дома
+var _shades := {}  # место -> его тень: растёт в уме, ничего не ставя
+
+
+## Пока до нового места далеко, выбрать, где встанут его постройки: издали видно те же дома на тех же местах, что и вблизи.
+## За вызов - одна постройка. true - больше делать нечего.
+func _foresee(v: Dictionary) -> bool:
+	if v.get("born", false) or v.has("sited"):
+		_shades.erase(v.id)
+		return true
+	if not v.has("streets") and not quarter.lay_soon(v):
+		return false  # улицы ещё размечает рабочий поток
+	if not _shades.has(v.id):
+		var q := v.duplicate()
+		for k: String in ["done", "plots"]:
+			q[k] = (v[k] as Array).duplicate()
+		for k: String in ["yards", "knows"]:
+			q[k] = (v.get(k, {}) as Dictionary).duplicate()
+		q.hist = 1
+		q.sites = []
+		q.full = Ages.size_now(q)
+		_shades[v.id] = q
+	var s: Dictionary = _shades[v.id]
+	var i: int = s.plots.size()
+	if i >= int(s.full):
+		v.sited = s.sites
+		_shades.erase(v.id)
+		return true
+	Ages.clock = G.sky.time * (i + 1.0) / float(s.full)
+	Ages.adopt(s)
+	var k := _next_kind(s)
+	Ages.clock = -1.0
+	if k == "":
+		s.full = i
+		return false
+	s.done.append(k)
+	var at: Vector3 = s.get("fire", s.p)
+	var site := []
+	if k == "fire":
+		at = Vector3(s.p.x, G.world.top(s.p.x, s.p.z), s.p.z)
+		s.fire = at
+	elif not (k in ["pier", "port", "wharf", "annex", "rebuild", "loft", "wall"] or FLEET.has(k)):
+		var seat := _seat_for(s, k, i)
+		if seat[0] != Vector3.INF:
+			at = seat[0]
+			site = [k, G.arr(at)]
+			if seat[2] != "":
+				s.yards[str(i)] = seat[2]
+	s.plots.append(G.arr(at))
+	s.sites.append(site)
+	s.pop = maxi(int(s.pop), Layout.souls(s))
+	return false
+
+
 func _start_next(v: Dictionary) -> void:
 	var k := _next_kind(v)
 	if k == "":
@@ -1396,21 +1485,12 @@ func _start_next(v: Dictionary) -> void:
 		v.site = v.fire
 		_roads(v)
 		return
-	var big := k in ["hall", "barrack", "tall", "tower3", "manor", "stone2", "stone3", "pub", "block", "belfry", "store_big", "store_craft"]
-	var half := 5.2 if k.begins_with("store_") else 4.0 if k.begins_with("shop_") else 4.4 if big else 3.8 if k == "store" else 3.4 if k == "barn" else 3.4 if k in ["house", "rich", "market", "sober"] else 2.4
-	var book := Houses.yard(v, k, i)
-	if book != "":
-		half = maxf(half, Houses.size(Houses.id_of(book)).x * 0.5 + 0.4)
-	var deep := float({"well": 7.0, "cellar": 4.5}.get(k, 0.0))
-	var piled: bool = v.style == "stilt" and k == "house" or book != "" and Houses.BOOK[Houses.id_of(book)].has("lift")
-	var best := Vector3.INF
-	if again >= 0:
-		best = G.vec(v.plots[again])
-	else:
-		if piled:
-			best = _find_place(v, half, big, 8.6 if book != "" else 0.0, deep, 1.2)  # на круче лестница свайного дома упёрлась бы в склон
-		if best == Vector3.INF:
-			best = _find_place(v, half, big, 8.6 if book != "" else 0.0, deep)
+	var seat := _seat_for(v, k, i, again)
+	var best: Vector3 = seat[0]
+	var half: float = seat[1]
+	var book: String = seat[2]
+	var piled: bool = seat[3]
+	var big: bool = seat[4]
 	if k == "belfry" and v.has("church"):
 		best = G.vec(v.church)
 		v.erase("church")
@@ -1442,6 +1522,8 @@ func _start_next(v: Dictionary) -> void:
 		list.push_front(Blueprint._p("block", Vector3(0, -h * 0.5, 0), Vector3(base.x, h, base.y)))
 		if book == "":
 			list.append(Blueprint._p("block", Vector3(-0.05, -h * 0.5 - 0.14, -base.y * 0.5 - 0.35), Vector3(1.4, h, 0.9)))
+			if k in ["tall", "tower3", "manor"] and s.y - s.x > 0.5:
+				list.append_array(_landing(k, t, h, Blueprint.storey(_mat(v, k), _tall(v, k))))
 		else:
 			list.append_array(_steps(book, t, h, base))
 	for q: Array in list:
@@ -1487,6 +1569,21 @@ func dig_out(v: Dictionary, most := 99) -> void:
 		G.terrain.dig(G.vec(q[0]), float(q[1]), 0.9)
 	if pit.is_empty():
 		v.erase("pit")
+
+
+## На склоне под галереей высокого дома - каменная площадка от порога до низа лестницы, см. Doorway.of: иначе жилец шагал бы
+## с порога в пустоту. С площадки на землю сходят по ступени.
+func _landing(k: String, t: Transform3D, h: float, step: float) -> Array:
+	var front := -(5.8 if k == "manor" else 4.6) * 0.5
+	var foot := (7.6 if k == "manor" else 6.0) * 0.5 - 0.90 - step * 0.98
+	var left := foot - 1.35
+	var out := [Blueprint._p("block", Vector3((left - 0.75) * 0.5, -h * 0.5 - 0.14, front - 0.85), Vector3(-0.75 - left, h, 1.0)),
+		Blueprint._p("block", Vector3((left + foot - 0.35) * 0.5, -h * 0.5 - 0.14, front - 1.68), Vector3(1.0, h, 0.66))]
+	var low := t * Vector3(foot - 0.9, 0, front - 2.6)
+	var drop := t.origin.y - 0.14 - G.world.top(low.x, low.z)
+	if drop > 0.3:
+		out.append(Blueprint._p("block", Vector3(foot - 0.9, -h * 0.5 - 0.14 - drop * 0.5, front - 2.24), Vector3(1.0, h, 0.46)))
+	return out
 
 
 ## Цоколь под крыльцом дома из каталога и ступени от него до земли.
