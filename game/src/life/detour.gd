@@ -62,25 +62,20 @@ static func near(at: Vector3, to: Vector3) -> Array:
 	return out
 
 
-static var short := false  # не все участки у дороги посчитаны
 static var _own := {}  # участок -> [какой он был, следы, когда можно пересчитать]
 
 
 ## Стены, изгороди и прочее деревенское у дороги, кроме домов и стройки (их следы - в known): загон, ограда, острог, прилавок.
-## Проходы и ворота остаются: каждая стенка - свой след. Участки у самых ног считает сразу, дальние - по одному за вызов, кто дольше ждёт;
-## не успел - ставит short, и дорогу скоро прикинут снова.
+## Проходы и ворота остаются: каждая стенка - свой след. За вызов пересчитывает не больше одного участка.
 static func folk(v: Dictionary, known: Array, at: Vector3, to: Vector3) -> Array:
 	var out := []
 	var mid := G.flat(at)
 	var end := G.flat(to)
 	if mid.distance_to(end) > FAR * 0.6:
 		end = mid + (end - mid).normalized() * FAR * 0.6
+	var seen := {}
 	var now := Time.get_ticks_msec()
-	var here := G.flat(at)
-	var keys := {}
-	var late := Vector3i.ZERO  # дальний участок, который дольше всех ждёт пересчёта
-	var wait := INF
-	var gaps := 0
+	var fresh := true
 	for i in ceili(mid.distance_to(end) / 8.0) + 1:
 		var p := mid.move_toward(end, i * 8.0)
 		var c := Build.region_of(Vector3(p.x, at.y, p.y))
@@ -88,31 +83,19 @@ static func folk(v: Dictionary, known: Array, at: Vector3, to: Vector3) -> Array
 			for dz in range(-1, 2):
 				for dy in range(-1, 2):
 					var k := c + Vector3i(dx, dy, dz)
+					if seen.has(k):
+						continue
+					seen[k] = true
 					var r: Variant = G.build._regions.get(k)
-					if keys.has(k) or r == null or (r.ids as Array).size() == (r.free as Array).size():
+					if r == null or (r.ids as Array).size() == (r.free as Array).size():
 						continue
-					keys[k] = true
 					var m: Array = _own.get(k, [])
-					if not m.is_empty() and (m[0] == r.rev or now < int(m[2])):
-						continue
-					# До участка ближе шести метров: в эти стены упрётся прямо сейчас.
-					var lo := Vector2(k.x, k.z) * Build.REGION
-					if here.distance_to(here.clamp(lo, lo + Vector2.ONE * Build.REGION)) < 6.0 and k.y == Build.region_of(at).y:
-						_own[k] = [r.rev, _region(_apart(v, r.ids)), now + 2500]
-						continue
-					var due := 0.0 if m.is_empty() else float(m[2])
-					gaps += int(m.is_empty())
-					if due < wait:
-						wait = due
-						late = k
-	if wait < INF:
-		gaps -= int(not _own.has(late))
-		var r: Dictionary = G.build._regions[late]
-		_own[late] = [r.rev, _region(_apart(v, r.ids)), now + 5000]
-	short = gaps > 0
-	for k: Vector3i in keys:
-		if _own.has(k):
-			_sift(out, _own[k][1], mid, end, at.y)
+					if fresh and (m.is_empty() or m[0] != r.rev and now > int(m[2])):
+						fresh = false
+						m = [r.rev, _region(_apart(v, r.ids)), now + 5000]
+						_own[k] = m
+					if not m.is_empty():
+						_sift(out, m[1], mid, end, at.y)
 	# Стройка целиком - один след. Но кто внутри неё или идёт внутрь, тому нужны сами стенки.
 	known = known.filter(func(h: Array) -> bool: return Route.gap(h, at) >= -0.02 and Route.gap(h, to) >= -0.02)
 	return out.filter(func(r: Array) -> bool: return not known.any(func(h: Array) -> bool: return Route.gap(h, (r[3] as Transform3D).origin) < 0.25))

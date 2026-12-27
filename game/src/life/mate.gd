@@ -825,6 +825,7 @@ func _aboard(q: Person, dt: float) -> Array:
 			post = {"at": a, "yaw": angle_difference(ship.global_rotation.y, q._yaw)}
 			_served = true
 		q.reset_physics_interpolation()
+	q.ride(ship)
 	q.global_position = ship.global_transform * (post.at as Vector3)
 	q._yaw = ship.global_rotation.y + float(post.yaw)
 	q.velocity = Vector3.ZERO

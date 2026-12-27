@@ -167,6 +167,8 @@ func step(q: Person, dt: float) -> bool:
 		else:
 			_at += d / l * pace * left
 			left = 0.0
+	if _on and base is Vehicle:
+		q.ride(base as Vehicle)
 	q.global_position = t * _at
 	q.velocity = Vector3.ZERO
 	q.collision_layer = 0

@@ -207,7 +207,7 @@ func _side(c: String) -> void:
 				var e: Build.Piece = G.build.parts.get(id)
 				if e:
 					near.append("%s %s ж%d %s" % [e.item, e.xf.origin.snappedf(0.1), e.folk, e.size.snappedf(0.1)])
-			print("      рядом с ним: %s, стройка деревни %s, следы %s" % [near.slice(0, 10), Route.plot(v).slice(1, 3), (Detour.near(q.global_position, P.global_position) + Detour.folk(v, [], q.global_position, P.global_position)).map(func(r: Array) -> String: return "%s %.1fx%.1f" % [(r[3] as Transform3D).origin.snappedf(0.1), float(r[1]) * 2.0, float(r[2]) * 2.0]).slice(0, 12)])
+			print("      рядом с ним: %s, стройка деревни %s, следы %s" % [near.slice(0, 10), Route.plot(v).slice(1, 3), Detour.near(q.global_position, P.global_position).map(func(r: Array) -> String: return "%s %.1fx%.1f" % [(r[3] as Transform3D).origin.snappedf(0.1), float(r[1]) * 2.0, float(r[2]) * 2.0]).slice(0, 12)])
 	if said:
 		await T.sec(0.6)
 		if is_instance_valid(q):
