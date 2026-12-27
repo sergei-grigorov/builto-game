@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <cstdint>
 
 namespace builto {
@@ -19,6 +20,21 @@ inline float hash01(std::int32_t x, std::int32_t y, std::int32_t z, std::uint32_
 float noise2(float x, float y, std::uint32_t seed);
 float noise3(float x, float y, float z, std::uint32_t seed);
 float fbm2(float x, float y, int octaves, std::uint32_t seed);
+
+/// Тот же noise3 вдоль отвесной линии: соседние точки столбца делят углы клетки, и хэши их
+/// считаются один раз.
+class NoiseLine {
+public:
+    NoiseLine(float x, float z, std::uint32_t seed);
+    [[nodiscard]] float at(float y);
+
+private:
+    std::int32_t ix_, iy_ = 0, iz_;
+    std::uint32_t seed_;
+    float u_, w_, su_, sw_;
+    bool known_ = false;
+    std::array<std::uint32_t, 8> h_{};
+};
 
 inline float clamp01(float v) {
     return v < 0 ? 0 : v > 1 ? 1 : v;

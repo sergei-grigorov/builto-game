@@ -148,7 +148,6 @@ func _c(t: Node) -> void:
 				bad[2] = "%s %s %.2f" % [q.state, q._steps.map(func(e: Dictionary) -> String: return e.do), q._duck]
 	var worst := 0
 	var close := 9.0
-	var pairs := {}
 	for e: Array in [[0.90, 14.0, "вечер"], [0.98, 14.0, "ночь"], [1.24, 16.0, "утро"]]:
 		G.sky.time = floorf(G.sky.time) + float(e[0])
 		var t0 := Time.get_ticks_msec()
@@ -156,12 +155,11 @@ func _c(t: Node) -> void:
 			var w := await _watch(t, men, 0.6)
 			worst = maxi(worst, int(w[3]))
 			close = minf(close, float(w[2]))
-			pairs.merge(w[4])
 			look.call()
 		print("    %s: %s" % [e[2], (men.call() as Array).map(func(q: Person) -> String: return q.state)])
 	Engine.time_scale = 1.0
 	t.ok(bad[1] > 0 and bad[0] <= bad[1] / 20, "в шалаше лежат, сидят или согнуты: во весь рост %d из %d %s" % bad)
-	t.ok(worst < 3, "в лагере не стоят друг в друге: ближе всего %.2f м %s" % [close, pairs])
+	t.ok(worst < 3, "в лагере не стоят друг в друге: ближе всего %.2f м" % close)
 	s.mates.clear()
 	s.camp = {}
 
