@@ -109,7 +109,14 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 						look((o.spots[0] + o.spots[-1]) * 0.5 + Vector3(0, 1.0, 0), across, 10.0, 2.2)
 			if q:
 				want.erase(k)
-				await t.sec(0.3)
+				if k == "pour":
+					var had := o.thrown  # ждём, пока вода полетит
+					var u2 := Time.get_ticks_msec()
+					while o.thrown == had and Time.get_ticks_msec() - u2 < 6000:
+						await t.get_tree().physics_frame
+					await t.sec(0.12)
+				else:
+					await t.sec(0.3)
 				await snap(t, k)
 				break
 	for k: String in want:
