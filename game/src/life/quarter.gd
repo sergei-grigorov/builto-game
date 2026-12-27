@@ -11,6 +11,7 @@ const BARE: Array[float] = [56.0, 70.0, 100.0]  # ещё дальше - сама
 const NEAR := 34.0
 const AWAY := 56.0
 const INSIDE := 10.0  # до стены шесть метров: обстановку вносят сразу
+const SPARE := 2  # столько домов раскрываем сверх предела, если они прямо по дороге
 const CLOSE := 24.0  # до середины дома ближе - раскладываем и рисуем его без очереди
 const DEPTH := 6.0
 
@@ -1629,10 +1630,23 @@ func _unfold(t: Town, me: Vector3) -> void:
 	t.drafts = _drawings
 	var most: int = [6, 10, 14][clampi(G.opt.get("quality", 1), 0, 2)]
 	var lots: Array = t.v.get("lots", [])
+	if t.real.size() > most:
+		var last := -1
+		var ld := CLOSE + 6.0
+		for i: int in t.real:
+			var e := _turn(lots[i], me)
+			if e > ld:
+				ld = e
+				last = i
+		if last >= 0:
+			_fold(t, last)  # раскрывали сверх предела, а мы уже мимо
+			t.drafts = -1
+			return
 	for q: Array in t.near:
 		if t.real.has(q[1]) or int(q[1]) >= lots.size() or int(lots[q[1]][6]) != 1 or not _sketched(lots[q[1]][4], q[1]):
 			continue
-		if t.real.size() >= most:
+		# Мимо которого вот-вот пробежим, тому места хватит и сверх предела: лишние уйдут, как только отстанут.
+		if t.real.size() >= most + (SPARE if float(q[0]) < CLOSE + 2.0 else 0):
 			# Мест нет: уступает самый дальний из раскрытых, если этот заметно ближе. Тому, у которого мы вот-вот окажемся, - сразу.
 			var far := -1
 			var fd := float(q[0]) + (2.0 if float(q[0]) < CLOSE + 4.0 else 5.0)
