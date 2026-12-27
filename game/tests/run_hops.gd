@@ -157,6 +157,8 @@ func _roam(t: Node, name: String, spots: PackedVector3Array) -> void:
 	var turn := 0
 	var fr := Engine.get_physics_frames()
 	var told := 0
+	var stood := 0
+	var mark := {}
 	var leaps := []  # прыжки: [кто, откуда, на каком шаге, вышло ли]
 	var up := {}
 	while (Engine.get_physics_frames() - fr) / 60.0 < TIME:
@@ -189,6 +191,16 @@ func _roam(t: Node, name: String, spots: PackedVector3Array) -> void:
 				e[5] += absf(p.y - (was[q] as Vector3).y)
 				var gait: Variant = q.get("_gait")
 				e[1] += maxf(float(gait), 0.0) / 60.0 if gait != null else d
+				# Топчется: ноги идут, а он почти на месте. Где и обо что.
+				var idle: Array = mark.get_or_add(q, [0.0, 0.0, 0])
+				idle[0] += maxf(float(gait), 0.0) / 60.0 if gait != null else d
+				idle[1] += d
+				idle[2] += 1
+				if idle[2] >= 120:
+					if idle[0] - idle[1] > 1.2 and stood < 14:
+						stood += 1
+						print("      ТОПЧЕТСЯ %s: ногами %.1f м, прошёл %.1f м, место %s, цель в %.1f, у стены %s, упирался %d, ждёт %.1f, проходит вплотную %.1f, углов %d, до поворота %.1f, до игрока %.1f, вдали %s, вплотную %s" % [q.pname, idle[0], idle[1], p.snappedf(0.1), G.flat(q._goal - p).length(), q.is_on_wall(), q._path_v, q._balk_t, q._press, q._path.size(), G.flat(q._path[0] - p).length() if not q._path.is_empty() else -1.0, p.distance_to(G.player.global_position), q.velocity == Vector3.ZERO, _around(p, q)])
+					mark[q] = [0.0, 0.0, 0]
 				if (turn + i) % 2 == 0 and not q._afloat:
 					var h := _air(q)
 					seen += int(h >= 0.0)
