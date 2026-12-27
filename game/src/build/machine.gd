@@ -350,6 +350,18 @@ func _show(s: Shaped.Soup, on: Node3D) -> void:
 
 
 var _low := 0.0  # сколько каната вытравлено, м
+var _lies := 0.0  # насколько лёг на дно
+var _bed := Transform3D()  # где лежит, в мире: рым и куда смотрит веретено
+
+
+## Место якоря на дне: в стороне от борта, веретено к судну и чуть приподнято канатом, шток плашмя, нижний рог в грунте.
+func _lay(top: Vector3, g: float) -> Transform3D:
+	var out := (global_basis.z * Vector3(1, 0, 1)).normalized()
+	var at := top + out * clampf(_low * 0.7, 1.2, 7.0)
+	at.y = (G.world.surface(at.x, at.z, top.y) if G.terrain.loaded(at) else G.world.height(at.x, at.z)) + 0.30 * g
+	var y := (-out + Vector3(0, 0.12, 0)).normalized()
+	var z := Vector3.UP.cross(out).normalized()
+	return Transform3D(Basis(y.cross(z).normalized(), y, z), at)
 
 
 ## Сам якорь: рым вверху в нуле, лапы внизу.
@@ -420,9 +432,22 @@ func _drop_anchor(dt: float) -> void:
 		_drawn = 1.0
 	# Канат висит отвесно, даже когда судно кренится.
 	var tip := Vector3(0, 0.10, 0.72)
-	var down := global_basis.inverse() * Vector3.DOWN
+	var inv := global_transform.affine_inverse()
+	var down := inv.basis * Vector3.DOWN
 	_arms.position = tip + down * _low
-	_arms.basis = global_basis.inverse() * Basis(Vector3.UP, global_rotation.y) if _low > 0.6 else Basis.IDENTITY
+	_arms.basis = inv.basis * Basis(Vector3.UP, global_rotation.y) if _low > 0.6 else Basis.IDENTITY
+	# Дошёл до дна - ложится на бок в стороне от борта, рогом в грунт, а канат тянется к нему наискось. Стоймя под килем он не висит.
+	_lies = move_toward(_lies, 1.0 if v and v.moored and _low > 1.4 and absf(_low - hang) < 0.15 and v.weigh.is_empty() else 0.0, dt * 0.5)
+	if _lies <= 0.0:
+		_bed = Transform3D()
+	else:
+		var top := global_transform * tip
+		if _bed == Transform3D() or G.flat(_bed.origin - top).length() > _low * 0.9 + 6.0:
+			_bed = _lay(top, g)
+		var to_ := inv * _bed
+		var q := smoothstep(0.0, 1.0, _lies)
+		_arms.position = _arms.position.lerp(to_.origin, q)
+		_arms.basis = _arms.basis.orthonormalized().slerp(to_.basis.orthonormalized(), q)
 	if _ropes.mesh == null:
 		_ropes.mesh = Rig._mesh_of("tube")
 		G.dye(_ropes, "tint", Color("b99a63"))

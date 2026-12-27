@@ -148,12 +148,32 @@ func _steal(a: Acts) -> void:
 		return
 
 
+## Опора под ногами у доски, которую рисуют сами: игрок по ней идёт, а взгляд, выстрел и поиск суши лучом её не замечают.
+## Без неё сходни были картинкой, и с палубы сквозь них падали в воду.
+static func footing(on: Node3D, size: Vector3, at := Vector3.ZERO) -> AnimatableBody3D:
+	var b := AnimatableBody3D.new()
+	b.sync_to_physics = false
+	b.collision_layer = G.LAYER_WARD
+	b.collision_mask = 0
+	b.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	var s := BoxShape3D.new()
+	s.size = size
+	b.shape_owner_add_shape(b.create_shape_owner(b), s)
+	b.position = at
+	on.add_child(b)
+	return b
+
+
 ## Сходни: доска с набитыми планками от причала до борта. Один конец лежит на настиле, другой ходит вместе с судном.
 class Gangway extends MeshInstance3D:
 	var ship: Vehicle
 	var foot := Vector3.ZERO
 	var rail := Vector3.ZERO  # в осях судна
 	static var _made := {}
+	var _body: AnimatableBody3D = null
+	var _steps: MeshInstance3D = null
+	var _in := Transform3D.IDENTITY  # трап на палубу, в осях судна
+	const OVER := 0.08  # rail - на 6 см выше оси планширя, а его верх - на 10, и доска толщиной 6
 
 	func _init(s: Vehicle, a: Vector3, b: Vector3) -> void:
 		ship = s
@@ -163,6 +183,31 @@ class Gangway extends MeshInstance3D:
 		material_override = G.mat("solid")
 		mesh = plank(a.distance_to(s.global_transform * b))
 		Shade.cast(self, true)
+		var l := mesh.get_aabb().size.x
+		_body = Wares.footing(self, Vector3(l, 0.12, 0.74), Vector3(0, -0.03, 0))
+		_inside()
+
+	## С борта на палубу: где она ниже шага, к планширю приставлен трап из той же доски.
+	func _inside() -> void:
+		if not ship.is_inside_tree():
+			return
+		var e := signf(rail.x) if rail.x != 0.0 else 1.0
+		var deck := Mate.on_deck(ship, Vector3(rail.x - e * 0.9, 0, rail.z))
+		var drop := rail.y + OVER - deck.y
+		if deck == Vector3.ZERO or drop < 0.45 or drop > 2.2:
+			return
+		var a := Vector3(rail.x - e * 0.08, rail.y + OVER, rail.z)
+		var b := Vector3(a.x - e * minf(drop * 1.1, absf(a.x) + ship._wide * 0.2), deck.y + 0.03, rail.z)
+		var x := (b - a).normalized()
+		var z := x.cross(Vector3.UP).normalized()
+		_in = Transform3D(Basis(x, z.cross(x), z), (a + b) * 0.5)
+		_steps = MeshInstance3D.new()
+		_steps.top_level = true
+		_steps.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		_steps.material_override = G.mat("solid")
+		_steps.mesh = plank(maxf(0.3, a.distance_to(b) - 0.35))
+		add_child(_steps)
+		Wares.footing(_steps, Vector3(_steps.mesh.get_aabb().size.x, 0.12, 0.74), Vector3(0, -0.03, 0))
 
 	static func plank(l: float) -> ArrayMesh:
 		l = snappedf(l + 0.35, 0.25)
@@ -180,7 +225,12 @@ class Gangway extends MeshInstance3D:
 		if not is_instance_valid(ship):
 			queue_free()
 			return
+		# Доска лежит НА планшире: над его верхом, с поправкой на уклон, и заходит за него на ладонь, а не пробивает брус.
 		var b := ship.global_transform * rail
+		b.y += OVER + 0.14 * absf(b.y - foot.y) / maxf(G.flat(b - foot).length(), 0.3)
 		var x := (b - foot).normalized()
 		var z := x.cross(Vector3.UP).normalized()
-		global_transform = Transform3D(Basis(x, z.cross(x), z), (foot + b) * 0.5)
+		var half := mesh.get_aabb().size.x * 0.5
+		global_transform = Transform3D(Basis(x, z.cross(x), z), b + x * (0.14 - half))
+		if _steps:
+			_steps.global_transform = ship.global_transform * _in

@@ -1230,6 +1230,40 @@ func keeps_dry(p: Vector3) -> bool:
 	return false
 
 
+## Внутри ли обводов эта точка мира. Ближний столбик корпуса - не дальше половины шага сетки: снаружи у самой обшивки уже не внутри.
+func inside(p: Vector3) -> bool:
+	var q := global_transform.affine_inverse() * p
+	if bilge.ship and bilge.keel_piece:
+		# У набранного на киле обвод известен точно: столбики сетки у скулы дают ступеньки.
+		var k := bilge.keel_piece.xf.affine_inverse() * q
+		var s := bilge.ship
+		var y := k.y - Shaped.KEEL.x * 0.5
+		if y < 0.0 or s.stations.size() < 2 or k.x < float(s.stations[0].x) or k.x > float(s.stations[-1].x):
+			return false
+		var i := Yard._segment(s, k.x)
+		var a := s.stations[i]
+		var b := s.stations[i + 1]
+		if not a.has("h") or not b.has("h"):
+			return false
+		var t := clampf((k.x - float(a.x)) / maxf(float(b.x) - float(a.x), 0.01), 0.0, 1.0)
+		if y > lerpf(a.h, b.h, t) + 0.3:
+			return false
+		return absf(k.z) < lerpf(Shaped.breadth(a, minf(y, a.h)), Shaped.breadth(b, minf(y, b.h)), t)
+	for i in range(0, _cols.size(), 5):
+		var half := sqrt(_cols[i + 4]) * 0.5 + 0.01
+		if absf(_cols[i] - q.x) <= half and absf(_cols[i + 1] - q.z) <= half:
+			return q.y > _cols[i + 2] - 0.05 and q.y < _cols[i + 3] + 0.3
+	return false
+
+
+## До какой высоты вода внутри корпуса в этом месте. Меньше -900 - сухо.
+func pool(p: Vector3) -> float:
+	if sunk or bilge.full:
+		return G.water.level(p)
+	var r := bilge.room_of(self, p)
+	return float(r.level) if not r.is_empty() and float(r.water) > 0.02 and float(r.level) > -1e5 else -1000.0
+
+
 ## Большое судно уходит совсем: детали и формы держим ещё немного, см. G.scrap.
 func _exit_tree() -> void:
 	if parts.size() > 300 and is_queued_for_deletion() and G.game:
@@ -1396,7 +1430,7 @@ static func wind_dir() -> Vector3:
 
 const NAP := 34.0  # дальше от игрока лодка на якоре дремлет: покачивается на волне, но не считается
 var _nap := false
-var _rest := 0.0  # насколько начало судна выше воды, когда оно стоит спокойно
+var _age := 0.0  # сколько живёт в мире
 
 
 ## Пустая лодка деревни у берега далеко от игрока. Ближе или в деле - обычное судно.
@@ -1406,21 +1440,147 @@ func _dozing() -> bool:
 	return global_position.distance_to(G.player.global_position) > (NAP - 6.0 if _nap else NAP)
 
 
-## Качание на волне без счёта сил: высота по середине, наклон по носу и корме.
-func _sway(dt: float) -> void:
+## Столбики отсека, по которым считают силу воды: соседние слиты в один крупный, по пять чисел, как в _cols. Раньше брали каждый n-й:
+## подъёмная сила уходила вбок на ладонь-другую, и ожившее судно на тихой воде валилось на 5-7 градусов, а осадка врала до полуметра.
+func thin(r: Dictionary) -> PackedFloat32Array:
+	var all: PackedInt32Array = r.cols
+	if int(r.get("thin_n", -1)) == all.size():
+		return r.thin
+	r.thin_n = all.size()
+	var step := float(all.size()) / maxi(12, (70 if _len > Dinghy.SHORT else 26) / maxi(1, bilge.rooms.size()))
+	var wide := 1.0 if step < 3.0 else 2.0
+	var far := maxf(1.0, ceilf(step / wide))
+	var from := INF
+	for i in all:
+		from = minf(from, _cols[i * 5 + 1])
+	var sum := {}  # клетка -> [x, z, низ, верх, площадь], всё с весом площади
+	for i in all:
+		var a := _cols[i * 5 + 4]
+		var d := sqrt(a)
+		var x := _cols[i * 5]
+		var key := Vector2i(int(signf(x)) * (1 + int(absf(x) / (d * wide))) if absf(x) > 0.02 else 0, int((_cols[i * 5 + 1] - from + d * 0.5) / (d * far)))
+		var q: Array = sum.get_or_add(key, [0.0, 0.0, 0.0, 0.0, 0.0])
+		for k in 4:
+			q[k] += _cols[i * 5 + k] * a
+		q[4] += a
+	var out := PackedFloat32Array()
+	for q: Array in sum.values():
+		out.append_array([q[0] / q[4], q[1] / q[4], q[2] / q[4], q[3] / q[4], q[4]])
+	r.thin = out
+	return out
+
+
+## Как судно стоит на тихой воде: [начало судна над водой, наклон носа вверх, крен, остаток силы и момента в долях веса, шагов].
+## Силы те же, что в _buoy: столбики корпуса, дерево, вода в трюме, запас остойчивости. at - место на воде: там, где мелко, судно
+## опирается ещё и о дно. Нужно, чтобы дремлющее и настоящее судно стояли одинаково и оно не подскакивало, когда к нему подошли.
+func poise(at := Transform3D.IDENTITY, sea := 0.0, shoal := false) -> Array:
+	if _cols.is_empty() and _solid.is_empty():
+		return [0.0, 0.0, 0.0, 1.0, 1.0, 0]
+	var lo := INF
+	var area := 0.0
+	var sum := _cols.size() / 5
+	for i in sum:
+		lo = minf(lo, _cols[i * 5 + 2])
+		area += _cols[i * 5 + 4]
+	if sum == 0:
+		lo = _solid[0].y
+	# Дно под килем: нос, корма и середина. Поворот и место не меняются, поэтому меряем один раз.
+	var feet := []
+	if shoal and bilge.keel_piece:
+		var kp := bilge.keel_piece
+		var low := -Shaped.KEEL.x * 0.5 - Shaped.deep(kp.data, kp.size.x)
+		for i in 7:
+			var a := kp.xf * Vector3(kp.size.x * (i / 6.0 - 0.5) * 0.92, low, 0)
+			var w := at * a
+			feet.append([a, G.world.surface(w.x, w.z, sea + 0.5) - sea])
+	var yaw := Basis(Vector3.UP, at.basis.get_euler().y)
+	var hard := _wide * _len * 4.0  # дно держит вчетверо жёстче воды
+	var kh := maxf(area, _len * _wide * 0.25)
+	var weight := mass / 1000.0  # всё в тоннах воды
+	var y := -lerpf(lo, 0.0, 0.5)
+	var pitch := 0.0
+	var roll := 0.0
+	var f := 0.0
+	var tq := Vector3.ZERO
+	var n := 0
+	while n < 90:
+		n += 1
+		var b := Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, roll)
+		var com := b * center_of_mass
+		f = -weight
+		tq = Vector3.ZERO
+		for q in _solid:
+			var p := b * Vector3(q.x, q.y, q.z)
+			var k := clampf(0.5 - (p.y + y) / 0.34, 0.0, 1.0) * q.w * (1.0 - 0.62 * _soak)
+			f += k
+			tq += (p - com).cross(Vector3(0, k, 0))
+		for r in bilge.rooms:
+			var c := thin(r)
+			for i in range(0, c.size(), 5):
+				var p := b * Vector3(c[i], c[i + 2], c[i + 1])
+				var h := clampf(-(p.y + y), 0.0, c[i + 3] - c[i + 2])
+				if h > 0.0:
+					var up := h * c[i + 4]
+					f += up
+					tq += (p + b.y * h * 0.5 - com).cross(Vector3(0, up, 0))
+		if bilge.keel:
+			tq += b.y.cross(Vector3.UP) * weight * _wide * 0.34
+		var on := 0
+		for q: Array in feet:
+			var p := b * (q[0] as Vector3)
+			var press := float(q[1]) - (p.y + y)
+			if press > 0.0:
+				on += 1
+				f += press * hard
+				tq += (p - com).cross(Vector3(0, press * hard, 0))
+		var soft := kh + on * hard
+		y += clampf(f / soft * 0.7, -0.4, 0.4)
+		pitch = clampf(pitch + clampf(tq.x / (soft * _len * _len * 0.08 + weight * _len * 0.1) * 0.6, -0.05, 0.05), -0.5, 0.5)
+		roll = clampf(roll + clampf(tq.z / (kh * _wide * _wide * 0.08 + weight * _wide * 0.40) * 0.6, -0.05, 0.05), -0.6, 0.6)
+		if absf(f) < weight * 0.002 and absf(tq.x) < weight * _len * 0.0005 and absf(tq.z) < weight * _wide * 0.0005:
+			break
+	return [y, pitch, roll, absf(f) / weight, Vector2(tq.x, tq.z).length() / weight, n]
+
+
+var _stance := []  # как стоит на этом месте, см. poise
+var _stance_at := Vector3.INF
+static var _poised := -1  # в каком кадре уже считали: на лодку уходит миллисекунда-другая, считаем по одной
+
+
+## Качание на волне без счёта сил, true - качается: высота, дифферент и крен те же, что у настоящего судна на этом месте, и к ним волна.
+func _sway(dt: float) -> bool:
 	var p := global_position
-	var l := G.water.level(p)
-	if not _nap:
+	var l := G.world.water_level(p.x, p.z)
+	if l < -900.0:
+		return false
+	var first := not _nap
+	if first or _stance.is_empty() or G.flat(p - _stance_at).length() > 0.5:
+		if _poised == Engine.get_process_frames():
+			return _nap  # не дождалась счёта - пока живёт как обычно
+		_poised = Engine.get_process_frames()
+		_stance = poise(global_transform, l, true)
+		_stance_at = p
+	if first:
 		_nap = true
-		_rest = clampf(p.y - l, -0.8, 0.4)
+		_kept[3] = 0.0  # сила, что держала до дремоты, к пробуждению уже чужая
+		_owed = 0.0
 		freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 		freeze = true
+	if has_meta("swing"):
+		var w := -wind_dir()
+		var off := angle_difference(global_rotation.y, atan2(-w.x, -w.z))
+		global_rotate(Vector3.UP, clampf(off * 0.25, -0.05, 0.05) * dt)
+		if absf(off) < 0.05:
+			remove_meta("swing")
 	var f := (-global_basis.z * Vector3(1, 0, 1)).normalized() * _len * 0.4
-	var rise := (G.water.level(p + f) - G.water.level(p - f)) / (_len * 0.8) if l > -900.0 else 0.0
+	var rise := (G.water.level(p + f) - G.water.level(p - f)) / (_len * 0.8)
 	var k := 1.0 - exp(-dt * 2.0)
-	var turn := Basis.looking_at(f.normalized() + Vector3(0, clampf(rise, -0.2, 0.2), 0), Vector3.UP)
-	p.y = lerpf(p.y, l + _rest, k)
+	var turn := Basis.looking_at(f.normalized() + Vector3(0, clampf(rise, -0.2, 0.2), 0), Vector3.UP) * Basis(Vector3.RIGHT, float(_stance[1])) * Basis(Vector3.BACK, float(_stance[2]))
+	if first and _age < 0.5:
+		k = 1.0  # только что встала в мир: сразу так, как будет стоять
+	p.y = lerpf(p.y, G.water.level(p) + float(_stance[0]), k)
 	global_transform = Transform3D(global_basis.slerp(turn, k).orthonormalized(), p)
+	return true
 
 
 var _to := Vector3.ZERO  # куда и как быстро судно ведёт тот, кто считает не в шаге физики
@@ -1448,11 +1608,13 @@ func _physics_process(dt: float) -> void:
 		_measure()
 	elif _load_dirty:
 		_weigh()
-	if _dozing():
-		if global_position.distance_squared_to(G.player.global_position) < 22500.0:
-			_sway(dt)
+	_age += dt
+	if _dozing() and (_nap and global_position.distance_squared_to(G.player.global_position) > 22500.0 or _sway(dt)):
 		return
-	_nap = false
+	if _nap:
+		_nap = false
+		linear_velocity = Vector3.ZERO  # покачивание, пока её вели, телу толчком не достаётся
+		angular_velocity = Vector3.ZERO
 	if adrift == null and Battery.rough():
 		adrift = Adrift.new(self)
 	if adrift:
@@ -1721,15 +1883,13 @@ func _buoy(dt: float) -> float:
 	surge.flow(self, dt)
 	bilge.flow(self, dt)
 	for r in bilge.rooms:
-		var cols: PackedInt32Array = r.cols
-		var step := maxi(1, cols.size() / maxi(12, (70 if _len > Dinghy.SHORT else 26) / bilge.rooms.size())) | 1  # нечётный: столбики идут парами по бортам
+		var cols := thin(r)
 		var inner: float = r.level
-		for q in range(0, cols.size(), step):
-			var i := cols[q]
-			var p := t * Vector3(_cols[i * 5], _cols[i * 5 + 2], _cols[i * 5 + 1])
+		for i in range(0, cols.size(), 5):
+			var p := t * Vector3(cols[i], cols[i + 2], cols[i + 1])
 			var l := G.water.level(p)
-			var side: float = _cols[i * 5 + 3] - _cols[i * 5 + 2]
-			var a: float = _cols[i * 5 + 4] * step
+			var side: float = cols[i + 3] - cols[i + 2]
+			var a: float = cols[i + 4]
 			var depth := l - p.y if l > -900.0 else 0.0
 			var h := clampf(depth, 0.0, side)
 			var fill := clampf(inner - p.y, 0.0, side)
@@ -1752,6 +1912,7 @@ func _buoy(dt: float) -> float:
 		if bilge.keel:
 			# Запас остойчивости: сухое судно без лишних камней валкое, но само на борт не ложится. Вода в трюме его съедает.
 			tq += t.basis.y.cross(Vector3.UP) * mass * 9.8 * _wide * 0.34 * (1.0 - clampf(water / maxf(0.1, _room * 0.3), 0.0, 1.0))
+		tq += bilge.heap.cross(Vector3(0, -9800.0, 0))  # сперва судно валится к пробоине: вода там, где вошла
 		# Вода тормозит: поперёк сильно, вдоль слабо.
 		var v := linear_velocity
 		var fw := t.basis * _forward

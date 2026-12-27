@@ -67,15 +67,32 @@ static func show(host: Node3D, at: Transform3D, s: Yard.Ship, foul: float) -> vo
 		node.visibility_range_end = 60.0
 		Shade.cast(node, false)
 		host.add_child(node)
-	if node.multimesh.instance_count == n:
+	# Доску сняли или пробили - ракушки ушли вместе с ней, а не висят в дыре.
+	var skins: Array = s.skins if s.host == null else s.host.sort("form:skin")
+	var key := hash([n, s.host._counted if s.host else hash(skins.map(func(p: Build.Piece) -> Array: return [p.data.get("row"), p.data.get("side"), p.data.get("at")]))])
+	if int(node.get_meta("key", 0)) == key:
 		return
+	node.set_meta("key", key)
+	var all := spots(s, n, skins)
+	node.multimesh.instance_count = all.size()
+	for i in all.size():
+		node.multimesh.set_instance_transform(i, at * all[i])
+
+
+## Где сидят грозди, в осях киля: каждая на своей доске, корнем в обшивке.
+static func spots(s: Yard.Ship, n: int, skins: Array) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
 	if s.stations.size() < 3:
-		node.multimesh.instance_count = 0
-		return
+		return out
+	var belts := {}  # [пояс, борт] -> отрезки по длине
+	for p: Build.Piece in skins:
+		if int(p.data.get("side", 0)) == 0 or not p.data.has("row") or not p.data.has("at"):
+			continue
+		for j in range(int(p.data.row), int(p.data.row) + int(p.data.get("rows", 1))):
+			(belts.get_or_add([j, int(p.data.side)], []) as Array).append(Vector2(p.data.at[0], p.data.at[1]))
 	var r := RandomNumberGenerator.new()
 	r.seed = 77
 	var rows := s.rows()
-	node.multimesh.instance_count = n
 	for i in n:
 		var x := lerpf(float(s.stations[0].x) + 0.2, float(s.stations[-1].x) - 0.4, r.randf())
 		var k := Yard._segment(s, x)
@@ -84,19 +101,23 @@ static func show(host: Node3D, at: Transform3D, s: Yard.Ship, foul: float) -> vo
 		var t := (x - float(a.x)) / maxf(float(b.x) - float(a.x), 0.05)
 		var j := r.randf_range(0.5, rows * 0.52)
 		var side := 1.0 if r.randf() < 0.5 else -1.0
-		var p := Yard._bend(s, k, t, func(st: Dictionary) -> Vector3: return Shaped.spot(st, j, rows))
-		var q := Yard._bend(s, k, t, func(st: Dictionary) -> Vector3: return Shaped.spot(st, j + 1.0, rows))
-		var w := (q - p).normalized()
-		var out := Vector3(0, -w.z, w.y)
-		p += out * Shaped.THICK
-		if not out.is_normalized():
-			out = out.normalized() if out.length() > 0.01 else Vector3.DOWN
-		out = Vector3(0, out.y, out.z).normalized()
-		var z := Vector3.RIGHT.cross(out).normalized()
-		var o := Transform3D(Basis(Vector3.RIGHT, out, z).rotated(out, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(0.7, 1.7)), p)
+		var turn := r.randf() * TAU
+		var big := r.randf_range(0.7, 1.7)
+		if not (belts.get([int(j), int(side)], []) as Array).any(func(q: Vector2) -> bool: return x > q.x + 0.06 and x < q.y - 0.06):
+			continue
+		var low := floorf(j)
+		# Доска между швами прямая, поэтому точку берём на ней самой, а не на дуге обвода.
+		var p0 := Yard._bend(s, k, t, func(st: Dictionary) -> Vector3: return Shaped.spot(st, low, rows))
+		var p1 := Yard._bend(s, k, t, func(st: Dictionary) -> Vector3: return Shaped.spot(st, low + 1.0, rows))
+		var w := (p1 - p0).normalized()
+		var face := Vector3(0, -w.z, w.y).normalized() if Vector2(w.y, w.z).length() > 0.05 else Vector3.DOWN
+		var p := p0.lerp(p1, j - low) + face * Shaped.THICK * 0.5
+		var z := Vector3.RIGHT.cross(face).normalized()
+		var o := Transform3D(Basis(Vector3.RIGHT, face, z).rotated(face, turn).scaled(Vector3.ONE * big), p)
 		if side < 0.0:
 			o = Transform3D(Basis(Vector3(o.basis.x.x, o.basis.x.y, -o.basis.x.z), Vector3(o.basis.y.x, o.basis.y.y, -o.basis.y.z), Vector3(-o.basis.z.x, -o.basis.z.y, o.basis.z.z)), Vector3(p.x, p.y, -p.z))
-		node.multimesh.set_instance_transform(i, at * o)
+		out.append(o)
+	return out
 
 
 ## Посуху скребут ножом, топором, лопатой или киркой.

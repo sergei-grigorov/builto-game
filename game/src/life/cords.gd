@@ -7,8 +7,17 @@ const STEPS := 28  # точек на виток
 const SIDES := 7
 
 
-## Середина верёвки, точка за точкой. a и b - руки, r - толщина запястья, from - откуда по руке начинать, n - сколько витков, rope - полутолщина верёвки.
-static func winds(a: Vector3, da: Vector3, b: Vector3, db: Vector3, r: float, from: float, n: int, rope: float) -> PackedVector3Array:
+## Толщина руки на расстоянии s от её начала. r - число или замеры через PITCH, см. girth.
+static func thick(r: Variant, s: float) -> float:
+	if r is float:
+		return r
+	var k := clampf(s / PITCH, 0.0, r.size() - 1.0)
+	var i := mini(int(k), r.size() - 2)
+	return lerpf(r[i], r[i + 1], k - i)
+
+
+## Середина верёвки, точка за точкой. a и b - руки, r - толщина запястья: число или замеры вдоль руки, from - откуда по руке начинать, n - сколько витков, rope - полутолщина верёвки.
+static func winds(a: Vector3, da: Vector3, b: Vector3, db: Vector3, r: Variant, from: float, n: int, rope: float) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var m := (da + db).normalized()
 	for i in n * STEPS + 1:
@@ -19,7 +28,7 @@ static func winds(a: Vector3, da: Vector3, b: Vector3, db: Vector3, r: float, fr
 		var half := x.length() * 0.5
 		x = x.normalized()
 		var y := m.cross(x)
-		var big := r + rope * 0.92  # чуть вдавлена в кожу
+		var big := thick(r, s) + rope * 0.92  # чуть вдавлена в кожу
 		# Обход по двум дугам и двум прямым: у каждой руки верёвка лежит на коже, между руками натянута.
 		var arc := PI * big
 		var u := fposmod(float(i) / STEPS, 1.0) * (arc * 2.0 + half * 4.0)
@@ -39,7 +48,7 @@ static func winds(a: Vector3, da: Vector3, b: Vector3, db: Vector3, r: float, fr
 
 
 ## Вся вязка одной сеткой. top - с какой стороны узел.
-static func bind(a: Vector3, da: Vector3, b: Vector3, db: Vector3, r: float, from: float, n: int, rope: float, top: Vector3) -> ArrayMesh:
+static func bind(a: Vector3, da: Vector3, b: Vector3, db: Vector3, r: Variant, from: float, n: int, rope: float, top: Vector3) -> ArrayMesh:
 	var v := PackedVector3Array()
 	var nn := PackedVector3Array()
 	var c := PackedColorArray()
@@ -51,7 +60,10 @@ static func bind(a: Vector3, da: Vector3, b: Vector3, db: Vector3, r: float, fro
 	var x := ((a + da * mid) - (b + db * mid)).normalized()
 	var y := m.cross(x).normalized()
 	y *= 1.0 if y.dot(top) >= 0.0 else -1.0
-	var tall := r + rope * 2.7
+	var most := 0.0
+	for i in n * 2 + 1:
+		most = maxf(most, thick(r, from + rope * i))
+	var tall := most + rope * 2.7
 	var long := rope * (n + 1.7)
 	# Перехват: два витка поперёк, в просвет между руками.
 	var lash := PackedVector3Array()
@@ -140,7 +152,8 @@ static func mine() -> ArrayMesh:
 
 
 const FOLD := 0.49  # на сколько руки сведены к середине: запястья почти касаются
-const THEIR := [0.0665, 0.020, 3, 0.0105]
+const THEIR := [0.0665, 0.036, 3, 0.0105]  # мотают на запястье, ниже шва рукава
+const PITCH := 0.01  # через сколько меряют толщину руки
 const BIG := 1.10  # см. S в human.py
 const SHOULDER := Vector3(0.165, 0.985, 0.0)
 const WRIST := Vector3(0.268, 0.628, -0.030)  # край рукава
@@ -156,11 +169,48 @@ static func their_arm(side: float) -> Array:
 	return [(at - Vector3(0, SHOULDER.y, 0)) * BIG, (turn * ((WRIST - ELBOW) * k)).normalized()]
 
 
-static func theirs() -> ArrayMesh:
-	return G.once("cords/theirs", func() -> ArrayMesh:
+## Толщина руки у этого наряда от края рукава к пальцам: у обшлага раструбом она в полтора раза больше голого запястья, и верёвка одной
+## толщины на всех уходила внутрь сукна. Меряют по граням правой руки, как она лежит в сетке.
+static func girth(sk: Limbs) -> PackedFloat32Array:
+	var m := sk.fine()
+	return G.once("cords/girth%d" % m.get_instance_id(), func() -> PackedFloat32Array:
+		var o := WRIST * BIG
+		var d := (WRIST - ELBOW).normalized()
+		var out := PackedFloat32Array()
+		out.resize(14)
+		var own := [sk.names.find("armR"), sk.names.find("foreR"), sk.names.find("handR")]
+		for f in m.get_surface_count():
+			var a := m.surface_get_arrays(f)
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
+			var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+			var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+			var n := bones.size() / v.size()
+			for i in range(0, idx.size(), 3):
+				var on := 0.0
+				for k in n:
+					on += w[idx[i] * n + k] if bones[idx[i] * n + k] in own else 0.0
+				if on < 0.5:
+					continue
+				for e in 3:
+					# Ребро грани пересекает срезы поперёк руки.
+					var p := v[idx[i + e]] - o
+					var q := v[idx[i + (e + 1) % 3]] - o
+					var s := p.dot(d)
+					var t := q.dot(d)
+					for c in range(maxi(0, ceili(minf(s, t) / PITCH)), mini(out.size() - 1, floori(maxf(s, t) / PITCH)) + 1):
+						var x := p.lerp(q, (c * PITCH - s) / (t - s)) if absf(t - s) > 0.00001 else p
+						out[c] = maxf(out[c], (x - d * x.dot(d)).length())
+		for c in out.size():
+			out[c] = out[c] * 0.985 if out[c] > 0.02 else float(THEIR[0])  # у многогранника углы дальше граней
+		return out)
+
+
+static func theirs(sk: Limbs) -> ArrayMesh:
+	return G.once("cords/theirs%d" % sk.fine().get_instance_id(), func() -> ArrayMesh:
 		var a := their_arm(1.0)
 		var b := their_arm(-1.0)
-		return bind(a[0], a[1], b[0], b[1], THEIR[0], THEIR[1], THEIR[2], THEIR[3], Vector3.FORWARD))
+		return bind(a[0], a[1], b[0], b[1], girth(sk), THEIR[1], THEIR[2], THEIR[3], Vector3.FORWARD))
 
 
 ## Середина вязки в тех же осях: сюда приходит верёвка от того, кто ведёт.

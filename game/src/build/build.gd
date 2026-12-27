@@ -435,13 +435,16 @@ const PUFF := 12.0  # дальше круглый край дощечки кро
 const LAG := 1.15  # назад, к простому виду, участок уходит дальше, чем подошёл: на границе ничего не мигает
 
 
-const LITE := 22.0  # дальше рельеф штукатурки и мягкая кромка тени тоньше точки: красит lite
+const LITE_WOOD := 11.0  # дерево, камень и кровля: у них вблизи отличается только мягкость тени
+const LITE := 22.0  # штукатурка и широкие стены: дальше рельеф штукатурки и мягкая кромка тени тоньше точки: красит lite
 
 
 ## Краска участка по расстоянию: вблизи house и built, поодаль lite. Тающий узел получит свою, когда проявится.
 func _repaint(k: Vector3i, r: Dictionary) -> void:
-	var far := _region_gap(k) > LITE * (1.0 if r.get("lite", false) else LAG)
-	if r.get("lite", false) == far:
+	var gap := _region_gap(k)
+	var had: int = r.get("lite", 0)
+	var far := 2 if gap > LITE * (1.0 if had > 1 else LAG) else 1 if gap > LITE_WOOD * (1.0 if had > 0 else LAG) else 0
+	if had == far:
 		return
 	r.lite = far
 	for m: String in r.mm:
@@ -449,7 +452,7 @@ func _repaint(k: Vector3i, r: Dictionary) -> void:
 		if not n.has_meta("melt"):
 			n.material_override = G.far_mat(n.material_override, far, m)
 		else:
-			r.lite = not far  # ещё тает: переспросим в следующий обход
+			r.lite = had  # ещё тает: переспросим в следующий обход
 
 
 ## Выбрать участку подробность по расстоянию. Правда - она сменилась.
@@ -867,7 +870,7 @@ static func clad(item: String, xf: Transform3D, s: Vector3, data: Dictionary) ->
 
 ## Перерисовать участок. Детали помнят свой готовый вид (Piece.looks), поэтому второй раз участок просто склеивается.
 ## Куча одинаковых деталей участка: одна сетка на много мест.
-func _heap(m: String, painted: bool, far := false) -> MultiMeshInstance3D:
+func _heap(m: String, painted: bool, far := 0) -> MultiMeshInstance3D:
 	var n := G.many()
 	n.material_override = G.far_mat(G.built_mat(m), far, m)
 	var mm := MultiMesh.new()
@@ -893,7 +896,7 @@ func _prepare(j: Dictionary, until: int) -> bool:
 		j.cut = (j.hewn as Dictionary).keys().filter(func(k: Variant) -> bool: return not had.has(k))
 	while not (j.ask as Array).is_empty():
 		var m: String = j.ask.pop_back()
-		var n := _heap(m, j.painted, r.get("lite", false))
+		var n := _heap(m, j.painted, r.get("lite", 0))
 		n.visible = false
 		var f: PackedFloat32Array = j.groups[m]
 		n.multimesh.instance_count = f.size() / (16 if j.painted else 12)
@@ -1219,7 +1222,7 @@ func _finish(j: Dictionary) -> void:
 				n.visible = true
 				r.sums[m] = hash(groups[m])
 			else:
-				n = _heap(m, j.painted, r.get("lite", false))
+				n = _heap(m, j.painted, r.get("lite", 0))
 			r.mm[m] = n
 			born.append(n)
 		var tinted: bool = j.painted
@@ -1686,6 +1689,9 @@ func stack_of(p: Piece) -> Dictionary:
 	if p.fix == "lashed" and p.data.has("st"):
 		return (p.data.st as Dictionary).duplicate(true)  # увязанный груз - это сам груз, со всем, что внутри
 	var st := {"id": p.item, "n": 1}
+	if p.item == "hatchnet":
+		st.g = [p.size.x, p.size.z]
+		st.kg = Hatch.heft(p.size)
 	if p.data.has("scaf"):
 		st.n = int(p.data.get("n", 1))
 		return st

@@ -406,7 +406,7 @@ func _h() -> void:
 	await T.sec(1.5)
 	T.ok(H.saves.size() == 1 and Array(G.told).any(func(s: String) -> bool: return s.contains("К помпам")), "услышали и подняли крик: %s" % [Array(G.told).slice(-3)])
 	var got: bool = await T.till(func() -> bool: return P.health < 99.0, 40.0)
-	T.ok(got and Array(G.told).any(func(s: String) -> bool: return s.contains("Прочь от борта")), "гонят: крик и багор, здоровье %.0f" % P.health)
+	T.ok(got and Array(G.told).any(func(s: String) -> bool: return s.contains("Прочь от борта")), "гонят: крик и багор, здоровье %.0f, вор в осях судна %s, ближний матрос %s" % [P.health, (v.global_transform.affine_inverse() * P.global_position).snapped(Vector3.ONE * 0.1), men.filter(func(q: Variant) -> bool: return is_instance_valid(q)).map(func(q: Person) -> Array: return [((q.brain as Harbor.Hand).at).snapped(Vector3.ONE * 0.1), snappedf(q.global_position.distance_to(P.global_position), 0.1)])])
 	await T.shot("ho_poke")
 	T.ok(await T.till(func() -> bool: return int(vil.rep) < 20, 40.0), "вора запомнили: имя %d" % int(vil.rep))
 	P.global_position += out * 25.0

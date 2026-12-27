@@ -10,11 +10,12 @@ static func oars(s: Yard.Ship, xs: Array, bare: Array = []) -> Array[Build.Piece
 	var out: Array[Build.Piece] = []
 	if s.len() > 10.5:
 		s.keel.data.oared = true
-	for x: float in xs + bare:
-		for q: String in ["plank", "log", "oars"]:
+	# Сперва все банки, потом уключины, потом вёсла: веслу надо знать, на что оно ляжет.
+	for q: String in ["plank", "log", "oars"]:
+		for x: float in xs + bare:
 			var r := Rowing.plan_thwart(s, Vector3(x, 0, 0)) if q == "plank" else Rowing.plan_lock(s, Vector3(x - 0.32, 0, 0)) if q == "log" else Rowing.plan_oars(s, Vector3(x - 0.32, 0, 0))
 			if not r.has("data") or q != "plank" and x in bare:
-				break
+				continue
 			r.data.n = 1
 			var p := Shipwright._piece(q, r.xf, r.size, r.data)
 			s.other.append(p)
@@ -23,6 +24,15 @@ static func oars(s: Yard.Ship, xs: Array, bare: Array = []) -> Array[Build.Piece
 
 
 ## Мелочь малого судна одной деталью: [вид, x, y, z, поворот, размер]. Лежит в корпусе одной сеткой с ним и ничего не стоит кадру.
+## Где у борта лежит багор: сразу за убранными вёслами, не на лопастях.
+static func _clear(s: Yard.Ship, z: float) -> float:
+	for p in Rowing.of(s, "oars"):
+		var a: Array = p.data.get("rest", p.data.get("lay", []))
+		if a.size() > 3:
+			z = minf(z, float(a[2]) - 0.15 - 0.9 * absf(cos(float(a[3]))))
+	return maxf(z, 0.12)
+
+
 static func kit(s: Yard.Ship) -> Dictionary:
 	var L := s.len()
 	var boat := Yard.boat(s.keel.data, L)
@@ -46,11 +56,14 @@ static func kit(s: Yard.Ship) -> Dictionary:
 		var o := Rowing.spot(s, a)
 		var u := Rowing.spot(s, float(bench[-1]))
 		if not o.is_empty() and not u.is_empty() and n > 1:
-			put.call("hook", (a + float(bench[-1])) * 0.5, Shaped.KEEL.x * 0.5 + (float(o.seat) + float(u.seat)) * 0.5 + 0.07, minf(float(o["in"]), float(u["in"])) - 0.30, 0.0, clampf((float(bench[-1]) - a) * 0.5 + 0.35, 0.8, 1.5))
+			put.call("hook", (a + float(bench[-1])) * 0.5, Shaped.KEEL.x * 0.5 + (float(o.seat) + float(u.seat)) * 0.5 + 0.07, _clear(s, minf(float(o["in"]), float(u["in"])) - 0.30), 0.0, clampf((float(bench[-1]) - a) * 0.5 + 0.35, 0.8, 1.5))
 		put.call("scoop", x + 0.16, floor_.call(x) + 0.06, -0.30, 0.5)
 		var bow := minf(float(bench[-1]) + 0.55, L * 0.5 - 1.25)
-		put.call("grapnel", bow, floor_.call(bow) + 0.05, 0.12, 0.4)
-		put.call("coil", bow - 0.05, floor_.call(bow) + 0.03, -0.22, 0.0, 0.8)
+		var on := 0.045 if bow > L * 0.5 - 1.55 else 0.0  # на носовой решётке, см. Shipwright._oared
+		# У мачты якорёк и бухта лежат по сторонам от неё, а не в её дереве.
+		var mast := s.masts.any(func(p: Build.Piece) -> bool: return p.item == "mast" and absf(float(p.data.x) - bow) < 0.55)
+		put.call("grapnel", bow, floor_.call(bow) + 0.05 + on, 0.34 if mast else 0.12, 0.0 if mast else 0.4)
+		put.call("coil", bow - 0.05, floor_.call(bow) + 0.03 + on, -0.34 if mast else -0.22, 0.0, 0.8)
 		if L > 8.0:
 			put.call("anker", (float(bench[1]) + float(bench[2])) * 0.5, floor_.call(0.0) + 0.17, 0.0, 0.0, 1.0)
 			put.call("coil", float(bench[0]) + 0.42, floor_.call(float(bench[0])) + 0.03, 0.30, 0.0, 1.0)

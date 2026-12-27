@@ -453,6 +453,11 @@ static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, tu
 	var inside := _inside(s, me)
 	match str(st.id):
 		"hatchnet":
+			if boat(s.keel.data, s.len()) and st.has("g") and float(st.g[0]) < 0.7 and not s.decks.is_empty():
+				# Рыбину возвращают на слань, куда смотришь.
+				var at := clampf(q.x, -s.len() * 0.5 + 0.9, s.len() * 0.5 - 0.98)
+				var net := Shipwright.duckboard(s, snappedf(at, 0.01), float(s.decks[0].data.y))
+				return _finish(net if net.has("data") else _no(s, Lang.t("Тут решётке узко")), t, st)
 			return _finish(plan_grate(s, q), t, st)
 		"ladder":
 			var up := Hatch.hand_ladder(s, q)
@@ -1068,6 +1073,11 @@ static func grate_on(s: Ship, x0: float, x1: float, half: float, y: float) -> Di
 	return out
 
 
+## На сколько над серединой руля, что стоит на высоте y, проходит верх планширя у транца с зазором для румпеля.
+static func _over_cap(s: Ship, y: float) -> float:
+	return snappedf(maxf(_brim(s, 0, 0, 0.0), _brim(s, 0, 1, 0.0)) + Shaped.KEEL.x * 0.5 + 0.15 - y, 0.01)
+
+
 static func _plan_rudder(s: Ship, _q: Vector3) -> Dictionary:
 	if s.ribs.is_empty():
 		return _no(s, Lang.t("Сначала поставь шпангоуты"))
@@ -1077,9 +1087,9 @@ static func _plan_rudder(s: Ship, _q: Vector3) -> Dictionary:
 	var h := float(s.keel.data.get("rise", 1.0))
 	var low := Shaped.deep(s.keel.data, s.len())
 	if boat(s.keel.data, s.len()):
-		return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(-s.len() * 0.5 - 0.10 * h * 0.5 - 0.055, h * 0.46 - low * 0.5, 0)), "size": Vector3(0.36, h * 0.98 + low, 0.08), "data": {"form": "rudder", "keel": s.rid, "tiller": true}, "why": Lang.t("Руль с румпелем: штурвал шлюпке не нужен")}
+		return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(-s.len() * 0.5 - 0.10 * h * 0.5 - 0.055, h * 0.46 - low * 0.5, 0)), "size": Vector3(0.36, h * 0.98 + low, 0.08), "data": {"form": "rudder", "keel": s.rid, "tiller": true, "top": _over_cap(s, h * 0.46 - low * 0.5)}, "why": Lang.t("Руль с румпелем: штурвал шлюпке не нужен")}
 	if s.keel.data.has("tiller"):
-		return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(-s.len() * 0.5 - 0.10 * h * 0.5 - 0.07, h * 0.46 - low * 0.5, 0)), "size": Vector3(0.36 + h * 0.10, h * 0.98 + low, 0.08), "data": {"form": "rudder", "keel": s.rid, "tiller": true, "arm": float(s.keel.data.tiller)}, "why": Lang.t("Руль с румпелем: штурвал малому судну не нужен")}
+		return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(-s.len() * 0.5 - 0.10 * h * 0.5 - 0.07, h * 0.46 - low * 0.5, 0)), "size": Vector3(0.36 + h * 0.10, h * 0.98 + low, 0.08), "data": {"form": "rudder", "keel": s.rid, "tiller": true, "arm": float(s.keel.data.tiller), "top": _over_cap(s, h * 0.46 - low * 0.5)}, "why": Lang.t("Руль с румпелем: штурвал малому судну не нужен")}
 	return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(-s.len() * 0.5 - 0.10 * h * 0.5 - 0.20, h * 0.42 - low * 0.5, 0)), "size": Vector3(clampf(0.35 + h * 0.18, 0.5, 1.6), h * 0.92 + low, 0.1), "data": {"form": "rudder", "keel": s.rid}, "why": Lang.t("Руль на ахтерштевень. Проведи к нему канаты от штурвала")}
 
 

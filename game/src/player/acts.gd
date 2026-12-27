@@ -1199,7 +1199,8 @@ func _o_loose(b: LooseItem) -> void:
 	if Cargo.is_cargo(st.id):
 		return
 	if st.id == "hatchnet":
-		label += Lang.t(": поднимай краном")
+		if Cargo.weight(b.st) > 12.0:
+			label += Lang.t(": поднимай краном")
 	if _torch() and Fires.burns(st.id):
 		list.append(Rank.small(act(Lang.t("Поджечь"), hand_id(), "put", 0.7, func() -> void: G.fires.ignite_loose(b))))
 	if hand_id() == "rope" and Heap.kind_of(st.id) == "wood":
@@ -2147,6 +2148,10 @@ func _o_piece(q: Build.Piece) -> void:
 			open.crew = G.folk.fleet.of(q.v) if q.v != null and not Ration.his(q.data.st) else null
 			Cargo.keep_acts(self, open, q.data.st.id)
 			Ration.owner_acts(self, q.data.st, q.v.global_transform * q.xf.origin if q.v else q.xf.origin, touch)
+		return
+	if Hatch.light(q.data, q.size):
+		label = Lang.t("Рыбина: лёгкая решётка под ноги, снимается руками")
+		list.append(act(Lang.t("Снять"), "@hand", "take", 0.5, func() -> void: _dismantle(q)))
 		return
 	if q.data.get("form", "") == "grate":
 		label = Lang.t("Решётка над балластом: под ней вода в трюме") if q.data.has("sump") else Lang.t("Сетка люка: тяжёлая, снимается краном")

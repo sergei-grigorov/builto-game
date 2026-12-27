@@ -141,6 +141,11 @@ func _dissolve(was: Mesh) -> void:
 		_old = null)
 
 
+## Подробное тело, каким бы ни показывали сейчас.
+func fine() -> Mesh:
+	return G.people(_name)
+
+
 ## Тело в этой позе гранями, по три точки. m - подробное или простое тело тех же костей.
 func still(m: Mesh) -> PackedVector3Array:
 	var out := PackedVector3Array()

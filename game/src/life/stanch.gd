@@ -242,7 +242,7 @@ func _watch(m: Dictionary, b: Mate, q: Person, dt: float) -> bool:
 		G.snd.say(q, "no", 3.0)
 		G.say(Lang.t("%s: Прочь от борта, ворюга!") % q.pname, "bad")
 	var reach := G.flat(p.global_position - q.global_position).length()
-	if reach < POKE and absf(p.global_position.y - q.global_position.y) < POKE + 0.6 and p.deck != s.vessel:
+	if reach < POKE and absf(p.global_position.y - q.global_position.y) < POKE + 0.6 and not (absf(me.x) < s.vessel._wide * 0.5 and me.y > (b.post.at as Vector3).y - 1.0):
 		if _poke <= 0.0:
 			_poke = 2.6
 			q._work = 0.0

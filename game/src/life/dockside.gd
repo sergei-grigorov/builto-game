@@ -899,6 +899,8 @@ static func still(s: Vehicle) -> void:
 	s._afloat = true
 	s.moored = true
 	s.set_meta("tramp", true)
+	if not s.has_meta("stance"):
+		s.set_meta("stance", s.poise())
 
 
 ## Судно взяли в руки, пробили или забрали: дальше оно живёт по общим законам.
@@ -938,7 +940,9 @@ func roam(a: Dictionary, s: Vehicle) -> bool:
 	a.sailed = G.sky.time
 	var line := s.global_position.y - G.world.water_level(s.global_position.x, s.global_position.z)
 	var t := _trip(a, a, s, "", {})
-	t.line = clampf(line, -3.5, 2.0)
+	var sit := s.poise()
+	s.set_meta("stance", sit)
+	t.line = float(sit[0]) if absf(float(sit[0]) - line) < 0.6 else clampf(line, -3.5, 2.0)
 	t.need = s.draft() + 0.2
 	t.leg = "wait"
 	t.own = true
@@ -1358,9 +1362,19 @@ func _seat(t: Dictionary, s: Vehicle, p: Vector3, yaw: float, heel: float) -> vo
 	var l := G.world.water_level(p.x, p.z)
 	var tm := Time.get_ticks_msec() * 0.001 + float(int(t.id) % 100)
 	var k := clampf(G.water.amp, 0.15, 1.6) / (1.0 + s._len * 0.05)
+	if s._load_dirty:
+		s._weigh()
+	if absf(s.mass / float(s.get_meta("stance_kg", s.mass)) - 1.0) > 0.02:
+		# Погрузили или разгрузили: сидит по новому весу.
+		s.set_meta("stance", s.poise())
+		t.line = float(s.get_meta("stance")[0])
+		s.remove_meta("stance_kg")
+	if not s.has_meta("stance_kg"):
+		s.set_meta("stance_kg", s.mass)
+	var sit: Array = s.get_meta("stance", [0.0, 0.0, 0.0])  # дифферент и крен, с какими оно стоит и само
 	if l > -900.0:
 		p.y = l + float(t.line) + sin(tm * 0.9) * 0.09 * k
-	s.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, sin(tm * 0.7) * 0.022 * k + heel) * Basis(Vector3.RIGHT, sin(tm * 0.53) * 0.010 * k), p)
+	s.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, sin(tm * 0.53) * 0.010 * k + float(sit[1])) * Basis(Vector3.BACK, sin(tm * 0.7) * 0.022 * k + heel + float(sit[2])), p)
 
 
 static func _pace(s: Vehicle) -> float:

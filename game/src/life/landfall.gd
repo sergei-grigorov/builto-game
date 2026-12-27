@@ -448,6 +448,8 @@ func _plank(a: Vector3, b: Vector3) -> void:
 	gang.transform = Transform3D(Basis.looking_at(b - a, Vector3.UP), a - Vector3(0, 0.05, 0))
 	gang.home = gang.position
 	gang.position += gang.basis.z * gang.far
+	var box := gang.mesh.get_aabb()
+	Wares.footing(gang, box.size, box.get_center())
 	d.crew.vessel.add_child(gang)
 
 

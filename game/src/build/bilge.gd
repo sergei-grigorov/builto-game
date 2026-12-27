@@ -465,24 +465,69 @@ func _gauge(v: Vehicle, dt: float) -> void:
 				r.level = y + float(r.lift)
 
 
+const TRICKLE := 0.12  # щель и пробоину от ядра забивает щепой и пенькой, вода через них сочится
+const POUR := 0.60  # а в снятые доски море входит в полную силу
+const WIDE := Vector2(0.7, 2.4)  # между этими площадями открытого борта, м2, одно переходит в другое
+const SPREAD := 9.0  # за столько секунд вода от пробоины расходится по всему трюму
+
+var heap := Vector3.ZERO  # вода, что ещё не разошлась: куда и насколько она тянет судно, м3 на метр плеча
+var inrush := 0.0  # самая сильная струя, что падает внутрь в воздухе, м3/с
+var jet := Vector3.ZERO  # где она, в осях судна
+var _roar := 0.0
+
+
+## Струя из пробоины: видно и слышно, откуда льёт. Падает на пол или на воду, что уже набралась.
+func _spout(v: Vehicle, dt: float) -> void:
+	_roar -= dt
+	if inrush < 0.02 or _roar > 0.0 or v.global_position.distance_to(G.player.global_position) > 30.0:
+		return
+	_roar = 0.22
+	var at := v.global_transform * jet
+	var in_ := (v.global_transform * v.center_of_mass - at) * Vector3(1, 0, 1)
+	at += in_.limit_length(0.45)
+	Fx.splash(at, clampf(inrush * 0.8, 0.25, 1.1))
+	if G.rng.randf() < 0.4:
+		G.snd.any("splash", 3, at, clampf(-16.0 + inrush * 10.0, -16.0, -3.0))
+
+
 ## Течь, перелив через двери и щели, уровни. inflow - сколько пришло в каждый отсек, м3/с.
 func flow(v: Vehicle, dt: float) -> void:
 	if rooms.is_empty():
 		return
 	_gauge(v, dt)
 	var t := v.global_transform * _keel_xf(v)
+	var inv := t.affine_inverse()
+	var open := 0.0  # сколько борта открыто морю, м2
+	var seas := PackedFloat32Array()
 	for q in holes:
 		var p := v.global_transform * Vector3(q.x, q.y, q.z)
 		var l := G.water.level(p)
+		seas.append(l)
+		if l > p.y:
+			open += q.w
+	var k := lerpf(TRICKLE, POUR, smoothstep(WIDE.x, WIDE.y, open))
+	var worst := 0.0
+	heap *= exp(-dt / SPREAD)
+	for i in holes.size():
+		var q := holes[i]
+		var p := v.global_transform * Vector3(q.x, q.y, q.z)
+		var l := seas[i]
 		if l < -900.0:
 			continue
-		var r := room_at((t.affine_inverse() * p).x)
+		var at := inv * p
+		var r := room_at(at.x)
 		var inner: float = r.level
 		if l > p.y and float(r.water) < float(r.room):
-			r.water += q.w * 0.12 * sqrt(19.6 * maxf(0.0, l - maxf(p.y, inner))) * dt
+			var come := q.w * k * sqrt(19.6 * maxf(0.0, l - maxf(p.y, inner)))
+			r.water += come * dt
+			heap += (v.global_transform.basis * (Vector3(q.x, q.y, q.z) - v.center_of_mass) * Vector3(1, 0, 1)) * come * dt
 			leaking = 1.0
+			if come > worst and p.y > inner:
+				worst = come
+				jet = Vector3(q.x, q.y, q.z)
 		elif inner > p.y and inner > l:
-			r.water -= q.w * 0.12 * sqrt(19.6 * (inner - maxf(p.y, l))) * dt  # пробоина над водой: вода сама уходит за борт
+			r.water -= q.w * k * sqrt(19.6 * (inner - maxf(p.y, l))) * dt  # пробоина над водой: вода сама уходит за борт
+	inrush = worst
 	for i in walls.size():
 		if i + 1 >= rooms.size():
 			break
@@ -528,6 +573,10 @@ func inverse(v: Vehicle) -> Transform3D:
 
 func show(v: Vehicle, dt: float) -> void:
 	leaking = maxf(0.0, leaking - dt)
+	if leaking > 0.0:
+		_spout(v, dt)
+	else:
+		inrush = 0.0
 	_wait -= dt
 	_wet = held and v.water > (0.012 if _wet else 0.02)
 	if not _wet:

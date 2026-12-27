@@ -53,9 +53,13 @@ void fragment() {
 	float low = 1.0; // высота на боку: у земли 0
 	float ledge_shade = 1.0;
 	float round_in = near.y;
-	if (round_in > 0.0 && !melt && face.y > (COLOR.a < 0.02 ? 0.25 : 0.55)) {
+	if (COLOR.a >= 0.02) {
+		// Ниже прежней земли дёрна нет, а над кромкой ямы лежит свой валик (rims): искать здесь круглый край подушки нечего.
+		// Именно в этой полосе, до 0,64 м вниз, телефон и рисовал вместо стенки синеву и черноту.
+		if (round_in > 0.5) g = min(g, 0.0);
+	} else if (round_in > 0.0 && !melt && face.y > 0.25) {
 		vec2 here = textureLod(lawn_map, place.xz / 128.0, 0.0).rg;
-		round_in *= clamp(here.y * 4.0 - 1.0, 0.0, 1.0) * step(COLOR.a, 0.16); // под землёй своя трава не растёт
+		round_in *= clamp(here.y * 4.0 - 1.0, 0.0, 1.0);
 		if (round_in > 0.02 && (here.x < 0.004 || here.x > 0.996)) {
 			// До края дёрна больше полуметра: ни круглого бока, ни тени от него здесь нет, см. edge.
 			if (round_in > 0.5) {

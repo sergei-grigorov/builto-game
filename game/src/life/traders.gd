@@ -101,22 +101,12 @@ static func parts(plan: String, stage := 3) -> Array:
 
 ## Как готовый корпус сядет на воду своим весом. Считается по обмеру корпуса, поэтому годится и до того, как судно в мире.
 static func sit(plan: String, v: Vehicle) -> void:
-	if not plan.begins_with(MARK) or v._cols.is_empty():
+	if v._cols.is_empty():
 		return
-	var lo := -8.0
-	var hi := 8.0
-	for k in 18:
-		var y := (lo + hi) * 0.5
-		var t := 0.0
-		for i in v._cols.size() / 5:
-			t += clampf(y - v._cols[i * 5 + 2], 0.0, v._cols[i * 5 + 3] - v._cols[i * 5 + 2]) * v._cols[i * 5 + 4]
-		for q in v._solid:
-			t += q.w * clampf((y - q.y) / 0.34 + 0.5, 0.0, 1.0)  # дерево под водой тоже держит, см. Vehicle._buoy
-		if t * 1000.0 < v.mass:
-			lo = y
-		else:
-			hi = y
-	G.keep(_line, plan, -lo)
+	var q := v.poise()
+	v.set_meta("stance", q)
+	v.set_meta("stance_kg", v.mass)
+	G.keep(_line, plan, float(q[0]))
 
 
 static func spawn(plan: String, at: Transform3D, stage := 3) -> Vehicle:

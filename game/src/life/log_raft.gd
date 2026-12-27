@@ -31,6 +31,7 @@ var _lash := MeshInstance3D.new()
 var _sweep := MeshInstance3D.new()
 var _pole := MeshInstance3D.new()
 var _line: MeshInstance3D = null
+var _foot: AnimatableBody3D = null  # опора в сходне
 var _cargo: Array[MultiMeshInstance3D] = []
 var _box := CollisionShape3D.new()
 var _sig := 0
@@ -419,6 +420,8 @@ func moor(at: Vector3) -> void:
 	if at == Vector3.INF:
 		_line.queue_free()
 		_line = null
+		if is_instance_valid(_foot):
+			_foot.queue_free()
 		return
 	if _line == null:
 		_line = MeshInstance3D.new()
@@ -444,6 +447,15 @@ func moor(at: Vector3) -> void:
 		for e: float in [-0.17, 0.17]:
 			var w := (edge * Vector3(1, 0, 1)).normalized().cross(Vector3.UP) * e
 			Props.bar(s, foot + w, edge + w, 0.15, 0.028, Shaped.BOARD, 17.0)
+		if not is_instance_valid(_foot):
+			_foot = Wares.footing(self, Vector3.ONE)
+			_foot.top_level = true
+		var x := (edge - foot).normalized()
+		var z := x.cross(Vector3.UP).normalized()
+		(_foot.shape_owner_get_shape(_foot.get_shape_owners()[0], 0) as BoxShape3D).size = Vector3(edge.distance_to(foot), 0.10, 0.64)
+		_foot.global_transform = Transform3D(Basis(x, z.cross(x), z), at + (foot + edge) * 0.5 - Vector3(0, 0.022, 0))
+	elif is_instance_valid(_foot):
+		_foot.queue_free()
 	_line.mesh = Shaped.to_mesh(s)
 	_line.global_transform = Transform3D(Basis.IDENTITY, at)
 

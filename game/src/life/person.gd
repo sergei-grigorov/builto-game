@@ -2950,12 +2950,12 @@ func _bind(dist: float) -> void:
 			_cord = null
 		return
 	if _cord == null:
-		if dist > 30.0:
-			return
+		if dist > 30.0 or _sk._name.begins_with("w:") and not Dress.soon(_sk._name):
+			return  # толщину рук меряют по подробному телу: ещё складывается - подождёт
 		var at := BoneAttachment3D.new()
 		_sk.add_child(at)
 		at.bone_name = "chest"
-		_cord = Cords.node(Cords.theirs(), at)
+		_cord = Cords.node(Cords.theirs(_sk), at)
 	var r := _sk.get_bone_pose_rotation(_sk.find_bone("armR")).get_euler()
 	var l := _sk.get_bone_pose_rotation(_sk.find_bone("armL")).get_euler()
 	_cord.visible = dist < 30.0 and absf(r.z + Cords.FOLD) < 0.05 and absf(l.z - Cords.FOLD) < 0.05 and absf(r.x - l.x) < 0.05 and absf(r.y) + absf(l.y) < 0.05

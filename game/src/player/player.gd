@@ -578,13 +578,23 @@ func _foot(db: float) -> void:
 
 
 func _water(dt: float) -> void:
-	var l := G.water.level(global_position)
-	var dry := deck != null and deck.keeps_dry(global_position) or vehicle != null and not vehicle.sunk
+	# В корпусе своя вода, а не море за бортом: в сухой трюм через пробоину падают, в залитом плывут на её уровне.
+	var hull := _within(global_position + Vector3(0, 0.6, 0)) if vehicle == null else null
+	var l := hull.pool(global_position) if hull else G.water.level(global_position)
+	_level = l
+	var dry := vehicle != null and not vehicle.sunk
 	var was := in_water
-	in_water = not dry and l > -900.0 and global_position.y + 0.95 < l and G.water.covers(global_position + Vector3(0, 0.4, 0))
+	in_water = not dry and l > -900.0 and global_position.y + 0.95 < l and (hull != null or G.water.covers(global_position + Vector3(0, 0.4, 0)))
 	var e := camera.global_position
 	# Вода у самых глаз: с волной и там, где стоит камера, а не ноги.
-	eye_water = G.water.level(e) if not dry and l > -900.0 and G.water.covers(Vector3(e.x, minf(e.y, l - 0.1), e.z)) else -1000.0
+	var eyes := _within(e) if vehicle == null else null
+	if dry:
+		eye_water = -1000.0
+	elif eyes:
+		eye_water = eyes.pool(e)
+	else:
+		var s := G.water.level(e)
+		eye_water = s if s > -900.0 and G.water.covers(Vector3(e.x, minf(e.y, s - 0.1), e.z)) else -1000.0
 	underwater = eye_water > -900.0 and e.y < eye_water
 	if in_water and not was and velocity.y < -2.5:
 		Fx.splash(Vector3(global_position.x, l, global_position.z), 1.2)
@@ -599,8 +609,22 @@ func _water(dt: float) -> void:
 		air = minf(100.0, air + dt * 28.0)
 
 
+var _level := -1000.0  # вода там, где стоит или плывёт: море или то, что набралось в трюме
+
+
+## В чьём корпусе эта точка.
+func _within(p: Vector3) -> Vehicle:
+	if deck and is_instance_valid(deck) and deck.inside(p):
+		return deck
+	for n: Node in G.game.vehicles.get_children():
+		var v := n as Vehicle
+		if v and v != deck and not v.lost and v.bilge.held and v.global_position.distance_to(p) < v._len * 0.5 + 3.0 and v.inside(p):
+			return v
+	return null
+
+
 func _swim(dir: Vector3, dt: float, over: float) -> void:
-	var l := G.water.level(global_position)
+	var l := _level
 	var v := dir * SWIM * (1.35 if want_run and energy > 3.0 else 1.0)
 	var depth := l - (global_position.y + 1.45)
 	var vy := clampf(depth * 2.4, -1.2, 1.4) - over * 2.2

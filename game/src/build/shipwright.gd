@@ -367,6 +367,7 @@ static func _draw(name: String, stage: int) -> Array:
 	if c.get("kit", false):
 		_fit(out, s, Wherry.kit(s))
 	var r := Yard._plan_rudder(s, Vector3.ZERO)
+	s.keel.data.post = snappedf(maxf(Yard._brim(s, 0, 0, 0.0), Yard._brim(s, 0, 1, 0.0)), 0.01)  # докуда стоит старнпост
 	if r.has("data"):
 		r.data.rid = Rig.fresh()
 		var fin := _piece("rudder", r.xf, r.size, r.data)
@@ -475,6 +476,18 @@ static func _crest(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 	out.append(_piece("plank", Transform3D(Basis.IDENTITY, at), Vector3(0.3, tall + 0.4, w * 2.0), {"form": "cap", "keel": s.rid, "side": 0, "row": -1, "crest": true, "e": e, "n": 2, "paint": str((DRESS.get(c.get("name", ""), DRESS[""]) as Dictionary).poop)}))
 
 
+## Рыбина: лёгкая решётка на слани в носу лодки. Ширина - по обводу на своей высоте.
+static func duckboard(s: Yard.Ship, x: float, floor_: float) -> Dictionary:
+	var i := Yard._segment(s, x)
+	var y := floor_ + Shaped.THICK * 0.5
+	var wide := INF
+	for e: float in [-0.31, 0.31]:
+		wide = minf(wide, Rowing.reach(s, x + e, y - 0.02))  # узкое место - нижняя кромка носового угла
+	if wide < 0.22:
+		return {}
+	return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(x, Shaped.KEEL.x * 0.5 + y + 0.022, 0)), "size": Vector3(0.62, 0.05, snappedf(minf(wide * 2.0 - 0.12, 1.3), 0.01)), "data": {"form": "grate", "keel": s.rid, "x": x, "y": floor_, "light": true}}
+
+
 ## Гребная шлюпка: банки, уключины, вёсла, решётка в носу и руль с румпелем. Штурвала нет.
 static func _oared(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 	var L := s.len()
@@ -486,10 +499,12 @@ static func _oared(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 		var x0 := minf(0.95, L * 0.17)
 		var xs := range(int(c.get("bench", int(c.rows) + 1))).map(func(i: int) -> float: return x0 - i * 0.95)
 		out.append_array(Wherry.oars(s, xs.slice(0, int(c.rows)), xs.slice(int(c.rows))))
-	var o := Rowing.spot(s, L * 0.5 - 0.95)
-	if not o.is_empty():
-		out.append(_piece("hatchnet", Transform3D(Basis.IDENTITY, Vector3(L * 0.5 - 0.98, Shaped.KEEL.x * 0.5 + float(o.seat) - 0.02, 0)), Vector3(0.62, 0.05, float(o["in"]) * 1.5), {"form": "grate", "keel": s.rid, "x": L * 0.5 - 0.95, "y": float(o.seat)}))
+	# Рыбина в носу: лёгкая решётка лежит на слани, ниже банок и вёсел.
+	var net := duckboard(s, L * 0.5 - 0.98, float(c.decks[0]))
+	if net.has("data"):
+		out.append(_piece("hatchnet", net.xf, net.size, net.data))
 	var q := Yard._plan_rudder(s, Vector3.ZERO)
+	s.keel.data.post = snappedf(maxf(Yard._brim(s, 0, 0, 0.0), Yard._brim(s, 0, 1, 0.0)), 0.01)  # докуда стоит старнпост
 	if q.has("data"):
 		q.data.rid = Rig.fresh()
 		out.append(_piece("rudder", q.xf, q.size, q.data))

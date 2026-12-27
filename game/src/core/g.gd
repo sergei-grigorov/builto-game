@@ -758,6 +758,7 @@ const CLEAN_KINDS: Array[int] = [0, 13, 16, 22, 23, 24]  # а на этих не
 const HOUSE_KINDS: Array[int] = [0, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]  # этим - house: всё, что не качается
 const LIVE_KINDS: Array[int] = [0, 1, 2, 3, 4, 10, 11, 14, 15, 21]  # а этим - leaf
 const LITE_KINDS: Array[int] = [0, 6, 7, 8, 9, 12, 13, 16, 17, 18, 19, 22, 23, 24, 25, 28, 29, 30, 31]  # и поодаль - lite: всё, у чего рисунок ложится по граням, а не вокруг ствола
+const LITE_NEAR: Array[int] = [0, 6, 7, 8, 9, 12, 13, 16, 17, 18, 19, 22, 23, 24, 25, 29, 31]
 static var _simple: Dictionary = {}  # модель и список -> хватает ли
 
 
@@ -793,10 +794,11 @@ static func snow(on: bool) -> void:
 	mat("lite").shader = load("res://shaders/%s.gdshader" % ("house" if on else "lite"))
 
 
-## Та же краска для стоящего поодаль: house и built сменяет lite, остальное годится как есть.
-static func far_mat(own: Material, far: bool, model: String) -> Material:
-	if far:
-		return mat("lite") if (own == mat("house") or own == mat("built")) and only(model, LITE_KINDS) else own
+## Та же краска для стоящего поодаль: house и built сменяет lite, остальное годится как есть. far: 0 - рядом, 1 - дерево, камень и
+## кровля уже lite, 2 - все.
+static func far_mat(own: Material, far: int, model: String) -> Material:
+	if far > 0 and only(model, LITE_KINDS if far > 1 else LITE_NEAR):
+		return mat("lite") if own == mat("house") or own == mat("built") else own
 	return built_mat(model) if own == mat("lite") else own
 
 

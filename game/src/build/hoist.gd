@@ -259,7 +259,7 @@ func hook(p: Build.Piece) -> void:
 		else:
 			var st := {"id": q.item, "n": 1}
 			if q.data.get("form", "") == "grate":
-				st.g = [q.size.x, q.size.z]
+				st = G.build.stack_of(q)
 			if q.v:
 				q.v.detach(q)
 				Yard.touch()

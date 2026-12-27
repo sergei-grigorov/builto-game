@@ -37,7 +37,7 @@ func _gap(path: PackedVector3Array, rope: float, arms: Array) -> Array:
 			var mid: Vector3 = (arms[0][0][0] + arms[1][0][0]) * 0.5
 			if (p - foot).dot((foot - mid) - d * (foot - mid).dot(d)) < 0.0:
 				continue  # между руками верёвка натянута по прямой
-			var hit: Dictionary = (e[1] as TriangleMesh).intersect_ray(p + (p - foot).normalized() * 0.3, (foot - p).normalized())
+			var hit: Dictionary = (e[1] as TriangleMesh).intersect_ray(p + (p - foot).normalized() * 0.12, (foot - p).normalized())
 			if not hit.is_empty():
 				best = minf(best, (p - foot).length() - (hit.position as Vector3).distance_to(foot) - rope)
 		if best < INF:
@@ -51,6 +51,28 @@ func _tri(faces: PackedVector3Array, t: Transform3D) -> TriangleMesh:
 	var m := TriangleMesh.new()
 	m.create_from_faces(t * faces)
 	return m
+
+
+## Грани одной руки в этой позе: у всего тела луч снаружи раньше встречал бок или полу кафтана, а не рукав.
+func _arm(sk: Limbs, side: String) -> PackedVector3Array:
+	var all := sk.still(sk.mi.mesh)
+	var own := ["arm", "fore", "hand"].map(func(b: String) -> int: return sk.names.find(b + side))
+	var out := PackedVector3Array()
+	var at := 0
+	for f in sk.mi.mesh.get_surface_count():
+		var a := sk.mi.mesh.surface_get_arrays(f)
+		var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
+		var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+		var n: int = bones.size() / (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for i in range(0, idx.size(), 3):
+			var on := 0.0
+			for k in n:
+				on += w[idx[i] * n + k] if bones[idx[i] * n + k] in own else 0.0
+			if on > 0.5:
+				out.append_array([all[at + i], all[at + i + 1], all[at + i + 2]])
+		at += idx.size()
+	return out
 
 
 func _m() -> void:
@@ -110,15 +132,14 @@ func _v() -> void:
 		if q._cord == null:
 			T.ok(false, "%s: вязки нет" % k)
 			continue
-		var skin := _tri(q._sk.still(q._sk.mi.mesh), Transform3D.IDENTITY)
 		var to: Transform3D = q._sk.global_transform.affine_inverse() * q._cord.global_transform
 		var arms := []
 		for e: float in [1.0, -1.0]:
 			var a := Cords.their_arm(e)
-			arms.append([[to * (a[0] as Vector3), to.basis * (a[1] as Vector3)], skin])
+			arms.append([[to * (a[0] as Vector3), to.basis * (a[1] as Vector3)], _tri(_arm(q._sk, "R" if e > 0.0 else "L"), Transform3D.IDENTITY)])
 		var a1 := Cords.their_arm(1.0)
 		var a2 := Cords.their_arm(-1.0)
-		var g := _gap(to * Cords.winds(a1[0], a1[1], a2[0], a2[1], Cords.THEIR[0], Cords.THEIR[1], Cords.THEIR[2], Cords.THEIR[3]), Cords.THEIR[3], arms)
+		var g := _gap(to * Cords.winds(a1[0], a1[1], a2[0], a2[1], Cords.girth(q._sk), Cords.THEIR[1], Cords.THEIR[2], Cords.THEIR[3]), Cords.THEIR[3], arms)
 		T.ok(q._cord.visible and int(g[2]) > 30 and float(g[1]) < LOOSE and float(g[0]) > -0.015, "житель %s: верёвка на коже, просвет от %.3f до %.3f, точек %d" % [k, g[0], g[1], g[2]])
 		await T.shot("cu_man_" + k)
 	P.set_physics_process(true)

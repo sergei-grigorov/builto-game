@@ -613,3 +613,13 @@ static func batten(v: Vehicle, shut: bool) -> int:
 	for p in list:
 		turn(p, v, not shut)
 	return list.size()
+
+
+## Вес решётки по размеру: люк в рост человека - 24 кг, лодочная рыбина - около девяти.
+static func heft(size: Vector3) -> float:
+	return snappedf(24.0 * size.x * size.z / 1.68, 0.1)
+
+
+## Лёгкая решётка: рыбина на дне лодки. Её поднимают руками, и держит она только ноги.
+static func light(d: Dictionary, size: Vector3) -> bool:
+	return d.get("form", "") == "grate" and not d.has("sump") and (d.get("light", false) or size.y < 0.06 and size.x < 0.7)

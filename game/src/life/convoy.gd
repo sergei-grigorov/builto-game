@@ -1875,6 +1875,7 @@ class Bonds extends Node3D:
 	var _cage: Node3D
 	var _gate: Node3D
 	var _gang: MeshInstance3D  # сходни
+	var _foot: AnimatableBody3D  # и опора в них
 
 	func _ready() -> void:
 		_line = G.many()
@@ -1970,11 +1971,14 @@ class Bonds extends Node3D:
 			_gang.material_override = G.mat("multi:built")
 			_gang.top_level = true
 			add_child(_gang)
+			_foot = Wares.footing(self, Vector3((c.s.vessel.global_transform * (r.gang[0] as Vector3)).distance_to(r.gang[1]) + 0.5, 0.12, 0.62))
+			_foot.top_level = true
 		var a := c.s.vessel.global_transform * (r.gang[0] as Vector3)
 		var d := (r.gang[1] as Vector3) - a
 		var x := d.normalized()
 		var z := x.cross(Vector3.UP).normalized()
 		_gang.global_transform = Transform3D(Basis(x * (d.length() + 0.5), z.cross(x) * 0.07, z * 0.62), a + d * 0.5 - Vector3(0, 0.03, 0))
+		_foot.global_transform = Transform3D(Basis(x, z.cross(x), z), a + d * 0.5 - Vector3(0, 0.055, 0))
 
 	static func _bar(a: Vector3, b: Vector3) -> Transform3D:
 		var y := b - a

@@ -92,9 +92,11 @@ func _pose(k: float) -> void:
 			n.position = Vector3(a[0], a[1], float(a[2]) * e).lerp(Vector3(0, 0.06, float(piece.data.half) * e), q)
 			n.basis = Basis(Vector3.UP, ((0.30 + 0.42 * cos(f)) * k + float(a[3]) * (1.0 - q)) * e) * Basis(Vector3.RIGHT, dip * e)
 			continue
-		var rest := (1.0 - k) * (PI * 0.5 + 0.20)
-		n.position.z = (float(piece.data.half) - 0.24 * (1.0 - k)) * e
-		n.basis = Basis(Vector3.UP, (sweep + rest) * e) * Basis(Vector3.RIGHT, dip * e)
+		# Убранное весло лежит на банках вдоль борта и сквозь него не торчит. Место считает чертёж, у прежних лодок - на глаз.
+		var a: Array = piece.data.get("rest", [0.0, -0.13, float(piece.data.half) - 0.26, PI * 0.5, 0.0])
+		var q := smoothstep(0.0, 1.0, k)
+		n.position = Vector3(a[0], a[1], float(a[2]) * e).lerp(Vector3(0, 0.06, float(piece.data.half) * e), q)
+		n.basis = Basis(Vector3.UP, (sweep + float(a[3]) * (1.0 - q)) * e) * Basis(Vector3.RIGHT, dip * e)
 
 
 # --- примерка
@@ -128,6 +130,25 @@ static func spot(s: Yard.Ship, x: float) -> Dictionary:
 
 const SEAT := 0.44  # банка над палубой
 const AISLE := 0.34  # половина прохода между бортовыми банками
+const SPAN := 0.36  # половина длины бортового сиденья
+
+
+## На сколько ниже сиденья пятка его кницы.
+static func knee(leg: float) -> float:
+	return minf(0.27, leg * 0.62)
+
+
+## Полуширина корпуса в этом месте и на этой высоте.
+static func reach(s: Yard.Ship, x: float, y: float) -> float:
+	var i := Yard._segment(s, x)
+	var a := s.stations[i]
+	var b := s.stations[i + 1]
+	return lerpf(Shaped.breadth(a, y), Shaped.breadth(b, y), clampf((x - float(a.x)) / maxf(0.01, float(b.x) - float(a.x)), 0.0, 1.0))
+
+
+## Где у бортового сиденья край к проходу: гребец сидит на 0,62 ширины, под ним и доски.
+static func brink(d: Dictionary) -> float:
+	return maxf(float(d.get("aisle", AISLE)), float(d.half) * 0.62 - 0.20)
 
 
 static func of(s: Yard.Ship, form: String) -> Array:
@@ -154,6 +175,11 @@ static func plan_thwart(s: Yard.Ship, q: Vector3) -> Dictionary:
 	if float(o.floor) > 0.0:
 		data.leg = snappedf(float(o.seat) - float(o.floor), 0.01)  # по палубе ходят: банки у бортов, посередине проход
 		data.aisle = AISLE if float(o["in"]) < 1.32 else 0.56
+		# Куда приходит пятка кницы: в корме борт под сиденьем уже подобран.
+		var low := INF
+		for e: float in [-SPAN + 0.09, SPAN - 0.09]:
+			low = minf(low, reach(s, x + e, float(o.seat) - knee(data.leg)))
+		data.foot = snappedf(low, 0.01)
 	return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(x, Shaped.KEEL.x * 0.5 + float(o.seat), 0)), "size": Vector3(0.24, 0.045, float(o["in"]) * 2.0), "data": data, "cost": 1, "why": Lang.t("Банка: сиденье поперёк шлюпки, держит борта")}
 
 
@@ -199,9 +225,11 @@ static func _pair(s: Yard.Ship, lock: Build.Piece) -> Dictionary:
 	var d := {"form": "oars", "keel": s.rid, "at": lock.data.at, "half": lock.data.half}
 	var x := float(lock.data.at) - 0.32
 	var o := spot(s, x)
-	if o.is_empty() or s.len() < 6.6 and Yard.boat(s.keel.data, s.len()):
+	if o.is_empty():
 		return d
-	d.drop = snappedf(float(o.top) + Shaped.KEEL.x * 0.5 - afloat(s), 0.01)
+	var small_ := s.len() < 6.6 and Yard.boat(s.keel.data, s.len())
+	if not small_:
+		d.drop = snappedf(float(o.top) + Shaped.KEEL.x * 0.5 - afloat(s), 0.01)
 	var l := _long(d)
 	var back := float(d.half) * 0.72  # рукоять от уключины
 	var mates := of(s, "oars").size()
@@ -212,10 +240,15 @@ static func _pair(s: Yard.Ship, lock: Build.Piece) -> Dictionary:
 	if absf(b) > s.len() * 0.5 - 0.7:
 		b = signf(b) * (s.len() * 0.5 - 0.7)
 		a = b - way * l
-	var y := float(o.seat) + 0.07 + 0.05 * mates
+	# Рядом по три, дальше вторым слоем: стопкой в одно место они поднялись бы над банками.
+	var y := float(o.seat)
+	for p: Build.Piece in of(s, "thwart"):
+		if float(p.data.x) > minf(a, b) - 0.1 and float(p.data.x) < maxf(a, b) + 0.1:
+			y = maxf(y, float(spot(s, float(p.data.x)).get("seat", y)))
+	y += 0.05 + 0.055 * (mates / 3)
 	var wide := func(u: float) -> float:
 		var q := spot(s, u)
-		return maxf(0.2, minf(float(q["in"]), float(q.gun)) - 0.13 - 0.02 * mates) if not q.is_empty() else 0.2
+		return maxf(0.2, minf(float(q["in"]), float(q.gun)) - 0.12 - 0.10 * (mates % 3)) if not q.is_empty() else 0.2
 	var za: float = wide.call(a)
 	var zb: float = wide.call(b)
 	for k in 5:
@@ -227,7 +260,7 @@ static func _pair(s: Yard.Ship, lock: Build.Piece) -> Dictionary:
 			zb -= over
 	var yaw := atan2(b - a, zb - za)
 	var c := lerpf(a, b, back / l)
-	d.lay = [snappedf(c - x, 0.01), snappedf(y - float(o.top), 0.01), snappedf(lerpf(za, zb, back / l), 0.01), snappedf(yaw, 0.001), 0.0]
+	d["rest" if small_ else "lay"] = [snappedf(c - x, 0.01), snappedf(y - float(o.top), 0.01), snappedf(lerpf(za, zb, back / l), 0.01), snappedf(yaw, 0.001), 0.0]
 	return d
 
 
@@ -243,15 +276,20 @@ static func soup(s: Shaped.Soup, data: Dictionary) -> void:
 	var half := float(data.half)
 	match str(data.form):
 		"thwart" when data.has("leg"):
-			# Бортовая банка на стойках: между левой и правой ходят.
-			var low := -float(data.leg)
-			var in_ := float(data.get("aisle", AISLE))
+			# Бортовое сиденье: доски вдоль борта на двух кницах от него. Посередине судна свободный проход.
+			var in_ := brink(data)
+			var out := half - 0.02
+			var foot := float(data.get("foot", half)) - 0.03
+			var n := maxi(2, roundi((out - in_) / 0.17))
+			var w := (out - in_) / n
 			for e: float in [-1.0, 1.0]:
-				for x: float in [-0.066, 0.066]:
-					Props.bar(s, Vector3(x, 0, in_ * e), Vector3(x, 0, half * e), 0.062, 0.024, Shaped.SAPWOOD * (0.96 + x), 12.0)
-				Props.bar(s, Vector3(0, low, (in_ + 0.09) * e), Vector3(0, -0.02, (in_ + 0.09) * e), 0.05, 0.035, Shaped.DARK, 18.0)
-				Props.bar(s, Vector3(0, -0.05, (in_ + 0.09) * e), Vector3(0, -0.05, (half - 0.02) * e), 0.03, 0.028, Shaped.DARK, 12.0)
-				Props.bar(s, Vector3(0, 0.02, (half - 0.02) * e), Vector3(0, 0.17, (half + 0.05) * e), 0.03, 0.03, Shaped.DARK, 12.0)
+				for i in n:
+					var z := (in_ + w * (i + 0.5)) * e
+					Props.bar(s, Vector3(-SPAN, 0, z), Vector3(SPAN, 0, z), w * 0.5 - 0.004, 0.022, Shaped.SAPWOOD * (0.93 + 0.05 * (i % 2)), 12.0)
+				for x: float in [-SPAN + 0.09, SPAN - 0.09]:
+					# Кница: полка под досками и подкос к борту.
+					Props.bar(s, Vector3(x, -0.045, (in_ + 0.04) * e), Vector3(x, -0.045, (half + 0.03) * e), 0.030, 0.024, Shaped.DARK, 12.0)
+					Shaped._beam(s, PackedVector3Array([Vector3(x, -0.06, (in_ + 0.10) * e), Vector3(x, -0.13, lerpf(in_, minf(half, foot + 0.12), 0.62) * e), Vector3(x, -knee(data.leg), foot * e)]), [Vector3(0.028, 0, 0), Vector3(0.030, 0, 0), Vector3(0.030, 0, 0)], [Vector3(0, 0.025, 0), Vector3(0, 0.03, 0.015 * e), Vector3(0, 0.035, 0.02 * e)], Shaped.DARK, 19.0)
 		"thwart":
 			for e: float in [-0.062, 0.062]:
 				Props.bar(s, Vector3(e, 0, -half), Vector3(e, 0, half), 0.058, 0.022, Shaped.SAPWOOD * (0.96 + e), 12.0)
@@ -316,13 +354,18 @@ static func seats(parts: Array, turn: Transform3D) -> Array:
 	# С носа к корме: сел близко за тем, кто смотрит назад, - сам смотришь туда же.
 	var all := out + rest
 	all.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Vector3).z < (b[0] as Vector3).z)
-	var back := -INF
+	var back := -INF  # последний ряд, что смотрит назад, среди рядов ближе к носу
+	var row := -INF
+	var mine := -INF
 	for a: Array in all:
 		var z: float = (a[0] as Vector3).z
-		if not a[1] and z - back > 0.2 and z - back < KNEES:
-			a[2] = PI
+		if z - row > 0.2:
+			back = maxf(back, mine)
+			row = z
+		if not a[1] and z - back < KNEES:
+			a[2] = PI  # оба на банке глядят в одну сторону
 		if float(a[2]) > 1.0:
-			back = maxf(back, z)
+			mine = maxf(mine, z)
 	return out + rest
 
 
@@ -357,6 +400,7 @@ class Shell extends Node3D:
 	var turn: Transform3D
 	var key := ""  # общие формы для одинаковых лодок
 	var body: AnimatableBody3D = null
+	var _past := {}  # суда, с которыми он не сталкивается
 	var _wait := 0
 
 	func _init(of: Array, at: Transform3D, name_ := "") -> void:
@@ -372,10 +416,22 @@ class Shell extends Node3D:
 		var d := global_position.distance_to(G.player.global_position)
 		if body == null and d < NEAR and is_visible_in_tree():
 			body = _made()
+			_yield()
 			add_child(body)
 		elif body != null and (d > FAR or not is_visible_in_tree()):
 			body.queue_free()
 			body = null
+			_past.clear()
+		if body != null:
+			_yield()
+
+	## Судам этот корпус не упор: шлюпку выносят с палубы и ведут у самого борта, а она, двигаясь сама по себе, кренила и топила их.
+	func _yield() -> void:
+		for n: Node in G.game.vehicles.get_children():
+			var v := n as Vehicle
+			if v and not _past.has(v.get_instance_id()):
+				_past[v.get_instance_id()] = true
+				body.add_collision_exception_with(v)
 
 	func _made() -> AnimatableBody3D:
 		var b := AnimatableBody3D.new()
