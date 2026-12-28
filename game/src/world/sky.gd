@@ -378,9 +378,11 @@ func _apply() -> void:
 		shade = shade.lerp(Vector3(0.050, 0.052, 0.064), k)
 		fog_c = fog_c.lerp(Color("121018"), _cave)
 		# Темнота сгущается раньше, чем кончается загруженная земля (32 м): иначе дальний свод обрывается ровным пятном.
-		begin = lerpf(begin, 10.0, _cave)
-		end = lerpf(end, 30.0, _cave)
-		thick = lerpf(thick, 1.0, _cave)
+		# Мешают доли, а не метры: пещера почти никогда не закрыта наглухо, и от дневных сотен метров осталось бы полсотни.
+		var shut := clampf(_cave / 0.85, 0.0, 1.0)
+		begin = lerpf(begin, 14.0, shut)  # дальше света факела
+		end = 1.0 / lerpf(1.0 / end, 1.0 / 28.0, shut)
+		thick = lerpf(thick, 1.0, shut)
 		sun *= 1.0 - _cave
 		cam_low = _cave
 	else:
@@ -405,7 +407,7 @@ func _apply() -> void:
 	_mat.set_shader_parameter("moon", 1.0 if moon else 0.0)
 	_mat.set_shader_parameter("cover", lerpf(0.42, 1.05, over))
 	_mat.set_shader_parameter("hide", cam_low)
-	var void_c := Color("9fc6cf").lerp(fog_c, maxf(cam_low, night))  # за краем нарисованного - дымка этого часа: в пещере и ночью щель на стыке не светится днём
+	var void_c := Color("9fc6cf").lerp(fog_c, maxf(maxf(cam_low, night), clampf(_cave / 0.85, 0.0, 1.0)))  # за краем нарисованного - дымка этого часа: в пещере и ночью щель на стыке не светится днём
 	if not _env.background_color.is_equal_approx(void_c):
 		_env.background_color = void_c
 	_mat.set_shader_parameter("fog_col", fog_c)

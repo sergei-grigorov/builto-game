@@ -22,6 +22,7 @@ func run(t: Node, seed_v: int) -> void:
 		t.ok(not b.is_empty(), "пологий берег найден")
 		if not b.is_empty():
 			if "r" in only or "s" in only:
+				await _bob(b)
 				await _sand(b, only)
 			if "v" in only:
 				await _built(b)
@@ -108,6 +109,23 @@ func _hold(name: String, sec: float, till := Callable()) -> void:
 
 func _top() -> String:
 	return "" if G.player.acts.list.is_empty() else str(G.player.acts.list[0].n)
+
+
+## Плавучее ходит вместе с волной, а не подпрыгивает само собой.
+func _bob(b: Dictionary) -> void:
+	var at: Vector3 = b.w - b.d * 4.0
+	var r := G.loose.spawn(_logs(4), Transform3D(Basis.IDENTITY, Vector3(at.x, float(b.y) + 0.3, at.z)), Vector3.ZERO)
+	r.towed = true  # за своей следят, в мелочь у берега не уберут
+	await T.sec(5.0)
+	var fast := 0.0
+	for i in 180:
+		await T.get_tree().physics_frame
+		if not is_instance_valid(r):
+			break
+		fast = maxf(fast, absf(r.linear_velocity.y))
+	T.ok(is_instance_valid(r) and fast < 0.6, "связка на воде качается с волной: вверх-вниз не быстрее %.2f м/с" % fast)
+	if is_instance_valid(r):
+		r.queue_free()
 
 
 func _sand(b: Dictionary, only: String) -> void:
@@ -353,7 +371,7 @@ func _both(o: Vector3) -> void:
 	T.ok(P.deck == v, "стоим на большом плоту")
 	tug.take(r)
 	r.towed = true
-	r.tow()
+	r.towed = true  # за своей следят, в мелочь у берега не уберут
 	await T.aim(r.global_position)
 	var a0 := v.global_position
 	var b0 := r.global_position

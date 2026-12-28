@@ -370,7 +370,8 @@ func _each_step(dt: float) -> void:
 		if _dip_t < 0.0 or _dip_at.distance_squared_to(global_position) > 0.04:
 			_dip_t = 0.15
 			_dip_at = global_position
-			_dip = G.water.covers(global_position)
+			# Спрашивают под самой поверхностью: над гребнем ответ «нет» держался бы ещё полдюжины шагов, и плавучее раскачивалось само собой.
+			_dip = G.water.covers(Vector3(global_position.x, minf(global_position.y, l - 0.05), global_position.z))
 	else:
 		_dip = false
 		_dip_t = 0.0

@@ -39,10 +39,12 @@ func run(t: Node, seed_v: int) -> void:
 func _dark() -> void:
 	P.set_physics_process(false)
 	P.deep = 12.0
-	P.closed_in = 1.0
-	await T.till(func() -> bool: return G.sky._cave > 0.98, 20.0)
-	var z: Vector2 = G.sky.haze
-	T.ok(z.y < Terrain.CHUNK * G.terrain.radius and z.x < z.y - 8.0, "в пещере темнота от %.0f до %.0f м, земля стоит до %.0f м" % [z.x, z.y, Terrain.CHUNK * G.terrain.radius])
+	var land := Terrain.CHUNK * 2.0  # под землёй куски стоят на два вокруг при любой дальности
+	for shut: float in [0.9, 1.0]:  # у пещеры есть вход, и наглухо она закрыта редко
+		P.closed_in = shut
+		await T.till(func() -> bool: return absf(G.sky._cave - shut) < 0.02, 20.0)
+		var z: Vector2 = G.sky.haze
+		T.ok(z.y < land - 2.0 and z.x > 13.0 and z.x < z.y - 8.0, "в пещере, закрытой на %.1f, темнота от %.0f до %.0f м, земля стоит до %.0f м" % [shut, z.x, z.y, land])
 	P.deep = 0.0
 	P.closed_in = 0.0
 	P.set_physics_process(true)
