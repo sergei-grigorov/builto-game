@@ -1563,21 +1563,28 @@ func tick(dt: float) -> void:
 	var me := G.player.global_position
 	var began := Time.get_ticks_usec()
 	_began = began
+	# Засечки покрывают весь шаг без остатка: сумма частей обязана сходиться с целым.
+	var lap := Laps.open()
 	if towns.has(_at) and not (towns[_at] as Town).scan.is_empty():
 		_scan(towns[_at], me)
+		Laps.shut(&"люди: quarter, обход", lap)
 	elif not _due.is_empty():
 		_at = _due.pop_back()
 		_watch(_at, me)
+		Laps.shut(&"люди: quarter, присмотр", lap)
 	elif _t <= 0.0:
 		_t = 0.35
 		_look(me)
+		Laps.shut(&"люди: quarter, взгляд", lap)
 	# Обход и раскладка в одном кадре складывались бы. Но на медленном телефоне раскладка ждать не должна.
 	if dt > 0.05 or Time.get_ticks_usec() - began < 1000:
 		for id: String in towns:
 			_work(towns[id], me)
+	lap = Laps.open()
 	for id: String in towns:
 		if not (towns[id] as Town).vanes.is_empty():
 			Vanes.spin(towns[id], dt)
+	Laps.shut(&"люди: quarter, крылья", lap)
 	G.spent(began)
 
 
@@ -1656,12 +1663,20 @@ func _watch(id: String, me: Vector3) -> void:
 	var lots: Array = t.v.get("lots", [])
 	if not t.busy and (want(t.v) > int(t.v.get("asked_lots", 0)) if not t.v.has("hist") else not Fate.holds(t.v) and _due_plan(t.v)):
 		_survey(t.v)
+	var lap := Laps.open()
 	Ruins.tend(self, t)
+	Laps.shut(&"люди: quarter, присмотр: развалины", lap)
+	lap = Laps.open()
 	Vanes.tend(t, me)
+	Laps.shut(&"люди: quarter, присмотр: крылья", lap)
+	lap = Laps.open()
 	if t.v.has("port"):
 		_skyline(t)
+	Laps.shut(&"люди: quarter, присмотр: порт", lap)
+	lap = Laps.open()
 	if t.v.has("acres"):
 		_till(t, me)
+	Laps.shut(&"люди: quarter, присмотр: пашня", lap)
 	var night := G.sky.night > 0.45
 	if night != t.lit:
 		t.lit = night
@@ -2160,6 +2175,7 @@ func _work(t: Town, me: Vector3) -> void:
 		_unfold(t, me)
 		G.cost(&"дом", u)
 	Laps.shut(&"люди: quarter, раскрытие", lap)
+	lap = Laps.open()
 	# Ближний дом раскладываем первым. У самого дома торопимся, а впрок хватает и миллисекунды на кадр.
 	var order: Array[int] = []
 	for i: int in t.real:
@@ -2169,6 +2185,7 @@ func _work(t: Town, me: Vector3) -> void:
 		order.sort_custom(func(a: int, b: int) -> bool: return _turn(t.v.lots[a], me) < _turn(t.v.lots[b], me))
 	var rush: bool = not order.is_empty() and _turn(t.v.lots[order[0]], me) < CLOSE
 	var some: bool = not t.drop.is_empty() or not t.shed.is_empty() or order.any(func(i: int) -> bool: return not t.real[i].has("plan")) or t.real.keys().any(func(i: int) -> bool: return _craves(t, i, me))
+	Laps.shut(&"люди: quarter, очередь", lap)
 	if not some or not G.turn(&"дом", 3.0 if rush else 1.0, rush):
 		return
 	_quota = (PORTION * 2 if rush else PORTION) if G.player.active else 1 << 20
@@ -2179,22 +2196,36 @@ func _work(t: Town, me: Vector3) -> void:
 	lap = Laps.open()
 	_furnish(t, me, not order.is_empty())
 	Laps.shut(&"люди: quarter, обстановка", lap)
+	_lay_out(t, order)
+
+
+## Раскладка: стены домов по порциям, а как легли все - их прочность и тела.
+func _lay_out(t: Town, order: Array[int]) -> void:
 	var until := Time.get_ticks_usec() + G.us(6000)
 	for i: int in order:
 		var r: Dictionary = t.real[i]
 		if r.has("plan"):
 			continue  # ещё кроит рабочий поток
+		var lap := Laps.open()
 		while not (r.todo as Array).is_empty():
 			_quota -= _weight(r.todo[0])
 			r.ids.append(_put(r.todo.pop_front(), r))
 			if _quota <= 0 or Time.get_ticks_usec() > until:
-				return
-		if not _raised(r, false):
+				break
+		Laps.shut(&"люди: quarter, раскладка", lap)
+		if _quota <= 0 or not (r.todo as Array).is_empty() or Time.get_ticks_usec() > until:
 			return
+		lap = Laps.open()
+		var up := _raised(r, false)
+		Laps.shut(&"люди: quarter, тела", lap)
+		if not up:
+			return
+		lap = Laps.open()
 		r.done = true
 		G.build.land(r.ids)
 		if r.has("keep") and (r.rest as Array).is_empty():
 			_kept(t, i)
+		Laps.shut(&"люди: quarter, ввод", lap)
 
 
 ## Дом разложен весь: прочность и тела входят в мир.
@@ -2442,7 +2473,10 @@ func _put(q: Array, r: Dictionary) -> int:
 	(q[0] as Build.Piece).hid = not r.get("seen", false)  # до подмены на экране одна модель
 	G.build.aloft = q[1]
 	G.build.flow = true
+	var lap := Laps.open()
 	var id := G.build.place(q[0], true)
+	if Laps.on and Laps.open() - lap > 2000:
+		Laps.made(StringName("долгая деталь %s %d мкс" % [(q[0] as Build.Piece).item, Laps.open() - lap]))
 	G.build.flow = false
 	G.build.aloft = false
 	return id
@@ -2763,6 +2797,8 @@ func _till(t: Town, me: Vector3) -> void:
 		if close:
 			t.bars[i] = Acres.bars(a)
 			t.node.add_child(t.bars[i])
+			if G.player.active:
+				break  # изгородь - десятки коробов: по одному двору за обход
 		else:
 			(t.bars[i] as Node).queue_free()
 			t.bars.erase(i)
