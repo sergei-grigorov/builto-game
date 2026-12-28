@@ -380,6 +380,8 @@ func tick(dt: float) -> void:
 			_look = 6  # раз в три секунды: дома ставят не чаще
 		if town and _star:
 			_stir()
+	elif _fresh and town and _star:
+		_stir()
 	if town == null:
 		return
 	if not _stale.is_empty() and _star != null:
@@ -442,6 +444,7 @@ func clear() -> void:
 		node.queue_free()
 	node = null
 	town = null
+	_fresh = true
 	_star = null
 	_made = 0
 	_plan = 0
@@ -455,12 +458,20 @@ func clear() -> void:
 
 
 ## Дважды в секунду: выпустить недостающих, лишних отправить по домам.
+var _fresh := true  # толпу этого города ещё набирают
+
+
 func _stir() -> void:
 	if _doors.size() < 4:
 		return
 	var n := want()
-	var first := walkers.is_empty()
+	# Полсотни прохожих с их нарядами и дорогами в одном кадре - рывок: набираем по скольку успеем, до города ещё далеко.
+	var until := Time.get_ticks_usec() + (G.us(4000) if G.player.active else 1 << 30)
+	_fresh = _fresh or walkers.is_empty()
+	var first := _fresh
 	while walkers.size() < n:
+		if first and Time.get_ticks_usec() > until:
+			return
 		var w := Walker.new()
 		dress(w, town.v, 1000 + walkers.size() * 7)
 		walkers.append(w)
@@ -470,11 +481,14 @@ func _stir() -> void:
 	for w in walkers:
 		if out >= n:
 			break
+		if first and Time.get_ticks_usec() > until:
+			return
 		if w.state == "in" and (w.t <= 0.0 or first):
 			_emerge(w, first)
 			out += 1
 			if not first and out % 3 == 0:
 				break
+	_fresh = false
 
 
 ## Выйти из дома; first - игрок только подошёл к городу, люди уже на полпути.

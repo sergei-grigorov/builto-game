@@ -81,9 +81,27 @@ func tick(dt: float) -> void:
 
 ## Деревня и её соседи без игрока: прошлое проживают разом, от последнего раза до сегодня. Полдня за шаг.
 func apart(v: Dictionary) -> void:
-	var near := G.folk.around(v.p, 2).filter(func(w: Dictionary) -> bool: return w.id != v.id and G.flat(w.p).distance_to(G.flat(v.p)) < 900.0)
-	for w: Dictionary in near.slice(0, 3):
+	for w: Dictionary in _beside(v):
 		_past(v, w)
+
+
+func _beside(v: Dictionary) -> Array:
+	return G.folk.around(v.p, 2).filter(func(w: Dictionary) -> bool: return w.id != v.id and G.flat(w.p).distance_to(G.flat(v.p)) < 900.0).slice(0, 3)
+
+
+var _told := {}  # деревня -> с кем прошлое уже сочли
+
+
+## То же, но по соседу за раз. Ложь - есть ещё.
+func apart_soon(v: Dictionary) -> bool:
+	var done: Dictionary = _told.get_or_add(v.id, {})
+	for w: Dictionary in _beside(v):
+		if not done.has(w.id):
+			done[w.id] = true
+			_past(v, w)
+			return false
+	_told.erase(v.id)
+	return true
 
 
 func _past(a: Dictionary, b: Dictionary) -> void:

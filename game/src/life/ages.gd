@@ -169,10 +169,14 @@ static func found(v: Dictionary, most := 100000) -> void:
 	if not v.has("full"):
 		if most < 1000 and not F.scouted(v.p, 2):
 			return  # с кем воевать и дружить, ещё не известно
+		if most < 1000:
+			var c := Laps.open()
+			if F.war.apart_soon(v):
+				v.full = size_now(v)
+			Laps.shut(&"люди: впрок: прошлые войны", c)
+			return  # счёт прошлым войнам - сам по себе работа на кадр
 		v.full = size_now(v)
 		F.war.apart(v)
-		if most < 1000:
-			return  # счёт прошлым войнам - сам по себе работа на кадр
 	var n := (v.done as Array).size()
 	clock = G.sky.time * (n + 1.0) / float(v.full)
 	adopt(v)
@@ -180,8 +184,11 @@ static func found(v: Dictionary, most := 100000) -> void:
 		if most < 1000 and not F.place_soon(v):
 			clock = -1.0
 			return
+		var c := Laps.open()
 		F._start_next(v)
+		Laps.shut(&"люди: впрок: заложить", c)
 	clock = -1.0
+	var kin := Laps.open()
 	# Место, которому выпала стройка, застают на последнем доме. Позже ждать нечего: хутор уже в своём потолке, новому дому не бывать.
 	var held: bool = most < 1000 and not v.get("wild", false) and F.homes(v) > 1 and Fate.doom(v) > G.sky.time and _chosen(v) and (v.done as Array).size() > n and _big(v) and (n + 1 >= int(v.full) - MINOR or _final(v, n))
 	if held:
@@ -192,6 +199,7 @@ static func found(v: Dictionary, most := 100000) -> void:
 		v.ready = true
 		v.erase("full")
 		v.erase("sited")
+	Laps.shut(&"люди: впрок: жители", kin)
 	if held:
 		v.parted = true
 		_hold(v)
@@ -243,7 +251,9 @@ static func _lay(v: Dictionary, most: int) -> void:
 		if v.has("tear"):
 			F._tear(v, true)
 			return
+	var c := Laps.open()
 	F._finish(v)
+	Laps.shut(&"люди: впрок: закончить", c)
 	if v.laying != "found":
 		F.built(v)
 	v.erase("laying")

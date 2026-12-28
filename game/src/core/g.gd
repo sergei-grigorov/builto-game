@@ -406,7 +406,7 @@ static func sweep() -> void:
 		_scrap.resize(maxi(0, _scrap.size() - 40))
 
 
-static var _urgent: Array[Callable] = []
+static var _urgent: Array[Array] = []  # [дело, где это]
 static var _racing := 0
 
 
@@ -414,15 +414,29 @@ static var _racing := 0
 ## ядер мало, и они нужны самому кадру.
 ## Узел, который могут убрать, делу не отдаём ни здесь, ни в job: при вызове движок заглядывает в каждый захваченный, а главный поток
 ## может его в этот миг освобождать. Отдаём номер (get_instance_id), а узел по нему берёт уже call_deferred.
-static func rush(fn: Callable) -> void:
-	_urgent.append(fn)
+## at - где это: из ждущих берут ближнее к игроку. Дома впереди бегущего кроили по порядку, и тот, к которому он свернул, ждал всех прежних.
+static func rush(fn: Callable, at := Vector3.INF) -> void:
+	_urgent.append([fn, at])
 	_race()
+
+
+## Ближнее из срочных; чьё место неизвестно, то под рукой. Из равных - что ждёт дольше.
+static func _nearest() -> Callable:
+	var best := 0
+	var bd := INF
+	for i in _urgent.size():
+		var at: Vector3 = _urgent[i][1]
+		var d := 12.0 if at == Vector3.INF or player == null else flat(at).distance_to(flat(player.global_position))
+		if d < bd:
+			bd = d
+			best = i
+	return _urgent.pop_at(best)[0]
 
 
 static func _race() -> void:
 	while _racing < (1 if OS.get_processor_count() < 6 else 2) and not _urgent.is_empty():
 		_racing += 1
-		var fn: Callable = _urgent.pop_front()
+		var fn := _nearest()
 		Mill.add(func() -> void:
 			fn.call()
 			_raced.call_deferred(), Mill.RUSH)

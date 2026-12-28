@@ -1328,17 +1328,34 @@ func _around(f: Transform3D, s: Vector2, tall: float) -> Array[Vector3i]:
 	return out
 
 
-func guard(house: String, keys: Array[Vector3i]) -> void:
+## Ложь - сейчас нельзя: часть его участков уже показана, а часть нет. Модель легла бы поверх показанного. Спросят снова, см. Horizon._heed.
+## far - дом далеко, и модель на его месте уже стоит: показанное прячем, пока не готов весь.
+func guard(house: String, keys: Array[Vector3i], far := false) -> bool:
 	var had: Dictionary = _guards.get(house, {})
 	if not had.is_empty() and had.keys == keys:
-		return
+		return true
+	var some := keys.any(_seen)
+	var open := some and keys.all(_seen)
+	if some and not open:
+		if had.get("open", false):
+			# Дом, что уже показан, достраивают: новый его участок вот-вот нарисуется, модель поверх стройки не нужна.
+			open = true
+			for k in keys:
+				_wake_region(k)
+		elif not far:
+			return false
 	unguard(house)
 	if keys.is_empty():
-		return
-	# Дом, что уже показан, достраивают: новый его участок вот-вот нарисуется, модель поверх стройки не нужна.
-	_guards[house] = {"keys": keys, "open": keys.all(_seen) or had.get("open", false) and keys.all(func(k: Vector3i) -> bool: return _regions[k].live)}
+		return true
+	_guards[house] = {"keys": keys, "open": open}
 	for k in keys:
 		(_guarded.get_or_add(k, []) as Array).append(house)
+	if some and not open:
+		var all := keys.duplicate()
+		var names := _bunch(all)
+		if not all.any(func(k: Vector3i) -> bool: return _pins.has(k)):
+			_cover_up(all, names)
+	return true
 
 
 func unguard(house: String) -> void:
@@ -1396,7 +1413,19 @@ func _part(k: Vector3i) -> bool:
 	if not _guarded.has(k) or not _regions[k].get("seen", false):
 		return true
 	var all: Array[Vector3i] = [k]
-	var been := {k: true}
+	var names := _bunch(all)
+	for z in all:
+		if _seen(z) and _region_dist(z) <= 6.0 * REGION:
+			return false
+	_cover_up(all, names)
+	return true
+
+
+## Дома, что стоят на этих участках, и все участки этих домов: дополняет all, отдаёт имена.
+func _bunch(all: Array[Vector3i]) -> Dictionary:
+	var been := {}
+	for k in all:
+		been[k] = true
 	var names := {}
 	var i := 0
 	while i < all.size():
@@ -1407,16 +1436,17 @@ func _part(k: Vector3i) -> bool:
 					been[z] = true
 					all.append(z)
 		i += 1
-	for z in all:
-		if _seen(z) and _region_dist(z) <= 6.0 * REGION:
-			return false
+	return names
+
+
+## Дома целиком и в одном кадре уступают место своим моделям.
+func _cover_up(all: Array[Vector3i], names: Dictionary) -> void:
 	for z in all:
 		if _regions[z].live:
 			_veil(z, false)
 	for house: String in names:
 		_guards[house].open = false
 	turned.emit(names.keys(), false)
-	return true
 
 
 ## Нарисованы ли сейчас постройки в этом месте.
@@ -1626,14 +1656,19 @@ func _sleep_region(k: Vector3i) -> void:
 		r.erase("room")
 	_uncover(r)
 	r.erase("cover_key")
-	r.hewn = show_hewn(self, r.get("hewn", {}), {})
+	# Окон, дверей и рубленых брёвен на участке сотни: убери их все сразу - движок в конце кадра освобождал бы тысячу узлов.
+	for q: Array in (r.get("hewn", {}) as Dictionary).values():
+		(q[0] as Node3D).visible = false
+		_waste.append(q[0])
+	r.hewn = {}
 	r.forms = Shaped.show(self, r.get("forms", {}), {})
 	for id: int in r.ids:
 		var p: Piece = parts[id]
 		p.owner_id = -1
 		p.body = null
 		if p.node:
-			p.node.queue_free()
+			p.node.visible = false
+			_waste.append(p.node)
 			p.node = null
 		if p.den != k and _regions.has(p.den):
 			_regions[p.den].erase("sighted")
@@ -3472,6 +3507,7 @@ func _patrol() -> void:
 		_step = int(_beat.size() / 20.0 * clampf(get_process_delta_time() * 60.0, 1.0, 4.0)) + 1  # трижды в секунду и на медленном телефоне
 	var until := Time.get_ticks_usec() + G.us(5000)
 	var shown_ := false  # уже показали кого-то в этом кадре
+	var slept := false  # и уложили
 	for i in _step if G.player.active else _beat.size():
 		if _beat.is_empty():
 			break
@@ -3486,7 +3522,9 @@ func _patrol() -> void:
 				continue
 			if not _towns_only(r):
 				if _region_dist(k) > 6.5 * REGION and not _swapping(k):
+					var out := Laps.open()
 					_scatter(k)
+					Laps.shut(&"постройки: обход, дом по участкам", out)
 					continue
 			elif not r.get("seen", false):
 				continue  # ещё или уже стоит моделью
@@ -3502,8 +3540,14 @@ func _patrol() -> void:
 				_asleep.append([d, k])
 			continue
 		if d > 6.0 * REGION:
+			if slept and G.player.active:
+				_beat.push_front(k)  # участок далеко, спешить некуда: второй уснёт в другом кадре
+				continue
+			var nap := Laps.open()
 			if _part(k):
 				_sleep_region(k)
+				slept = true
+			Laps.shut(&"постройки: обход, засыпание", nap)
 			continue
 		if r.get("ready", false) and not r.get("seen", false) and Engine.get_process_frames() > int(r.get("nap", -1)):
 			if shown_ and G.player.active and Time.get_ticks_usec() > until:
@@ -3621,7 +3665,7 @@ func _each_frame(dt: float) -> void:
 	var began := Time.get_ticks_usec()
 	if not _waking.is_empty() and G.turn(&"пробуждение"):
 		_rouse(began + G.spare(1200))
-	for i in mini(maxi(4, _waste.size() / 20), _waste.size()):
+	for i in mini(clampi(_waste.size() / 20, 4, 16) if G.player.active else _waste.size(), _waste.size()):
 		(_waste.pop_back() as Node).queue_free()
 	G.spent(began)
 	var part := Laps.open()

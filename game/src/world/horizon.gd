@@ -142,8 +142,9 @@ func _heed(id: String, p: Vector3) -> void:
 			h.walls[i] = n
 			var keys := G.build.holds(f, s, tall)
 			# Дом только что построен рядом, модели у него ещё нет: беречь под неё место незачем, иначе и деталей не покажут, и модели нет.
-			if G.build.opened(h.names[i]) >= 0 or not cast.is_empty() or h.books[i] != "" or d > FLAT or keys.all(G.build._seen):
-				G.build.guard(h.names[i], keys)
+			# Показан он пока частью - тоже ждём: модель легла бы поверх показанных стен.
+			var may: bool = G.build.opened(h.names[i]) >= 0 or not cast.is_empty() or h.books[i] != "" or d > FLAT or keys.all(G.build._seen)
+			if may and G.build.guard(h.names[i], keys, d > FLAT):
 				h.late.erase(i)
 			else:
 				h.late[i] = not keys.is_empty()

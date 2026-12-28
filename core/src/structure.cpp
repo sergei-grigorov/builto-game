@@ -149,6 +149,11 @@ void Structure::add(std::int32_t id, const Part& p) {
 }
 
 void Structure::lay(Structure&& other, const std::vector<std::int32_t>& ids) {
+    // Таблица деталей растёт вдвое и при этом перекладывается вся: в городе на это уходил целый
+    // кадр. Место берём сразу.
+    constexpr std::size_t MANY = 1U << 18U;
+    if (parts_.bucket_count() < MANY)
+        parts_.reserve(MANY);
     for (std::size_t i = 0; i < ids.size(); ++i) {
         if (ids[i] < 0)
             other.remove(static_cast<std::int32_t>(i));
