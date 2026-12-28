@@ -64,6 +64,48 @@ static func hidden(p: Vector3, far := MAN) -> bool:
 	return true
 
 
+const LEAP := 120.0  # ближе этого человека не переставляют, если только он не за спиной у игрока и притом за преградой
+
+
+## Можно ли тронуть человека с этого места или поставить на него числами, а не ногами: далеко, либо игрок и не смотрит сюда, и не увидит,
+## обернувшись. Одного «за спиной» мало: он обернётся.
+static func blind(p: Vector3) -> bool:
+	if _fresh > 0.0 or G.player.asleep:
+		return true
+	var cam := G.player.camera.global_transform
+	var v := p + Vector3(0, 1.0, 0) - cam.origin
+	if v.length() > LEAP:
+		return true
+	if v.length() < 3.2 or v.normalized().dot(-cam.basis.z) > 0.3:
+		return false
+	if hill(cam.origin, p + Vector3(0, 1.65, 0)):
+		return true
+	for h: float in [1.65, 1.0, 0.4]:
+		if G.ray(cam.origin, p + Vector3(0, h, 0), G.LAYER_TERRAIN | G.LAYER_BUILD | G.LAYER_WARD | G.LAYER_VEHICLE).is_empty():
+			return false
+	return true
+
+
+## Переставить с места на место: не должно быть видно ни того, ни другого.
+static func leap(a: Vector3, b: Vector3) -> bool:
+	return blind(a) and blind(b)
+
+
+## Место на суше вокруг игрока, куда человек может прийти неувиденным и дойти оттуда ногами. INF - нет такого.
+static func behind(from := 14.0) -> Vector3:
+	var c := G.player.global_position
+	for r: float in [from, from + 10.0, from + 22.0, from + 38.0]:
+		for i in 12:
+			var a := i * TAU / 12.0 + r
+			var o := c + Vector3(cos(a), 0, sin(a)) * r
+			if G.world.water_level(o.x, o.z) > -900.0:
+				continue
+			o.y = G.world.top(o.x, o.z)
+			if blind(o) and Person.fits(o + Vector3(0, 0.05, 0)):
+				return o
+	return Vector3.INF
+
+
 ## Закрывает ли рельеф одно место от другого. Земля вдали не построена, поэтому лучом не узнать: считаем по высотам.
 static func hill(a: Vector3, b: Vector3) -> bool:
 	for i in range(1, 16):

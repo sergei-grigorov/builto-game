@@ -31,6 +31,7 @@ var _legs := 0  # на каком отрезке пути, как близко �
 var _near := 0.0
 var _vain := 0.0
 var _late := 0.0
+var _launched := false  # уже стояла на своём первом месте
 var _unseen := false  # спрятана вместе с судном, см. Vehicle.bare
 
 
@@ -125,11 +126,19 @@ func _quay() -> Vector3:
 	return p
 
 
+static func glide(a: Vector3, b: Vector3, dt: float) -> Vector3:
+	return a.move_toward(b, 6.0 * dt) if a.distance_to(b) > 1.5 and not Rim.leap(a, b) else b
+
+
 func _quay_yaw() -> float:
 	return float(Dockside.beach(b)[1])
 
 
+## Дальше полутора метров за раз лодку не переставляют, когда это видно: догребает. С ней перескакивали и люди.
 func _put(p: Vector3, yaw: float) -> void:
+	if _launched and is_inside_tree():
+		p = Tender.glide(global_position, p, get_physics_process_delta_time())
+	_launched = true
 	global_transform = Transform3D(Basis(Vector3.UP, yaw), p)
 
 
@@ -293,7 +302,7 @@ func come(dt: float) -> bool:
 func _rest(dt: float) -> void:
 	var q := _quay()
 	q.y += sin(Time.get_ticks_msec() * 0.0011 + slot) * 0.03
-	_put(global_position.lerp(q, 1.0 - exp(-dt * 1.5)), lerp_angle(global_rotation.y, _quay_yaw(), 1.0 - exp(-dt * 1.2)))
+	_put(global_position + (q - global_position).limit_length(8.0) * (1.0 - exp(-dt * 0.5 if q.distance_to(global_position) > 4.0 else -dt * 1.5)), lerp_angle(global_rotation.y, _quay_yaw(), 1.0 - exp(-dt * 1.2)))
 
 
 func _move(to: Vector3, dt: float) -> void:

@@ -333,6 +333,8 @@ func gather(v: Dictionary) -> void:
 	one.tied = true
 	if near:
 		for q: Person in [man, one]:
+			if not q.newborn() and not Rim.leap(q.global_position, (q.brain as Inmate).way[-1]):
+				continue  # уходил отсюда своими ногами: своими и вернётся
 			q.global_position = (q.brain as Inmate).way[-1]
 			q.reset_physics_interpolation()
 			(q.brain as Inmate).inn = true
@@ -724,7 +726,7 @@ class Guest extends Inmate:
 	func drive(q: Person, dt: float) -> Array:
 		var h := G.sky.hour()
 		if h < Tavern.EVENING or h > Tavern.CLOSE + float(q.seed_v % 10) * 0.05:
-			if not leaving and Rim.hidden(q.global_position):
+			if not leaving and Rim.leap(q.global_position, way[0]):
 				_go(q)  # закрылись, и никто не видел, как он вышел
 				if inn:
 					q.global_position = way[0]
@@ -732,7 +734,7 @@ class Guest extends Inmate:
 				q.state = "idle"
 				return [Vector3.ZERO, 0.0]
 			leaving = true
-		if not inn and not leaving and _trip == null and Rim.unseen(q.global_position) and Rim.unseen(way[0]):
+		if not inn and not leaving and _trip == null and Rim.leap(q.global_position, way[0]) and Rim.blind((t * Tavern.seats()[seat]).origin):
 			inn = true
 		if not inn or leaving or _trip:
 			q.collision_mask = 0 if _trip else G.SOLID

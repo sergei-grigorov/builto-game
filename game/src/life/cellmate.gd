@@ -187,9 +187,12 @@ class Buddy extends Mate:
 		post = {}
 		q.collision_layer = G.LAYER_BODY
 		var to := Brain.to(q, p.global_position)
-		if to.length() > 60.0:
-			q.global_position = p.global_position + Vector3(1.4, 0.4, 1.0)
-			q.reset_physics_interpolation()
+		if to.length() > 60.0 and Rim.blind(q.global_position):
+			# Отстал: догоняет из-за укрытия и подходит сам, а не возникает у локтя.
+			var near := Rim.behind()
+			if near != Vector3.INF:
+				q.global_position = near + Vector3(0, 0.3, 0)
+				q.reset_physics_interpolation()
 		var held: bool = not c.me.is_empty() and c.me.held.step == "in"
 		if to.length() < 1.9:
 			q.state = "sit" if held else "idle"

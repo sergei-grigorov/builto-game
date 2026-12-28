@@ -741,15 +741,12 @@ func _bring(m: Dictionary) -> void:
 
 
 func _warp(q: Person) -> void:
-	for i in 8:
-		var a := i * 0.8
-		var p := G.player.global_position + Vector3(cos(a), 0, sin(a)) * 14.0
-		p.y = G.world.top(p.x, p.z)
-		p = Person.clear_spot(p)
-		if G.world.water_level(p.x, p.z) < -900.0 and not Brain.seen(p + Vector3(0, 1, 0)):
-			q.global_position = p + Vector3(0, 0.4, 0)
-			q.reset_physics_interpolation()
-			return
+	if not Rim.blind(q.global_position):
+		return  # его видно: догоняет ногами
+	var p := Rim.behind()
+	if p != Vector3.INF:
+		q.global_position = p + Vector3(0, 0.4, 0)
+		q.reset_physics_interpolation()
 
 
 ## Куча запасов видна: брёвна, доски и камни лежат у места сбора.

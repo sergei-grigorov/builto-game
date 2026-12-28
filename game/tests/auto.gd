@@ -290,6 +290,7 @@ func _go() -> void:
 	if guard:
 		guard.report()
 		guard.on = false
+		ok(guard.near.is_empty(), "никого не переставили на глазах ближе 60 м: %d %s" % [guard.near.size(), guard.near.slice(0, 6)])
 	print("итог ", what, ": проверок ", _n, ", провалов ", _bad)
 	P = null
 	if game:

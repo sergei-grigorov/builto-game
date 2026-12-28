@@ -361,7 +361,13 @@ func _move(to: Vector3, dt: float) -> void:
 		G.snd.any("splash", 3, p, -16.0)
 
 
+var _launched := false
+
+
 func _put(p: Vector3, yaw: float) -> void:
+	if _launched and is_inside_tree():
+		p = Tender.glide(global_position, p, get_physics_process_delta_time())
+	_launched = true
 	global_transform = Transform3D(Basis(Vector3.UP, yaw), p)
 
 

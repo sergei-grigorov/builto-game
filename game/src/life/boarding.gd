@@ -224,8 +224,9 @@ static func aboard_boat(q: Person, ship: Vehicle, boat: Node3D, deck: Array, sea
 ## Пройти дорогу из частей, см. plan.
 static func trek(q: Person, legs: Array, after := Callable()) -> void:
 	var end: Vector3 = legs[-1][1][-1]
-	# Несколько шагов проходят всегда: обернуться игрок успеет раньше, чем они сойдут.
-	if hidden(q.global_position) and hidden(end) and q.global_position.distance_to(end) > STEPS or q.global_position.distance_to(end) > FAR:
+	# Переставляют только там, где игрок этого не увидит, и того, кто лишь миг назад появился и нигде ещё не стоял. Остальные идут, сколько бы ни было.
+	var far := q.global_position.distance_to(end)
+	if far > STEPS and Rim.leap(q.global_position, end) or far > FAR and q.newborn():
 		q.global_position = end
 		q.reset_physics_interpolation()
 		q.boarding = null

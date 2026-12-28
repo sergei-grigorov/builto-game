@@ -78,7 +78,7 @@ void fragment() {
 			// а чуть повёрнутая к солнцу берёт тень с мягким краем.
 			mediump float bare = st(0.7, 2.6, tone.x);
 			// Дальше сорока метров от глаз (5,1 - двоичный логарифм) теней нет: четыре пробы карты там ни к чему.
-			s = bare < 0.01 ? 0.14 : tone.y > 5.1 ? mix(0.14, 1.0, bare) : mix(0.14, tone.x < 4.0 ? sun_soft(shade_map, mapped, tone.w, 0.8) : sun_at(shade_map, mapped, tone.w, 0.7), bare);
+			s = bare < 0.01 ? 0.14 : tone.y > 5.1 ? mix(0.14, 1.0, bare) : mix(0.14, tone.x < 4.0 ? sun_two(shade_map, mapped, tone.w, 0.8) : sun_at(shade_map, mapped, tone.w, 0.7), bare);
 		}
 		if (kind == 30.0) {
 			mediump vec3 clay = daub(gleam);

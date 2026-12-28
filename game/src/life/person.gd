@@ -438,7 +438,7 @@ func _get_off(dt: float) -> void:
 			if G.water.level(o) > o.y + 0.3 or not fits(o) or not G.ray(c, o + Vector3(0, 0.9, 0), G.LAYER_BUILD).is_empty():
 				continue
 			velocity = Vector3.ZERO
-			if Creature.unseen(self):
+			if Rim.leap(global_position, o):
 				global_position = o
 				reset_physics_interpolation()
 			else:
@@ -450,7 +450,41 @@ func _get_off(dt: float) -> void:
 
 ## Место ему задают другие, и оно едет: палуба, лодка, ноша вдвоём. Кто сидит на лавке, тот не едет.
 func _carried(from: Vector3) -> bool:
+	var to := global_position
+	var on := craft()
+	if from.distance_to(to) > maxf(STRIDE, lived * 10.0) and not newborn() and not _rode(on, to) and not Rim.leap(from, to):
+		# Место ему назвали, а он стоит не там: идёт туда сам, через борт или берегом, а не оказывается там разом. Одно правило на все дела.
+		global_position = from
+		_ridden = null
+		if boarding == null:
+			Boarding.send(self, to, on if on and Boarding.holds(on, to) else null, hull())
+		return true
+	_ridden = on
+	if on:
+		_ridden_at = on.global_transform.affine_inverse() * to
 	return global_position.distance_squared_to(from) > 0.0000001
+
+
+const STRIDE := 2.0  # м за один свой шаг: дальше человека могло только переставить
+var _born := Engine.get_physics_frames()
+var _ridden: Node3D = null  # на чём ехал прошлым шагом и где на нём сидел
+var _ridden_at := Vector3.ZERO
+
+
+## Только что появился и ещё нигде не стоял: место ему выбирают.
+func newborn() -> bool:
+	return Engine.get_physics_frames() - _born < 12
+
+
+## Лодка или судно, при котором он.
+func craft() -> Node3D:
+	var b: Variant = brain.get("boat") if brain else null
+	return b as Node3D if is_instance_valid(b) and b is Node3D else hull()
+
+
+## Уехал вместе с тем, на чём сидит: сам с места не двигался.
+func _rode(on: Node3D, to: Vector3) -> bool:
+	return on != null and is_instance_valid(_ridden) and _ridden == on and (on.global_transform.affine_inverse() * to).distance_to(_ridden_at) < 1.5
 
 
 ## Под палубой, куда игрок не заглядывает: не рисуется и не двигает руками, а дело делает по-прежнему.
@@ -690,7 +724,7 @@ func _each_step(dt: float) -> void:
 	var free := Creature._unstick(self) if _way.is_empty() else Vector3.INF
 	if free != Vector3.INF:
 		velocity = Vector3.ZERO
-		if dead or Creature.unseen(self):
+		if dead or Rim.leap(global_position, free):
 			global_position = free
 		else:
 			_way = PackedVector3Array([free])  # из земли выбирается ногами
@@ -949,7 +983,8 @@ func _each_step(dt: float) -> void:
 		for a: float in [] if _look_t > 0.0 else ([0.0, 0.6, 1.2, 1.9, -0.6, -1.2, -1.9] if _hand > 0.0 else [0.0, -0.6, -1.2, -1.9, 0.6, 1.2, 1.9]):
 			_look_t = 0.12
 			var w := dir.normalized().rotated(Vector3.UP, a)
-			if G.ray(c, c + w * 1.1, collision_mask, [get_rid()]).is_empty():
+			# Уже обходит - на прямую возвращается, когда она открыта с запасом: иначе у края преграды рыскал туда-сюда.
+			if G.ray(c, c + w * (1.7 if a == 0.0 and _dodge != 0.0 and dir.length() > 1.8 else 1.1), collision_mask, [get_rid()]).is_empty():
 				q = w
 				_dodge = a
 				# Обходит с одной стороны, а не мечется: сторона держится, пока путь прямо закрыт.
@@ -1024,7 +1059,7 @@ func _each_step(dt: float) -> void:
 			# Застрял: выбирает другое место, а если далеко от чужих глаз - просто оказывается у цели.
 			if _goal == home and global_position.distance_to(home) < 7.5:
 				_enter_home()
-			elif d > 25.0 and Rim.hidden(global_position) and Rim.hidden(_goal):
+			elif d > 25.0 and Rim.leap(global_position, _goal):
 				global_position = _goal + Vector3(0, 0.5, 0)
 			else:
 				_goal = global_position + Vector3(G.rng.randf_range(-4, 4), 0, G.rng.randf_range(-4, 4))
@@ -2299,7 +2334,7 @@ func _will(dt: float) -> Array:
 	_in_look -= dt
 	if _in_look < 0.0:
 		_in_look = 1.0
-		if v.length() > 3.0 and Rim.unseen(global_position) and Rim.unseen(inbound):
+		if v.length() > 3.0 and Rim.leap(global_position, inbound):
 			global_position = inbound + Vector3(0, 0.1, 0)  # этого отрезка никто не видит
 			reset_physics_interpolation()
 			v = Vector3.ZERO
@@ -2543,7 +2578,7 @@ func _follow(dt: float) -> Vector3:
 				if _left < float(s.get("wait", 45.0)):
 					return to
 				# Не пробиться: если никто не видит ни его, ни цели, дальше считают, что дошёл. На виду ищет другую дорогу, а потом бросает.
-				var blind := not s.has("wait") and Rim.hidden(global_position) and Rim.hidden(s.go)
+				var blind := not s.has("wait") and Rim.leap(global_position, s.go)
 				if not blind and not s.has("wait") and to.length() > float(s.r) + 1.5:
 					s.lost = int(s.get("lost", 0)) + 1
 					if int(s.lost) > 2:
@@ -2755,7 +2790,7 @@ func _plan() -> void:
 		if state == "sleep":
 			return
 		var bed := _bed_time()
-		if global_position.distance_to(bed) < 2.5 or Rim.hidden(global_position) and Rim.hidden(bed):
+		if global_position.distance_to(bed) < 2.5 or Rim.leap(global_position, bed):
 			state = "sleep"
 		else:
 			_go(bed)
@@ -2858,7 +2893,7 @@ func _plan() -> void:
 
 ## По комнате к самому месту - к кровати, к стулу - идёт, а не прыгает. true - уже там или никто не видит.
 func _slide(p: Vector3) -> bool:
-	if G.flat(p - global_position).length() < 0.3 or Rim.hidden(global_position) and Rim.hidden(p):
+	if G.flat(p - global_position).length() < 0.3 or Rim.leap(global_position, p):
 		return true
 	_way = PackedVector3Array([p])
 	_gate = {}
@@ -2875,7 +2910,7 @@ func _to_bed(d: float) -> bool:
 		return false
 	var bed := _bunk().origin
 	var far := G.flat(bed - global_position).length()
-	if far < 0.9 and absf(bed.y - global_position.y) < 1.6 or Rim.hidden(global_position) and Rim.hidden(bed):
+	if far < 0.9 and absf(bed.y - global_position.y) < 1.6 or Rim.leap(global_position, bed):
 		_abed = 0
 		return false
 	_abed += 1
@@ -3139,6 +3174,8 @@ func _lie_down() -> void:
 		while _slept_on(t.origin) and _slot >= 0 and _slot < _beds() - 1:
 			_slot += 1  # занято: ложится на следующее
 			t = _bunk()
+	if t.origin.distance_to(global_position) > STRIDE and not newborn() and not Rim.leap(global_position, t.origin):
+		t = _on_ground(global_position, _yaw)  # до постели так и не дошёл, а на него смотрят: ложится, где стоит
 	global_position = t.origin
 	rotation.y = t.basis.get_euler().y
 	_yaw = rotation.y

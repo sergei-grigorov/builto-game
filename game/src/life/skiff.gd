@@ -420,7 +420,9 @@ func _physics_process(dt: float) -> void:
 
 func _ease(p: Vector3, yaw: float, dt: float) -> void:
 	_v = move_toward(_v, 0.0, dt)
-	_put(global_position.lerp(p, 1.0 - exp(-dt * 1.4)), lerp_angle(global_rotation.y, yaw, 1.0 - exp(-dt * 1.1)))
+	# Далеко от места - догребает, а не пролетает: людей в ней видно.
+	var go := (p - global_position) * (1.0 - exp(-dt * 1.4))
+	_put(global_position + (go if Rim.leap(global_position, p) else go.limit_length(PACE * 1.5 * dt)), lerp_angle(global_rotation.y, yaw, 1.0 - exp(-dt * 1.1)))
 
 
 func _move(dt: float) -> bool:
@@ -502,6 +504,13 @@ class Boatman extends Brain:
 			return [Vector3.ZERO, 0.0]
 		if in_boat:
 			var s := boat.seat(i)
+			if not q.newborn() and q.global_position.distance_to(s[0]) > 5.0 and not Rim.leap(q.global_position, s[0]):
+				# Пока шёл, лодка отошла к другому месту: идёт к ней снова, а не оказывается в ней.
+				in_boat = false
+				_pts = []
+				_late = 0.0
+				q.collision_layer = G.LAYER_BODY
+				return [Vector3.ZERO, 0.0]
 			q.collision_layer = G.LAYER_BODY if q.global_position.distance_to(G.player.global_position) < 10.0 else 0
 			q.global_position = s[0]
 			q._yaw = s[1]

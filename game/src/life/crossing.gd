@@ -623,7 +623,11 @@ func settle() -> void:
 			var q: Person = m.q
 			var r := raft(m.raft)
 			q._drop_steps()
-			q.global_position = shore(r, int(r.side)) + Vector3(0, 0.4, 0)
+			var to := shore(r, int(r.side)) + Vector3(0, 0.4, 0)
+			if Rim.leap(q.global_position, to):
+				q.global_position = to
+			else:
+				Boarding.send(q, to)  # на виду сходит сам
 	for r: Dictionary in rafts:
 		r.side = 0
 		r.k = 0.0

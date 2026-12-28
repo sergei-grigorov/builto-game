@@ -2860,7 +2860,7 @@ class Wrecker extends Brain:
 		_late += dt
 		if _late > 30.0:
 			_late = 0.0
-			if Boarding.hidden(q.global_position) and Boarding.hidden(to):
+			if Rim.leap(q.global_position, to):
 				q.global_position = to + Vector3(0, 0.5, 0)
 				q.reset_physics_interpolation()
 		return [v.normalized(), sp]

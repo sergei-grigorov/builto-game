@@ -2,6 +2,7 @@ shader_type spatial;
 // Дальние плитки земли: тот же вид, но без мелочей - кромок, теней и огней.
 render_mode unshaded, fog_disabled, cull_back;
 #include "toon.gdshaderinc"
+#include "mean.gdshaderinc"
 
 uniform sampler2DArray ground : repeat_enable, filter_linear_mipmap; // слои - tools/art/ground.py
 uniform sampler2D noise_map : repeat_enable, filter_linear_mipmap;
@@ -14,6 +15,9 @@ varying mediump vec3 form; // свет по форме, как у земли п�
 varying mediump vec3 spots; // большие пятна, снег и пятна помельче
 varying vec4 slope; // xyz - нормаль, w - расстояние
 varying float cold; // вечный снег или зима
+varying mediump vec4 done; // готовый цвет вместе с туманом: там, где земля одного рода, точка кладёт на него только рисунок; w - сила рисунка
+varying mediump vec4 pure; // какого рода здесь земля наверняка: трава, скала, песок, голая; у треугольника из разных вершин единицы не выйдет
+varying mediump float hill; // 0 - склон пологий, 1 - наверняка скала; между ними край рваный, его считает точка
 varying float sunk; // спрятана под подробной землёй: в устье пещеры сквозь неё видна только темнота
 
 void vertex() {
@@ -36,10 +40,38 @@ void vertex() {
 	slope = vec4(NORMAL, dist);
 	form = fill_at(NORMAL, 1.0) + beam_at(NORMAL);
 	spots = vec3(textureLod(noise_map, place.xz * 0.013, 0.0).r - 0.5, UV2.x, textureLod(noise_map, place.xz * 0.055 + place.y * 0.035, 3.0).g - 0.5);
+	// Дальше - то же, что в точке, но по среднему цвету рисунка. Снег, его края и пятна по границам остаются точке.
+	float away = clamp((dist - 60.0) * 0.008, 0.0, 1.0);
+	float bluff = (0.78 - NORMAL.y) * 7.0 + 0.3; // крутизна без рваного края: он сдвигает её не больше чем на 0,77
+	hill = away <= 0.0 || bluff < -0.77 ? 0.0 : bluff > 1.77 ? 1.0 : 0.5;
+	pure = vec4(0.0);
+	done = vec4(0.0);
+	if (cold < 0.01 && sunk <= 0.0 && (away <= 0.0 || place.y < 37.0) && UV.y + UV2.x <= 1.06 && UV.x + UV2.x <= 1.06) {
+		pure = UV.x > 0.95 ? vec4(1.0, 0.0, 0.0, 0.0) : UV.x > 0.05 ? vec4(0.0) : UV.y > 0.5 ? vec4(0.0, 1.0, 0.0, 0.0) : UV2.x > 0.4 ? vec4(0.0, 0.0, 1.0, 0.0) : vec4(0.0, 0.0, 0.0, 1.0);
+		vec3 c = pure.x > 0.5 ? MEADOW * paint * (1.0 + spots.x * vec3(0.62, 0.45, 0.10) + spots.z * vec3(0.36, 0.26, 0.05)) : (pure.y > 0.5 ? CRAG : pure.z > 0.5 ? DUNE : SOIL * vec3(1.32, 1.25, 1.17)) * paint;
+		if (pure.x > 0.5) {
+			c *= min(1.0, mix(0.56, 1.20, st(0.80, 0.99, UV.x)) / max(dot(c, vec3(0.3, 0.6, 0.1)), 0.01));
+			if (season_a.w > 0.01) c = mix(c, vec3(1.10, 0.88, 0.42) * dot(c, vec3(0.38, 0.55, 0.17)), season_a.w * 0.70);
+		}
+		float bald = pure.z > 0.5 ? 0.0 : hill * away;
+		c = mix(c, vec3(0.62, 0.58, 0.60), bald);
+		float rag = textureLod(noise_map, place.xz * 0.011 + place.y * 0.02, 1.0).g - 0.5;
+		vec3 light = mix(form, amb_light.rgb * vec3(0.46, 0.68, 0.72) + sun_light.rgb * KEY * st(-0.10, 0.95, dot(NORMAL, sun_dir.xyz) + rag * 0.12), away);
+		done = vec4(shine(c, max(light, vec3(0.0)), kind.z * 0.90), (1.0 - bald) * (1.0 - kind.z * 0.90));
+	}
 }
 
 void fragment() {
-	mediump float rag = texture(noise_map, place.xz * 0.011 + place.y * 0.02).g - 0.5;
+	vec2 rag_at = place.xz * 0.011 + place.y * 0.02;
+	vec2 rag_x = dFdx(rag_at);
+	vec2 rag_y = dFdy(rag_at);
+	mediump float sort = max(max(pure.x, pure.y), max(pure.z, pure.w));
+	if (sort > 0.99 && abs(hill - 0.5) > 0.49) {
+		mediump vec3 mean = pure.x > 0.5 ? MEADOW : pure.y > 0.5 ? CRAG : pure.z > 0.5 ? DUNE : SOIL;
+		mediump vec3 pic = textureLod(ground, vec3(place.xz * 0.094, pure.x > 0.5 ? 0.0 : pure.y > 0.5 ? 4.0 : pure.z > 0.5 ? 5.0 : 1.0), kind.w).rgb;
+		ALBEDO = mix(done.rgb, over(done.rgb, pic, mean), done.w);
+	} else {
+	mediump float rag = textureGrad(noise_map, rag_at, rag_x, rag_y).g - 0.5;
 	// Снег ложится и тает теми же пятнами, что вблизи.
 	mediump float lies = snow_lies(cold, spots.z * 0.7 + spots.x * 0.6, 0.12);
 	// Снег у травы: рваный край вместо зубцов по сетке, и без жёлтой каймы.
@@ -67,4 +99,5 @@ void fragment() {
 	c = mix(c, vec3(0.62, 0.58, 0.60), steep * step(layer, 4.5));
 	c = mix(c, vec3(0.93, 0.96, 1.0), st(-6.0, 6.0, place.y - 62.0 + rag * 38.0) * far);
 	ALBEDO = mix(shine(c, max(light, vec3(0.0)), kind.z * 0.90), lin(vec3(0.17, 0.12, 0.12)), st(0.02, 0.3, sunk));
+	}
 }

@@ -421,7 +421,7 @@ func _drive(q: Person, dt: float) -> Array:
 					_out_a += 0.8
 					var to_: Vector3 = home.p + from.normalized().rotated(Vector3.UP, _out_a) * 49.0
 					to_.y = G.world.top(to_.x, to_.z)
-					if Exodus.land(to_.x, to_.z) and not Brain.seen(q.global_position + Vector3(0, 1, 0)) and not Brain.seen(to_ + Vector3(0, 1, 0)):
+					if Exodus.land(to_.x, to_.z) and Rim.leap(q.global_position, to_):
 						q.global_position = to_ + Vector3(0, 0.3, 0)
 						q.reset_physics_interpolation()
 						from = (to_ - home.p) * Vector3(1, 0, 1)

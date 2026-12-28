@@ -193,12 +193,13 @@ func _left(t: Node, Y: RefCounted, _O: RefCounted, v: Dictionary) -> void:
 	Engine.time_scale = 8.0
 	for i in 60:
 		await t.sec(4.0)
-		if ex.bands.is_empty():
+		if not ex.bands.has(b):
 			break
 		if G.sky.hour() > 18.0:
 			G.sky.time = floorf(G.sky.time) + 1.36
 	Engine.time_scale = 1.0
-	t.ok(ex.bands.is_empty() and int(v.pop) == pop + 4, "дошли и осели: жителей %d -> %d" % [pop, int(v.pop)])
+	# Смотрим на свою ватагу: в округе ходят и чужие, у них своя дорога.
+	t.ok(not ex.bands.has(b) and int(v.pop) == pop + 4, "дошли и осели: жителей %d -> %d, чужих ватаг в пути %s" % [pop, int(v.pop), ex.bands.map(func(q: Dictionary) -> String: return "%s %s" % [q.kind, q.step])])
 	t.ok(int(v.rep) < 10 and int(v.rep) > -30, "кидалово помнят: репутация %d" % int(v.rep))
 	# Стоянка стареет.
 	for q: Dictionary in ex.stops:

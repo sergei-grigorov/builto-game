@@ -88,7 +88,7 @@ static func art_steps() -> Array[Callable]:
 		out.append(func() -> void:
 			var all := _models.keys()
 			for i in range(part, all.size(), 24):
-				var m := shared(_models[all[i]])
+				var m := trim(shared(_models[all[i]])) if String(all[i]).begins_with("p_") else shared(_models[all[i]])
 				kinds(m)
 				_models[all[i]] = m
 				if all[i] == str(Items.get_def("boulder").get("m", "boulder")):
@@ -687,6 +687,76 @@ static func shared(m: Mesh) -> Mesh:
 	return out
 
 
+const TRIM := 600  # вершин: крупные вещи одиночные, а перебирать их на загрузке долго
+
+
+## Готовая деталь постройки без лишних вершин. У камня их было 96, а разных 56: соседние грани хранили одну точку дважды, с нормалью, что
+## расходится в третьем знаке. У лоскута пола из 128 вершин в деле были сорок. Таких деталей в кадре тысячи. Порядок граней прежний, упрощённые
+## виды (lods) остаются.
+static func trim(m: Mesh) -> Mesh:
+	if not m is ArrayMesh or m.get_surface_count() != 1 or (m as ArrayMesh).get_blend_shape_count() > 0 or (m as ArrayMesh).surface_get_array_len(0) > TRIM:
+		return m
+	var form := (m as ArrayMesh).surface_get_format(0)
+	if not form & Mesh.ARRAY_FORMAT_INDEX or form & (Mesh.ARRAY_FORMAT_CUSTOM0 | Mesh.ARRAY_FORMAT_BONES) or (m as ArrayMesh).surface_get_primitive_type(0) != Mesh.PRIMITIVE_TRIANGLES:
+		return m
+	var a := m.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var lods := {}
+	for q: Dictionary in RenderingServer.mesh_get_surface(m.get_rid(), 0).get("lods", []):
+		var raw: PackedByteArray = q.index_data
+		var ids := PackedInt32Array()
+		for i in raw.size() / 2:  # вершин меньше 65 тысяч: номера по два байта
+			ids.append(raw.decode_u16(i * 2))
+		lods[float(q.edge_length)] = ids
+	var kept := {}  # какая она -> новый номер
+	var to := PackedInt32Array()
+	to.resize(v.size())
+	to.fill(-1)
+	var from := PackedInt32Array()
+	var lists: Array = [a[Mesh.ARRAY_INDEX]] + lods.values()
+	for l: PackedInt32Array in lists:
+		for i in l:
+			if to[i] >= 0:
+				continue
+			var key := [v[i].snapped(Vector3.ONE * 0.0001), n[i].snapped(Vector3.ONE * 0.01)]
+			for k: int in [Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV]:
+				if a[k] != null:
+					key.append(a[k][i])
+			if not kept.has(key):
+				kept[key] = from.size()
+				from.append(i)
+			to[i] = kept[key]
+	if from.size() > v.size() * 0.96:
+		return m
+	for k in Mesh.ARRAY_MAX:
+		if a[k] == null or k == Mesh.ARRAY_INDEX:
+			continue
+		var wide: int = a[k].size() / v.size()  # у касательных на вершину четыре числа
+		var out: Variant = a[k].duplicate()
+		out.resize(from.size() * wide)
+		for i in from.size():
+			for e in wide:
+				out[i * wide + e] = a[k][from[i] * wide + e]
+		a[k] = out
+	var again := func(l: PackedInt32Array) -> PackedInt32Array:
+		var out := l.duplicate()
+		for i in out.size():
+			out[i] = to[out[i]]
+		return out
+	a[Mesh.ARRAY_INDEX] = again.call(a[Mesh.ARRAY_INDEX])
+	for d: float in lods:
+		lods[d] = again.call(lods[d])
+	var made := ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], lods, form & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
+	made.resource_name = m.resource_name
+	for k in m.get_meta_list():
+		note(made, k, m.get_meta(k))
+	if noted(made, "tone") == null:
+		note(made, "tone", Paint.mean(m.surface_get_arrays(0)[Mesh.ARRAY_COLOR]))  # краску считают от него, а с другим счётом вершин он вышел бы иным
+	return made
+
+
 ## Сетка со сросшимися вершинами из точек, которые ещё на руках. Всё, что о ней потом спросят, записано сразу: с отдельным потоком
 ## отрисовки вопрос к видеочипу стоил кадру нескольких миллисекунд ожидания.
 static func sewn(a: Array, hold := false) -> ArrayMesh:
@@ -829,7 +899,7 @@ const CLEAN_KINDS: Array[int] = [0, 13, 16, 22, 23, 24]  # а на этих не
 const HOUSE_KINDS: Array[int] = [0, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]  # этим - house: всё, что не качается
 const LIVE_KINDS: Array[int] = [0, 1, 2, 3, 4, 10, 11, 14, 15, 21]  # а этим - leaf
 const LITE_KINDS: Array[int] = [0, 6, 7, 8, 9, 12, 13, 16, 17, 18, 19, 22, 23, 24, 25, 28, 29, 30, 31]  # и поодаль - lite: всё, у чего рисунок ложится по граням, а не вокруг ствола
-const LITE_NEAR: Array[int] = [0, 6, 7, 8, 9, 12, 13, 16, 17, 18, 19, 22, 23, 24, 25, 29, 31]
+const LITE_NEAR: Array[int] = [0, 6, 7, 8, 9, 12, 13, 16, 17, 18, 19, 22, 23, 24, 25, 28, 29, 31]
 static var _simple: Dictionary = {}  # модель и список -> хватает ли
 
 

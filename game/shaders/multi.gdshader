@@ -65,7 +65,7 @@ void fragment() {
 			// Стена вдоль солнца на карте теней тоньше точки, и тень на ней рвалась бы зубцами: такая стена просто в тени,
 			// а чуть повёрнутая к солнцу берёт тень с мягким краем.
 			mediump float bare = st(0.7, 2.6, tone.x);
-			s = bare < 0.01 ? 0.14 : mix(0.14, tone.x < 4.0 ? sun_soft(shade_map, sun.yz, tone.w, 0.8) : sun_at(shade_map, sun.yz, tone.w, 0.7), bare);
+			s = bare < 0.01 ? 0.14 : mix(0.14, tone.x < 4.0 ? sun_two(shade_map, sun.yz, tone.w, 0.8) : sun_at(shade_map, sun.yz, tone.w, 0.7), bare);
 		}
 		if (kind == 30.0) {
 			mediump vec3 clay = daub(gleam);

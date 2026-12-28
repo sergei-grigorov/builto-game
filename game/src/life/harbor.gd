@@ -1852,8 +1852,11 @@ class Hand extends Brain:
 	var _rung := false  # на трапе
 
 	## Дойти по палубе до места: {at, yaw} в осях судна. true - на месте.
+	var _been := Vector3.INF  # где кончил прошлый шаг этой дороги
+
 	func go(q: Person, to: Dictionary, dt: float, pace := 1.6) -> bool:
-		if _to.distance_to(to.at) > 0.3:
+		if _to.distance_to(to.at) > 0.3 or at.distance_to(_been) > 0.1:
+			# Место другое - или сам он уже не там, где бросил прежнюю дорогу: носил груз в трюм. По старой он шёл бы оттуда напрямик сквозь палубу.
 			_to = to.at
 			_way = Berth.way(ship, at, to.at)
 		q.velocity = Vector3.ZERO
@@ -1861,12 +1864,14 @@ class Hand extends Brain:
 			q.global_position = ship.global_transform * at
 			q._yaw = lerp_angle(q._yaw, ship.global_rotation.y + float(to.yaw), 1.0 - exp(-dt * 8.0))
 			q.step_down(dt)
+			_been = at
 			return true
 		var d: Vector3 = (_way[0] as Vector3) - at
 		if d.length() <= pace * dt:
 			at = _way.pop_front()
 		else:
 			at += d.normalized() * pace * dt
+		_been = at
 		if G.flat(d).length() > 0.05:
 			var w := ship.global_basis * d
 			q._yaw = lerp_angle(q._yaw, atan2(-w.x, -w.z), 1.0 - exp(-dt * 8.0))
@@ -1989,7 +1994,7 @@ class Hand extends Brain:
 					q.collision_layer = G.LAYER_BODY
 					var a := at.z * 2.0 + at.x * 3.0
 					var seat := G.vec(s.at) + Vector3(cos(a), 0, sin(a)) * 1.8
-					if q.global_position.distance_to(seat) > 12.0 and Boarding.hidden(q.global_position) and Boarding.hidden(seat):
+					if q.global_position.distance_to(seat) > 12.0 and Rim.leap(q.global_position, seat):
 						q.global_position = seat + Vector3(0, 0.4, 0)
 					if Brain.to(q, seat).length() > 0.7:
 						q.state = "walk"

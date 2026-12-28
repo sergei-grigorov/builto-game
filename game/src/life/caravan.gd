@@ -541,7 +541,7 @@ func land(f: Dictionary, q: Person, i: int) -> void:
 	q.brain.task = ""
 	var p := _dry(f, spot(f, s[0])[0], 1) + Vector3(0.6 * (i % 3 - 1), 0.1, 0)
 	var a := q.global_position
-	if not Brain.seen(a + Vector3.UP) and not Brain.seen(p + Vector3.UP):
+	if Rim.leap(a, p):
 		q.global_position = p + Vector3(0, 0.3, 0)
 		q.reset_physics_interpolation()
 		return

@@ -8,13 +8,34 @@ const LAG := 14.0  # на самом краю видимости появлят�
 var bad: Array[String] = []
 var kinds := {}  # что нашёл -> сколько раз
 var on := true
+var near: Array[String] = []  # прыжки ближе CLOSE на виду, сделанные самой игрой: такое роняет любой прогон
 var _was := {}
+var _start := {}  # где кто стоял в начале этого шага: что сдвинуто между шагами, переставила сама проверка
+
+const CLOSE := 60.0
 var _me := Vector3.INF
 var _folk: Node = null
 
 
+class Early extends Node:
+	var g: Node
+
+	func _ready() -> void:
+		process_physics_priority = -1000
+
+	func _physics_process(_dt: float) -> void:
+		g._start.clear()
+		if G.folk != null and is_instance_valid(G.folk):
+			for q: Variant in G.folk.people:
+				if is_instance_valid(q) and (q as Person).is_inside_tree():
+					g._start[(q as Person).get_instance_id()] = (q as Person).global_position
+
+
 func _ready() -> void:
 	process_physics_priority = 1000
+	var e := Early.new()
+	e.g = self
+	add_child(e)
 
 
 ## Фигурка вдали становится человеком на том же месте и обратно: это не появление.
@@ -73,6 +94,8 @@ func _physics_process(_dt: float) -> void:
 			if p.distance_to(w[0]) > JUMP and not o._veiled:
 				var ship := o.brain != null and Comings.aboard(p)
 				if not ship and (seen(w[0]) or seen(p)):
+					if _start.has(id) and p.distance_to(_start[id]) > JUMP and minf(p.distance_to(me), (w[0] as Vector3).distance_to(me)) < CLOSE:
+						near.append("%s на %.1f м в %.0f м" % [who(o), p.distance_to(w[0]), minf(p.distance_to(me), (w[0] as Vector3).distance_to(me))])
 					_note("прыжок", "%s на %.1f м, до игрока %.0f м, %s -> %s" % [who(o), p.distance_to(w[0]), p.distance_to(me), (w[0] as Vector3).snappedf(0.1), p.snappedf(0.1)])
 		elif not first and not swaps(o.brain) and not o.has_meta("swap") and seen(p):
 			_note("появился", "%s в %.0f м" % [who(o), p.distance_to(me)])

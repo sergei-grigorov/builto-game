@@ -905,7 +905,7 @@ class Vendor extends Brain:
 			var gate: Vector3 = t * (s.way[0] as Vector3)
 			var d := Brain.to(q, gate)
 			_late += dt
-			if d.length() < 1.1 or _late > 60.0 and not Brain.seen(q.global_position + Vector3(0, 1, 0)):
+			if d.length() < 1.1 or _late > 60.0 and Rim.leap(q.global_position, gate):
 				_in = true
 				for p: Vector3 in s.way:
 					_way.append(t * p)

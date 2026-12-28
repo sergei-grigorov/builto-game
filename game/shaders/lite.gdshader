@@ -95,11 +95,11 @@ void fragment() {
 	ALBEDO = bright; // замер: сколько стоят одни вершины, см. Bench
 #else
 	mediump vec3 c = bright;
-	if (how.y > 0.01) c = mix(c, mix(dusk, bright, sun_at(shade_map, cast.xy, cast.z, 0.8) * 1.163 - 0.163), how.y);
+	if (how.y > 0.01) c = mix(c, mix(dusk, bright, sun_two(shade_map, cast.xy, cast.z, 0.8) * 1.163 - 0.163), how.y);
 	if (abs(how.x) > 0.01) {
 		mediump vec3 t = textureLod(ground, at, cast.w).rgb * 2.0;
 		mediump vec3 p = mix(vec3(1.0), how.x < 0.0 ? 2.0 - t : t, abs(how.x));
-		c *= p * (0.75 + 0.25 * p); // рисунок лежит на краске, а не на готовом свете: кривая его чуть усиливает
+		c *= p * (0.5 + 0.5 * p); // рисунок лежит на краске, а не на готовом свете: кривая его усиливает; с долей 0,5 расхождение с house меньше всего
 	}
 	ALBEDO = c;
 #endif

@@ -288,6 +288,8 @@ func tick() -> void:
 		for i in here.size():
 			var q := s.person(here[i])
 			var p := G.vec(now.at) + Vector3(i * 0.9, 0.3, 0)
+			if not Rim.leap(q.global_position, p):
+				continue  # его видно: дойдёт сам
 			q._drop_steps()
 			q.global_position = Vector3(p.x, G.world.top(p.x, p.z) + 0.3, p.z)
 			q.reset_physics_interpolation()

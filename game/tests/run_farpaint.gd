@@ -3,7 +3,8 @@ extends RefCounted
 ## посчитанным в точке. Улица, край дёрна, пашня, берег и пещера, по четыре стороны. Нужна картинка: без экрана проверять нечего.
 ## Точек с разницей больше 24 из 255 - доли процента, и сплошных пятен из них нет.
 
-const FAR := {"turf": ["if (shade.w > SMOOTH) {"], "bare": ["if (shade.w > SMOOTH && abs("], "edge": ["if (shade.w > SMOOTH && bend"], "rock": ["if (kind.x <= 0.01 && winter"]}
+const FAR := {"turf": ["if (shade.w > SMOOTH) {"], "bare": ["if (shade.w > SMOOTH && abs("], "edge": ["if (shade.w > SMOOTH && bend"], "rock": ["if (kind.x <= 0.01 && winter"], "terrain_far": ["if (sort > 0.99 && abs(hill"]}
+const KINDS := {"terrain_far": [":mid", ":far"], "house": [""], "lite": [""]}  # разновидности материала, у остальных - своя и мелкая сетка у ног
 const MUCH := 24  # из 255
 const BLOCK := 8  # сторона клетки, точек
 const SHARE := 0.4  # процента кадра
@@ -25,13 +26,23 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.set_weather("clear", 90.0)
 	G.sky.time = floorf(G.sky.time) + 1.42
 	for k: String in FAR:
-		var s: Shader = G.mat(k).shader
+		var s: Shader = G.mat(k + str(KINDS.get(k, [""])[0])).shader
 		var code := s.code
 		t.ok(code.count(FAR[k][0]) == 1, "у краски %s дальняя ветка там же" % k)
 		var n := Shader.new()
-		n.code = code.replace(FAR[k][0], (FAR[k][0] as String).replace("if (", "if (false && "))
+		# У шейдера, собранного из строки, нет своей папки: куски зовём полным путём, иначе он не соберётся и земля станет чёрной.
+		n.code = code.replace(FAR[k][0], (FAR[k][0] as String).replace("if (", "if (false && ")).replace("#include \"", "#include \"res://shaders/")
+		t.ok(not n.get_shader_uniform_list().is_empty(), "ближняя краска %s собралась" % k)
 		_near[k] = n
 		_own[k] = s
+	# Стены: готовый цвет и две пробы тени против счёта в точке с четырьмя.
+	var wall := Shader.new()
+	var body := FileAccess.get_file_as_string("res://shaders/house.gdshaderinc").replace("sun_two(", "sun_soft(").replace("#include \"", "#include \"res://shaders/")
+	wall.code = "shader_type spatial;\nrender_mode unshaded, fog_disabled, cull_back;\n" + body
+	t.ok(body.contains("sun_soft(") and not wall.get_shader_uniform_list().is_empty(), "ближняя краска стен собралась")
+	for k: String in ["house", "lite"]:
+		_near[k] = wall
+		_own[k] = G.mat(k).shader
 	var C: GDScript = load("res://tests/run_towncost.gd")
 	var v: Dictionary = C.small()
 	t.ok(not v.is_empty(), "городок есть")
@@ -43,8 +54,16 @@ func run(t: Node, seed_v: int) -> void:
 			await _place("пашня", G.vec(v.plots[i]) + Vector3(6.0, 1.5, 0), 15.0)
 		if G.folk._shore(v):
 			await _place("берег", t.ground(v.shore[0], v.shore[1]) + Vector3(0, 1.0, 0), 15.0)
-	for q: Vector3 in _halls():
-		await _place("пещера", q, 20.0)
+	# Даль: с высоты видно её всю - луга, склоны, пески и горы.
+	var o := G.player.global_position
+	for r: float in [0.0, 500.0]:
+		var at := t.ground(o.x + r, o.z) as Vector3
+		G.player.set_physics_process(false)
+		await _place("даль %d," % int(r), at + Vector3(0, 45.0, 0), 25.0)
+		G.player.set_physics_process(true)
+	var halls := _halls()
+	for i in halls.size():
+		await _place("пещера %d," % (i + 1), halls[i], 20.0)
 
 
 ## Полости под землёй поблизости, где есть куда встать.
@@ -96,15 +115,15 @@ func _pair(where: String) -> void:
 	T.ok(good, "%s: дальняя краска сходится с ближней" % where)
 	if not good:
 		DirAccess.make_dir_recursive_absolute("/tmp/shots")
-		var n := where.replace(" ", "")
+		var n := where.replace(" ", "_").replace(",", "")
 		a.save_jpg("/tmp/shots/paint_%s_far.jpg" % n, 0.92)
 		b.save_jpg("/tmp/shots/paint_%s_near.jpg" % n, 0.92)
 
 
 func _swap(to: Dictionary) -> void:
 	for k: String in to:
-		G.mat(k).shader = to[k]
-		G.mat(k + ":fine").shader = to[k]
+		for e: String in KINDS.get(k, ["", ":fine"]):
+			G.mat(k + e).shader = to[k]
 
 
 func _pic() -> Image:

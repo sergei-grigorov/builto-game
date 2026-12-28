@@ -1174,7 +1174,7 @@ class Porter extends Brain:
 		if q.global_position.distance_to(_was) > 1.2:
 			_was = q.global_position
 			_still = 0.0
-		if _still > 14.0 and not Brain.seen(q.global_position + Vector3(0, 1, 0)):
+		if _still > 14.0 and Rim.leap(q.global_position, q.global_position.move_toward(to, 3.0)):
 			var c := q.global_position.move_toward(to, 3.0)
 			q.global_position = Vector3(c.x, G.world.top(c.x, c.z) + 0.1, c.z)
 			q.reset_physics_interpolation()

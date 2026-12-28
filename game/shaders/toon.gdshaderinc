@@ -171,6 +171,14 @@ float sun_soft(sampler2D shade_map, vec2 at, float y, float gap) {
 	return 1.0 - 0.86 * st(0.02, 0.98, q.r) * clamp(over * 2.0, 0.0, 1.0);
 }
 
+/// Мягкий край двумя пробами наискось, как у земли: стенам этого довольно, а проб вдвое меньше, чем у sun_soft.
+float sun_two(sampler2D shade_map, vec2 at, float y, float gap) {
+	vec2 d = vec2(1.4, 1.0) / vec2(textureSize(shade_map, 0));
+	vec2 q = textureLod(shade_map, at + d, 0.0).rg + textureLod(shade_map, at - d, 0.0).rg;
+	float over = (q.g / max(q.r, 0.04) - 0.5) * 64.0 + shade_y0 - y - gap;
+	return 1.0 - 0.86 * st(0.04, 1.96, q.r) * clamp(over * 2.0, 0.0, 1.0);
+}
+
 /// Готовый цвет точки: c - краска, light - весь свет на ней, fog - туман.
 vec3 shine(vec3 c_in, vec3 light_in, float fog_in) {
 	mediump vec3 c = c_in;

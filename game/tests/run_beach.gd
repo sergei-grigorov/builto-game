@@ -125,7 +125,16 @@ func _gap(list: Array, f: Transform3D, i: int) -> float:
 		out = 0.0
 		for e: float in [-0.46, 0.46]:
 			var p := t * Vector3(e, 0, 0)
-			out = maxf(out, p.y - t.basis.y.length() * 0.5 - Beach.under(f, p.x, p.z))
+			var h := p.y - t.basis.y.length() * 0.5 - Beach.under(f, p.x, p.z)
+			# Второй ряд лежит на первом: у того же конца меряют просвет между боками брёвен. По коробкам наклонных брёвен выходила разница высот их концов.
+			for j in list.size():
+				if j != i and list[j][0] == "log":
+					var u: Transform3D = list[j][1]
+					var o := u * Vector3(clampf((p.x - u.origin.x) / maxf(u.basis.x.x, 0.1), -0.5, 0.5), 0, 0)
+					if o.y < p.y - 0.05:
+						h = minf(h, maxf(0.0, o.distance_to(p) - (t.basis.y.length() + u.basis.y.length()) * 0.5))
+			out = maxf(out, h)
+		return out
 	for j in list.size():
 		var o: AABB = (list[j][1] as Transform3D) * Beach.mesh(list[j][0]).get_aabb()
 		var over: bool = AABB(o.position * Vector3(1, 0, 1), Vector3(o.size.x, 1, o.size.z)).intersects(AABB(b.position * Vector3(1, 0, 1), Vector3(b.size.x, 1, b.size.z)))
