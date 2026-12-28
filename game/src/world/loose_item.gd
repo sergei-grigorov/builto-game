@@ -124,6 +124,8 @@ static func hull(m: Mesh, k: float) -> ConvexPolygonShape3D:
 	var had: Variant = G.peek(_hulls, key)
 	if had != null:
 		return had
+	if Laps.on and OS.get_thread_caller_id() == OS.get_main_thread_id():
+		Laps.made(&"форма глыбы в кадре")  # должна была поспеть в рабочем потоке, см. Player._boulders
 	var pts: Variant = G.noted(m, "hull")
 	if pts == null:
 		var form := m.create_convex_shape(true, true)
@@ -152,13 +154,30 @@ func _lay() -> void:
 	queue_free()
 
 
+## Размеры всех глыб, на какие расколется эта: см. crack.
+static func shards(k: float) -> Array[float]:
+	var out: Array[float] = []
+	if k > 1.3:
+		for i in 2:
+			var s := maxf(0.8, k * (0.62 - 0.08 * i))
+			out.append(s)
+			out.append_array(shards(s))
+	return out
+
+
 ## Во сколько раз глыба больше обычного валуна.
 func big() -> float:
 	return float(st.get("s", 1.0))
 
 
 ## Валун налетел на что-то: камень колет, зверя сбивает, лёгкую стенку проламывает.
-func _strike(_rid: RID, b: Node, shape: int, _own: int) -> void:
+func _strike(rid: RID, b: Node, shape: int, own: int) -> void:
+	var since := Laps.open()
+	_knock(rid, b, shape, own)
+	Laps.shut(&"удары вещей", since)
+
+
+func _knock(_rid: RID, b: Node, shape: int, _own: int) -> void:
 	var v := _was.length()
 	if v < 3.0:
 		return
@@ -274,7 +293,9 @@ func dress(end: int, k: float) -> bool:
 func _bump(_b: Node) -> void:
 	var v := linear_velocity.length()
 	if v > 1.5:
+		var since := Laps.open()
 		G.snd.at("thud", global_position, clampf(-12.0 + v * 2.0, -12.0, 3.0))
+		Laps.shut(&"стук вещей", since)
 
 
 ## Воды в бочке прибыло или убыло.

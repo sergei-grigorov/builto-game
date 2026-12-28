@@ -50,6 +50,7 @@ static func _key(st: Dictionary) -> String:
 static func kind(st: Dictionary) -> Dictionary:
 	var k := _key(st)
 	if not _kinds.has(k):
+		Laps.made(&"образец россыпи")
 		var d: Dictionary = Items.get_def(st.id)
 		if d.get("heavy", false) or d.get("shape", false) or st.get("lit", false) or st.has("load"):
 			_kinds[k] = {}

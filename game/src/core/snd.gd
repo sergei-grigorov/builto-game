@@ -81,7 +81,9 @@ func stream(n: String) -> AudioStream:
 		n = all[i]
 	if not _cache.has(n):
 		var p := "res://assets/audio/%s.ogg" % n
+		var since := Laps.open()
 		_cache[n] = load(p) if ResourceLoader.exists(p) else null
+		Laps.shut(&"звук: чтение записи", since)
 	return _cache[n]
 
 

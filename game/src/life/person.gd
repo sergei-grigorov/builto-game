@@ -445,6 +445,15 @@ func _walk_level(dt: float) -> bool:
 	return true
 
 
+## Стоит на ровном полу и никуда не едет: та же проба вместо хода телом. Толкнули, вошло что-то, пол ушёл - false.
+func _stands() -> bool:
+	if velocity.x * velocity.x + velocity.z * velocity.z > 0.01 or collision_mask != G.SOLID:
+		return false
+	velocity.x = 0.0
+	velocity.z = 0.0
+	return _walk_level(0.0)
+
+
 ## Доворот за шаг. Довернулся - дальше не тревожит ни тело, ни кости: каждая запись поворота обходит всё, что на нём висит.
 func _turned(by: float) -> float:
 	var now := rotation.y
@@ -825,6 +834,10 @@ func _physics_process(dt: float) -> void:
 	_each_step(dt)
 	_us += Time.get_ticks_usec() - at
 	Laps.shut(&"шаг людей", since)
+	if Laps.on:
+		# Кто сколько стоит: по тому, чем он сейчас занят. В счёт частей эти строки не идут.
+		var who := "%s %s%s" % ["ближе" if not _afar else "дальше", state, " с волей: " + str(brain.task) if brain else " за делом: " + str(_steps[0].do) if not _steps.is_empty() else ""]
+		Laps.shut(StringName("шаг людей: кто: " + who), since)
 	if Laps.open() - since > 1500:
 		Laps.made(StringName("долгий шаг: %s, %s, %s, путь %d из %d" % [(brain.get_script() as Script).resource_path.get_file() + " " + str(brain.task) if brain else "сам", state, str(_steps[0].do) if not _steps.is_empty() else "без дела", _path.size(), _asked]))
 
@@ -1300,6 +1313,8 @@ func _each_step(dt: float) -> void:
 		_plain = false  # следующее решение снова проверит преграды
 		velocity.y = 0.0
 		global_position += Vector3(velocity.x, -(_tilt.x * velocity.x + _tilt.z * velocity.z) / _tilt.y, velocity.z) * _span
+	elif sp <= 0.0 and _tilt != Vector3.ZERO and _levels < 12 and aside == Vector3.ZERO and not _afloat and _stands():
+		_levels += 1  # стоит, где стоял: ничто в него не вошло, и пол на месте
 	elif clear and _levels < 12 and _walk_level(_span):
 		_levels += 1  # а раз в пару секунд всё равно идёт телом
 		_plain = true
@@ -1308,7 +1323,7 @@ func _each_step(dt: float) -> void:
 		# Проба была и не прошла - место неровное или тесное: следующие четыре хода её не повторяют, иначе платили бы за оба.
 		_levels = 12 + 4 if clear and _levels < 12 else 0 if _levels <= 12 else _levels - 1
 		_plain = not led and sp > 0.0 and is_on_floor() and not is_on_wall() and get_floor_normal().y > 0.985
-		_tilt = get_floor_normal() if _plain else Vector3.ZERO
+		_tilt = get_floor_normal() if _plain or not led and sp <= 0.0 and is_on_floor() and not is_on_wall() and get_floor_normal().y > 0.985 else Vector3.ZERO
 	part = Laps.cut(&"шаг людей: ход", part)
 	if sp > 0.0 and is_on_wall() and _scale_up():
 		return

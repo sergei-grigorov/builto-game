@@ -26,6 +26,20 @@ func run(t: Node, seed_v: int) -> void:
 		await call("_" + k)
 
 
+## Стоит первым или последним в шаге физики или последним в кадре и отмечает, чем главный поток занят между скриптами.
+class Edge:
+	extends Node
+	var beat: Beat
+	var what := ""
+
+	func _physics_process(_dt: float) -> void:
+		beat.mark("скрипты шага" if what == "конец шага" else "тела движка" if beat.stepped else "между кадрами: удары, таймеры, удаление, отрисовка")
+		beat.stepped = true
+
+	func _process(_dt: float) -> void:
+		beat.mark("скрипты кадра")
+
+
 ## Кадры подряд, пока идёт событие: мс каждого.
 class Beat:
 	extends Node
@@ -35,13 +49,40 @@ class Beat:
 	var _was := 0
 	var _lone := 0
 	var parts: Array = []  # части каждого кадра, см. Laps
+	var where: Array = []  # на что ушёл кадр, считая и движок: {где -> мкс}
+	var stepped := false  # в этом кадре уже был шаг физики
+	var _now := {}
+	var _at := 0
+
+	func mark(name: String) -> void:
+		var c := BuiltoStructure.cpu_time()
+		_now[name] = int(_now.get(name, 0)) + c - _at
+		_at = c
+
+	func _edge(name: String, last: bool, phys: bool) -> void:
+		var e := Edge.new()
+		e.beat = self
+		e.what = name
+		add_child(e)
+		e.process_priority = 100000 if last else -100000
+		e.process_physics_priority = 100000 if last else -100000
+		e.set_physics_process(phys)
+		e.set_process(not phys)
 
 	func _ready() -> void:
 		process_priority = -100000
+		_at = BuiltoStructure.cpu_time()
+		_edge("начало шага", false, true)
+		_edge("конец шага", true, true)
+		_edge("конец кадра", true, false)
 		_was = BuiltoStructure.cpu_time()
 		_lone = Mill.lone
 
 	func _process(_dt: float) -> void:
+		mark("тела движка и отложенное" if stepped else "между кадрами: удары, таймеры, удаление, отрисовка")
+		where.append(_now)
+		_now = {}
+		stepped = false
 		var now := BuiltoStructure.cpu_time()
 		ms.append((now - _was - (Mill.lone - _lone)) / 1000.0)
 		_was = now
@@ -49,6 +90,7 @@ class Beat:
 		did.append(_news())
 		parts.append(Laps.take())
 		_was = BuiltoStructure.cpu_time()  # сам осмотр в счёт не идёт
+		_at = _was
 
 	## Чем этот кадр отличается от прошлого.
 	func _news() -> String:
@@ -85,12 +127,19 @@ func _watch(name: String, what: Callable) -> Array:
 		var of: Dictionary = b.parts[i + 1][0]
 		var most := of.keys().filter(func(k: StringName) -> bool: return of[k] >= 200)
 		most.sort_custom(func(x: StringName, y: StringName) -> bool: return of[x] > of[y])
-		print("    долгий кадр %s: %d-й, %.1f мс; %s; части: %s" % [name, i, ms[i], did[i], ", ".join(most.slice(0, 8).map(func(k: StringName) -> String: return "%s %.1f" % [k, of[k] / 1000.0]))])
+		var made_: Dictionary = b.parts[i + 1][1]
+		var spots: Dictionary = b.where[i + 1]
+		print("    долгий кадр %s: %d-й, %.1f мс; %s; где: %s; завели: %s; части: %s" % [name, i, ms[i], did[i], ", ".join(spots.keys().map(func(k: String) -> String: return "%s %.1f" % [k, spots[k] / 1000.0])), made_, ", ".join(most.slice(0, 8).map(func(k: StringName) -> String: return "%s %.1f" % [k, of[k] / 1000.0]))])
 	b.queue_free()
 	if dbg:
 		print("ПРОФИЛЬ %s: кадров %d, шагов %d, главный поток %.0f мс, из них за рабочих %.0f мс" % [name, Engine.get_process_frames() - int(from[0]), Engine.get_physics_frames() - int(from[1]), (BuiltoStructure.cpu_time() - int(from[2])) / 1000.0, (Mill.lone - int(from[3])) / 1000.0])
 		EngineDebugger.profiler_enable("scripts", false)
 		print("КОНЕЦ ПРОФИЛЯ")
+	var sum := {}
+	for w: Dictionary in b.where.slice(1):
+		for k: String in w:
+			sum[k] = float(sum.get(k, 0.0)) + w[k] / 1000.0 / maxi(1, ms.size())
+	print("ГДЕ %s, в среднем мс: %s" % [name, ", ".join(sum.keys().map(func(k: String) -> String: return "%s %.2f" % [k, sum[k]]))])
 	ms.sort()
 	var mean: float = ms.reduce(func(x: float, y: float) -> float: return x + y, 0.0) / maxi(1, ms.size())
 	var out := [mean, ms[int(ms.size() * 0.9)], ms[-1], ms[-2], ms[-3]]

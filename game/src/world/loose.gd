@@ -18,6 +18,10 @@ func _ready() -> void:
 	var rock := G.mesh(Items.get_def("boulder").get("m", "boulder"))
 	if rock != null:
 		G.job(func() -> void: G.ripen([LooseItem.hull(rock, 1.0)]))  # к первому обвалу форма уже есть
+	_samples = ["stone", "flint", "stick", "firewood", "bark", "resin"]
+
+
+var _samples: Array[String] = []  # чьи образцы для россыпи ещё не сняты: первый снимок стоит целой вещи с телом, и посреди обвала ему не место
 
 
 var _soon: Array[Array] = []  # [что, где, скорость, деревенское ли]
@@ -129,6 +133,12 @@ func lying(box: AABB) -> Array[LooseItem]:
 
 ## Из-под низа что-то забрали: лежавшее сверху просыпается и падает.
 func stir(at: Vector3, r: float) -> void:
+	var since := Laps.open()
+	_stir(at, r)
+	Laps.shut(&"вещи просыпаются", since)
+
+
+func _stir(at: Vector3, r: float) -> void:
 	for c: Node in get_children():
 		var q := c as LooseItem
 		if q and q.freeze and not q.is_queued_for_deletion() and q.global_position.y > at.y + 0.05 and q.global_position.distance_to(at) < r + q.size().length() * 0.5:
@@ -253,6 +263,10 @@ func _each_frame(dt: float) -> void:
 		_slice = ceili(_round.size() / 12.0)
 		if _round.is_empty():
 			_rounded()
+	elif not _samples.is_empty():
+		var id: String = _samples.pop_back()
+		if Items.has(id):
+			Spill.kind({"id": id, "n": 1})
 	elif not litter.step():
 		_recall()
 

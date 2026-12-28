@@ -98,6 +98,12 @@ static func _turn(fn: Callable) -> bool:
 
 
 static func _next() -> void:
+	var since := Laps.open()
+	_queued()
+	Laps.shut(&"частицы из очереди", since)
+
+
+static func _queued() -> void:
 	for i in mini(STARTS, _line.size()):
 		(_line.pop_front() as Callable).call()
 	if _line.is_empty():
@@ -168,11 +174,24 @@ static func _here(q: CPUParticles3D, p: Vector3) -> void:
 
 
 const SPARE := 24
+const CLOUDS := 10  # столько же загодя и пыли: каждая расколовшаяся глыба поднимает клуб
 
 
 ## Запас всплесков заводим загодя, по одному раз в двадцать кадров: при обвале их заводили по два за кадр, прямо в самые тяжёлые кадры.
 static func _stock() -> void:
-	if G.game == null or not G.game.is_inside_tree() or Engine.get_process_frames() % 20 != 0 or (_idle.get("burst", []) as Array).size() >= SPARE or _started_at > Engine.get_process_frames() - 60:
+	if G.game == null or not G.game.is_inside_tree() or Engine.get_process_frames() % 20 != 0 or _started_at > Engine.get_process_frames() - 60:
+		return
+	if (_idle.get("burst", []) as Array).size() >= SPARE:
+		if (_idle.get("dust", []) as Array).size() < CLOUDS:
+			var kept: Array = _idle.get("dust", [])
+			_idle["dust"] = []
+			var d := _take("dust", 9)
+			_idle["dust"] = kept
+			_ready_dust(d)
+			d.visible = false
+			d.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			G.game.add_child(d)
+			kept.append(d)
 		return
 	var had: Array = _idle.get("burst", [])
 	_idle["burst"] = []  # нужен новый, а не из запаса
@@ -194,6 +213,25 @@ static func _ready_burst(q: CPUParticles3D) -> void:
 	q.angular_velocity_max = 400.0
 	q.scale_amount_min = 0.5
 	q.scale_amount_max = 1.4
+
+
+static func _ready_dust(q: CPUParticles3D) -> void:
+	q.explosiveness = 0.8
+	q.lifetime = 1.5
+	q.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	q.direction = Vector3.UP
+	q.spread = 80.0
+	q.gravity = Vector3(0, 0.15, 0)
+	q.damping_min = 1.0
+	q.damping_max = 1.5
+	if _swell == null:
+		_swell = Curve.new()
+		_swell.add_point(Vector2(0, 0.35))
+		_swell.add_point(Vector2(0.4, 1.0))
+		_swell.add_point(Vector2(1, 0.0))
+		_melt = _fade(1.0)
+	q.scale_amount_curve = _swell
+	q.color_ramp = _melt
 
 
 static var _puffs: Dictionary = {}  # клубы и их дневной цвет
@@ -283,22 +321,7 @@ static func dust(p: Vector3, size := 1.0, c := Color("b9a68a")) -> void:
 		return
 	var q := _take("dust", 9)
 	if q.get_parent() == null:
-		q.explosiveness = 0.8
-		q.lifetime = 1.5
-		q.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-		q.direction = Vector3.UP
-		q.spread = 80.0
-		q.gravity = Vector3(0, 0.15, 0)
-		q.damping_min = 1.0
-		q.damping_max = 1.5
-		if _swell == null:
-			_swell = Curve.new()
-			_swell.add_point(Vector2(0, 0.35))
-			_swell.add_point(Vector2(0.4, 1.0))
-			_swell.add_point(Vector2(1, 0.0))
-			_melt = _fade(1.0)
-		q.scale_amount_curve = _swell
-		q.color_ramp = _melt
+		_ready_dust(q)
 	q.emission_sphere_radius = 0.4 * size
 	q.initial_velocity_min = 0.3 * size
 	q.initial_velocity_max = 1.1 * size

@@ -1098,6 +1098,9 @@ func _boulders(at: Vector3, rr: float, vol: float) -> void:
 					b.angular_velocity = Vector3(G.rng.randf_range(-2, 2), 0, G.rng.randf_range(-2, 2))))
 	# Формы глыб лепит рабочий поток, пока они ещё держатся.
 	var rock := G.mesh(Items.get_def("boulder").get("m", "boulder"))
+	# И формы осколков, на какие они расколются, ударившись: раньше их лепил кадр удара.
+	for s: float in sizes.duplicate():
+		sizes.append_array(LooseItem.shards(snappedf(s, 0.01)))
 	G.job(func() -> void: G.ripen(sizes.map(func(s: float) -> Shape3D: return LooseItem.hull(rock, s))), false, at)
 	for i in clampi(int(vol * 2.0), 2, 8):
 		G.loose.later({"id": "stone", "n": 1}, at + Vector3(G.rng.randf_range(-0.5, 0.5) * rr, 0, G.rng.randf_range(-0.5, 0.5) * rr), Vector3(0, -1, 0), false, true)
