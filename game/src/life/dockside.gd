@@ -95,11 +95,15 @@ static func pave(p: Vector3) -> float:
 				var deep := (a + one.basis.z * Port.DEEP * 0.5).distance_to(b + two.basis.z * Port.DEEP * 0.5) * 0.5
 				_paves.append([x.affine_inverse(), half + 0.4, -0.2, Port.DEEP - 0.4, x.origin.y - 0.03, x.origin])
 				_paves.append([x.affine_inverse(), deep + 0.2, Port.DEEP * 0.5, Port.DEEP - 0.4, x.origin.y - 0.03, x.origin])
-			for q: Dictionary in _piers(port):
+			for i in _piers(port).size():
+				var q: Dictionary = _piers(port)[i]
 				var a := G.vec(q.root)
 				var b := G.vec(q.tip)
 				var x := Transform3D(Basis.looking_at((b - a) * Vector3(1, 0, 1)), a)
-				_paves.append([x.affine_inverse(), float(q.wide) * 0.5, -G.flat(a).distance_to(G.flat(b)), 0.3, a.y, a])
+				var l := G.flat(a).distance_to(G.flat(b))
+				_paves.append([x.affine_inverse(), float(q.wide) * 0.5, -l, 0.3, a.y, a])
+				if _head(port, i) > 0.0:
+					_paves.append([x.affine_inverse(), _head(port, i), -l - 3.0, -l + 2.0, a.y, a])  # площадка на конце, см. Port.jetty
 	var best := -INF
 	for q: Array in _paves:
 		if absf((q[5] as Vector3).x - p.x) > 90.0 or absf((q[5] as Vector3).z - p.z) > 90.0:
@@ -572,32 +576,74 @@ static func beach(b: Dictionary) -> Array:
 	return [G.arr(p), atan2(d.x, d.z)]
 
 
-static var _ramps := {}  # деревня -> [[x, насколько земля ниже набережной]...]
+static var _ramps := {}  # деревня и участок набережной -> [[x, насколько земля ниже набережной]...]
 
-## Где с берега взойти на набережную: не там, где до неё ступень по грудь и под настил уходит вода. INF - идти и так можно.
-static func ascent(b: Dictionary, from: Vector3, to: Vector3) -> Vector3:
+## Где с берега взойти на набережную: не там, где до неё ступень по грудь и под настил уходит вода. От торца и с отмели перед стенкой сперва обходят угол по берегу, а последняя точка - сам всход. Пусто - идти и так
+## можно: уже наверху, идёт не туда или плывёт - из воды лезут по сваям.
+static func ascents(b: Dictionary, from: Vector3, to: Vector3) -> Array:
 	var p := _port(b)
-	if not p.has("len"):
-		return Vector3.INF
-	var x := G.arr_xf(p.xf)
-	var a := x.affine_inverse() * from
+	if not p.has("len") or Seaway.depth(from) > 0.9:
+		return []
+	var all := _quays(p)
+	var i := _by_quay(all, from)
+	var j := _by_quay(all, to)
+	var f: Transform3D = all[i][0]
+	var x: Transform3D = all[j][0]
+	var a := f.affine_inverse() * from
 	var c := x.affine_inverse() * to
-	var half := float(p.len) * 0.5 - 1.0
-	if c.z > Port.DEEP or c.y < -0.7 or a.z < Port.DEEP:
-		return Vector3.INF  # не на набережную, уже на ней или с воды: оттуда в обход берега не гоняют
-	var r: Array = _ramps.get(b.id, [])
+	if c.z > Port.DEEP or c.y < -0.7 or a.y > -Person.STEP or pave(from + Vector3(0, 0.5, 0)) > from.y - 0.5 and pave(from + Vector3(0, 0.5, 0)) < from.y + 0.5:
+		return []  # не на набережную или уже на ней
+	var out := []
+	if a.z < Port.DEEP - 0.3:
+		var best := []
+		var bs := 1e9
+		for k in all.size():
+			var q: Transform3D = all[k][0]
+			var l := float(all[k][1]) * 0.5 + 1.5
+			for e: float in [-1.0, 1.0]:
+				if pave(q * Vector3(e * l, 0.5, 3.5)) > -INF:
+					continue  # тут стык с соседним участком, а не торец
+				var way := [q * Vector3(e * l, 0, Port.DEEP + 1.0)]
+				if (q.affine_inverse() * from).z < 0.3:
+					way.push_front(q * Vector3(e * l, 0, -0.6))
+				if way.any(func(o: Vector3) -> bool: return Seaway.depth(o) > 0.9):
+					continue
+				var cost := G.flat(way[0]).distance_to(G.flat(from))
+				if cost < bs:
+					bs = cost
+					best = way
+		if best.is_empty():
+			return []
+		out = best.map(func(o: Vector3) -> Vector3: return Vector3(o.x, G.world.top(o.x, o.z), o.z))
+	var near := x.affine_inverse() * (out[-1] as Vector3 if not out.is_empty() else from)
+	var half := maxf(0.0, float(all[j][1]) * 0.5 - 2.5)  # не у самого торца: там всходом сочли бы место под стенкой
+	var key := "%s:%d" % [b.id, j]
+	var r: Array = _ramps.get(key, [])
 	if r.is_empty():
 		for k in int(half * 2.0) + 1:
 			var q := x * Vector3(k - half, 0, Port.DEEP + 0.8)
 			r.append([k - half, x.origin.y - G.world.top(q.x, q.z)])
-		_ramps[b.id] = r
-	var best := Vector3.INF
-	var bs := 1e9
+		_ramps[key] = r
+	var top := Vector3.INF
+	var ts := 1e9
 	for q: Array in r:
-		var cost := maxf(0.0, float(q[1]) - 0.45) * 60.0 + absf(float(q[0]) - c.x) + absf(float(q[0]) - a.x) * 0.5
-		if cost < bs:
-			bs = cost
-			best = x * Vector3(q[0], 0, Port.DEEP - 2.4)
+		var cost := maxf(0.0, float(q[1]) - 0.45) * 60.0 + absf(float(q[0]) - c.x) + absf(float(q[0]) - near.x) * 0.5
+		if cost < ts:
+			ts = cost
+			top = x * Vector3(q[0], 0, Port.DEEP - 2.4)
+	return out + [top]
+
+
+## У какого участка набережной эта точка.
+static func _by_quay(all: Array, p: Vector3) -> int:
+	var best := 0
+	var bd := 1e9
+	for i in all.size():
+		var o := (all[i][0] as Transform3D).affine_inverse() * p
+		var d := Vector2(maxf(absf(o.x) - float(all[i][1]) * 0.5, 0.0), maxf(-o.z, maxf(o.z - Port.DEEP, 0.0))).length()
+		if d < bd:
+			bd = d
+			best = i
 	return best
 
 

@@ -75,7 +75,7 @@ static func _rest(q: CPUParticles3D, kind: String, sec: float) -> void:
 		if o == null or o.is_queued_for_deletion():
 			return
 		var free: Array = _idle.get_or_add(kind, [])
-		if free.size() >= 24:
+		if free.size() >= 48:
 			o.queue_free()
 			return
 		o.emitting = false
@@ -111,21 +111,14 @@ static func burst(p: Vector3, c: Color, n := 10, power := 2.0, size := 0.05, glo
 		return
 	var q := _take("burst", n)
 	if q.get_parent() == null:
-		q.explosiveness = 0.95
-		q.lifetime = 0.9
-		q.spread = 55.0
-		q.gravity = Vector3(0, -9.0, 0)
-		q.angular_velocity_min = -400.0
-		q.angular_velocity_max = 400.0
-		q.scale_amount_min = 0.5
-		q.scale_amount_max = 1.4
+		_ready_burst(q)
 	q.direction = dir
 	q.initial_velocity_min = power * 0.5
 	q.initial_velocity_max = power * 1.3
 	# Крошка - окатанные комочки, а не кубики.
 	q.mesh = _bit(c, size, glow)
 	_here(q, p)
-	_rest(q, "burst", 1.6)
+	_rest(q, "burst", 1.0)  # вылетают разом и живут 0,9 с: дольше держать нечего
 
 
 ## Вода из ведра: летит дугой от рук до огня. Отдаёт, через сколько секунд долетит.
@@ -174,6 +167,35 @@ static func _here(q: CPUParticles3D, p: Vector3) -> void:
 	q.emitting = true
 
 
+const SPARE := 24
+
+
+## Запас всплесков заводим загодя, по одному раз в двадцать кадров: при обвале их заводили по два за кадр, прямо в самые тяжёлые кадры.
+static func _stock() -> void:
+	if G.game == null or not G.game.is_inside_tree() or Engine.get_process_frames() % 20 != 0 or (_idle.get("burst", []) as Array).size() >= SPARE or _started_at > Engine.get_process_frames() - 60:
+		return
+	var had: Array = _idle.get("burst", [])
+	_idle["burst"] = []  # нужен новый, а не из запаса
+	var q := _take("burst", 10)
+	_idle["burst"] = had
+	_ready_burst(q)
+	q.visible = false
+	q.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	G.game.add_child(q)
+	had.append(q)
+
+
+static func _ready_burst(q: CPUParticles3D) -> void:
+	q.explosiveness = 0.95
+	q.lifetime = 0.9
+	q.spread = 55.0
+	q.gravity = Vector3(0, -9.0, 0)
+	q.angular_velocity_min = -400.0
+	q.angular_velocity_max = 400.0
+	q.scale_amount_min = 0.5
+	q.scale_amount_max = 1.4
+
+
 static var _puffs: Dictionary = {}  # клубы и их дневной цвет
 static var _day := 1.0
 static var _shut := 0.0  # насколько над игроком свод: под землёй клубу светить нечем
@@ -181,6 +203,7 @@ static var _shut := 0.0  # насколько над игроком свод: п
 
 ## Клубы рисуются без света движка: ночью и в пещере темнеют вместе с миром. k - 1 днём, 0 ночью, cave - 1 под сводом.
 static func light(k: float, cave := 0.0) -> void:
+	_stock()
 	if absf(k - _day) < 0.02 and absf(cave - _shut) < 0.02:
 		return
 	_day = k

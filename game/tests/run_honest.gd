@@ -508,7 +508,7 @@ func _dusk(v: Dictionary) -> void:
 			if p and p.data.get("on", false) and not was.has(id):
 				was[id] = true
 				lit[0] += 1
-				if not F._someone(p.xf.origin, 6.5) and not Rim.hidden(p.xf.origin) and not _home(v, p.xf.origin):
+				if not F._someone(p.xf.origin, 6.5) and not F._someone(Vector3(p.xf.origin.x, G.world.height(p.xf.origin.x, p.xf.origin.z), p.xf.origin.z), 6.5) and not Rim.hidden(p.xf.origin) and not _home(v, p.xf.origin):
 					alone.append("%s %s %s" % [p.item, p.xf.origin.snappedf(0.1), _nearest(p.xf.origin)])
 		for f in G.fires.list:
 			if f.folk and f.lit and not was.has(f.get_instance_id()) and f.global_position.distance_to(v.fire) < 60.0:

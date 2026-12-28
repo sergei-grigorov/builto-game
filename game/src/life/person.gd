@@ -2718,11 +2718,13 @@ func _follow(dt: float) -> Vector3:
 				s.go = Detour.stand(hull, s.go, global_position)  # к судну подходят снаружи
 			if s.do in ["lift", "drop", "saw"] and s.go != Vector3.INF and not s.has("track") and not _sails():
 				_by_heap(s)
-			var up := Dockside.ascent(village, global_position, s.go) if s.go != Vector3.INF and not s.has("track") and not s.get("ramp", false) else Vector3.INF
-			if up != Vector3.INF:
-				_steps.push_front({"go": up, "r": 1.0, "do": "", "t": 0.0, "carry": s.get("carry", ""), "ramp": true, "wait": 60.0, "fn": Callable()})
+			var up := Dockside.ascents(village, global_position, s.go) if s.go != Vector3.INF and not s.has("track") and not s.get("ramp", false) else []
+			if not up.is_empty():
+				for i in range(up.size() - 1, -1, -1):
+					_steps.push_front({"go": up[i], "r": 1.0, "do": "", "t": 0.0, "carry": s.get("carry", ""), "wait": 60.0, "ok": true, "fn": Callable()})
+					if i == up.size() - 1:
+						_steps[0].ramp = true
 				s = _steps[0]
-				s.ok = true
 		_carry(s.get("carry", ""))
 		state = "walk"
 		var to: Vector3 = (s.go - global_position) * Vector3(1, 0, 1) if s.go != Vector3.INF else Vector3.ZERO
@@ -2730,7 +2732,8 @@ func _follow(dt: float) -> Vector3:
 			_goal = s.go
 			# У штабеля тесно: до места шаг, а там уже стоят. Берут и кладут отсюда, а не толкутся туда-обратно.
 			var crowded: bool = s.do in ["lift", "drop"] and _crowd != Vector3.ZERO and to.length() < float(s.r) + 1.0
-			if to.length() > float(s.r) and not crowded:
+			var under: bool = s.has("ramp") and s.go.y - global_position.y > 0.6  # под стенкой у самого всхода - ещё не наверху
+			if (to.length() > float(s.r) or under) and not crowded:
 				if _bank.is_empty():
 					_left += dt  # в обход воды идут, сколько нужно
 				if _left < float(s.get("wait", 45.0)):
@@ -2792,7 +2795,13 @@ func _follow(dt: float) -> Vector3:
 	state = "work"
 	if s.has("face") and G.flat((s.face as Vector3) - global_position).length() > 0.3:  # у самых ног не на что поворачиваться: голова шла бы кругом
 		var f: Vector3 = s.face - global_position
-		_yaw = lerp_angle(_yaw, atan2(-f.x, -f.z), 1.0 - exp(-dt * 8.0))
+		var off := absf(angle_difference(_yaw, atan2(-f.x, -f.z)))
+		if s.do in Toil.HARD or off > 0.35:
+			s.turns = true
+		elif off < 0.05:
+			s.turns = false
+		if s.get("turns", true):  # толкнули соседи - не доворачивается за каждым толчком
+			_yaw = lerp_angle(_yaw, atan2(-f.x, -f.z), 1.0 - exp(-dt * 8.0))
 	_left -= dt
 	var end := _left <= 0.0
 	if s.do in Toil.HARD:

@@ -402,7 +402,7 @@ static func _stands(v: Dictionary, s: Vehicle, level: float) -> Array:
 				out.append([a + d * i + side * (float(q.wide) * 0.5 - 0.5), [a - d * 1.0, a + d * i]])
 			var half := Dockside._head(p, Dockside._piers(p).find(q))
 			if half > 0.0:
-				for k: float in [-1.0, 0.5, 2.0]:  # площадка на конце пирса
+				for k: float in [-1.5, 0.5, 1.5]:  # площадка на конце пирса, посреди досок: по самому стыку шли бы в щель
 					out.append([b + d * k + side * (half - 0.6), [a - d * 1.0, b + d * k]])
 		for q: Array in Dockside._quays(p):
 			var f: Transform3D = q[0]

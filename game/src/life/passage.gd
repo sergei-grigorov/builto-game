@@ -542,11 +542,13 @@ static func _stroll(g: Dictionary, v: Dictionary, step: float) -> void:
 			break
 		var goal := to
 		if not g.has("up"):
-			var up := Dockside.ascent(v, p, to)
-			if up == Vector3.INF or G.flat(up - p).length() < 1.0:
+			var up := Dockside.ascents(v, p, to)
+			if up.size() > 1 and G.flat((up[0] as Vector3) - p).length() < 1.0:
+				up.pop_front()  # угол набережной обошли
+			if up.is_empty() or G.flat((up[0] as Vector3) - p).length() < 1.0:
 				g.up = true
 			else:
-				goal = up
+				goal = up[0]
 		var way := Route.around(p, goal, Route.yards(v, p))
 		var next: Vector3 = goal
 		for q in way:

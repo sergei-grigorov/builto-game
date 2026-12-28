@@ -495,6 +495,28 @@ func _p(mins: float) -> void:
 	var stay: Array = B.ships_at(w.id).filter(func(t: Dictionary) -> bool: return t.leg == "stay")
 	_roads(w)
 	T.ok(not stay.is_empty(), "стоят у причала и на рейде: %d" % stay.size())
+	# С берега у торца набережной и с отмели перед ней есть дорога наверх: в стенку не упираются.
+	var lost: Array[String] = []
+	var asked := 0
+	for q: Array in Dockside._quays(w.port):
+		for e: float in [-1.0, 1.0]:
+			for z: float in [-0.4, 2.0, 4.5]:
+				var o: Vector3 = (q[0] as Transform3D) * Vector3(e * (float(q[1]) * 0.5 + 0.8), 0, z)
+				if Dockside.pave(o + Vector3(0, 0.5, 0)) > -INF or Seaway.depth(o) > 0.5:
+					continue
+				o.y = G.world.top(o.x, o.z)
+				asked += 1
+				var up := Dockside.ascents(w, o, G.vec(w.port.store))
+				if o.y < float((q[0] as Transform3D).origin.y) - 0.7 and (up.is_empty() or Dockside.pave(up[-1] + Vector3(0, 0.5, 0)) == -INF):
+					lost.append(str(o.snappedf(0.1)))
+	T.ok(lost.is_empty(), "с берега у торцов набережной есть всход: мест %d, без дороги %s" % [asked, lost])
+	# Где ставят ногу сходней, там доска, а не щель между досками.
+	var gaps: Array[String] = []
+	for c: Array in Freight._stands(w, stay[0].ship, 0.0) if not stay.is_empty() and is_instance_valid(stay[0].ship) else []:
+		var o: Vector3 = c[0]
+		if not (c[1] as Array).is_empty() and o.distance_to(P.global_position) < 30.0 and Boarding.sole(o, o.y) < o.y - 0.3:
+			gaps.append(str(o.snappedf(0.1)))
+	T.ok(gaps.is_empty(), "под ногой сходней везде доска, мимо: %s" % [gaps.slice(0, 5)])
 	# Камень со дна не берут: над валуном под водой кружили вплавь.
 	var rock := func(d: Dictionary) -> bool: return d.t == "rock"
 	var low := []

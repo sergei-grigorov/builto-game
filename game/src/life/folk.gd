@@ -2242,18 +2242,35 @@ func _tended(v: Dictionary, f: Fire) -> bool:
 		return true
 	if f.boxed():
 		return false  # печь в доме: затопят, когда кто-нибудь вернётся
-	for q: Variant in people:
-		if is_instance_valid(q) and not (q as Person)._steps.is_empty() and (q as Person)._steps[-1].has("hearth"):
-			return false  # уже идут
-	var free := Freight.idlers(v)
-	if free.is_empty():
-		return false
-	free.sort_custom(func(a: Person, b: Person) -> bool: return a.global_position.distance_squared_to(at) < b.global_position.distance_squared_to(at))
 	var box := {"f": f}
-	(free[0] as Person).assign([{"go": at, "r": 1.7, "do": "cook", "t": 2.6, "face": at, "carry": "firewood", "hearth": true, "fn": func() -> void:
+	_send_light(v, at, {"do": "cook", "carry": "firewood", "fn": func() -> void:
 		if is_instance_valid(box.f):
 			(box.f as Fire).fuel = maxf((box.f as Fire).fuel, 260.0)
-			(box.f as Fire).ignite()}])
+			(box.f as Fire).ignite()})
+	return false
+
+
+## Послать ближнего свободного человека зажечь огонь. По одному на все огни: следующий пойдёт, когда этот дойдёт.
+func _send_light(v: Dictionary, at: Vector3, how: Dictionary) -> void:
+	for q: Variant in people:
+		if is_instance_valid(q) and not (q as Person)._steps.is_empty() and (q as Person)._steps[-1].has("hearth"):
+			return  # уже идут
+	var free := Freight.idlers(v)
+	if free.is_empty():
+		return
+	free.sort_custom(func(a: Person, b: Person) -> bool: return a.global_position.distance_squared_to(at) < b.global_position.distance_squared_to(at))
+	how.merge({"go": at, "r": 1.7, "t": 2.6, "face": at, "hearth": true})
+	(free[0] as Person).assign([how])
+
+
+## Можно ли фонарю загореться прямо сейчас: рядом человек или никто этого не увидит. Нет - посылают человека, и огонь зажжёт он (lit).
+func may_light(p: Vector3, lit: Callable) -> bool:
+	var foot := Vector3(p.x, minf(p.y, G.world.height(p.x, p.z) + 0.1), p.z)  # фонарь висит, а стоят под ним
+	if G.player.asleep or _someone(foot, 4.2) or Rim.hidden(p):
+		return true
+	var v := at(p, 90.0)
+	if not v.is_empty():
+		_send_light(v, foot, {"do": "lift", "fn": lit})
 	return false
 
 

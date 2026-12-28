@@ -1811,7 +1811,7 @@ func _unfold(t: Town, me: Vector3) -> void:
 		for i: int in t.real:
 			if fixed.call(i):
 				continue
-			var e := _turn(lots[i], me)
+			var e := _yield(lots[i], me)
 			if e > ld:
 				ld = e
 				last = i
@@ -1838,7 +1838,7 @@ func _unfold(t: Town, me: Vector3) -> void:
 			for i: int in t.real:
 				if fixed.call(i):
 					continue
-				var e := _turn(lots[i], me)
+				var e := _yield(lots[i], me)
 				if e > fd:
 					fd = e
 					far = i
@@ -2553,6 +2553,11 @@ static func _turn(l: Array, me: Vector3, now := -1.0) -> float:
 		return now
 	var at := Geometry2D.get_closest_point_to_segment(Vector2(l[0], l[2]), G.flat(me), G.flat(me + go))
 	return (_gap(l, Vector3(at.x, 0, at.y)) + now * 0.3) / 1.3
+
+
+## Кому уступать место: пробежали мимо - через секунду дом уже далеко, и держать его место, пока ближний впереди ждёт, незачем.
+static func _yield(l: Array, me: Vector3) -> float:
+	return maxf(_turn(l, me), _gap(l, me + G.player.velocity * Vector3(1, 0, 1)))
 
 
 static func _off(t: Town, i: int, me: Vector3) -> float:

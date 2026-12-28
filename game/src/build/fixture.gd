@@ -141,7 +141,15 @@ func _process(dt: float) -> void:
 		# За этим огнём смотрят: с сумерек до рассвета горит и сам не кончается.
 		var who := Lamps.keeper(piece.v)
 		if who > 0:
-			piece.data.on = G.sky.night > 0.12
+			var dark: bool = G.sky.night > 0.12
+			if dark and piece.v == null and not piece.data.get("on", true) and not piece.data.has("lot"):
+				# Фонарь у колодца, на вышке, на пристани зажигает человек: подходит к нему, а не щёлкает издали.
+				_ask -= 0.35
+				if _ask < 0.0:
+					_ask = 1.5
+					piece.data.on = G.folk.may_light(global_position, func() -> void: piece.data.on = true)
+			else:
+				piece.data.on = dark
 		if who > 1:
 			piece.data.left = 1.0
 	var on := burning()
@@ -161,6 +169,9 @@ func _process(dt: float) -> void:
 				Lamps.fall(piece)
 				return
 			_open = _how != "" and G.ray(global_position + Vector3(0, 0.5, 0), global_position + Vector3(0, 9, 0), G.LAYER_BUILD | G.LAYER_TERRAIN | G.LAYER_VEHICLE).is_empty()
+
+
+var _ask := 0.0  # когда снова спросить, есть ли кому зажечь
 
 
 func _shine(on: bool, far: float) -> void:

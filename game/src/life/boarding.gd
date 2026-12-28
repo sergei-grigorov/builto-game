@@ -156,7 +156,14 @@ static func _over(b: Node3D, inside: Vector3, outside: Vector3) -> Array:
 ## aim - высота места, куда идёт: кому надо на настил, тот у его края лезет наверх, а не плывёт под досками.
 static func sole(p: Vector3, aim := -INF) -> float:
 	var y := G.world.top(p.x, p.z)
-	var h := G.ray(Vector3(p.x, maxf(p.y, minf(aim, p.y + 3.0)) + 0.9, p.z), p - Vector3(0, 1.6, 0), G.LAYER_BUILD | G.LAYER_TERRAIN)
+	var from := Vector3(p.x, maxf(p.y, minf(aim, p.y + 3.0)) + 0.9, p.z)
+	var h := G.ray(from, p - Vector3(0, 1.6, 0), G.LAYER_BUILD | G.LAYER_TERRAIN)
+	if G.water.level(p) > y and (h.is_empty() or (h.position as Vector3).y < p.y - 0.3):
+		# Над водой луч проходит в щель между досками, а нога в неё нет.
+		var o := Vector3(0.07, 0, 0.05)
+		var side := G.ray(from + o, p + o - Vector3(0, 1.6, 0), G.LAYER_BUILD)
+		if not side.is_empty() and (h.is_empty() or (side.position as Vector3).y > (h.position as Vector3).y):
+			h = side
 	if not h.is_empty() and (h.normal as Vector3).y > 0.5:
 		y = (h.position as Vector3).y + skin(h)
 		var top := Dockside.pave(p)
@@ -548,8 +555,10 @@ static func retire(q: Person, s: Variant) -> void:
 	b.ghost = true
 	b.ship = ship
 	b.at = a
+	b.sat = q.state == "sit"
 	q.boarding = null
 	if absf(a.x) > ship._wide * 0.45:
+		b.sat = false
 		b.at = Mate.on_deck(ship, Vector3(signf(a.x) * ship._wide * 0.28, 0, a.z))
 		send(q, ship.global_transform * b.at, ship, ship)
 	q.brain = b
@@ -585,6 +594,7 @@ class Rest extends Brain:
 	var ship: Vehicle
 	var at := Vector3.ZERO
 	var low := false  # уже в трюме
+	var sat := false  # сидел на банке: там и ждёт, а не встаёт сквозь неё
 	var _t := 1.0
 	var _n := 0
 
@@ -600,7 +610,7 @@ class Rest extends Brain:
 			return [Vector3.ZERO, 0.0]
 		q.global_position = ship.global_transform * at
 		q.velocity = Vector3.ZERO
-		q.state = "idle"
+		q.state = "sit" if sat else "idle"
 		q.collision_layer = 0
 		_t -= dt
 		if _t > 0.0:

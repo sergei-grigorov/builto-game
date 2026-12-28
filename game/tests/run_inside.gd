@@ -41,7 +41,7 @@ func run(t: Node, seed_v: int) -> void:
 		await _enter("свой %d" % i, own[i * own.size() / 3], func() -> bool: return G.build.gaps(REACH).is_empty() and _real(own[i * own.size() / 3]))
 	for i in mini(3, lots.size()):
 		var l: Array = lots[i * lots.size() / 3]
-		await _enter("двор %s" % l[4], Vector3(l[0], float(l[1]), l[2]), func() -> bool: return _real(Vector3(l[0], l[1], l[2])))
+		await _enter("двор %s" % l[4], Vector3(l[0], float(l[1]), l[2]), func() -> bool: return _yard(l), func() -> bool: return _yard(l))
 	P.set_physics_process(true)
 
 
@@ -62,6 +62,18 @@ func _real(at: Vector3) -> bool:
 	return n > 0
 
 
+## Чем сейчас стоит двор в этом месте.
+func _state(at: Vector3) -> String:
+	for id: String in G.folk.quarter.towns:
+		var t: Quarter.Town = G.folk.quarter.towns[id]
+		for i in (t.v.lots as Array).size():
+			var l: Array = t.v.lots[i]
+			if G.flat(Vector3(l[0], 0, l[2]) - at).length() < 1.0:
+				var r: Dictionary = t.real.get(i, {})
+				return ": простая модель %s, раскрыт %s, разложен %s, просили показать %s, показан %s, деталей видно %d из 2, сворачивается %s" % [t.plain.has(i), not r.is_empty(), r.get("done", false), r.has("asked"), r.get("seen", false), G.build.sight(r.get("ids", [])), t.going.has(i)]
+	return ""
+
+
 ## Стоит ли здесь модель.
 func _model(at: Vector3) -> bool:
 	if not G.terrain.horizon.model_at(at).is_empty():
@@ -75,7 +87,17 @@ func _model(at: Vector3) -> bool:
 	return false
 
 
-func _enter(what: String, at: Vector3, done: Callable) -> void:
+## Показан ли деталями этот двор города. Соседний стоит к нему вплотную и бывает ещё моделью: его окна - не наши.
+func _yard(l: Array) -> bool:
+	for id: String in G.folk.quarter.towns:
+		var t: Quarter.Town = G.folk.quarter.towns[id]
+		for i: int in t.real:
+			if is_same(t.v.lots[i], l):
+				return t.real[i].get("seen", false) and G.build.sight(t.real[i].ids.slice(0, int(t.real[i].get("core", 0)))) == 2
+	return false
+
+
+func _enter(what: String, at: Vector3, done: Callable, real := Callable()) -> void:
 	for far: float in [28.0, 150.0]:
 		_at(at + Vector3(far, 0, 0))
 		await T.sec(12.0)
@@ -94,8 +116,8 @@ func _enter(what: String, at: Vector3, done: Callable) -> void:
 			if done.call():
 				turned = f + 1
 				break
-			if not _model(at) and not _real(at):
-				bad.append("кадр %d: ни модели, ни деталей" % (f + 1))
+			if not _model(at) and not (real.call() if real.is_valid() else _real(at)):
+				bad.append("кадр %d: ни модели, ни деталей%s" % [f + 1, _state(at)])
 		drag.queue_free()
 		print("ВНУТРЬ %s с %d м: настоящим стал в кадре %s, пустых проёмов %d" % [what, int(far), str(turned) if turned > 0 else "после %d" % FRAMES, bad.size()])
 		T.ok(bad.is_empty(), "%s с %d м: в проёмах сразу рамы и двери %s" % [what, int(far), str(bad.slice(0, 5))])
