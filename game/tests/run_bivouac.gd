@@ -64,16 +64,6 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(gap > 3.0 and G.flat(mid).distance_to(G.flat(f.global_position)) > 3.3, "от нового шалаша до чужих деталей %.1f м, до огня %.1f м" % [gap, G.flat(mid).distance_to(G.flat(f.global_position))])
 	await Y._look(t, f.global_position, Vector3(-6, 7, 8), "bv_camp")
 	await Y._look(t, hut, Vector3(-4.5, 1.8, 1.0), "bv_hut")
-	# Записали посреди стройки шалаша: чего не хватает, пишется тоже, и после загрузки его доделывают, а не бросают остовом.
-	var plan := Tents.hut(Transform3D(Basis.IDENTITY, s.camp.at + Vector3(9, 0, 9)), 2, {"nail": true, "tent": 9})
-	s._hut = {"ids": s.camp.ids, "rest": plan.slice(5), "at": plan[0][1].origin}
-	var kept: Dictionary = JSON.parse_string(JSON.stringify(s.save().camp))
-	s._hut = {}
-	var rest: Array = kept.get("rest", [])
-	t.ok(rest.size() == plan.size() - 5 and rest.size() > 0 and G.arr_xf(rest[0][1]).origin.distance_to((plan[5][1] as Transform3D).origin) < 0.01, "недостроенный шалаш в записи: деталей ждёт %d из %d" % [rest.size(), plan.size() - 5])
-	s.camp.rest = rest
-	t.ok(s._camp_next().get("what", "") == "rise", "после загрузки сперва его и доделывают: %s" % s._camp_next().get("what", "-"))
-	s.camp.erase("rest")
 	# Второй лагерь на пустом месте: большой отряд, шалаши врозь.
 	s.strike_camp()
 	t.ok(is_instance_valid(f) and f in G.fires.list, "костёр игрока при снятии лагеря не тронули")

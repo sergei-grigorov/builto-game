@@ -52,15 +52,6 @@ static func shut(part: StringName, since: int) -> void:
 		_sum[part] = int(_sum.get(part, 0)) + BuiltoStructure.cpu_time() - since
 
 
-## Закрыть одну часть и тут же открыть следующую: часы спрашивают один раз.
-static func cut(part: StringName, since: int) -> int:
-	if not on:
-		return 0
-	var now := BuiltoStructure.cpu_time()
-	_sum[part] = int(_sum.get(part, 0)) + now - since
-	return now
-
-
 static func made(what: StringName, n := 1) -> void:
 	if on:
 		_made[what] = int(_made.get(what, 0)) + n

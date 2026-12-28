@@ -1,3 +1,3 @@
 {
-  "enabled_classes": ["OS", "RefCounted", "Engine", "Skeleton3D"]
+  "enabled_classes": ["OS", "RefCounted"]
 }

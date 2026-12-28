@@ -792,7 +792,7 @@ func _swap_step() -> void:
 		return
 	for s: Swap in _swaps.duplicate():
 		if s.begun and s.keys.all(func(k: Vector3i) -> bool: return _laid(k, s)):
-			if G.turn(&"подмена дома", 3.0, s.keys.any(func(k: Vector3i) -> bool: return _flat_gap(k) < CLOSE * 3.0)):
+			if G.turn(&"подмена дома", 3.0, s.keys.any(func(k: Vector3i) -> bool: return _flat_gap(k) < CLOSE * 2.0)):
 				var began := Time.get_ticks_usec()
 				_swap(s)
 				G.spent(began)
@@ -1476,26 +1476,6 @@ func shown(p: Vector3) -> bool:
 	return r != null and r.live and r.get("seen", false)
 
 
-## Чего ждёт дом, который просили показать деталями: для проверок.
-func pending(ids: Array) -> String:
-	for s: Swap in _swaps:
-		if not is_same(s.ids, ids):
-			continue
-		if not s.begun:
-			return "очереди: " + ", ".join(s.rough.map(func(k: Vector3i) -> String: return "меняется %s, просыпается %s, открыт %s" % [_regions[k].has("swap"), _regions[k].has("waking"), _open_to(_regions[k])]))
-		return ", ".join(s.keys.map(func(k: Vector3i) -> String:
-			var j: Dictionary = _held.get(k, {})
-			if j.is_empty():
-				return "сборки: %s" % ("идёт" if _slow.get("k") == k else "в очереди")
-			var raw := (j.nodes as Array).filter(func(n: Variant) -> bool: return is_instance_valid(n) and n is Fitted and (n as Fitted).raw and not j.lean.get(n, false)).size()
-			if j.has("set"):
-				return "подмены: готов весь"
-			if raw > 0 or not j.get("welding", {}).get("done", false):
-				return "потока: %s" % ("рамы" if raw > 0 else "кучи")
-			return "вставки: кучи по приёмам"))
-	return "подмены нет"
-
-
 ## Стоят ли здесь постройки, которых ещё не видно: картинка дома постоит, пока они не готовы.
 func waits(p: Vector3) -> bool:
 	var r: Variant = _regions.get(region_of(p))
@@ -2071,7 +2051,7 @@ func _pile_up(j: Dictionary) -> bool:
 			j.sums = sums
 			j.cover.append_array(cover)
 			j.list = []
-			box.done = true).call_deferred(), _plot_of(j.k).get_center())
+			box.done = true).call_deferred())
 	return false
 
 
@@ -2890,7 +2870,7 @@ func _carve(j: Dictionary) -> bool:
 			if _carved.size() > 600:
 				_carved.clear()
 			_carved.merge(out)
-			box.done = true).call_deferred(), _plot_of(j.k).get_center())
+			box.done = true).call_deferred())
 	return false
 
 
@@ -3813,9 +3793,7 @@ func _each_frame(dt: float) -> void:
 	if done != null:
 		began = Time.get_ticks_usec()
 		var j: Dictionary = _held[done]
-		# Здесь дом ещё стоит моделью. До него дальше шестнадцати метров - вставка ждала своей очереди среди леса, земли и прочих по восемь
-		# кадров на каждый приём, и бегущий за эти полторы секунды успевал добежать.
-		var near: bool = best <= CLOSE or j.want and _flat_gap(done) < CLOSE * 3.0
+		var near: bool = best <= CLOSE or j.want and _flat_gap(done) < CLOSE * 2.0  # здесь дом ещё стоит моделью
 		if G.turn(&"вставка участка", 3.0 if near else 1.5, near) and _prepare(j, began + (G.spare(4000, 3000) if near else G.spare(2000, 1000))):
 			if _regions[done].has("swap"):
 				j.set = true

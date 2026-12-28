@@ -883,30 +883,6 @@ static func shores_at(c: Vector3, r: float) -> Array:
 	return out
 
 
-const CLEAR := 12.0  # ближе к мели судно без нужды не ставят, м
-
-
-func deep_at(p: Vector3, need: float) -> bool:
-	var l := G.world.water_level(p.x, p.z)
-	return l > -900.0 and l - G.world.top(p.x, p.z) >= need
-
-
-## Сколько метров отсюда в эту сторону до мели, дальше CLEAR от борта не смотрят.
-func run_of(p: Vector3, d: Vector3) -> float:
-	var r := 0.0
-	while r < _len * 0.5 + CLEAR and deep_at(p + d * (r + 1.0), draft() + 0.3):
-		r += 1.0
-	return r
-
-
-## Чисто ли кругом этого места: до мели во все стороны не ближе CLEAR от борта.
-func roomy_at(p: Vector3) -> bool:
-	for i in 12:
-		if not deep_at(p + Vector3(cos(i * TAU / 12.0), 0, sin(i * TAU / 12.0)) * (_len * 0.5 + CLEAR), draft() + 0.3):
-			return false
-	return true
-
-
 ## Спустить судно на воду. Со стапеля - выбивают подпорки, и оно съезжает по полозьям; лодку толкают руками. shores - подпорки под ним.
 func go_water(slip := false, shores: Array = []) -> void:
 	held = false
@@ -1009,9 +985,7 @@ func go_water(slip := false, shores: Array = []) -> void:
 				swims = true  # всплыло: дальше идёт с разгона, люди отпустили борта
 				if is_instance_valid(t):
 					t.finish()
-			# Под килем уже глубоко, а мель ещё в двух шагах за кормой, и первый же ветер вынес бы судно обратно на неё: отводят
-			# дальше, пока кругом не станет чисто, а в узкой воде - до её середины.
-			if not far or gone - since > 3.0 and bed >= -draft() - spare or bed < -draft() - spare and (_len <= 6.6 or roomy_at(at) or run_of(at, d) <= maxf(run_of(at, -d), _len * 0.5 + 2.0)):
+			if not far or bed < -draft() - spare or gone - since > 3.0:
 				break
 			var bow := Vector3(at.x, l + 0.5, at.z)
 			if not G.ray(bow, bow + d * (_len * 0.5 + 5.0), G.LAYER_BUILD | G.LAYER_VEHICLE, [get_rid()]).is_empty():
@@ -2119,7 +2093,7 @@ func _buoy(dt: float) -> float:
 		apply_central_force(f)
 		apply_torque(tq)
 		_kept = [f, tq, slow, wet / maxf(total, 0.01)]
-		if stuck and not (pilot and pilot.leads()):  # увязший киль держит, но шестами и верпом его как раз и выдёргивают
+		if stuck:
 			linear_velocity *= 1.0 - minf(0.9, dt * 5.0)
 			angular_velocity.y *= 1.0 - minf(0.9, dt * 5.0)
 		if driven and not moored:
@@ -2323,14 +2297,13 @@ func _rolling(dt: float) -> void:
 
 var docked := false  # поставлено на стапель: это не гибель
 var stuck := false  # сидит на мели
-var _clear_n := 0  # сколько секунд подряд под килем чисто
 var _shallow := 0.0
 
 
 ## Мель: у большого судна запас воды под килем считаем сами. Мелеет - предупреждаем, и есть время отвернуть; потом киль садится
 ## в грунт, и ход пропадает, пока дно не подкопать.
 func _shoal() -> void:
-	if not _afloat and not beached() or bilge.keel_piece == null or hauling or not tow.is_empty():
+	if not _afloat or _len < 10.0 or bilge.keel_piece == null or hauling or not tow.is_empty():
 		stuck = false
 		return
 	var k := bilge.keel_piece
@@ -2340,41 +2313,23 @@ func _shoal() -> void:
 		var p := global_transform * k.xf * Vector3(k.size.x * x, 0, 0)
 		room = minf(room, low - (G.world.surface(p.x, p.z, low + 3.0) if G.terrain.loaded(p) else G.world.height(p.x, p.z)))
 	var mine := G.player.deck == self or G.player.vehicle == self
-	var c := G.folk.fleet.of(self) if folk == "" else null
-	var men := c != null and c.go and not c.ashore and not c.mates.is_empty()
-	# Лодка к берегу подходит вплотную нарочно: о мелкой воде ей не кричат, а сидящей считают ту, что с командой и не идёт.
-	var small := _len < 10.0
-	if small and not men:
-		stuck = false
+	if room > 0.9:
 		_shallow = 0.0
-		return
-	if room > 0.12:
-		# Волна то поднимает судно над дном, то сажает обратно: снялось, когда под килем чисто и на подошве волны.
-		_clear_n += 1
-		if stuck and (_clear_n > 4 or room > 0.9):
+		if stuck:
 			stuck = false
-			if mine:
-				G.say(Lang.t("Снялись с мели!"), "ok")
-		if room > 0.9:
-			_shallow = 0.0
-			return
-	else:
-		_clear_n = 0
-	if small and room > 0.05:
+			G.say(Lang.t("Снялись с мели!"), "ok")
 		return
-	if _shallow == 0.0 and mine and not moored and not small:
+	if room > 0.12 and stuck:
+		stuck = false
+		G.say(Lang.t("Снялись с мели!"), "ok")
+	if _shallow == 0.0 and mine and not moored:
 		G.say(Lang.t("Мелко! Под килем %s м. Отворачивай на глубину") % G.fmt(maxf(0.0, room)), "bad")
 		G.snd.any("creak", 3, global_position, 2.0)
 	_shallow += 1.0
-	if room < 0.05 and _shallow > (3.0 if small else 9.0) and not stuck and not moored and (not small or G.flat(linear_velocity).length() < 0.3):
+	if room < 0.05 and _shallow > 9.0 and not stuck and not moored:
 		stuck = true
 		if mine:
-			G.say(Lang.t("Сели на мель. Команда стаскивает судно на глубину") if men else Lang.t("Сели на мель. Нырни и подкопай грунт под килем лопатой, судно всплывёт само"), "bad")
-
-
-## Сидит на берегу у самой воды, но уже не плавает: корпус почти весь над ней.
-func beached() -> bool:
-	return not _afloat and not held and not hauling and stowed == null and _wheels.is_empty() and G.world.water_level(global_position.x, global_position.z) > -900.0
+			G.say(Lang.t("Сели на мель. Нырни и подкопай грунт под килем лопатой, судно всплывёт само"), "bad")
 
 
 func _storm() -> void:
@@ -2563,9 +2518,6 @@ func oar_call() -> Array:
 	return range(rows.size()).filter(func(i: int) -> bool: return i != _mine) if _call > 0.0 else []
 
 
-var oars_till := 0  # до какого мига команда идёт на вёслах, убрав паруса
-
-
 ## Зовут на вёсла, когда гребёт сам игрок, когда парусов нет или когда они подняты, а ветер от них толку не даёт.
 func _need_oars() -> bool:
 	if not _afloat or moored or sunk or not driven or led:
@@ -2574,8 +2526,6 @@ func _need_oars() -> bool:
 		return absf(throttle) > 0.1
 	if throttle < 0.1:
 		return false
-	if oars_till > Time.get_ticks_msec():
-		return true
 	var up := 0.0
 	var cloth := false
 	for p: Build.Piece in rig.spars + rig.lines:

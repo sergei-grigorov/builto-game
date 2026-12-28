@@ -351,8 +351,7 @@ func work(dt: float) -> void:
 				_climb()
 				_at_ship("give")
 		"raise":
-			# Заказ закрыт, а судно у борта: шлюпку всё равно поднимают на глазах, а не убирают в тот же миг.
-			if hang(dt, true) or ship.lost or ship.sunk:
+			if hang(dt, true) or off:
 				done = true
 		"park":
 			_rest(dt)

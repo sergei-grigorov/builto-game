@@ -183,36 +183,29 @@ class Meter extends Node:
 		var log: Array = m.log
 		if not log.is_empty() and log[-1][3] != (s != null):
 			log.clear()
-		log.append([at, yaw, q._gait, s != null, q.state == "sit"])
+		log.append([at, yaw, q._gait, s != null])
 		if log.size() > 80:
 			log.pop_front()
 		# Туда-обратно на месте за последнюю секунду: разворот больше шести градусов - уже виден.
 		var last := log.slice(-20)
 		if last.size() == 20:
 			var from: Vector3 = last[0][0]
-			# Разворот - когда повернул назад больше шести градусов от самого дальнего края. Дрожь в полградуса в конце поворота не в счёт, но и
-			# не прячет поворот, что за ней.
 			var flips := 0
-			var cum := 0.0
-			var lo := 0.0
-			var hi := 0.0
-			var way := 0
+			var sum := 0.0
+			var way := 0.0
 			for i in range(1, last.size()):
-				cum += angle_difference(float(last[i - 1][1]), float(last[i][1]))
-				lo = minf(lo, cum)
-				hi = maxf(hi, cum)
-				if way >= 0 and hi - cum > 0.1:
-					flips += int(way != 0)
-					way = -1
-					lo = cum
-				elif way <= 0 and cum - lo > 0.1:
-					flips += int(way != 0)
-					way = 1
-					hi = cum
+				var d := angle_difference(float(last[i - 1][1]), float(last[i][1]))
+				if absf(d) < 0.004:
+					continue
+				if signf(d) != way:
+					flips += int(way != 0.0 and absf(sum) > 0.1)
+					way = signf(d)
+					sum = 0.0
+				sum += d
 			if flips >= 3 and last.all(func(e: Array) -> bool: return (e[0] as Vector3).distance_to(from) < 0.4):
 				_fail("spin", q, m, flips)
 		# Четыре секунды шагает, а топчется на пятачке.
-		if log.size() == 80 and not log.any(func(e: Array) -> bool: return e[4]):  # кто сидит в лодке, того качает волна, а ноги стоят
+		if log.size() == 80:
 			var path := 0.0
 			var from: Vector3 = log[0][0]
 			var far := 0.0
@@ -386,8 +379,6 @@ func _boats(m: Meter, w: Dictionary, mins: float, f: Transform3D) -> void:
 		for q: Variant in men:
 			if is_instance_valid(q):
 				wet += int((q as Person)._afloat)
-				if (q as Person)._afloat and wet == 1:
-					print("      поплыл через %.1f с: %s у %s, до лодки %.1f м, до игрока %.1f, лезет %s, дело %s" % [i * 0.4, (q as Person).pname, (q as Person).global_position.snappedf(0.01), (q as Person).global_position.distance_to(o.global_position) if is_instance_valid(o) else -1.0, (q as Person).global_position.distance_to(P.global_position), (q as Person).boarding != null, (q as Person).brain.label(q).replace("\n", " ") if (q as Person).brain else "-"])
 				if i == 4:
 					await T.aim((q as Person).global_position)
 					await T.shot("ft_leave")
@@ -420,33 +411,6 @@ func _f(_mins: float) -> void:
 		T.ok(is_nan(Person.lofty(h)) and absf(q.global_position.y - G.world.top(q.global_position.x, q.global_position.z)) < 0.12, "%s: слез на землю, выше неё на %.2f, отошёл на %.1f м" % [list[i], q.global_position.y - G.world.top(q.global_position.x, q.global_position.z), G.flat(q.global_position).distance_to(G.flat(o + Vector3((i - 2) * 2.6, 0, 0)))])
 		G.folk.people.erase(q)
 		q.queue_free()
-	# Идёт мимо стоящего игрока: берёт стороной заранее, а не сворачивает под ногами.
-	var me := o + Vector3(0, 0, 9.0)
-	await T.stand(Vector3(me.x, G.world.top(me.x, me.z) + 0.3, me.z))
-	var from := me + Vector3(-9.0, 0, 0.1)
-	from.y = G.world.top(from.x, from.z)
-	var walk := Pass.new()
-	walk.polite = true
-	walk.goal = me + Vector3(9.0, 0, 0.1)
-	var w := Brain.spawn(v, 71, "farmer", from, walk, true)
-	w.global_position = from
-	w._yaw = -PI * 0.5
-	var yaws: Array[float] = []
-	var least := INF
-	var sharp := 0.0
-	for i in 600:
-		await T.get_tree().physics_frame
-		if w.global_position.x > me.x + 6.0:
-			break
-		least = minf(least, G.flat(w.global_position).distance_to(G.flat(P.global_position)))
-		yaws.append(w._yaw)
-		if yaws.size() > 60:
-			sharp = maxf(sharp, absf(angle_difference(yaws[-19], yaws[-1])))
-	T.ok(w.global_position.x > me.x + 5.0, "прошёл мимо игрока: за %d шагов, от него %.1f м" % [yaws.size(), G.flat(w.global_position).distance_to(G.flat(P.global_position))])
-	T.ok(sharp < 0.7 and least > 1.0, "обошёл по дуге: за треть секунды повернул самое большее на %.2f, ближе всего %.1f м" % [sharp, least])
-	G.folk.people.erase(w)
-	w.queue_free()
-	await T.stand(o + Vector3(0, 0.3, 5.0))
 	# Издали стоит, а опоры под ним нет: падает, а не висит.
 	var far := o + Vector3(0, 0, -27.0)
 	far.y = G.world.top(far.x, far.z)
@@ -456,14 +420,6 @@ func _f(_mins: float) -> void:
 	T.ok(q._afar and q.global_position.y - G.world.top(q.global_position.x, q.global_position.z) < 0.3, "издали без опоры не висят: в %.0f м, над землёй %.2f" % [q.global_position.distance_to(P.global_position), q.global_position.y - G.world.top(q.global_position.x, q.global_position.z)])
 	G.folk.people.erase(q)
 	q.queue_free()
-
-
-class Pass extends Brain:
-	var goal := Vector3.ZERO
-
-	func drive(q: Person, _dt: float) -> Array:
-		q.state = "walk"
-		return [Brain.to(q, goal).normalized(), 1.5]
 
 
 class Stay extends Brain:

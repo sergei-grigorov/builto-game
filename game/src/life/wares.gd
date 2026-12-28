@@ -129,12 +129,6 @@ func lay(list: Array) -> void:
 	if not _box.disabled:
 		(_box.shape as BoxShape3D).size = all.size.max(Vector3.ONE * 0.1)
 		_box.position = all.get_center()
-		_make_room()
-
-
-## Штабель вырос на том месте, где кто-то стоит: тот отходит, а не остаётся внутри.
-func _make_room() -> void:
-	Person.clear_out(global_transform * _box.transform, (_box.shape as BoxShape3D).size * 0.5)
 
 
 ## Взгляд на штабель: чей груз, сколько ещё везти, своё можно забрать руками.

@@ -2417,15 +2417,11 @@ func _port_known(v: Dictionary) -> bool:
 	if not _scouting.has(v.id):
 		_scouting[v.id] = true
 		var job := _port_job(v)
-		var me := {"id": v.id}
-		var others := Mouth.others(v)
 		G.job(func() -> void:
 			var got := Port.scout(job)
-			if not got.is_empty():
-				got.spit = Mouth.spit(me, got, others)
 			(func() -> void:
 				_scouting.erase(v.id)
-				v.port_site = got).call_deferred(), true, Vector3.INF, false)
+				v.port_site = got).call_deferred(), false, Vector3.INF, false)
 	return false
 
 

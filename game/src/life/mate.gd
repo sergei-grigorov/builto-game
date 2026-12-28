@@ -961,7 +961,7 @@ func _canvas_due() -> bool:
 
 ## Сколько этого паруса нужно сейчас. Круто к ветру прямые паруса только толкают назад: их убирают и идут под косыми.
 func _cloth(p: Build.Piece) -> float:
-	if not s.go or s.lee or ship.pilot and ship.pilot.held() or ship.oars_till > Time.get_ticks_msec():
+	if not s.go or s.lee or ship.pilot and ship.pilot.held():
 		return 0.0
 	var want := s.canvas if G.sky.wind < 0.85 else minf(s.canvas, 0.35)
 	if p.fix == "yard":
@@ -1452,8 +1452,6 @@ func _tack(dt: float) -> float:
 	if absf(d) > wide - 0.07:
 		_board_t = -1.0
 		return s.course
-	if _by_oars(dt):
-		return s.course
 	var leg := 38.0 + (ship._len * 1.5 if square else 0.0)
 	if _board_t < 0.0:
 		# Курс почти точно на ветер: ложатся на тот борт, куда нос уже смотрит.
@@ -1466,24 +1464,6 @@ func _tack(dt: float) -> float:
 		_board = -_board
 		_board_t = leg
 	return up + wide * _board
-
-
-var _oars := false
-var _oars_t := 0.0
-
-
-## Ветер в лоб, а на судне есть вёсла и кому грести: паруса убирают и идут прямо, а не лавируют у берега от мели к мели.
-func _by_oars(dt: float) -> bool:
-	_oars_t -= dt
-	if _oars_t <= 0.0:
-		_oars_t = 1.0
-		var was := _oars
-		_oars = not ship.rows.is_empty() and s.alert == "" and ship.water <= 0.12 and DeckLine.able(ship) > 0
-		if _oars and not was:
-			G.say(Lang.t("%s: ветер в лоб, убираем паруса и идём на вёслах") % m.name)
-	if _oars:
-		ship.oars_till = Time.get_ticks_msec() + 1500
-	return _oars
 
 
 ## Круче этого к ветру судно не идёт.
@@ -1503,7 +1483,7 @@ func _steer(q: Person, dt: float) -> void:
 		ship.throttle = move_toward(ship.throttle, 0.0, dt)
 		return
 	ship.moored = false
-	if not ship.led and (ship._afloat or ship.beached()):
+	if not ship.led and ship._afloat:
 		if ship.pilot == null:
 			ship.pilot = Pilot.new(ship)
 		if ship.pilot.steer(self, dt):

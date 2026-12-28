@@ -28,12 +28,15 @@ func setup(name: String, bones: Array, parents: Dictionary, material: String) ->
 			set_bone_parent(b, q)
 		set_bone_rest(b, Transform3D(Basis.IDENTITY, joints[b] - (joints[q] if q >= 0 else Vector3.ZERO)))
 	reset_bone_poses()
-	var rest := PackedVector3Array()
+	_now.clear()
+	_put.clear()
+	_at.clear()
+	_stood.clear()
 	for b in bones.size():
-		rest.append(get_bone_rest(b).origin)
-	_pose.setup(self, rest)
-	if _idx.has("legL") and _idx.has("hips"):
-		_pose.track(PackedInt32Array(["hips", "legL", "legR", "chest", "armL", "armR", "head"].map(func(q: String) -> int: return _idx.get(q, -1))))
+		_now.append(Quaternion.IDENTITY)
+		_put.append(Quaternion.IDENTITY)
+		_at.append(get_bone_rest(b).origin)
+		_stood.append(get_bone_rest(b).origin)
 	mi = MeshInstance3D.new()
 	mi.mesh = m
 	mi.material_override = G.mat(material)
@@ -48,44 +51,42 @@ func joint(b: String) -> Vector3:
 	return joints[_idx[b]]
 
 
-# Поза считается в ядре, а скелету отдаётся, когда разницу видно, см. BuiltoPose: любая тронутая кость заставляет движок заново сложить весь
-# скелет, вещи в руках и шкуру на видеочипе, а дыхание стоящего поодаль - сотые доли точки экрана.
-var _pose := BuiltoPose.new()
-var _now: Array[Quaternion]:  # поза, какая должна быть; проверкам
-	get:
-		return _pose.wanted()
-var _put: Array[Quaternion]:  # какая отдана скелету
-	get:
-		return _pose.given()
-var _fine: float:  # четверть точки экрана на таком удалении, рад и м; 0 - удаление неизвестно, отдаётся всё
-	get:
-		return _pose.fine()
-var _late_fine: float:  # при какой точности придержано
-	get:
-		return _pose.late_fine()
+# Поза считается здесь, а скелету отдаётся, когда разницу видно. Любая тронутая кость заставляет движок заново сложить весь скелет, вещи в руках
+# и шкуру на видеочипе, а дыхание стоящего поодаль - сотые доли точки экрана. Ошибка не копится: сглаживание идёт по своей позе, не по отданной.
+var _now: Array[Quaternion] = []  # поза, какая должна быть
+var _put: Array[Quaternion] = []  # какая отдана скелету
+var _at: PackedVector3Array  # то же про места костей
+var _stood: PackedVector3Array
+var _fine := 0.0  # четверть точки экрана на таком удалении, рад и м; 0 - удаление неизвестно, отдаётся всё
+var _late := false  # есть неотданное
+var _late_fine := 0.0  # при какой точности придержано
+var _moved := -1  # кадр, в котором скелет уже тронут: остальные кости идут следом сразу
 
 
 ## Повернуть кость; k - насколько быстро, 1 - сразу.
 func pose(b: String, r: Vector3, k: float) -> void:
-	if _pose.pose(_idx[b], r, k):
-		_stir()
+	var i: int = _idx[b]
+	turn_to(i, _now[i].slerp(Quaternion.from_euler(r), k) if k < 1.0 else Quaternion.from_euler(r))
 
 
 ## Поставить кость в этот поворот.
 func turn_to(i: int, q: Quaternion) -> void:
-	if _pose.turn_to(i, q):
+	_now[i] = q
+	if _fine > 0.0 and _moved != Engine.get_process_frames():
+		if (q - _put[i]).length_squared() < _fine * _fine * 0.25:  # разность кватернионов - половина угла
+			_hold()
+			return
+		_moved = Engine.get_process_frames()
+		settle()
+	if _put[i] != q:
 		_stir()
-
-
-## Человек идёт или просто стоит: все кости одним вызовом, см. BuiltoPose.walk.
-func walk(k: float, head_k: float, s: float, swing: float, a: float, run: float, leg: float, sole: float, look: float, tm: float, carry: int) -> void:
-	if _pose.walk(k, head_k, s, swing, a, run, leg, sole, look, tm, carry):
-		_stir()
+	_put[i] = q
+	set_bone_pose_rotation(i, q)
 
 
 ## Как повёрнута кость.
 func turned(b: String) -> Quaternion:
-	return _pose.turned(_idx[b])
+	return _now[_idx[b]]
 
 
 ## Поза на экране сменилась: живую тень рядом пора снять заново.
@@ -94,16 +95,42 @@ func _stir() -> void:
 		Shade.stir = Engine.get_process_frames()
 
 
+func _hold() -> void:
+	if not _late:
+		_late = true
+		_late_fine = _fine
+
+
 ## Отдать скелету всё придержанное.
 func settle() -> void:
-	if _pose.settle():
-		_stir()
+	if not _late:
+		return
+	_late = false
+	_stir()
+	for i in _now.size():
+		if _put[i] != _now[i]:
+			_put[i] = _now[i]
+			set_bone_pose_rotation(i, _now[i])
+		if _stood[i] != _at[i]:
+			_stood[i] = _at[i]
+			set_bone_pose_position(i, _at[i])
 
 
 ## Сдвиг кости от её места - для приседа и подскока.
 func shift(b: String, v: Vector3, k: float) -> void:
-	if _pose.shift(_idx[b], v, k):
+	var i: int = _idx[b]
+	var p := _at[i].lerp(get_bone_rest(i).origin + v, k)
+	_at[i] = p
+	if _fine > 0.0 and _moved != Engine.get_process_frames():
+		if p.distance_squared_to(_stood[i]) < _fine * _fine:
+			_hold()
+			return
+		_moved = Engine.get_process_frames()
+		settle()
+	if _stood[i] != p:
 		_stir()
+	_stood[i] = p
+	set_bone_pose_position(i, p)
 
 
 ## Без шкуры: у кого она пухлая, руном, под ней другое тело. Мясо красное.
@@ -127,8 +154,9 @@ func _wait() -> void:
 
 ## Близко ли глаза. Обратно к простому телу - на пару шагов дальше, чем к подробному: на границе никто не мигает.
 func near(dist: float, edge: float) -> void:
-	if _pose.set_fine(dist * deg_to_rad(G.player.camera.fov) / 4320.0):  # 1080 строк на экран, четверть строки
-		_stir()
+	_fine = dist * deg_to_rad(G.player.camera.fov) / 4320.0  # 1080 строк на экран, четверть строки
+	if _late and _fine < _late_fine * 0.5:
+		settle()  # подошли ближе, а позу больше никто не меняет: лежит или спит
 	var cast := dist < Shade.REACH + 5.0  # дальше тень растаяла: в снимок теней такое тело не идёт
 	var want := (0 if shut else 1) | (Shade.LIVE if cast else 0)
 	if want != mi.layers:

@@ -32,7 +32,6 @@ var _flakes: CPUParticles3D
 var _flash := 0.0
 var _drift := 0.0
 var _cave := 0.0
-var haze := Vector2.ZERO  # где дымка начинается и где закрывает всё, м
 var _env: Environment
 var _shut := 0.0  # насколько над головой закрыто
 var _tick := 0.0
@@ -377,12 +376,8 @@ func _apply() -> void:
 		k *= _shut * (0.45 + 0.55 * _cave)  # темнеет от свода над головой, а не от глубины: в открытую яму светит небо
 		shade = shade.lerp(Vector3(0.050, 0.052, 0.064), k)
 		fog_c = fog_c.lerp(Color("121018"), _cave)
-		# Темнота сгущается раньше, чем кончается загруженная земля (32 м): иначе дальний свод обрывается ровным пятном.
-		# Мешают доли, а не метры: пещера почти никогда не закрыта наглухо, и от дневных сотен метров осталось бы полсотни.
-		var shut := clampf(_cave / 0.85, 0.0, 1.0)
-		begin = lerpf(begin, 14.0, shut)  # дальше света факела
-		end = 1.0 / lerpf(1.0 / end, 1.0 / 28.0, shut)
-		thick = lerpf(thick, 1.0, shut)
+		end = lerpf(end, 30.0, _cave)
+		thick = lerpf(thick, 1.0, _cave)
 		sun *= 1.0 - _cave
 		cam_low = _cave
 	else:
@@ -393,7 +388,6 @@ func _apply() -> void:
 	sun += Vector3.ONE * _flash * 1.5
 	RenderingServer.global_shader_parameter_set("sun_light", Vector4(sun.x, sun.y, sun.z, 0.0))
 	var fl := fog_c.srgb_to_linear()
-	haze = Vector2(begin, end)
 	RenderingServer.global_shader_parameter_set("fog_tint", Vector4(fl.r, fl.g, fl.b, begin))
 	RenderingServer.global_shader_parameter_set("fog_span", Vector4(1.0 / maxf(end - begin, 1.0), thick, 0.0, 0.0))
 	_mat.set_shader_parameter("hor", hor)
@@ -407,7 +401,7 @@ func _apply() -> void:
 	_mat.set_shader_parameter("moon", 1.0 if moon else 0.0)
 	_mat.set_shader_parameter("cover", lerpf(0.42, 1.05, over))
 	_mat.set_shader_parameter("hide", cam_low)
-	var void_c := Color("9fc6cf").lerp(fog_c, maxf(maxf(cam_low, night), clampf(_cave / 0.85, 0.0, 1.0)))  # за краем нарисованного - дымка этого часа: в пещере и ночью щель на стыке не светится днём
+	var void_c := Color("9fc6cf").lerp(fog_c, maxf(cam_low, night))  # за краем нарисованного - дымка этого часа: в пещере и ночью щель на стыке не светится днём
 	if not _env.background_color.is_equal_approx(void_c):
 		_env.background_color = void_c
 	_mat.set_shader_parameter("fog_col", fog_c)

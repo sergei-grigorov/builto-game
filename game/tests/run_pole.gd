@@ -22,7 +22,6 @@ func run(t: Node, seed_v: int) -> void:
 		t.ok(not b.is_empty(), "пологий берег найден")
 		if not b.is_empty():
 			if "r" in only or "s" in only:
-				await _bob(b)
 				await _sand(b, only)
 			if "v" in only:
 				await _built(b)
@@ -111,27 +110,6 @@ func _top() -> String:
 	return "" if G.player.acts.list.is_empty() else str(G.player.acts.list[0].n)
 
 
-## Плавучее ходит вместе с волной, а не подпрыгивает само собой.
-func _bob(b: Dictionary) -> void:
-	var at: Vector3 = b.w - b.d * 4.0
-	# Сперва подходят: вдали земли ещё нет, и вещь сразу ушла бы в запись о далёких.
-	var by: Vector3 = b.w + b.d * 3.6
-	await T.stand(Vector3(by.x, G.world.top(by.x, by.z) + 0.3, by.z))
-	var r := G.loose.spawn(_logs(4), Transform3D(Basis.IDENTITY, Vector3(at.x, float(b.y) + 0.3, at.z)), Vector3.ZERO)
-	r.towed = true  # за своей следят, в мелочь у берега не уберут
-	await T.sec(5.0)
-	var fast := 0.0
-	for i in 180:
-		await T.get_tree().physics_frame
-		if not is_instance_valid(r):
-			break
-		fast = maxf(fast, absf(r.linear_velocity.y))
-	T.ok(is_instance_valid(r), "связка на воде цела")
-	T.ok(fast < 0.6, "связка на воде качается с волной: вверх-вниз не быстрее %.2f м/с" % fast)
-	if is_instance_valid(r):
-		r.queue_free()
-
-
 func _sand(b: Dictionary, only: String) -> void:
 	var P := G.player
 	var tug := P.acts.tug
@@ -184,14 +162,9 @@ func _sand(b: Dictionary, only: String) -> void:
 	await T.shot("i_pull1")
 	await T.sec(0.9)
 	var rest := r.global_position
-	var high := r.global_position.y - G.water.level(r.global_position)
 	T.ok(tug.out < out0 - 0.2, "верёвка короче: было %.2f, стало %.2f" % [out0, tug.out])
 	await T.sec(1.5)
-	print("    после отпускания: сдвиг ", (r.global_position - rest).snappedf(0.01), ", верёвки %.2f, до узла %.2f, на плаву %.1f, глубина под ней %.2f, скользко %s, выбирает %s, рывков %d, скорость %s, лежит %s" % [tug.out, G.flat(tug._nose() - P.global_position).length(), tug._sea, _deep(r.global_position), tug._was_slick, tug.hauling, tug._strokes, (r as LooseItem).linear_velocity.snappedf(0.01), (r as LooseItem).freeze])
-	# Край связки уже на плаву: вверх-вниз её носит волна, и по высоте меряют от воды, а не от прежнего места.
-	var up := r.global_position.y - G.water.level(r.global_position) - high if (r as LooseItem)._wet else r.global_position.y - rest.y
-	var off := G.flat(r.global_position - rest).length()
-	T.ok(off < 0.15 and absf(up) < 0.15, "отпустил - груз стоит: в плане %.2f м, по высоте %.2f" % [off, up])
+	T.ok(r.global_position.distance_to(rest) < 0.15, "отпустил - груз стоит: %.2f м" % r.global_position.distance_to(rest))
 	var energy := P.energy
 	P.acts.press(0)
 	for i in 6:
@@ -380,7 +353,7 @@ func _both(o: Vector3) -> void:
 	T.ok(P.deck == v, "стоим на большом плоту")
 	tug.take(r)
 	r.towed = true
-	r.towed = true  # за своей следят, в мелочь у берега не уберут
+	r.tow()
 	await T.aim(r.global_position)
 	var a0 := v.global_position
 	var b0 := r.global_position

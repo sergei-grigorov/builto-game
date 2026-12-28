@@ -13,7 +13,6 @@ var _same := ""  # «как есть»: повторяется в начале, 
 var _empty := ""
 const WALLS: Array[String] = ["house", "built", "clean", "lite", "multi:built"]
 const GOODS: Array[String] = ["solid", "solid:skin"]
-const LEAVES: Array[String] = ["leaf", "leaf_near", "leaf:0", "leaf:1", "leaf:2", "leaf:3", "leaf:4"]
 const PLANTS: Array[String] = ["multi", "multi:plain", "multi:grass", "grass", "leaf", "leaf:0", "leaf:1", "leaf:2", "leaf:3", "leaf:4", "multi:0", "multi:1", "multi:2", "multi:3", "multi:4"]
 
 var _steps: Array = []
@@ -115,7 +114,6 @@ func _ready() -> void:
 		[Lang.t("постройки: только вершины"), func() -> Callable: return _bony(["house", "built", "clean", "lite"]), PAINT],
 		[Lang.t("мебель и вещи одним цветом"), func() -> Callable: return _flat(GOODS), PAINT],
 		[Lang.t("растения одним цветом"), func() -> Callable: return _flat(PLANTS), PAINT],
-		[Lang.t("деревья и кусты: только вершины"), func() -> Callable: return _bony(LEAVES), PAINT],  # остальное - точки листвы и отброшенные у самых глаз
 		[Lang.t("все предметы одним цветом"), func() -> Callable: return _flat(WALLS + GOODS + PLANTS + ["person"]), PAINT],
 		[_empty, func() -> Callable: return _hide(_all())],
 		[_empty + Lang.t(", чёткость 50%"), func() -> Callable:

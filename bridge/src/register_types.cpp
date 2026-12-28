@@ -1,4 +1,3 @@
-#include "builto_pose.hpp"
 #include "builto_structure.hpp"
 #include "builto_world.hpp"
 
@@ -13,7 +12,6 @@ void initialize(godot::ModuleInitializationLevel level) {
     if (level == godot::MODULE_INITIALIZATION_LEVEL_SCENE) {
         GDREGISTER_CLASS(builto::bridge::BuiltoWorld);
         GDREGISTER_CLASS(builto::bridge::BuiltoStructure);
-        GDREGISTER_CLASS(builto::bridge::BuiltoPose);
     }
 }
 void terminate(godot::ModuleInitializationLevel /*level*/) {}

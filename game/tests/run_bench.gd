@@ -7,16 +7,16 @@ func run(t: Node, seed_v: int) -> void:
 	await t.sec(2.0)
 	var was := {}
 	var ground: Array = Terrain.PAINTED + ["terrain_far:mid", "terrain_far:far"]
-	for n: String in Bench.WALLS + Bench.GOODS + Bench.PLANTS + Bench.LEAVES + Water.PAINTS + ground:
+	for n: String in Bench.WALLS + Bench.GOODS + Bench.PLANTS + Water.PAINTS + ground:
 		was[n] = G.mat(n).shader
 	var at := G.player.global_position
 	Bench.run()
 	var b: Bench = G.game.get_children().filter(func(n: Node) -> bool: return n is Bench)[0]
-	t.ok(b._steps.size() <= 46, "шагов %d" % b._steps.size())
+	t.ok(b._steps.size() <= 45, "шагов %d" % b._steps.size())
 	var back := b._bony(["house", "built"])
 	t.ok(["house", "built"].all(func(n: String) -> bool: return not G.mat(n).shader.get_shader_uniform_list().is_empty()), "краска «только вершины» собирается")
 	back.call()
-	for q: Array in [["деревья только вершинами", Bench.LEAVES, b._bony(Bench.LEAVES)], ["вода одним цветом", Water.PAINTS, b._bony(Water.PAINTS)], ["дно одним цветом", ground, b._recut(ground, Bench._bed)]]:
+	for q: Array in [["вода одним цветом", Water.PAINTS, b._bony(Water.PAINTS)], ["дно одним цветом", ground, b._recut(ground, Bench._bed)]]:
 		back = q[2]
 		t.ok(q[1].all(func(n: String) -> bool: return not G.mat(n).shader.get_shader_uniform_list().is_empty()), "краска «%s» собирается" % q[0])
 		back.call()
