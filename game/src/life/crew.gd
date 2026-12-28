@@ -472,7 +472,8 @@ func _prying() -> Array:
 	var got: Array[int] = []
 	var at := Vector3.INF
 	# Втроём ходят реже: сперва скидывают побольше, потом уносят. По три доски за ходку три новосёла возились с одним домом почти полдня.
-	var most := 3 if ids.size() < 60 and _at_home().size() > 4 else 6 if ids.size() < 200 else 10
+	var few := _at_home().size() <= 4
+	var most := 8 if few and ids.size() < 200 else 3 if ids.size() < 60 else 6 if ids.size() < 200 else 10
 	for id: int in ids:
 		if _taken.has("tear%d" % id) or not G.build.parts.has(id):
 			continue
@@ -502,7 +503,7 @@ func _prying() -> Array:
 	for i in got.size():
 		var id := got[i]
 		_taken["tear%d" % id] = true
-		steps.append({"go": stand if i == 0 else Vector3.INF, "r": 1.6, "do": "build", "tool": "pick", "t": 1.7 if got.size() < 6 else 0.9, "face": at, "carry": "", "undo": func() -> void:
+		steps.append({"go": stand if i == 0 else Vector3.INF, "r": 1.6, "do": "build", "tool": "pick", "t": 1.7 if got.size() < 6 else 0.6 if few else 0.9, "face": at, "carry": "", "undo": func() -> void:
 			_taken.erase("tear%d" % id)
 			clean.call(), "fn": func() -> void:
 			_taken.erase("tear%d" % id)

@@ -1070,19 +1070,20 @@ static func under(f: Transform3D, x: float, z: float) -> float:
 static func laid(s: Dictionary, f: Transform3D) -> Array:
 	if s.k == "box":
 		return layout(s, f)
-	var a := under(f, -1.2, 0.0)
-	var b := under(f, 1.2, 0.0)
+	var e := 1.4 if s.k in ["log", "plank"] else 1.2  # бревно лежит на концах
+	var a := under(f, -e, 0.0)
+	var b := under(f, e, 0.0)
 	var c := under(f, 0.0, -0.5)
 	var d := under(f, 0.0, 0.5)
-	var x := Vector3(2.4, b - a, 0).normalized()
+	var x := Vector3(e * 2.0, b - a, 0).normalized()
 	var up := Vector3(0, d - c, 1.0).cross(x).normalized()
-	var ends := (a + b + c + d) * 0.25
+	var ends := (a + b) * 0.5 if s.k in ["log", "plank"] else (a + b + c + d) * 0.25
 	# Горб посередине или яма: вещь ложится между ними, чтобы края не висели.
-	var y := ends + clampf((under(f, 0.0, 0.0) - ends) * 0.5, -0.12, 0.12) - 0.01
+	var y := ends + (clampf((under(f, 0.0, 0.0) - ends) * 0.5, -0.12, 0.12) if e < 1.4 else 0.0) - 0.01
 	var hang := 0.0
-	for e: Vector2 in [Vector2(-1.2, -0.5), Vector2(1.2, -0.5), Vector2(-1.2, 0.5), Vector2(1.2, 0.5)]:
-		hang = maxf(hang, y + (b - a) / 2.4 * e.x + (d - c) * e.y - under(f, e.x, e.y))
-	y -= clampf(hang - 0.02, 0.0, 0.10)
+	for o: Vector2 in [Vector2(-e, -0.5), Vector2(e, -0.5), Vector2(-e, 0.5), Vector2(e, 0.5)]:
+		hang = maxf(hang, y + (b - a) / (e * 2.0) * o.x + (d - c) * o.y - under(f, o.x, o.y))
+	y -= clampf(hang - 0.02, 0.0, 0.16)
 	var t := Transform3D(Basis(x, up, x.cross(up)), Vector3(0, y, 0))
 	return layout(s).map(func(q: Array) -> Array: return [q[0], t * (q[1] as Transform3D)])
 

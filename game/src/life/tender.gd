@@ -31,6 +31,7 @@ var _legs := 0  # на каком отрезке пути, как близко �
 var _near := 0.0
 var _vain := 0.0
 var _late := 0.0
+var _unseen := false  # спрятана вместе с судном, см. Vehicle.bare
 
 
 func start() -> void:
@@ -77,7 +78,9 @@ func man_up(v: Dictionary, i: int) -> void:
 			# Гребцы были внизу: поднялись через люк, перешли палубу и сели в шлюпку у борта.
 			q.global_position = out[0]
 			q.reset_physics_interpolation()
-			Boarding.walk(q, out.slice(1) + Boarding.road(out[-1], seat(i)[0], ship), self)])
+			Boarding.aboard_boat(q, ship, self, out.slice(1), seat(i)[0])
+			if q.boarding:
+				q.boarding.wait = i * 2.2])
 
 
 func chart(from: Vector3, to: Vector3) -> void:
@@ -200,6 +203,13 @@ func _physics_process(dt: float) -> void:
 	if not alive():
 		done = true
 		return
+	if is_instance_valid(ship) and ship.bare() and G.flat(ship.global_position).distance_to(G.flat(global_position)) < ship._len * 0.5 + ship._wide + 4.0:
+		visible = false  # судно ещё не показалось: и шлюпка у его борта с ним
+		_unseen = true
+		return
+	if _unseen:
+		_unseen = false
+		visible = true
 	_t += dt
 	_hop -= dt
 	for i in _oars.size():
@@ -217,7 +227,7 @@ func _physics_process(dt: float) -> void:
 func work(dt: float) -> void:
 	match _step:
 		"lower":
-			if _late < 25.0 and (_ask.has("way") and men.size() < 3 or men.any(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).boarding != null)):
+			if _late < 40.0 and (_ask.has("way") and men.size() < 3 or men.any(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).boarding != null)):
 				_late += dt
 				_t = 0.0  # ждут, пока все сядут
 			if hang(dt, false):
@@ -225,6 +235,9 @@ func work(dt: float) -> void:
 				_t = 0.0
 		"take":
 			_put(_side(0.0), ship.global_rotation.y)
+			if _late < 40.0 and men.any(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).boarding != null):
+				_late += dt
+				_t = minf(_t, 8.0)  # кто-то ещё на борту: без него не отходят
 			if _t > 9.0 and _ask.way != null:
 				_go("row", _quay())
 		"row":

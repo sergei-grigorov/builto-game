@@ -172,7 +172,12 @@ func _look_round(name: String) -> void:
 		var hull := Dockside.hull_at(p, 0.3)
 		if h.is_empty() and hull != null and absf((hull.global_transform * Mate.on_deck(hull, hull.global_transform.affine_inverse() * p)).y - p.y) < 0.7:
 			continue  # стоит на палубе судна, тело которого издали убрано
+		var boat: Variant = who.brain.get("boat") if who.brain else null
+		if h.is_empty() and is_instance_valid(boat) and boat is Node3D and (boat as Node3D).visible and who.state == "sit" and Boarding.holds(boat, p):
+			continue  # сидит в шлюпке на талях: дно у неё нарисовано, а тела нет
 		if h.is_empty() and p.y > top + 1.6 and p.y > wet + 1.0:
+			var on := who.hull()
+			print("      кто: ", who.brain.get_script().resource_path.get_file() if who.brain else "житель", " ", who.brain.label(who).replace("\n", " ") if who.brain else "", ", через борт ", who.boarding != null, ", судно ", "нет" if on == null else "видно %s, лепится %s, место на нём %s" % [on.visible, on.bare(), (on.global_transform.affine_inverse() * p).snappedf(0.1)], ", лодка ", "нет" if not is_instance_valid(boat) else str(((boat as Node3D).global_transform.affine_inverse() * p).snappedf(0.1)))
 			ill.append("%s висит на %.1f м у %s, настил порта на %.1f, до игрока %.0f м, под ним деталей %d, судно рядом %s (%s, %s)" % [who.pname, p.y - top, p.snappedf(0.1), Dockside.pave(p), P.global_position.distance_to(p), G.build.structure.near(p, 1.6).size(), Dockside.hull_at(p, 4.0) != null, who.state, who._steps.map(func(x: Dictionary) -> String: return str(x.get("do", "")))])
 	for n: Node in G.loose.get_children():
 		if n is LooseItem and (n as LooseItem).global_position.distance_to(P.global_position) < 80.0:

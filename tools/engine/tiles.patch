@@ -1,0 +1,48 @@
+diff --git a/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp b/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp
+index b30e19c..ca28e69 100644
+--- a/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp
++++ b/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp
+@@ -1250,7 +1250,19 @@ void RenderForwardMobile::_render_scene(RenderDataRD *p_render_data, const Color
+ 			}
+ 		}
+ 
+-		RD::DrawListID draw_list = RD::get_singleton()->draw_list_begin(framebuffer, load_color ? RD::DRAW_CLEAR_DEPTH : (RD::DRAW_CLEAR_COLOR_0 | RD::DRAW_CLEAR_DEPTH), c, 0.0f, 0, p_render_data->render_region, breadcrumb);
++		BitField<RD::DrawFlags> draw_flags = load_color ? RD::DRAW_CLEAR_DEPTH : (RD::DRAW_CLEAR_COLOR_0 | RD::DRAW_CLEAR_DEPTH);
++		if (rb_data.is_valid()) {
++			// Builto: these attachments are overwritten completely, loading their previous contents into the tiles is wasted bandwidth.
++			uint32_t color_index = 1;
++			if (use_msaa) {
++				draw_flags.set_flag(RD::DrawFlags(RD::DRAW_IGNORE_COLOR_0 << color_index)); // Our resolve buffer.
++				color_index++;
++			}
++			if (using_subpass_post_process) {
++				draw_flags.set_flag(RD::DrawFlags(RD::DRAW_IGNORE_COLOR_0 << color_index)); // Our 2D buffer we're copying into.
++			}
++		}
++		RD::DrawListID draw_list = RD::get_singleton()->draw_list_begin(framebuffer, draw_flags, c, 0.0f, 0, p_render_data->render_region, breadcrumb);
+ 		RD::FramebufferFormatID fb_format = RD::get_singleton()->framebuffer_get_format(framebuffer);
+ 
+ 		if (copy_canvas) {
+diff --git a/servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp b/servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp
+index 610ab92..e379027 100644
+--- a/servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp
++++ b/servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp
+@@ -183,13 +183,16 @@ void RenderSceneBuffersRD::configure(const RenderSceneBuffersConfiguration *p_co
+ 
+ 	// Create our color buffer.
+ 	const bool resolve_target = msaa_3d != RSE::VIEWPORT_MSAA_DISABLED;
+-	create_texture(RB_SCOPE_BUFFERS, RB_TEX_COLOR, get_base_data_format(), get_color_usage_bits(resolve_target, false, can_be_storage));
++	// Builto: on tile-based GPUs neither the intermediate color nor the depth has to leave the tile unless something reads it later in the same frame.
++	// The render graph turns the store back on by itself when it finds such a reader. Mobile renderer only; ENV_BG_KEEP is not supported with this.
++	const bool tile_only = !can_be_storage;
++	create_texture(RB_SCOPE_BUFFERS, RB_TEX_COLOR, get_base_data_format(), get_color_usage_bits(resolve_target, false, can_be_storage), RD::TEXTURE_SAMPLES_1, Size2i(), 0, 1, true, tile_only);
+ 
+ 	// TODO: Detect when it is safe to use RD::TEXTURE_USAGE_TRANSIENT_BIT for RB_TEX_DEPTH, RB_TEX_COLOR_MSAA and/or RB_TEX_DEPTH_MSAA.
+ 	// (it means we cannot sample from it, we cannot copy from/to it) to save VRAM (and maybe performance too).
+ 
+ 	// Create our depth buffer.
+-	create_texture(RB_SCOPE_BUFFERS, RB_TEX_DEPTH, get_depth_format(resolve_target, false, can_be_storage), get_depth_usage_bits(resolve_target, false, can_be_storage));
++	create_texture(RB_SCOPE_BUFFERS, RB_TEX_DEPTH, get_depth_format(resolve_target, false, can_be_storage), get_depth_usage_bits(resolve_target, false, can_be_storage), RD::TEXTURE_SAMPLES_1, Size2i(), 0, 1, true, tile_only);
+ 
+ 	// Create our MSAA buffers.
+ 	if (msaa_3d == RSE::VIEWPORT_MSAA_DISABLED) {

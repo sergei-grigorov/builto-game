@@ -287,6 +287,11 @@ func formed() -> bool:
 	return not _dirty and not _moulding
 
 
+## Судно вошло в мир, а его ещё не видно: корпус лепят, и временного вида вместо него нет. Людям на нём стоять пока не на чем.
+func bare() -> bool:
+	return not visible and guise == null and has_meta("raw")
+
+
 var _moulding := false  # хотя бы один корпус ещё в рабочем потоке
 
 

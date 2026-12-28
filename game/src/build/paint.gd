@@ -238,6 +238,8 @@ static func _fresh(q: Build.Piece, p: Build.Piece) -> void:
 		q.v._dirty = true
 	elif p.node and p.data.has("poly"):
 		(p.node as Fitted).tone()
+		if (p.node as Fitted).lean:
+			G.build.fresh(p)  # в проёме стоит простая модель, а она краски не знает: на её место встаёт само окно
 	else:
 		G.build.touch_region(p)
 

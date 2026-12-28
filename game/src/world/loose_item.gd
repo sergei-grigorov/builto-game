@@ -678,6 +678,16 @@ func _whack(q: Node3D, n: Vector3, v: float) -> void:
 ## Вещь не должна уходить под землю: если середина оказалась в породе, поднимаем на поверхность.
 func _rise() -> void:
 	var p := global_position
+	var roof := G.world.top(p.x, p.z)
+	if p.y > roof - 0.4:
+		_open_at = p
+	elif _open_at != Vector3.INF and p.y < roof - 1.5 and _pierced(p):
+		# Мелочь на лету проскочила тонкую корку земли и летит по пещере под ней: место ей наверху, откуда упала.
+		global_position = Vector3(_open_at.x, G.world.top(_open_at.x, _open_at.z) + minf(_size.y, 0.6) * 0.5 + 0.06, _open_at.z)
+		linear_velocity = Vector3.ZERO
+		angular_velocity *= 0.2
+		reset_physics_interpolation()
+		return
 	if G.world.density(p) < 0.2:
 		return
 	for up: float in [0.6, 1.2, 2.5, 5.0, 10.0, 25.0]:
@@ -687,6 +697,18 @@ func _rise() -> void:
 			angular_velocity *= 0.2
 			reset_physics_interpolation()
 			return
+
+
+var _open_at := Vector3.INF  # где её в последний раз видели под открытым небом
+
+
+## Лежит ли порода между тем местом и этим. Упала в открытый провал или в шахту - породы на пути нет.
+func _pierced(p: Vector3) -> bool:
+	var n := clampi(ceili(_open_at.distance_to(p) / 0.4), 2, 80)
+	for i in range(1, n):
+		if G.world.density(_open_at.lerp(p, float(i) / n)) > 0.2:
+			return true
+	return false
 
 
 func _notification(what: int) -> void:

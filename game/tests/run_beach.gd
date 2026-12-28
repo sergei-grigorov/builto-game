@@ -119,6 +119,13 @@ func _gap(list: Array, f: Transform3D, i: int) -> float:
 	var b: AABB = (list[i][1] as Transform3D) * Beach.mesh(list[i][0]).get_aabb()
 	var c := b.get_center()
 	var out := maxf(0.0, b.position.y - Beach.under(f, c.x, c.z))
+	if list[i][0] == "log" and b.size.x > 2.0:
+		# Бревно лежит на концах: под каждым должна быть земля, а посередине ложбина ему не помеха.
+		var t: Transform3D = list[i][1]
+		out = 0.0
+		for e: float in [-0.46, 0.46]:
+			var p := t * Vector3(e, 0, 0)
+			out = maxf(out, p.y - t.basis.y.length() * 0.5 - Beach.under(f, p.x, p.z))
 	for j in list.size():
 		var o: AABB = (list[j][1] as Transform3D) * Beach.mesh(list[j][0]).get_aabb()
 		var over: bool = AABB(o.position * Vector3(1, 0, 1), Vector3(o.size.x, 1, o.size.z)).intersects(AABB(b.position * Vector3(1, 0, 1), Vector3(b.size.x, 1, b.size.z)))

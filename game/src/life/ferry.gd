@@ -284,7 +284,7 @@ func work(dt: float) -> void:
 				_step = "raise"
 				_t = 0.0
 			else:
-				if _late < 25.0 and not o.mine and (men.size() < _need or men.any(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).boarding != null)):
+				if _late < 40.0 and not o.mine and (men.size() < _need or men.any(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).boarding != null)):
 					_late += dt
 					_t = 0.0  # ждут, пока гребцы поднимутся из трюма и сядут
 				if hang(dt, false):

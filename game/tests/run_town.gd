@@ -34,8 +34,30 @@ func run(t: Node, seed_v: int) -> void:
 			print("    пусто: ", v.done[-1])
 	print("    построено: ", v.done)
 	t.ok(v.get("town", false), "стала городом: %s" % str(kinds))
-	for k: String in ["market", "hall", "annex", "rebuild", "wall"]:
+	for k: String in ["market", "hall", "rebuild", "wall"]:
 		t.ok(kinds.has(k), "есть " + k)
+	# К домам каталога пристроек не делают: их смотрим там, где дома прежние, - в поселении из старой записи.
+	var old := {}
+	for q in F.around(P.global_position, 4):
+		if old.is_empty() and q != v and not q.has("hist") and not q.get("born", false) and not q.get("ready", false) and not q.has("streets") and not q.style in ["tent", "stilt"] and not q.get("wild", false):
+			old = q
+	t.ok(not old.is_empty(), "деревня без домов каталога: %s" % old.get("name", "-"))
+	if not old.is_empty():
+		old.born = true
+		old.pop = 16
+		old.knows = {"brick": true, "tiles": true}
+		while not old.get("ready", false):
+			F._found_step(old)
+		old.pop = 16
+		var got := {}
+		for i in 60:
+			if got.has("annex"):
+				break
+			F._start_next(old)
+			F._finish(old)
+			if not (old.done as Array).is_empty():
+				got[old.done[-1]] = int(got.get(old.done[-1], 0)) + 1
+		t.ok(got.has("annex") and not (old.get("annex", {}) as Dictionary).is_empty(), "есть annex: %s" % got)
 	print("    деталей в мире ", G.build.parts.size())
 	P.global_position = v.p + Vector3(20, 14, 26)
 	P.reset_physics_interpolation()

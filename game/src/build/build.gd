@@ -789,16 +789,16 @@ func _ready_made(k: Vector3i) -> void:
 	j.welding = {"done": true}
 	j.room = f.room
 	for q: Array in f.knots:
-		if q[1]:
-			j.panes[(q[0] as Piece).id] = true
+		if q[1] != "":
+			j.panes[(q[0] as Piece).id] = q[1]
 		elif (q[0] as Piece).node == null and (q[0] as Piece).data.has("poly"):
 			open_eye(q[0], true)  # крашеное, кривое или открытое простой моделью не показать: узел ему нужен сразу
 		var n: Node3D = (q[0] as Piece).node
 		if n != null:
 			j.nodes.append(n)
 			if n is Fitted:
-				j.lean[n] = q[1]
-				if not q[1]:
+				j.lean[n] = q[1] != ""
+				if q[1] == "":
 					(n as Fitted).look()
 	for p: Piece in f.hewn:
 		j.hewn[p.id] = p
@@ -818,18 +818,18 @@ static func first(all: Array[Piece], painted: bool, inner: Array[Piece] = []) ->
 	for p in all:
 		if p.data.has("poly"):
 			var q := Fitted.simple(p)
-			out.knots.append([p, not q.is_empty()])
+			out.knots.append([p, "" if q.is_empty() else str(q[0])])  # какой простой моделью показан; пусто - только своим узлом
 			if not q.is_empty():
 				plain.append([[q[0], _pack([q[1]], painted, Color.WHITE)]])
 				if not known.has(q[0]):
 					known[q[0]] = true
 					Fitted.ensure(q)  # мы в рабочем потоке: у каждого дома свои цвета рам, и лепить их в кадре подмены долго
 		elif Rig.soft(p) or p.fix in ["lashed", "sling"] or p.fix == "lamp" and p.data.has("how"):
-			out.knots.append([p, false])
+			out.knots.append([p, ""])
 		elif Notch.of(p.data):
 			out.hewn.append(p)
 		elif p.fix == "lamp":
-			out.knots.append([p, false])  # и сетка в общей куче, и свой узел
+			out.knots.append([p, ""])  # и сетка в общей куче, и свой узел
 		elif Shaped.of(p.data) or p.data.has("nook") or p.item == "trough" or p.data.get("form", "") != "":
 			return {}  # такого в стенах не бывает; встретилось - сложит игра
 	for puff: bool in [false, true]:
@@ -1088,10 +1088,7 @@ static func _drawn(p: Piece, r: Dictionary, eye: Vector3) -> bool:
 	var f := p.node as Fitted
 	if f != null and _on_screen(f._frame, far) and _faces_to(f._frame.mesh, side):
 		return true
-	var q := Fitted.simple(p)
-	if q.is_empty() or not (r.get("panes", {}) as Dictionary).has(p.id):
-		return false
-	var n: MultiMeshInstance3D = r.mm.get(q[0])
+	var n: MultiMeshInstance3D = r.mm.get((r.get("panes", {}) as Dictionary).get(p.id, ""))
 	if not _on_screen(n, far) or n.multimesh.instance_count == 0 or not _faces_to(n.multimesh.mesh, side):
 		return false
 	# Проступает весь дом - проступает и стена; одно окно - на его месте обязано таять прежнее.
@@ -1991,7 +1988,7 @@ func _gather(j: Dictionary, until: float) -> bool:
 							fit.mold_now()
 				j.lean[p.node] = not far.is_empty()  # узел переменится вместе с картинкой, а не раньше неё, см. _finish
 				if not far.is_empty():
-					j.panes[p.id] = true
+					j.panes[p.id] = far[0]
 					list.append([[far[0], _pack([far[1]], painted, Color.WHITE)]])
 		if p.looks_xf != p.xf or p.looks_size != p.size or p.looks_mesh != p.mesh or p.item == "trough" or p.looks_paint != Build._tone(p):
 			p.looks.clear()
@@ -2003,7 +2000,7 @@ func _gather(j: Dictionary, until: float) -> bool:
 			var far := Fitted.simple(p)
 			if not far.is_empty():
 				Fitted.ensure(far)
-				j.panes[p.id] = true
+				j.panes[p.id] = far[0]
 				list.append([[far[0], _pack([far[1]], painted, Color.WHITE)]])
 		if p.data.has("poly") or Rig.soft(p) or p.fix in ["lashed", "sling"] or p.fix == "lamp" and p.data.has("how"):
 			continue

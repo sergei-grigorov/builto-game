@@ -8,8 +8,10 @@ const PACE := 1.7
 const CLIMB := 0.85  # м/с вверх и вниз по борту
 const FAR := 40.0  # дальше через борт не шагают: человек только что взят из дальней записи и здесь ещё не стоял
 const STEPS := 8.0  # ближе этого, м, не переставляют и вне взгляда
+const HOP := 1.1  # м: через такую щель между бортом и настилом шагают
 const STEEP := 1.3  # выше этого не перешагнуть: лезут
 
+var wait := 0.0  # с: столько ещё стоит, пока перелезают другие
 var base: Node3D = null
 var pts: Array[Vector3] = []
 var sp := 0.0
@@ -135,7 +137,7 @@ static func _over(b: Node3D, inside: Vector3, outside: Vector3) -> Array:
 		var rim := t * e
 		var way := (outside - rim) * Vector3(1, 0, 1)
 		var r := 0.2
-		while r <= minf(way.length(), 2.6):
+		while r <= minf(way.length(), HOP):  # дальше не дотянуться: сходят в воду и вылезают на настил, а не идут к нему по воздуху
 			var q := rim + way.normalized() * r
 			q.y = outside.y
 			if sole(q, outside.y) > outside.y - 0.5:
@@ -203,6 +205,20 @@ static func landing(p: Vector3, far := 12.0, skip := 0.0) -> Vector3:
 static func walk(q: Person, way: Array, on: Node3D = null, after := Callable()) -> void:
 	if not way.is_empty():
 		trek(q, [[on, way, false]], after)
+
+
+## С палубы в лодку у борта: к фальшборту против неё, через планширь и на своё место. from - где стоит на судне, deck - дорога до палубы.
+static func aboard_boat(q: Person, ship: Vehicle, boat: Node3D, deck: Array, seat: Vector3) -> void:
+	var inv := ship.global_transform.affine_inverse()
+	var a := inv * seat
+	var from: Vector3 = inv * (deck[-1] as Vector3) if not deck.is_empty() else inv * q.global_position
+	var z := clampf(a.z, -ship._len * 0.36, ship._len * 0.36)
+	var side := 1.0 if a.x >= 0.0 else -1.0
+	var edge := Mate.on_deck(ship, Vector3(side * maxf(0.3, ship._wide * 0.5 - 0.7), 0, z))
+	var way := deck.duplicate()
+	way.append_array(Berth.way(ship, from, edge).map(func(p: Vector3) -> Vector3: return ship.global_transform * p))
+	way.append(ship.global_transform * Vector3(side * ship._wide * 0.5, maxf(edge.y, Freight.brim(ship, z)) + 0.05, z))
+	trek(q, [[ship, way, false], [boat, [seat], false]])
 
 
 ## Пройти дорогу из частей, см. plan.
@@ -344,6 +360,15 @@ static func up(q: Person, s: Vehicle, g: Dictionary, deck: Vector3, after := Cal
 func step(q: Person, dt: float) -> bool:
 	if _on and not is_instance_valid(base):
 		return false  # то, на чём стоял, пропало
+	if wait > 0.0:
+		# Борт переходят по одному: ждёт очереди там, где стоял.
+		wait -= dt
+		sp = 0.0
+		if _on:
+			q.global_position = base.global_transform * _at
+		q.velocity = Vector3.ZERO
+		q.state = "idle"
+		return true
 	_t += dt
 	var t := base.global_transform if _on else Transform3D.IDENTITY
 	var left := dt
@@ -383,6 +408,10 @@ func step(q: Person, dt: float) -> bool:
 		q.brain.task = _task
 		q.brain.tool = ""
 	if pts.is_empty() and not _legs.is_empty():
+		var l: Array = _legs[0]
+		if l[0] != null and is_instance_valid(l[0]) and not l[2] and q.global_position.distance_to((l[0] as Node3D).global_transform * (l[1][0] as Vector3)) > 5.0:
+			_after = Callable()  # лодка отошла: по воздуху за ней не идут, остаётся, где стоит
+			return false
 		_next(q.global_position)
 		return true
 	if pts.is_empty():

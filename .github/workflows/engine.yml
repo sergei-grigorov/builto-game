@@ -1,0 +1,42 @@
+name: Движок
+
+# Шаблон Android с нашими заплатками, см. tools/engine/build.sh. Собирается только по просьбе: ветка engine/что-угодно.
+
+on:
+  push:
+    branches: ['engine/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Шаблон Android arm64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Сборка
+        run: |
+          set -eo pipefail
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+          export JAVA_HOME="$JAVA_HOME_17_X64" PATH="$JAVA_HOME_17_X64/bin:$PATH"
+          bash tools/engine/build.sh android "$HOME/template" > /tmp/engine.log 2>&1 || { tail -80 /tmp/engine.log; df -h /; exit 1; }
+          tail -14 /tmp/engine.log
+          tar c -C "$HOME" template | zstd -T0 -6 -o /tmp/godot-san.tar.zst # под этим именем шаблон берёт сборка пакета
+      - uses: actions/upload-artifact@v7
+        with:
+          name: godot-android-ed1daf0bf-tiles
+          path: /tmp/godot-san.tar.zst
+          retention-days: 90

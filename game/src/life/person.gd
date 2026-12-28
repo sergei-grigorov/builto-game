@@ -464,6 +464,59 @@ func veil(on: bool) -> void:
 		reset_physics_interpolation()
 
 
+var _hid_on: Vehicle = null  # судно, которого ещё не видно: и он с ним, а не в пустоте над водой
+var _hid_at := Vector3.ZERO
+var _hull_t := 0
+
+
+## Одно правило на всех, кто при судне, чем бы ни был занят: пока судна не видно - только вошло в мир или меняет вид, - его людей не видно
+## тоже. Каждый держится своего места в осях судна и ничего не делает, а показалось судно - живёт дальше с того же места.
+func _waits_hull() -> bool:
+	if _hid_on == null:
+		if brain == null and boarding == null:
+			return false
+		var now := Engine.get_physics_frames()
+		if now < _hull_t:
+			return false
+		var s := hull()
+		if s == null or not s.bare():
+			_hull_t = now + 8 if s else now + 20
+			return false
+		if G.flat(s.global_position).distance_to(G.flat(global_position)) > s._len * 0.5 + s._wide + 4.0:
+			return false  # на берегу или в пути: своя опора у него есть
+		_hid_on = s
+		_hid_at = s.global_transform.affine_inverse() * global_position
+	elif not is_instance_valid(_hid_on) or _hid_on.lost or not _hid_on.bare():
+		_hid_on = null
+		visible = not _veiled
+		snap = true
+		reset_physics_interpolation()
+		return false
+	visible = false
+	_coast = Vector3.ZERO
+	velocity = Vector3.ZERO
+	global_position = _hid_on.global_transform * _hid_at
+	return true
+
+
+## Судно, при котором он состоит: команда, гребец его шлюпки, перелезающий через борт. null - береговой.
+func hull() -> Vehicle:
+	if boarding and is_instance_valid(boarding.base) and boarding.base is Vehicle:
+		return boarding.base as Vehicle
+	if brain == null:
+		return null
+	for k: String in ["ship", "deck"]:
+		var s: Variant = brain.get(k)
+		if is_instance_valid(s) and s is Vehicle:
+			return s as Vehicle
+	var b: Variant = brain.get("boat")
+	if is_instance_valid(b) and b is Node3D:
+		var s: Variant = (b as Node3D).get("ship")
+		if is_instance_valid(s) and s is Vehicle:
+			return s as Vehicle
+	return null
+
+
 var boarding: Boarding = null  # перебирается через борт
 var _thin := 0.0  # с: столько не доверяет сетке земли
 
@@ -521,6 +574,8 @@ func _each_step(dt: float) -> void:
 			_ahead += dt
 		if _spin > 0.0:
 			rotation.y = rotate_toward(rotation.y, _yaw, _spin)
+		return
+	if _waits_hull():
 		return
 	if _deck_of != null and Engine.get_physics_frames() - _deck_at > 90:
 		_ashore()  # сошёл на берег: борт для него снова стена
@@ -983,6 +1038,13 @@ func _stand_up(dt: float, d: float, was: float) -> void:
 		var p := global_position
 		var h := G.ray(p + Vector3(0, 0.8, 0), p - Vector3(0, 0.6, 0), G.LAYER_BUILD | G.LAYER_TERRAIN)
 		_rise_to = (h.position as Vector3).y + Boarding.skin(h) - p.y if not h.is_empty() else 0.0
+		if _rise_to > 0.1 and _rise_to <= STEP:
+			# Над нижней жердью бывает ещё одна, выше луча: на такую не встают, загон перелезают целиком.
+			var top := G.ray(p + Vector3(0, 1.45, 0), p + Vector3(0, 0.8, 0), G.LAYER_BUILD)
+			var rail: Build.Piece = G.build.piece_at(top.collider, top.shape) if not top.is_empty() else null
+			if rail and rail.item == "stick":
+				h = top
+				_rise_to = (h.position as Vector3).y - p.y
 		if _rise_to > STEP and not is_nan(lofty(h)):
 			_rise_to = 0.0  # через стол и бочку поверху не ходят
 		elif _rise_to > STEP:
