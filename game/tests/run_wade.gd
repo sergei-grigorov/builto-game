@@ -247,7 +247,7 @@ func _bridge(t: Node, v: Dictionary) -> void:
 				swam += int(q._afloat)
 				if off > 0.0 and heavy and roundi(T * 5.0) % 5 == 0:
 					var e := q.global_position - (a + b) * 0.5
-					trace.append(str(snappedf(T, 0.1), " вдоль ", snappedf(e.dot(u), 0.1), " вбок ", snappedf(e.dot(s), 0.1), " над водой ", snappedf(q.global_position.y - l, 0.01), " ", q._afloat, " дальний ", q._afar, " углов ", q._path.size(), " отвернул ", snappedf(q._veer, 0.1), " точек ", Array(q._bank).map(func(o: Vector3) -> Array: return [snappedf((o - (a + b) * 0.5).dot(u), 0.1), snappedf((o - (a + b) * 0.5).dot(s), 0.1), snappedf(o.y - l, 0.1)])))
+					trace.append(str(snappedf(T, 0.1), " вдоль ", snappedf(e.dot(u), 0.1), " вбок ", snappedf(e.dot(s), 0.1), " над водой ", snappedf(q.global_position.y - l, 0.01), " ", q._afloat, " дальний ", q._afar, " углов ", q._path.size(), " отвернул ", snappedf(q._veer, 0.1), " упирался ", q._path_v, " дорогу не ищет ", snappedf(q._bank_t, 0.1), " точек ", Array(q._bank).map(func(o: Vector3) -> Array: return [snappedf((o - (a + b) * 0.5).dot(u), 0.1), snappedf((o - (a + b) * 0.5).dot(s), 0.1), snappedf(o.y - l, 0.1)])))
 				if not Ford._job.is_empty():
 					most = maxi(most, int(Ford._job.n))
 			var there := G.flat(q.global_position - g.to_).length() < 1.5

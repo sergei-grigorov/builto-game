@@ -2522,7 +2522,7 @@ func _snag() -> int:
 
 ## Упёрся и стоит: сперва ищет другую дорогу, в третий раз на том же месте кладёт ношу и отходит.
 func _baffled() -> void:
-	if not _bank.is_empty():
+	if not _bank.is_empty() and not Ford.decked(global_position):  # с моста не сворачивают: кругом вода
 		_bank.clear()
 		_bank_t = 20.0
 	_path.clear()

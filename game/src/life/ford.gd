@@ -62,7 +62,21 @@ static func _open(a: Vector3, b: Vector3) -> bool:
 	for i in range(1, n + 1):
 		var p := a.lerp(b, float(i) / n)
 		var h := _height(p.x, p.z)
-		if not _step(y, h, 1.0):
+		if not _step(y, h, 1.0) or y.y != h.y and not _brim(a.lerp(b, float(i - 1) / n), p):
+			return false
+		y = h
+	return true
+
+
+## Ступить ли на настил или с него там, где эта прямая пересекает его край. Меряют у самого края: в двух метрах от него берег ещё вровень с
+## досками, а под ними уже по колено, и в мост упирались сбоку.
+static func _brim(a: Vector3, b: Vector3) -> bool:
+	var n := maxi(2, ceili(G.flat(b - a).length() / 0.25))
+	var y := _height(a.x, a.z)
+	for i in range(1, n + 1):
+		var p := a.lerp(b, float(i) / n)
+		var h := _height(p.x, p.z)
+		if y.y != h.y and not _step(y, h, 0.25):
 			return false
 		y = h
 	return true
@@ -335,7 +349,7 @@ static func _look(most_ := TIME) -> void:
 			if shut.has(q):
 				continue
 			var h := _floor(q)
-			if not _step(y, h, d.length() * CELL):
+			if not _step(y, h, d.length() * CELL) or y.y != h.y and not _brim(Vector3(c.x, 0, c.y) * CELL, Vector3(q.x, 0, q.y) * CELL):
 				continue
 			var s: float = float(g[c]) + d.length() * CELL
 			if s >= float(g.get(q, 1e9)):

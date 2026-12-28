@@ -1022,6 +1022,7 @@ func go_water(slip := false, shores: Array = []) -> void:
 		elif far and gone > float(w.r) + _len and gone - since > maxf(6.0, _len * 0.8):
 			break
 	hauling = false
+	_slid = swims and G.world.water_level(at.x, at.z) > -900.0
 	_down = 0
 	hauled = 0.0
 	if is_instance_valid(t):
@@ -1830,7 +1831,10 @@ func _each_step(dt: float) -> void:
 			_slide_in(dt)
 		elif berth != Vector3.INF and folk != "" and not held and not sunk:
 			_ease_in(dt)
+		elif _slid:
+			_settle(dt)
 		return
+	_slid = false
 	if held:
 		# Вытащена на берег: стоит ровно на подпорках, пока не потянут в воду.
 		freeze = true
@@ -1993,6 +1997,28 @@ func _ease_in(dt: float) -> void:
 	if l > -900.0:
 		global_position.y = move_toward(global_position.y, maxf(berth.y - 0.1, l - 0.1), dt * 0.3)
 	global_basis = global_basis.slerp(Basis(Vector3.UP, global_rotation.y), 1.0 - exp(-dt)).orthonormalized()
+
+
+var _slid := false  # съехало в воду, а на плаву ещё не считалось
+
+
+## Судно скатили туда, где земля ещё не готова или уже убрана: силы там не считают, и оно висело бы над водой, как сошло с берега.
+## Оседает до той высоты, на какой плавает, и числится на плаву.
+func _settle(dt: float) -> void:
+	var l := G.world.water_level(global_position.x, global_position.z)
+	if l < -900.0:
+		_slid = false
+		return
+	if _stance.is_empty() or G.flat(global_position - _stance_at).length() > 0.5:
+		_stance = poise(global_transform, l, true)
+		_stance_at = global_position
+	var y := l + float(_stance[0])
+	global_position.y = move_toward(global_position.y, y, dt * 0.8)
+	var level := Basis(Vector3.UP, global_rotation.y) * Basis(Vector3.RIGHT, float(_stance[1])) * Basis(Vector3.BACK, float(_stance[2]))
+	global_basis = global_basis.slerp(level, 1.0 - exp(-dt * 3.0)).orthonormalized()
+	if absf(global_position.y - y) < 0.01 and global_basis.y.dot(level.y) > 0.9999:
+		_slid = false
+		_afloat = true
 
 
 ## Команда тянет судно канатами по фарватеру, а у стапеля - на полозья. Никого у канатов - судно стоит.
