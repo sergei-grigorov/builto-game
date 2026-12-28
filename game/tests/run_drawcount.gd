@@ -1,6 +1,6 @@
 extends RefCounted
 ## Из чего складывается кадр: вызовы и треугольники по видам вещей. Буквы: p - набережная каменного города, c - суда по одному на глубокой воде,
-## k - снимки. Время остановлено, вид прячем по одному и смотрим, насколько полегчал кадр, поэтому числа не зависят от скорости машины.
+## k - снимки. К ним: m - площадь, улица и город с высоты, v - вызовы по видам, f - ещё и по частям, s - что можно слить. Город на средних: pmvfs. Время остановлено, вид прячем по одному и смотрим, насколько полегчал кадр, поэтому числа не зависят от скорости машины.
 
 var T: Node
 var _letters := ""
@@ -176,6 +176,14 @@ func _fine(n: GeometryInstance3D) -> String:
 				var i: int = (par._forms[k].n[g] as Array).find(n)
 				if i >= 0:
 					return "корпус %s %s" % ["борт" if g <= -99.0 else "палуба %.1f" % g, ["близко", "вдали", "", "средняя"][i]]
+	if name == "":
+		# Земля и общие сетки без имени: различаем по краске.
+		var coat := n.material_override
+		if coat == null and n is MeshInstance3D and m and m.get_surface_count() > 0:
+			coat = (n as MeshInstance3D).get_active_material(0)
+		for k: Variant in G._mats:
+			if coat != null and G._mats[k] == coat:
+				return "краска %s, частей %d" % [k, m.get_surface_count() if m else 0]
 	return name if name != "" else str(n.name).get_slice("@", 1 if str(n.name).begins_with("@") else 0)
 
 
@@ -235,6 +243,8 @@ func _still(what: String, deep := false, only: Node = null) -> void:
 		await _ground(what)
 	if deep and _letters.contains("q"):
 		await _houses(what)
+	if deep and _letters.contains("s"):
+		_merge(only)
 	if deep and _letters.contains("v"):
 		var by := {}
 		var part := {}
@@ -251,6 +261,68 @@ func _still(what: String, deep := false, only: Node = null) -> void:
 			await _table("части", part, all, 3)
 	Engine.time_scale = 1.0
 	T.get_tree().paused = false
+
+
+## Что из видимого можно рисовать меньшим числом вызовов. Одинаковое - та же сетка, краска и свои числа: такое кладётся в одно множество, и
+## картинка та же до точки. Одной краски - разные сетки: их пришлось бы сращивать, а рисунок, что лежит по самой детали, при этом едет.
+## Заслонённое здесь не вычтено, поэтому вызовов больше, чем в таблице видов.
+func _merge(only: Node) -> void:
+	var cam := T.get_viewport().get_camera_3d()
+	var sides := cam.get_frustum()
+	var rows := {}  # вид -> [узлов, вызовов, {одинаковое}, {краски}, узлов на одну вещь]
+	var men := {}  # человек -> [вызовов, из них в тенях]
+	for n: Node in T.get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		var many := (g as MultiMeshInstance3D).multimesh if g is MultiMeshInstance3D else null
+		var m: Mesh = many.mesh if many else (g as MeshInstance3D).mesh if g is MeshInstance3D else null
+		if m == null or not g.is_visible_in_tree() or many and many.instance_count == 0 or only != null and not only.is_ancestor_of(g):
+			continue
+		var calls := m.get_surface_count()
+		var dark := (g.layers & (Shade.LAYER | Shade.LIVE)) != 0
+		var lit := (g.layers & cam.cull_mask & ~(Shade.LAYER | Shade.LIVE)) != 0
+		var box := g.global_transform * g.get_aabb()
+		for s: Plane in sides:
+			lit = lit and s.distance_to(box.get_support(-s.normal)) <= 0.0
+		var far := cam.global_position.distance_to(g.global_position)
+		lit = lit and (g.visibility_range_end <= 0.0 or far < g.visibility_range_end) and far >= g.visibility_range_begin
+		var q: Node = g
+		while q != null and not q is Person:
+			q = q.get_parent()
+		if q != null:
+			var had: Array = men.get_or_add(q, [0, 0])
+			had[0] += calls if lit else 0
+			had[1] += calls if dark else 0
+		if not lit:
+			continue
+		var coats := []
+		for i in calls:
+			var c: Material = g.material_override if g.material_override else (g as MeshInstance3D).get_active_material(i) if g is MeshInstance3D else m.surface_get_material(i)
+			coats.append(c.get_instance_id() if c else 0)
+		var own := []
+		for p: Dictionary in g.get_property_list():
+			if (p.name as String).begins_with("instance_shader_parameters/"):
+				own.append([p.name, g.get(p.name)])
+		var row: Array = rows.get_or_add(_kind(g), [0, 0, {}, {}, 0])
+		row[0] += 1
+		row[1] += calls
+		row[2][hash([m.get_instance_id(), coats, own])] = calls
+		row[4] += int(many != null and many.instance_count == 1)
+		for c: int in coats:
+			row[3][c] = true
+	print("-- слить: вид, узлов, вызовов, останется, если одинаковое - одним множеством, красок, множеств из одной вещи")
+	var keys := rows.keys()
+	keys.sort_custom(func(a: String, b: String) -> bool: return rows[a][1] > rows[b][1])
+	for k: String in keys:
+		var r: Array = rows[k]
+		if r[1] > 2:
+			print("   | %s | %d | %d | %d | %d | %d" % [k, r[0], r[1], (r[2] as Dictionary).values().reduce(func(a: int, b: int) -> int: return a + b, 0), r[3].size(), r[4]])
+	var seen := men.values().filter(func(a: Array) -> bool: return a[0] > 0)
+	if not seen.is_empty():
+		var sum := [0, 0]
+		for a: Array in seen:
+			sum[0] += a[0]
+			sum[1] += a[1]
+		print("   людей на виду %d: на человека %.1f вызова, в тенях ещё %.1f" % [seen.size(), 1.0 * sum[0] / seen.size(), 1.0 * sum[1] / seen.size()])
 
 
 func _see(list: Array, on: bool) -> void:

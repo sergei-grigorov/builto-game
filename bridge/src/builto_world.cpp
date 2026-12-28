@@ -1,5 +1,6 @@
 #include "builto_world.hpp"
 
+#include "builto/neat.hpp"
 #include "builto/noise.hpp"
 #include "builto/relief.hpp"
 #include "builto/thin.hpp"
@@ -97,6 +98,11 @@ PackedInt32Array to_ints(const std::vector<std::int32_t>& from) {
     return idx;
 }
 
+/// Порядок треугольников для показа, см. builto::neat.
+PackedInt32Array rowed(const std::vector<std::int32_t>& idx, const MeshData& m) {
+    return to_ints(builto::neat(idx, m.pos.size() / 3));
+}
+
 /// Часть сетки: треугольники одного вида.
 MeshData pick(const MeshData& m, const std::vector<builto::Cover>& is, builto::Cover want) {
     MeshData out;
@@ -127,7 +133,8 @@ MeshData pick(const MeshData& m, const std::vector<builto::Cover>& is, builto::C
 
 /// Сетка для показа, по видам земли (Cover): каждый рисует свой шейдер, у каждого - две прореженные
 /// для дали. Последней идёт россыпь для столкновений. wide - на сколько шагов сетки отступить от
-/// края травы.
+/// края травы. Рядом с прежним списком треугольников - он же в порядке для показа: по прежнему
+/// считают руду и мелкую землю у ног, и меняться им незачем.
 Array to_view(const MeshData& m, int wide) {
     Array out;
     if (m.idx.empty())
@@ -141,9 +148,10 @@ Array to_view(const MeshData& m, int wide) {
         if (!a.is_empty()) {
             a.resize(7);
             for (const auto& t : thin(part, {0.03F, 0.07F})) {
-                far.push_back(to_ints(t));
+                far.push_back(rowed(t, part));
             }
             a.push_back(far);
+            a.push_back(rowed(part.idx, part));
         }
         out.push_back(a);
     }
@@ -229,8 +237,9 @@ Array BuiltoWorld::relief(const Array& land, const Array& cells, double cell, Ve
             PackedByteArray made;
             made.resize(static_cast<int64_t>(r.made.size()));
             std::memcpy(made.ptrw(), r.made.data(), r.made.size());
+            a[4] = rowed(r.mesh.idx, r.mesh);
             a.push_back(made);
-            a.push_back(Array::make(to_ints(r.half), to_ints(r.rare)));
+            a.push_back(Array::make(rowed(r.half, r.mesh), rowed(r.rare, r.mesh)));
         }
         out.push_back(a);
     }
@@ -240,7 +249,13 @@ bool BuiltoWorld::split(Vector3i k) const {
     return world_->split({k.x, k.y, k.z});
 }
 Array BuiltoWorld::build_far(double x, double z, double size, int res) const {
-    return to_arrays(world_->build_far(f(x), f(z), f(size), res));
+    const MeshData m = world_->build_far(f(x), f(z), f(size), res);
+    Array a = to_arrays(m);
+    if (!a.is_empty()) {
+        a.push_back(Array());
+        a.push_back(rowed(m.idx, m)); // тем же местом, что у куска, см. to_view
+    }
+    return a;
 }
 Dictionary BuiltoWorld::column(double x, double z) const {
     const Column c = world_->gen().column(f(x), f(z));

@@ -346,7 +346,7 @@ static func _mesh(parts: Array) -> ArrayMesh:
 		arr[Mesh.ARRAY_TEX_UV] = a[3]
 		arr[Mesh.ARRAY_TEX_UV2] = a[5]
 		arr[Mesh.ARRAY_CUSTOM0] = a[6]
-		arr[Mesh.ARRAY_INDEX] = a[4]
+		arr[Mesh.ARRAY_INDEX] = a[8] if a.size() > 8 else a[4]  # те же треугольники, но соседние подряд: видеочип не считает общие вершины заново
 		var far := {}
 		if a.size() > 7:
 			for k in (a[7] as Array).size():

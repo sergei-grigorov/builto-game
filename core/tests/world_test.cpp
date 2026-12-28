@@ -1,3 +1,4 @@
+#include "builto/neat.hpp"
 #include "builto/relief.hpp"
 #include "builto/thin.hpp"
 #include "builto/world.hpp"
@@ -287,6 +288,65 @@ TEST_CASE("Вдали земля рисуется реже, но край кус
     MESSAGE("треугольников ", full / 3, " -> ", first / 3, " -> ", second / 3);
     CHECK(second < first);
     CHECK(first * 2 < full);
+}
+
+TEST_CASE("Для показа треугольники те же до единого, а общих вершин видеочип считает меньше") {
+    const World w(7);
+    const auto sorted = [](const std::vector<std::int32_t>& idx) {
+        std::vector<std::array<std::int32_t, 3>> out;
+        for (std::size_t i = 0; i < idx.size(); i += 3)
+            out.push_back({idx[i], idx[i + 1], idx[i + 2]});
+        std::sort(out.begin(), out.end());
+        return out;
+    };
+    // Сколько вершин посчитает чип, который помнит шестнадцать последних.
+    const auto cost = [](const std::vector<std::int32_t>& idx, std::size_t count) {
+        std::vector<long> at(count, -1000);
+        long n = 0;
+        for (const std::int32_t i : idx)
+            if (n - at[static_cast<std::size_t>(i)] >= 16)
+                at[static_cast<std::size_t>(i)] = n++;
+        return n;
+    };
+    long was = 0, now = 0, tris = 0;
+    double us = 0, build = 0;
+    int chunks = 0;
+    const auto look = [&](const std::vector<std::int32_t>& idx, std::size_t count) {
+        const auto from = std::chrono::steady_clock::now();
+        const auto got = neat(idx, count);
+        us += std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - from)
+                  .count();
+        CHECK(sorted(got) == sorted(idx));
+        was += cost(idx, count);
+        now += cost(got, count);
+        tris += static_cast<long>(idx.size() / 3);
+    };
+    for (int x = -2; x < 2; ++x)
+        for (int z = -2; z < 2; ++z)
+            for (int y = -1; y < 3; ++y) {
+                const auto from = std::chrono::steady_clock::now();
+                const MeshData m = w.build_chunk({x, y, z});
+                const auto far = thin(m, {0.03F, 0.07F});
+                build += std::chrono::duration<double, std::micro>(
+                             std::chrono::steady_clock::now() - from)
+                             .count();
+                chunks += m.idx.empty() ? 0 : 1;
+                look(m.idx, m.pos.size() / 3);
+                for (const auto& t : far)
+                    look(t, m.pos.size() / 3);
+            }
+    MESSAGE("кусков ", chunks, ", мкс на кусок: сборка с прореживанием ", build / chunks,
+            ", порядок ", us / chunks);
+    const MeshData far = w.build_far(0.0F, 0.0F, 128.0F, 48);
+    look(far.idx, far.pos.size() / 3);
+    MESSAGE("вершин на треугольник ", static_cast<double>(was) / static_cast<double>(tris), " -> ",
+            static_cast<double>(now) / static_cast<double>(tris));
+    CHECK(now * 5 < was * 4);
+    // Пустая сетка, один треугольник, выродившийся и дважды тот же.
+    CHECK(neat({}, 0).empty());
+    CHECK(neat({0, 1, 2}, 3) == std::vector<std::int32_t>{0, 1, 2});
+    const std::vector<std::int32_t> odd{0, 1, 2, 2, 2, 1, 0, 1, 2, 3, 4, 5};
+    CHECK(sorted(neat(odd, 6)) == sorted(odd));
 }
 
 TEST_CASE("Реки новых миров глубокие по всей длине, у старта есть и река, и море") {
