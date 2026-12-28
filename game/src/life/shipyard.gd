@@ -914,10 +914,13 @@ func timber() -> Dictionary:
 # --- работа: кому что делать
 
 
+var _kept := {}  # материал, который копят для раннего этапа: пока выбирают дело, поздние этапы его не тратят
+
+
 ## Не хватает ли материала: название первой вещи. Пусто - всего вдоволь.
 func _short(need: Dictionary) -> String:
 	for id: String in need:
-		if s.count(id) < int(need[id]):
+		if s.count(id) - int(_kept.get(id, 0)) < int(need[id]):
 			return id
 	return ""
 
@@ -933,7 +936,14 @@ func can_make(id: String, deep := 0) -> bool:
 
 
 func work(q: Person) -> Array:
+	_kept.clear()
+	if q.brain is Mate:
+		(q.brain as Mate).m.get = ""  # прежнюю добычу он уже принёс: не числится, что всё ещё несёт
 	var r := _work(q)
+	_kept.clear()
+	for k: String in _flight:
+		if _flight[k].get("who", 0) == -1:
+			_flight[k].who = q.get_instance_id()
 	if r.is_empty():
 		_refused = true
 	return r
@@ -1072,8 +1082,10 @@ func _stage(q: Person, st: String) -> Array:
 			n += 1
 			if n >= 14:
 				break
-	if s.count(first.id) + _coming(first.id) < want:
+	if s.count(first.id) - int(_kept.get(first.id, 0)) + _coming(first.id) < want:
 		return _supply(q, first.id)
+	# Ванты ждут десятка верёвок разом, а реям и снастям хватает одной: те забирали каждую, и на ванты не набиралось.
+	_kept[first.id] = int(_kept.get(first.id, 0)) + int((first.need as Dictionary)[first.id])
 	return []
 
 
@@ -1099,6 +1111,12 @@ func _coming(id: String) -> int:
 
 
 func _supply(q: Person, id: String) -> Array:
+	if not _kept.is_empty() and s.count(id) < 1:
+		var from := s.recipe(id)
+		for k: String in from[0] if not from.is_empty() else {}:
+			if _kept.has(k) and s.count(k) - int(_kept[k]) < int(from[0][k]):
+				id = k  # парусину ткут с верёвкой, а она отложена: делают ещё верёвку
+				break
 	var r := _obtain(q, id)
 	(q.brain as Mate).m.get = id if not r.is_empty() else ""
 	return r
@@ -1280,6 +1298,7 @@ func _fix(q: Person, e: Dictionary, list: Array) -> Array:
 		var k: Dictionary = some[i]
 		var own: Dictionary = each[i] if not e.op in ["paint", "canvas"] else {}
 		_hold(k, own)
+		_flight[key(k)].who = -1  # чьё дело, запишет work
 		var c := (k.xf as Transform3D).origin
 		if i > 0 and not up.is_empty():
 			var to := Scaffold.stand(y, c)  # соседнее место: перейти по настилу
@@ -1973,8 +1992,22 @@ var _refused := false  # кто-то спросил дело и не получ�
 var _again_at := 0.0  # когда отпущенным снова поискать дело
 
 
+## Взял деталь, а дела у него уже нет: погиб, ушёл или его отвлекли, не вернув взятого. Деталь снова свободна, материал - в запасе.
+func _lost_hands() -> void:
+	for k: String in _flight.keys():
+		var f: Dictionary = _flight[k]
+		if int(f.get("who", 0)) == 0:
+			continue  # её тешут на козлах, там свой счёт
+		var q := instance_from_id(int(f.who)) as Person if int(f.who) > 0 else null
+		if q == null or q.dead or q._steps.is_empty():
+			if G.game.auto:
+				print("      дело %s осталось без рук: вернули" % k)
+			_back(f.op)
+
+
 ## Делать больше нечего: чего не хватает - говорят один раз, отходят и ждут. Появится материал - вернутся сами.
 func _stall() -> void:
+	_lost_hands()
 	if halt:
 		if line.is_empty():
 			halt = false

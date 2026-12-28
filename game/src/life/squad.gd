@@ -1238,15 +1238,16 @@ func _pick(q: Person, what: String) -> Array:
 	var out := [_pluck(it, q)]
 	# Далеко за одной травинкой не ходят: рвут охапку, что растёт рядом с первой.
 	if G.flat((it.p as Vector3) - depot).length() > 20.0:
+		var far_ := G.flat((it.p as Vector3) - depot).length()
 		var more := []
 		for x in range(-1, 2):
 			for z in range(-1, 2):
 				var c := Flora.cell(it.p) + Vector2i(x, z)
 				for o: Dictionary in G.flora._near[c].items if G.flora._near.has(c) else G.flora.items_of(c):
-					if not _taken.has(o.id) and not G.flora.gone.has(o.id) and not o.get("young", false) and G.flat((o.p as Vector3) - (it.p as Vector3)).length() < 14.0 and absf((o.p as Vector3).y - (it.p as Vector3).y) < 3.0 and grows.call(FloraDefs.LIST[o.k], o) and not Ford.crosses(it.p, o.p):
+					if not _taken.has(o.id) and not G.flora.gone.has(o.id) and not o.get("young", false) and G.flat((o.p as Vector3) - (it.p as Vector3)).length() < (14.0 if far_ < 60.0 else 20.0) and absf((o.p as Vector3).y - (it.p as Vector3).y) < 3.0 and grows.call(FloraDefs.LIST[o.k], o) and not Ford.crosses(it.p, o.p):
 						more.append(o)
 		more.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return (a.p as Vector3).distance_squared_to(it.p) < (b.p as Vector3).distance_squared_to(it.p))
-		for o: Dictionary in more.slice(0, 5):
+		for o: Dictionary in more.slice(0, 5 if far_ < 60.0 else 14):  # шли далеко - и охапка больше
 			out.append(_pluck(o, q))
 	return out
 

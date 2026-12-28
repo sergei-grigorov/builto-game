@@ -121,6 +121,8 @@ func _build(t: Node, l: float) -> void:
 	print("   очередь ", y.line, " лес ", y.timber())
 	await _until(t, y, 9000.0 if l < 15.0 else 13000.0)  # на бриг парусины из запаса не хватает: последний парус ткут из травы
 	var sh := y.ship()
+	if not y.line.is_empty():
+		_idle(y)
 	t.ok(sh != null and y.line.is_empty(), "построено, осталось: %s, не достать: %s" % [y.line, y.lack])
 	Engine.time_scale = 1.0
 	t.ok(sh.masts.any(func(p: Build.Piece) -> bool: return p.item == "mast"), "мачты стоят: %d" % sh.masts.size())
@@ -190,6 +192,8 @@ func _tail(t: Node) -> void:
 	y.s.mates[0].job = "ship"
 	await _until(t, y, 5000.0)
 	Engine.time_scale = 1.0
+	if not y.line.is_empty():
+		_idle(y)
 	t.ok(y.line.is_empty(), "после вырубки достроено, осталось: %s, не достать: %s" % [y.line, y.lack])
 	await _done_with(t, y)
 
@@ -362,7 +366,8 @@ func _trek(t: Node) -> void:
 func _idle(y: Shipyard) -> void:
 	for st: String in y.line.slice(0, 4):
 		var list: Array = y.todo.get(st, [])
-		print("      стоят: ", st, " мешает '", y._why(st), "' дел ", list.size(), " ", list.slice(0, 3).map(func(e: Dictionary) -> String: return "%s %s ф%d ждёт %s нет '%s'" % [e.op, e.get("name", e.item), int(e.ph), e.get("wait", false), y._short(y._price(e))]))
+		print("      стоят: ", st, " мешает '", y._why(st), "' дел ", list.size(), " ", list.slice(0, 3).map(func(e: Dictionary) -> String: return "%s %s ф%d ждёт %s надо %s нет '%s'" % [e.op, e.get("name", e.item), int(e.ph), e.get("wait", false), y._price(e), y._short(y._price(e))]))
+	print("      запас: ", ["rope", "fiber", "cloth", "sailcloth", "log", "plank"].map(func(id: String) -> String: return "%s %d" % [id, y.s.count(id)]), ", взято: ", y._flight.keys(), ", отдыхают ", y.halt)
 	print("      люди: ", y.s.mates.map(func(m: Dictionary) -> String: return "%s/%s" % [m.job, m.get("get", "")]), " в руках ", y._flight.size(), " поиск ", y.s._seek.keys().map(func(k: String) -> String: return "%s:%s шире %s" % [k, "есть" if not (y.s._seek[k].best as Dictionary).is_empty() else "пусто", y.s._seek[k].get("wide", 0)]))
 
 
@@ -370,6 +375,7 @@ func _idle(y: Shipyard) -> void:
 func _until(t: Node, y: Shipyard, limit: float) -> void:
 	var s := y.s
 	var lazy := 0
+	var told := 0
 	var from := G.sky.time
 	var last := 0.0
 	while not y.line.is_empty() and (G.sky.time - from) * 1200.0 < limit:
@@ -386,6 +392,9 @@ func _until(t: Node, y: Shipyard, limit: float) -> void:
 			lazy = lazy + 1 if who.all(func(w: String) -> bool: return w == "-") else 0
 			if lazy in [3, 12]:
 				_idle(y)
+			if int((G.sky.time - from) * 2.0) > told:
+				told = int((G.sky.time - from) * 2.0)
+				_idle(y)  # раз в десять минут
 			print("     %4.0f с  " % ((G.sky.time - from) * 1200.0), y.line.slice(0, 3), " ", y.left(y.line[0]) if not y.line.is_empty() else 0, " ", who, " козлы ", y.shop.jobs.map(func(j: Dictionary) -> String: return "%s:%s" % [j.op.item, j.state]) if y.shop else [], " л%d д%d" % [s.count("log"), s.count("plank")], " ", y.lack if not y.lack.is_empty() else "")
 
 
