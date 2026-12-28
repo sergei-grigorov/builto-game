@@ -31,6 +31,7 @@ func _init() -> void:
 	_still.msaa_3d = Viewport.MSAA_2X
 	add_child(_still)
 	_eye = _dress(self, LIVE)
+	mesh_lod_threshold = 1.7  # точка карты - одиннадцать сантиметров: тела людей берём с погрешностью до девяти, меньше неё. Граней вдвое меньше
 	_under = MeshInstance3D.new()
 	_under.mesh = QuadMesh.new()
 	_under.material_override = G.mat("shade_base")

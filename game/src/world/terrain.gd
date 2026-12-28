@@ -407,6 +407,9 @@ func _each_frame(dt: float) -> void:
 	_lock.unlock()
 	for q: Array in land:
 		_tile_done(q[0], q[1], q[2], q[3])
+		if _tiles.has(q[0]):
+			_tiles[q[0]].set_meta("land", q[4])
+			_pack(_pack_of(q[0]))
 	var play: bool = G.player and G.player.active
 	for i in raw.size():
 		if i > 0 and play and raw[i].chunk != null:
@@ -693,6 +696,7 @@ func _tiles_around(p: Vector3) -> void:
 				need["%d,%d,%d" % [int(s), cx + i, cz + j]] = [s, cx + i, cz + j, q[2]]
 	for k: String in _tiles.keys():
 		if not need.has(k):
+			_unpack(_pack_of(k))
 			_tiles[k].queue_free()
 			_tiles.erase(k)
 	for k: String in need:
@@ -705,7 +709,7 @@ func _tiles_around(p: Vector3) -> void:
 				var wet := Water.far_mesh(a, q[0])
 				var m := _mesh([[], [], [], [], a])
 				_lock.lock()
-				_tiles_got.append([k, q, m, wet])
+				_tiles_got.append([k, q, m, wet, a])
 				_lock.unlock(), false, Vector3((float(q[1]) + 0.5) * float(q[0]), 0, (float(q[2]) + 0.5) * float(q[0])))
 
 
@@ -722,6 +726,103 @@ func _tile_done(k: String, q: Array, m: ArrayMesh, wet: Array) -> void:
 	add_child(mi)
 	_tiles[k] = mi
 	G.water.far_tile(mi, wet, q[0])
+
+
+# --- дальние плитки вчетвером
+
+var _packs: Dictionary = {}  # [размер, x, z] -> {node, keys}: четыре соседние плитки одной сеткой, в ней те же треугольники и на тех же местах
+
+
+static func _pack_of(k: String) -> Vector3i:
+	return Vector3i(int(k.get_slice(",", 0)), floori(int(k.get_slice(",", 1)) / 2.0), floori(int(k.get_slice(",", 2)) / 2.0))
+
+
+## Плитка в полтысячи треугольников не стоит своего вызова отрисовки. Когда встали все четыре, рабочий поток складывает их вместе.
+func _pack(g: Vector3i) -> void:
+	if _packs.has(g):
+		return
+	var keys: Array[String] = []
+	var lands := []
+	for i in 4:
+		var k := "%d,%d,%d" % [g.x, g.y * 2 + i % 2, g.z * 2 + i / 2]
+		if not _tiles.has(k) or not (_tiles[k] as Node).has_meta("land"):
+			return
+		keys.append(k)
+		lands.append((_tiles[k] as Node).get_meta("land"))
+	var q := {"node": null, "keys": keys}
+	_packs[g] = q
+	var side := float(g.x)
+	G.job(func() -> void:
+		var m := _four(lands, side)
+		(func() -> void:
+			if not is_same(_packs.get(g), q):
+				return  # одна из четырёх уже ушла
+			var n := MeshInstance3D.new()
+			n.mesh = m
+			n.position = Vector3(g.y * 2.0 * side, 0, g.z * 2.0 * side)
+			n.material_override = _mat_mid if side < 100.0 else _mat_far
+			Shade.cast(n, false)
+			n.custom_aabb = m.get_aabb().grow(2.0)
+			n.visible = false
+			add_child(n)
+			q.node = n
+			_show_pack(q)).call_deferred(), false, Vector3((g.y + 0.5) * 2.0 * side, 0, (g.z + 0.5) * 2.0 * side))
+
+
+static func _four(lands: Array, side: float) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var out := [v, PackedVector3Array(), PackedColorArray(), PackedVector2Array(), PackedInt32Array(), PackedVector2Array(), PackedByteArray(), [], PackedInt32Array()]
+	var idx := PackedInt32Array()
+	for i in 4:
+		var a: Array = lands[i]
+		if a.is_empty():
+			continue
+		var from := v.size()
+		var by := Vector3(i % 2, 0, i / 2) * side
+		for p: Vector3 in a[0]:
+			v.append(p + by)
+		for k: int in [1, 2, 3, 5, 6]:
+			out[k].append_array(a[k])
+		for e: int in a[8]:
+			idx.append(e + from)
+	out[0] = v
+	out[4] = idx
+	out[8] = idx
+	return _mesh([[], [], [], [], out])
+
+
+## Вчетвером рисуются, только когда видны все: спрятанную под подробной землёй общая сетка вытащила бы обратно. Плитки при этом прячутся
+## слоем, а не целиком: на них висит вода.
+func _show_pack(q: Dictionary) -> void:
+	if q.node == null:
+		return
+	var whole: bool = (q.keys as Array).all(func(k: String) -> bool: return _tiles.has(k) and (_tiles[k] as Node3D).visible)
+	var n: MeshInstance3D = q.node
+	if n.visible == whole:
+		return
+	n.visible = whole
+	for k: String in q.keys:
+		if _tiles.has(k):
+			(_tiles[k] as MeshInstance3D).layers = 0 if whole else 1
+
+
+func _unpack(g: Vector3i) -> void:
+	var q: Dictionary = _packs.get(g, {})
+	if q.is_empty():
+		return
+	_packs.erase(g)
+	if q.node == null:
+		return
+	(q.node as Node3D).visible = false
+	(q.node as Node).queue_free()
+	for k: String in q.keys:
+		if _tiles.has(k):
+			(_tiles[k] as MeshInstance3D).layers = 1
+
+
+## Всё, чем нарисована даль: замерам.
+func far_nodes() -> Array:
+	return _tiles.values() + _packs.values().map(func(q: Dictionary) -> Node: return q.node).filter(func(n: Variant) -> bool: return n != null)
 
 
 func _update_rects() -> void:
@@ -796,6 +897,8 @@ func _show_tiles() -> void:
 		var x := mi.position.x
 		var z := mi.position.z
 		mi.visible = not under and (s < 100.0 or not (x > r.x + 6.0 and z > r.y + 6.0 and x + s < r.z - 6.0 and z + s < r.w - 6.0))
+	for g: Vector3i in _packs:
+		_show_pack(_packs[g])
 
 
 func _col_ready(c: Vector2i) -> bool:

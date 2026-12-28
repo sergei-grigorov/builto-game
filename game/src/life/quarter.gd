@@ -3052,7 +3052,7 @@ func _spot(t: Town, i: int, l: Array) -> Dictionary:
 	var key: String = l[4]
 	q = {"key": key, "y": l[1], "bare": bare(key), "f": f, "at": Vector2(l[0], l[2]), "near": key + "#1" + _plot(l, PLOT), "far": key + "#3" + _plot(l, PLOT * 4.0), "lamp": key + "#2" + _plot(l, PLOT * 4.0), "shade": "~" + key + "#4", "lit": absi(hash([t.v.id, i])) % 10 < 7}
 	if not q.bare:
-		q.base = ("base_s" if key[0] in ["s", "p"] else "base_l") + _plot(l, PLOT * 4.0)
+		q.base = "base_s" if key[0] in ["s", "p"] else "base_l"  # камень под домом - дюжина граней: весь город одной кучей, делить ради отсева незачем
 		q.stone = f * _base(l)
 		q.sunk = Transform3D(Basis.IDENTITY, Vector3(0, -0.06, 0)) * (q.stone as Transform3D)
 	t.spots[i] = q

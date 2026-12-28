@@ -247,7 +247,7 @@ static func _bed(code: String) -> String:
 ## Земля прячется слоем, а не целиком: на её плитках висит вода.
 func _landless() -> Callable:
 	var was := {}
-	for n: MeshInstance3D in G.terrain._tiles.values():
+	for n: MeshInstance3D in G.terrain.far_nodes():
 		was[n] = n.layers
 		n.layers = 0
 	return func() -> void:
@@ -339,7 +339,7 @@ func _sashes() -> Array:
 
 
 func _all() -> Array:
-	return G.flora._grass.values() + _plants() + [G.flora.field.node] + _chunks() + G.terrain._tiles.values() + _water() + [G.sky._dome, G.player.hands, G.fauna, G.folk, G.build, G.loose, G.fires, G.game.vehicles, G.hud.pad]
+	return G.flora._grass.values() + _plants() + [G.flora.field.node] + _chunks() + G.terrain.far_nodes() + _water() + [G.sky._dome, G.player.hands, G.fauna, G.folk, G.build, G.loose, G.fires, G.game.vehicles, G.hud.pad]
 
 
 func _plants() -> Array:

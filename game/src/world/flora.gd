@@ -2522,6 +2522,12 @@ func plant_tree(kind: String, p: Vector3) -> void:
 # --- огород
 
 
+## Чьей кучкой рисуется грядка: по TILE клеток в стороне, как и прочая мелочь. Каждый вид посевов - вызов в картинке и ещё один в тенях, а граней
+## в них сотня-другая.
+static func bed(p: Vector3) -> Vector2i:
+	return Vector2i(floori(p.x / CELL / TILE), floori(p.z / CELL / TILE))
+
+
 static func crop_key(p: Vector3) -> String:
 	return "%d,%d" % [roundi(p.x / 0.8), roundi(p.z / 0.8)]
 
@@ -2533,7 +2539,7 @@ func sow(kind: String, p: Vector3) -> bool:
 	var q := Vector3(roundf(p.x / 0.8) * 0.8, p.y, roundf(p.z / 0.8) * 0.8)
 	q.y = G.world.surface(q.x, q.z, p.y + 1.0)
 	crops[k] = {"k": kind, "p": q, "g": 0.0, "w": 0.35}
-	var c := cell(q)
+	var c := bed(q)
 	_beds.get_or_add(c, {})[k] = true
 	_bed_due[c] = true
 	return true
@@ -2569,7 +2575,7 @@ func harvest(k: String) -> void:
 
 
 func _unbed(k: String) -> void:
-	var c := cell(crops[k].p)
+	var c := bed(crops[k].p)
 	crops.erase(k)
 	(_beds.get(c, {}) as Dictionary).erase(k)
 	_bed_due[c] = true
@@ -2605,7 +2611,7 @@ func _sprout(k: String, dt: float) -> void:
 	elif q.w > 0.02 and t > float(d.cold):
 		q.g = minf(1.0, q.g + days / float(d.days))
 	if mini(3, int(q.g * 3.0001)) != st:
-		_bed_due[cell(q.p)] = true
+		_bed_due[bed(q.p)] = true
 
 
 ## Прошло время без игрока: сон или отъезд.
@@ -2629,7 +2635,7 @@ func _draw_crops() -> void:
 		_crop_nodes.clear()
 		_beds.clear()
 		for k: String in crops:
-			var c := cell(crops[k].p)
+			var c := bed(crops[k].p)
 			_beds.get_or_add(c, {})[k] = true
 			_bed_due[c] = true
 	var until := Time.get_ticks_usec() + 400
@@ -2664,7 +2670,7 @@ func _draw_bed(c: Vector2i) -> void:
 		var n := _multi(m, list, G.live_mat(m, true), true)
 		if G.only(m, [4]):
 			# Колосья к краю травы уменьшаются до нуля сами (см. leaf.gdshaderinc), дальше их и не рисуем.
-			n.visibility_range_end = ([20.0, 20.0, 30.0, 38.0][clampi(G.opt.get("grass", 1), 0, 3)] as float) + CELL * 0.75
+			n.visibility_range_end = ([20.0, 20.0, 30.0, 38.0][clampi(G.opt.get("grass", 1), 0, 3)] as float) + CELL * TILE * 0.75
 		had[m] = [n, hash(groups[m])]
 	if had.is_empty():
 		_crop_nodes.erase(c)
