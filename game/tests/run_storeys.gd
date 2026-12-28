@@ -118,7 +118,9 @@ func run(t: Node, seed_v: int) -> void:
 			if not up.has(i) and q.state == "sleep" and absf(q.global_position.y - q.home.y) < 1.2 and G.flat(q.global_position - q.home).length() < 4.0:
 				up[i] = s * 0.1
 				print("    ", flats[i][0], " лёг за ", s * 0.1, " с")
-			elif trace and s % 100 == 0 and not up.has(i):
+			elif not up.has(i) and s % 200 == 0:
+				seen["way%d" % q.index] = (seen.get("way%d" % q.index, []) as Array) + [q.global_position.snappedf(0.1)]
+			if trace and s % 100 == 0 and not up.has(i):
 				print("      ", s / 10, " ", i, " ", q.state, " ", (q.global_position - q.home).snappedf(0.1), " ", q._way.size(), " d ", snappedf(q.global_position.distance_to(G.player.global_position), 0.1), " цель ", (q._goal - q.home).snappedf(0.1), " ", snappedf(q._stuck, 0.1), " ", q.brain)
 		if up.size() == who.size():
 			break
@@ -126,11 +128,12 @@ func run(t: Node, seed_v: int) -> void:
 		if not up.has(i):
 			var q: Person = who[i]
 			var near := {}
+			print("    где был каждые 20 с: ", seen.get("way%d" % q.index, []))
 			for id in G.build.structure.near(q.global_position, 3.0):
 				var b: Build.Piece = G.build.parts.get(id)
 				if b:
 					near[b.item] = (b.xf.origin - q.global_position).snappedf(0.1)
-			print("    не дошёл ", flats[i][0], ", ", q.pname, ", разум ", str((q.brain.get_script() as Script).resource_path.get_file(), " ", q.brain.label(q).get_slice("\n", 0)) if q.brain else "-", ", тревога ", q.alarm, ", шаги ", q._steps.map(func(e: Dictionary) -> String: return str(e.get("do", ""))), ", ждёт дорогу ", q._queued, ", путь ", q._path.size(), ", _t ", snappedf(q._t, 0.1), ", цель ", (q._goal - q.home).snappedf(0.1), ": ", q.state, " ", (q.global_position - q.home).snappedf(0.1), " рядом ", near, " ", q._dodge, " ", G.ray(q.global_position + Vector3(0, 0.6, 0), q.global_position + Vector3(0, 0.6, 0) + ((q._goal - q.global_position) * Vector3(1, 0, 1)).normalized() * 1.5, q.collision_mask, [q.get_rid()]))
+			print("    не дошёл ", flats[i][0], ", ", q.pname, ", до игрока ", snappedf(q.global_position.distance_to(G.player.global_position), 0.1), ", земля ", G.terrain.loaded(q.global_position), ", дальний ", q._afar, ", где ", q.global_position.snappedf(0.1), ", отвернул ", q._veer, ", разум ", str((q.brain.get_script() as Script).resource_path.get_file(), " ", q.brain.label(q).get_slice("\n", 0)) if q.brain else "-", ", тревога ", q.alarm, ", шаги ", q._steps.map(func(e: Dictionary) -> String: return str(e.get("do", ""))), ", ждёт дорогу ", q._queued, ", путь ", q._path.size(), ", _t ", snappedf(q._t, 0.1), ", цель ", (q._goal - q.home).snappedf(0.1), ": ", q.state, " ", (q.global_position - q.home).snappedf(0.1), " рядом ", near, " ", q._dodge, " ", G.ray(q.global_position + Vector3(0, 0.6, 0), q.global_position + Vector3(0, 0.6, 0) + ((q._goal - q.global_position) * Vector3(1, 0, 1)).normalized() * 1.5, q.collision_mask, [q.get_rid()]))
 	t.ok(lost == 0, "без причины никто не пропал: %d" % lost)
 	t.ok(up.size() == who.size() and who.size() >= 3, "к ночи поднялись и легли %d из %d" % [up.size(), who.size()])
 

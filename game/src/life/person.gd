@@ -1212,6 +1212,7 @@ func _each_step(dt: float) -> void:
 	Laps.shut(&"шаг людей: соседи", lap)
 	part = Laps.open()
 	sp = _wade(sp, dt)
+	var bent := sp > 0.0  # есть куда идти, даже если дальше его остановят край или сосед
 	if sp > 0.0:
 		dir = _brink(dir, dt)
 		if dir == Vector3.ZERO:
@@ -1269,6 +1270,7 @@ func _each_step(dt: float) -> void:
 			part = Laps.cut(&"шаг людей: дальний ход", part)
 			_stand_up(dt, d, lift)
 			Laps.shut(&"шаг людей: опора", part)
+		_mired(bent and not up, dir, sp, dt)
 		_animate(dt, sp, d)
 		return
 	_hop_t -= dt
@@ -1526,8 +1528,45 @@ static func clear_out(xf: Transform3D, half: Vector3) -> void:
 		q._pause = 0.0
 
 
+var _shed_by := {}  # что последним вытолкнуло его вбок
+
+
+## Издали тоже упираются: стена выталкивает навстречу шагу, луч водит туда-сюда у ямы или забора. Вблизи такого давно ведут другой дорогой, а
+## дальний топтался на месте до утра. Стоит в том же шаге пять секунд, хотя идёт, - ищет другую дорогу, а в третий раз отходит в сторону.
+func _mired(want: bool, dir: Vector3, sp: float, dt: float) -> void:
+	if not want or _queued or _mark == Vector3.INF or G.flat(global_position - _mark).length() > 1.2:
+		_mark = global_position
+		_mark_t = 0.0
+		_shed_by = {}
+		return
+	_mark_t += dt
+	if _mark_t < 5.0:
+		return
+	_mark = Vector3.INF
+	_mark_t = 0.0
+	if G.game.auto:
+		var c := global_position + Vector3(0, 0.6, 0)
+		var on := (dir * Vector3(1, 0, 1)).normalized()
+		var h := G.ray(c, c + on * 1.4, G.SOLID | G.LAYER_TREE, [get_rid()])
+		print("    топчется вдали: %s, %s, стоит %s, цель %s, ход %.2f, отвернул %.1f, дорога %s, упирался %d, впереди %s, вытолкнуло %s, яма %s, уступ %s, вода %.2f, до игрока %.0f" % [pname, state, global_position.snappedf(0.1), _goal.snappedf(0.1), sp, _veer, Array(_path).map(func(p: Vector3) -> Vector3: return p.snappedf(0.1)), _path_v, _what(h), _what(_shed_by), _hole(on * 0.9), _ridge(on, 1.3), _wet, global_position.distance_to(G.player.global_position)])
+	if brain != null or not _steps.is_empty() or _path_v < 2:
+		_baffled()
+	else:
+		_path_v = 0
+		_snags.clear()
+		_goal = global_position + Vector3(G.rng.randf_range(-4, 4), 0, G.rng.randf_range(-4, 4))  # отойдёт и пойдёт домой с другого места
+
+
+static func _what(h: Dictionary) -> String:
+	if h.is_empty() or not is_instance_valid(h.collider):
+		return "-"
+	var q: Build.Piece = G.build.piece_at(h.collider, h.shape) if h.has("shape") else null
+	return "%s у %s" % [q.item, q.xf.origin.snappedf(0.1)] if q else str(h.collider)
+
+
 ## Издали оказался внутри цоколя, штабеля или бочки: выходит из него ближним боком, а не стоит в нём по пояс.
 func _shed(p: Vector3, h: Dictionary, dt: float) -> void:
+	_shed_by = h
 	var out := p - (h.collider as Node3D).global_position
 	var q: Build.Piece = G.build.piece_at(h.collider, h.shape) if h.has("shape") else null
 	if q:

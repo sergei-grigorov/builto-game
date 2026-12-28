@@ -461,11 +461,19 @@ func _night(t: Node, v: Dictionary, bare: bool) -> void:
 		q._t = 0.0
 	await t.stand(t.ground(v.fire.x + 4.0, v.fire.z + 4.0) + Vector3(0, 0.6, 0))
 	await t.aim(v.fire + Vector3(0, 0.3, 0))
-	var all: bool = await t.till(func() -> bool: return _men(v).all(func(q: Person) -> bool: return q._lying), 160.0)
+	var from := {}  # где был каждые 20 с: видно, стоял он, кружил или просто далеко шёл
+	var t0 := Time.get_ticks_msec()
+	var all: bool = await t.till(func() -> bool:
+		if Time.get_ticks_msec() - t0 >= int(from.get("n", 0)) * 20000:
+			from.n = int(from.get("n", 0)) + 1
+			for q: Person in _men(v):
+				(from.get_or_add(q.index, []) as Array).append(q.global_position.snappedf(0.1))
+		return _men(v).all(func(q: Person) -> bool: return q._lying), 160.0)
 	t.ok(all, "все легли: %d из %d" % [_men(v).filter(func(q: Person) -> bool: return q._lying).size(), _men(v).size()])
 	await t.shot("w_night%d" % int(bare))
 	for q: Person in _men(v):
 		if not q._lying:
+			print("    где был каждые 20 с: ", from.get(q.index, []), ", отвернул ", q._veer, ", дорога ", Array(q._path).map(func(p: Vector3) -> Vector3: return p.snappedf(0.1)))
 			print("    не лёг ", q.pname, " ", q.state, " до дома ", q.global_position.distance_to(q.home), " до цели ", G.flat(q._goal - q.global_position).length(), " цель=дом ", q._goal == q.home, " _t ", q._t, " путь ", q._path.size(), " дверь ", q._way.size(), " след ", Route.yards(v, q.global_position).map(func(r: Array) -> float: return snappedf(Route.gap(r, q.global_position), 0.1)).filter(func(x: float) -> bool: return x < 2.0), " упирался ", q._path_v, " скорость ", q.velocity.length(), " шаги ", q._steps.size(), " игрок ", q.global_position.distance_to(G.player.global_position), " крыша ", q._roofed(q.home), " земля ", G.terrain.loaded(q.global_position), " разум ", str((q.brain.get_script() as Script).resource_path.get_file(), " ", q.brain.label(q).get_slice("\n", 0)) if q.brain else "-", " тревога ", q.alarm, " говорит ", q._talk, " сердит ", q._angry, " испуг ", q._scare, " ждёт дорогу ", q._queued, " ", q._halt, " вышел к ", q.inbound)
 	var out := []
 	var face := 1.0
