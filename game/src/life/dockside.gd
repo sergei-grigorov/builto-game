@@ -2869,6 +2869,7 @@ class Sailor extends Harbor.Hand:
 			# Переходит по палубе.
 			if not go(q, {"at": to, "yaw": 0.0}, dt, 1.1):
 				return [Vector3.INF, 1.1 if q.state == "walk" else 0.0]
+			_t = maxf(_t, 4.0)  # шёл дольше, чем собирался стоять: не уходит в тот же миг дальше
 		at = to
 		q.global_position = ship.global_transform * at
 		q.velocity = Vector3.ZERO

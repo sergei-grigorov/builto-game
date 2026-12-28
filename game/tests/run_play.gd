@@ -131,7 +131,25 @@ func _tally() -> Dictionary:
 	var n := 0
 	for id: String in things:
 		n += int(things[id])
-	return {"жителей": pops, "детей": kids, "в отряде": men, "судов": _mine().size(), "вещей": n, "монет": int(things.get("coin", 0)), "своих деталей": G.build.parts.values().filter(func(p: Build.Piece) -> bool: return p.folk == 0 and p.v == null).size(), "лежит": G.loose.get_child_count()}
+	return {"жителей": pops, "детей": kids, "в отряде": men, "судов": _mine().size(), "вещей": n, "монет": int(things.get("coin", 0)), "своих деталей": _own_parts().size(), "лежит": G.loose.get_child_count()}
+
+
+## Детали, которые поставил игрок или его люди. Стоянка путников тоже ничья деревенская, но своей от этого не стала: её ставят и снимают они.
+func _own_parts() -> Array:
+	var camps: Array = G.folk.gang.list.filter(func(b: Gang.Band) -> bool: return not b.squad.camp.is_empty() and not b.me).map(func(b: Gang.Band) -> Vector3: return b.squad.camp.at)
+	return G.build.parts.values().filter(func(p: Build.Piece) -> bool: return p.folk == 0 and p.v == null and not ((p.data.has("tent") or p.item == "hammock") and camps.any(func(c: Vector3) -> bool: return G.flat(c - p.xf.origin).length() < 20.0)))
+
+
+## То же по видам и местам: вид -> [сколько, где первые].
+func _own_kinds() -> Dictionary:
+	var out := {}
+	for p: Build.Piece in _own_parts():
+		var k := "%s %s" % [p.item, p.data.keys()]
+		var e: Array = out.get_or_add(k, [0, []])
+		e[0] = int(e[0]) + 1
+		if (e[1] as Array).size() < 3:
+			(e[1] as Array).append(p.xf.origin.snappedf(0.1))
+	return out
 
 
 ## Своё добро поштучно: запасы отрядов, трюмы, рюкзак.
@@ -222,6 +240,7 @@ func _reload(name: String) -> void:
 	G.saver.path = "%s/%s" % [Saver.DIR, dir]
 	G.saver.save()
 	var was := _shape()
+	var kinds := _own_kinds()
 	var had := _things()
 	var on := P.deck != null
 	var at := P.global_position
@@ -238,6 +257,12 @@ func _reload(name: String) -> void:
 	var now := _shape()
 	for k: String in was:
 		T.ok(str(was[k]) == str(now.get(k, "нет")), "%s, после загрузки %s: %s -> %s" % [name, k, was[k], now.get(k, "нет")])
+	if int(was["своих деталей"]) != int(now["своих деталей"]):
+		var got := _own_kinds()
+		for k: String in kinds.merged(got):
+			if int(kinds.get(k, [0])[0]) != int(got.get(k, [0])[0]):
+				print("    детали разошлись: %s %s -> %s" % [k, kinds.get(k, []), got.get(k, [])])
+		print("    стоянки путников: ", G.folk.gang.list.map(func(b: Gang.Band) -> String: return "%s у %s, шалашей %s" % [b.kind, (b.squad.camp.at as Vector3).snappedf(1.0), b.squad.camp.huts] if not b.squad.camp.is_empty() else "-"))
 	var new := now.keys().filter(func(k: String) -> bool: return not was.has(k))
 	if not new.is_empty():
 		print("    впервые открыты: ", new.map(func(k: String) -> String: return "%s %s" % [k, now[k]]))
