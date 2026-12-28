@@ -2430,7 +2430,7 @@ func _over_land(to: Vector3, dt: float) -> Vector3:
 		_bank_to = to
 		_bank_t = minf(_bank_t, 0.0)
 	if not _bank.is_empty():
-		while not _bank.is_empty() and _turned_at(_bank[0]):
+		while not _bank.is_empty() and _turned_at(_bank[0], _bank.size() > 1 and Ford.decked(_bank[1])):
 			_bank.remove_at(0)
 		if not _bank.is_empty():
 			return _bank[0]
@@ -2461,15 +2461,16 @@ func _over_land(to: Vector3, dt: float) -> Vector3:
 					_bank[i] = o
 	# Дорога могла быть найдена для соседа: в начало не возвращается.
 	# И заезд на мост не срезают: к середине настила напрямик сухо, а взойти на него сбоку нельзя.
-	while _bank.size() > 1 and not Ford.crosses(global_position, _bank[1]) and (not Ford.decked(_bank[1]) or Ford._open(global_position, _bank[1])):
+	while _bank.size() > 1 and not Ford.crosses(global_position, _bank[1]) and (not Ford.decked(_bank[0]) and not Ford.decked(_bank[1]) or Ford._open(global_position, _bank[1])):
 		_bank.remove_at(0)
 	return _bank[0] if not _bank.is_empty() else to
 
 
 ## Пройден ли поворот. На мосту - только когда сам уже на досках: с берега в шаге от них дальше вели прямо к съезду, мимо моста.
-func _turned_at(p: Vector3) -> bool:
+## on - дальше шаг на мост: к его концу выходят точно, а не за метр, иначе ступали мимо, под бок настила.
+func _turned_at(p: Vector3, on := false) -> bool:
 	var far := G.flat(p - global_position).length()
-	return far < 1.1 and (not Ford.decked(p) or Ford.decked(global_position) and global_position.y > G.water.level(global_position))
+	return far < (0.45 if on else 1.1) and (not Ford.decked(p) or Ford.decked(global_position) and global_position.y > G.water.level(global_position))
 
 
 ## Дорога наружу из дома с таким следом.
@@ -2869,10 +2870,10 @@ func _will(dt: float) -> Array:
 	return [v.normalized(), Comings.STEP]
 
 
-## Дело сделано: свой возвращается к распорядку, пришлый уходит, откуда пришёл.
 var _spent: Brain = null  # воля, что кончилась ещё в прошлый шаг: свой последний шаг ей дали
 
 
+## Дело сделано: свой возвращается к распорядку, пришлый уходит, откуда пришёл.
 func _free_will() -> void:
 	var b := brain
 	brain = null

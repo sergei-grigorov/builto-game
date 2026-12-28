@@ -5,6 +5,7 @@ class_name Ford
 const CELL := 2.0
 const DEEP := 1.0  # глубже этого уже плывут
 const UP := 0.40  # на настил выше этого ногой не ступить, см. Person.STEP: вход искали сбоку, где доски уже по колено, и шли вдоль моста вплавь
+const EASY := 0.12  # такой порожек тело переходит не прыгая; выше - ступить можно, но лучше обойти к концу моста, где вровень
 const TIME := 220  # столько микросекунд поиск тратит за один раз
 const KEEP := 60.0  # секунд дорога считается верной
 const NEAR: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
@@ -36,9 +37,32 @@ static func _height(x: float, z: float) -> Vector2:
 	var l := G.world.water_level(x, z)
 	var y := G.world.top(x, z)
 	if l < -900.0:
-		return Vector2(y, 0.0)
+		var on := _ashore(x, y, z)
+		return Vector2(on, 1.0) if on > -900.0 else Vector2(y, 0.0)
 	var h := G.ray(Vector3(x, l + 3.2, z), Vector3(x, maxf(l - 0.7, y + 0.05), z), G.LAYER_BUILD)
 	return Vector2((h.position as Vector3).y, 1.0) if not h.is_empty() else Vector2(-1000.0 if l - y > DEEP else y, 0.0)
+
+
+## Верх настила, что лежит у воды уже над сухим берегом, или -1000. Мост тянется дальше уреза, и вровень с землёй только самый его конец:
+## пока досок над сушей не видели, край моста искали у воды, где до них уже высоко, и дороги на мост не находили вовсе.
+static func _ashore(x: float, y: float, z: float) -> float:
+	var h := G.ray(Vector3(x, y + 1.6, z), Vector3(x, y + 0.05, z), G.LAYER_BUILD)
+	if h.is_empty():
+		return -1000.0
+	var top: float = (h.position as Vector3).y
+	# Не забор и не бревно: ровно и вокруг.
+	var flat := 0
+	for d: Vector2i in NEAR.slice(0, 4):
+		var o := Vector3(x + d.x * 0.35, top, z + d.y * 0.35)
+		flat += int(not G.ray(o + Vector3(0, 0.12, 0), o - Vector3(0, 0.12, 0), G.LAYER_BUILD).is_empty())
+	if flat < 3:
+		return -1000.0
+	for r: float in [3.0, 7.0]:
+		for d in NEAR:
+			var o := Vector2(d).normalized() * r
+			if G.world.water_level(x + o.x, z + o.y) > -900.0:
+				return top
+	return -1000.0
 
 
 ## Перейдёт ли с одной высоты на другую. По земле - хоть в горку, на настил - только с такого же уровня.
@@ -62,24 +86,43 @@ static func _open(a: Vector3, b: Vector3) -> bool:
 	for i in range(1, n + 1):
 		var p := a.lerp(b, float(i) / n)
 		var h := _height(p.x, p.z)
-		if not _step(y, h, 1.0) or y.y != h.y and not _brim(a.lerp(b, float(i - 1) / n), p):
+		if not _step(y, h, 1.0) or y.y != h.y and _brim(a.lerp(b, float(i - 1) / n), p) > EASY:
 			return false
 		y = h
 	return true
 
 
 ## Ступить ли на настил или с него там, где эта прямая пересекает его край. Меряют у самого края: в двух метрах от него берег ещё вровень с
-## досками, а под ними уже по колено, и в мост упирались сбоку.
-static func _brim(a: Vector3, b: Vector3) -> bool:
+## досками, а под ними уже по колено, и в мост упирались сбоку. Отдаёт, какой там порог; INF - не ступить.
+static func _brim(a: Vector3, b: Vector3) -> float:
 	var n := maxi(2, ceili(G.flat(b - a).length() / 0.25))
 	var y := _height(a.x, a.z)
+	var most := 0.0
 	for i in range(1, n + 1):
 		var p := a.lerp(b, float(i) / n)
 		var h := _height(p.x, p.z)
-		if y.y != h.y and not _step(y, h, 0.25):
-			return false
+		if y.y != h.y:
+			if not _step(y, h, 0.25):
+				return INF
+			most = maxf(most, absf(h.x - y.x))
 		y = h
-	return true
+	return most
+
+
+## То же место настила, но не у самой кромки: по краю шириной в ладонь с бревном не ходят.
+static func _inward(p: Vector3) -> Vector3:
+	var y := _height(p.x, p.z)
+	if y.y == 0.0:
+		return p
+	var off := Vector3.ZERO
+	for d in NEAR:
+		var o := Vector3(d.x, 0, d.y).normalized() * 0.7
+		var h := _height(p.x + o.x, p.z + o.z)
+		if h.y == 0.0 or absf(h.x - y.x) > 0.2:
+			off -= o
+	var to := p + off.limit_length(0.5)
+	var at := _height(to.x, to.z)
+	return to if at.y > 0.0 and absf(at.x - y.x) < 0.2 else p
 
 
 static func _key(a: Vector3, b: Vector3, k: float) -> Vector4i:
@@ -349,9 +392,14 @@ static func _look(most_ := TIME) -> void:
 			if shut.has(q):
 				continue
 			var h := _floor(q)
-			if not _step(y, h, d.length() * CELL) or y.y != h.y and not _brim(Vector3(c.x, 0, c.y) * CELL, Vector3(q.x, 0, q.y) * CELL):
+			if not _step(y, h, d.length() * CELL):
 				continue
 			var s: float = float(g[c]) + d.length() * CELL
+			if y.y != h.y:
+				var sill := _brim(Vector3(c.x, 0, c.y) * CELL, Vector3(q.x, 0, q.y) * CELL)
+				if sill == INF:
+					continue
+				s += maxf(0.0, sill - EASY) * 80.0  # через высокий край - только если с конца моста совсем не по дороге
 			if s >= float(g.get(q, 1e9)):
 				continue
 			g[q] = s
@@ -372,7 +420,7 @@ static func _floor(c: Vector2i) -> Vector2:
 static func _done(c: Vector2i) -> void:
 	var all: Array[Vector3] = []
 	while _job.from.has(c):
-		all.append(Vector3(c.x * CELL, 0, c.y * CELL))
+		all.append(_inward(Vector3(c.x * CELL, 0, c.y * CELL)))
 		c = _job.from[c]
 	all.reverse()
 	all.append(_job.b)
@@ -390,6 +438,12 @@ static func _done(c: Vector2i) -> void:
 			step /= 2
 			if j + step < all.size() and _open(p, all[j + step]):
 				j += step
+		# Первая точка на досках остаётся в дороге: срезав угол у конца моста, шли к тому берегу вдоль настила, по воде.
+		if not decked(p):
+			for k in range(i, j):
+				if decked(all[k]):
+					j = k
+					break
 		p = all[j]
 		p.y = G.world.top(p.x, p.z)
 		way.append(p)
