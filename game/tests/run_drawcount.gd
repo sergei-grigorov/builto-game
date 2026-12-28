@@ -153,6 +153,13 @@ func _kind(n: Node) -> String:
 
 
 func _fine(n: GeometryInstance3D) -> String:
+	for t: Quarter.Town in G.folk.quarter.towns.values():
+		if t.yards.values().any(func(c: Dictionary) -> bool: return is_same(c.node, n)):
+			return "дальние дома двора"
+		if t.mm.values().has(n):
+			for name: String in t.mm:
+				if t.mm[name] == n and name.contains("#"):
+					return "дома, куча %s" % {"1": "простых", "2": "огней", "3": "дальних", "4": "теней"}.get(name.get_slice("#", 1).left(1), "?")
 	var m: Mesh = null
 	if n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh:
 		m = (n as MultiMeshInstance3D).multimesh.mesh

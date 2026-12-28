@@ -54,6 +54,7 @@ func run(t: Node, seed_v: int) -> void:
 		if Quarter._cooked(town) and not town.dirty:
 			break
 	print("    моделей ", town.mm.size(), " треугольников ", _tris(town))
+	await _once(t, town, "у площади")
 	var c: Vector3 = w.fire
 	var f := G.arr_xf(w.port.xf) if w.has("port") else Transform3D(Basis(Vector3.UP, float(w.a0)), c)
 	var blind := DisplayServer.get_name() == "headless"  # без отрисовки кадров много, а снимать нечего
@@ -130,6 +131,7 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(0.5)
 		if i > 8 and not town.real.has(no):
 			break
+	await _once(t, town, "отошли")
 	t.ok(not town.real.has(no), "издалека снова модель: до дома %.0f м, раскрыто %d" % [G.flat(G.player.global_position).distance_to(Vector2(pick[0], pick[2])), town.real.size()])
 	var at: Vector3 = Quarter.xf(pick) * Vector3(0, 2.0, 0)
 	var from: Vector3 = Quarter.xf(pick) * Vector3(1.2, 2.2, -10.0)  # издалека на пути мог оказаться чужой дом или дерево
@@ -153,6 +155,21 @@ func run(t: Node, seed_v: int) -> void:
 	F.built(w)
 	await t.sec(1.0)
 	t.ok(int(w.lots[-1][6]) == 1, "дом достроен и живёт в квартале")
+
+
+## Простой дом нарисован ровно в одном месте: в куче своего вида или в общей сетке двора.
+func _once(t: Node, town: Quarter.Town, where: String) -> void:
+	var got := []
+	for i in 40:
+		await t.sec(0.25)
+		got = Yonder.odd(town)
+		if not got.is_empty() and town.molding.is_empty() and town.fresh.is_empty():
+			break
+	var far := 0
+	for c: Dictionary in town.yards.values():
+		far += (c.live as Dictionary).size()
+	print("    %s: дворов одной сеткой %d, домов в них %d" % [where, town.yards.size(), far])
+	t.ok(not got.is_empty() and got[0].is_empty() and got[1].is_empty(), "%s: каждый простой дом нарисован ровно раз, [ни разу, дважды] = %s" % [where, got])
 
 
 func _tris(town: Quarter.Town) -> int:
