@@ -107,9 +107,10 @@ func _harm() -> void:
 		await T.sec(0.1)
 		var was := q.global_position
 		(ways[k] as Callable).call(q)
-		await T.sec(0.6)
-		var ran := is_instance_valid(q) and q._scare > 0.0
-		await T.sec(1.4)
+		var ran := false
+		for i in 20:  # стрела и ядро ещё летят, а мерили испуг в один миг
+			await T.sec(0.1)
+			ran = ran or is_instance_valid(q) and q._scare > 0.0
 		var o := instance_from_id(id) as Person
 		T.ok(o != null and not o.dead and is_equal_approx(o.hp, hp), "%s: ребёнок цел" % k)
 		if o and k != "взрыв":

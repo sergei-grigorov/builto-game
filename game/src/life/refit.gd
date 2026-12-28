@@ -1816,6 +1816,14 @@ class Porter extends Lading.Hand:
 	## Рядом с ношей, которую несут вместе.
 	func _together(e: Dictionary, dt: float) -> bool:
 		var g: Dictionary = e.team
+		if (g.go or g.over) and not there:
+			# Взялись без него: не догоняет ношу напрямик и не оказывается там, куда её донесли, а берёт другое дело оттуда, где стоит.
+			(g.men as Array).erase(self)
+			acts = []
+			q._load.visible = false
+			q.state = "idle"
+			_do("")
+			return true
 		if g.over:
 			at = g.at.duplicate()
 			acts = []

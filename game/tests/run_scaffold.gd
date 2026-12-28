@@ -374,7 +374,8 @@ func _crew(t: Node, s: Squad, sh: Yard.Ship) -> void:
 							Engine.time_scale = 4.0
 					elif miss.size() < 14:
 						var st := Scaffold.stand(sh, face)
-						miss.append("%s на лесах %s, доска %.1f, человек %.1f, до доски %.1f, место на %.1f в %.1f" % [m.name, not (q.brain as Mate).high.is_empty(), face.y - gy, q.global_position.y - gy, G.flat(q.global_position - face).length(), (st.at as Vector3).y - gy, G.flat((st.at as Vector3) - face).length()])
+						var mates_: Array = s.mates.map(func(o: Dictionary) -> float: return snappedf(s.person(o).global_position.distance_to(q.global_position), 0.1) if not is_same(o, m) and s.person(o) else 99.0)
+						miss.append("%s на лесах %s, доска %.1f, человек %.1f, до доски %.1f, место на %.1f в %.1f, сам в %.1f от места, до ближнего товарища %.1f" % [m.name, not (q.brain as Mate).high.is_empty(), face.y - gy, q.global_position.y - gy, G.flat(q.global_position - face).length(), (st.at as Vector3).y - gy, G.flat((st.at as Vector3) - face).length(), G.flat(q.global_position - (st.at as Vector3)).length(), mates_.min()])
 		if from_deck > 12:
 			break
 	Engine.time_scale = 1.0

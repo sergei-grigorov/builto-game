@@ -1345,7 +1345,9 @@ var _rose_at := Vector3.INF
 ## Издали идёт по высотам рельефа, а под ногами бывает штабель, бревно и сама сетка земли чуть иная: без этого стоял в них по колено.
 func _stand_up(dt: float, d: float, was: float) -> void:
 	_rise_t -= dt
-	if state != "idle" or _afloat:
+	# Хотел идти, а стоит у края воды - тоже стоит: опора могла уйти и из-под него, хоть бы и сходни отчалившего судна.
+	var still := state == "idle" or state == "walk" and _rose_at != Vector3.INF and G.flat(global_position - _rose_at).length() < 0.002
+	if not still or _afloat:
 		_void = false
 		_sink = 0.0
 	if d > 70.0 or _afloat or _swim > 0.0:
@@ -1380,7 +1382,7 @@ func _stand_up(dt: float, d: float, was: float) -> void:
 			_shed(p, h, dt)
 		elif _rise_to > STEP:
 			_over_rail(p, h, dt)
-		_void = h.is_empty() and _baseless(p)
+		_void = still and h.is_empty() and _baseless(p)
 	_rise = move_toward(was, _rise_to, dt * 8.0)
 	global_position.y += _rise
 	if _void:
@@ -1395,7 +1397,7 @@ var _sink := 0.0  # падает, м/с
 
 ## Издали на месте стоят без шагов, и высоту никто не правил: чья опора пропала или кто сошёл с края и встал, висел бы, пока не пойдёт.
 func _baseless(p: Vector3) -> bool:
-	if state != "idle" or _lying or not _steps.is_empty() and (_steps[0].get("high", false) or _steps[0].has("ride") or _steps[0].has("rising")):
+	if not state in ["idle", "walk"] or _lying or not _steps.is_empty() and (_steps[0].get("high", false) or _steps[0].has("ride") or _steps[0].has("rising")):
 		return false
 	if Dockside.pave(p) > p.y - 0.6 or G.world.surface(p.x, p.z, p.y + 0.5) > p.y - 0.3:
 		return false

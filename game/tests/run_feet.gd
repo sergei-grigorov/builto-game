@@ -230,6 +230,7 @@ class Meter extends Node:
 	## Что под ногами по мнению проверки и откуда высота у самого человека.
 	func _why(q: Person) -> String:
 		var p := q.global_position
+		var over_ := "" if q.boarding == null else "; через борт: по земле %s, ещё точек %s, частей %d, лодка %s, с %s" % [q.boarding.soil, q.boarding.pts.map(func(e: Vector3) -> Vector3: return e.snappedf(0.1)), q.boarding._legs.size(), q.boarding.craft, q.boarding.base]
 		var h := G.ray(p + Vector3(0, 0.5, 0), p - Vector3(0, 3.0, 0), G.LAYER_BUILD | G.LAYER_TERRAIN | G.LAYER_VEHICLE, [q.get_rid()])
 		var what := "пусто"
 		if not h.is_empty():
@@ -242,7 +243,7 @@ class Meter extends Node:
 			var ship := up.collider as Vehicle
 			var part: Build.Piece = ship.piece_at(up.shape) if ship else G.build.piece_at(up.collider, up.shape)
 			what += "; а выше, на %.2f: %s%s" % [(up.position as Vector3).y - p.y, "%s %s %s" % [part.item, part.data.get("form", ""), part.size.snappedf(0.01)] if part else str(up.collider), ", место на судне %s" % (ship.global_transform.affine_inverse() * p).snappedf(0.01) if ship else ""]
-		return "под ногами %s; сетка земли %.2f, surface %.2f, top %.2f, height %.2f, настил %.2f; ход %s, подъём %.2f к %.2f, сухо %s, плывёт %s, перешаг %.2f" % [what, (g.position as Vector3).y if not g.is_empty() else NAN, G.world.surface(p.x, p.z, p.y + 2.0), G.world.top(p.x, p.z), G.world.height(p.x, p.z), Dockside.pave(p), "дальний" if q._afar else "ближний", q._rise, q._rise_to, q._dry, q._afloat, q._hop]
+		return "под ногами %s; сетка земли %.2f, surface %.2f, top %.2f, height %.2f, настил %.2f; ход %s, подъём %.2f к %.2f, сухо %s, плывёт %s, перешаг %.2f%s" % [what, (g.position as Vector3).y if not g.is_empty() else NAN, G.world.surface(p.x, p.z, p.y + 2.0), G.world.top(p.x, p.z), G.world.height(p.x, p.z), Dockside.pave(p), "дальний" if q._afar else "ближний", q._rise, q._rise_to, q._dry, q._afloat, q._hop, over_]
 
 	func _fail(kind: String, q: Person, m: Dictionary, how: float) -> void:
 		if how > float(worst.get(kind, 0.0)):
