@@ -418,6 +418,33 @@ func _f(_mins: float) -> void:
 		T.ok(is_nan(Person.lofty(h)) and absf(q.global_position.y - G.world.top(q.global_position.x, q.global_position.z)) < 0.12, "%s: слез на землю, выше неё на %.2f, отошёл на %.1f м" % [list[i], q.global_position.y - G.world.top(q.global_position.x, q.global_position.z), G.flat(q.global_position).distance_to(G.flat(o + Vector3((i - 2) * 2.6, 0, 0)))])
 		G.folk.people.erase(q)
 		q.queue_free()
+	# Идёт мимо стоящего игрока: берёт стороной заранее, а не сворачивает под ногами.
+	var me := o + Vector3(0, 0, 9.0)
+	await T.stand(Vector3(me.x, G.world.top(me.x, me.z) + 0.3, me.z))
+	var from := me + Vector3(-9.0, 0, 0.1)
+	from.y = G.world.top(from.x, from.z)
+	var walk := Pass.new()
+	walk.polite = true
+	walk.goal = me + Vector3(9.0, 0, 0.1)
+	var w := Brain.spawn(v, 71, "farmer", from, walk, true)
+	w.global_position = from
+	w._yaw = -PI * 0.5
+	var yaws: Array[float] = []
+	var least := INF
+	var sharp := 0.0
+	for i in 600:
+		await T.get_tree().physics_frame
+		if w.global_position.x > me.x + 6.0:
+			break
+		least = minf(least, G.flat(w.global_position).distance_to(G.flat(P.global_position)))
+		yaws.append(w._yaw)
+		if yaws.size() > 60:
+			sharp = maxf(sharp, absf(angle_difference(yaws[-19], yaws[-1])))
+	T.ok(w.global_position.x > me.x + 5.0, "прошёл мимо игрока: за %d шагов, от него %.1f м" % [yaws.size(), G.flat(w.global_position).distance_to(G.flat(P.global_position))])
+	T.ok(sharp < 0.7 and least > 1.0, "обошёл по дуге: за треть секунды повернул самое большее на %.2f, ближе всего %.1f м" % [sharp, least])
+	G.folk.people.erase(w)
+	w.queue_free()
+	await T.stand(o + Vector3(0, 0.3, 5.0))
 	# Издали стоит, а опоры под ним нет: падает, а не висит.
 	var far := o + Vector3(0, 0, -27.0)
 	far.y = G.world.top(far.x, far.z)
@@ -427,6 +454,14 @@ func _f(_mins: float) -> void:
 	T.ok(q._afar and q.global_position.y - G.world.top(q.global_position.x, q.global_position.z) < 0.3, "издали без опоры не висят: в %.0f м, над землёй %.2f" % [q.global_position.distance_to(P.global_position), q.global_position.y - G.world.top(q.global_position.x, q.global_position.z)])
 	G.folk.people.erase(q)
 	q.queue_free()
+
+
+class Pass extends Brain:
+	var goal := Vector3.ZERO
+
+	func drive(q: Person, _dt: float) -> Array:
+		q.state = "walk"
+		return [Brain.to(q, goal).normalized(), 1.5]
 
 
 class Stay extends Brain:

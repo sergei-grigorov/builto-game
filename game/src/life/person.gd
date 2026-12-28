@@ -1059,7 +1059,7 @@ func _each_step(dt: float) -> void:
 		_balk(true, dt)
 	var aside := Vector3.ZERO
 	var lap := Laps.open()
-	if d < 3.4 and not off:
+	if d < (ROUND_FROM if sp > 0.0 else 3.4) and not off:
 		var g := _give_way(dir, sp)
 		dir = g[0]
 		sp = g[1]
@@ -1122,6 +1122,12 @@ func _each_step(dt: float) -> void:
 			global_position.y = y + lift  # под ногами пол, а не земля под домом
 			_thing_t -= dt
 			if d < 48.0 and _thing_t <= 0.0:
+				# Вошёл издали по земле, а в доме пол выше неё: встаёт на пол.
+				var deck_ := G.ray(global_position + Vector3(0, 0.75, 0), global_position - Vector3(0, 0.2, 0), G.LAYER_BUILD)
+				if not deck_.is_empty() and is_nan(lofty(deck_)):
+					var over_ := (deck_.position as Vector3).y + Boarding.skin(deck_) - global_position.y
+					if over_ > 0.02 and over_ <= STEP:
+						global_position.y += over_
 				# И дома издали не ходят сквозь стол и лавку: боком мимо.
 				var at_ := global_position
 				var h := G.ray(at_ + Vector3(0, 1.1, 0), at_ + Vector3(0, 0.12, 0), G.LAYER_BUILD)
@@ -1343,6 +1349,28 @@ func _beside_thing(p: Vector3) -> void:
 			_exit = true
 			_pause = 0.0
 			return
+
+
+## Вещь встала туда, где кто-то стоит, - вырос штабель, причалил плот: тот отходит ближним боком, а не остаётся внутри. xf - середина вещи.
+static func clear_out(xf: Transform3D, half: Vector3) -> void:
+	if not G.folk:
+		return
+	for v: Variant in G.folk.people:
+		if not is_instance_valid(v):
+			continue
+		var q := v as Person
+		if q.dead or q.boarding != null or q._afloat or not q._way.is_empty() or not q.is_inside_tree() or q.global_position.distance_squared_to(xf.origin) > 100.0:
+			continue
+		var p := q.global_position
+		var o := xf.affine_inverse() * (p + Vector3(0, 0.2, 0))
+		if absf(o.x) > half.x + 0.1 or absf(o.z) > half.z + 0.1 or absf(o.y) > half.y:
+			continue
+		var gap := Vector2(half.x - absf(o.x), half.z - absf(o.z))
+		var out := xf.basis.x * (1.0 if o.x >= 0.0 else -1.0) if gap.x < gap.y else xf.basis.z * (1.0 if o.z >= 0.0 else -1.0)
+		q._way = PackedVector3Array([p + (out * Vector3(1, 0, 1)).normalized() * (minf(gap.x, gap.y) + 0.45)])
+		q._gate = {}
+		q._exit = true
+		q._pause = 0.0
 
 
 ## Издали оказался внутри цоколя, штабеля или бочки: выходит из него ближним боком, а не стоит в нём по пояс.
@@ -1706,7 +1734,10 @@ func _stoop(dt: float) -> void:
 ## когда он идёт на них. Отдаёт [куда идти, как быстро, шаг в сторону лицом к игроку].
 const ELBOW := 1.7
 
+const ROUND_FROM := 7.0  # м: отсюда уже берут стороной, а не сворачивают под ногами
+
 var _aside := false
+var _round := 0.0  # с какой стороны обходит игрока: выбрал и держится
 
 
 func _give_way(dir: Vector3, sp: float) -> Array:
@@ -1736,6 +1767,7 @@ func _give_way(dir: Vector3, sp: float) -> Array:
 			return [(past + out * 0.8) if u.dot(out) < 0.4 else dir, sp, Vector3.ZERO]
 		var on := -me.dot(u)  # сколько до самого близкого места на пути
 		if on <= 0.0:
+			_round = 0.0
 			return [dir, sp, Vector3.ZERO]
 		# Угол, который огибают по дороге, - не цель: у него не ждут, а обходят и игрока.
 		if not busy and _path.size() <= 1 and on > dir.length() - 0.2 and (me + dir).length() < room:
@@ -1743,9 +1775,25 @@ func _give_way(dir: Vector3, sp: float) -> Array:
 				return [dir, sp, Vector3.ZERO]  # идёт к самому игроку: подходит, чтобы можно было говорить, а не встаёт поодаль
 			_yaw = lerp_angle(_yaw, atan2(me.x, me.z), lag(0.1))
 			return [Vector3.ZERO, 0.0, Vector3.ZERO]  # цель у самых ног игрока: ждёт в двух шагах
-		if (me + u * on).length() < room and r < room + 1.4:
-			return [past + out * clampf((room + 0.25 - r) * 1.5, -0.35, 0.8), sp, Vector3.ZERO]
-		return [dir, sp, Vector3.ZERO]
+		# Обходит по касательной к кругу около игрока: издали это несколько градусов, и поворот растёт сам, пока подходит. Раньше шёл
+		# прямо, а в трёх шагах сворачивал вбок под прямым углом.
+		var wide := room + 0.25
+		var reach := dir.length() if absf(dir.length() - 1.0) > 0.02 else 1e9  # единичная длина - только направление
+		if reach < 1e8 and (me + dir).length() < wide:
+			wide = maxf(0.7, (me + dir).length() - 0.05)  # цель у самого игрока: круг меньше, чтобы до неё дойти
+		if (me + u * minf(on, reach)).length() >= wide:
+			_round = 0.0
+			return [dir, sp, Vector3.ZERO]
+		var k := asin(clampf(wide / r, 0.0, 1.0))
+		var across := Vector3.UP.cross(out)
+		if _round == 0.0:
+			_round = side if side != 0.0 else 1.0
+			var c := global_position + Vector3(0, 0.6, 0)
+			var one := -out * cos(k) + across * sin(k) * _round
+			var two := -out * cos(k) - across * sin(k) * _round
+			if not G.ray(c, c + one * 1.6, collision_mask, [get_rid()]).is_empty() and G.ray(c, c + two * 1.6, collision_mask, [get_rid()]).is_empty():
+				_round = -_round  # с той стороны стена
+		return [(-out * cos(k) + across * sin(k) * _round) * dir.length(), sp, Vector3.ZERO]
 	# Стоит: игрок подошёл вплотную - отступает, не поворачиваясь спиной; идёт на него - уходит вбок.
 	if r > room + (0.10 if _aside else -0.25):
 		_aside = false

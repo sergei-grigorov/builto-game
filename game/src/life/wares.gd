@@ -134,25 +134,7 @@ func lay(list: Array) -> void:
 
 ## Штабель вырос на том месте, где кто-то стоит: тот отходит, а не остаётся внутри.
 func _make_room() -> void:
-	if not is_inside_tree() or not G.folk:
-		return
-	var xf := global_transform * _box.transform
-	var half := (_box.shape as BoxShape3D).size * 0.5
-	for q: Variant in G.folk.people:
-		if not is_instance_valid(q) or (q as Person).dead or (q as Person).boarding != null or not (q as Person).is_inside_tree():
-			continue
-		var p := (q as Person).global_position
-		if p.distance_squared_to(global_position) > 100.0:
-			continue
-		var o := xf.affine_inverse() * (p + Vector3(0, 0.2, 0))
-		if absf(o.x) > half.x + 0.1 or absf(o.z) > half.z + 0.1 or absf(o.y) > half.y:
-			continue
-		var out := aside(p)
-		var gap := half.x - absf(o.x) if absf(out.dot(xf.basis.x)) > 0.5 else half.z - absf(o.z)
-		(q as Person)._way = PackedVector3Array([p + out * (gap + 0.45)])
-		(q as Person)._gate = {}
-		(q as Person)._exit = true
-		(q as Person)._pause = 0.0
+	Person.clear_out(global_transform * _box.transform, (_box.shape as BoxShape3D).size * 0.5)
 
 
 ## Взгляд на штабель: чей груз, сколько ещё везти, своё можно забрать руками.

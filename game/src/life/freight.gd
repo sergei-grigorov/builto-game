@@ -2426,6 +2426,8 @@ class Stower extends RefCounted:
 	var _rung := false  # на трапе
 	var _step := 0
 	var _t := 0.0
+	var _slack := 0.0  # сколько ждёт следующую ношу
+	var _firm := 0.0  # столько ещё идёт к себе, не оборачиваясь
 
 	func _init(of: Order, from: Vector3) -> void:
 		o = of
@@ -2452,14 +2454,27 @@ class Stower extends RefCounted:
 			return true
 		var F := G.folk.freight
 		if _lot == null:
-			var l := F.deck_job(o, guest)
+			# Палуба полна - работы нет, грузчик снял одну ношу - снова есть. Матрос метался между люком и своим местом на каждую: теперь сперва
+			# ждёт там, где стоит, а уж пошёл к себе - идёт.
+			_firm -= dt
+			var l := F.deck_job(o, guest) if _firm <= 0.0 else {}
 			if not l.is_empty():
+				_slack = 0.0
 				_lot = l
 				l.busy = get_instance_id()
 				_step = 0
 				_way = Berth.way(o.ship, at, _from()) if l.at != "side" else _overboard(l)
+			elif _step != 9 and at.distance_to(base) > 0.5 and _slack < 4.0 and not _rung:
+				_slack += dt
+				_way = []
+				q.global_position = o.ship.global_transform * at
+				q.velocity = Vector3.ZERO
+				q.state = "idle"
+				return true
 			elif _step != 9 and at.distance_to(base) > 0.5:
 				_step = 9
+				_slack = 0.0
+				_firm = 3.0
 				_way = Berth.way(o.ship, at, base)
 			elif _way.is_empty():
 				_step = 0

@@ -37,6 +37,7 @@ var _box := CollisionShape3D.new()
 var _sig := 0
 var _k := 0.0
 var _seed := 0
+var _room_at := 0
 
 static var _made := {}
 
@@ -345,6 +346,11 @@ func put(p: Vector3, yaw: float, snap := false) -> void:
 	var tm := Time.get_ticks_msec() * 0.001 + float(_seed % 7)
 	var rock := Basis(Vector3.BACK, sin(tm * 0.8) * 0.012) * Basis(Vector3.RIGHT, sin(tm * 0.63 + 1.0) * 0.010) if swims else Basis.IDENTITY
 	global_transform = Transform3D(Basis(Vector3.UP, yaw) * rock, Vector3(at.x, y, at.z))
+	var now := Time.get_ticks_msec()
+	if now > _room_at:
+		_room_at = now + 250
+		# Кто бредёт у берега там, куда причаливают, расступается. Кто на плоту - выше брёвен, его это не касается.
+		Person.clear_out(global_transform * Transform3D(Basis.IDENTITY, Vector3(0, -0.45, 0)), Vector3(laid * PITCH * 0.5, 0.45, LONG * 0.5))
 
 
 ## Вся ли связка на воде: промер под углами, бортами и торцами.
