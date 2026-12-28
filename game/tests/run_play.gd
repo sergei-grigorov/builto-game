@@ -258,6 +258,9 @@ func _reload(name: String) -> void:
 	var now := _shape()
 	for k: String in was:
 		T.ok(str(was[k]) == str(now.get(k, "нет")), "%s, после загрузки %s: %s -> %s" % [name, k, was[k], now.get(k, "нет")])
+	if int(was["судов"]) != int(now["судов"]):
+		for v: Vehicle in _mine():
+			print("      судно: длиной %.1f, деталей %d, место %s, до игрока %.0f м, метки %s, закреплено %s, на приколе %s" % [v._len, v.parts.size(), v.global_position.snappedf(0.1), v.global_position.distance_to(G.player.global_position), v.get_meta_list(), v.stowed != null, v.moored])
 	if int(was["своих деталей"]) != int(now["своих деталей"]):
 		var got := _own_kinds()
 		for k: String in kinds.merged(got):

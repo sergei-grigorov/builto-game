@@ -4,7 +4,7 @@ extends RefCounted
 ## причалу. К каждому причалу ищут дорогу той же мерой, какой ходят суда, для самого большого из тех, кто сюда встанет. Заперто -
 ## косу кладут короче, а у построенного порта разбирают столько глыб, чтобы судно прошло.
 
-## Для каждого причала - самое большое судно, какое к нему встанет: [[чертёж, место], ...], и куда они выходят в море.
+## Для каждого причала - самое большое судно, какое к нему встанет и дойдёт, когда косы нет, и двое поменьше: [[чертёж, место], ...], и куда они выходят в море.
 static func spots(port: Dictionary, still: Array) -> Array:
 	var D := G.folk.dockside
 	var plans := Kinds.LIST.keys().map(func(id: String) -> String: return Traders.MARK + id)
@@ -12,18 +12,20 @@ static func spots(port: Dictionary, still: Array) -> Array:
 	var all := func(_a: Vector3, _y: float) -> bool: return true
 	var none := func(_s: String, _a: Vector3, _y: float) -> bool: return false
 	var out := []
+	var all_ := []
 	var sea := Vector3.INF
 	var most := 0.0
 	var gates := {}
 	for i in (port.berths as Array).size():
 		var used := {}
+		var fit := []
 		for k in (port.berths as Array).size():
 			if k != i:
 				used["b%d" % k] = true
 		for plan_: String in plans:
 			var c := Traders.of(plan_)
 			var q: Dictionary = port.berths[i]
-			if float(c.l) > float(q.l) or float(c.deep) > float(q.deep):
+			if float(c.l) > float(q.l) or float(c.deep) > float(q.deep) or float(c.l) < 6.5 and not fit.is_empty():
 				continue
 			var spot: Dictionary = D._at_pier(port, float(c.l), float(c.wide), float(c.deep), used, all, none)
 			if str(spot.get("slot", "")) != "b%d" % i:
@@ -34,11 +36,25 @@ static func spots(port: Dictionary, still: Array) -> Array:
 			var way: Array = gates[key]
 			if float(way[0]) < float(c.deep):
 				continue
-			out.append([plan_, spot])
+			fit.append([plan_, spot])
 			if float(way[0]) > most:
 				most = float(way[0])
 				sea = way[1]
-			break
+		all_.append(fit)
+	# Самому большому бывает не повернуться и без косы - форт или пирсы не дают. Тогда причал меряют тем, кто поменьше. А где проходит
+	# большое, там малое не всегда разворачивается так же: среднее и самое малое проверяют тоже.
+	for fit: Array in all_:
+		var big := -1
+		for i in fit.size():
+			if _goes(fit[i], sea, still):
+				big = i
+				break
+		if big < 0:
+			continue
+		out.append(fit[big])
+		for i: int in [floori((big + fit.size()) * 0.5), fit.size() - 1]:
+			if i != big and not fit[i] in out:
+				out.append(fit[i])
 	return [out, sea]
 
 

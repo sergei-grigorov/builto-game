@@ -75,6 +75,22 @@ static func drive(b: Mate, q: Person, dt: float, how: String) -> Array:
 	if not _free_man(b, q) or not _spared(b):
 		return []
 	if q.hearth == Vector3.INF:
+		if b.m.has("abed") and b.door_at == Vector3.INF and b.walked < 40.0:
+			# Запись открыли среди ночи. Дома после загрузки встают не сразу: ждёт свой, а не ищет себе другой и не идёт в лагерь.
+			var was := G.vec(b.m.abed)
+			var g := Doorway.of(q.village, was) if q._roofed(was) else {}
+			if g.is_empty():
+				b.walked += dt
+				q.velocity = Vector3.ZERO
+				q.state = "idle"
+				return [Vector3.ZERO, 0.0]
+			b.door_at = was
+			b.gate = g
+			b.walked = 0.0
+			b.door_t = 5.0
+			if not Doorway.inside(g, q.global_position) and G.flat(q.global_position).distance_to(G.flat(was)) < 6.0 and (q.newborn() or Rim.leap(q.global_position, was)):
+				q.global_position = was
+				q.reset_physics_interpolation()
 		b.door_t -= dt
 		if b.door_t <= 0.0:
 			b.door_t = 5.0
@@ -86,7 +102,7 @@ static func drive(b: Mate, q: Person, dt: float, how: String) -> Array:
 		if b.door_at == Vector3.INF or b.gate.is_empty() or b.walked > LOST:
 			b.m.erase("abed")
 			return []
-		if b.m.has("abed") and G.flat(q.global_position).distance_to(G.flat(b.door_at)) < 6.0 or Doorway.inside(b.gate, q.global_position):
+		if Doorway.inside(b.gate, q.global_position + Vector3(0, 0.3, 0)):
 			# Открыли запись среди ночи: он уже дома.
 			_settle(b, q)
 			return [Vector3.ZERO, 0.0]

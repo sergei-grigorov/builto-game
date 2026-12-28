@@ -2,6 +2,14 @@ extends RefCounted
 ## Еда: деревенский охотник добывает зверя (h), ужин у огня (e), отряд кормится в пути (s), припасы на бумаге (b).
 
 
+## Кто где перед ужином и чем занят.
+func _who(v: Dictionary) -> void:
+	print("    час %.1f, еды %.1f, голодно %s" % [G.sky.hour(), float(v.food), Larder.hungry(v)])
+	for q: Variant in G.folk.people:
+		if is_instance_valid(q) and q.village == v and not q.guest:
+			print("      %s %s, до огня %.1f, ест %.1f, шаги %s, при деле %s, дорога %d" % [q.pname, q.state, G.flat(q.global_position - (v.fire as Vector3)).length(), q._dine, q._steps.map(func(e: Dictionary) -> String: return str(e.get("do", "?"))), q.brain != null, q._path.size()])
+
+
 func run(t: Node, seed_v: int) -> void:
 	var Y: RefCounted = load("res://tests/run_yard.gd").new()
 	await t.begin(seed_v)
@@ -65,6 +73,8 @@ func run(t: Node, seed_v: int) -> void:
 		await t.put(v.fire + Vector3(5, 1, 5))
 		for i in 60:
 			await t.sec(1.0)
+			if i in [15, 35, 55]:
+				_who(v)
 			if G.folk.people.any(func(q: Person) -> bool: return is_instance_valid(q) and q.village == v and q._dine > 3.0):
 				break
 		var n := G.folk.people.filter(func(q: Person) -> bool: return is_instance_valid(q) and q.village == v and q._dine > 0.0).size()

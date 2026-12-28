@@ -168,7 +168,10 @@ func _raid(t: Node, ship: Vehicle, fight: bool) -> void:
 	await t.sec(0.3)  # физика уже знает, где встало судно
 	var off := k.men.map(func(q: Person) -> float:
 		var h: Vector3 = (q.brain as Skipper.Deckhand).at
-		return snappedf(h.y - Mate.on_deck(k.v, h).y, 0.01))
+		# Доски прямо под ним: у края шканцев самая высокая палуба рядом - уже у него над головой.
+		var f: Transform3D = k.v.global_transform
+		var under := G.ray(f * (h + Vector3(0, 1.0, 0)), f * (h - Vector3(0, 6, 0)), G.LAYER_VEHICLE)
+		return 9.0 if under.is_empty() else snappedf(h.y - (f.affine_inverse() * (under.position as Vector3)).y, 0.01))
 	t.ok(off.size() == 4 and off.all(func(y: float) -> bool: return absf(y) < 0.3), "встречная команда стоит на палубе, а не над ней: выше досок на %s м" % [off])
 	k._gun = 1e6
 	k.v.global_transform = Transform3D(ship.global_basis, ship.global_position + ship.global_basis.x * (ship._wide + 9.0))

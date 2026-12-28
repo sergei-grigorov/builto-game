@@ -137,8 +137,10 @@ func run(tt: Node, seed_v: int) -> void:
 		return
 	await t.put(t.ground(o.x + side.x * 7.0 + d.x * 3.0, o.z + side.z * 7.0 + d.z * 3.0) + Vector3(0, 0.6, 0))
 	await t.aim(v.global_position)
-	for i in 24:
+	for i in 140:  # помочь сходятся и люди с берега: пока они идут к бортам, судно ещё не тронулось
 		await t.sec(0.5)
+		if i >= 24 and not v.hauling:
+			break
 		if i == 2:
 			await t.aim(v.global_position)
 			await t.shot("y_slide")
@@ -147,7 +149,7 @@ func run(tt: Node, seed_v: int) -> void:
 	await t.sec(2.0)
 	await t.aim(v.global_position + Vector3(0, 1.5, 0))
 	await t.shot("y_afloat")
-	t.ok(v._afloat, "судно само съехало в воду: %.1f м" % v.global_position.distance_to(base.origin))
+	t.ok(v._afloat, "судно само съехало в воду: %.1f м, катят %s, осадка %.2f, глубина %.2f, земля готова %s" % [v.global_position.distance_to(base.origin), v.hauling, v.draft(), Seaway.depth(v.global_position), G.terrain.loaded(v.global_position)])
 	t.ok(v.global_basis.y.y > 0.8, "не перевернулось: %.2f" % v.global_basis.y.y)
 	t.ok(v.rig.spars.size() == 1 and v.rig.lines.size() == 2, "мачта, рея и канаты ушли вместе с судном")
 

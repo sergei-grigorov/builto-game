@@ -180,6 +180,7 @@ func _sand(b: Dictionary, only: String) -> void:
 	T.ok(_top() == Lang.t("Притянуть") and not P.acts.list[0].has("off"), "стоя в воде тянуть можно")
 	var out0 := tug.out
 	var from := r.global_position
+	var energy := P.energy
 	await _hold("Притянуть", 1.6)
 	await T.shot("i_pull1")
 	await T.sec(0.9)
@@ -192,13 +193,12 @@ func _sand(b: Dictionary, only: String) -> void:
 	var up := r.global_position.y - G.water.level(r.global_position) - high if (r as LooseItem)._wet else r.global_position.y - rest.y
 	var off := G.flat(r.global_position - rest).length()
 	T.ok(off < 0.15 and absf(up) < 0.15, "отпустил - груз стоит: в плане %.2f м, по высоте %.2f" % [off, up])
-	var energy := P.energy
 	P.acts.press(0)
 	for i in 6:
 		await T.sec(0.45)
 		await T.shot("i_haul%d" % i)
 	P.acts.release()
-	T.ok(P.energy < energy, "силы уходят: %.0f -> %.0f" % [energy, P.energy])
+	T.ok(P.energy < energy, "силы уходят: %.2f -> %.2f" % [energy, P.energy])
 	for i in 12:
 		if tug._sea > 0.9 or not tug.busy():
 			break

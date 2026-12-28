@@ -478,6 +478,7 @@ func _climb_up(t: Node, v: Dictionary, w: Dictionary) -> void:
 	P.deck = null
 	P.global_position = Vector3(c.x, G.world.water_level(c.x, c.z) - 1.2, c.z)
 	await t.sec(1.0)
+	print("    игрок ", P.global_position.snappedf(0.1), ", пускали с ", c.snappedf(0.1), ", вода над ним ", G.water.level(P.global_position), ", дно ", snappedf(G.world.top(P.global_position.x, P.global_position.z), 0.1), ", в воде ", P.in_water, ", верхом ", P.mount, ", палуба ", P.deck, ", до судна ", snappedf(G.flat(ship.global_position).distance_to(G.flat(P.global_position)), 0.1), ", земля ", G.terrain.loaded(P.global_position))
 	t.ok(H._adrift(), "человек в воде")
 	var plumb := Plumb.new(ship)
 	tr.hail = 90.0

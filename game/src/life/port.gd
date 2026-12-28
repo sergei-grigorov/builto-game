@@ -971,7 +971,12 @@ static func plan(v: Dictionary, q: Dictionary) -> Array:
 		# В воде форт стоит, только если примыкает к набережной и не запирает проход.
 		if wet > 0 and (c[1] > 9.0 or c[2] > 6.0 or wet > 15 or reach(g, x) < 34.0):
 			continue
-		var cost: float = (hi - lo) * 1.6 + absf(c[1] - 8.6) * 0.5 + (c[2] - 5.4) * 0.45 + (6.0 if c[0] != side else 0.0) + (9.0 if c[1] < 0.0 else 0.0)
+		# У самой воды стены мешают разворачиваться большим судам у ближних причалов: лучше отступить от кромки.
+		var brink := 0
+		for a in 16:
+			var o := Vector2(cos(a * TAU / 16.0), sin(a * TAU / 16.0)) * 11.0
+			brink += int(_ground(g, x + o.x, c[2] + o.y) < -TOP - 0.3)
+		var cost: float = (hi - lo) * 1.6 + absf(c[1] - 8.6) * 0.5 + (c[2] - 5.4) * 0.45 + (6.0 if c[0] != side else 0.0) + (9.0 if c[1] < 0.0 else 0.0) + brink * 1.8
 		if spot.is_empty() or cost < float(spot.cost):
 			spot = {"cost": cost, "x": x, "z": c[2], "lo": lo, "hi": hi, "s": c[0]}
 	if not spot.is_empty():
@@ -997,7 +1002,9 @@ static func plan(v: Dictionary, q: Dictionary) -> Array:
 		# Косе негде вытянуться: маяк стоит прямо на берегу за фортом.
 		var x := fx + side * 14.0
 		var z := -20.0
-		while z < 18.0 and _deep(g, x, z) > 0.7:
+		# Коса убрана ради прохода - тогда и маяк отступает от кромки: угол его основания запер бы тот же проход.
+		var back := 6.5 if int(q.get("spit", 9)) == 0 else 0.0
+		while z < 18.0 and (_deep(g, x, z) > 0.7 or back > 0.0 and _deep(g, x, z - back) > 0.3):
 			z += 1.0
 		tip = Vector3(x, 0, z + 2.0) if z < 18.0 else Vector3.INF
 	if tip != Vector3.INF:

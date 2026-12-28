@@ -159,6 +159,8 @@ func _watch_hand(give: Dictionary) -> void:
 			give.near = J.guard.global_position.distance_to(G.player.global_position)
 			give.h = int(give.get("h", 0)) + int(J.on.has("hand"))
 			give.load = give.load or J.on.has("hand") and J.guard._load.visible
+			if J.on.has("hand") and not J.guard._load.visible:
+				give.bare = "дело %s, вещей %d, снаружи %s" % [J.ward.chore.get("kind", "-"), (J.on.things as Array).size(), J.on.out]
 			give.early = give.early or G.player.bag.count("coin") > 0
 		await T.get_tree().physics_frame
 
@@ -388,7 +390,7 @@ func run(t: Node, seed_v: int) -> void:
 			break
 		await t.sec(0.1)
 	give.run = false
-	t.ok(give.load and not give.early, "мешок поднял стражник, сами вещи в рюкзак не прыгнули")
+	t.ok(give.load and not give.early, "мешок поднял стражник, сами вещи в рюкзак не прыгнули%s" % ("" if give.load else ": " + str(give.get("bare", "-"))))
 	t.ok(float(give.near) < 2.2, "отдал из рук в руки: %.1f м, кадров под присмотром %d, из них с мешком %d, говорили %s" % [float(give.near), int(give.get("n", 0)), int(give.get("h", 0)), Array(G.told).slice(-3)])
 	t.ok(J.on.is_empty() and P.bag.count("coin") == coins, "отпустили с вещами, монет %d" % P.bag.count("coin"))
 	t.ok(int(v.rep) == -15 and not v.has("wanted"), "простили в меру: %d" % int(v.rep))

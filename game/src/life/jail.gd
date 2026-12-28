@@ -2307,6 +2307,8 @@ class Watch extends Brain:
 						return c
 				if not jail.ward.chore.is_empty():
 					jail.ward.drop(q)
+			elif on.go == "free" and not second and not jail.ward.chore.is_empty():
+				jail.ward.drop(q)  # отпускает: чинил или копал - бросил, руки нужны под мешок с вещами
 			return _lead(q, dt)
 		if not second and jail.ward.meal.get("q") == q:
 			return jail.ward.carry(q, dt)

@@ -622,11 +622,7 @@ func _propped() -> bool:
 		var s := Boarding.box(boarding.craft, a.z)
 		if absf(a.x) < float(s[0]) + 0.7 and absf(a.z) < float(s[1]) + 0.7 and a.y > -0.6 and a.y < 1.6:
 			return true
-	# На стройке дома: приставные лестницы и леса только нарисованы, тела у них нет, а стоят на них по-настоящему.
-	var builds: bool = brain is Mate and ((brain as Mate).trip != null or not _steps.is_empty() and _steps[0].has("ride") and _steps[0].do == "build")
-	if builds and (brain as Mate).s.cabins.props(p):
-		return true
-	var climbs := builds or boarding != null and (boarding.rising or boarding._task == "climb") or brain and brain.task == "climb" or state == "work" and toil() == "climb"
+	var climbs := boarding != null and (boarding.rising or boarding._task == "climb") or brain and brain.task == "climb" or state == "work" and toil() == "climb"
 	var hull_ := Dockside.hull_at(p, 1.2 if climbs else 0.3)
 	if hull_:
 		if climbs:

@@ -1824,6 +1824,8 @@ func _each_step(dt: float) -> void:
 		freeze = true
 		if not tow.is_empty():
 			_slide_in(dt)
+		elif berth != Vector3.INF and folk != "" and not held and not sunk:
+			_ease_in(dt)
 		return
 	if held:
 		# Вытащена на берег: стоит ровно на подпорках, пока не потянут в воду.
@@ -1907,11 +1909,7 @@ func _each_step(dt: float) -> void:
 		var left := to.length()
 		var pace := 1.0
 		if _led and global_position.distance_to(G.player.global_position) < Haulers.FAR_OFF:
-			if not is_instance_valid(hands_on) or hands_on.gone:
-				var land := Exodus.shore_near(berth, 45.0)
-				if land != Vector3.INF:
-					Haulers.call_to(self, "warp", land, land - berth)
-			pace = hands_on.pace() if is_instance_valid(hands_on) else 1.0
+			pace = _led_by()
 		_haul_idle += dt * pace
 		if left < _haul_best - 0.3:
 			_haul_best = left
@@ -1960,6 +1958,36 @@ func _slide_in(dt: float) -> void:
 	var d := to.normalized()
 	global_position += d * 2.0 * dt
 	global_rotation = Vector3(0, lerp_angle(global_rotation.y, atan2(-d.x, -d.z), 1.0 - exp(-dt * 0.6)), 0)
+
+
+## Спущенное деревней судно ведут к причалу с берега. Доля полного хода: никого у канатов - ноль.
+func _led_by() -> float:
+	if not is_instance_valid(hands_on) or hands_on.gone:
+		var land := Exodus.shore_near(berth, 45.0)
+		if land != Vector3.INF:
+			Haulers.call_to(self, "warp", land, land - berth)
+	return hands_on.pace() if is_instance_valid(hands_on) else 1.0
+
+
+## То же, когда земля под судном ещё не загружена, а видно его и отсюда: физика там не считается, но и посреди спуска оно не застывает.
+func _ease_in(dt: float) -> void:
+	var to := ((berth if berth_by.is_empty() else berth_by[0]) - global_position) * Vector3(1, 0, 1)
+	if to.length() < 1.2:
+		if berth_by.is_empty():
+			berth = Vector3.INF
+			moored = true
+			_led = false
+			if is_instance_valid(hands_on):
+				hands_on.finish()
+		else:
+			berth_by.pop_front()
+		return
+	var pace := _led_by() if _led and global_position.distance_to(G.player.global_position) < Haulers.FAR_OFF else 1.0
+	global_position += to.limit_length(1.2 * pace * dt)
+	var l := G.world.water_level(global_position.x, global_position.z)
+	if l > -900.0:
+		global_position.y = move_toward(global_position.y, maxf(berth.y - 0.1, l - 0.1), dt * 0.3)
+	global_basis = global_basis.slerp(Basis(Vector3.UP, global_rotation.y), 1.0 - exp(-dt)).orthonormalized()
 
 
 ## Команда тянет судно канатами по фарватеру, а у стапеля - на полозья. Никого у канатов - судно стоит.

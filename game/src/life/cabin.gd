@@ -872,11 +872,6 @@ func works() -> Works:
 	return _works
 
 
-## Держат ли человека здесь приставная лестница или леса.
-func props(p: Vector3) -> bool:
-	return is_instance_valid(_works) and _works.holds(p)
-
-
 ## Поставить деталь на место.
 func _raise(d: Dictionary, quiet := false) -> void:
 	if not d in _held:
@@ -1365,24 +1360,6 @@ class Works extends Node3D:
 		_ladders.append({"a": a, "b": b, "n": 1, "t": 0})
 		G.snd.at("place_wood2", a, -8.0)
 		_draw()
-
-	## Стоит ли он на лестнице или на настиле лесов: тел у них нет, лучом их не найти.
-	func holds(p: Vector3) -> bool:
-		for l: Dictionary in _ladders:
-			if Geometry3D.get_closest_point_to_segment(p + Vector3(0, 0.4, 0), l.a, l.b).distance_to(p + Vector3(0, 0.4, 0)) < 1.1:
-				return true
-		for i: int in _towers:
-			for q: Array in _towers[i]:
-				var t: Transform3D = q[1]
-				if t.origin.distance_squared_to(p) > 9.0:
-					continue
-				if q[0] == "f_ladder" and t.origin.distance_to(p + Vector3(0, 0.4, 0)) < 1.3:
-					return true
-				if q[0] == "p_plank":
-					var o := t.affine_inverse() * p
-					if absf(o.x) < 0.65 and absf(o.z) < 1.5 and p.y > t.origin.y - 0.5 and p.y < t.origin.y + 0.9:
-						return true
-		return false
 
 	func leave(a: Vector3) -> void:
 		for l: Dictionary in _ladders:

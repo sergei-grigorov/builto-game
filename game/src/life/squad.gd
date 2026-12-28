@@ -728,16 +728,24 @@ func _bring(m: Dictionary) -> void:
 		m.at = G.arr(at)
 	if at.distance_to(G.player.global_position) > 90.0:
 		return
-	at = Person.clear_spot(cabins.outside(at))  # не в прилавок и не в штабель
-	if Comings.aboard(at) and not Rim.hidden(at):
+	var abed: bool = m.has("abed") and Lodger.night() and G.flat(at).distance_to(G.flat(G.vec(m.abed))) < 6.0
+	if abed:
+		at = G.vec(m.abed)  # ночует у себя: в своей комнате и покажется, а не рядом с домом
+	else:
+		at = Person.clear_spot(cabins.outside(at))  # не в прилавок и не в штабель
+	if not abed and Comings.aboard(at) and not Rim.hidden(at):
 		return  # на корпусе или в воде из-за угла не выйти: покажется, когда отвернутся
 	var b := Mate.new()
 	b.m = m
 	b.s = self
 	b.shore = ashore
-	var q := Brain.spawn(G.folk.villages[m.village], int(m.index), str(m.work), at, b)
+	var q := Brain.spawn(G.folk.villages[m.village], int(m.index), str(m.work), at, b, abed)
 	b.ghost = false
 	q.pname = m.name
+	if abed:
+		q.global_position = at
+		q.hover = 12.0  # пол в доме ещё встаёт
+		q.reset_physics_interpolation()
 
 
 func _warp(q: Person) -> void:
