@@ -184,10 +184,14 @@ func _sand(b: Dictionary, only: String) -> void:
 	await T.shot("i_pull1")
 	await T.sec(0.9)
 	var rest := r.global_position
+	var high := r.global_position.y - G.water.level(r.global_position)
 	T.ok(tug.out < out0 - 0.2, "верёвка короче: было %.2f, стало %.2f" % [out0, tug.out])
 	await T.sec(1.5)
 	print("    после отпускания: сдвиг ", (r.global_position - rest).snappedf(0.01), ", верёвки %.2f, до узла %.2f, на плаву %.1f, глубина под ней %.2f, скользко %s, выбирает %s, рывков %d, скорость %s, лежит %s" % [tug.out, G.flat(tug._nose() - P.global_position).length(), tug._sea, _deep(r.global_position), tug._was_slick, tug.hauling, tug._strokes, (r as LooseItem).linear_velocity.snappedf(0.01), (r as LooseItem).freeze])
-	T.ok(r.global_position.distance_to(rest) < 0.15, "отпустил - груз стоит: %.2f м" % r.global_position.distance_to(rest))
+	# Край связки уже на плаву: вверх-вниз её носит волна, и по высоте меряют от воды, а не от прежнего места.
+	var up := r.global_position.y - G.water.level(r.global_position) - high if (r as LooseItem)._wet else r.global_position.y - rest.y
+	var off := G.flat(r.global_position - rest).length()
+	T.ok(off < 0.15 and absf(up) < 0.15, "отпустил - груз стоит: в плане %.2f м, по высоте %.2f" % [off, up])
 	var energy := P.energy
 	P.acts.press(0)
 	for i in 6:

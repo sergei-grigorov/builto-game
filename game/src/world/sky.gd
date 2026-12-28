@@ -31,6 +31,7 @@ var _drops: CPUParticles3D
 var _flakes: CPUParticles3D
 var _flash := 0.0
 var _drift := 0.0
+var gale := 0.0  # сколько в небе бури: тучи свинцовые, море темнеет
 var _cave := 0.0
 var haze := Vector2.ZERO  # где дымка начинается и где закрывает всё, м
 var _env: Environment
@@ -268,6 +269,7 @@ func _each_frame(dt: float) -> void:
 	wind = move_toward(wind, want_wind, dt * 0.08 * speed)
 	fog = move_toward(fog, 1.0 if weather == "fog" else 0.35 * rain, dt * 0.04 * speed)
 	G.water.amp = move_toward(G.water.amp, 0.14 + wind * 0.62, dt * 0.05 * speed)
+	gale = move_toward(gale, rain if weather == "storm" else 0.0, dt * 0.10 * speed)
 	_flash = maxf(0.0, _flash - dt * 3.0)
 	_drift += dt * (0.004 + wind * 0.006)
 	_mat.set_shader_parameter("drift", fmod(_drift * 0.022, 1.0))
@@ -349,6 +351,7 @@ func _apply() -> void:
 	var shade := Vector3(0.475, 0.425, 0.575).lerp(Vector3(0.330, 0.270, 0.330), low * 0.75).lerp(Vector3(0.500, 0.550, 0.600), over * 0.8)
 	var sun := (Vector3(1.03, 1.00, 0.96) - shade).lerp(Vector3(0.86, 0.52, 0.26), low * 0.85) * (1.0 - over * 0.78)
 	shade = shade.lerp(Vector3(0.050, 0.070, 0.150), night)
+	shade = shade.lerp(shade * Vector3(0.72, 0.75, 0.78), gale * (1.0 - night))
 	sun = Vector3(0.060, 0.085, 0.150) * (1.0 - over * 0.6) if moon else sun * up
 	if season() == 3 and not moon:
 		sun *= 0.94
@@ -357,6 +360,11 @@ func _apply() -> void:
 	var hor := Color("dcebef").lerp(Color("ffd08a"), low * 0.9).lerp(Color("b9c6d0"), over * 0.85).lerp(Color("3d4d86"), night)
 	var mid := Color("a9d2ea").lerp(Color("deb09a"), low * 0.85).lerp(Color("9fb0bd"), over * 0.85).lerp(Color("22305f"), night)
 	var zen := Color("4f9bd6").lerp(Color("a488bc"), low * 0.90).lerp(Color("7f92a2"), over * 0.85).lerp(Color("101a40"), night)
+	# В бурю небо свинцовое: просвет остаётся только у самого горизонта.
+	var lead := gale * (1.0 - night)
+	hor = hor.lerp(Color("8f9ba3"), lead * 0.9)
+	mid = mid.lerp(Color("66737e"), lead * 0.9)
+	zen = zen.lerp(Color("465360"), lead * 0.9)
 	var fog_c := hor.lerp(mid, 0.50)
 	var begin := lerpf(40.0, 3.0, fog)  # чуть раньше, чем прежде: сразу за последними моделями. Ближе нельзя, даль бледнеет
 	var end := lerpf([330.0, 460.0, 620.0][clampi(G.opt.get("quality", 1), 0, 2)], 80.0, fog)
@@ -399,8 +407,8 @@ func _apply() -> void:
 	_mat.set_shader_parameter("hor", hor)
 	_mat.set_shader_parameter("mid", mid)
 	_mat.set_shader_parameter("zen", zen)
-	_mat.set_shader_parameter("cl_lit", Color("ffffff").lerp(Color("ffe0b4"), low * 0.8).lerp(Color("c4ced6"), over * 0.8).lerp(Color("5a6b9c"), night))
-	_mat.set_shader_parameter("cl_dark", Color("c6c2ea").lerp(Color("e39a86"), low * 0.7).lerp(Color("8898a6"), over * 0.8).lerp(Color("2a386c"), night))
+	_mat.set_shader_parameter("cl_lit", Color("ffffff").lerp(Color("ffe0b4"), low * 0.8).lerp(Color("c4ced6"), over * 0.8).lerp(Color("7d8891"), lead * 0.95).lerp(Color("5a6b9c"), night))
+	_mat.set_shader_parameter("cl_dark", Color("c6c2ea").lerp(Color("e39a86"), low * 0.7).lerp(Color("8898a6"), over * 0.8).lerp(Color("48545f"), lead * 0.95).lerp(Color("2a386c"), night))
 	_mat.set_shader_parameter("sun_col", (Color("7088c0") if moon else Color("ffd68a").lerp(Color("ff9a50"), low)) * (1.0 - over * 0.8))
 	_mat.set_shader_parameter("disc_dir", dir)
 	_mat.set_shader_parameter("stars", night * (1.0 - over))

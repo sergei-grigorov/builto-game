@@ -1514,7 +1514,7 @@ static func show(parent: Node3D, was: Dictionary, groups: Dictionary, part := fa
 					q.n[g] = []
 					for i in 2:
 						var n := MeshInstance3D.new()
-						n.material_override = G.mat("solid")
+						n.material_override = G.mat("solid:ship" if parent is Vehicle else "solid")
 						Shade.cast(n, i == 1)
 						parent.add_child(n)
 						q.n[g].append(n)
@@ -1529,7 +1529,7 @@ static func show(parent: Node3D, was: Dictionary, groups: Dictionary, part := fa
 				if pics[g][3]:
 					if q.n[g][3] == null:
 						q.n[g][3] = MeshInstance3D.new()
-						q.n[g][3].material_override = G.mat("solid")
+						q.n[g][3].material_override = G.mat("solid:ship" if parent is Vehicle else "solid")
 						Shade.cast(q.n[g][3], false)
 						q.n[g][4] = -1
 						parent.add_child(q.n[g][3])

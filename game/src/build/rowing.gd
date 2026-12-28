@@ -406,6 +406,7 @@ class Shell extends Node3D:
 	var body: AnimatableBody3D = null
 	var _past := {}  # суда, с которыми он не сталкивается
 	var _wait := 0
+	var _was := Vector3.INF  # где стоял, когда в последний раз раздвигал людей
 
 	func _init(of: Array, at: Transform3D, name_ := "") -> void:
 		parts = of
@@ -428,6 +429,11 @@ class Shell extends Node3D:
 			_past.clear()
 		if body != null:
 			_yield()
+			if key != "" and global_position.distance_to(_was) > 0.05:
+				# Лодка подошла туда, где бредёт человек: он отходит, а не оказывается в обшивке. Кто в ней сидит, того это не касается.
+				_was = global_position
+				var s := Boarding.box(self)
+				Person.clear_out(global_transform * Transform3D(Basis.IDENTITY, Vector3(0, -0.25, 0)), Vector3(float(s[0]), 0.45, float(s[1])))
 
 	## Судам этот корпус не упор: шлюпку выносят с палубы и ведут у самого борта, а она, двигаясь сама по себе, кренила и топила их.
 	func _yield() -> void:

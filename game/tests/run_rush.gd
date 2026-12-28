@@ -572,6 +572,109 @@ func _steps_of(what: String, sec: float) -> float:
 	return float(step_us) / maxi(1, step_n)
 
 
+## Во что обходится поза, без единой засечки: одно и то же зовут много раз подряд. Кости в таком счёте отдаются скелету каждый раз, в игре - реже.
+func _poses() -> void:
+	const TIMES := 60
+	var sums := {}  # что -> [мкс, человек]
+	var add := func(what: String, from: int) -> void:
+		var q: Array = sums.get_or_add(what, [0.0, 0])
+		q[0] += float(BuiltoStructure.cpu_time() - from) / TIMES
+		q[1] += 1
+	for q: Person in G.folk.people:
+		if not is_instance_valid(q) or not q.visible or q._lying:
+			continue
+		var d := q.global_position.distance_to(P.global_position)
+		if d > 60.0:
+			continue
+		var sp := maxf(q._gait, 0.0)
+		var who := ("за спиной" if Creature.unseen(q) else "закрыт" if q._covered else "одним вызовом" if q._strolls(sp) and q.state in ["walk", "idle"] and q._swim <= 0.0 and q._duck <= 0.02 else "по костям: " + q.state)
+		var u := BuiltoStructure.cpu_time()
+		for i in TIMES:
+			q._act(sp, d)
+		add.call("вся, " + who, u)
+		u = BuiltoStructure.cpu_time()
+		for i in TIMES:
+			q._look_out(1.0 / 60.0, d)
+		add.call("часть: взгляд сквозь стены", u)
+		u = BuiltoStructure.cpu_time()
+		for i in TIMES:
+			q._sk.near(d, 11.0)
+		add.call("часть: близко ли", u)
+		u = BuiltoStructure.cpu_time()
+		for i in TIMES:
+			q._want_tool()
+		add.call("часть: что в руках", u)
+		u = BuiltoStructure.cpu_time()
+		for i in TIMES:
+			q._sk.walk(0.2, 0.08, sin(i * 0.3), 0.6, 1.0, 0.0, 0.65, Person.SOLE, 0.1, i * 0.016, 0)
+		add.call("часть: кости одним вызовом", u)
+	print("ПОЗА, мкс за раз (людей): ", ", ".join(sums.keys().map(func(k: String) -> String: return "%s %.1f (%d)" % [k, float(sums[k][0]) / int(sums[k][1]), sums[k][1]])))
+
+
+## Из чего сложен шаг: части снимают одну за другой и назад не возвращают, поэтому их цены в сумме дают весь шаг. Засечки на это время
+## выключены: они стоят сотни мкс за шаг и все записаны на людей. Под конец не остаётся ни скриптов, ни самой физики.
+func _layers(off: Callable) -> void:
+	var root := T.get_tree().root
+	var kinds := {}  # файл скрипта -> узлы, что считают шаг
+	for n: Node in root.find_children("*", "", true, false):
+		if n.is_physics_processing() and n.get_script() != null and not n is Tick:
+			(kinds.get_or_add((n.get_script() as Script).resource_path.get_file(), []) as Array).append(n)
+	var laps := Laps.on
+	Laps.on = false
+	var whole := await _steps_of("слои: всё", 8.0)
+	var left := whole
+	var told_: Array[String] = []
+	var order := kinds.keys()
+	order.sort_custom(func(x: String, y: String) -> bool: return (kinds[x] as Array).size() > (kinds[y] as Array).size())
+	for k: String in order:
+		off.call(kinds[k], false)
+		var got := await _steps_of("слои: без " + k, 5.0)
+		told_.append("%s (%d) %.0f" % [k, (kinds[k] as Array).size(), left - got])
+		left = got
+	print("СЛОИ шага, мкс: всего %.0f без засечек; скрипты: %s; без скриптов осталось %.0f" % [whole, ", ".join(told_), left])
+	var count := {}
+	for n: Node in root.find_children("*", "CollisionObject3D", true, false):
+		var k := n.get_class()
+		var q: Array = count.get_or_add(k, [0, 0, 0])
+		q[0] += 1
+		q[1] += (n as CollisionObject3D).get_shape_owners().size()
+		q[2] += int(n is RigidBody3D and not (n as RigidBody3D).freeze and not (n as RigidBody3D).sleeping)
+	print("СЛОИ тела в дереве, вид: штук / форм / не спит: ", count, "; активных %d, пар %d, островов %d" % [int(Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)), int(Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS)), int(Performance.get_monitor(Performance.PHYSICS_3D_ISLAND_COUNT))])
+	var still := left
+	var areas := root.find_children("*", "Area3D", true, false).filter(func(n: Area3D) -> bool: return n.monitoring)
+	for n: Area3D in areas:
+		n.monitoring = false
+	var got := await _steps_of("слои: без областей", 5.0)
+	var bare: Array[String] = ["области (%d) %.0f" % [areas.size(), left - got]]
+	left = got
+	for far: bool in [true, false]:
+		var shapes: Array[CollisionShape3D] = []
+		for q: Variant in G.folk.people:
+			if is_instance_valid(q) and ((q as Person).global_position.distance_to(P.global_position) > Creature.FAR_OFF) == far:
+				for c: Node in (q as Node).get_children():
+					if c is CollisionShape3D and not (c as CollisionShape3D).disabled:
+						shapes.append(c)
+						(c as CollisionShape3D).disabled = true
+		got = await _steps_of("слои: без тел людей", 5.0)
+		bare.append("тела людей %s 22 м (%d) %.0f" % ["дальше" if far else "ближе", shapes.size(), left - got])
+		for c: CollisionShape3D in shapes:
+			if is_instance_valid(c):
+				c.disabled = false
+	PhysicsServer3D.set_active(false)
+	got = await _steps_of("слои: без физики", 5.0)
+	PhysicsServer3D.set_active(true)
+	bare.append("вся физика движка %.0f" % (still - got))
+	print("СЛОИ без скриптов: ", ", ".join(bare), "; прочее в шаге (узлы, сообщения, часы) %.0f" % got)
+	for n: Area3D in areas:
+		if is_instance_valid(n):
+			n.monitoring = true
+	for k: String in kinds:
+		off.call(kinds[k], true)
+	_poses()
+	print("СЛОИ проверка: всё снова на месте, шаг %.0f мкс против %.0f в начале" % [await _steps_of("слои: снова всё", 8.0), whole])
+	Laps.on = laps
+
+
 ## Стоим у костра, вокруг жители: во что обходится сама деревня и кто в ней дороже всех.
 func _f(v: Dictionary, _out: Vector3) -> void:
 	now = ""
@@ -584,6 +687,15 @@ func _f(v: Dictionary, _out: Vector3) -> void:
 	var men := maxi(1, F.people.size())
 	var parts := step_of.duplicate()
 	var steps := maxi(1, step_n)
+	# Сама засечка тоже стоит времени, и вся она записана на человека.
+	var tick := Laps.open()
+	for i in 2000:
+		Laps.shut(&"проба", Laps.open())
+	var toll := (Laps.open() - tick) / 2000.0
+	var bare := float(parts.get(&"шаг людей", 0))
+	for k: StringName in parts:
+		bare -= float(parts[k]) if String(k).count(":") == 1 else 0.0
+	print("ФИЗИКА человека: вне всех частей %.1f мкс за шаг; одна засечка стоит %.2f мкс" % [bare / steps / men, toll])
 	var kinds_ := {}
 	for q: Variant in F.people:
 		if is_instance_valid(q):
@@ -602,14 +714,4 @@ func _f(v: Dictionary, _out: Vector3) -> void:
 		for n: Variant in list:
 			if is_instance_valid(n):
 				(n as Node).set_physics_process(on)
-	for q: Array in [["люди", F.people], ["звери", G.fauna.list], ["вещи", G.loose.get_children()], ["суда", G.game.vehicles.get_children()], ["складывает folk", [F]], ["игрок", [P]]]:
-		var list: Array = (q[1] as Array).filter(func(n: Variant) -> bool: return is_instance_valid(n) and (n as Node).is_physics_processing())
-		off.call(list, false)
-		var got := await _steps_of("без: " + str(q[0]), 5.0)
-		off.call(list, true)
-		var back := await _steps_of("снова все", 3.0)
-		print("ФИЗИКА без «%s» (%d): шаг %.0f мкс, со всеми рядом по времени %.0f" % [q[0], list.size(), got, back])
-	var all_: Array = T.get_tree().root.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n.is_physics_processing() and n.get_script() != null and not n is Tick)
-	off.call(all_, false)
-	print("ФИЗИКА без всех скриптов: шаг %.0f мкс - столько берёт сам движок" % (await _steps_of("один движок", 5.0)))
-	off.call(all_, true)
+	await _layers(off)

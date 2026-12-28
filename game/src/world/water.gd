@@ -4,7 +4,7 @@ extends Node3D
 
 const TILE := 16.0
 ## Все материалы воды: у ног, рядом с судном, поодаль, вдали. Плотные рисуются раньше дна, остальные - сквозь них видно - после него.
-const PAINTS: Array[String] = ["water", "water_hull", "water_mid", "water_mid_hull", "water_mid_thick", "water_far", "water_far:early", "water_far_thick", "water_far_thick:sea"]
+const PAINTS: Array[String] = ["water", "water_wake", "water_hull", "water_mid", "water_mid_wake", "water_mid_hull", "water_mid_thick", "water_far", "water_far:early", "water_far_thick", "water_far_thick:sea"]
 const THICK := 0.8  # с такой глубины вода поодаль уже глухая
 
 var amp := 0.18
@@ -14,7 +14,7 @@ var _wait: Dictionary = {}
 var _center := Vector2i(99999, 0)
 var _sea: MeshInstance3D
 var _sheets: Dictionary = {}  # вода над дальней землёй: размер и клетка -> [узел, вид каждой поверхности]
-var _spared: Dictionary = {}  # клетки, где стоят суда: 2 - корпус вырезан из моря в шейдере, 1 - прикрыт крышкой
+var _spared: Dictionary = {}  # клетки, где стоят суда: 3 - корпус вырезан из моря в шейдере, 2 - пена у борта или след, 1 - только прикрыт крышкой
 var _whole := false  # средняя даль догрузилась: ближнюю воду из дальней вырезать уже не надо
 
 
@@ -129,6 +129,7 @@ func far_tile(land: MeshInstance3D, made: Array, size: float) -> void:
 		return
 	var mi := MeshInstance3D.new()
 	mi.mesh = made[0]
+	mi.extra_cull_margin = 3.0  # в шторм лист горбится валами
 	Shade.cast(mi, false)
 	land.add_child(mi)
 	var key := Vector3i(int(size), roundi(land.position.x / size), roundi(land.position.z / size))
@@ -146,7 +147,7 @@ func _dress(k: Vector3i) -> void:
 	if k.x == int(TILE):
 		var t: MeshInstance3D = _tiles.get(Vector2i(k.y, k.z))
 		if t != null:
-			t.material_override = G.mat("water_hull" if ship == 2 else "water")
+			t.material_override = G.mat(["water", "water", "water_wake", "water_hull"][ship])
 		return
 	if not _sheets.has(k):
 		return
@@ -156,22 +157,23 @@ func _dress(k: Vector3i) -> void:
 	var mi: MeshInstance3D = _sheets[k][0]
 	for i in mi.mesh.get_surface_count():
 		var thick: bool = _sheets[k][1][i] and ship == 0
-		var n := "water_mid_hull" if ship == 2 else "water_mid"
+		var n: String = ["water_mid", "water_mid", "water_mid_wake", "water_mid_hull"][ship]
 		if k.x > 100:
 			n = "water_far"
 			thick = thick and _whole
 		mi.set_surface_override_material(i, G.mat(n + "_thick" if thick else n))
 
 
-## Где стоят суда, чьё нутро ниже моря: cut - вырезанные из воды в шейдере, lids - прикрытые крышкой. Прямоугольники на плане.
-func spare(cut: Array[Rect2], lids: Array[Rect2]) -> void:
+## Где стоят суда, чьё нутро ниже моря: cut - вырезанные из воды в шейдере, lids - прикрытые крышкой, foam - где пена судов
+## на плаву. Прямоугольники на плане.
+func spare(cut: Array[Rect2], lids: Array[Rect2], foam: Array[Rect2]) -> void:
 	var got := {}
-	for deep: bool in [false, true]:
-		for r: Rect2 in cut if deep else lids:
+	for sort in 3:
+		for r: Rect2 in [lids, foam, cut][sort]:
 			for s: int in [int(TILE), 64, 256]:
 				for x in range(floori(r.position.x / s), floori(r.end.x / s) + 1):
 					for z in range(floori(r.position.y / s), floori(r.end.y / s) + 1):
-						got[Vector3i(s, x, z)] = 2 if deep else 1
+						got[Vector3i(s, x, z)] = sort + 1
 	if got == _spared:
 		return
 	var was := _spared
@@ -187,7 +189,7 @@ func spare(cut: Array[Rect2], lids: Array[Rect2]) -> void:
 func set_hole(which: String, r: Vector4) -> void:
 	match which:
 		"near":
-			for m: String in ["water", "water_hull", "water_mid", "water_mid_hull", "water_mid_thick"]:
+			for m: String in ["water", "water_wake", "water_hull", "water_mid", "water_mid_wake", "water_mid_hull", "water_mid_thick"]:
 				G.mat(m).set_shader_parameter("hole", r)
 			# Большие сетки прорезаны по клеткам и только когда догрузилась вся даль: без этого море стояло бы и в трюме.
 			G.mat("water_far").set_shader_parameter("cut", r)
@@ -195,6 +197,8 @@ func set_hole(which: String, r: Vector4) -> void:
 		"mid":
 			G.mat("water_far").set_shader_parameter("hole", r)
 			G.mat("water_far_thick").set_shader_parameter("hole", r)
+			for m: String in ["water_mid", "water_mid_wake", "water_mid_hull", "water_mid_thick"]:
+				G.mat(m).set_shader_parameter("brim", r)
 			if not _whole:
 				_whole = true
 				for k: Vector3i in _sheets.keys():
@@ -213,6 +217,11 @@ func tint(sun: Vector3, fill: Vector3, dir: Vector4, low: Color, fog: Vector4, s
 	var a := Vector3(0.440, 0.755, 0.765).lerp(Vector3(0.14, 0.32, 0.52), g)
 	var b := Vector3(0.275, 0.590, 0.690).lerp(Vector3(0.08, 0.21, 0.43), g)
 	var c := Vector3(0.185, 0.420, 0.610).lerp(Vector3(0.04, 0.12, 0.34), g)
+	# Шторм: море не синее, а тёмное, серо-зелёное, и солнца в нём нет.
+	var rough: float = G.sky.gale * (1.0 - G.sky.night)
+	a = a.lerp(Vector3(0.300, 0.440, 0.450), rough * 0.85)
+	b = b.lerp(Vector3(0.170, 0.310, 0.345), rough * 0.85)
+	c = c.lerp(Vector3(0.105, 0.215, 0.265), rough * 0.85)
 	var warm := ((sun + fill) / Vector3(1.03, 1.0, 0.96)).lerp(Vector3.ONE, g)
 	var up := Vector3(low.r, low.g, low.b) * Vector3(0.66, 0.94, 1.12).lerp(Vector3(0.96, 0.92, 0.98), dusk)
 	var brink := _lin(Vector3(0.660, 0.840, 0.700).lerp(Vector3(0.22, 0.34, 0.44), g))
@@ -363,6 +372,7 @@ func _process(dt: float) -> void:
 func _each_frame(dt: float) -> void:
 	clock += dt
 	RenderingServer.global_shader_parameter_set("sea", Vector4(amp, clock, G.sky.gloom, G.sky.ice))
+	Froth.sync(dt)
 	Bilge.sync()
 
 

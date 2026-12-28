@@ -7,6 +7,7 @@
 // 33 мешковина: крупные нити крест-накрест. 28,1 и 28,4 - кирпич одной плоскостью, см. sort_of в toon.
 #include "toon.gdshaderinc"
 #include "sway.gdshaderinc"
+#include "swell.gdshaderinc"
 
 varying flat float kind;
 varying flat float tick; // секунды: в fragment() включаемых файлов TIME не виден
@@ -131,9 +132,20 @@ bool drawn_on(float k, vec3 n) {
 	return !((k == 17.0) && abs(n.x) < 0.5);
 }
 
+uniform float tide = 0.0; // 1 - судно: обшивка у воды мокрая
+
+/// Мокрая полоса вдоль ватерлинии: темнее и чуть зеленее, выше волны сходит на нет.
+vec3 soaked(vec3 v, mat4 to) {
+	vec3 at = (to * vec4(v, 1.0)).xyz;
+	if (abs(at.y) > 4.0) return vec3(1.0);
+	float h = at.y - wave(at.xz, sea.y).y * sea.x;
+	return mix(vec3(0.46, 0.50, 0.48), vec3(1.0), st(0.20, 0.85 + sea.x * 0.35, h));
+}
+
 /// Общий конец vertex(): тона, туман и свет огней. Макрос, потому что varying в функции менять нельзя. Вершин в кадре полмиллиона,
 /// и стоят они видеочипу дороже точек, поэтому редкое - под условием, а карте теней хватает одной высоты.
 #define SETTLE \
+	if (tide > 0.5) COLOR.rgb *= soaked(VERTEX, MODEL_MATRIX); \
 	face = NORMAL; \
 	tick = TIME; \
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; \

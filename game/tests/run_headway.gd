@@ -1,5 +1,5 @@
 extends RefCounted
-## Ход малого судна под командой четырёх человек: ветер в борт, в корму и в лоб. Буквы: a - сидит на мели у берега, r - готовый шлюп, o - по заказу верфи, k - готовый кеч, s - игрок садится за вёсла, глядя в любую часть лодки.
+## Ход малого судна под командой четырёх человек: ветер в борт, в корму и в лоб. Буквы: f - пена и след у борта, шторм, a - сидит на мели у берега, r - готовый шлюп, o - по заказу верфи, k - готовый кеч, s - игрок садится за вёсла, глядя в любую часть лодки.
 
 var T: Node
 
@@ -25,6 +25,8 @@ func run(t: Node, seed_v: int) -> void:
 		await _beach()
 	if only.contains("a"):
 		await _aground(s)
+	if only.contains("f"):
+		await _froth(s)
 	for q: Array in [["r", "готовый шлюп", "sloop"], ["o", "заказной шлюп", "sloop"], ["k", "готовый кеч", "ketch"]]:
 		if only.contains(q[0]):
 			for w: Array in [["в борт", PI * 0.5], ["в корму", 0.0], ["в лоб", PI]]:
@@ -262,3 +264,32 @@ func _aground(sea: Vector3) -> void:
 		v.lost = true
 		v.queue_free()
 		await T.sec(0.5)
+
+
+## Судно видно в воде: обвод по ватерлинии снят, ход замерен, листы воды под ним и за кормой красятся с пеной. В шторм небо темнеет.
+func _froth(sea: Vector3) -> void:
+	var P := G.player
+	P.global_position = sea + Vector3(0, 9, 40)
+	await T.sec(4.0)
+	for k: String in ["sloop", "ketch"]:
+		var v := Shipwright.spawn(k, Transform3D(Basis.IDENTITY, sea + Vector3(0, -0.4, 0)))
+		await load("res://tests/run_ships.gd").ready(T, v)
+		v.moored = false
+		for i in 300:
+			await T.get_tree().physics_frame
+			v.sleeping = false
+			v.apply_central_force(-v.global_basis.z * v.mass * clampf(2.5 - v.linear_velocity.dot(-v.global_basis.z), 0.0, 2.0) * 2.0)
+		var q: Dictionary = Froth._all.get(v.get_instance_id(), {})
+		T.ok(not q.is_empty() and float(q.wide) > v._wide * 0.25 and float(q.wide) < v._wide * 0.6 and float(q.bow) + float(q.back) > v._len * 0.5, "%s: обвод у воды: до носа %.1f, до кормы %.1f, полуширина %.1f из %.1f" % [k, q.get("bow", 0.0), q.get("back", 0.0), q.get("wide", 0.0), v._wide * 0.5])
+		T.ok(float(q.get("v", 0.0)) > 0.8, "%s: ход для следа %.1f м/с, на деле %.1f" % [k, q.get("v", 0.0), G.flat(v.linear_velocity).length()])
+		var c := v.global_position - v.global_basis.z * -v._len * 0.8
+		var kinds := [G.water._spared.get(Vector3i(16, floori(v.global_position.x / 16.0), floori(v.global_position.z / 16.0)), 0), G.water._spared.get(Vector3i(16, floori(c.x / 16.0), floori(c.z / 16.0)), 0)]
+		T.ok(kinds.min() >= 2, "%s: вода под судном и за кормой с пеной: %s" % [k, kinds])
+		v.lost = true
+		v.queue_free()
+		await T.sec(0.5)
+	G.sky.set_weather("storm", 9.0)
+	G.sky.rain = 1.0
+	await T.till(func() -> bool: return G.sky.gale > 0.9, 40.0)
+	T.ok(G.sky.gale > 0.9, "в шторм небо и море темнеют: %.2f" % G.sky.gale)
+	G.sky.set_weather("clear", 9.0)

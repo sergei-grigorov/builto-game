@@ -769,6 +769,18 @@ func _clear(w: Dictionary) -> void:
 	print("      скал в гавани: ", rocks.call())
 	await T.till(func() -> bool: return w.port.get("swept", false), 60.0)
 	T.ok(rocks.call() == 0, "скал в гавани не осталось: %d" % rocks.call())
+	# И вход открыт: коса порта не запирает дорогу ни к одному его причалу. Меряют тем же, чем ходят суда.
+	await T.till(func() -> bool: return w.port.get("mouth", false), 180.0)
+	T.ok(w.port.get("mouth", false), "вход в гавань проверен, разобрать осталось %d" % (w.port.get("pry", []) as Array).size())
+	var ask := {"got": null}
+	var banks: Array = Dockside._built(w) + Mouth.others(w)
+	var spit := Dockside._mole(w)
+	var plan: Dictionary = (w.port as Dictionary).duplicate(true)
+	G.ask(ask, "got", func() -> Array:
+		var got := Mouth.spots(plan, banks)
+		return [(got[0] as Array).size(), Mouth.shut(got[0], got[1], banks, spit).map(func(q: Array) -> String: return "%s %s" % [q[1].slot, q[0]]) if not (got[0] as Array).is_empty() else []])
+	await T.till(func() -> bool: return ask.got != null, 120.0)
+	T.ok(ask.got != null and int(ask.got[0]) > 0 and (ask.got[1] as Array).is_empty(), "коса не запирает ни одного причала: %s, камней косы %d" % [ask.got, spit.size()])
 	var walls := _walls(w)
 	print("      деталей порта у воды: ", walls.size())
 	T.ok(walls.size() > 60, "пирсы и набережная на месте")

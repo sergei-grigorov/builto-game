@@ -858,6 +858,8 @@ const PAINTS: Dictionary = {
 	"water_hull": {"noise_map": "noise"},
 	"water_mid": {"noise_map": "noise"},
 	"water_mid_hull": {"noise_map": "noise"},
+	"water_wake": {"noise_map": "noise"},
+	"water_mid_wake": {"noise_map": "noise"},
 	"water_mid_thick": {"noise_map": "noise"},
 	"water_far": {"noise_map": "noise"},
 	"water_far_thick": {"noise_map": "noise"},
@@ -876,7 +878,7 @@ const PAINTS: Dictionary = {
 	"leaf_near": {"ground": "ground"},
 }
 ## У каких материалов есть контур и какой.
-const INK: Dictionary = {"solid": "ink", "solid:skin": "ink:skin", "solid:flip": "ink", "multi": "ink", "person": "ink:skin", "person:hand": "ink:hand", "solid:hand": "ink:hand", "multi:built": "ink", "built": "ink", "clean": "ink", "lite": "ink", "house": "ink", "leaf": "ink", "grass": "ink", "leaf_near": "ink", "leaf:0": "ink:0", "leaf:1": "ink:1", "leaf:2": "ink:2", "leaf:3": "ink:3", "leaf:4": "ink:4", "multi:0": "ink:0", "multi:1": "ink:1", "multi:2": "ink:2", "multi:3": "ink:3", "multi:4": "ink:4"}
+const INK: Dictionary = {"solid": "ink", "solid:skin": "ink:skin", "solid:flip": "ink", "solid:ship": "ink", "multi:ship": "ink", "multi": "ink", "person": "ink:skin", "person:hand": "ink:hand", "solid:hand": "ink:hand", "multi:built": "ink", "built": "ink", "clean": "ink", "lite": "ink", "house": "ink", "leaf": "ink", "grass": "ink", "leaf_near": "ink", "leaf:0": "ink:0", "leaf:1": "ink:1", "leaf:2": "ink:2", "leaf:3": "ink:3", "leaf:4": "ink:4", "multi:0": "ink:0", "multi:1": "ink:1", "multi:2": "ink:2", "multi:3": "ink:3", "multi:4": "ink:4"}
 
 
 ## Материалы на весь мир одни и те же - меньше переключений у видеочипа. После двоеточия - разновидность:
@@ -895,6 +897,8 @@ static func mat(name: String) -> ShaderMaterial:
 				m.set_shader_parameter("roofed", 1.0)
 			"turf:fine", "bare:fine", "edge:fine", "rock:fine", "terrain:fine":
 				m.set_shader_parameter("fine", 1.0)
+			"solid:ship", "multi:ship":
+				m.set_shader_parameter("tide", 1.0)
 			"solid:liq":
 				m.set_shader_parameter("plain", 1.0)
 			"solid:skin":

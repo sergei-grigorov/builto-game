@@ -370,6 +370,23 @@ func _often() -> int:
 	return 2 if far < 64.0 and not Creature.unseen(self) else 3
 
 
+var _quiet := 0.0  # столько времени с прошлого решения можно не спрашивать, не пора ли решать
+var _idling := false  # и это потому, что он ничем не занят
+
+
+## До следующего решения every шагов: чем он занят, далеко ли игрок и видно ли его, заново до тех пор не выясняют.
+func _hush(every: int) -> void:
+	_quiet = every * Creature.STEP - 0.004
+	_idling = every > 3
+
+
+## Не случилось ли за это время срочного: такое не ждёт, см. _often.
+func _still_quiet() -> bool:
+	if _placed or boarding != null or _veiled or _thin > 0.0 or _hid_on != null or _drop_v > 0.0 or _coast == Vector3.ZERO and velocity.length_squared() > 0.04:
+		return false
+	return _free_now() if _idling else _leap <= 0.0 and _angry <= 0.0 and _scare <= 0.0 and alarm.is_empty()
+
+
 var _hop_t := 0.0  # когда снова попробует запрыгнуть
 var _spin := 0.0  # на сколько доворачивается за шаг физики
 
@@ -377,8 +394,32 @@ var _spin := 0.0  # на сколько доворачивается за шаг
 ## Поворачивается к _yaw не рывком, а поровну за все шаги до следующего решения.
 func _face() -> void:
 	var n := 1 if _placed else _often()
-	_spin = absf(angle_difference(rotation.y, _yaw)) / n if n > 1 else 0.0
+	_hush(n)
+	var left := absf(angle_difference(rotation.y, _yaw))
+	if left < 0.0005:
+		_spin = 0.0
+		return  # и так смотрит туда
+	_spin = left / n if n > 1 else 0.0
 	rotation.y = rotate_toward(rotation.y, _yaw, _spin) if n > 1 else _yaw
+
+
+var _open := false  # луч прямо вперёд ничего не встретил. Где закрыто со всех сторон - в яме, в углу, - обхода нет, но и прямо не чисто
+var _plain := false  # прошлый ход телом прошёл чисто: по ровному, без стен и без того, что само движется
+
+
+## Идёт прямо по ровному, и впереди чисто: этот ход можно сделать по полу, не толкаясь телом. Через решение тело проверяет всё равно,
+## а луч вперёд идёт своим чередом. Бег, поворот, вода, вещи под ногами, загон и игрок рядом - всегда телом.
+func _clear_ahead(f: Vector3, sp: float, d: float) -> bool:
+	return sp > 0.0 and sp <= 2.0 and d > 2.5 and _open and _dodge == 0.0 and _hop <= 0.0 and _low.is_empty() and _wet <= 0.0 and not _afloat and collision_mask == G.SOLID and absf(velocity.y) < 0.8 and Vector2(velocity.x - f.x, velocity.z - f.z).length_squared() < 0.06
+
+
+## Доворот за шаг. Довернулся - дальше не тревожит ни тело, ни кости: каждая запись поворота обходит всё, что на нём висит.
+func _turned(by: float) -> float:
+	var now := rotation.y
+	if absf(angle_difference(now, _yaw)) < 0.0005:
+		return 0.0
+	rotation.y = rotate_toward(now, _yaw, by)
+	return by
 
 
 ## Доля k за один шаг физики - в долю за то время, что прошло с прошлого решения.
@@ -756,21 +797,38 @@ func _physics_process(dt: float) -> void:
 func _each_step(dt: float) -> void:
 	if _lived == Engine.get_process_frames() and _acc + dt <= 3.0 * Creature.STEP - 0.004 and not _placed and boarding == null and not _veiled and _thin <= 0.0:
 		# В этом кадре уже жил, а шагов физики в нём несколько: только едет дальше. Расспрашивать его заново незачем, см. Creature.due.
+		var rolls := Laps.open()
 		_acc += dt
 		if _coast != Vector3.ZERO:
 			global_position += _coast * dt
 			_ahead += dt
 		if _spin > 0.0:
-			rotation.y = rotate_toward(rotation.y, _yaw, _spin)
+			_spin = _turned(_spin)
+		Laps.shut(&"шаг людей: между решениями", rolls)
+		return
+	if _acc + dt <= _quiet and _still_quiet():
+		# Решать рано, и ничего срочного: едет дальше, как решил, а руки и ноги идут своим чередом.
+		var rolls := Laps.open()
+		_acc += dt
+		if _coast != Vector3.ZERO:
+			global_position += _coast * dt
+			_ahead += dt
+		if _spin > 0.0:
+			_spin = _turned(_spin)
+		Laps.shut(&"шаг людей: между решениями", rolls)
+		if not _afar and _gait >= 0.0:
+			_animate(dt, _gait, global_position.distance_to(G.player.global_position))
 		return
 	if _waits_hull():
 		return
 	if _drop_v > 0.0:
 		_plunge(dt)
 		return
-	var held_ := Laps.open()
-	var hangs := (_placed or boarding != null) and _hangs(dt)
-	Laps.shut(&"шаг людей: опора", held_)
+	var hangs := false
+	if _placed or boarding != null:
+		var held_ := Laps.open()
+		hangs = _hangs(dt)
+		Laps.shut(&"шаг людей: опора", held_)
 	if hangs:
 		_drop_v = 0.5
 		boarding = null
@@ -813,16 +871,21 @@ func _each_step(dt: float) -> void:
 	var every := (Creature.SPARE * 3 if _dull() else 3) if off else _often()
 	# Решают в разных кадрах, но бывает, что сошлись многие: опоздавшие ещё шаг-два идут, как шли.
 	if not _placed and (not Creature.due(_acc, _lived, every) or every > 1 and _us > G.us(9000) and _acc < (every + 2) * Creature.STEP - 0.004):
+		_hush(every)
+		var rolls := Laps.open()
 		if _coast != Vector3.ZERO:
 			global_position += _coast * dt
 			_ahead += dt
 		if _spin > 0.0:
-			rotation.y = rotate_toward(rotation.y, _yaw, _spin)
+			_spin = _turned(_spin)
+		Laps.shut(&"шаг людей: между решениями", rolls)
 		if not off and _gait >= 0.0:
 			_animate(dt, _gait, global_position.distance_to(G.player.global_position))  # руки и ноги - каждый кадр
 		return
+	var part := Laps.open()
 	dt = _acc
 	_acc = 0.0
+	_quiet = 0.0
 	_span = maxf(dt - _ahead, 0.001)
 	var ran := _coast.length() * _ahead
 	_ahead = 0.0
@@ -913,6 +976,7 @@ func _each_step(dt: float) -> void:
 		if _ajar_t > 1.2:
 			_shut()
 	_toward(dt)
+	part = Laps.cut(&"шаг людей: начало решения", part)
 	if not _way.is_empty():
 		if (brain == null or _exit) and not dead:
 			_tread(dt, d)
@@ -1016,6 +1080,7 @@ func _each_step(dt: float) -> void:
 				_wave = 1.6
 				G.snd.say(self, "hi", -5.0)
 			_yaw = atan2(-(p.global_position.x - global_position.x), -(p.global_position.z - global_position.z))
+	part = Laps.cut(&"шаг людей: разум", part)
 	if state == "sleep":
 		if not _lying:
 			if brain == null and _to_bed(d):
@@ -1058,7 +1123,7 @@ func _each_step(dt: float) -> void:
 	elif brain == null:
 		_balk(true, dt)
 	var aside := Vector3.ZERO
-	var lap := Laps.open()
+	var lap := Laps.cut(&"шаг людей: куда ступить", part)
 	if d < (ROUND_FROM if sp > 0.0 else 3.4) and not off:
 		var g := _give_way(dir, sp)
 		dir = g[0]
@@ -1083,6 +1148,7 @@ func _each_step(dt: float) -> void:
 				sp = 0.8
 				aside = e.normalized()
 	Laps.shut(&"шаг людей: соседи", lap)
+	part = Laps.open()
 	sp = _wade(sp, dt)
 	if sp > 0.0:
 		dir = _brink(dir, dt)
@@ -1090,6 +1156,7 @@ func _each_step(dt: float) -> void:
 			sp = 0.0
 	if _afloat and not off and _pier_up(dt):
 		return
+	part = Laps.cut(&"шаг людей: вода и край", part)
 	if off:
 		_rest = 0.0  # подойдут ближе - опору проверит сразу, а не поверит той, что была до дальнего хода
 		var lift := _rise if global_position.is_equal_approx(_rose_at) else 0.0
@@ -1137,9 +1204,9 @@ func _each_step(dt: float) -> void:
 				elif _thing_t == 0.0 and not state in ["sit", "sleep"]:
 					_beside_thing(at_)
 		else:
-			var under := Laps.open()
+			part = Laps.cut(&"шаг людей: дальний ход", part)
 			_stand_up(dt, d, lift)
-			Laps.shut(&"шаг людей: опора", under)
+			Laps.shut(&"шаг людей: опора", part)
 		_animate(dt, sp, d)
 		return
 	_hop_t -= dt
@@ -1154,6 +1221,7 @@ func _each_step(dt: float) -> void:
 		dir = _past_pens(dir)
 		var q := dir.normalized().rotated(Vector3.UP, _dodge)
 		_look_t -= dt
+		_open = _open and _look_t > 0.0
 		var c := global_position + Vector3(0, 0.6, 0)
 		for a: float in [] if _look_t > 0.0 else ([0.0, 0.6, 1.2, 1.9, -0.6, -1.2, -1.9] if _hand > 0.0 else [0.0, -0.6, -1.2, -1.9, 0.6, 1.2, 1.9]):
 			_look_t = 0.12
@@ -1162,20 +1230,31 @@ func _each_step(dt: float) -> void:
 			if G.ray(c, c + w * (1.7 if a == 0.0 and _dodge != 0.0 and dir.length() > 1.8 else 1.1), collision_mask, [get_rid()]).is_empty():
 				q = w
 				_dodge = a
+				_open = a == 0.0
 				# Обходит с одной стороны, а не мечется: сторона держится, пока путь прямо закрыт.
 				if a != 0.0:
 					_hand = signf(a)
 				break
 		_yaw = lerp_angle(_yaw, atan2(-q.x, -q.z), 1.0 - exp(-dt * 7.0))
+	else:
+		_open = false
 	var f := Vector3(-sin(_yaw), 0, -cos(_yaw)) * sp if aside == Vector3.ZERO else aside * sp
 	velocity = Vector3(lerpf(velocity.x, f.x, dt * 8.0), velocity.y - 13.0 * dt, lerpf(velocity.z, f.z, dt * 8.0))
 	if _afloat:
 		velocity.y = clampf((_wet - DRAFT * scale.y) * 5.0, -1.5, 2.2)
 	_rest = 0.2 if d < 12.0 else 0.6  # стоящему поодаль опору проверяем реже
 	var was := global_position
-	lap = Laps.open()
-	var led := Creature.slide(self, _span)
-	Laps.shut(&"шаг людей: ход", lap)
+	part = Laps.cut(&"шаг людей: обход лучами", part)
+	var led := false
+	if _plain and aside == Vector3.ZERO and _clear_ahead(f, sp, d):
+		_plain = false  # следующее решение снова проверит телом
+		var up := get_floor_normal()
+		velocity.y = 0.0
+		global_position += Vector3(velocity.x, -(up.x * velocity.x + up.z * velocity.z) / up.y, velocity.z) * _span
+	else:
+		led = Creature.slide(self, _span)
+		_plain = not led and sp > 0.0 and is_on_floor() and not is_on_wall() and get_floor_normal().y > 0.985
+	part = Laps.cut(&"шаг людей: ход", part)
 	if sp > 0.0 and is_on_wall() and _scale_up():
 		return
 	var gone := was.distance_to(global_position) + ran
@@ -1242,7 +1321,9 @@ func _each_step(dt: float) -> void:
 				_goal = global_position + Vector3(G.rng.randf_range(-4, 4), 0, G.rng.randf_range(-4, 4))
 	else:
 		_stuck = maxf(0.0, _stuck - dt)
+	part = Laps.cut(&"шаг людей: счёт после хода", part)
 	_over(dt, gone / dt, d)
+	Laps.shut(&"шаг людей: вещи под ногами", part)
 	_animate(dt, 0.0 if sp <= 0.0 and state == "sit" else gone / dt, d)
 
 
@@ -1277,8 +1358,8 @@ func _stand_up(dt: float, d: float, was: float) -> void:
 		if state == "walk" and _way.is_empty():
 			var over := G.ray(p + Vector3(0, 1.9, 0), p + Vector3(0, 0.75, 0), G.LAYER_BUILD)
 			var slab: Build.Piece = G.build.piece_at(over.collider, over.shape) if not over.is_empty() else null
-			if slab and slab.item in ["block", "ashlar", "log"] and AABB(-slab.size * 0.5, slab.size).has_point(slab.xf.affine_inverse() * (p + Vector3(0, 0.4, 0))):
-				_shed(p, over, dt)
+			if slab and slab.item in ["block", "ashlar", "log"] and AABB(-slab.size * 0.5, slab.size).has_point(slab.xf.affine_inverse() * (p + Vector3(0, maxf(_rise_to, 0.0) + 0.4, 0))):
+				_shed(p, over, dt)  # считая от того, на чём стоит: с нижнего бревна верхнее - уже стена
 			elif not over.is_empty() and not is_nan(lofty(over)) and lofty(over) < p.y + maxf(_rise_to, 0.0) + 0.3:
 				_shed(p, over, dt)  # бочка или стол на полу выше рельефа: с рельефа луч их не доставал
 		if _rise_to > 0.1 and _rise_to <= STEP:
@@ -1359,7 +1440,7 @@ static func clear_out(xf: Transform3D, half: Vector3) -> void:
 		if not is_instance_valid(v):
 			continue
 		var q := v as Person
-		if q.dead or q.boarding != null or q._afloat or not q._way.is_empty() or not q.is_inside_tree() or q.global_position.distance_squared_to(xf.origin) > 100.0:
+		if q.dead or q.boarding != null or q._afloat or q._placed or q.state in ["sit", "sleep"] or not q._way.is_empty() or not q.is_inside_tree() or q.global_position.distance_squared_to(xf.origin) > 100.0:
 			continue
 		var p := q.global_position
 		var o := xf.affine_inverse() * (p + Vector3(0, 0.2, 0))
@@ -1734,6 +1815,20 @@ func _stoop(dt: float) -> void:
 ## когда он идёт на них. Отдаёт [куда идти, как быстро, шаг в сторону лицом к игроку].
 const ELBOW := 1.7
 
+## Можно ли туда свернуть: впереди не стена и не край, за которым вода.
+func _passable(w: Vector3) -> bool:
+	var p := global_position
+	var c := p + Vector3(0, 0.6, 0)
+	if not G.ray(c, c + w * 1.6, collision_mask, [get_rid()]).is_empty():
+		return false
+	for k: float in [0.7, 1.5]:
+		var at := p + w * k
+		var l := G.water.level(at)
+		if l > -900.0 and p.y > l - 0.3 and not _footed(at, p.y, l):
+			return false
+	return true
+
+
 const ROUND_FROM := 7.0  # м: отсюда уже берут стороной, а не сворачивают под ногами
 
 var _aside := false
@@ -1764,7 +1859,7 @@ func _give_way(dir: Vector3, sp: float) -> Array:
 		var side := signf(u.dot(Vector3.UP.cross(out)))
 		var past := Vector3.UP.cross(out) * (side if side != 0.0 else 1.0)
 		if r < room:
-			return [(past + out * 0.8) if u.dot(out) < 0.4 else dir, sp, Vector3.ZERO]
+			return [(past + out * 0.8) if u.dot(out) < 0.4 and _passable((past + out * 0.8).normalized()) else dir, sp, Vector3.ZERO]
 		var on := -me.dot(u)  # сколько до самого близкого места на пути
 		if on <= 0.0:
 			_round = 0.0
@@ -1788,12 +1883,15 @@ func _give_way(dir: Vector3, sp: float) -> Array:
 		var across := Vector3.UP.cross(out)
 		if _round == 0.0:
 			_round = side if side != 0.0 else 1.0
-			var c := global_position + Vector3(0, 0.6, 0)
-			var one := -out * cos(k) + across * sin(k) * _round
-			var two := -out * cos(k) - across * sin(k) * _round
-			if not G.ray(c, c + one * 1.6, collision_mask, [get_rid()]).is_empty() and G.ray(c, c + two * 1.6, collision_mask, [get_rid()]).is_empty():
-				_round = -_round  # с той стороны стена
-		return [(-out * cos(k) + across * sin(k) * _round) * dir.length(), sp, Vector3.ZERO]
+		var one := -out * cos(k) + across * sin(k) * _round
+		if not _passable(one):
+			# С той стороны стена или край причала: берёт другой, а нет и её - идёт как шёл, но не в воду.
+			one = -out * cos(k) - across * sin(k) * _round
+			if not _passable(one):
+				return [dir, sp, Vector3.ZERO]
+			_round = -_round
+		# Начинает забирать понемногу: на самой границе иначе вилял бы, то замечая игрока, то нет.
+		return [u.rotated(Vector3.UP, u.signed_angle_to(one, Vector3.UP) * smoothstep(ROUND_FROM, 4.5, r)) * dir.length(), sp, Vector3.ZERO]
 	# Стоит: игрок подошёл вплотную - отступает, не поворачиваясь спиной; идёт на него - уходит вбок.
 	if r > room + (0.10 if _aside else -0.25):
 		_aside = false
@@ -1993,7 +2091,7 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 	var at := Time.get_ticks_usec()
 	var out := _find_way(dir, dt)
 	_road_us += Time.get_ticks_usec() - at
-	Laps.shut(&"шаг людей: дорога", since)
+	Laps.shut(&"шаг людей: куда ступить: дорога", since)
 	return out
 
 
@@ -2550,10 +2648,11 @@ static var _pens_of: Dictionary = {}
 static var _pens_at := -1
 
 
-## Где в деревне загоны. Участки перебирает первый, кто спросил в этом кадре, остальным ответ готов.
+## Где в деревне загоны. Участки перебирает первый, кто спросил, остальным ответ готов.
 static func _pens_in(v: Dictionary) -> Array[Vector3]:
-	if _pens_at != Engine.get_process_frames() or not is_same(_pens_of, v):
-		_pens_at = Engine.get_process_frames()
+	var now := Engine.get_physics_frames()
+	if now >= _pens_at or now < _pens_at - 30 or not is_same(_pens_of, v):  # загон ставят не каждый кадр: полсекунды помнит
+		_pens_at = now + 30
 		_pens_of = v
 		_pens = []
 		var done_: Array = v.get("done", [])
@@ -3837,8 +3936,8 @@ func _animate(_dt: float, sp: float, dist: float) -> void:
 	var every := 3 if _covered else 2 if dist > 30.0 else 1  # издали руки и ноги - через кадр; закрытого стеной выдаёт только тень
 	if _calm > 0.6 and dist > 4.0 and _rests(sp):
 		every = maxi(every, 2 if dist < 8.0 else 3)  # дыхание и поворот головы за три кадра - доли точки экрана
-	if Engine.get_process_frames() - _posed < every:
-		return
+	if Engine.get_process_frames() - _posed < every or dist > 12.0 and not snap and Engine.get_physics_frames() - _posed_step < 2:
+		return  # дальше 12 м руки и ноги - 30 раз в секунду: через шаг физики, а на медленной машине и так каждый кадр
 	_posed = Engine.get_process_frames()
 	var c := Laps.open()
 	_act(sp, dist)
@@ -3852,6 +3951,11 @@ var _calm_as := ""
 ## Стоит или сидит и ничего руками не делает.
 func _rests(sp: float) -> bool:
 	return sp < 0.05 and state == _calm_as and state in ["idle", "sit"] and _wave <= 0.0 and _dine <= 0.0 and _swim <= 0.0 and _angry <= 0.0 and _talk <= 0.0 and not tied and not snap and (_duck <= 0.0 or _duck >= 1.0) and (brain == null or brain.task == "")
+
+
+## Руки ничем особым не заняты: поза идущего и стоящего, её считает ядро одним вызовом.
+func _strolls(sp: float) -> bool:
+	return not (state == "work" and sp < 0.2) and not bearing and not tray and not tied and poles == 0 and _wave <= 0.0 and not (brain and brain.task == "shove" and sp > 0.05)
 
 
 func _act(sp: float, dist: float) -> void:
@@ -3977,6 +4081,9 @@ func _act(sp: float, dist: float) -> void:
 		_pose("head", Vector3(0.18, 0, 0), k)
 		return
 	# Ноги и руки - цельные бруски: качаются от бедра и плеча крест-накрест, тело подпрыгивает в такт.
+	if _strolls(sp):
+		_sk.walk(k, 1.0 - exp(-dt * 5.0), s, swing, a, run, leg, SOLE, look, tm, 0 if not _load.visible else 2 if _load.transform.origin.y > 1.2 else 1)
+		return
 	_sk.shift("hips", Vector3(0, -leg * (1.0 - cos(s * swing)) * a - SOLE, 0), k)
 	_pose("hips", Vector3(-run * 0.08, -s * 0.06 * a, 0), k)
 	for q: String in ["L", "R"]:

@@ -601,7 +601,7 @@ func _pile(m: String, xfs: Array, tints: PackedColorArray, shadow: bool) -> Arra
 	var out := []
 	var n := G.many()
 	out.append(n)
-	n.material_override = G.mat("multi")
+	n.material_override = G.mat("multi:ship")
 	Shade.cast(n, shadow)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D

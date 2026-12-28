@@ -244,6 +244,16 @@ static func due(acc: float, was: int, every: int) -> bool:
 const STEP := 1.0 / 60.0
 
 var _spin := 0.0  # на сколько доворачивается за шаг физики
+var _quiet := 0.0  # столько времени с прошлого решения можно не выяснять, не пора ли решать
+var _idling := false  # и это потому, что он ничем не занят
+var _off := false  # дальше FAR_OFF
+
+
+## Не случилось ли за это время срочного: такое не ждёт, см. _often.
+func _still_quiet() -> bool:
+	if dead or rider or yoke or state in ["hunt", "flee"] or _free != Vector3.INF or _coast == Vector3.ZERO and velocity.length_squared() > 0.04:
+		return false
+	return not _idling or state in ["idle", "walk"] and _bleed <= 0.0 and not _afloat and not tame
 
 
 ## Через сколько шагов физики решать, что делать. Погоня, бегство, падение и плавание не ждут.
@@ -257,6 +267,8 @@ func _often() -> int:
 
 func _face() -> void:
 	var n := _often()
+	_quiet = n * STEP - 0.004
+	_idling = false
 	_spin = absf(angle_difference(rotation.y, _yaw)) / n if n > 1 else 0.0
 	rotation.y = rotate_toward(rotation.y, _yaw, _spin) if n > 1 else _yaw
 
@@ -406,9 +418,24 @@ func _each_step(dt: float) -> void:
 		if _spin > 0.0:
 			rotation.y = rotate_toward(rotation.y, _yaw, _spin)
 		return
+	if _acc + dt <= _quiet and _still_quiet():
+		# Решать рано, и ничего срочного: идёт дальше, как решил, а ноги - своим чередом.
+		_acc += dt
+		if _coast != Vector3.ZERO:
+			global_position += _coast * dt
+			_ahead += dt
+		if _spin > 0.0:
+			rotation.y = rotate_toward(rotation.y, _yaw, _spin)
+		if not _off and _gait >= 0.0:
+			_animate(dt, _gait)
+		return
 	var off := global_position.distance_squared_to(G.player.global_position) > FAR_OFF * FAR_OFF and not dead and rider == false
+	_off = off
 	_acc += dt
-	if not rider and not yoke and not due(_acc, _lived, (SPARE * 3 if _idles() else 3) if off else _often()):
+	var every := (SPARE * 3 if _idles() else 3) if off else _often()
+	if not rider and not yoke and not due(_acc, _lived, every):
+		_quiet = every * STEP - 0.004
+		_idling = every > 3
 		if _coast != Vector3.ZERO:
 			global_position += _coast * dt
 			_ahead += dt
@@ -419,6 +446,7 @@ func _each_step(dt: float) -> void:
 		return
 	dt = _acc
 	_acc = 0.0
+	_quiet = 0.0
 	_span = maxf(dt - _ahead, 0.001)
 	_ran = _coast.length() * _ahead
 	_ahead = 0.0

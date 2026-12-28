@@ -315,13 +315,20 @@ func _y(t: Node) -> void:
 	var q := Brain.spawn(v, 960, "farmer", Vector3(c.x, low + 0.1, c.z), b)
 	q.global_position = Vector3(c.x, low + 0.1, c.z)
 	print("    глубина ямы %.1f м" % (c.y - low))
-	var jump := [0.0, q.global_position]
+	var jump := [0.0, q.global_position, "", ""]
 	var out: bool = await t.till(func() -> bool:
-		jump[0] = maxf(jump[0], (jump[1] as Vector3).distance_to(q.global_position))
+		var far: float = (jump[1] as Vector3).distance_to(q.global_position)
+		# Как он жил до скачка и после: иначе не узнать, вытолкнуло его из стены, сошёл ли с дорожки или переставили.
+		var how := "от середины %.2f, ниже края %.2f, на полу %s, у стены %s, дорожка %d, по высотам %.1f, скорость %s, порода у пояса %.2f" % [G.flat(q.global_position - c).length(), c.y - q.global_position.y, q.is_on_floor(), q.is_on_wall(), q._way.size(), q._thin, q.velocity.snappedf(0.1), G.world.density(q.global_position + Vector3(0, 0.5, 0))]
+		if far > float(jump[0]):
+			jump[0] = far
+			jump[2] = "сдвиг %s; было: %s; стало: %s" % [(q.global_position - (jump[1] as Vector3)).snappedf(0.01), jump[3], how]
 		jump[1] = q.global_position
+		jump[3] = how
 		return G.flat(q.global_position - b.to_).length() < 2.0, 60.0)
 	print("    где он: от середины %.1f м, ниже края на %.1f, на земле %s, шаг %s, застрял %.1f, путь %d, рельеф под ним %.1f" % [G.flat(q.global_position - c).length(), c.y - q.global_position.y, q.is_on_floor(), q.state, q._stuck, q._path.size(), c.y - G.world.top(q.global_position.x, q.global_position.z)])
 	t.ok(c.y - low > 1.6 and out, "вылез из ямы и дошёл: осталось %.1f м" % G.flat(q.global_position - b.to_).length())
+	print("    самый большой сдвиг за кадр %.3f м: %s" % [jump[0], jump[2]])
 	t.ok(float(jump[0]) < 1.5, "без скачков: за кадр не больше %.2f м" % float(jump[0]))
 	G.folk.people.erase(q)
 	q.queue_free()

@@ -185,6 +185,7 @@ func _look_round(name: String) -> void:
 		var top := G.world.top(p.x, p.z)
 		var wet := G.world.water_level(p.x, p.z)
 		if p.y < top - 1.2 and wet < -900.0:
+			print("      под землёй: ", who.pname, " ", who.brain.get_script().resource_path.get_file() if who.brain else "житель", " «", (who.brain as Mate).task if who.brain is Mate else "", "», место ", p.snappedf(0.1), ", вокруг пусто ", G.world.density(p + Vector3(0, 0.8, 0)) < 0.0, ", земля стоит ", G.terrain.loaded(p), ", на полу ", who.is_on_floor(), ", дела ", who._steps.map(func(x: Dictionary) -> String: return str(x.get("do", ""))), ", до игрока %.0f м" % p.distance_to(P.global_position))
 			ill.append("%s под землёй на %.1f м" % [who.pname, top - p.y])
 		var h := G.ray(p + Vector3(0, 0.6, 0), p - Vector3(0, 3.5, 0), G.SOLID, [who.get_rid()] as Array[RID])
 		var hull := Dockside.hull_at(p, 0.3)
@@ -610,7 +611,13 @@ func _sloop() -> void:
 	Engine.time_scale = 6.0
 	var from := G.sky.time
 	var last := -1.0
-	while G.sky.time - from < 9.0 and not y.line.is_empty() and _mine().size() <= ships.size():
+	var met := []
+	# Конец стройки - когда пуста очередь: её чистит сам спуск. По новому ничейному судну рядом о своём не судят - бывают и чужие.
+	while G.sky.time - from < 9.0 and not y.line.is_empty():
+		for v: Vehicle in _mine():
+			if not ships.has(v) and not met.has(v.get_instance_id()):
+				met.append(v.get_instance_id())
+				print("      ничейное судно, пока строим: длиной %.1f, место %s, до игрока %.0f м, рейс %s, метки %s, в воде %s, спущено с берега %s, вытянуто %s" % [v._len, v.global_position.round(), v.global_position.distance_to(P.global_position), Dockside._trip_of(v).get("leg", "-"), v.get_meta_list(), v._afloat, v.hauling, v.held])
 		await T.sec(3.0)
 		P.food = 90.0
 		P.thirst = 90.0

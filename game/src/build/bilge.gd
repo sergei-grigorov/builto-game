@@ -712,7 +712,7 @@ static func sync() -> void:
 		if not look:
 			lids = _lids
 		_lids = lids
-		G.water.spare(cut, lids)
+		G.water.spare(cut, lids, Froth.plots())
 	if n != _sent.get("hulls", 0):
 		_send("hulls", n)
 	if n == 0:

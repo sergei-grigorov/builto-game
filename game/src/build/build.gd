@@ -2921,7 +2921,7 @@ static func show_hewn(parent: Node3D, was: Dictionary, now: Dictionary) -> Dicti
 		var q: Array = was.get(k, [])
 		if q.is_empty():
 			var n := MeshInstance3D.new()
-			n.material_override = G.mat("multi" if parent is Vehicle else "house")  # свет и тень те же, что у целых соседей
+			n.material_override = G.mat("multi:ship" if parent is Vehicle else "house")  # свет и тень те же, что у целых соседей
 			Shade.cast(n, true)
 			parent.add_child(n)
 			q = [n, 0]
