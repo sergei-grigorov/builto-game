@@ -46,29 +46,59 @@ bool touch_boxes(const Part& a, const Part& b, float gap) {
     return true;
 }
 
-ChunkKey Structure::bucket(Vec3 p) {
-    return {static_cast<std::int32_t>(std::floor(p.x / 4)),
-            static_cast<std::int32_t>(std::floor(p.y / 4)),
-            static_cast<std::int32_t>(std::floor(p.z / 4))};
+std::size_t Structure::row(float r) {
+    std::size_t k = 0;
+    for (float half = 1.0F; r > half && k + 1 < kRows; half *= 2)
+        ++k;
+    return k;
+}
+
+ChunkKey Structure::bucket(Vec3 p, std::size_t row) {
+    const float cell = static_cast<float>(2U << row);
+    return {static_cast<std::int32_t>(std::floor(p.x / cell)),
+            static_cast<std::int32_t>(std::floor(p.y / cell)),
+            static_cast<std::int32_t>(std::floor(p.z / cell))};
+}
+
+void Structure::place(const Node& n) {
+    const float r = radius(n.p);
+    const std::size_t k = row(r);
+    grid_[k][bucket(n.p.pos, k)].push_back({n.id, r, n.p.pos});
 }
 
 std::vector<std::int32_t> Structure::near(Vec3 p, float r) const {
     std::vector<std::int32_t> out;
-    const ChunkKey a = bucket({p.x - r - span_, p.y - r - span_, p.z - r - span_}),
-                   b = bucket({p.x + r + span_, p.y + r + span_, p.z + r + span_});
-    for (std::int32_t x = a.x; x <= b.x; ++x)
-        for (std::int32_t y = a.y; y <= b.y; ++y)
-            for (std::int32_t z = a.z; z <= b.z; ++z) {
-                const auto it = grid_.find({x, y, z});
-                if (it == grid_.end())
-                    continue;
-                for (const auto id : it->second) {
-                    const Part& q = parts_.at(id).p;
-                    const Vec3 d = sub(q.pos, p);
-                    if (std::sqrt(dot(d, d)) < r + radius(q))
-                        out.push_back(id);
-                }
+    for (std::size_t k = 0; k < kRows; ++k) {
+        const Row& grid = grid_[k];
+        if (grid.empty())
+            continue;
+        const float w = r + static_cast<float>(1U << k);
+        const auto look = [&](const std::vector<Spot>& cell) {
+            for (const Spot& q : cell) {
+                const Vec3 d = sub(q.pos, p);
+                const float far = r + q.r;
+                if (dot(d, d) < far * far)
+                    out.push_back(q.id);
             }
+        };
+        const ChunkKey a = bucket({p.x - w, p.y - w, p.z - w}, k),
+                       b = bucket({p.x + w, p.y + w, p.z + w}, k);
+        const auto wide = [](std::int32_t lo, std::int32_t hi) {
+            return static_cast<std::size_t>(hi) - static_cast<std::size_t>(lo) + 1;
+        };
+        if (wide(a.x, b.x) * wide(a.y, b.y) * wide(a.z, b.z) > grid.size()) {
+            for (const auto& [key, cell] : grid) // клеток меньше, чем мест, где их искать
+                if (key.x >= a.x && key.x <= b.x && key.y >= a.y && key.y <= b.y && key.z >= a.z &&
+                    key.z <= b.z)
+                    look(cell);
+            continue;
+        }
+        for (std::int32_t x = a.x; x <= b.x; ++x)
+            for (std::int32_t y = a.y; y <= b.y; ++y)
+                for (std::int32_t z = a.z; z <= b.z; ++z)
+                    if (const auto it = grid.find({x, y, z}); it != grid.end())
+                        look(it->second);
+    }
     return out;
 }
 
@@ -104,7 +134,6 @@ Structure::Link Structure::link(const Node& me, const Node& it) {
 
 void Structure::add(std::int32_t id, const Part& p) {
     remove(id);
-    span_ = std::max(span_, radius(p));
     const int axis = p.half.x >= p.half.y && p.half.x >= p.half.z ? 0
                      : p.half.y >= p.half.z                       ? 1
                                                                   : 2;
@@ -116,7 +145,7 @@ void Structure::add(std::int32_t id, const Part& p) {
         n.links.push_back(link(n, o));
         o.links.push_back(link(o, n));
     }
-    grid_[bucket(p.pos)].push_back(id);
+    place(n);
 }
 
 void Structure::lay(Structure&& other, const std::vector<std::int32_t>& ids) {
@@ -131,13 +160,12 @@ void Structure::lay(Structure&& other, const std::vector<std::int32_t>& ids) {
         for (Link& l : n.links)
             l.to = ids.at(static_cast<std::size_t>(l.to));
     }
-    span_ = std::max(span_, other.span_);
     while (!other.parts_.empty()) {
         // Узел переезжает, не меняя места в памяти: связи смотрят прямо на него.
         auto h = other.parts_.extract(other.parts_.begin());
         const Node& n = h.mapped();
         n.mark = 0;
-        grid_[bucket(n.p.pos)].push_back(n.id);
+        place(n);
         fresh_.push_back(n.id);
         h.key() = n.id;
         parts_.insert(std::move(h));
@@ -181,15 +209,20 @@ void Structure::remove(std::int32_t id) {
         if (o != parts_.end())
             std::erase_if(o->second.links, [&](const Link& q) { return q.to == id; });
     }
-    auto& cell = grid_[bucket(it->second.p.pos)];
-    std::erase(cell, id);
+    const std::size_t k = row(radius(it->second.p));
+    const auto cell = grid_[k].find(bucket(it->second.p.pos, k));
+    if (cell != grid_[k].end()) {
+        std::erase_if(cell->second, [&](const Spot& q) { return q.id == id; });
+        if (cell->second.empty())
+            grid_[k].erase(cell);
+    }
     parts_.erase(it);
 }
 void Structure::clear() {
     parts_.clear();
-    grid_.clear();
+    for (Row& g : grid_)
+        g.clear();
     fresh_.clear();
-    span_ = 4.0F;
 }
 void Structure::set_grounded(std::int32_t id, bool v) {
     const auto it = parts_.find(id);

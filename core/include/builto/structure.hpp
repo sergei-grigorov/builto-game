@@ -1,6 +1,7 @@
 #pragma once
 #include "builto/world.hpp"
 
+#include <array>
 #include <unordered_map>
 #include <vector>
 
@@ -91,12 +92,22 @@ private:
     };
     static Link link(const Node& me, const Node& it);
     void topple(const std::vector<const Node*>& group, std::vector<char>& held) const;
-    static ChunkKey bucket(Vec3 p);
+    /// Сетка соседей в несколько рядов: в каждом детали не длиннее её клетки. В одной на всех хватало одного киля или вала на город, чтобы
+    /// вокруг каждой дощечки перебирали весь квартал.
+    struct Spot {
+        std::int32_t id;
+        float r;
+        Vec3 pos;
+    };
+    using Row = std::unordered_map<ChunkKey, std::vector<Spot>, KeyHash>;
+    static constexpr std::size_t kRows = 8; // клетки 2, 4, ... 256 м
+    static std::size_t row(float r);
+    static ChunkKey bucket(Vec3 p, std::size_t row);
+    void place(const Node& n);
     std::unordered_map<std::int32_t, Node> parts_;
     mutable std::uint32_t round_ = 0;
-    std::unordered_map<ChunkKey, std::vector<std::int32_t>, KeyHash> grid_;
+    std::array<Row, kRows> grid_;
     std::vector<std::int32_t> fresh_; // ещё не связаны с соседями, см. knit
-    float span_ = 4.0F; // полуразмер самой длинной детали: дальше него соседей не бывает
 };
 
 [[nodiscard]] bool touch_boxes(const Part& a, const Part& b, float gap);
