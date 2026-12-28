@@ -438,7 +438,7 @@ func drop() -> void:
 	for q in men:
 		if is_instance_valid(q):
 			Boarding.retire(q, ship)
-	queue_free()
+	Rafting.let_go(self)  # сперва из неё выходят
 
 
 ## Гребец или старший шлюпки.

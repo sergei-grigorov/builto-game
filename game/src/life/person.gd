@@ -539,6 +539,12 @@ func _propped() -> bool:
 	var on := craft()
 	if on and not on is Vehicle and on.is_inside_tree() and Boarding.holds(on, p) and absf((on.global_transform.affine_inverse() * p).y) < 1.6:
 		return true  # в своей лодке: дно у неё нарисовано, а тела нет
+	if boarding and is_instance_valid(boarding.craft) and boarding.craft.is_inside_tree():
+		# Выходит из лодки: тела у неё нет, а она под ним. С её борта на борт судна - один шаг.
+		var a := boarding.craft.global_transform.affine_inverse() * p
+		var s := Boarding.box(boarding.craft, a.z)
+		if absf(a.x) < float(s[0]) + 0.7 and absf(a.z) < float(s[1]) + 0.7 and a.y > -0.6 and a.y < 1.6:
+			return true
 	var climbs := boarding != null and (boarding.rising or boarding._task == "climb") or brain and brain.task == "climb" or state == "work" and toil() == "climb"
 	var hull_ := Dockside.hull_at(p, 1.2 if climbs else 0.3)
 	if hull_:
@@ -1269,9 +1275,11 @@ func _shed(p: Vector3, h: Dictionary, dt: float) -> void:
 		var o := q.xf.affine_inverse() * p
 		var gap := q.size * 0.5 - o.abs()
 		out = q.xf.basis.x * signf(o.x) if gap.x < gap.z else q.xf.basis.z * signf(o.z)
+	elif h.collider is Wares:
+		out = (h.collider as Wares).aside(p)
 	out = (out * Vector3(1, 0, 1)).normalized()
 	if out != Vector3.ZERO:
-		global_position += out * 1.5 * dt
+		global_position += out * (3.0 if h.collider is Wares else 1.5) * dt  # быстрее, чем шёл сквозь него
 		_rise_t = 0.0
 
 
@@ -2618,7 +2626,7 @@ func _ridge(way: Vector3, far: float) -> bool:
 	var top := -INF
 	for r: float in [0.25, 0.45, 0.65, 0.85, 1.05, 1.25, 1.5]:
 		var at := p + way * r
-		var h := G.ray(at + Vector3(0, STEP + 0.12, 0), at - Vector3(0, 1.2, 0), G.LAYER_BUILD | G.LAYER_TERRAIN, [get_rid()])
+		var h := G.ray(at + Vector3(0, STEP + 0.30, 0), at - Vector3(0, 1.2, 0), G.LAYER_BUILD | G.LAYER_TERRAIN, [get_rid()])  # выше луча из _feel: верх вровень с ним не видел ни тот, ни этот
 		var y: float = (h.position as Vector3).y if not h.is_empty() else -INF
 		if top > -INF and y < top - 0.3:
 			return true

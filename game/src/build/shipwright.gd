@@ -665,16 +665,56 @@ static func _pits(s: Yard.Ship, c: Dictionary, rooms: Array, shaft: Dictionary) 
 		# На шканцах между мачтами световой люк с решёткой и сходной с трапом вниз.
 		for q: Dictionary in rooms:
 			if q.st == "aft" and int(q.k) == 0:
-				var at := L * -0.115
-				var deck := [{"x0": at - 0.9, "x1": at + 0.9, "z0": -0.65, "z1": 0.65, "crew": false, "lid": true}]
-				for w: Array in [[at + 1.6, 0.0, 1.0], [at + 1.6, 1.75, 1.0], [at - 1.6 - Hatch.STAIRS, 0.0, -1.0]]:
-					var way := {"x0": float(w[0]), "x1": float(w[0]) + Hatch.STAIRS, "z0": float(w[1]) - Hatch.CREW * 0.5, "z1": float(w[1]) + Hatch.CREW * 0.5, "crew": true, "way": "stairs", "e": float(w[2])}
-					# Низ трапа - на палубу, а не на решётку грузового люка под ним.
-					if not (out.get(main, []) as Array).any(func(k: Dictionary) -> bool: return Hatch.meets(way, k, 0.3)) and Shaped.breadth(s.stations[Yard._segment(s, float(w[0]))], float(c.decks[main + 1])) > absf(float(w[1])) + 0.9:
-						deck.append(way)
-						break
+				# Крыша кормовой каюты, она же шканцы: от её переднего края до стены юта. Дальше к носу под люком пустота над шкафутом. Края
+				# встают по шпангоутам, поэтому от длины судна их не отсчитать: у частых шпангоутов сходной оказывался перед самыми перилами.
+				var front := -INF
+				var back := float(q.a)
+				for st: Dictionary in s.stations:
+					if float(st.x) <= float(q.b) + 0.05:
+						front = maxf(front, float(st.x))
+				for r: Dictionary in rooms:
+					if r.st == "aft" and int(r.k) == 1:
+						# Перед стеной юта поперёк палубы стоят перила, на следующем шпангоуте.
+						var next := INF
+						for st: Dictionary in s.stations:
+							if float(st.x) > float(r.b) + 0.05:
+								next = minf(next, float(st.x))
+						back = maxf(back, next + 0.2)
+				var under: Array = out.get(main, [])
+				var deck := []
+				var at := minf(L * -0.115, front - 1.3)
+				while deck.is_empty() and at > back + 1.0:
+					var light := {"x0": at - 0.9, "x1": at + 0.9, "z0": -0.65, "z1": 0.65, "crew": false, "lid": true}
+					if not masts.any(func(m: float) -> bool: return absf(m - at) < 1.3):
+						var way := _way(s, float(c.decks[main + 1]), [back, front], masts, under + [light], at)
+						if not way.is_empty():
+							deck = [light, way]
+					at -= 0.2
+				if deck.is_empty():
+					var way := _way(s, float(c.decks[main + 1]), [back, front], masts, under, minf(L * -0.115, front - 1.3))
+					deck = [] if way.is_empty() else [way]
 				out[main + 1] = deck
 	return out
+
+
+## Сходной с трапом на палубе высоты y между краями span, поближе к at: сверху и снизу есть куда ступить, мачта и чужие люки не мешают.
+static func _way(s: Yard.Ship, y: float, span: Array, masts: Array, busy: Array, at: float) -> Dictionary:
+	var best := {}
+	var near := INF
+	for z: float in [0.0, 1.75, -1.75]:
+		for e: float in [1.0, -1.0]:
+			var x := float(span[0]) + (1.0 if e > 0.0 else 1.2)
+			while x + Hatch.STAIRS + (1.2 if e > 0.0 else 1.0) <= float(span[1]):
+				var q := {"x0": x, "x1": x + Hatch.STAIRS, "z0": z - Hatch.CREW * 0.5, "z1": z + Hatch.CREW * 0.5, "crew": true, "way": "stairs", "e": e}
+				var far := absf(x + Hatch.STAIRS * 0.5 - at) + absf(z) * 1.6
+				x += 0.1
+				if far >= near or busy.any(func(k: Dictionary) -> bool: return Hatch.meets(q, k, 0.3)) or Shaped.breadth(s.stations[Yard._segment(s, float(q.x0))], y) < absf(z) + 0.9:
+					continue
+				if absf(z) < 0.9 and masts.any(func(m: float) -> bool: return m > float(q.x0) - (0.7 if e > 0.0 else 1.0) and m < float(q.x1) + (1.0 if e > 0.0 else 0.7)):
+					continue
+				near = far
+				best = q
+	return best
 
 
 ## Список деталей чертежа вслед за расчётом: чего в списках судна больше нет, убрать, что появилось - добавить.

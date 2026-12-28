@@ -1190,7 +1190,7 @@ func _stones(q: Person) -> Array:
 	var near := _fetch(q, "stone")
 	if not near.is_empty():
 		return near
-	var rock := func(d: Dictionary, _i: Dictionary) -> bool: return d.t == "rock" and float(d.r) < 2.0
+	var rock := func(d: Dictionary, i: Dictionary) -> bool: return d.t == "rock" and float(d.r) < 2.0 and Seaway.depth(i.p) < 0.6  # под водой киркой не бьют: над валуном на дне кружили вплавь
 	var it := _near(q, rock, 80.0)
 	var go := _across(q, "stone", it, rock, 80.0)
 	if not (go[1] as Array).is_empty():

@@ -618,6 +618,9 @@ func _walk(Y: RefCounted) -> void:
 		for run: bool in [false, true]:
 			for back: bool in [false, true]:
 				await T.put(foot + Vector3(1.5, 0.3, 0) if back else v.global_transform * (deck + Vector3(0, 0.2, 0)))
+				if not back:
+					# Поставили чуть выше палубы. У шлюпа она у самой воды, и пока он не встал на неё, выходило бы, что он в воде.
+					T.ok(await T.till(func() -> bool: return P.deck == v, 3.0), "%s: встал на палубу" % k)
 				P.energy = 100.0
 				var wet := false
 				var done := false

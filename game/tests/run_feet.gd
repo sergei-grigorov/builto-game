@@ -75,7 +75,7 @@ class Meter extends Node:
 			var near := false
 			if q.boarding.rising:
 				near = true  # лезет из воды на настил
-			for b: Variant in [q.boarding.base, _boat(q), _ship(q), Dockside.hull_at(p, 1.5)]:
+			for b: Variant in [q.boarding.base, q.boarding.craft, _boat(q), _ship(q), Dockside.hull_at(p, 1.5)]:
 				if is_instance_valid(b) and _by(b, p):
 					near = true
 			for c: Dockside.Craft in G.folk.dockside.craft.values():
@@ -495,6 +495,18 @@ func _p(mins: float) -> void:
 	var stay: Array = B.ships_at(w.id).filter(func(t: Dictionary) -> bool: return t.leg == "stay")
 	_roads(w)
 	T.ok(not stay.is_empty(), "стоят у причала и на рейде: %d" % stay.size())
+	# Камень со дна не берут: над валуном под водой кружили вплавь.
+	var rock := func(d: Dictionary) -> bool: return d.t == "rock"
+	var low := []
+	for k: Vector2i in G.flora._near:
+		for it: Dictionary in G.flora._near[k].items:
+			if rock.call(FloraDefs.LIST[it.k]) and not G.flora.gone.has(it.id) and Seaway.depth(it.p) > 1.0:
+				low.append(it)
+	print("    валунов под водой рядом: ", low.size())
+	if not low.is_empty():
+		var c: Vector3 = low[0].p
+		var got := Toil._nearest(c + Vector3(12.0, 0, 0), c, 60.0, {}, rock)
+		T.ok(got.is_empty() or Seaway.depth(got.p) < 0.7, "камень берут не со дна: глубина %.1f" % (Seaway.depth(got.p) if not got.is_empty() else 0.0))
 	if stay.is_empty():
 		return
 	for t: Dictionary in stay:

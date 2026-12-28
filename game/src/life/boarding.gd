@@ -23,6 +23,7 @@ var rising := false  # лезет на настил
 var _legs: Array = []  # что ещё впереди, см. plan
 var _after := Callable()
 var _task := ""
+var craft: Node3D = null  # лодка, из которой выходит: пока он не за бортом, опора - она
 var _held := Vector3.INF  # где был прошлым шагом, когда шёл в лодку
 
 
@@ -36,6 +37,8 @@ static func send(q: Person, to: Vector3, on: Node3D = null, hull: Vehicle = null
 		if is_instance_valid(b) and b is Node3D:
 			of = b
 	trek(q, plan(q.global_position, to, on, hull, of), after)
+	if q.boarding:
+		q.boarding.craft = of if of != null and holds(of, q.global_position) else null
 
 
 ## Дорога частями: [в чьих осях, точки в мире, по земле ли]. Через борт шагают, а дальше идут ногами по тому, что под ними:

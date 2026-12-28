@@ -734,7 +734,7 @@ func drop() -> void:
 		set_physics_process(false)
 		_wait_out(out, 24)
 	else:
-		queue_free()
+		Rafting.let_go(self)  # у борта судна из неё ещё выходят на палубу
 
 
 ## Лодка стоит, пока последний не перешагнул через борт.

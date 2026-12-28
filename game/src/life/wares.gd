@@ -30,6 +30,14 @@ func hurdle() -> Array:
 	return Detour.box(self, _box)
 
 
+## Ближним боком прочь из штабеля.
+func aside(p: Vector3) -> Vector3:
+	var xf := global_transform * _box.transform
+	var o := xf.affine_inverse() * p
+	var gap := (_box.shape as BoxShape3D).size * 0.5 - o.abs()
+	return xf.basis.x * (1.0 if o.x >= 0.0 else -1.0) if gap.x < gap.z else xf.basis.z * (1.0 if o.z >= 0.0 else -1.0)
+
+
 ## Где у штабеля стоят те, кто кладёт и берёт: за последним рядом, а где там уже не мостовая - перед первым.
 func edge() -> Vector2:
 	var s := (_box.shape as BoxShape3D).size.z * 0.5

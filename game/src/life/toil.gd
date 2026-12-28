@@ -263,7 +263,7 @@ static func _nearest(c: Vector3, from: Vector3, far: float, taken: Dictionary, t
 		if G.flat(Vector3((k.x + 0.5) * Flora.CELL, 0, (k.y + 0.5) * Flora.CELL) - c).length() > far + Flora.CELL:
 			continue
 		for it: Dictionary in G.flora._near[k].items:
-			if taken.has(it.id) or G.flora.gone.has(it.id) or it.get("young", false) or not test.call(FloraDefs.LIST[it.k]) or absf((it.p as Vector3).y - c.y) > 9.0 or G.flat((it.p as Vector3) - c).length() < 11.0:
+			if taken.has(it.id) or G.flora.gone.has(it.id) or it.get("young", false) or not test.call(FloraDefs.LIST[it.k]) or absf((it.p as Vector3).y - c.y) > 9.0 or G.flat((it.p as Vector3) - c).length() < 11.0 or Seaway.depth(it.p) > 0.6:  # со дна не берут
 				continue
 			var s := G.flat((it.p as Vector3) - c).length() * 0.5 + G.flat((it.p as Vector3) - from).length() * 0.5
 			if s < bs:
