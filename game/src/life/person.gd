@@ -526,7 +526,7 @@ func _propped() -> bool:
 		return true  # издали опор ещё нет, и мерить не по чему
 	if not _steps.is_empty() and (_steps[0].get("high", false) or _steps[0].has("rising")) or brain and brain.task == "nail":
 		return true  # на лесах, на качелях у борта
-	var dory: Variant = get_meta("dory", null)
+	var dory: Variant = get_meta("dory") if has_meta("dory") else null  # запасное null движок за запасное не считает и пишет ошибку
 	if is_instance_valid(dory) and (dory as Node3D).global_position.distance_to(p) < 1.5:
 		return true  # в шлюпке, на которой возит груз: тела у неё нет
 	if brain is Mate and is_instance_valid((brain as Mate).ship):

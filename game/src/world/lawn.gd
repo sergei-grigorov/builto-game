@@ -39,11 +39,26 @@ func around(c: Vector2i) -> void:
 ## Земля или дорога на плитке изменилась.
 func ask(k: Vector2i) -> void:
 	_have[k] = int(_have.get(k, 0)) + 1
+	if _busy.has(k):
+		return  # прежнюю ещё считают: устареет - спросим заново, см. _got
+	_busy[k] = true
 	var ver: int = _have[k]
 	var w := G.world
 	G.job(func() -> void:
 		var b := w.lawn(k.x, k.y)
-		_done.call_deferred(k, ver, b), false, Vector3((k.x + 0.5) * 16.0, 0, (k.y + 0.5) * 16.0))
+		_got.call_deferred(k, ver, b), false, Vector3((k.x + 0.5) * 16.0, 0, (k.y + 0.5) * 16.0))
+
+
+var _busy: Dictionary = {}  # плитки, которые считают
+
+
+func _got(k: Vector2i, ver: int, b: PackedByteArray) -> void:
+	_busy.erase(k)
+	if G.world != null and _have.get(k, ver) != ver:
+		_have[k] = int(_have[k]) - 1  # ask прибавит
+		ask(k)
+	else:
+		_done(k, ver, b)
 
 
 ## Проложили дорогу или срыли её. Плитку, которую ядро как раз считает, спрашиваем заново: в ней ещё старая трава.

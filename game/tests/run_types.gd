@@ -210,8 +210,10 @@ func _built(k: String) -> void:
 	v.held = true  # как на подпорках: без них корпус, пока ждали, сползал с берега и черпал воду ещё до спуска
 	var sea: Vector3 = Y._sea()
 	P.set_physics_process(false)
-	P.global_position = sea + Vector3(0, 14, float(o.l) * 0.5 + 10.0)
+	# Не дальше полутора кусков земли: длинное судно, пока под ним нет дна, честно замирает и до воды не опускается.
+	P.global_position = sea + Vector3(0, 14, minf(float(o.l) * 0.5 + 10.0, 24.0))
 	await T.sec(5.0)
+	T.ok(await T.till(func() -> bool: return G.terrain.loaded(sea), 60.0), "%s: дно на месте спуска готово" % k)
 	v.global_transform = Transform3D(Basis(Vector3.UP, v.global_rotation.y), sea)
 	for p: Build.Piece in v.parts:
 		if p.data.get("form", "") == "keel":

@@ -43,27 +43,35 @@ func _solo() -> void:
 		await T.sec(0.5)
 		q._drop_steps()
 		q.brain = null
-		q._steps = [Rafting.ride(a, b)]
+		q._steps = [Rafting.ride(a, b).merged({"here": true})]  # деревня далеко и артели в ней нет: без этого шаги тут же сняли бы
 		q._on = false
 		var fell := 0
 		var rode := false
 		var last := 0.0
-		for i in 1200:
+		var far := 0.0
+		for i in 3600:
 			await T.get_tree().physics_frame
 			if not is_instance_valid(q) or q.dead:
 				break
 			fell += int(q._drop_v > 0.0)
 			var at_sea: bool = not q._steps.is_empty() and q._steps[0].has("ride") and q.boarding == null and q._placed
 			rode = rode or at_sea
+			far = maxf(far, G.flat(q.global_position - a).length() if at_sea else 0.0)
 			if cut and at_sea and G.flat(q.global_position - a).length() > a.distance_to(b) * 0.4:
 				q._drop_steps()
 				cut = false
 			if rode and q._steps.is_empty():
 				last += 1.0 / 60.0
-				if last > 6.0:
+				if last > 6.0 and q.boarding == null:  # до берега бывает далеко вброд
 					break
+		if not is_instance_valid(q):
+			T.ok(false, "%s: человек пропал" % how)
+			continue
 		var bed := Boarding.sole(q.global_position)
-		T.ok(rode and last > 0.0 and fell == 0 and absf(q.global_position.y - bed) < 0.6, "%s: сошёл сам, падал шагов %d, над опорой %.2f м" % [how, fell, q.global_position.y - bed])
+		T.ok(rode, "%s: стоял на связке, проплыл %.0f м из %.0f" % [how, far, a.distance_to(b)])
+		T.ok(last > 6.0 and q.boarding == null, "%s: дело кончено %.1f с назад, ещё лезет: %s, шагов %d" % [how, last, q.boarding != null, q._steps.size()])
+		T.ok(fell == 0, "%s: падал шагов %d" % [how, fell])
+		T.ok(absf(q.global_position.y - bed) < 0.6, "%s: над опорой %.2f м, до берега %.0f м" % [how, q.global_position.y - bed, minf(G.flat(q.global_position - G.vec(r[2].la)).length(), G.flat(q.global_position - G.vec(r[2].lb)).length())])
 		G.folk.people.erase(q)
 		q.queue_free()
 

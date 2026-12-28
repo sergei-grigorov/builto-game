@@ -1067,6 +1067,10 @@ func _stones_around(c: Vector2i) -> void:
 
 ## Дёрн свисает над краем ямы круглым валиком. Строится сразу после каждой копки.
 func _ask_rims(k: Vector2i) -> void:
+	if _again.has(k):
+		_again[k] = true  # прежний ещё считают: спросим заново, как придёт. Копают чаще, и очередь из устаревших держала саму землю
+		return
+	_again[k] = false
 	_rims_ver[k] = int(_rims_ver.get(k, 0)) + 1
 	var ver: int = _rims_ver[k]
 	var w := G.world
@@ -1075,10 +1079,23 @@ func _ask_rims(k: Vector2i) -> void:
 		var m: ArrayMesh = null
 		if not a.is_empty():
 			m = Terrain._mesh([a])
-		G.post.call_deferred(_rims_done.bind(k, ver, m)), false, Vector3((k.x + 0.5) * CELL, 0, (k.y + 0.5) * CELL))
+		G.post.call_deferred(_rims_got.bind(k, ver, m)), false, Vector3((k.x + 0.5) * CELL, 0, (k.y + 0.5) * CELL))
 
 
 var _rims_ver: Dictionary = {}
+var _again: Dictionary = {}  # плитка, валик которой считают -> копнули ли её с тех пор
+var _again_stones: Dictionary = {}  # то же для комьев
+
+
+func _rims_got(k: Vector2i, ver: int, m: ArrayMesh) -> void:
+	var more: bool = _again.get(k, false)
+	_again.erase(k)
+	if more and _rims.has(k):
+		_ask_rims(k)
+	else:
+		_rims_done(k, ver, m)
+
+
 var _held: Array[Callable] = []
 
 
@@ -1106,22 +1123,33 @@ func _rims_done(k: Vector2i, ver: int, m: ArrayMesh) -> void:
 
 ## Земля изменилась: край дёрна должен поспеть за лопатой, а трава и камни подождут.
 func dug(chunks: Array) -> void:
-	var seen := {}
+	# Сперва плитки, где копали, потом соседние: край ямы заходит на них. Соседнюю, на которой валика ещё нет, раньше пропускали и больше
+	# к ней не возвращались, даже если копали и на ней самой: у ямы на стыке плиток полкольца края не было вовсе.
+	var own := {}
 	for q: Vector3i in chunks:
+		own[Vector2i(q.x, q.z)] = true
+	var near := {}
+	for c: Vector2i in own:
 		for dx in range(-1, 2):
 			for dz in range(-1, 2):
-				var k := Vector2i(q.x + dx, q.z + dz)
-				if not seen.has(k) and _rims.has(k):
-					seen[k] = true
-					if (dx == 0 and dz == 0) or _rims[k] != null:
-						_ask_rims(k)
-						if _lawn != null and _lawn.has(k):
-							_lawn.ask(k)
-						if dx == 0 and dz == 0 and _stones.has(k):
-							_ask_stones(k)
+				var k := c + Vector2i(dx, dz)
+				if not own.has(k) and _rims.get(k) != null:
+					near[k] = true
+	for k: Vector2i in own.keys() + near.keys():
+		if not _rims.has(k):
+			continue
+		_ask_rims(k)
+		if _lawn != null and _lawn.has(k):
+			_lawn.ask(k)
+		if own.has(k) and _stones.has(k):
+			_ask_stones(k)
 
 
 func _ask_stones(k: Vector2i) -> void:
+	if _again_stones.has(k):
+		_again_stones[k] = true
+		return
+	_again_stones[k] = false
 	var w := G.world
 	var floors := _floors(k)
 	G.job(func() -> void:
@@ -1132,7 +1160,16 @@ func _ask_stones(k: Vector2i) -> void:
 				if not _covered(Vector2(b[i + 3], b[i + 11]), floors):
 					out.append_array(b.slice(i, i + 16))
 			b = out
-		G.post.call_deferred(_stones_done.bind(k, b)), false, Vector3((k.x + 0.5) * CELL, 0, (k.y + 0.5) * CELL))
+		G.post.call_deferred(_stones_got.bind(k, b)), false, Vector3((k.x + 0.5) * CELL, 0, (k.y + 0.5) * CELL))
+
+
+func _stones_got(k: Vector2i, b: PackedFloat32Array) -> void:
+	var more: bool = _again_stones.get(k, false)
+	_again_stones.erase(k)
+	if more and _stones.has(k):
+		_ask_stones(k)
+	else:
+		_stones_done(k, b)
 
 
 func _stones_done(k: Vector2i, b: PackedFloat32Array) -> void:

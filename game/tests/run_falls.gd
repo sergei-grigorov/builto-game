@@ -193,9 +193,12 @@ func _h() -> void:
 	var o := G.player.global_position
 	var p: Vector3 = T.ground(o.x + 20.0, o.z)
 	var ids := ["stone", "stick", "bark", "firewood"]
+	# От прежних обвалов за двадцать пять метров отсюда осталась своя россыпь: к ней здесь не подходят, и вещами она не станет.
+	var old := S._bits.duplicate()
 	for i in 60:
 		G.loose.later({"id": ids[i % 4], "n": 1}, p + Vector3(G.rng.randf_range(-1.2, 1.2), 2.0 + i * 0.03, G.rng.randf_range(-1.2, 1.2)), Vector3.ZERO, i % 4 == 1, true)
-	var taken := S.count()
+	var mine := func() -> Array: return S._bits.filter(func(b: Spill.Bit) -> bool: return not b in old)
+	var taken := Vector2i(mine.call().size(), 0)
 	print("    взято в россыпь %d из 60" % (taken.x + taken.y))
 	T.ok(taken.x + taken.y >= 45, "мелочь поодаль летит россыпью: %d" % (taken.x + taken.y))
 	var most := 0.0
@@ -216,18 +219,18 @@ func _h() -> void:
 	var sunk := 0
 	var hung := 0
 	var spots := []
-	for b: Spill.Bit in S._bits:
+	for b: Spill.Bit in mine.call():
 		var q := b.rest.origin
 		var y := G.world.surface(q.x, q.z, q.y + 1.0)
 		sunk += int(q.y < y - 0.12)
 		hung += int(q.y > y + 1.2)
 		spots.append(q)
 	T.ok(sunk == 0 and hung == 0, "в земле %d, висит %d" % [sunk, hung])
-	T.ok(S.save().size() == spots.size() and not spots.is_empty(), "в записи %d из %d" % [S.save().size(), spots.size()])
+	T.ok(S.save().size() == S._bits.size() and not spots.is_empty(), "в записи %d из %d" % [S.save().size(), spots.size()])
 	await T.put(p + Vector3(0, 0.5, 4.0))
-	await T.till(func() -> bool: return S.count() == Vector2i.ZERO, 40.0)  # по две за кадр: под съёмкой кадров мало
+	await T.till(func() -> bool: return (mine.call() as Array).is_empty(), 40.0)  # по две за кадр: под съёмкой кадров мало
 	var real := G.loose.get_children().filter(func(b: Node) -> bool: return b is LooseItem and spots.any(func(q: Vector3) -> bool: return q.distance_to((b as LooseItem).global_position) < 0.35))
-	T.ok(S.count() == Vector2i.ZERO and real.size() >= spots.size() * 0.9, "подошли - настоящие и на том же месте: %d из %d" % [real.size(), spots.size()])
+	T.ok((mine.call() as Array).is_empty() and real.size() >= spots.size() * 0.9, "подошли - настоящие и на том же месте: %d из %d, ещё россыпью %d" % [real.size(), spots.size(), mine.call().size()])
 
 
 func _rocks() -> Array:

@@ -201,9 +201,9 @@ static func draught(kind: String) -> float:
 	return float(c.draw) if c.has("draw") else float(Shipwright.PLANS[c.base].get("draw", 1.0))
 
 
-## Наименьшая глубина, где такое судно ходит: киль и треть метра под ним.
+## Наименьшая глубина, где такое судно ходит: киль и треть метра под ним. Длинное на волне клюёт носом и кормой ниже, ему запас больше.
 static func deep(kind: String) -> float:
-	return snappedf(draught(kind) + Shaped.KEEL.x + 0.35, 0.05)
+	return snappedf(draught(kind) + Shaped.KEEL.x + 0.35 + clampf((size(kind).x - 36.0) * 0.02, 0.0, 0.3), 0.05)
 
 
 ## Длина и ширина, м.

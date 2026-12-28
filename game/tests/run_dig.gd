@@ -156,6 +156,18 @@ func _edges(t: Node) -> void:
 			P.acts._dig(at, Vector3.UP, 0.3, 1.0)
 			await t.sec(0.15)
 	await t.sec(1.5)
+	await t.till(func() -> bool: return G.terrain._running == 0 and not G.terrain.digging(Flora.cell(best)) and G.flora._held.is_empty(), 60.0)
+	await t.sec(1.0)
+	var torn := []
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			var k := Flora.cell(best) + Vector2i(dx, dz)
+			var want: Array = G.world.rims(k.x, k.y)
+			var shown: MeshInstance3D = G.flora._rims.get(k)
+			var had := (shown.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() if shown != null and shown.mesh != null else 0
+			if had != (0 if want.is_empty() else (want[0] as PackedVector3Array).size()):
+				torn.append([k, had, 0 if want.is_empty() else (want[0] as PackedVector3Array).size()])
+	t.ok(torn.is_empty(), "край ямы на месте у каждой плитки: %s, место %s" % [torn, best])
 	await t.aim(t.ground(best.x + 0.5, best.z + 0.3))
 	await t.shot("d_edge_out")
 	await t.put(t.ground(best.x + 0.45, best.z + 0.3) + Vector3(0, 0.1, 0))

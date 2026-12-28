@@ -2066,6 +2066,7 @@ MeshData World::rims(std::int32_t cx, std::int32_t cz) const {
         w.fat *= smooth(0.45F, 0.70F, cover(w.x - w.ox * 0.3F, w.z - w.oz * 0.3F, c, slope));
         w.ok = w.fat >= 0.02F && road_gap(w.x, w.z) <= -0.08F;
     }
+    even(&Spot::fat, 2);
     // Высота дёрна в стольких метрах от края вглубь луга.
     const auto bed_at = [&](const Spot& w, float off) {
         const float a = w.u - w.ox * off / LSTEP, b = w.v - w.oz * off / LSTEP;
@@ -2130,6 +2131,10 @@ MeshData World::rims(std::int32_t cx, std::int32_t cz) const {
             if (tight[k])
                 spots[k].lip *= 0.75F;
     }
+    // Тоньше трети свес не бывает, и к соседям сходит плавно: иначе в кольце была бы перетяжка.
+    for (Spot& w : spots)
+        w.lip = std::max(w.lip, 0.35F);
+    even(&Spot::lip, 3);
     for (Spot& w : spots)
         if (w.ok && w.ours) {
             for (int k = 0; k < 5 && over(w, w.in + w.back) > 0.35F; ++k)
@@ -2230,18 +2235,23 @@ MeshData World::rims(std::int32_t cx, std::int32_t cz) const {
         for (int k = 0; k + 1 < R; ++k)
             m.idx.insert(m.idx.end(), {p + k, p + k + 1, q + k, q + k, p + k + 1, q + k + 1});
     }
-    // Все грани наружу: у куска края направление обхода бывает любым.
-    for (std::size_t t = 0; t < m.idx.size(); t += 3) {
-        const auto v = [&](std::size_t k, std::size_t e) {
-            return m.pos[static_cast<std::size_t>(m.idx[t + k]) * 3 + e];
-        };
-        const float ax = v(1, 0) - v(0, 0), ay = v(1, 1) - v(0, 1), az = v(1, 2) - v(0, 2),
-                    bx = v(2, 0) - v(0, 0), by = v(2, 1) - v(0, 1), bz = v(2, 2) - v(0, 2);
-        const auto n = static_cast<std::size_t>(m.idx[t]) * 3;
-        const float dir = (ay * bz - az * by) * m.nrm[n] + (az * bx - ax * bz) * m.nrm[n + 1] +
-                          (ax * by - ay * bx) * m.nrm[n + 2];
-        if (dir > 0) // лицевая сторона у движка - по часовой стрелке
-            std::swap(m.idx[t + 1], m.idx[t + 2]);
+    // Все грани наружу: у куска края направление обхода бывает любым, но на всё звено одно. По
+    // каждой грани порознь узкая у складки выходила изнанкой, и в валике зияла щель.
+    constexpr std::size_t LINK = static_cast<std::size_t>(R - 1) * 6;
+    for (std::size_t at = 0; at + LINK <= m.idx.size(); at += LINK) {
+        float dir = 0;
+        for (std::size_t t = at; t < at + LINK; t += 3) {
+            const auto v = [&](std::size_t k, std::size_t e) {
+                return m.pos[static_cast<std::size_t>(m.idx[t + k]) * 3 + e];
+            };
+            const float ax = v(1, 0) - v(0, 0), ay = v(1, 1) - v(0, 1), az = v(1, 2) - v(0, 2),
+                        bx = v(2, 0) - v(0, 0), by = v(2, 1) - v(0, 1), bz = v(2, 2) - v(0, 2);
+            const auto n = static_cast<std::size_t>(m.idx[t]) * 3;
+            dir += (ay * bz - az * by) * m.nrm[n] + (az * bx - ax * bz) * m.nrm[n + 1] +
+                   (ax * by - ay * bx) * m.nrm[n + 2];
+        }
+        for (std::size_t t = at; dir > 0 && t < at + LINK; t += 3)
+            std::swap(m.idx[t + 1], m.idx[t + 2]); // лицевая сторона у движка - по часовой стрелке
     }
     return m;
 }

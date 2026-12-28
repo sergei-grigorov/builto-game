@@ -871,6 +871,99 @@ TEST_CASE("Траншея на склоне: валик по всему краю
     CHECK(under * 50 <= sections);
 }
 
+namespace {
+struct Ring {
+    int sections = 0, ends = 0, jumps = 0;
+};
+/// Край ямы в этом круге: сколько у него сечений, где он обрывается и где соседние сечения скачут.
+/// Плитки сшиты: на их стыке одно и то же сечение есть у обеих.
+Ring ring_of(const World& w, float px, float pz, float r) {
+    struct Cut {
+        float x, z, top, wide;
+        int mates = 0;
+    };
+    std::vector<Cut> cuts;
+    Ring out;
+    const auto cx = static_cast<std::int32_t>(std::floor(px / CHUNK)),
+               cz = static_cast<std::int32_t>(std::floor(pz / CHUNK));
+    for (int k = 0; k < 9; ++k) {
+        const std::int32_t rx = cx + k % 3 - 1, rz = cz + k / 3 - 1;
+        const MeshData m = w.rims(rx, rz);
+        std::vector<std::size_t> id;
+        for (std::size_t v = 0; v + 26 < m.pos.size(); v += 27) {
+            const Cut c{m.pos[v + 12] + static_cast<float>(rx) * CHUNK,
+                        m.pos[v + 14] + static_cast<float>(rz) * CHUNK, m.pos[v + 7],
+                        std::hypot(m.pos[v + 12] - m.pos[v + 6], m.pos[v + 14] - m.pos[v + 8])};
+            std::size_t at = 0;
+            while (at < cuts.size() && std::hypot(cuts[at].x - c.x, cuts[at].z - c.z) > 0.004F)
+                ++at;
+            if (at == cuts.size())
+                cuts.push_back(c);
+            id.push_back(at);
+        }
+        std::set<std::pair<std::size_t, std::size_t>> seen;
+        for (std::size_t t = 0; t < m.idx.size(); ++t) {
+            const auto a = static_cast<std::size_t>(m.idx[t]),
+                       b = static_cast<std::size_t>(m.idx[t % 3 == 2 ? t - 2 : t + 1]);
+            if (a % 9 != 4 || b % 9 != 4 || a == b ||
+                !seen.insert({std::min(a / 9, b / 9), std::max(a / 9, b / 9)}).second)
+                continue;
+            Cut &p = cuts[id[a / 9]], &q = cuts[id[b / 9]];
+            ++p.mates;
+            ++q.mates;
+            const float far = std::hypot(p.x - q.x, p.z - q.z);
+            if (std::hypot(p.x - px, p.z - pz) < r)
+                out.jumps += std::fabs(p.top - q.top) > 0.12F + 0.8F * far ||
+                                     std::fabs(p.wide - q.wide) > 0.05F + 0.5F * far
+                                 ? 1
+                                 : 0;
+        }
+    }
+    for (const Cut& c : cuts)
+        if (std::hypot(c.x - px, c.z - pz) < r) {
+            ++out.sections;
+            out.ends += c.mates < 2 ? 1 : 0;
+        }
+    return out;
+}
+} // namespace
+
+TEST_CASE("Край ямы - замкнутое кольцо: и у выкопанной руками на стыке плиток, и у траншеи") {
+    // Те же удары, что в прогоне dig до кадров d_edge: яма лежит поперёк границы плиток z = 32.
+    World w(7, 7);
+    w.set_soft(true);
+    const float bx = 97.4525F, bz = 31.8326F;
+    constexpr std::array<std::array<float, 2>, 9> HITS{{{0, 0},
+                                                        {0.45F, 0},
+                                                        {0.9F, 0.1F},
+                                                        {0, 0.5F},
+                                                        {0.5F, 0.5F},
+                                                        {0.9F, 0.6F},
+                                                        {2.3F, 0.4F},
+                                                        {0.4F, 2},
+                                                        {-1.1F, 0.6F}}};
+    for (const auto& q : HITS)
+        for (int k = 0; k < (q[0] < 1 && q[1] < 1 && q[0] > -1 ? 5 : 2); ++k) {
+            const float x = bx + q[0], z = bz + q[1], y = w.top(x, z);
+            for (float r = 0.36F, got = 0; got <= 0.02F && r < 0.68F; r += 0.09F)
+                for (const float v : w.dig({x, y - r * 0.42F, z}, r, 0.3F, 1.15F).removed)
+                    got = std::max(got, v);
+        }
+    const Ring hand = ring_of(w, bx + 0.45F, bz + 0.3F, 1.15F);
+    CHECK(hand.sections > 20);
+    CHECK(hand.ends == 0);
+    CHECK(hand.jumps == 0);
+    World v(7, 7);
+    v.set_soft(true);
+    for (const float y : {6.794482F, 6.094482F})
+        for (int i = 0; i < 9; ++i)
+            v.dig({190.2625F + static_cast<float>(i - 4) * 0.55F, y, 342.6838F}, 0.75F, 0.6F, 1.0F);
+    const Ring trench = ring_of(v, 190.2625F, 342.6838F, 4);
+    CHECK(trench.sections > 40);
+    CHECK(trench.ends == 0);
+    CHECK(trench.jumps == 0);
+}
+
 TEST_CASE("Карта дёрна: на лугу трава, на дороге её нет, у ямы край и свисающий валик") {
     World w(7);
     w.set_soft(true);
