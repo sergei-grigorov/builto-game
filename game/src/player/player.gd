@@ -1083,6 +1083,7 @@ func _boulders(at: Vector3, rr: float, vol: float) -> void:
 	var left := vol * 0.55
 	var n := 0
 	var sizes: Array[float] = []
+	var ripe := {}  # какие глыбы уже вылеплены вместе со своими осколками: пока нет, глыба держится
 	while left > 0.03 and n < 9:
 		var s := clampf(pow(left / 0.11, 0.34) * G.rng.randf_range(0.45, 0.95), 0.55, 2.4)
 		left -= 0.11 * s * s * s
@@ -1095,13 +1096,15 @@ func _boulders(at: Vector3, rr: float, vol: float) -> void:
 			if G.game:
 				G.loose.next(func() -> void:
 					var b := G.loose.spawn({"id": "boulder", "n": 1, "s": snappedf(s, 0.01)}, Transform3D(Basis.from_euler(Vector3(G.rng.randf(), G.rng.randf(), G.rng.randf()) * TAU), p), Vector3(0, -1.5, 0))
-					b.angular_velocity = Vector3(G.rng.randf_range(-2, 2), 0, G.rng.randf_range(-2, 2))))
-	# Формы глыб лепит рабочий поток, пока они ещё держатся.
+					b.angular_velocity = Vector3(G.rng.randf_range(-2, 2), 0, G.rng.randf_range(-2, 2)), func() -> bool: return ripe.has(s)))
+	# Формы глыб лепит рабочий поток, пока они ещё держатся, и формы осколков, на какие они расколются, ударившись.
 	var rock := G.mesh(Items.get_def("boulder").get("m", "boulder"))
-	# И формы осколков, на какие они расколются, ударившись: раньше их лепил кадр удара.
-	for s: float in sizes.duplicate():
-		sizes.append_array(LooseItem.shards(snappedf(s, 0.01)))
-	G.job(func() -> void: G.ripen(sizes.map(func(s: float) -> Shape3D: return LooseItem.hull(rock, s))), false, at)
+	G.job(func() -> void:
+		for s in sizes:
+			var all: Array[float] = [s]
+			all.append_array(LooseItem.shards(snappedf(s, 0.01)))
+			G.ripen(all.map(func(k: float) -> Shape3D: return LooseItem.hull(rock, k)))
+			(func() -> void: ripe[s] = true).call_deferred(), false, at, G.noted(rock, "hull") == null)
 	for i in clampi(int(vol * 2.0), 2, 8):
 		G.loose.later({"id": "stone", "n": 1}, at + Vector3(G.rng.randf_range(-0.5, 0.5) * rr, 0, G.rng.randf_range(-0.5, 0.5) * rr), Vector3(0, -1, 0), false, true)
 

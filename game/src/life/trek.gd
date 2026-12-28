@@ -15,6 +15,8 @@ func tick(dt: float) -> void:
 	_tick -= dt
 	for t: Dictionary in list.duplicate():
 		_step(t, dt)
+	if not _pairs.is_empty():
+		_pick()
 	if _tick > 0.0:
 		return
 	_tick = 9.0
@@ -48,6 +50,7 @@ func _stir() -> void:
 	_calm = G.sky.time
 	var near := G.folk.around(me, 2, true).filter(func(v: Dictionary) -> bool: return v.get("born", false) and int(v.pop) > 3 and not v.has("dead"))
 	near.shuffle()
+	_pairs.clear()
 	for a: Dictionary in near:
 		for b: Dictionary in near:
 			if a.id == b.id or G.folk.war.at_war(a, b):
@@ -60,15 +63,25 @@ func _stir() -> void:
 			var k := to.dot(way / len)
 			if k < 60.0 or k > len - 30.0 or absf(to.cross(way / len)) > 110.0:
 				continue  # мимо игрока эта дорога не идёт
-			var at := maxf(20.0, k - 190.0)
-			var p := a.p.lerp(b.p, at / len) as Vector3
-			p.y = G.world.top(p.x, p.z)
-			if not Rim.unseen(p) or Seaway.depth(p) > 0.4:
-				continue
-			var t := start(a, b)
-			if not t.is_empty():
-				t.at = at
-				return
+			_pairs.append([a, b, maxf(20.0, k - 190.0), len])
+
+
+var _pairs: Array[Array] = []  # чьи дороги идут мимо игрока: [откуда, куда, с какого места, длина]
+
+
+## Одна дорога за кадр: ищут, нет ли на ней реки и где через неё переправа, а это тысячи вопросов о воде. Первая годная - и хватит.
+func _pick() -> void:
+	var q: Array = _pairs.pop_back()
+	var p := (q[0].p as Vector3).lerp(q[1].p, float(q[2]) / float(q[3]))
+	p.y = G.world.top(p.x, p.z)
+	if not Rim.unseen(p) or Seaway.depth(p) > 0.4:
+		return
+	var since := Laps.open()
+	var t := start(q[0], q[1])
+	Laps.shut(&"люди: trek, выбор дороги", since)
+	if not t.is_empty():
+		t.at = q[2]
+		_pairs.clear()
 
 
 ## Дорога по суше: если прямая уходит в воду, в поход не идут.
@@ -202,10 +215,12 @@ func _step(t: Dictionary, dt: float) -> void:
 			return
 		_visit(t, a, b)
 	if near and float(t.stay) <= 0.0:
+		var since := Laps.open()
 		_show(t, from, a)
+		Laps.shut(&"люди: trek, показ", since)
 	elif not near:
 		_hide(t)
-	if t.camp and near and not _camps.has(t.id):
+	if t.camp and near and not _camps.has(t.id) and int(_came.get(t.id, [t.n])[0]) >= int(t.n):
 		_pitch(t, p)
 	elif _camps.has(t.id) and (not near or not t.camp and _leave(t)):
 		_strike(t)
@@ -253,20 +268,27 @@ static func _sum(a: Dictionary, b: Dictionary) -> Dictionary:
 
 
 func _show(t: Dictionary, p: Vector3, a: Dictionary) -> void:
-	if _men.has(t.id):
+	if not _men.has(t.id):
+		var none: Array[Person] = []
+		_men[t.id] = none
+		_came[t.id] = [0, p]
+	var i := int(_came[t.id][0])
+	if i >= int(t.n):
 		return
-	var men: Array[Person] = []
-	for i in int(t.n):
-		var w := Walker.new()
-		w.trek = t
-		w.host = self
-		w.i = i
-		if t.has("deal"):
-			w.arm(t.deal, a)
-		elif t.has("food"):
-			w._pack = "sandbag" if i % 2 else "crate"  # везут еду - вот она, на плече
-		men.append(Brain.spawn(a, 300 + i + int(t.id) % 40, ["hunter", "trader", "farmer"][i % 3], p + Vector3(i * 1.1, 0, (i % 2) * 1.2), w))
-	_men[t.id] = men
+	_came[t.id][0] = i + 1
+	p = _came[t.id][1]
+	var w := Walker.new()
+	w.trek = t
+	w.host = self
+	w.i = i
+	if t.has("deal"):
+		w.arm(t.deal, a)
+	elif t.has("food"):
+		w._pack = "sandbag" if i % 2 else "crate"  # везут еду - вот она, на плече
+	(_men[t.id] as Array[Person]).append(Brain.spawn(a, 300 + i + int(t.id) % 40, ["hunter", "trader", "farmer"][i % 3], p + Vector3(i * 1.1, 0, (i % 2) * 1.2), w))
+
+
+var _came: Dictionary = {}  # номер похода -> [сколько людей уже вышло, откуда]: место выбрано вне взгляда игрока и для всех одно. По одному за кадр: рождение человека - самое дорогое, что тут есть
 
 
 func _hide(t: Dictionary) -> void:
@@ -274,6 +296,7 @@ func _hide(t: Dictionary) -> void:
 		if is_instance_valid(q) and q.brain:
 			q.brain.done = true
 	_men.erase(t.id)
+	_came.erase(t.id)
 
 
 func _drop(t: Dictionary) -> void:
@@ -383,6 +406,7 @@ func save() -> Array:
 
 func restore(a: Array) -> void:
 	list = a
+	_pairs.clear()
 
 
 ## Путник: идёт по дороге, ночью у костра, потом спит в шалаше.

@@ -628,7 +628,9 @@ func _shield(e: Array) -> void:
 		(func() -> void:
 			_shielding = false
 			if fits.call() and not (got[1] as PackedInt32Array).is_empty():
+				var since := Laps.open()
 				e[0].cover = Cover.hang(self, Cover.form(got), Transform3D(Basis.IDENTITY, e[1]))
+				Laps.shut(&"сдача: заслон земли", since)
 		).call_deferred(), false, e[1])
 
 
@@ -857,7 +859,9 @@ func dig_soon(p: Vector3, r: float, hard: float, done: Callable) -> void:
 		(func() -> void:
 			var t: Variant = instance_from_id(me)
 			if t != null and G.world == w:
-				(t as Terrain)._dug(no, p, r, d, loose, wet)).call_deferred(), Mill.RUSH, p, false)
+				var since := Laps.open()
+				(t as Terrain)._dug(no, p, r, d, loose, wet)
+				Laps.shut(&"сдача: выемка обвала", since)).call_deferred(), Mill.RUSH, p, false)
 
 
 func _dug(no: int, p: Vector3, r: float, d: Dictionary, ores: Array[Dictionary], wet: Array) -> void:

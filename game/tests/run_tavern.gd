@@ -46,12 +46,21 @@ func run(t: Node, seed_v: int) -> void:
 		if Tavern.guests(pub).size() - on >= 5 or i >= 60 and on == 0:  # кто ещё в дороге, того ждут
 			break
 	var sit := Tavern.guests(pub).filter(func(q: Person) -> bool: return (q.brain as Tavern.Guest).inn)
+	var halls := Tavern.halls(v)
+	var every := 0
+	var works := 0
+	for a: Array in halls:
+		var n := Tavern.guests(Tavern._frame(a)).size()
+		every += n
+		works += int(Tavern._stands(v, a))
+		print("    заведение %s, стоит %s, гостей и идущих %d" % [a[0], Tavern._stands(v, a), n])
 	if sit.size() < 5:
 		for q: Variant in F.people:
 			if is_instance_valid(q) and is_same((q as Person).village, v):
 				var b: Brain = q.brain
 				print("    житель %s, %s, %s, разум %s, дело %s, ребёнок %s, пришлый %s, до двери %.1f м%s" % [q.pname, q.role, q.state, (b.get_script() as Script).get_global_name() if b and (b.get_script() as Script).get_global_name() != &"" else "-" if b == null else b.label(q).get_slice("\n", 0), q._steps[0].do if not q._steps.is_empty() else "-", q.kid, q.guest, G.flat(q.global_position - pub * Vector3(-0.05, 0, -4.5)).length(), ", место %d, внутри %s, уходит %s" % [b.seat, b.inn, b.leaving] if b is Tavern.Guest else ""])
-	t.ok(sit.size() >= 4, "гости за столами: %d" % sit.size())
+	# В городе с двумя тавернами вечер делят на две: тогда считают обе.
+	t.ok(sit.size() >= 4 or works > 1 and sit.size() >= 2 and every >= 4, "гости за столами: %d, во всех %d тавернах %d" % [sit.size(), works, every])
 	var host: Person = T._men[v.id].get("host0")
 	t.ok(is_instance_valid(host), "хозяин за стойкой")
 	await t.sec(8.0)

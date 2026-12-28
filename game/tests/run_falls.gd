@@ -35,6 +35,8 @@ class Edge:
 	func _physics_process(_dt: float) -> void:
 		beat.mark("скрипты шага" if what == "конец шага" else "тела движка" if beat.stepped else "между кадрами: удары, таймеры, удаление, отрисовка")
 		beat.stepped = true
+		if what == "конец шага":
+			beat.mark.call_deferred("отложенное шага")  # очередь отложенного движок разбирает до тел, и эта отметка в ней последняя
 
 	func _process(_dt: float) -> void:
 		beat.mark("скрипты кадра")
@@ -53,11 +55,18 @@ class Beat:
 	var stepped := false  # в этом кадре уже был шаг физики
 	var _now := {}
 	var _at := 0
+	var _at_lone := 0
 
+	## Работа за рабочих сюда не идёт: на телефоне её в главном потоке нет, см. Mill._step.
 	func mark(name: String) -> void:
 		var c := BuiltoStructure.cpu_time()
-		_now[name] = int(_now.get(name, 0)) + c - _at
+		_now[name] = int(_now.get(name, 0)) + c - _at - (Mill.lone - _at_lone)
 		_at = c
+		_at_lone = Mill.lone
+
+	## Шаг кончился, скрипты кадра ещё не начались: отложенное кадра разбирают сразу после этого.
+	func _begun() -> void:
+		mark("тела движка" if stepped else "между кадрами: удары, таймеры, удаление, отрисовка")
 
 	func _edge(name: String, last: bool, phys: bool) -> void:
 		var e := Edge.new()
@@ -75,11 +84,13 @@ class Beat:
 		_edge("начало шага", false, true)
 		_edge("конец шага", true, true)
 		_edge("конец кадра", true, false)
+		get_tree().process_frame.connect(_begun)
 		_was = BuiltoStructure.cpu_time()
 		_lone = Mill.lone
+		_at_lone = _lone
 
 	func _process(_dt: float) -> void:
-		mark("тела движка и отложенное" if stepped else "между кадрами: удары, таймеры, удаление, отрисовка")
+		mark("отложенное кадра")
 		where.append(_now)
 		_now = {}
 		stepped = false
@@ -91,14 +102,17 @@ class Beat:
 		parts.append(Laps.take())
 		_was = BuiltoStructure.cpu_time()  # сам осмотр в счёт не идёт
 		_at = _was
+		_at_lone = Mill.lone
 
 	## Чем этот кадр отличается от прошлого.
 	func _news() -> String:
-		var now := {"вещей": G.loose.get_child_count(), "очередь вещей": G.loose._soon.size(), "россыпь": G.loose.spill._bits.size(), "дел после обвала": G.terrain._after.size(), "земля в работе": G.terrain._running, "частиц": G.game.get_child_count(), "шагов": Engine.get_physics_frames() - int(_had.get("шаг", 0))}
+		var now := {"вещей": G.loose.get_child_count(), "очередь вещей": G.loose._soon.size(), "россыпь": G.loose.spill._bits.size(), "дел после обвала": G.terrain._after.size(), "земля в работе": G.terrain._running, "частиц": G.game.get_child_count(), "вещей в движении": G.loose.get_children().filter(func(c: Node) -> bool: return c is LooseItem and not (c as LooseItem).freeze and not (c as LooseItem).sleeping).size(), "шагов": Engine.get_physics_frames() - int(_had.get("шаг", 0))}
 		var out: Array[String] = []
 		for k: String in now:
 			if k == "шагов":
 				out.append("шагов %d" % now[k])
+			elif k == "вещей в движении":
+				out.append("%s %d" % [k, now[k]])
 			elif now[k] != _had.get(k, now[k]):
 				out.append("%s %d -> %d" % [k, _had[k], now[k]])
 		_had = now

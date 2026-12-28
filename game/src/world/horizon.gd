@@ -67,6 +67,12 @@ func _woods_around(p: Vector3) -> void:
 
 
 func _done(k: Vector2i, b: PackedFloat32Array) -> void:
+	var since := Laps.open()
+	_plant(k, b)
+	Laps.shut(&"сдача: рощи вдали", since)
+
+
+func _plant(k: Vector2i, b: PackedFloat32Array) -> void:
 	_wait.erase(k)
 	if G.world == null or _woods.has(k):
 		return
@@ -177,10 +183,12 @@ func _cast(id: String, h: Dictionary, i: int, n: int, f: Transform3D, s: Vector2
 		(func() -> void:
 			if G.player == null or not is_inside_tree():
 				return
+			var since := Laps.open()
 			h.casts[i] = {"n": n, "sum": sum, "mesh": Quarter._painted(m), "at": f}
 			h.key = -1
 			if _homes.has(id) and is_same(_homes[id], h):
-				_match(id, G.player.global_position)).call_deferred(), false, f.origin)
+				_match(id, G.player.global_position)
+			Laps.shut(&"сдача: двор вдали", since)).call_deferred(), false, f.origin)
 
 
 static func _stand(v: Dictionary, at: Vector3) -> Transform3D:

@@ -238,6 +238,8 @@ func _log(t: Node, v: Dictionary) -> void:
 		box.by = minf(box.by, G.flat(m.global_position - b.global_position).length())
 		if absf(o.x) < b._size.x * 0.5 and absf(o.z) < b._size.z * 0.5:
 			box.on = int(box.on) + 1
+			if feet - top < minf(box["in"], -0.05):
+				print("      в бревне на %.2f: %s, место в осях бревна %s, верх над землёй у ног %.2f, перешаг %.2f, ход %.2f, рост %.2f, низких рядом %d, решал назад %.3f с, на полу %s, дорога %d" % [top - feet, m.pname, o.snappedf(0.01), top - m.global_position.y, m._hop, G.flat(m._coast).length(), m.scale.y, m._low.size(), m._acc, m.is_on_floor(), m._path.size()])
 			box["in"] = minf(box["in"], feet - top)
 			if int(box.shot) == 0:
 				box.shot = 1
@@ -367,7 +369,7 @@ func _site(t: Node, v: Dictionary) -> void:
 				if float(air[k]) > 0.7 and float(air[k]) < 1.3:
 					var on := G.ray(q.global_position + Vector3(0, 0.4, 0), q.global_position - Vector3(0, 2.0, 0), G.SOLID, [q.get_rid()])
 					var under: Build.Piece = G.build.piece_at(on.collider, on.get("shape", 0)) if not on.is_empty() else null
-					print("    высоко: %s на %.2f, от стены %.2f, под ногами %s на %.2f, шаг %s, %s, ход %s, до игрока %.0f, через борт %s" % [q.pname, q.global_position.y - y, Route.gap(site, q.global_position), under.item if under else str(on.get("collider", "пусто")), q.global_position.y - (on.position as Vector3).y if not on.is_empty() else 99.0, str(q._steps[0].do) if not q._steps.is_empty() else "-", q.state, "дальний" if q._afar else "ближний", q.global_position.distance_to(G.player.global_position), q.boarding != null])
+					print("    высоко: %s на %.2f, от стены %.2f, под ногами %s на %.2f, шаг %s, %s, ход %s, до игрока %.0f, через борт %s" % [q.pname, q.global_position.y - y, Route.gap(site, q.global_position), under.item if under else "пусто" if on.is_empty() else str((on.collider.get_script() as Script).get_global_name(), " ", on.collider) if on.collider.get_script() else str(on.collider), q.global_position.y - (on.position as Vector3).y if not on.is_empty() else 99.0, str(q._steps[0].do) if not q._steps.is_empty() else "-", q.state, "дальний" if q._afar else "ближний", q.global_position.distance_to(G.player.global_position), q.boarding != null])
 			if not q._steps.is_empty() and not q._on and q.alarm.is_empty() and q._steps[0].go != Vector3.INF:
 				var w: Array = walk.get(k, [q.global_position, 0.0])
 				w[1] = float(w[1]) + 0.2

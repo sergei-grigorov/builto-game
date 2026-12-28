@@ -165,8 +165,9 @@ func _serve(v: Dictionary, one: int) -> void:
 			return b)
 		if host == null or h < EVENING or h > CLOSE:
 			continue
-		# Гости подходят по одному. Дома остаётся не меньше трети.
-		var free := G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == v and not q.guest and not q.kid and not q.dead and q.brain == null and q._talk <= 0.0 and q.state != "sleep" and (q.seed_v / 5) % pubs.size() == i)
+		# Гости подходят по одному. Дома остаётся не меньше трети. Делят их только те заведения, что стоят: приписанный к недостроенному не шёл никуда.
+		var open := range(pubs.size()).filter(func(k: int) -> bool: return _stands(v, pubs[k]))
+		var free := G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == v and not q.guest and not q.kid and not q.dead and q.brain == null and q._talk <= 0.0 and q.state != "sleep" and (q.seed_v / 5) % open.size() == open.find(i))
 		var here := guests(t)
 		if free.size() <= here.size() / 2 or here.size() >= seats().size():
 			continue

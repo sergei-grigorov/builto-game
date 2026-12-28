@@ -2575,7 +2575,9 @@ func _fit_rooms(k: Vector3i, list: Array) -> void:
 		(func() -> void:
 			if not _regions.has(k) or _regions[k] != r or r.get("room_key", 0) != key:
 				return
-			_room_in(r, key, m)).call_deferred(), false, _plot_of(k).get_center())
+			var since := Laps.open()
+			_room_in(r, key, m)
+			Laps.shut(&"сдача: утварь дома", since)).call_deferred(), false, _plot_of(k).get_center())
 
 
 ## Порядок не важен: вещь могла из картинки стать деталью.
@@ -2630,8 +2632,10 @@ func _mould_shade(k: Vector3i, cast: Dictionary) -> void:
 				Shade.cast(n, true, true)
 				add_child(n)
 				r.cast = n
+			var since := Laps.open()
 			n.mesh = mesh
-			_shade_near(k, r)).call_deferred(), false, _plot_of(k).get_center())
+			_shade_near(k, r)
+			Laps.shut(&"сдача: тень участка", since)).call_deferred(), false, _plot_of(k).get_center())
 
 
 ## Заслон участка, см. Cover. Детали сменились - прежний убираем сразу: за разобранной стеной не должно зиять пустое место.
@@ -2649,9 +2653,11 @@ func _mould_cover(k: Vector3i, f: PackedFloat32Array) -> void:
 		(func() -> void:
 			if not is_instance_valid(self) or not is_same(_regions.get(k), r) or r.get("cover_key", 0) != key:
 				return
+			var since := Laps.open()
 			_uncover(r)
 			r.cover = Cover.hang(self, Cover.form(a))
-			(r.cover as Node3D).visible = r.get("seen", false)).call_deferred(), false, _plot_of(k).get_center())
+			(r.cover as Node3D).visible = r.get("seen", false)
+			Laps.shut(&"сдача: заслон участка", since)).call_deferred(), false, _plot_of(k).get_center())
 
 
 static func _uncover(r: Dictionary) -> void:
@@ -3943,7 +3949,9 @@ func _think(seeds: PackedInt32Array) -> void:
 			if b != null:
 				b._thinking = false
 				if not seeds.is_empty():
-					b._solved(v)).call_deferred(), false, Vector3.INF, false)
+					var since := Laps.open()
+					b._solved(v)
+					Laps.shut(&"сдача: прочность построек", since)).call_deferred(), false, Vector3.INF, false)
 
 
 ## Что расчёт нашёл: кому трещать, кому падать. Пока он шёл, деталь могли и убрать.

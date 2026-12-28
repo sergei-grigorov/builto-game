@@ -488,7 +488,7 @@ const FURNITURE: Array[String] = ["table", "chair", "bench", "bed", "barrel", "c
 static func lofty(h: Dictionary) -> float:
 	if h.is_empty():
 		return NAN
-	if h.collider is Wares or h.collider is Beach.Stack:
+	if h.collider is Wares or h.collider is Beach.Stack or h.collider is SitePile:
 		return (h.collider as Node3D).global_position.y
 	var p: Build.Piece = G.build.piece_at(h.collider, h.shape)
 	return p.xf.origin.y - p.size.y * 0.5 if p and p.item in FURNITURE else NAN
@@ -956,13 +956,13 @@ func _each_step(dt: float) -> void:
 			return
 		hover = 0.0
 	var raw: bool = not G.terrain.loaded(global_position)
-	if raw and brain == null and _steps.is_empty() and not dead and alarm.is_empty() and boarding == null and _deck_of == null and global_position.distance_squared_to(G.player.global_position) < 2500.0:
+	if raw and (G.sky.hour() > 21.9 or G.sky.hour() < 5.8) and brain == null and _steps.is_empty() and not dead and alarm.is_empty() and boarding == null and _deck_of == null and global_position.distance_squared_to(G.player.global_position) < 2500.0:
 		if state != "sleep" and _next_load(dt):
 			return  # стройка на краю построенной земли: положил - и тут же за следующей, а не через костёр
 		if state != "sleep":
 			_t += dt  # своё время распорядок отсчитает сам
-		# Построенная земля кончается в 32 м от игрока, а дом бывает сразу за краем. Своим распорядком живёт и там, по высотам рельефа:
-		# иначе вставал на самом краю и стоял до утра в четырёх шагах от постели.
+		# Построенная земля кончается в 32 м от игрока, а дом бывает сразу за краем. Ночью идёт к постели и там, по высотам рельефа:
+		# иначе вставал на самом краю и стоял до утра в четырёх шагах от постели. Днём за край без дела не ходят: пирсов и цоколей там ещё нет.
 		raw = false
 		off = true
 		_afar = true
@@ -1245,9 +1245,16 @@ func _each_step(dt: float) -> void:
 		if sp > 0.0 and not up and d < 70.0 and _path.size() < 2:  # дорога уже в обход - второй раз в сторону не тянет
 			dir = _past_pens(dir)  # и издали загон обходят, а не идут сквозь жерди
 			collision_mask = G.SOLID
-		if sp > 0.0 and not up and d < 48.0:
+		_scale_t -= dt
+		if sp > 0.0 and not up and d < 48.0 and _scale_t <= 0.0:
 			dir = _feel(dir, dt)
+		var foot_ := global_position
 		_yaw = Creature.glide(self, dir.normalized(), sp, _yaw, dt, DRAFT * scale.y)
+		if global_position.y > foot_.y + 0.001 and G.flat(global_position - foot_).length() < 0.001:
+			# Лезет по сваям или на уступ: на месте, но не стоит. Его тут же опускало обратно в воду, как потерявшего опору, а луч отворачивал от
+			# пирса, на который он лез, - и он перебирал ногами у свай часами.
+			_scale_t = 0.3
+			_rose_at = Vector3.INF
 		if up:
 			global_position.y = y + lift  # под ногами пол, а не земля под домом
 			_thing_t -= dt
@@ -1432,7 +1439,7 @@ func _stand_up(dt: float, d: float, was: float) -> void:
 		if state == "walk" and _way.is_empty():
 			var over := G.ray(p + Vector3(0, 1.9, 0), p + Vector3(0, 0.75, 0), G.LAYER_BUILD)
 			var slab: Build.Piece = G.build.piece_at(over.collider, over.shape) if not over.is_empty() else null
-			if slab and slab.item in ["block", "ashlar", "log"] and AABB(-slab.size * 0.5, slab.size).has_point(slab.xf.affine_inverse() * (p + Vector3(0, maxf(_rise_to, 0.0) + 0.4, 0))):
+			if slab and slab.item in ["block", "ashlar", "log"] and ((over.position as Vector3).y > p.y + maxf(_rise_to, 0.0) + 0.12 or AABB(-slab.size * 0.5, slab.size).has_point(slab.xf.affine_inverse() * (p + Vector3(0, maxf(_rise_to, 0.0) + 0.4, 0)))):
 				_shed(p, over, dt)  # считая от того, на чём стоит: с нижнего бревна верхнее - уже стена
 			elif not over.is_empty() and not is_nan(lofty(over)) and lofty(over) < p.y + maxf(_rise_to, 0.0) + 0.3:
 				_shed(p, over, dt)  # бочка или стол на полу выше рельефа: с рельефа луч их не доставал
@@ -1528,6 +1535,7 @@ static func clear_out(xf: Transform3D, half: Vector3) -> void:
 		q._pause = 0.0
 
 
+var _scale_t := 0.0  # издали лезет вверх: ещё столько не отворачивает от того, на что лезет
 var _shed_by := {}  # что последним вытолкнуло его вбок
 
 

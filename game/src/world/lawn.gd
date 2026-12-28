@@ -53,6 +53,12 @@ var _busy: Dictionary = {}  # плитки, которые считают
 
 
 func _got(k: Vector2i, ver: int, b: PackedByteArray) -> void:
+	var since := Laps.open()
+	_take(k, ver, b)
+	Laps.shut(&"сдача: трава", since)
+
+
+func _take(k: Vector2i, ver: int, b: PackedByteArray) -> void:
 	_busy.erase(k)
 	if G.world != null and _have.get(k, ver) != ver:
 		_have[k] = int(_have[k]) - 1  # ask прибавит

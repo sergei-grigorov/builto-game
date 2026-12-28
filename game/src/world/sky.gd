@@ -297,16 +297,22 @@ func _each_frame(dt: float) -> void:
 		_shelter = not G.ray(head, head + Vector3(0, 14, 0), G.LAYER_BUILD | G.LAYER_TERRAIN | G.LAYER_VEHICLE).is_empty()
 		_drops.emitting = rain > 0.08 and not cold and not _shelter
 		_flakes.emitting = rain > 0.08 and cold and not _shelter
+		var since := Laps.open()
 		_apply()
+		Laps.shut(&"небо и тени: краски", since)
 	var cam := G.player.camera.global_position
 	dive.follow(dt, cam, G.player.eye_water)
 	if dive.amount != _dive_was:
 		_dive_was = dive.amount
 		_apply()
 	_dome.global_position = cam
+	var c := Laps.open()
 	Cover.watch(cam)
+	c = Laps.cut(&"небо и тени: заслоны", c)
 	_shade.follow(cam, sun_from)
+	c = Laps.cut(&"небо и тени: тени", c)
 	_amb.w = Glow.push(cam, _room, dt)
+	Laps.shut(&"небо и тени: огни", c)
 	RenderingServer.global_shader_parameter_set("amb_light", _amb)
 	# Каждый кадр: по этому месту растения вдали растут и сменяют друг друга, пять раз в секунду вышло бы дёргано.
 	var at := G.player.global_position

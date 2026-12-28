@@ -92,44 +92,44 @@ func at(n: String, p: Vector3, db := 0.0, pitch := 0.0, delay := 0.0) -> void:
 	_put(n, p, db, 1.0 + pitch + randf_range(-0.06, 0.06), delay)
 
 
-func _put(n: String, p: Vector3, db: float, pitch: float, delay := 0.0, foot := false) -> AudioStreamPlayer3D:
+func _put(n: String, p: Vector3, db: float, pitch: float, delay := 0.0) -> void:
 	if G.player == null:
-		return null
+		return
 	var d := G.player.global_position.distance_to(p)
 	# Чего всё равно не услышать, того и не заводим; в большом шуме первыми пропадают тихие.
 	var heard := db - 20.0 * log(maxf(1.0, d / 7.0)) / log(10.0)
 	if d > 70.0 or heard < -38.0 or _live >= MOST or _live > MOST - 10 and heard < -20.0:
-		return null
+		return
 	var s := stream(n)
 	if s == null:
-		return null
-	var a: AudioStreamPlayer3D = _feet.pop_back() if foot and not _feet.is_empty() else AudioStreamPlayer3D.new()
+		return
+	var again := delay <= 0.0
+	var a: AudioStreamPlayer3D = _idle.pop_back() if again and not _idle.is_empty() else AudioStreamPlayer3D.new()
 	a.stream = s
 	a.volume_db = db
 	a.unit_size = 7.0
 	a.max_distance = 75.0
 	a.pitch_scale = maxf(0.3, pitch)
 	a.bus = "World"
-	if foot:
-		_tread(a)
+	if again:
+		_reuse(a)
 	else:
 		_start(a, delay)
 	a.global_position = p
-	if foot:
+	if again:
 		a.reset_physics_interpolation()
-	return a
 
 
-var _feet: Array[AudioStreamPlayer3D] = []  # отзвучавшие шаги: люди и звери топают по нескольку раз в секунду, и заводить узел на каждый шаг дорого
+var _idle: Array[AudioStreamPlayer3D] = []  # отзвучавшие: шаги, стук глыб и щепки идут по многу раз в секунду, и заводить узел на каждый звук дорого
 
 
-func _tread(a: AudioStreamPlayer3D) -> void:
+func _reuse(a: AudioStreamPlayer3D) -> void:
 	_live += 1
 	if a.get_parent() == null:
 		add_child(a)
 		a.finished.connect(func() -> void:
 			_live -= 1
-			_feet.append(a))
+			_idle.append(a))
 	a.play.call_deferred()
 
 
@@ -220,7 +220,7 @@ static func ground(p: Vector3) -> String:
 func step(p: Vector3, db := -20.0, heavy := 0.0) -> void:
 	if G.player == null or G.player.global_position.distance_squared_to(p) > 200.0:
 		return
-	_put("step_" + ground(p), p, db, 1.0 - heavy + randf_range(-0.06, 0.06), 0.0, true)
+	_put("step_" + ground(p), p, db, 1.0 - heavy + randf_range(-0.06, 0.06))
 
 
 ## Фоновая петля с плавной громкостью 0..1.
@@ -279,7 +279,9 @@ func _each_frame(dt: float) -> void:
 	_wet[_side] = 0 if G.world.water_level(q.x, q.z) < -900.0 else 2 if G.world.column(q.x, q.z).river > 0.25 else 1
 	if _tick < 0.0:
 		_tick = 0.5
+		var since := Laps.open()
 		_ambient()
+		Laps.shut(&"звук: петли", since)
 	_bird -= dt
 	if _bird < 0.0:
 		_bird = randf_range(3.5, 11.0)

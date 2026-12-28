@@ -294,7 +294,13 @@ func _work(t: Node) -> void:
 	var bear: Array = F.people.filter(func(q: Person) -> bool: return is_instance_valid(q) and q.village == v and q._steps.size() == 2 and q._steps[1].do == "drop" and q._steps[1].has("undo"))
 	var trace := PackedStringArray()
 	var t0 := Time.get_ticks_msec()
+	var beasts := {}
 	await t.till(func() -> bool:
+		# Меряем доставку, а не оборону: на зверя сбегаются все и ношу бросают. Хищников уводим, как в walk.
+		for b: Creature in G.fauna.list.filter(func(q: Creature) -> bool: return Defend.wild(q)):
+			beasts[b.kind] = int(beasts.get(b.kind, 0)) + 1
+			G.fauna.list.erase(b)
+			b.queue_free()
 		var m: Person = bear[0] if not bear.is_empty() and is_instance_valid(bear[0]) else null
 		var n := m._snags.size() if m else 0
 		for e: Array in m._snags if m else []:
@@ -310,6 +316,7 @@ func _work(t: Node) -> void:
 			trace.append(_bearer(bear[0]) if not bear.is_empty() else "никто не несёт")
 		return Shops.on_shelf(shop, "cheese") > 0, 60.0)
 	Engine.time_scale = 1.0
+	print("    хищников увели: ", beasts)
 	t.ok(Shops.on_shelf(shop, "cheese") > 0, "донёс: %s, на складе %d" % [shop.shelf, Market.have(v, "cheese")])
 	if Shops.on_shelf(shop, "cheese") == 0:
 		print("    со склада %s к лавке %s:\n      %s" % [Beach.store(v).snappedf(0.1), Shops.frame(shop).origin.snappedf(0.1), "\n      ".join(trace)])

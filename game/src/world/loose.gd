@@ -40,15 +40,22 @@ func real(st: Dictionary, p: Vector3, vel: Vector3, own: bool) -> void:
 	_soon.append([st, p, vel, own])
 
 
-## Родить тело не раньше, чем подойдёт очередь: сколько бы их ни просили разом, за кадр - одно на всех.
-func next(fn: Callable) -> void:
-	_soon.append([fn])
+const HOLD := 1500  # мс: дольше формы не ждём, дальше её вылепит кадр
+
+
+## Родить тело не раньше, чем подойдёт очередь: сколько бы их ни просили разом, за кадр - одно на всех. ripe - готово ли то, без чего ему
+## рано: неготовое пропускает других вперёд.
+func next(fn: Callable, ripe := Callable()) -> void:
+	_soon.append([fn, ripe, Time.get_ticks_msec() + HOLD])
 
 
 func _shed() -> void:
-	if _soon.is_empty():
+	var i := 0
+	while i < _soon.size() and _soon[i][0] is Callable and (_soon[i][1] as Callable).is_valid() and Time.get_ticks_msec() < int(_soon[i][2]) and not _soon[i][1].call():
+		i += 1
+	if i >= _soon.size():
 		return
-	var q: Array = _soon.pop_front()
+	var q: Array = _soon.pop_at(i)
 	if q[0] is Callable:
 		(q[0] as Callable).call()
 		return

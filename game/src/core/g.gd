@@ -341,7 +341,9 @@ static func job(fn: Callable, long := false, at := Vector3.INF, draws := not lon
 static func ask(q: Dictionary, key: String, fn: Callable, long := true, draws := not long) -> void:
 	job(func() -> void:
 		var got: Variant = fn.call()
-		(func() -> void: q[key] = got).call_deferred(), long, Vector3.INF, draws)
+		(func() -> void:
+			q[key] = got
+			Laps.made(&"сдача: ответ")).call_deferred(), long, Vector3.INF, draws)
 
 
 ## Долгое дело по кускам: их разбирают все свободные потоки, и ни один не занят надолго. Готово всё - done в главном потоке получает
@@ -361,7 +363,9 @@ static func batch(parts: Array, done: Callable, at := Vector3.INF) -> void:
 				got[i] = one
 				left[0] -= 1
 				if left[0] == 0:
-					done.call(got)).call_deferred(), false, at)
+					var since := Laps.open()
+					done.call(got)
+					Laps.shut(&"сдача: по кускам", since)).call_deferred(), false, at)
 
 
 static var _guard := Mutex.new()
@@ -504,7 +508,10 @@ static var _posts: Array[Callable] = []
 ## копают, не ждём: край ямы и трава меняются вместе с землёй.
 static func post(fn: Callable) -> void:
 	if player == null or not player.active or terrain == null or not terrain._digs.is_empty():
+		var since := Laps.open()
 		fn.call()
+		Laps.shut(&"сдача: сразу, пока копают", since)
+		Laps.made(&"сдача сразу")
 	else:
 		_posts.append(fn)
 
