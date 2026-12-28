@@ -364,6 +364,8 @@ static func plan(s: Yard.Ship, o: Dictionary) -> Dictionary:
 	var again := []
 	var whole: Array = (d.get("whole", []) as Array).duplicate()
 	for p in blocks(s, out) if not o.get("rough", false) else [] as Array[Build.Piece]:
+		if _kept(whole, p.data):
+			continue  # этот кусок уже отрезан под неё же
 		again.append_array(_cut(s, p, holes, side)[1])
 		if int(p.data.get("row", 0)) >= 1000:
 			# Пояс стены бака считается обшитым и с вырезом: снимут башню - целый вернут на место, см. gone.
@@ -1179,15 +1181,35 @@ static func carve(s: Yard.Ship, holes: Array, side: float, again: Array = []) ->
 	Yard.touch()
 
 
+## Помнит ли башня целый пояс, от которого этот кусок: тот же ряд, и накрывает его весь. Такой кусок больше не пилят и целым не считают:
+## край реза от записи к записи ходит на долю миллиметра, и проём по нему находился бы снова.
+static func _kept(whole: Array, d: Dictionary) -> bool:
+	return int(d.get("row", 0)) >= 1000 and whole.any(func(e: Dictionary) -> bool: return int(e.data.row) == int(d.row) and float(e.data.at[0]) < float(d.at[0]) + 0.02 and float(e.data.at[1]) > float(d.at[1]) - 0.02)
+
+
+## Лишнее из памяти прочь: один раз в неё попал и обрезок, см. _kept.
+static func _tidy(d: Dictionary) -> void:
+	if not d.has("whole"):
+		return
+	var all: Array = (d.whole as Array).duplicate()
+	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.data.at[1]) - float(a.data.at[0]) > float(b.data.at[1]) - float(b.data.at[0]))
+	var out := []
+	for e: Dictionary in all:
+		if not _kept(out, e.data):
+			out.append(e)
+	d.whole = out
+
+
 ## Башня из прежней записи: тогда передний пояс бака под нею не резали, и войти в неё было нельзя. Режем при загрузке, а целый пояс башня
 ## запоминает. Во второй раз резать уже нечего.
 static func mend(all: Array) -> void:
 	for t: Build.Piece in all.filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "turret"):
+		_tidy(t.data)
 		var s := Yard.ship_of(t)
 		if s == null:
 			continue
 		for p: Build.Piece in s.skins.duplicate():
-			if int(p.data.get("row", 0)) < 1000:
+			if int(p.data.get("row", 0)) < 1000 or _kept(t.data.get("whole", []), p.data):
 				continue
 			var got := _cut(s, p, t.data.hole, float(t.data.side))
 			if not got[0]:
@@ -1236,6 +1258,7 @@ static func gone(q: Build.Piece) -> void:
 			if minf(d.nip[0], d.nip[1]) > 90.0:
 				d.erase("nip")
 			Yard.replace(p, s.host, d)
+	_tidy(q.data)
 	for e: Dictionary in q.data.get("whole", []):
 		var from := float(e.data.at[0])
 		var to := float(e.data.at[1])
@@ -1251,6 +1274,11 @@ static func gone(q: Build.Piece) -> void:
 		s = Yard.ship_of(q)
 		for p in s.other if s else [] as Array[Build.Piece]:
 			if p != q and p.data.form == "turret":
+				# Она резала уже обрезок, а теперь под нею снова целый пояс: его и запомнит.
+				for e: Dictionary in q.data.whole:
+					if (p.data.get("whole", []) as Array).any(func(o: Dictionary) -> bool: return _kept([e], o.data)):
+						p.data.whole.append(e.duplicate(true))
+				_tidy(p.data)
 				carve(s, p.data.hole, float(p.data.side))  # на другом борту башня ещё стоит
 	Yard.touch()
 

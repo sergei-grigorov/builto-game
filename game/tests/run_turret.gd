@@ -374,7 +374,7 @@ func _old(t: Node, v: Vehicle, q: Build.Piece) -> void:
 	P.deck = null
 	v.global_position.y += 60.0
 	var parts := 0
-	for k in 2:
+	for k in 3:
 		var had: int = G.game.vehicles.get_child_count()
 		Vehicle.restore(d)
 		var u: Vehicle = G.game.vehicles.get_child(had)
@@ -384,6 +384,13 @@ func _old(t: Node, v: Vehicle, q: Build.Piece) -> void:
 		var n := _belts(u, int(w.data.row)).size()
 		t.ok(n > 1 and (b.data.get("whole", []) as Array).size() == 1 and (k == 0 or u.parts.size() == parts), "загрузка %d: пояс разрезан на %d, целый записан %d раз, деталей %d" % [k + 1, n, (b.data.get("whole", []) as Array).size(), u.parts.size()])
 		parts = u.parts.size()
+		if k == 2:
+			# Сняли после всех загрузок: пояс один и целый, обрезков нет.
+			Turret.gone(b)
+			u._free_part(b)
+			Yard.touch()
+			var left := _belts(u, int(w.data.row))
+			t.ok(left.size() == 1 and absf(float(left[0].data.at[0]) - float(w.data.at[0])) < 0.02 and absf(float(left[0].data.at[1]) - float(w.data.at[1])) < 0.02, "башню сняли: пояс снова один и целый, кусков %d" % left.size())
 		if k == 0:
 			await _stand(t, _pt(u, b, 0.0, 0.0, -2.1))
 			t.ok(await _walk(t, _pt(u, b, 0.0, 0.0, 0.1)), "в башню из прежней записи входят")
