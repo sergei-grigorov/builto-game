@@ -227,6 +227,9 @@ func next(q: Person) -> Array:
 		return []
 	if stage == "clear":
 		return _clearing()
+	var spit := _unspit()
+	if not spit.is_empty():
+		return spit
 	var torn := G.folk.outcry.mend(self, q)
 	if not torn.is_empty():
 		return torn
@@ -536,6 +539,35 @@ func _pry(id: int, to: Vector3, down: Array[MeshInstance3D]) -> void:
 		G.build.lifting = false
 	if (v.get("tear", [0]) as Array).is_empty():
 		v.erase("tear")
+
+
+## Коса заперла вход в гавань: каменщик выходит по ней и снимает глыбу за глыбой, с дальнего края. Стоит на соседней глыбе; где встать
+## не на что, камень уйдёт без него, когда туда не смотрят, см. Mouth._strip.
+func _unspit() -> Array:
+	var p: Dictionary = v.get("port", {})
+	if not p.has("pry") or _taken.has("spit"):
+		return []
+	var fort: Vector3 = G.arr_xf(p.wings[-1][0]).origin if not (p.get("wings", []) as Array).is_empty() else G.arr_xf(p.xf).origin
+	var ids: Array = (p.pry as Array).filter(func(id: int) -> bool: return G.build.parts.has(id) and (G.build.parts[id] as Build.Piece).item == "block")
+	ids.sort_custom(func(a: int, b: int) -> bool: return (G.build.parts[a] as Build.Piece).xf.origin.distance_to(fort) > (G.build.parts[b] as Build.Piece).xf.origin.distance_to(fort))
+	for id: int in ids:
+		var e: Build.Piece = G.build.parts[id]
+		var o := e.xf.origin
+		for near: int in G.build.structure.near(o, 4.0):
+			var b: Build.Piece = G.build.parts.get(near)
+			if b == null or near == id or not b.item in ["block", "ashlar"] or b.xf.origin.distance_to(fort) > o.distance_to(fort) - 0.5 or G.flat(b.xf.origin - o).length() > 3.4:
+				continue
+			var stand := Vector3(b.xf.origin.x, b.xf.origin.y + b.size.y * 0.5, b.xf.origin.z)
+			_taken["spit"] = true
+			return [{"go": stand, "r": 1.4, "do": "build", "tool": "pick", "t": 6.0, "face": o, "carry": "", "undo": func() -> void: _taken.erase("spit"), "fn": func() -> void:
+				Mouth.take(v, id)
+				G.snd.at("place_wood2", o, -4.0)
+				Fx.dust(o + Vector3(0, e.size.y * 0.5, 0), 1.0, Color("a9a49a"))},
+				{"go": store(), "r": 2.0, "do": "drop", "t": 0.5, "carry": "block", "undo": func() -> void: _taken.erase("spit"), "fn": func() -> void:
+				_taken.erase("spit")
+				v.stock["stone"] = int(v.stock.get("stone", 0)) + 4
+				G.snd.at("place_wood2", store(), -8.0)}]
+	return []
 
 
 ## Кузнец: ломает руду у скалы, несёт в горн, куёт. Три ходки - и вся деревня переходит на новый металл.

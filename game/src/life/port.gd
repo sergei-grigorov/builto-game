@@ -982,7 +982,7 @@ static func plan(v: Dictionary, q: Dictionary) -> Array:
 	# Коса из глыб и маяк на конце.
 	var tip := Vector3.INF
 	var room := reach(g, fx)
-	for i in clampi(int((room - 26.0) / 2.1), 0, 9):
+	for i in clampi(int((room - 26.0) / 2.1), 0, int(q.get("spit", 9))):  # длину косы уже примерили, см. Mouth.spit
 		var c := Vector3(fx + side * (3.0 - i * 0.9 + sin(i * 0.5) * 2.0), 0, fz - 9.0 - i * 2.1)
 		var y := _ground(g, c.x, c.z)
 		if y < -9.0:

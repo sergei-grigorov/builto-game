@@ -185,6 +185,7 @@ func _look_round(name: String) -> void:
 		var top := G.world.top(p.x, p.z)
 		var wet := G.world.water_level(p.x, p.z)
 		if p.y < top - 1.2 and wet < -900.0:
+			print("      под землёй: ", who.pname, " ", who.brain.get_script().resource_path.get_file() if who.brain else "житель", " «", (who.brain as Mate).task if who.brain is Mate else "", "», место ", p.snappedf(0.1), ", вокруг пусто ", G.world.density(p + Vector3(0, 0.8, 0)) < 0.0, ", земля стоит ", G.terrain.loaded(p), ", на полу ", who.is_on_floor(), ", дела ", who._steps.map(func(x: Dictionary) -> String: return str(x.get("do", ""))), ", до игрока %.0f м" % p.distance_to(P.global_position))
 			ill.append("%s под землёй на %.1f м" % [who.pname, top - p.y])
 		var h := G.ray(p + Vector3(0, 0.6, 0), p - Vector3(0, 3.5, 0), G.SOLID, [who.get_rid()] as Array[RID])
 		var hull := Dockside.hull_at(p, 0.3)

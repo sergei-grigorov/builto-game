@@ -815,11 +815,14 @@ func tick(dt: float) -> void:
 				craft[id] = Craft.new(self, v, d)
 		if port:
 			_sweep(v)
+			if _port(v).has("len") and not _raising(v):
+				Mouth.look(v, _mouths)
 			_porters(v, d)
 		if craft.has(id):
 			(craft[id] as Craft).tick()
 
 
+var _mouths := {}  # порт -> вопрос о входе в гавань, см. Mouth.look
 const BASIN := 60.0  # на столько от причалов гавань чистят от скал, м
 var _basins := {}  # порт -> {cells - клетки, что ещё не просмотрены, rocks - что убрать}
 
@@ -3709,6 +3712,8 @@ func restore(d: Dictionary) -> void:
 	_gangs.clear()
 	_exits.clear()
 	_pools.clear()
+	_mouths.clear()
+	_basins.clear()
 	_next.clear()
 	_seen_at.clear()
 	_parties.clear()
