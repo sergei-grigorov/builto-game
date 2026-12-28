@@ -2570,8 +2570,8 @@ func _reveal(k: Vector3i) -> void:
 	var patient := Engine.get_process_frames() - int(mine.since) < PATIENT
 	if patient and mine.has("stuck"):
 		# Того же соседа ждали и в прошлый раз: пока он не готов, обходить остальных незачем.
-		var w: Dictionary = _regions[mine.stuck]
-		if w.live and not w.get("seen", false) and not w.get("ready", false) and not w.ids.is_empty():
+		var w: Dictionary = _regions.get(mine.stuck, {})
+		if not w.is_empty() and w.live and not w.get("seen", false) and not w.get("ready", false) and not w.ids.is_empty():
 			return
 		mine.erase("stuck")
 	var group: Array[Vector3i] = [k]
@@ -2592,7 +2592,9 @@ func _reveal(k: Vector3i) -> void:
 						continue
 					if not r.get("ready", false):
 						if patient:
-							mine.stuck = q
+							# Ждут его все, кого успели обойти: они стоят цепочкой, и каждый прошёл бы её заново ради того же ответа.
+							for w in group:
+								_regions[w].stuck = q
 							return
 						continue
 					group.append(q)
@@ -3323,6 +3325,8 @@ func _patrol() -> void:
 	if _beat.is_empty():
 		_beat = _regions.keys()
 		_step = int(_beat.size() / 20.0 * clampf(get_process_delta_time() * 60.0, 1.0, 4.0)) + 1  # трижды в секунду и на медленном телефоне
+	var until := Time.get_ticks_usec() + G.us(5000)
+	var shown_ := false  # уже показали кого-то в этом кадре
 	for i in _step if G.player.active else _beat.size():
 		if _beat.is_empty():
 			break
@@ -3357,9 +3361,13 @@ func _patrol() -> void:
 				_sleep_region(k)
 			continue
 		if r.get("ready", false) and not r.get("seen", false) and Engine.get_process_frames() > int(r.get("nap", -1)):
-			var since := Laps.open()
-			_reveal(k)
-			Laps.shut(&"постройки: обход, показ", since)
+			if shown_ and G.player.active and Time.get_ticks_usec() > until:
+				_beat.push_front(k)  # двух соседних домов в одном кадре не показываем: подождёт конца круга
+			else:
+				shown_ = true
+				var since := Laps.open()
+				_reveal(k)
+				Laps.shut(&"постройки: обход, показ", since)
 		_repaint(k, r)
 		_shade_near(k, r)
 		if not (r.get("forms", {}) as Dictionary).is_empty():
@@ -3458,7 +3466,9 @@ func _each_frame(dt: float) -> void:
 	var mark := Laps.open()
 	_patrol()
 	if not _rising.is_empty():
+		var up := Laps.open()
 		_rise()
+		Laps.shut(&"постройки: обход, пробуждение", up)
 	Laps.shut(&"постройки: обход", mark)
 	mark = Laps.open()
 	var began := Time.get_ticks_usec()

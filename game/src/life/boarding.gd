@@ -553,6 +553,14 @@ static func quit_boat(q: Person) -> void:
 		send(q, o, null, null, Callable(), b if is_instance_valid(b) and b is Node3D else null)
 	else:
 		Raid.overboard(q, null)
+		var p := q.global_position
+		var l := G.water.level(p)
+		if l > -900.0 and p.y > l - 0.5:
+			# Через борт лодки в воду, а не стоя в воздухе там, где была банка.
+			var side := (b as Node3D).global_basis.x if is_instance_valid(b) and b is Node3D else q.global_basis.x
+			side = (side * Vector3(1, 0, 1)).normalized()
+			var sea := p + side * 1.5
+			walk(q, [p + side * 0.9 + Vector3(0, 0.2, 0), Vector3(sea.x, l - 0.6, sea.z)])
 
 
 ## Свободен, но ещё на палубе.

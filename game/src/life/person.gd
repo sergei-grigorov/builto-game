@@ -554,12 +554,24 @@ func _ashore() -> void:
 	_deck_of = null
 
 
+static var _us_at := -1  # в каком кадре
+static var _us := 0  # сколько мкс уже заняли шаги всех людей
+static var _road_us := 0  # и сколько из них - сборы в дорогу
+
+
 func _physics_process(dt: float) -> void:
+	if _us_at != Engine.get_process_frames():
+		_us_at = Engine.get_process_frames()
+		_us = 0
+		_road_us = 0
+	var at := Time.get_ticks_usec()
 	if not Laps.on:
 		_each_step(dt)
+		_us += Time.get_ticks_usec() - at
 		return
 	var since := Laps.open()
 	_each_step(dt)
+	_us += Time.get_ticks_usec() - at
 	Laps.shut(&"шаг людей", since)
 	if Laps.open() - since > 1500:
 		Laps.made(StringName("долгий шаг: %s, %s, %s, путь %d из %d" % [(brain.get_script() as Script).resource_path.get_file() + " " + str(brain.task) if brain else "сам", state, str(_steps[0].do) if not _steps.is_empty() else "без дела", _path.size(), _asked]))
@@ -610,7 +622,9 @@ func _each_step(dt: float) -> void:
 		off = true
 	_afar = off
 	_acc += dt
-	if not _placed and not Creature.due(_acc, _lived, (Creature.SPARE * 3 if _dull() else 3) if off else _often()):
+	var every := (Creature.SPARE * 3 if _dull() else 3) if off else _often()
+	# Решают в разных кадрах, но бывает, что сошлись многие: опоздавшие ещё шаг-два идут, как шли.
+	if not _placed and (not Creature.due(_acc, _lived, every) or every > 1 and _us > G.us(9000) and _acc < (every + 2) * Creature.STEP - 0.004):
 		if _coast != Vector3.ZERO:
 			global_position += _coast * dt
 			_ahead += dt
@@ -950,6 +964,8 @@ func _each_step(dt: float) -> void:
 	_rest = 0.2 if d < 12.0 else 0.6  # стоящему поодаль опору проверяем реже
 	var was := global_position
 	var led := Creature.slide(self, _span)
+	if sp > 0.0 and is_on_wall() and _scale_up():
+		return
 	var gone := was.distance_to(global_position) + ran
 	if is_on_floor() and not is_on_wall() and sp > 0.0:
 		_coast = Creature.coast(self, global_position - was, _span, INF if led else maxf(sp, G.flat(velocity).length()))
@@ -1038,6 +1054,11 @@ func _stand_up(dt: float, d: float, was: float) -> void:
 		var p := global_position
 		var h := G.ray(p + Vector3(0, 0.8, 0), p - Vector3(0, 0.6, 0), G.LAYER_BUILD | G.LAYER_TERRAIN)
 		_rise_to = (h.position as Vector3).y + Boarding.skin(h) - p.y if not h.is_empty() else 0.0
+		if state == "walk" and _way.is_empty():
+			var over := G.ray(p + Vector3(0, 1.9, 0), p + Vector3(0, 0.75, 0), G.LAYER_BUILD)
+			var slab: Build.Piece = G.build.piece_at(over.collider, over.shape) if not over.is_empty() else null
+			if slab and slab.item in ["block", "ashlar"] and AABB(-slab.size * 0.5, slab.size).has_point(slab.xf.affine_inverse() * (p + Vector3(0, 0.4, 0))):
+				_shed(p, over, dt)
 		if _rise_to > 0.1 and _rise_to <= STEP:
 			# Над нижней жердью бывает ещё одна, выше луча: на такую не встают, загон перелезают целиком.
 			var top := G.ray(p + Vector3(0, 1.45, 0), p + Vector3(0, 0.8, 0), G.LAYER_BUILD)
@@ -1047,11 +1068,47 @@ func _stand_up(dt: float, d: float, was: float) -> void:
 				_rise_to = (h.position as Vector3).y - p.y
 		if _rise_to > STEP and not is_nan(lofty(h)):
 			_rise_to = 0.0  # через стол и бочку поверху не ходят
+			_shed(p, h, dt)
 		elif _rise_to > STEP:
 			_over_rail(p, h, dt)
 	_rise = move_toward(was, _rise_to, dt * 8.0)
 	global_position.y += _rise
 	_rose_at = global_position
+
+
+## Издали оказался внутри цоколя, штабеля или бочки: выходит из него ближним боком, а не стоит в нём по пояс.
+func _shed(p: Vector3, h: Dictionary, dt: float) -> void:
+	var out := p - (h.collider as Node3D).global_position
+	var q: Build.Piece = G.build.piece_at(h.collider, h.shape) if h.has("shape") else null
+	if q:
+		var o := q.xf.affine_inverse() * p
+		var gap := q.size * 0.5 - o.abs()
+		out = q.xf.basis.x * signf(o.x) if gap.x < gap.z else q.xf.basis.z * signf(o.z)
+	out = (out * Vector3(1, 0, 1)).normalized()
+	if out != Vector3.ZERO:
+		global_position += out * 1.5 * dt
+		_rise_t = 0.0
+
+
+## Уступ набережной выше шага, а идти именно на неё: забирается руками и ногами, а не толчётся у стенки. true - полез.
+func _scale_up() -> bool:
+	if boarding != null or _steps.is_empty() or not _steps[0].has("ramp") or not is_on_wall() or not is_on_floor():
+		return false
+	var p := global_position
+	var f := (((_steps[0].go as Vector3) - p) * Vector3(1, 0, 1)).normalized()
+	for r: float in [0.55, 0.8]:
+		var a := p + f * r
+		var h := G.ray(a + Vector3(0, 1.35, 0), a + Vector3(0, 0.4, 0), G.LAYER_BUILD)
+		if h.is_empty() or (h.normal as Vector3).y < 0.8 or not is_nan(lofty(h)):
+			continue
+		var top := (h.position as Vector3).y
+		if not Person.fits(Vector3(a.x, top + 0.02, a.z)):
+			continue
+		Boarding.walk(self, [Vector3(p.x, top + 0.03, p.z), Vector3(a.x, top + 0.03, a.z)])
+		if boarding != null:
+			boarding.rising = true
+			return true
+	return false
 
 
 ## Под ногами жердь загона. Идёт внутрь или наружу - перелезает поверху, а не стоит на нижней жерди, пройдя сквозь верхнюю; остановился тут -
@@ -1610,10 +1667,10 @@ func _whither(dir: Vector3) -> Vector3:
 
 ## Куда идти сейчас: к цели или к углу дома, стройки, штабеля, который надо обогнуть.
 func _bypass(dir: Vector3, dt: float) -> Vector3:
-	if not Laps.on:
-		return _find_way(dir, dt)
 	var since := Laps.open()
+	var at := Time.get_ticks_usec()
 	var out := _find_way(dir, dt)
+	_road_us += Time.get_ticks_usec() - at
 	Laps.shut(&"шаг людей: дорога", since)
 	return out
 
@@ -1630,6 +1687,12 @@ func _find_way(dir: Vector3, dt: float) -> Vector3:
 	_path_t -= dt
 	# За движущейся целью путь пересчитывают не каждый кадр.
 	if _path.is_empty() or G.flat(to - _path_to).length() > 0.6 and _path_t < _path_long - 0.35 or _path_t <= 0.0:
+		if _road_us > G.us(6000) and G.player.active:
+			# В этом кадре дорогу уже собирали другие: он идёт прежней, а своей спросит в следующем.
+			if _path.is_empty():
+				return Vector3.ZERO
+			var go := (_path[0] - global_position) * Vector3(1, 0, 1)
+			return go if go.length() > 0.05 else dir
 		if G.flat(to - _path_to).length() > 1.5:
 			_path_v = 0
 			_snags.clear()
@@ -2346,15 +2409,16 @@ func _feel(dir: Vector3, dt: float) -> Vector3:
 		_veer = 0.0
 		return dir  # на причал и набережную влезают, а не идут вдоль стенки
 	var mask := G.LAYER_VEHICLE if _afloat else G.LAYER_BUILD | G.LAYER_TREE | G.LAYER_VEHICLE
-	for a: float in [0.0, 0.5, 1.0, 1.5, 2.1, -0.5, -1.0, -1.5, -2.1]:
-		a *= signf(_hand)
-		var far := minf(left, 2.0 if a == 0.0 and _veer != 0.0 else 1.3)
-		if G.ray(c, c + way.rotated(Vector3.UP, a) * far, mask, [get_rid()]).is_empty() and (_afloat or not _ridge(way.rotated(Vector3.UP, a), far)):
-			_veer = a
-			if a != 0.0:
-				_hand = signf(a)
-				_veer_t = 0.4
-			return dir.rotated(Vector3.UP, a)
+	for near: float in [1.3, 0.55]:  # в закутке на шаг вперёд не видно прохода, а на полшага он есть
+		for a: float in [0.0, 0.5, 1.0, 1.5, 2.1, -0.5, -1.0, -1.5, -2.1]:
+			a *= signf(_hand)
+			var far := minf(left, 2.0 if a == 0.0 and _veer != 0.0 and near > 1.0 else near)
+			if G.ray(c, c + way.rotated(Vector3.UP, a) * far, mask, [get_rid()]).is_empty() and (_afloat or not _ridge(way.rotated(Vector3.UP, a), far)):
+				_veer = a
+				if a != 0.0:
+					_hand = signf(a)
+					_veer_t = 0.4
+				return dir.rotated(Vector3.UP, a)
 	_veer = 0.0
 	return dir
 

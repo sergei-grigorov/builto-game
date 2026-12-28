@@ -645,7 +645,14 @@ static func _off_rungs(v: Vehicle, a: Vector3, b: Vector3) -> Vector3:
 		if on.is_empty() or absf(float(on.y) - end.y) > 0.65 or absf(float(on.y) - a.y) < 0.35:
 			continue
 		return Vector3(end.x, on.y, end.z)
-	return Vector3.INF
+	# Лестницы тут нет, лез через люк: заканчивает подъём или спуск прямо, а не идёт вбок на полпути. Гамак чуть выше досок - с него сходят вниз.
+	var y := float(l.y)
+	if b.y > a.y and a.y - y > 1.1:
+		for o: Dictionary in levels(v):
+			if float(o.y) > a.y:
+				y = float(o.y)
+				break
+	return Vector3(a.x, y, a.z)
 
 
 ## Проём люка под этой точкой или ближе r от неё, [x0, x1, z0, z1]. Пусто - под ногами доски. На решётке над проёмом не стоят и не работают.

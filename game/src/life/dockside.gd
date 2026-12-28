@@ -2706,7 +2706,7 @@ class Sailor extends Harbor.Hand:
 			return _held(q)
 		var post := not quiet and role != "sail"
 		_t -= dt
-		if _t < 0.0:
+		if _t < 0.0 and (_way.is_empty() or _t < -40.0):  # на полдороге, а то и на трапе, не передумывают
 			_t = G.rng.randf_range(7.0, 16.0)
 			_go = 0 if post else _vacant()
 			_look = [0.0, 0.6, -0.7, 1.2, -1.3][G.rng.randi() % 5]

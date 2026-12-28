@@ -1070,14 +1070,16 @@ static func under(f: Transform3D, x: float, z: float) -> float:
 static func laid(s: Dictionary, f: Transform3D) -> Array:
 	if s.k == "box":
 		return layout(s, f)
-	var e := 1.4 if s.k in ["log", "plank"] else 1.2  # бревно лежит на концах
+	if s.k == "log":
+		return _stacked(layout(s), f)
+	var e := 1.4 if s.k == "plank" else 1.2
 	var a := under(f, -e, 0.0)
 	var b := under(f, e, 0.0)
 	var c := under(f, 0.0, -0.5)
 	var d := under(f, 0.0, 0.5)
 	var x := Vector3(e * 2.0, b - a, 0).normalized()
 	var up := Vector3(0, d - c, 1.0).cross(x).normalized()
-	var ends := (a + b) * 0.5 if s.k in ["log", "plank"] else (a + b + c + d) * 0.25
+	var ends := (a + b) * 0.5 if s.k == "plank" else (a + b + c + d) * 0.25
 	# Горб посередине или яма: вещь ложится между ними, чтобы края не висели.
 	var y := ends + (clampf((under(f, 0.0, 0.0) - ends) * 0.5, -0.12, 0.12) if e < 1.4 else 0.0) - 0.01
 	var hang := 0.0
@@ -1086,6 +1088,37 @@ static func laid(s: Dictionary, f: Transform3D) -> Array:
 	y -= clampf(hang - 0.02, 0.0, 0.16)
 	var t := Transform3D(Basis(x, up, x.cross(up)), Vector3(0, y, 0))
 	return layout(s).map(func(q: Array) -> Array: return [q[0], t * (q[1] as Transform3D)])
+
+
+## Брёвна: нижние лежат каждое на своих двух концах, верхние - на двух под ними. Одной плоскостью на бугристом берегу всех не уложить.
+static func _stacked(list: Array, f: Transform3D) -> Array:
+	var rows := []  # номер ряда -> [высота левого и правого конца каждого бревна]
+	var row := 0
+	var k := 0
+	const E := 1.38
+	for i in list.size():
+		if k >= 4 - row:
+			row += 1
+			k = 0
+		if rows.size() <= row:
+			rows.append([])
+		var t: Transform3D = list[i][1]
+		var r := t.basis.y.length() * 0.5
+		var o := t.origin
+		var a := under(f, o.x - E, o.z) + r - 0.01
+		var b := under(f, o.x + E, o.z) + r - 0.01
+		if row > 0:
+			var low: Array = rows[row - 1]
+			var one: Array = low[mini(k, low.size() - 1)]
+			var two: Array = low[mini(k + 1, low.size() - 1)]
+			a = maxf(one[0], two[0]) * 0.5 + minf(one[0], two[0]) * 0.5 + r * 1.8
+			b = maxf(one[1], two[1]) * 0.5 + minf(one[1], two[1]) * 0.5 + r * 1.8
+		rows[row].append([a, b])
+		k += 1
+		var x := Vector3(E * 2.0, b - a, 0).normalized()
+		var turn := Basis(x, Vector3(-x.y, x.x, 0), Vector3.BACK)
+		list[i] = [list[i][0], Transform3D(turn * t.basis, Vector3(o.x, (a + b) * 0.5, o.z))]
+	return list
 
 
 const ROW: Array = [[0, 3], [1, 4], [2, 5]]

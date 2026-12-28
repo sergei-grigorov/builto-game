@@ -1812,10 +1812,17 @@ func _unfold(t: Town, me: Vector3) -> void:
 					fd = e
 					far = i
 			if far >= 0:
+				var lap := Laps.open()
 				_fold(t, far)
+				Laps.shut(&"люди: quarter, раскрытие: свернуть дальний", lap)
+				if not t.real.has(far) and float(q[0]) >= WALL:
+					t.drafts = -1  # место есть, а откроем кадром позже: свернуть и раскрыть разом - вдвое дольше
+					return
 			elif float(q[0]) >= WALL:
 				break
+		var lap := Laps.open()
 		_open(t, q[1])
+		Laps.shut(&"люди: quarter, раскрытие: чертёж", lap)
 		t.drafts = -1  # следующий - в другом кадре
 		if not t.real.has(q[1]):
 			continue  # этому открыться нечем: остальные из-за него не ждут
