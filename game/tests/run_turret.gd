@@ -336,7 +336,68 @@ func _poop(t: Node, c: Vector3) -> void:
 		t.ok(absf(y) < 0.2, "стоишь на её полу: %.2f" % y)
 	if m:
 		await Y._look(t, _pt(v, m, 0, 1.0, 0), s.xf.basis * Vector3(-4.0, 1.8, -5.0), "tu_mid")
+	if q:
+		await _old(t, v, q)
 	await _gone(t, v)
+	await _brink(t, c)
+
+
+## Башня из прежней записи: пояс передней стены бака под ней цел и загораживает вход. После загрузки он вырезан, башня помнит целый, а
+## вторая загрузка ничего уже не меняет.
+func _old(t: Node, v: Vehicle, q: Build.Piece) -> void:
+	q = _all(v, "turret").filter(func(o: Build.Piece) -> bool: return float(o.data.x) > 0.0)[0]
+	var whole: Array = q.data.get("whole", [])
+	t.ok(whole.size() == 1, "башня помнит целый пояс бака: %d" % whole.size())
+	if whole.is_empty():
+		return
+	var w: Dictionary = whole[0]
+	for p in _belts(v, int(w.data.row)):
+		Yard.drop(p, v)
+	Yard.touch()
+	v.attach(w.item, _ship(v).xf * G.arr_xf(w.xf).orthonormalized(), G.vec(w.size), (w.data as Dictionary).duplicate(true))
+	q.data.erase("whole")
+	Yard.touch()
+	var d: Dictionary = JSON.parse_string(JSON.stringify(v.save()))
+	P.set_physics_process(false)
+	P.global_position += Vector3(0, 30, 0)
+	P.deck = null
+	v.global_position.y += 60.0
+	var parts := 0
+	for k in 2:
+		var had: int = G.game.vehicles.get_child_count()
+		Vehicle.restore(d)
+		var u: Vehicle = G.game.vehicles.get_child(had)
+		u.freeze = true
+		await t.sec(0.5)
+		var b: Build.Piece = _all(u, "turret").filter(func(o: Build.Piece) -> bool: return float(o.data.x) > 0.0)[0]
+		var n := _belts(u, int(w.data.row)).size()
+		t.ok(n > 1 and (b.data.get("whole", []) as Array).size() == 1 and (k == 0 or u.parts.size() == parts), "загрузка %d: пояс разрезан на %d, целый записан %d раз, деталей %d" % [k + 1, n, (b.data.get("whole", []) as Array).size(), u.parts.size()])
+		parts = u.parts.size()
+		if k == 0:
+			await _stand(t, _pt(u, b, 0.0, 0.0, -2.1))
+			t.ok(await _walk(t, _pt(u, b, 0.0, 0.0, 0.1)), "в башню из прежней записи входят")
+		d = JSON.parse_string(JSON.stringify(u.save()))
+		await _gone(t, u)
+	v.global_position.y -= 60.0
+
+
+func _belts(v: Vehicle, row: int) -> Array:
+	return v.parts.filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "skin" and int(p.data.get("row", 0)) == row)
+
+
+## У самого края бака палуба кончается дугой: башня туда не встаёт, а подвигается к корме, и вход в неё есть. Подвинуть некуда - говорят почему.
+func _brink(t: Node, c: Vector3) -> void:
+	for x: float in [8.0, 9.0, 10.0]:
+		var v := await _spawn(t, "galleon", c)
+		var q := _tower(v, {"side": 1, "x": x, "y": _y("galleon", 2), "r": 0.9, "tiers": 1, "roof": "cone", "doors": 0})
+		if q == null:
+			var r := Turret.plan(_ship(v), {"side": 1, "x": x, "y": _y("galleon", 2), "r": 0.9, "tiers": 1, "roof": "cone", "doors": 0})
+			t.ok(str(r.get("bad", "")) != "", "башня у края бака, %.0f м: не встала, причина «%s»" % [x, r.get("bad", "")])
+		else:
+			await t.sec(0.5)
+			await _stand(t, _pt(v, q, 0.0, 0.0, -2.1))
+			t.ok(await _walk(t, _pt(v, q, 0.0, 0.0, 0.1)), "башня у края бака, %.0f м: встала на %.2f, входят с палубы" % [x, float(q.data.x)])
+		await _gone(t, v)
 
 
 func _brig(t: Node, c: Vector3) -> void:

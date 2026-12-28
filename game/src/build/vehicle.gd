@@ -2818,6 +2818,7 @@ static func restore(d: Dictionary) -> void:
 	G.game.vehicles.add_child(v)
 	v.reset_physics_interpolation()
 	Yard.rearm(v)
+	Turret.mend(v.parts)
 	v._measure()
 	Dinghy.dress(v, Dinghy.stock(v))
 	v._wake(d)

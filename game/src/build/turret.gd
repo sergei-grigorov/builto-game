@@ -184,6 +184,9 @@ static func plan(s: Yard.Ship, o: Dictionary) -> Dictionary:
 				continue
 			if not _decks(s, x - r * 0.45).has(y) or not _decks(s, x + r * 0.45).has(y):
 				continue
+			if not o.get("stands", false) and x + 0.42 > _brow(s, b.edge(x, y) + r * SINK - r, y):
+				why = Lang.t("Дальше к носу палуба бака кончается, и в башню оттуда не войти: сдвинь её к корме")
+				continue
 			var wide := 1.0
 			if minf(b.brim(x - r * 0.6), b.brim(x + r * 0.6)) > y + GATE:
 				var g := _bay(s, x, tilt.call(y), r, y)
@@ -195,6 +198,17 @@ static func plan(s: Yard.Ship, o: Dictionary) -> Dictionary:
 	if spot.is_empty():
 		return Yard._no(s, why)
 	cx = spot.x
+	if absf(cx - want) > 0.5 and not corner:
+		# Подвинулась: полы здесь могут быть другие, чем там, куда показали.
+		ys = _decks(s, cx)
+		floors = [y]
+		while floors.size() <= n:
+			var up := floors[-1] + HEAD
+			for d in ys:
+				if d > floors[-1] + 1.94 and d < floors[-1] + 2.95:
+					up = d
+					break
+			floors.append(up)
 	modes.clear()
 	for f in floors:
 		var low := 1e6
@@ -413,6 +427,24 @@ static func _decks(s: Yard.Ship, x: float) -> Array[float]:
 			out.append(y)
 	out.sort()
 	return out
+
+
+## До какого места вдоль судна доходит палуба бака на этом расстоянии от середины: спереди её режет дугой передняя стена, а за нею
+## уже площадка к бушприту, ниже на целый этаж. Башня за краем висела бы сама по себе, отрезанная перилами.
+static func _brow(s: Yard.Ship, z: float, y: float) -> float:
+	var i := Yard.beak(s)
+	if i < 0 or y < Yard.beak_low(s, i) + 1.0:
+		return INF
+	var wall := s.skins.filter(func(p: Build.Piece) -> bool: return int(p.data.get("row", 0)) >= 1000)
+	var out := float(wall[0].data.get("arc", 0.0)) if not wall.is_empty() else 0.0
+	var best := INF
+	var near := INF
+	for k in 25:
+		var q := Yard.beak_at(s, i, k / 24.0, y, out)
+		if absf(absf(q.z) - z) < near:
+			near = absf(absf(q.z) - z)
+			best = q.x
+	return best
 
 
 ## Свободный промежуток между шпангоутами в пределах круга.
@@ -1145,6 +1177,31 @@ static func carve(s: Yard.Ship, holes: Array, side: float, again: Array = []) ->
 		else:
 			G.build.add(e.item, xf, G.vec(e.size), e.data)
 	Yard.touch()
+
+
+## Башня из прежней записи: тогда передний пояс бака под нею не резали, и войти в неё было нельзя. Режем при загрузке, а целый пояс башня
+## запоминает. Во второй раз резать уже нечего.
+static func mend(all: Array) -> void:
+	for t: Build.Piece in all.filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "turret"):
+		var s := Yard.ship_of(t)
+		if s == null:
+			continue
+		for p: Build.Piece in s.skins.duplicate():
+			if int(p.data.get("row", 0)) < 1000:
+				continue
+			var got := _cut(s, p, t.data.hole, float(t.data.side))
+			if not got[0]:
+				continue
+			var whole: Array = t.data.get_or_add("whole", [])
+			whole.append(_entry(p, _local(s, p), p.size, p.data.duplicate(true)))
+			Yard.drop(p, s.host)
+			for e: Dictionary in got[1]:
+				var xf := s.xf * G.arr_xf(e.xf).orthonormalized()
+				if s.host:
+					s.host.attach(e.item, xf, G.vec(e.size), e.data)
+				else:
+					G.build.add(e.item, xf, G.vec(e.size), e.data)
+			Yard.touch()
 
 
 ## Концы шпангоутов, что торчали бы посреди башни над палубой, подрезают. Верх борта (top) при этом прежний.
@@ -2045,6 +2102,7 @@ static func _redo(s: Yard.Ship, p: Build.Piece, with: Dictionary) -> Dictionary:
 	o.merge(with, true)
 	if o.get("walk", {}) == null:
 		o.erase("walk")
+	o.stands = true  # стоит, где стоит: переделка её не двигает
 	s.other.erase(p)
 	var r := plan(s, o)
 	s.other.append(p)

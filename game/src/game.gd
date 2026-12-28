@@ -518,6 +518,7 @@ func _restore() -> void:
 	G.folk.restore(d.folk)
 	await _breathe()
 	G.folk.retear(G.build.restore(d.build))
+	Turret.mend(G.build.parts.values())
 	await _breathe()
 	G.fires.restore(d.fires)
 	Trek.clean()
