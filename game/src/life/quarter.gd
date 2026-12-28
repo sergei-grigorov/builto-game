@@ -1568,6 +1568,11 @@ func tick(dt: float) -> void:
 	_began = began
 	# Засечки покрывают весь шаг без остатка: сумма частей обязана сходиться с целым.
 	var lap := Laps.open()
+	if _stood != Vector3.INF and _stood.distance_to(me) > maxf(3.0, dt * 15.0):
+		_landed(me)
+	_stood = me
+	Laps.shut(&"люди: quarter, перенос", lap)
+	lap = Laps.open()
 	if towns.has(_at) and not (towns[_at] as Town).scan.is_empty():
 		_scan(towns[_at], me)
 		Laps.shut(&"люди: quarter, обход", lap)
@@ -1589,6 +1594,29 @@ func tick(dt: float) -> void:
 			Vanes.spin(towns[id], dt)
 	Laps.shut(&"люди: quarter, крылья", lap)
 	G.spent(began)
+
+
+var _stood := Vector3.INF  # где игрок был в прошлом кадре
+
+
+## Игрока перенесли, и он уже внутри дома. Издали тот стоял простой моделью, у которой нет ни рам, ни изнанки: ставим подробную сразу, а
+## раскрываем этот дом первым, не дожидаясь обхода.
+func _landed(me: Vector3) -> void:
+	for id: String in towns:
+		var t: Town = towns[id]
+		var lots: Array = t.v.get("lots", [])
+		for i in lots.size():
+			var l: Array = lots[i]
+			if int(l[6]) != 1 or absf(float(l[0]) - me.x) + absf(float(l[2]) - me.z) > 40.0 or _gap(l, me) > 4.6 or t.going.has(i):
+				continue
+			if t.real.has(i) and t.real[i].get("seen", false):
+				continue
+			if not t.fine.has(i) and cooked(l[4]) and t.node.is_inside_tree():
+				_unmodel(t, i)
+				_stand_in(t, i)
+			if not t.real.has(i):
+				t.near.push_front([_turn(l, me), i])
+				t.drafts = -1
 
 
 func _look(me: Vector3) -> void:
@@ -2168,6 +2196,8 @@ func _work(t: Town, me: Vector3) -> void:
 			_stoke(t, i, me)
 			if r.get("must", true) == false and r.get("seen", false):
 				r.erase("must")  # дверь закроют - дом можно снова спрятать, см. _disguise
+		if r.done and r.has("asked") and not r.get("seen", false) and _gap(t.v.lots[i], me) < 4.6:
+			G.build.swap_now(r.ids)  # подмена ждала очереди, а игрок уже внутри
 		if r.done and (r.get("seen", false) or not r.has("asked")):
 			if r.has("extras"):
 				var fit := Laps.open()
@@ -2420,7 +2450,7 @@ func _unmodel(t: Town, i: int) -> void:
 func model_of(lot: String) -> Array:
 	var t: Town = towns.get(lot.get_slice(":", 0))
 	var n: Variant = t.fine.get(int(lot.get_slice(":", 1))) if t else null
-	return [(n as MultiMeshInstance3D).multimesh.mesh, (n as MultiMeshInstance3D).global_transform * (n as MultiMeshInstance3D).multimesh.get_instance_transform(0)] if is_instance_valid(n) else []
+	return [(n as MultiMeshInstance3D).multimesh.mesh, xf(t.v.lots[int(lot.get_slice(":", 1))]) * SNUG] if is_instance_valid(n) else []  # место у самого множества не спрашиваем: без экрана оно его не помнит
 
 
 ## Стоит ли на месте дома модель.

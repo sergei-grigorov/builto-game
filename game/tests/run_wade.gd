@@ -287,7 +287,8 @@ func _rain(t: Node, v: Dictionary) -> void:
 			for q: Person in all:
 				if not is_instance_valid(q):
 					continue
-				var home := G.flat(q.global_position - q.home).length() < 2.6
+				# Под крышей: у своего порога или в любом углу дома. В больших домах лавка и стол дальше 2.6 м от середины.
+				var home := G.flat(q.global_position - q.home).length() < 2.6 or q._roofed(q.global_position + Vector3(0, 0.6, 0))
 				out += int(not home)
 				busy += int(q.state in ["work", "walk"] or not q._steps.is_empty())
 				idle += int(home and q.state == "idle" and q._steps.is_empty())

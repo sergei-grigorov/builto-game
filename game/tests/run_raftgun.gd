@@ -212,9 +212,17 @@ func _wave() -> void:
 			G.water.amp = 0.10
 		got["calm%d" % int(open)] = v.water
 		v.flood(0.0)
-		for i in 40:
-			await T.sec(0.5)
+		var over := -INF  # на сколько волна у борта поднималась над кромкой люка; у самого борта она встаёт ещё в 1 + RISE раза выше
+		var tilt := 0.0
+		for i in 200:
+			await T.sec(0.1)
 			G.water.amp = 0.14 + 2.2 * 0.62  # как в настоящий шторм, см. Sky
+			tilt = maxf(tilt, rad_to_deg(v.global_basis.y.angle_to(Vector3.UP)))
+			for q: Array in v.surge._list:
+				var lip: Vector3 = v.global_transform * (q[0] as Vector3)
+				over = maxf(over, G.water.wave(lip.x, lip.z) * (1.0 + Surge.RISE) - (lip.y - G.world.water_level(lip.x, lip.z)))
+		if open:
+			print("    шторм: открытых люков в счёте %d, гребень у борта над кромкой %.2f м, крен до %.1f, отсеков %d, трюм %.0f м3" % [v.surge._list.size(), over, tilt, v.bilge.rooms.size(), v._room])
 		got["storm%d" % int(open)] = v.water
 		for i in 24:
 			G.water.amp = 0.32

@@ -1550,7 +1550,7 @@ var _nap := false
 
 ## Пустая лодка деревни у берега далеко от игрока. Ближе или в деле - обычное судно.
 func _dozing() -> bool:
-	if folk == "" or not moored or _len > Dinghy.SHORT or driven or held or sunk or hauling or stowed or not _afloat or not tow.is_empty() or berth != Vector3.INF or water > 0.01 or _grip < 1.0:
+	if not bilge.holes.is_empty() or folk == "" or not moored or _len > Dinghy.SHORT or driven or held or sunk or hauling or stowed or not _afloat or not tow.is_empty() or berth != Vector3.INF or water > 0.01 or _grip < 1.0:
 		return false
 	if _nap and _stance.size() > 6 and int(_stance[6]) > 0 and G.player.deck != self and G.player.vehicle != self:
 		return true  # сидит на дне у берега: пока на неё не ступили, ей незачем шевелиться и вблизи

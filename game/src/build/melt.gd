@@ -35,6 +35,12 @@ static func away(n: MultiMeshInstance3D) -> void:
 		n.queue_free()
 
 
+## Доиграть сейчас же: прежнего вида, что делил с этим точки, больше нет, и сквозь недопроявленный была бы видна дыра.
+static func finish(n: MultiMeshInstance3D) -> void:
+	if n.has_meta("melt"):
+		(n.get_meta("melt") as Tween).custom_step(LAST * 2.0)  # с запасом: на остатке шага тут же идут и завершающие вызовы
+
+
 static func _run(n: MultiMeshInstance3D, gone: float) -> Tween:
 	n.material_override = G.mat("melt")
 	n.set_instance_shader_parameter("melt", Vector2(0.0, gone))

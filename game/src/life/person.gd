@@ -591,6 +591,7 @@ func _plunge(dt: float) -> void:
 
 var _hid_on: Vehicle = null  # судно, которого ещё не видно: и он с ним, а не в пустоте над водой
 var _hid_at := Vector3.ZERO
+var _unshown := false  # служит на судне, которого ещё не видно
 var _hull_t := 0
 
 
@@ -606,9 +607,17 @@ func _waits_hull() -> bool:
 		var s := hull()
 		if s == null or not s.bare():
 			_hull_t = now + 8 if s else now + 20
+			if _unshown:
+				_unshown = false
+				visible = not _veiled
+				snap = true
 			return false
 		if G.flat(s.global_position).distance_to(G.flat(global_position)) > s._len * 0.5 + s._wide + 4.0:
 			return false  # на берегу или в пути: своя опора у него есть
+		if brain and brain.get("ship") == s and boarding == null:
+			visible = false  # палуба уже есть, её только не видно: службу несёт, и к показу судна все на своих местах
+			_unshown = true
+			return false
 		_hid_on = s
 		_hid_at = s.global_transform.affine_inverse() * global_position
 	elif not is_instance_valid(_hid_on) or _hid_on.lost or not _hid_on.bare():

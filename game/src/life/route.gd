@@ -516,6 +516,14 @@ static func _shortest(a: Vector3, b: Vector3, on: Dictionary, near: Array, deep:
 ## wide - запас до стены, more - на сколько ещё дальше второй ряд углов, by - сюда складывает тех, кто занял углы. Пусто - дороги нет.
 static func _by_corners(a: Vector3, b: Vector3, on: Dictionary, near: Array, wide: float, more: float, by: Dictionary) -> PackedVector3Array:
 	var at: Array[Vector3] = [a, b]
+	# Сперва по кругу вокруг следа: точная мера дорога, а соседей бывает сотня, и дорога в тесном селе считалась по полторы десятых секунды.
+	var mid := PackedVector2Array()
+	var reach := PackedFloat32Array()
+	for r: Array in near:
+		var o := (r[3] as Transform3D).origin
+		mid.append(Vector2(o.x, o.z))
+		reach.append(Vector2(float(r[1]), float(r[2])).length())
+	var close := minf(0.34, wide - 0.06)
 	var rows: Array[float] = [wide + 0.14]
 	if more > 0.0:
 		rows.append(wide + 0.14 + more)
@@ -525,8 +533,9 @@ static func _by_corners(a: Vector3, b: Vector3, on: Dictionary, near: Array, wid
 			for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 				var p: Vector3 = (r[3] as Transform3D) * Vector3(s.x * (float(r[1]) + m), 0, s.y * (float(r[2]) + m))
 				var taken := false
+				var p2 := Vector2(p.x, p.z)
 				for k in near.size():
-					if k != i and gap(near[k], p) < minf(0.34, wide - 0.06):
+					if k != i and mid[k].distance_to(p2) < reach[k] + close + 0.01 and gap(near[k], p) < close:
 						by[k] = true  # угол упирается в соседа
 						taken = true
 				if taken:
@@ -542,6 +551,7 @@ static func _by_corners(a: Vector3, b: Vector3, on: Dictionary, near: Array, wid
 	from.resize(at.size())
 	from.fill(-1)
 	var shut := {}
+	var walls: Array = on.keys()
 	while true:
 		var c := -1
 		var least := 1e9
@@ -558,7 +568,16 @@ static func _by_corners(a: Vector3, b: Vector3, on: Dictionary, near: Array, wid
 			if shut.has(i) or i == c:
 				continue
 			var d := far[c] + G.flat(at[i] - at[c]).length()
-			if d < far[i] and not on.keys().any(func(k: int) -> bool: return _hits(near[k], at[c], at[i], wide)):
+			if d >= far[i]:
+				continue
+			var c2 := Vector2(at[c].x, at[c].z)
+			var i2 := Vector2(at[i].x, at[i].z)
+			var free := true
+			for k: int in walls:
+				if Geometry2D.get_closest_point_to_segment(mid[k], c2, i2).distance_to(mid[k]) < reach[k] + wide * 1.5 + 0.01 and _hits(near[k], at[c], at[i], wide):
+					free = false
+					break
+			if free:
 				far[i] = d
 				from[i] = c
 	var out := PackedVector3Array()

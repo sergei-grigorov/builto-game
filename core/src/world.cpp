@@ -1614,7 +1614,7 @@ std::vector<float> World::grass(std::int32_t cx, std::int32_t cz, int count) con
 }
 
 namespace {
-constexpr int LM = 6, LN = LAWN + 2 * LM; // карта дёрна с запасом на размытие
+constexpr int LM = 10, LN = LAWN + 2 * LM; // карта дёрна с запасом на размытие
 constexpr float LSTEP = CHUNK / static_cast<float>(LAWN);
 std::size_t lid(int i, int j) {
     return static_cast<std::size_t>(j * LN + i);
@@ -1648,7 +1648,7 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
                 z0 = fl(cz) * CHUNK + (0.5F - fl(LM)) * LSTEP;
     if (!touched && !gen_.mouths(x0 - 1, z0 - 1, CHUNK + 4))
         return false;
-    constexpr int V = CN + 10; // столбики породы с запасом
+    constexpr int V = CN + 14; // столбики породы с запасом
     const std::int32_t bx = near_point(x0) - 2, bz = near_point(z0) - 2;
     std::vector<Column> cols(V * V);
     std::vector<float> live(V * V, 1.0F), sunk(V * V), sand(V * V), soil(V * V), base(V * V);
@@ -1943,71 +1943,214 @@ MeshData World::rims(std::int32_t cx, std::int32_t cz) const {
     // козырьком.
     constexpr int R = 9;
     constexpr float TURN[R] = {0, 0, 1.75F, 1.25F, 0.80F, 0.35F, -0.15F, -0.70F, -1.35F};
-    std::vector<std::int32_t> ends_at; // здесь валик обрывается
-    std::unordered_map<int, std::int32_t> ring; // ребро сетки -> первое кольцо, -1 - валика нет
-    const auto node = [&](int i, int j, bool down) {
+    // Край идёт цепочкой мест, и всё, чем они отличаются, сглажено вдоль неё: иначе соседние
+    // сечения торчат врозь, и дёрн мнётся гранями.
+    struct Spot {
+        float u = 0, v = 0, ox = 0, oz = 0; // место на карте и куда смотрит обрыв
+        float x = 0, z = 0, fat = 0, high = 0, frost = 0, gx = 0, gz = 0;
+        float in = 0, back = 0, dr = 0, db = 0; // отступ от края, длина корня, поправки к высотам
+        float lip = 1; // насколько свес уже обычного: в узкой промоине губы сошлись бы
+        float end = 0; // метров до места, где валика уже нет
+        Rgb g{};
+        bool ok = false, ours = false;
+        std::int32_t at = -1;
+        std::array<int, 2> mate{-1, -1};
+    };
+    std::vector<Spot> spots;
+    std::unordered_map<int, int> ring; // ребро сетки -> место
+    std::vector<std::array<int, 3>> links; // два места подряд и своё ли это звено
+    const auto spot = [&](int i, int j, bool down) {
         const int key = (j * LN + i) * 2 + (down ? 1 : 0);
-        if (const auto it = ring.find(key); it != ring.end())
+        const auto [it, fresh] = ring.try_emplace(key, static_cast<int>(spots.size()));
+        if (!fresh)
             return it->second;
+        Spot& w = spots.emplace_back();
         const float p = kept[lid(i, j)], q = kept[down ? lid(i, j + 1) : lid(i + 1, j)];
         const float t = clamp01((0.5F - p) / (std::fabs(q - p) < 1e-5F ? 1e-5F : q - p));
-        const float u = fl(i) + (down ? 0 : t), v = fl(j) + (down ? t : 0);
-        float ox = at(kept, u - 1, v) - at(kept, u + 1, v),
-              oz = at(kept, u, v - 1) - at(kept, u, v + 1);
+        w.u = fl(i) + (down ? 0 : t);
+        w.v = fl(j) + (down ? t : 0);
+        const float ox = at(kept, w.u - 1, w.v) - at(kept, w.u + 1, w.v),
+                    oz = at(kept, w.u, w.v - 1) - at(kept, w.u, w.v + 1);
         const float len = std::max(std::sqrt(ox * ox + oz * oz), 1e-5F);
-        ox /= len;
-        oz /= len;
+        w.ox = ox / len;
+        w.oz = oz / len;
+        w.x = x0 + (w.u - fl(LM) + 0.5F) * LSTEP;
+        w.z = z0 + (w.v - fl(LM) + 0.5F) * LSTEP;
+        return it->second;
+    };
+    for (int j = 1; j + 2 < LN; ++j)
+        for (int i = 1; i + 2 < LN; ++i) {
+            const bool a = kept[lid(i, j)] > 0.5F, b = kept[lid(i + 1, j)] > 0.5F,
+                       c = kept[lid(i + 1, j + 1)] > 0.5F, d = kept[lid(i, j + 1)] > 0.5F;
+            if (a == b && b == c && c == d)
+                continue;
+            // Рёбра клетки по кругу: верх, право, низ, лево; край входит в одно и выходит из
+            // другого.
+            const bool cut[4] = {a != b, b != c, c != d, d != a};
+            int ends[4];
+            int n = 0;
+            for (int e = 0; e < 4; ++e)
+                if (cut[e])
+                    ends[n++] = e == 0   ? spot(i, j, false)
+                                : e == 1 ? spot(i + 1, j, true)
+                                : e == 2 ? spot(i, j + 1, false)
+                                         : spot(i, j, true);
+            const bool ours = i >= LM && i < LM + LAWN && j >= LM && j < LM + LAWN;
+            for (int e = 0; e + 1 < n; e += 2) {
+                links.push_back({ends[e], ends[e + 1], ours ? 1 : 0});
+                for (int k = 0; k < 2; ++k) {
+                    auto& mate = spots[static_cast<std::size_t>(ends[e + k])].mate;
+                    (mate[0] < 0 ? mate[0] : mate[1]) = ends[e + 1 - k];
+                }
+            }
+        }
+    /// Сгладить вдоль края: место и два его соседа.
+    const auto even = [&](float Spot::*f, int passes) {
+        std::vector<float> t(spots.size());
+        for (int pass = 0; pass < passes; ++pass) {
+            for (std::size_t k = 0; k < spots.size(); ++k) {
+                float sum = 2 * (spots[k].*f), w = 2;
+                for (const int e : spots[k].mate)
+                    if (e >= 0 && spots[static_cast<std::size_t>(e)].ok == spots[k].ok) {
+                        sum += spots[static_cast<std::size_t>(e)].*f;
+                        w += 1;
+                    }
+                t[k] = sum / w;
+            }
+            for (std::size_t k = 0; k < spots.size(); ++k)
+                spots[k].*f = t[k];
+        }
+    };
+    even(&Spot::ox, 2);
+    even(&Spot::oz, 2);
+    for (Spot& w : spots) {
+        const float len = std::max(std::sqrt(w.ox * w.ox + w.oz * w.oz), 1e-5F);
+        w.ox /= len;
+        w.oz /= len;
         // Чем глубже обрыв впереди, тем толще валик; у мелкого края он сходит на нет.
-        const float deep = std::max(at(drop, u + ox * 1.6F, v + oz * 1.6F),
-                                    at(drop, u + ox * 2.6F, v + oz * 2.6F));
-        float fat = smooth(0.05F, 0.36F, deep);
+        const float deep = std::max(at(drop, w.u + w.ox * 1.6F, w.v + w.oz * 1.6F),
+                                    at(drop, w.u + w.ox * 2.6F, w.v + w.oz * 2.6F));
         // Козырёк бывает у подрезанного дёрна. Из рыхлой ямки его вырвали с корнем: край сходит
         // полого.
-        fat *= 1 - smooth(0.08F, 0.30F,
-                          std::max(at(mold, u, v), at(mold, u + ox * 1.6F, v + oz * 1.6F)));
-        const float x = x0 + (u - fl(LM) + 0.5F) * LSTEP, z = z0 + (v - fl(LM) + 0.5F) * LSTEP;
-        const Column c = gen_.column(x, z);
-        if (fat < 0.02F || c.height < 0.3F)
-            return ring[key] = -1;
-        const Rgb g = gen_.grass_color(x, z, c);
-        const float frost = snowy(c);
+        w.fat = smooth(0.05F, 0.36F, deep) *
+                (1 - smooth(0.08F, 0.30F,
+                            std::max(at(mold, w.u, w.v),
+                                     at(mold, w.u + w.ox * 1.6F, w.v + w.oz * 1.6F))));
+        if (w.fat < 0.02F)
+            continue;
+        const Column c = gen_.column(w.x, w.z);
+        w.high = c.height;
+        if (c.height < 0.3F)
+            continue;
+        w.g = gen_.grass_color(w.x, w.z, c);
+        w.frost = snowy(c);
         // Наклон самой земли: на склоне валик освещён так же, как трава вокруг, и границы не видно.
-        const float gx = (gen_.height(x + 0.5F, z) - gen_.height(x - 0.5F, z)),
-                    gz = (gen_.height(x, z + 0.5F) - gen_.height(x, z - 0.5F));
+        w.gx = gen_.height(w.x + 0.5F, w.z) - gen_.height(w.x - 0.5F, w.z);
+        w.gz = gen_.height(w.x, w.z + 0.5F) - gen_.height(w.x, w.z - 0.5F);
         // Свисать может только то, что здесь растёт: на голой скале, песке и дороге валика нет.
-        const float slope = 1 - 1 / std::sqrt(1 + gx * gx + gz * gz);
-        fat *= smooth(0.45F, 0.70F, cover(x - ox * 0.3F, z - oz * 0.3F, c, slope));
-        if (fat < 0.02F || road_gap(x, z) > -0.08F)
-            return ring[key] = -1;
-        const float lump = 1 + 0.22F * noise2(x / 0.55F, z / 0.55F, gen_.seed() + 135);
-        const float wide = 0.25F * fat * lump, tall = 0.165F * (0.35F + 0.65F * fat) * lump;
-        float back = 0.25F + 0.33F * fat;
-        const auto bed_at = [&](float off) {
-            const float a = u - ox * off / LSTEP, b = v - oz * off / LSTEP;
-            return gen_.height(x - ox * off, z - oz * off) -
-                   at(sag, a, b) / std::max(at(firm, a, b), 1e-3F);
-        };
-        if (at(firm, u - ox * back / LSTEP, v - oz * back / LSTEP) < 0.05F)
-            return ring[key] = -1; // лежать не на чем
-        // На узкой перемычке между ямами корень попал бы уже в соседнюю яму: отступаем меньше. А
-        // нависший край пещеры цел, и валик на нём идёт ровно.
-        const bool ours = edited(near_point(x), near_point(z), c.height) ||
-                          edited(near_point(x - ox * back), near_point(z - oz * back), c.height);
-        const auto over = [&](float off) {
-            const float px = x - ox * off, pz = z - oz * off, y = bed_at(off);
-            return y - ground(px, pz, y + 0.4F);
-        };
-        float far = ours ? over(back) : 0.0F, mid = ours ? over(back * 0.5F) : 0.0F;
-        for (int k = 0; k < 3 && std::max(far, mid) > 0.35F; ++k) {
-            back *= 0.6F;
-            far = over(back);
-            mid = over(back * 0.5F);
+        const float slope = 1 - 1 / std::sqrt(1 + w.gx * w.gx + w.gz * w.gz);
+        w.fat *= smooth(0.45F, 0.70F, cover(w.x - w.ox * 0.3F, w.z - w.oz * 0.3F, c, slope));
+        w.ok = w.fat >= 0.02F && road_gap(w.x, w.z) <= -0.08F;
+    }
+    // Высота дёрна в стольких метрах от края вглубь луга.
+    const auto bed_at = [&](const Spot& w, float off) {
+        const float a = w.u - w.ox * off / LSTEP, b = w.v - w.oz * off / LSTEP;
+        return gen_.height(w.x - w.ox * off, w.z - w.oz * off) -
+               at(sag, a, b) / std::max(at(firm, a, b), 1e-3F);
+    };
+    // На сколько земля там ниже этого.
+    const auto over = [&](const Spot& w, float off) {
+        const float y = bed_at(w, off);
+        return y - ground(w.x - w.ox * off, w.z - w.oz * off, y + 0.4F);
+    };
+    for (Spot& w : spots) {
+        if (!w.ok)
+            continue;
+        w.back = 0.25F + 0.33F * w.fat;
+        w.ok = at(firm, w.u - w.ox * w.back / LSTEP, w.v - w.oz * w.back / LSTEP) >= 0.05F;
+        // Нависший край пещеры цел, и валик на нём идёт как есть.
+        w.ours = edited(near_point(w.x), near_point(w.z), w.high) ||
+                 edited(near_point(w.x - w.ox * w.back), near_point(w.z - w.oz * w.back), w.high);
+        if (!w.ok || !w.ours)
+            continue;
+        // Карта края сглажена и местами заходит за обрыв: валик отступает туда, где под ним земля.
+        while (w.in < 0.65F && over(w, w.in + 0.14F) > 0.22F)
+            w.in += 0.08F;
+        w.ok = w.in < 0.65F;
+    }
+    even(&Spot::in, 3);
+    even(&Spot::back, 1);
+    for (Spot& w : spots) {
+        if (!w.ok || !w.ours)
+            continue;
+        // На узкой перемычке корень попал бы уже в соседнюю яму: там он короче.
+        for (int k = 0; k < 4 && over(w, w.in + w.back) > 0.22F; ++k)
+            w.back *= 0.7F;
+    }
+    even(&Spot::back, 2);
+    // На мыске корни соседей сходятся: перехлестнулись бы - дёрн смялся бы складкой.
+    for (int pass = 0; pass < 10; ++pass) {
+        std::vector<bool> cross(spots.size()), tight(spots.size());
+        for (const auto& [a, b, own] : links) {
+            const Spot &p = spots[static_cast<std::size_t>(a)],
+                       &q = spots[static_cast<std::size_t>(b)];
+            if (!p.ok || !q.ok)
+                continue;
+            const float dx = q.x - p.x, dz = q.z - p.z, least = 0.15F * (dx * dx + dz * dz);
+            // Идут ли в ту же сторону, что и край, места в стольких метрах от него.
+            const auto turns = [&](float fp, float fq) {
+                return (dx + q.ox * fq - p.ox * fp) * dx + (dz + q.oz * fq - p.oz * fp) * dz <
+                       least;
+            };
+            if (turns(-p.in - p.back, -q.in - q.back))
+                cross[static_cast<std::size_t>(a)] = cross[static_cast<std::size_t>(b)] = true;
+            if (turns(0.27F * p.fat * p.lip - p.in, 0.27F * q.fat * q.lip - q.in))
+                tight[static_cast<std::size_t>(a)] = tight[static_cast<std::size_t>(b)] = true;
         }
-        if (std::max(far, mid) > 0.35F)
-            return ring[key] = -1;
-        const float root = bed_at(back) - std::clamp(far - 0.05F, 0.0F, 0.35F),
-                    bed = bed_at(back * 0.5F) - std::clamp(mid - 0.05F, 0.0F, 0.35F);
-        const float y = bed + 0.015F + 0.05F * fat - tall;
+        for (std::size_t k = 0; k < spots.size(); ++k)
+            if (cross[k]) {
+                spots[k].back *= 0.75F;
+                spots[k].in *= pass > 4 ? 0.7F : 1.0F;
+            }
+        for (std::size_t k = 0; k < spots.size(); ++k)
+            if (tight[k])
+                spots[k].lip *= 0.75F;
+    }
+    for (Spot& w : spots)
+        if (w.ok && w.ours) {
+            w.dr = std::clamp(over(w, w.in + w.back) - 0.02F, -0.10F, 0.35F);
+            w.db = std::clamp(over(w, w.in + w.back * 0.5F) - 0.02F, -0.10F, 0.35F);
+        }
+    even(&Spot::dr, 1);
+    even(&Spot::db, 1);
+    // Там, где валик кончается, он сходит на нет, а не обрывается.
+    constexpr float FADE = 0.9F;
+    for (Spot& w : spots)
+        w.end = w.ok ? FADE : 0.0F;
+    for (bool more = true; more;) {
+        more = false;
+        for (const auto& [a, b, own] : links) {
+            Spot &p = spots[static_cast<std::size_t>(a)], &q = spots[static_cast<std::size_t>(b)];
+            const float far = std::hypot(p.x - q.x, p.z - q.z);
+            for (const auto& [to, from] : {std::pair{&p, &q}, std::pair{&q, &p}})
+                if (to->end > from->end + far + 1e-4F) {
+                    to->end = from->end + far;
+                    more = true;
+                }
+        }
+    }
+    const auto node = [&](int k) {
+        Spot& w = spots[static_cast<std::size_t>(k)];
+        if (w.at >= 0)
+            return w.at;
+        const float ox = w.ox, oz = w.oz, x = w.x - ox * w.in, z = w.z - oz * w.in;
+        const float thin = smooth(0, FADE, w.end), fat = w.fat * (0.05F + 0.95F * thin);
+        const float lump = 1 + 0.22F * noise2(w.x / 0.55F, w.z / 0.55F, gen_.seed() + 135);
+        const float wide = 0.25F * fat * lump * w.lip,
+                    tall = 0.165F * (0.35F + 0.65F * fat) * (0.15F + 0.85F * thin) * lump;
+        const float root = bed_at(w, w.in + w.back) - w.dr,
+                    bed = bed_at(w, w.in + w.back * 0.5F) - w.db;
+        const float y = bed + (0.015F + 0.05F * fat) * thin - 0.02F * (1 - thin) - tall;
         // Низ валика уходит в землю под ним: к самому краю она проседает, и под козырьком был бы
         // виден просвет.
         float heel = std::cos(TURN[R - 1]) * wide + 0.02F, foot = y - tall;
@@ -2019,64 +2162,45 @@ MeshData World::rims(std::int32_t cx, std::int32_t cz) const {
             foot = std::min(foot, g - 0.10F);
             break;
         }
-        const auto base = static_cast<std::int32_t>(m.pos.size() / 3);
-        for (int k = 0; k < R; ++k) {
-            const float cs = std::cos(TURN[k]), sn = std::sin(TURN[k]);
-            const float off = k == 0       ? -back
-                              : k == 1     ? -back * 0.5F
-                              : k == R - 1 ? heel
+        w.at = static_cast<std::int32_t>(m.pos.size() / 3);
+        for (int e = 0; e < R; ++e) {
+            const float cs = std::cos(TURN[e]), sn = std::sin(TURN[e]);
+            const float off = e == 0       ? -w.back
+                              : e == 1     ? -w.back * 0.5F
+                              : e == R - 1 ? heel
                                            : cs * wide + 0.02F;
+            // Корень уходит под траву: на поверхности его край читался бы тонкой дугой.
             m.pos.insert(m.pos.end(), {x - x0 + ox * off,
-                                       k == 0       ? root - 0.03F
-                                       : k == 1     ? bed + 0.008F
-                                       : k == R - 1 ? foot
+                                       e == 0       ? root - 0.07F
+                                       : e == 1     ? bed - 0.012F
+                                       : e == R - 1 ? foot
                                                     : y + sn * tall,
                                        z - z0 + oz * off});
-            const float nx = k < 2 ? 0.0F : cs / std::max(wide, 0.02F),
-                        ny = k < 2 ? 1.0F : sn / tall, up = std::max(ny, 0.0F),
-                        tx = ox * nx - gx * up, tz = oz * nx - gz * up,
+            const float nx = e < 2 ? 0.0F : cs / std::max(wide, 0.02F),
+                        ny = e < 2 ? 1.0F : sn / tall, up = std::max(ny, 0.0F),
+                        tx = ox * nx - w.gx * up, tz = oz * nx - w.gz * up,
                         l = std::sqrt(tx * tx + ny * ny + tz * tz);
             m.nrm.insert(m.nrm.end(), {tx / l, ny / l, tz / l});
             // Метка валика (последнее - единица), сколько неба видно (под козырьком темно) и где
             // блик.
-            const float open = k < R - 3 ? 1.0F : k == R - 3 ? 0.85F : k == R - 2 ? 0.55F : 0.30F;
-            m.col.insert(m.col.end(), {open, open, k < 2 ? 0.0F : k == 2 ? 0.35F : 1.0F, 1});
+            const float open = e < R - 3 ? 1.0F : e == R - 3 ? 0.85F : e == R - 2 ? 0.55F : 0.30F;
+            m.col.insert(m.col.end(), {open, open, e < 2 ? 0.0F : e == 2 ? 0.35F : 1.0F, 1});
             m.uv.insert(m.uv.end(), {1, 0});
-            m.uv2.insert(m.uv2.end(), {0, -frost});
-            for (const float k : {g.r / AVG_GRASS.r, g.g / AVG_GRASS.g, g.b / AVG_GRASS.b, 2.0F})
-                m.turf.push_back(static_cast<std::uint8_t>(clamp01(k * 0.5F) * 255));
+            m.uv2.insert(m.uv2.end(), {0, -w.frost});
+            for (const float q :
+                 {w.g.r / AVG_GRASS.r, w.g.g / AVG_GRASS.g, w.g.b / AVG_GRASS.b, 2.0F})
+                m.turf.push_back(static_cast<std::uint8_t>(clamp01(q * 0.5F) * 255));
         }
-        return ring[key] = base;
+        return w.at;
     };
-    for (int j = LM; j < LM + LAWN; ++j)
-        for (int i = LM; i < LM + LAWN; ++i) {
-            const bool a = kept[lid(i, j)] > 0.5F, b = kept[lid(i + 1, j)] > 0.5F,
-                       c = kept[lid(i + 1, j + 1)] > 0.5F, d = kept[lid(i, j + 1)] > 0.5F;
-            if (a == b && b == c && c == d)
-                continue;
-            // Рёбра клетки по кругу: верх, право, низ, лево; край входит в одно и выходит из
-            // другого.
-            const bool cut[4] = {a != b, b != c, c != d, d != a};
-            std::int32_t ends[4];
-            int n = 0;
-            for (int e = 0; e < 4; ++e)
-                if (cut[e])
-                    ends[n++] = e == 0   ? node(i, j, false)
-                                : e == 1 ? node(i + 1, j, true)
-                                : e == 2 ? node(i, j + 1, false)
-                                         : node(i, j, true);
-            for (int e = 0; e + 1 < n; e += 2) {
-                const std::int32_t p = ends[e], q = ends[e + 1];
-                if (p < 0 || q < 0) {
-                    if (p >= 0 || q >= 0)
-                        ends_at.push_back(std::max(p, q));
-                    continue;
-                }
-                for (int k = 0; k + 1 < R; ++k)
-                    m.idx.insert(m.idx.end(),
-                                 {p + k, p + k + 1, q + k, q + k, p + k + 1, q + k + 1});
-            }
-        }
+    for (const auto& [a, b, own] : links) {
+        if (own == 0 || !spots[static_cast<std::size_t>(a)].ok ||
+            !spots[static_cast<std::size_t>(b)].ok)
+            continue;
+        const std::int32_t p = node(a), q = node(b);
+        for (int k = 0; k + 1 < R; ++k)
+            m.idx.insert(m.idx.end(), {p + k, p + k + 1, q + k, q + k, p + k + 1, q + k + 1});
+    }
     // Все грани наружу: у куска края направление обхода бывает любым.
     for (std::size_t t = 0; t < m.idx.size(); t += 3) {
         const auto v = [&](std::size_t k, std::size_t e) {
@@ -2090,10 +2214,6 @@ MeshData World::rims(std::int32_t cx, std::int32_t cz) const {
         if (dir > 0) // лицевая сторона у движка - по часовой стрелке
             std::swap(m.idx[t + 1], m.idx[t + 2]);
     }
-    // Где валик обрывается, его торец закрыт: иначе видно, что внутри он пустой.
-    for (const std::int32_t p : ends_at)
-        for (int k = 2; k + 1 < R; ++k)
-            m.idx.insert(m.idx.end(), {p + 1, p + k, p + k + 1, p + 1, p + k + 1, p + k});
     return m;
 }
 

@@ -2111,6 +2111,8 @@ func _o_piece(q: Build.Piece) -> void:
 		label = Shops.NAME[q.data.shop]
 	elif q.nailed:
 		label += Lang.t(", прибито")
+	if q.folk != 0 and q.v == null and not k in ["axe", "hammer", "pick", "saw"]:
+		G.folk.shops.across(self, at)
 	if id == "brush":
 		Paint.options(self, q)
 		return

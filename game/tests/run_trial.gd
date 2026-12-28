@@ -221,7 +221,7 @@ func _court() -> void:
 	if K.now.is_empty():
 		return  # суд сорвался: почему, уже напечатано
 	var men: Array = K.now.get("men", [])
-	T.ok(men.size() >= 3 and (men[0] as Person).index == int(K.now.judge) and int(K.now.wit) >= 0, "староста, свидетель и зеваки: %d" % men.size())
+	T.ok(men.size() >= 3 and (men[0] as Person).index == int(K.now.judge) and (int(K.now.wit) >= 0 or int(K.now.c.saw) == int(K.now.judge)), "староста, свидетель и зеваки: %d%s" % [men.size(), ", видел сам староста" if int(K.now.wit) < 0 else ""])
 	T.ok(K.answers().map(func(q: Array) -> String: return q[0]) == ["back", "own", "deny", "all"], "ответы: %s" % ", ".join(K.answers().map(func(q: Array) -> String: return q[1])))
 	await T.shot("tr_court")
 	var Y: RefCounted = load("res://tests/run_yard.gd").new()

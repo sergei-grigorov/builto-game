@@ -575,8 +575,13 @@ func place(p: Piece, calm := false) -> int:
 	return p.id
 
 
+var _loud := true  # появился участок, который ждать не может: очередь смотрят в этом же кадре
+
+
 ## Участок изменился.
 func _soil(r: Dictionary) -> void:
+	_loud = true
+	r.erase("stash")
 	r.dirty = true
 	_todo[r.k] = true
 
@@ -590,7 +595,9 @@ func fresh(p: Piece) -> void:
 
 ## Детали идут потоком (раскрывается или сворачивается дом квартала): участок перерисуем разом, когда поток кончится.
 func _hush(r: Dictionary) -> void:
+	var was := _loud
 	_soil(r)
+	_loud = was  # может и подождать
 	r.calm = true
 	r.hot = Engine.get_process_frames()
 
@@ -729,6 +736,8 @@ func swap_now(ids: Array) -> void:
 			s.rough = _last(s.ids).keys()
 			if s.rough.is_empty() or s.rough.any(func(k: Vector3i) -> bool: return _regions[k].has("swap") or not _open_to(_regions[k])):
 				return
+			if _from_stash(s):
+				return
 			s.begun = true
 			s.keys = s.rough
 			_hide(s.ids, false)
@@ -804,6 +813,8 @@ func _swap_step() -> void:
 		s.rough = _last(s.ids).keys()  # пока ждал, детали могли прибавиться или пропасть
 		if s.rough.any(shut):
 			continue
+		if _from_stash(s):
+			continue
 		s.begun = true
 		s.keys = s.rough
 		_hide(s.ids, not s.on)
@@ -812,7 +823,11 @@ func _swap_step() -> void:
 			for k: Vector3i in s.keys:
 				_forget(k)
 				_veil(k, false)
+				var whole: bool = _regions[k].get("ready", false) and not _regions[k].dirty and not (_regions[k].mm as Dictionary).is_empty()
 				_regions[k].ready = false
+				if whole:
+					_regions[k].stash = true  # картинка цела: вернётся игрок - покажем её, а не соберём заново
+					continue
 				_waste.append_array((_regions[k].mm as Dictionary).values())
 				_regions[k].mm = {}
 				_regions[k].sums = {}
@@ -833,6 +848,21 @@ func _swap_step() -> void:
 					_ready_made(k)
 		if not G.player.active:
 			_hasten(s)
+
+
+## Дом прятали под модель, и с тех пор в нём ничего не изменилось: прежняя картинка годится, показываем её в этом же кадре.
+func _from_stash(s: Swap) -> bool:
+	if not s.on or s.rough.is_empty() or not s.rough.all(func(k: Vector3i) -> bool: return _regions[k].has("stash") and _regions[k].live and not _regions[k].dirty):
+		return false
+	s.begun = true
+	s.keys = s.rough
+	_hide(s.ids, false)
+	for k: Vector3i in s.keys:
+		_regions[k].erase("stash")
+		_regions[k].ready = true
+		_veil(k, true, true)
+	_swapped(s)
+	return true
 
 
 ## Картинку дома целиком уже сложил рабочий поток, см. Build.first: перебирать детали не надо.
@@ -1574,6 +1604,7 @@ func _sleep_region(k: Vector3i) -> void:
 	r.body = null
 	r.seen = false
 	r.ready = false
+	r.erase("stash")
 	for m: String in r.mm:
 		(r.mm[m] as Node3D).visible = false
 		_waste.append(r.mm[m])
@@ -2383,6 +2414,9 @@ func _finish(j: Dictionary, hard := false) -> void:
 	var look := int(j.lod) * 4 + int(j.clad) * 2 + int(j.puff)
 	var soft: bool = not hard and r.get("seen", false) and r.get("look", look) != look
 	r.look = look
+	if (r.get("ghosts", []) as Array).any(func(n: Variant) -> bool: return is_instance_valid(n)):
+		for n: MultiMeshInstance3D in (r.mm as Dictionary).values():
+			Melt.finish(n)
 	for n: Variant in r.get("ghosts", []):
 		if is_instance_valid(n):
 			(n as Node).queue_free()
@@ -3519,6 +3553,7 @@ func _awake(asleep: Array) -> void:
 		# Остальное в игре тоже встаёт по частям, ближнее первым: сразу целиком - только то, до чего рукой подать.
 		var near: bool = town or G.player.active and _region_gap(asleep[i][1]) > CLOSE
 		up.calm = near or float(asleep[i][0]) > 2.5 * REGION
+		_loud = _loud or not up.calm
 		if near and float(asleep[i][0]) <= 2.5 * REGION:
 			up.want = true
 		if i > 0 and Time.get_ticks_usec() > until + G.us(5000):
@@ -3591,13 +3626,16 @@ func _each_frame(dt: float) -> void:
 	# Смену подробности разносим по кадрам: у деревни разом меняется десяток участков, и кадр вставал колом.
 	var next: Variant = null
 	var best := INF
-	if not _slow.is_empty() and not _slow.want and _todo.keys().any(func(k: Vector3i) -> bool: return _regions.has(k) and _regions[k].live and _regions[k].get("want", false) and not _held.has(k) and _flat_gap(k) < CLOSE * 2.0):
+	# Пока один участок собирают, новых из очереди не берут: перебирать её всю каждый кадр незачем.
+	var look: bool = _slow.is_empty() or _loud or Engine.get_process_frames() % 4 == 0
+	if look and not _slow.is_empty() and not _slow.want and _todo.keys().any(func(k: Vector3i) -> bool: return _regions.has(k) and _regions[k].live and _regions[k].dirty and _regions[k].get("want", false) and not _regions[k].has("waking") and not _held.has(k) and _flat_gap(k) < CLOSE * 2.0):
 		# У стены дом стоит моделью: чужая перерисовка уступает и начнётся заново.
 		var late_: Vector3i = _slow.k
 		_slow = {}
 		if _regions.has(late_) and _regions[late_].live:
 			_hush(_regions[late_])
-	for k: Vector3i in _todo.keys():
+	_loud = false
+	for k: Vector3i in _todo.keys() if look else []:
 		if not _regions.has(k):
 			_todo.erase(k)
 			continue

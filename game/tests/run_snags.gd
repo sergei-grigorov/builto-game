@@ -397,7 +397,7 @@ func _count(id: String, when: String) -> void:
 				rs[p.den] = true
 		# Подробность участку назначают сразу, а картинку под неё складывают потом: сличать их можно, когда всё дорисовано.
 		if not await T.till(func() -> bool: return rs.keys().all(_drawn_up), 25.0):
-			blind.append("дом %d не дорисован за 25 с" % i)
+			blind.append("дом %d не дорисован за 25 с: %s" % [i, "; ".join(rs.keys().filter(func(k: Vector3i) -> bool: return not _drawn_up(k)).map(_stuck))])
 		seen += _drawn(rs, blind)
 		var need: int = _were.get_or_add(i, have)
 		if need == 0:
@@ -410,6 +410,15 @@ func _count(id: String, when: String) -> void:
 	T.ok(missed.is_empty(), "%s: каждый раскрытый дом вблизи показан деталями, не показаны %s" % [when, missed])
 	T.ok(houses > 0 and bad.is_empty(), "%s: домов %d, брёвен %d%s" % [when, houses, logs, "" if bad.is_empty() else ", " + "; ".join(bad)])
 	T.ok(seen > 0 and blind.is_empty(), "%s: нарисованы все %d%s" % [when, seen, "" if blind.is_empty() else ", " + "; ".join(blind.slice(0, 6))])
+
+
+## Чего ждёт участок.
+func _stuck(k: Vector3i) -> String:
+	var B := G.build
+	var r: Dictionary = B._regions[k]
+	var h: Dictionary = B._held.get(k, {})
+	var raw := (h.get("nodes", []) as Array).filter(func(n: Variant) -> bool: return is_instance_valid(n) and n is Fitted and (n as Fitted).raw).size()
+	return "%s грязен %s, в очереди %s, держат %s (готов к подмене %s, нерезаных %d), собирают %s, подмена %s, просыпается %s, просят %s, показан %s, до него %.1f, правка %d, живёт %s, подмен в деле %d" % [k, r.dirty, B._todo.has(k), not h.is_empty(), h.has("set"), raw, B._slow.get("k", "-"), r.has("swap"), r.has("waking"), r.get("want", false), r.get("seen", false), B._region_dist(k), int(r.rev), r.live, B._swaps.size()]
 
 
 ## Стоит ли на участке картинка той подробности, какая ему назначена.

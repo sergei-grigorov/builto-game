@@ -157,7 +157,7 @@ var known := {}  # дома, которые уже видели
 var young := {}  # а этих ещё ни разу: дом -> кадров
 
 func watch_swaps() -> void:
-	if now == "" or now.begins_with("!") or now == "прыжок":
+	if not peep and (now == "" or now.begins_with("!") or now == "прыжок"):
 		return
 	var me := G.flat(P.global_position)
 	for id: String in G.folk.quarter.towns:
@@ -193,7 +193,7 @@ func watch_swaps() -> void:
 
 ## Проём без окна или двери в показанном доме ближе пятнадцати метров: ни одного кадра.
 var holes := {}  # что -> [кадров, где впервые]
-var peep := false  # игрока перенесли сразу внутрь дома: смотрим только на проёмы
+var peep := false  # игрока перенесли сразу внутрь дома: смотрим и на проёмы, и на то, чем он стоит
 var peeped := 0
 
 
@@ -233,7 +233,7 @@ func _judge(who: String, model: bool, parts: int, ids := []) -> void:
 	var q: Array = swaps.get_or_add(bad, [0, {}])
 	q[0] += 1
 	if not (q[1] as Dictionary).has(who):
-		q[1][who] = "%s%s" % [now, "; нет: " + G.build.missing(ids) if bad == "кусок" and not ids.is_empty() else ""]
+		q[1][who] = "%s%s" % ["в избе" if peep else now, "; нет: " + G.build.missing(ids) if bad == "кусок" and not ids.is_empty() else ""]
 
 
 func tell_swaps() -> void:

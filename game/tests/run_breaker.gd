@@ -259,6 +259,8 @@ func _s() -> void:
 	ok = await _wait(func() -> bool: return not B.on(), 600.0, 6.0)
 	T.ok(ok, "дошли до берега")
 	await T.sec(1.0)
+	# От шлюпки к берегу последние шаги идут вброд: ждём, пока выйдут.
+	await T.till(func() -> bool: return crew.mates.all(func(m: Dictionary) -> bool: return crew.person(m) != null and Seaway.depth(crew.person(m).global_position) < 0.9), 20.0)
 	var men := crew.mates.map(func(m: Dictionary) -> Person: return crew.person(m)).filter(func(q: Person) -> bool: return q != null)
 	T.ok(men.size() == 5 and men.all(func(q: Person) -> bool: return Seaway.depth(q.global_position) < 0.9), "люди живы и на берегу: %d, глубина %s" % [men.size(), men.map(func(q: Person) -> float: return snappedf(Seaway.depth(q.global_position), 0.1))])
 	T.ok(crew.count("waterskin") + crew.count("bread") > 10, "припас на берегу: воды %d, хлеба %d" % [crew.count("waterskin"), crew.count("bread")])

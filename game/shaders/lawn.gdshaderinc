@@ -53,7 +53,7 @@ vec3 turf_edge(vec3 place, vec3 eye, vec2 here, float sure, inout vec2 top_at, i
 			vec2 off = vec2(-1.0, 0.0) * textureLod(lawn_map, (top_at + vec2(0.25, 0.0)) / 128.0, 0.0).r
 				+ vec2(0.5, -0.866) * textureLod(lawn_map, (top_at + vec2(-0.125, 0.2165)) / 128.0, 0.0).r
 				+ vec2(0.5, 0.866) * textureLod(lawn_map, (top_at + vec2(-0.125, -0.2165)) / 128.0, 0.0).r;
-			bend = vec3(off / max(length(off), 0.001), 1.0 - clamp(a + b * h, 0.0, 1.0));
+			bend = vec3(off / max(length(off), 0.001), (1.0 - clamp(a + b * h, 0.0, 1.0)) * clamp(tall / LEDGE * 1.6 - 0.6, 0.0, 1.0)); // у ямы свой валик, и подушка там сходит на нет вместе с бликом
 		}
 	}
 	if (on) return vec3(1.0, 1.0, 0.0);

@@ -57,9 +57,9 @@ void fragment() {
 		// Именно в этой полосе, до 0,64 м вниз, телефон и рисовал вместо стенки синеву и черноту.
 		// Но с той стороны валика, где дёрн цел, земля просела вместе с ним: там трава, а не голая щель вдоль края.
 		if (round_in > 0.5) {
-			vec2 here = COLOR.a < 0.09 ? textureLod(lawn_map, place.xz / 128.0, 0.0).rg : vec2(0.0);
-			g = here.y > 0.45 ? step(0.5, here.x) : 0.0;
-			px = 0.0001;
+			vec2 here = COLOR.a < 0.12 ? textureLod(lawn_map, place.xz / 128.0, 0.0).rg : vec2(0.0);
+			g = here.y > 0.45 ? step(0.5, here.x) * st(0.12, 0.06, COLOR.a + nz.x * 0.05) : 0.0;
+			px = 0.30; // где дёрн сполз вместе с землёй, он редеет, а не обрывается
 		}
 	} else if (round_in > 0.0 && !melt && face.y > 0.25) {
 		vec2 here = textureLod(lawn_map, place.xz / 128.0, 0.0).rg;
@@ -81,7 +81,11 @@ void fragment() {
 		}
 	}
 	// На стенках ямы трава не растёт, что бы ни говорила карта: она смотрит сверху и отвесной стенки не видит.
-	if (turf.w < 0.5) g = min(g, st(0.46, 0.68, face.y + nz.x * 0.2));
+	if (turf.w < 0.5) {
+		float flat_ = st(0.46, 0.68, face.y + nz.x * 0.2);
+		if (flat_ < 1.0) px = max(px, 0.30);
+		g = min(g, flat_);
+	}
 	float grass = clamp((g - 0.5) / px + 0.5, 0.0, 1.0);
 	float snowy = snow_lies(max(season_b.x, -UV2.y), nz.y * 0.7 + near.w * 0.6 + min(face.y * 2.0 - 1.45 + nz.x * 0.4, 0.0) * 3.0 * (1.0 - clamp(-UV2.y * 12.0, 0.0, 1.0)), max(fwidth(nz.y) * 1.4, 0.03));
 	bool cap = UV.y < 1.01 && UV.y + UV2.x > 1.06; // снег на скале

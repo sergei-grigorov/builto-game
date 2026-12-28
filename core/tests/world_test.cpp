@@ -755,7 +755,7 @@ TEST_CASE("Валик дёрна лежит на земле, как бы ни к
         std::uint32_t seed;
         float x, z;
     };
-    int sections = 0, hang = 0, gap = 0;
+    int sections = 0, hang = 0, gap = 0, steps = 0, folds = 0, jumps = 0;
     for (const Spot q : {Spot{7, 6.32F, 8.25F}, Spot{42, 18.06F, -17.94F}, Spot{7, -4.42F, 4.05F},
                          Spot{11, 20.67F, 90.82F}, Spot{11, 0.74F, -8.45F}})
         for (int form = 0; form < 3; ++form) {
@@ -792,6 +792,23 @@ TEST_CASE("Валик дёрна лежит на земле, как бы ни к
             for (int k = 0; k < 9; ++k) {
                 const std::int32_t rx = cx + k % 3 - 1, rz = cz + k / 3 - 1;
                 const MeshData m = w.rims(rx, rz);
+                // Соседние сечения: корни идут в ту же сторону, что и край, иначе дёрн смят.
+                for (std::size_t t = 0; t < m.idx.size(); ++t) {
+                    const auto a = static_cast<std::size_t>(m.idx[t]),
+                               b = static_cast<std::size_t>(m.idx[t % 3 == 2 ? t - 2 : t + 1]);
+                    if (a % 9 != 4 || b % 9 != 4 || a >= b)
+                        continue;
+                    const auto way = [&](std::size_t n, std::size_t e) {
+                        return m.pos[(b - 4 + n) * 3 + e] - m.pos[(a - 4 + n) * 3 + e];
+                    };
+                    if (std::hypot(way(4, 0), way(4, 2)) < 0.06F)
+                        continue; // сечения почти в одном месте: перехлёст в палец не виден
+                    ++steps;
+                    folds += way(0, 0) * way(4, 0) + way(0, 2) * way(4, 2) < 0 ? 1 : 0;
+                    jumps += std::fabs(way(4, 1)) > 0.12F + 0.6F * std::hypot(way(4, 0), way(4, 2))
+                                 ? 1
+                                 : 0;
+                }
                 for (std::size_t v = 0; v + 26 < m.pos.size(); v += 27) {
                     const auto over = [&](std::size_t n, float up) {
                         const float x = m.pos[v + n * 3] + static_cast<float>(rx) * CHUNK,
@@ -811,6 +828,9 @@ TEST_CASE("Валик дёрна лежит на земле, как бы ни к
     CHECK(sections > 400);
     CHECK(hang * 200 <= sections); // было до метра с лишним под каждым пятнадцатым
     CHECK(gap * 50 <= sections);
+    CHECK(steps > 400);
+    CHECK(folds * 200 <= steps);
+    CHECK(jumps * 200 <= steps);
 }
 
 TEST_CASE("Карта дёрна: на лугу трава, на дороге её нет, у ямы край и свисающий валик") {

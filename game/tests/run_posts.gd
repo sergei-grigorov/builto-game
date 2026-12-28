@@ -24,12 +24,18 @@ func run(t: Node, seed_v: int) -> void:
 		s.mates = []
 		var roles := ["helm", "sail", "sail", "cook", "guard"]
 		for i in 5:
-			var m := {"village": v.id, "index": i, "name": "Матрос %d" % i, "role": "", "job": "stay", "work": "hunter", "fed": G.sky.time, "tired": 0.0, "at": G.arr(P.global_position), "post": G.arr(P.global_position)}
+			var m := {"village": v.id, "index": i, "name": "Матрос %d" % i, "role": "", "job": "stay", "work": "hunter", "fed": G.sky.time, "tired": 0.0, "at": G.arr(ship.global_transform * Mate.on_deck(ship, Vector3((i % 3 - 1) * 0.8, 0, i * 0.6))), "post": G.arr(P.global_position)}
 			s.mates.append(m)
 			s._bring(m)
 			s.set_role(m, roles[i], ship)
 		s.go = true
 		s.course = ship.global_rotation.y
+		# Корпус галеона лепится дольше двух секунд, а до штурвала с середины палубы идут ногами.
+		var wheel := Vector3.INF
+		for p in ship.parts:
+			if p.item == "helm":
+				wheel = p.xf.origin
+		await t.till(func() -> bool: return not ship.bare() and s.person(s.mates[0]) != null and (ship.global_transform.affine_inverse() * s.person(s.mates[0]).global_position).distance_to(wheel) < 1.5, 60.0)
 		await t.sec(2.0)
 		for m: Dictionary in s.mates:
 			var b := s.person(m).brain as Mate

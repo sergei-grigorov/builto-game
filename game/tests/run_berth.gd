@@ -122,7 +122,7 @@ func _why(s: Squad, v: Vehicle, when: String) -> void:
 	print("    ", when, ": час ", snappedf(G.sky.hour(), 0.1), " вода ", snappedf(v.water, 0.01), " тревога «", s.alert, "» отсеки ", v.bilge.rooms.map(func(r: Dictionary) -> float: return snappedf(float(r.water), 0.01)) if "rooms" in v.bilge else "", " крен ", snappedf(rad_to_deg(v.global_basis.y.angle_to(Vector3.UP)), 0.1))
 	for m: Dictionary in s.mates.slice(0, 5):
 		var q := s.person(m)
-		print("      ", m.name, " ", m.role, " ", q.state if q else "-", " сыт ", snappedf(G.sky.time - float(m.fed), 0.01), " ", (q.brain as Mate).task if q and q.brain is Mate else "", " ", (q.brain as Mate).post.at if q and q.brain is Mate else "", " цель ", (q.brain as Mate)._goal.get("at", "") if q and q.brain is Mate else "", " вахта ", m.get("watch", false))
+		print("      ", m.name, " ", m.role, " ", q.state if q else "-", " сыт ", snappedf(G.sky.time - float(m.fed), 0.01), " ", (q.brain as Mate).task if q and q.brain is Mate else "", " ", (q.brain as Mate).post.get("at", "-") if q and q.brain is Mate else "", " цель ", (q.brain as Mate)._goal.get("at", "") if q and q.brain is Mate else "", " вахта ", m.get("watch", false))
 
 
 func _inside(t: Node, v: Vehicle, l: Dictionary, name: String, at: Vector3) -> void:

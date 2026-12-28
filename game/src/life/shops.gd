@@ -126,6 +126,23 @@ func keeper(v: Dictionary, shop: Dictionary) -> Person:
 	return q if is_instance_valid(q) and (q as Person).brain is Vendor and ((q as Person).brain as Vendor).here else null
 
 
+## Смотрит на прилавок, а за ним стоит лавочник: торгуют и так. На склоне покупатель ниже прилавка, и самого лавочника ему загораживает доска.
+func across(a: Acts, at: Vector3) -> void:
+	var p := G.player
+	for men: Dictionary in _men.values():
+		for q: Variant in men.values():
+			if not is_instance_valid(q) or not (q as Person).brain is Vendor or not ((q as Person).brain as Vendor).here:
+				continue
+			var way := ((q as Person).global_position - p.global_position) * Vector3(1, 0, 1)
+			if way.length() > 3.2 or absf((q as Person).global_position.y - p.global_position.y) > 1.6 or G.flat(at).distance_to(G.flat((q as Person).global_position)) > 2.0:
+				continue
+			if way.normalized().dot((p.look() * Vector3(1, 0, 1)).normalized()) < 0.9:
+				continue
+			a.label = (q as Person).brain.label(q)
+			(q as Person).brain.options(a, q)
+			return
+
+
 # --- стройка
 
 
