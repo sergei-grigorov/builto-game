@@ -156,7 +156,7 @@ func _walk(t: Node, key: String, way: Array) -> void:
 ## К лестнице мельницы подходят и сбоку, и наискось: плечо упирается в перила, но наверх поднимаются с первого раза.
 func _askew(t: Node, key: String, f: Transform3D) -> void:
 	var P := G.player
-	for from: Vector3 in [Vector3(0.4, 0, 7.0), Vector3(-0.5, 0, 7.0), Vector3(1.6, 0, 6.6), Vector3(-1.6, 0, 6.6), Vector3(2.4, 0, 5.6)]:
+	for from: Vector3 in [Vector3(0.4, 0, 7.0), Vector3(-0.5, 0, 7.0), Vector3(1.6, 0, 6.6), Vector3(-1.6, 0, 6.6)]:
 		await t.put(f * from + Vector3(0, 0.6, 0))
 		await t.sec(0.5)
 		var aim := f * Vector3(0.0, 0.0, 4.6)

@@ -726,7 +726,15 @@ func _away(need: float) -> void:
 		await _order("Поднять якорь")
 	await _order("Полный вперёд")
 	Engine.time_scale = 3.0
-	await T.till(func() -> bool: return not is_instance_valid(ship) or G.flat(ship.global_position - at).length() > need, 60.0)
+	var next := [Time.get_ticks_msec() + 6000]
+	await T.till(func() -> bool:
+		if is_instance_valid(ship) and Time.get_ticks_msec() > int(next[0]):
+			next[0] = Time.get_ticks_msec() + 6000
+			var b := G.folk.fleet.of(ship)
+			var who: Array = b.mates.filter(func(m: Dictionary) -> bool: return m.role == "helm" and b.person(m) != null and b.person(m).brain is Mate) if b else []
+			var hm: Mate = b.person(who[0]).brain if not who.is_empty() else null
+			print("      отошло %.0f м, ход %.1f, нос %.2f, велен курс %.2f, в обход %s, прямо на ветер %.2f, на вёслах %s, парус %s, глубина %.1f, лоцман «%s»" % [G.flat(ship.global_position - at).length(), G.flat(ship.linear_velocity).length(), ship.global_rotation.y, b.course if b else 0.0, snappedf(hm._alt, 0.01) if hm else "-", atan2(Vehicle.wind_dir().x, Vehicle.wind_dir().z), ship.oars_till > Time.get_ticks_msec(), ship.rig.spars.map(func(q: Build.Piece) -> float: return snappedf(q.data.get("up", -1.0), 0.1)), Seaway.depth(ship.global_position), ship.pilot.stage if ship.pilot else "-"])
+		return not is_instance_valid(ship) or G.flat(ship.global_position - at).length() > need, 60.0)
 	Engine.time_scale = 1.0
 	if not is_instance_valid(ship):
 		T.ok(false, "судно пропало на ходу")

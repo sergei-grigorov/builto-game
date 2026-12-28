@@ -1512,12 +1512,16 @@ func _by_oars(dt: float) -> bool:
 	if _oars_t <= 0.0:
 		_oars_t = 1.0
 		var was := _oars
-		_oars = not ship.rows.is_empty() and s.alert == "" and ship.water <= 0.12 and DeckLine.able(ship) > 0
+		_oars = _can_row()
 		if _oars and not was:
 			G.say(Lang.t("%s: ветер в лоб, убираем паруса и идём на вёслах") % m.name)
 	if _oars:
 		ship.oars_till = Time.get_ticks_msec() + 1500
 	return _oars
+
+
+func _can_row() -> bool:
+	return not ship.rows.is_empty() and s.alert == "" and ship.water <= 0.12 and DeckLine.able(ship) > 0
 
 
 ## Круче этого к ветру судно не идёт.
@@ -1545,7 +1549,10 @@ func _steer(q: Person, dt: float) -> void:
 			ship.throttle = move_toward(ship.throttle, 0.0, dt)
 			return
 	var fw := -ship.global_basis.z
-	var off := angle_difference(ship.global_rotation.y, _shoal(_tack(dt), fw, dt))
+	var yaw := _shoal(_tack(dt), fw, dt)
+	if _alt != INF and not _sails_to(yaw, false):
+		_by_oars(dt)  # в обход мели осталось только против ветра: паруса долой, и об этом говорят
+	var off := angle_difference(ship.global_rotation.y, yaw)
 	if ship.led:
 		return
 	# Судно впереди: берёт в обход.
@@ -1589,8 +1596,11 @@ func _shoal(want: float, fw: Vector3, dt: float) -> float:
 		return want  # уже на мелком: выводит Pilot или паруса
 	if _alt != INF and _clear(_alt, far) >= need and _sails_to(_alt):
 		return _alt
-	for i in range(1, 16):
-		if i == 2 and _board_t > 0.0:
+	# Сперва туда, куда несут паруса, но не назад; потом против ветра на вёслах, если есть кому грести: носом к ветру под парусами судно стоит.
+	for n in range(1, 24):
+		var row := n > 8
+		var i := n - 8 if row else n
+		if n == 2 and _board_t > 0.0:
 			# На этом галсе мелко, и чуть в стороне тоже: ложатся на другой. Уваливать дальше - терять всё, что вышли к ветру.
 			var w := Vehicle.wind_dir()
 			var other := wrapf(atan2(w.x, w.z) - _wide() * _board, -PI, PI)
@@ -1603,7 +1613,7 @@ func _shoal(want: float, fw: Vector3, dt: float) -> float:
 		var near := 1.0 if angle_difference(want, ship.global_rotation.y) >= 0.0 else -1.0
 		for side: float in [near, -near]:
 			var yaw := wrapf(want + side * i * 0.2, -PI, PI)
-			if _clear(yaw, far) < need or not _sails_to(yaw):
+			if _clear(yaw, far) < need or not _sails_to(yaw, row):
 				continue
 			if _alt == INF and G.sky.time - _cried > 0.02:
 				_cried = G.sky.time
@@ -1628,8 +1638,8 @@ func _clear(yaw: float, far: float) -> float:
 
 
 ## Пускает ли туда ветер: на вёслах - куда угодно.
-func _sails_to(yaw: float) -> bool:
-	if ship.rig.spars.is_empty() or not ship.rows.is_empty():
+func _sails_to(yaw: float, row := true) -> bool:
+	if ship.rig.spars.is_empty() or row and _can_row():
 		return true
 	var w := Vehicle.wind_dir()
 	return absf(angle_difference(atan2(w.x, w.z), yaw)) > _wide() - 0.1

@@ -963,7 +963,7 @@ func _sail(t: Dictionary, s: Vehicle, hull: Array, walls: Array, home: Vector3, 
 				D._moor(t)
 			if not dock and s.global_position.distance_to(home) > 200.0:
 				return [hit, true]
-		elif dock and t.has("path") and (t.path as Array).size() < 2:
+		elif dock and t.leg == "dock" and t.has("path") and (t.path as Array).size() < 2:  # cast посреди пути - разворот на новую дорогу, а не конец
 			return [hit, G.flat(s.global_position).distance_to(G.flat(home)) < 1.0]
 		else:
 			D._slide(t, s, 0.2)
@@ -1042,7 +1042,7 @@ func _live(w: Dictionary, k: String, walls: Array) -> void:
 				break
 		if t.leg != "stay":
 			_bars(k, s, {"at": G.arr(s.global_position), "yaw": s.global_rotation.y, "gate": G.arr(s.global_position)}, {"at": spot.at, "yaw": spot.yaw, "gate": spot.gate}, float(c.deep))
-		T.ok(t.leg == "stay" and s.global_position.distance_to(home) < 1.5 and hit == 0, "%s: игра подвела судно к стенке, шагов корпуса в причале %d, до места %.1f, нога %s" % [k, hit, s.global_position.distance_to(home), t.leg])
+		T.ok(t.leg == "stay" and G.flat(s.global_position).distance_to(G.flat(home)) < 1.0 and hit == 0, "%s: игра подвела судно к стенке, шагов корпуса в причале %d, до места %.1f, нога %s" % [k, hit, G.flat(s.global_position).distance_to(G.flat(home)), t.leg])  # в плане: место записано по воде, а судно сидит в ней на свою осадку
 	Engine.time_scale = 1.0
 	G.folk.harbor.trips.erase(t)
 	G.folk.harbor._crew_off(t)
