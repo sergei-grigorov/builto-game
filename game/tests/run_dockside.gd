@@ -991,10 +991,16 @@ func _live(w: Dictionary, k: String, walls: Array) -> void:
 	var hit := 0
 	var shots := 0
 	var way := []
+	var slow := false
 	for i in 60 * 400:
 		await T.get_tree().physics_frame
 		if not is_instance_valid(s) or not t in G.folk.harbor.trips:
 			break
+		if not slow and t.leg == "cast" and t.has("path"):
+			# Кадр длиной в три секунды - не прыжок часов.
+			slow = true
+			D.sail(t, s, G.folk.villages[t.from], 3.0 / Sky3D.DAY, 3.0, not t.get("dolls", false))
+			T.ok(not t.has("whisk"), "%s: от долгого кадра судно не перескакивает на чистую воду" % k)
 		if Warp.hits(hull, s.global_position, s.global_rotation.y, walls):
 			hit += 1
 			where["%s %s" % [t.leg, s.global_position.round()]] = true

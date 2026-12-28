@@ -1450,7 +1450,8 @@ func sail(t: Dictionary, s: Vehicle, a: Dictionary, gone: float, dt: float, near
 	if t.plan != "" and s.global_position.distance_to(me.global_position) > Skyline.FAR and not t.get("hired", false) and not t.get("lift", false) and me.deck != s:
 		_away(t, s)
 		return
-	var skip := gone * Sky3D.DAY
+	# Прыжок часов - это сон и тюремная скамья, под тёмным экраном. Долгий кадр - не прыжок: судно лишь отстало и дойдёт на глазах само.
+	var skip := gone * Sky3D.DAY - dt * maxf(G.sky.speed, 1.0)
 	match t.leg:
 		"stay":
 			_stay(t, s, b, gone)

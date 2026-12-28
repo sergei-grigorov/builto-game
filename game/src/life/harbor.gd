@@ -525,6 +525,7 @@ func _sail(t: Dictionary, dt: float) -> void:
 			_strike(t.camp)
 		return
 	if s != null and s.driven and not s.lost and not s.sunk and _men.has(t.id) and _hands_on(t) > 0:
+		t.last = G.sky.time  # пока правит чужой, рейс не идёт: отдаст штурвал - судно не прыгнет на всё это время вперёд
 		return  # у штурвала чужой, но команда на месте: разбирается с ним сама, см. Seize
 	if s == null or s.lost or s.sunk or a.is_empty() or b.is_empty() or s.driven:
 		trips.erase(t)

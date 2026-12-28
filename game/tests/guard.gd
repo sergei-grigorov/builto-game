@@ -13,6 +13,16 @@ var _was := {}
 var _start := {}  # где кто стоял в начале этого шага: что сдвинуто между шагами, переставила сама проверка
 
 const CLOSE := 60.0
+var _clock := -1.0
+var _skipped := -100  # в каком кадре проверка перевела часы
+
+
+## Часы перевели, и судно прошло свой путь разом, а человек на нём с места не сошёл. В игре часы прыгают только под тёмным экраном.
+func _with_hull(o: Person, w: Array, p: Vector3) -> bool:
+	var h := o.hull()
+	return Engine.get_process_frames() - _skipped <= 3 and h != null and is_same(h.get_instance_id(), w[4]) and (h.global_transform.affine_inverse() * p).distance_to(w[5]) < 0.6
+
+
 var _me := Vector3.INF
 var _folk: Node = null
 
@@ -74,6 +84,9 @@ func _physics_process(_dt: float) -> void:
 	if not on or G.player == null or not is_instance_valid(G.player) or not G.player.active or G.folk == null or not is_instance_valid(G.folk):
 		_was.clear()
 		return
+	if _clock >= 0.0 and (G.sky.time - _clock) * Sky3D.DAY > 60.0:
+		_skipped = Engine.get_process_frames()
+	_clock = G.sky.time
 	var me := G.player.global_position
 	if _me == Vector3.INF or me.distance_to(_me) > 12.0 or Rim._fresh > 0.0 or G.player.asleep:
 		_was.clear()  # игрока перенесли: он ещё ничего здесь не видел
@@ -92,14 +105,15 @@ func _physics_process(_dt: float) -> void:
 		if _was.has(id):
 			var w: Array = _was[id]
 			if p.distance_to(w[0]) > JUMP and not o._veiled:
-				var ship := o.brain != null and Comings.aboard(p)
+				var ship := o.brain != null and Comings.aboard(p) or _with_hull(o, w, p)
 				if not ship and (seen(w[0]) or seen(p)):
 					if _start.has(id) and p.distance_to(_start[id]) > JUMP and minf(p.distance_to(me), (w[0] as Vector3).distance_to(me)) < CLOSE:
 						near.append("%s на %.1f м в %.0f м" % [who(o), p.distance_to(w[0]), minf(p.distance_to(me), (w[0] as Vector3).distance_to(me))])
 					_note("прыжок", "%s на %.1f м, до игрока %.0f м, %s -> %s" % [who(o), p.distance_to(w[0]), p.distance_to(me), (w[0] as Vector3).snappedf(0.1), p.snappedf(0.1)])
 		elif not first and not swaps(o.brain) and not o.has_meta("swap") and seen(p):
 			_note("появился", "%s в %.0f м" % [who(o), p.distance_to(me)])
-		now[id] = [p, who(o) if not _was.has(id) or Engine.get_physics_frames() % 30 == id % 30 else _was[id][1], swaps(o.brain) or o.has_meta("swap"), o.pname]
+		var on_ := o.hull()
+		now[id] = [p, who(o) if not _was.has(id) or Engine.get_physics_frames() % 30 == id % 30 else _was[id][1], swaps(o.brain) or o.has_meta("swap"), o.pname, on_.get_instance_id() if on_ else 0, on_.global_transform.affine_inverse() * p if on_ else p]
 	for id: int in _was:
 		if not now.has(id) and not _was[id][2] and seen(_was[id][0]) and not _mourned(_was[id][3]):
 			_note("пропал", "%s в %.0f м" % [_was[id][1], (_was[id][0] as Vector3).distance_to(me)])

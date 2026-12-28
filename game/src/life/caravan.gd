@@ -142,7 +142,7 @@ static func _shore(p: Vector3) -> Vector3:
 func _of(f: Dictionary) -> Dictionary:
 	var id := int(f.id)
 	if not _run.has(id):
-		_run[id] = {"nodes": [], "on": {}, "laying": 0, "tying": false, "nb": 0.0, "bank": [], "move": false, "ropes": [], "t": 0.0, "men": 0, "seen": 0.0}
+		_run[id] = {"nodes": [], "on": {}, "laying": 0, "tying": false, "nb": 0.0, "bank": [], "move": false, "ropes": [], "t": 0.0, "men": 0, "seen": 0.0, "at": {}, "cross": {}}
 	return _run[id]
 
 
@@ -174,6 +174,8 @@ func step(f: Dictionary, dt: float) -> bool:
 				f.stage = "night"
 				r.bank = _haven(f)
 				return false
+			if near and not (r.cross as Dictionary).is_empty() and float(r.t) < WAIT:
+				return false  # с ночлега ещё расходятся по своим плотам: пока те стоят борт о борт, не трогаются
 			r.nb = move_toward(float(r.nb), 0.0, dt / 8.0)
 			if near:
 				# Ждут, пока все сядут; кто пропал, того не ждут.
@@ -391,10 +393,14 @@ func serve(f: Dictionary, q: Person, i: int, wood: Vector3) -> Array:
 		t = Transform3D(Basis(Vector3.UP, float(o[1])), o[0])
 	b.bound = Vector3.INF
 	if f.stage == "night" and float(r.nb) >= 1.0 or (r.bank as Array).is_empty() and f.stage == "night":
+		r.at.erase(i)
+		r.cross.erase(i)
 		return _rest(f, r, q, i)
 	if q.state == "sleep":
 		q._get_up()
 	b.task = ""
+	if not _cross(r, q, i, s, t):
+		return [Vector3.INF, 0.0]
 	LogRaft.stand(q, t, s[1])
 	if q.state != "sit" and r.move:
 		b.task = LogRaft.seat(s[1])[1]
@@ -402,6 +408,42 @@ func serve(f: Dictionary, q: Person, i: int, wood: Vector3) -> Array:
 		b.task = "wait"
 		q.state = "work"
 	return [Vector3.INF, 0.0]
+
+
+## С ночлега и с края плота - к своему месту по брёвнам. Место помнится в осях плота: тот может уже плыть. true - на месте.
+func _cross(r: Dictionary, q: Person, i: int, s: Array, t: Transform3D) -> bool:
+	var nodes: Array = r.nodes
+	var to: Vector3 = LogRaft.seat(s[1])[0]
+	var had: Array = r.at.get(i, [])
+	var p := q.global_position
+	if not had.is_empty() and had[0] < nodes.size() and is_instance_valid(nodes[had[0]]):
+		p = (nodes[had[0]] as LogRaft).global_transform * (had[1] as Vector3)
+	var me := t.affine_inverse() * p
+	var way := to - me
+	if way.length() < 0.25 or q.newborn() or Rim.leap(p, t * to):
+		r.at[i] = [s[0], to]
+		r.cross.erase(i)
+		return true
+	if had.is_empty() and way.length() > Person.STRIDE and not nodes.any(func(n: Variant) -> bool: return is_instance_valid(n) and _upon(n, p)):
+		(r.on as Dictionary).erase(i)  # не на плотах: сперва взойдёт, как все
+		r.cross.erase(i)
+		return false
+	me += way.limit_length(1.3 * q.lived)
+	r.at[i] = [s[0], me]
+	r.cross[i] = true
+	var w := t.basis * way
+	q._get_up()
+	q.state = "walk"
+	q.stroll = 1.3
+	q._yaw = atan2(-w.x, -w.z)
+	q.global_position = t * me
+	q.velocity = Vector3.ZERO
+	return false
+
+
+static func _upon(n: LogRaft, p: Vector3) -> bool:
+	var a := n.global_transform.affine_inverse() * p
+	return absf(a.x) < 2.0 and absf(a.z) < 3.0 and a.y > -0.4 and a.y < 1.2
 
 
 ## Кто на каком плоту: рулевой на первом, рулевой на последнем, остальные по порядку. [плот, место].
