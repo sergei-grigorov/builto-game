@@ -133,7 +133,7 @@ static var T: Dictionary = {
 		["box", Vector3(0, 2.90, 0), 3.4, 3.8, 5.1, "plank", {"b": [["door", 0, 0, 1.0, 2.0], ["win", 1.05, 3.3, 0.6, 0.6]], "l": [["win", 0, 1.2, 0.6, 0.6]], "r": [["win", 0, 3.3, 0.6, 0.6]]}, "", 0.12],
 		["deck", Vector3(0, 5.3, 0), 3.2, 3.4, 0.95], ["rungs", Vector3(1.15, 2.95, 1.6), 2.5],
 		["gable", Vector3(0, 8.0, 0), 3.4, 3.8, 1.9, "shingle", "plank"],
-		["steps", Vector3(0, -0.2, 5.1), Vector3(0, 2.92, 2.0), 1.1],
+		["steps", Vector3(0, -0.2, 5.1), Vector3(0, 2.92, 2.0), 1.5],
 		["stones", Vector3(-0.5, 5.4, -0.6)], ["sacks", Vector3(-1.0, 2.92, -0.9)]],
 		"spots": [["mill", Vector3(0.5, 2.98, 0.2), 0.4]]},
 	"watermill": {"n": "Водяная мельница", "size": Vector2(6.4, 8.0), "plot": Vector2(11, 11), "tall": 8.8, "floors": 2, "apart": true, "water": [Vector3(4.15, 0.95, 0.6), 1.95], "do": [

@@ -628,13 +628,25 @@ func _stair(dt: float) -> void:
 	for far: float in [0.20, 0.06]:
 		for h: float in [0.22, 0.30, 0.42, 0.56]:
 			var t := global_transform.translated(Vector3(0, h, 0))
-			if test_move(global_transform, Vector3(0, h, 0)) or test_move(t, to * far):
+			if test_move(global_transform, Vector3(0, h, 0)):
 				continue
 			var k := KinematicCollision3D.new()
-			if test_move(t.translated(to * far), Vector3(0, -h, 0), k) and k.get_normal().y > 0.7 and k.get_travel().length() < h - 0.01:
+			var by := to * far
+			if test_move(t, by, k):
+				# Над ступенью мешают перила, косяк или стена: у лестницы, на которую идут наискось, плечо всегда в перилах. Скользят вдоль них.
+				var n := k.get_normal() * Vector3(1, 0, 1)
+				if n.length() < 0.3:
+					continue
+				by = to.slide(n.normalized())
+				if by.length() < 0.2:
+					continue  # это уже стена, а не край входа
+				by = by.normalized() * far
+				if test_move(t, by):
+					continue
+			if test_move(t.translated(by), Vector3(0, -h, 0), k) and k.get_normal().y > 0.7 and k.get_travel().length() < h - 0.01:
 				global_position.y += h - k.get_travel().length() + 0.02
 				if m.length() < dt * 1.6:
-					global_position += to * minf(far, 0.09)  # упёрся вплотную, разгона нет: без этого подскакивал бы на месте
+					global_position += by.normalized() * minf(far, 0.09)  # упёрся вплотную, разгона нет: без этого подскакивал бы на месте
 				return
 
 

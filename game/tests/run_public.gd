@@ -81,6 +81,8 @@ func _one(t: Node, k: String, style: String, at: Vector3) -> void:
 	var way := _enter(key, f)
 	if not way.is_empty():
 		await _walk(t, key, way)
+		if Publics.kind(key) == "windmill_post":
+			await _askew(t, key, f)
 	# Издали: одна сетка на постройку.
 	var list := Publics.pieces(key)
 	for i in 40:
@@ -149,6 +151,28 @@ func _walk(t: Node, key: String, way: Array) -> void:
 			if p:
 				print("      рядом ", p.item, " ", (p.xf.origin - me).snappedf(0.01), " ", p.size.snappedf(0.01), " ", p.data.get("open", ""))
 	t.ok(done, "%s: вошёл ногами, не дошёл %.1f м" % [key, G.flat((way[1] as Vector3) - P.global_position).length()])
+
+
+## К лестнице мельницы подходят и сбоку, и наискось: плечо упирается в перила, но наверх поднимаются с первого раза.
+func _askew(t: Node, key: String, f: Transform3D) -> void:
+	var P := G.player
+	for from: Vector3 in [Vector3(0.4, 0, 7.0), Vector3(-0.5, 0, 7.0), Vector3(1.6, 0, 6.6), Vector3(-1.6, 0, 6.6), Vector3(2.4, 0, 5.6)]:
+		await t.put(f * from + Vector3(0, 0.6, 0))
+		await t.sec(0.5)
+		var aim := f * Vector3(0.0, 0.0, 4.6)
+		P.yaw = atan2(-(aim - P.global_position).x, -(aim - P.global_position).z)
+		var low := P.global_position.y
+		var took := 0.0
+		# Игрок держит стик вперёд и смотрит на лестницу; на ступенях поворачивается к двери.
+		while took < 6.0 and P.global_position.y < low + 2.2:
+			if P.global_position.y > low + 0.5:
+				var d := f * Vector3(0, 0, 1.0) - P.global_position
+				P.yaw = atan2(-d.x, -d.z)
+			P.stick = Vector2(0, -1)
+			await t.sec(0.1)
+			took += 0.1
+		P.stick = Vector2.ZERO
+		t.ok(P.global_position.y >= low + 2.2, "%s: на лестницу от %s поднялся на %.1f м за %.1f с, стоит %s" % [key, from, P.global_position.y - low, took, (f.affine_inverse() * P.global_position).snappedf(0.01)])
 
 
 func _bridge(t: Node, at: Vector3, style: String) -> void:
