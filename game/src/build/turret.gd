@@ -330,7 +330,7 @@ static func plan(s: Yard.Ship, o: Dictionary) -> Dictionary:
 	var cost := ceili(TAU * r * 0.8 * 3.2 * n + r * r * 6.0 + r * 5.0)
 	if o.get("walk", null) is Dictionary:
 		cost += _walk(d, b, c0, floors, modes, o.walk)
-	for k: String in ["paint", "paints", "ajar", "pegs", "nail"]:
+	for k: String in ["paint", "paints", "ajar", "pegs", "nail", "whole"]:
 		if o.has(k) and not (k == "paint" and o[k] is Dictionary):
 			d[k] = o[k]
 	if o.get("paint", null) is Dictionary:
@@ -348,10 +348,16 @@ static func plan(s: Yard.Ship, o: Dictionary) -> Dictionary:
 	d.glass = glass
 	var out := {"yard": true, "xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(c0.x, Shaped.KEEL.x * 0.5 + y - float(d.up), c0.y * side)), "size": Vector3(wide, high - low, wide), "data": d, "bad": "", "cost": cost, "need": {"plank": cost, "glass": glass}, "len": TAU * r * n}
 	var again := []
+	var whole: Array = (d.get("whole", []) as Array).duplicate()
 	for p in blocks(s, out) if not o.get("rough", false) else [] as Array[Build.Piece]:
 		again.append_array(_cut(s, p, holes, side)[1])
+		if int(p.data.get("row", 0)) >= 1000:
+			# Пояс стены бака считается обшитым и с вырезом: снимут башню - целый вернут на место, см. gone.
+			whole.append(_entry(p, _local(s, p), p.size, p.data.duplicate(true)))
 	if not again.is_empty():
 		d.again = again
+	if not whole.is_empty():
+		d.whole = whole
 	out.order = _order(d)
 	out.why = Lang.t("Башня, ярусов: %d, верх - %s. Вход: %s") % [n, ROOF[top_kind], DOORS[doors_n]]
 	return out
@@ -360,7 +366,7 @@ static func plan(s: Yard.Ship, o: Dictionary) -> Dictionary:
 ## Заказ, по которому поставлена эта деталь.
 static func _order(d: Dictionary) -> Dictionary:
 	var o := {}
-	for k: String in ["side", "x", "y", "r", "tiers", "roof", "doors", "style", "paint", "paints", "ajar", "pegs", "nail"]:
+	for k: String in ["side", "x", "y", "r", "tiers", "roof", "doors", "style", "paint", "paints", "ajar", "pegs", "nail", "whole"]:
 		if d.has(k):
 			o[k] = d[k]
 	o.x = d.get("want", d.x)
@@ -729,8 +735,10 @@ static func _entry(p: Build.Piece, xf: Transform3D, size: Vector3, data: Diction
 ## Доску пилят по краям проёма, а ту, что стоит поперёк порога или притолоки, - ещё и вдоль.
 static func _saw(s: Yard.Ship, p: Build.Piece, holes: Array, side: float) -> Array:
 	var gates := holes.filter(func(h: Array) -> bool: return h[0] != "body")
-	if int(p.data.side) != 0 and int(p.data.side) != int(side) and holes[0][0] != "slot" or int(p.data.get("row", 0)) >= 1000:
+	if int(p.data.side) != 0 and int(p.data.side) != int(side) and holes[0][0] != "slot" :
 		return [false, []]
+	if int(p.data.get("row", 0)) >= 1000 and _local(s, p).origin.x < 0.0:
+		return [false, []]  # корму не пилят, а поперечный пояс на носу дугой проходит сквозь башню бака и загородил бы вход
 	var port: bool = p.data.form == "port"
 	if gates.is_empty() and not port:
 		return [false, []]
@@ -1171,6 +1179,22 @@ static func gone(q: Build.Piece) -> void:
 			if minf(d.nip[0], d.nip[1]) > 90.0:
 				d.erase("nip")
 			Yard.replace(p, s.host, d)
+	for e: Dictionary in q.data.get("whole", []):
+		var from := float(e.data.at[0])
+		var to := float(e.data.at[1])
+		for p in s.skins.duplicate():
+			if int(p.data.get("row", 0)) == int(e.data.row) and float(p.data.at[0]) > from - 0.02 and float(p.data.at[1]) < to + 0.02:
+				Yard.drop(p, s.host)
+		if s.host:
+			s.host.attach(e.item, s.xf * G.arr_xf(e.xf).orthonormalized(), G.vec(e.size), e.data)
+		else:
+			G.build.add(e.item, s.xf * G.arr_xf(e.xf).orthonormalized(), G.vec(e.size), e.data)
+	if q.data.has("whole"):
+		Yard.touch()
+		s = Yard.ship_of(q)
+		for p in s.other if s else [] as Array[Build.Piece]:
+			if p != q and p.data.form == "turret":
+				carve(s, p.data.hole, float(p.data.side))  # на другом борту башня ещё стоит
 	Yard.touch()
 
 
