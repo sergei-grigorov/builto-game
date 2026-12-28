@@ -115,7 +115,9 @@ func _sought(t: Dictionary, a: Dictionary, b: Dictionary) -> bool:
 		_asks[t.id] = q
 		var from: Vector3 = a.p
 		var to: Vector3 = b.p
-		G.ask(q, "way", func() -> Array: return Ford.overland(from, to))
+		G.ask(q, "way", func() -> Array:
+			var dry := Ford.overland(from, to)
+			return [dry] if not dry.is_empty() else Ford.ferried(from, to))  # за реку - на плоту, где она уже
 		return true
 	if _asks[t.id].way == null:
 		return true
@@ -126,7 +128,10 @@ func _sought(t: Dictionary, a: Dictionary, b: Dictionary) -> bool:
 		G.folk.elder.ties.no_road(t.deal, a, b)
 		return true
 	t.erase("seek")
-	t.via = way.slice(0, -1).map(func(p: Vector3) -> Array: return G.arr(p))
+	t.via = (way[0] as Array).slice(0, -1).map(func(p: Vector3) -> Array: return G.arr(p))
+	if way.size() > 1:
+		t.a = G.arr(way[1])
+		t.b = G.arr(way[2])
 	t.way = Ford.length(line(t))
 	t.last = G.sky.time
 	return false
@@ -459,12 +464,14 @@ class Walker extends Brain:
 			# По реке: дошли до воды, сели на плот, сошли у соседей.
 			if not q._steps.is_empty():
 				var go := q._follow(_dt)
-				if i == 0:
+				if i == 0 and trek.has("via"):
+					trek.at = Ford.passed(Trek.line(trek), q.global_position)
+				elif i == 0:
 					trek.at = float(trek.way) - Brain.to(q, G.folk.villages[trek.from if trek.back else trek.to].p).length()
 				return [go, 1.6 if go != Vector3.ZERO and go != Vector3.INF else 0.0]
 			var on: Vector3 = G.vec(trek.b if trek.back else trek.a)
 			var off: Vector3 = G.vec(trek.a if trek.back else trek.b)
-			if _swam != trek.back and Brain.to(q, on).length() < Brain.to(q, off).length():
+			if _swam != trek.back and Brain.to(q, on).length() < (16.0 if trek.has("via") else Brain.to(q, off).length()):  # до дальней переправы ещё идти в обход
 				_swam = trek.back
 				var side := (off - on).normalized().cross(Vector3.UP) * (i - 1) * 2.0
 				q._steps = [{"go": on + side, "r": 3.0, "do": "lift", "t": 1.0 + i * 2.0, "carry": "", "wait": 200.0, "fn": Callable()}, Rafting.ride(on + side, off + side, 4)]

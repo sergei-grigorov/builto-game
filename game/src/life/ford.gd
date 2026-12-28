@@ -92,7 +92,67 @@ const WIDE := 8.0  # м: клетка дальней дороги
 ## Дальняя дорога по земле от a до b, в обход заливов и рек: точки поворотов и сам b. Пусто - посуху не дойти. Спрашивает только ядро мира,
 ## поэтому годится для рабочего потока; мостов и мостков не знает. Мелкое место переходят вброд, на кручу не лезут.
 static func overland(a: Vector3, b: Vector3) -> Array:
+	var all := _cells(a, b, false)
+	return _taut(all) if not all.is_empty() else []
+
+
+const RAFT := 170.0  # м: шире этого воду на бревнах не переходят
+
+
+## То же, но с одной переправой на плоту: [повороты и сам b, где садятся, где сходят]. Пусто - и так не попасть.
+static func ferried(a: Vector3, b: Vector3) -> Array:
+	var all := _cells(a, b, true)
+	var on := -1  # последняя сухая клетка перед водой и первая сухая за ней
+	var off := -1
+	for i in all.size() - 1:
+		if _walks(all[i], all[i + 1]):
+			continue
+		if on < 0:
+			on = i
+		off = i + 1
+	if on < 0:
+		return []
+	# С берега на берег плот идёт по прямой: на ней нигде не должно быть суши, а вода - одного уровня.
+	var from := _wet(all[on], all[off])
+	var to := _wet(all[off], all[on])
+	if from == Vector3.INF or to == Vector3.INF or absf(from.y - to.y) > 0.4 or G.flat(to - from).length() > RAFT or G.flat(to - from).length() < 4.0:
+		return []
+	var n := ceili(G.flat(to - from).length() / 3.0)
+	for i in n:
+		var p := from.lerp(to, float(i) / n)
+		var l := G.world.water_level(p.x, p.z)
+		if l < -900.0 or absf(l - from.y) > 0.4 or l - G.world.height(p.x, p.z) < 0.45:
+			return []
+	var way: Array = _taut(all.slice(0, on + 1)) if on > 0 else []
+	way.append_array([from, to])
+	if off < all.size() - 1:
+		way.append(all[off])
+		way.append_array(_taut(all.slice(off)))
+	else:
+		way.append(b)
+	return [way, from, to]
+
+
+## Где от этой точки к той начинается вода, в которой плот уже держит: на её уровне.
+static func _wet(a: Vector3, b: Vector3) -> Vector3:
+	var n := maxi(1, ceili(G.flat(b - a).length()))
+	for i in n + 1:
+		var p := a.lerp(b, float(i) / n)
+		var l := G.world.water_level(p.x, p.z)
+		if l > -900.0 and l - G.world.height(p.x, p.z) > 0.7:
+			return Vector3(p.x, l, p.z)
+	return Vector3.INF
+
+
+## Плывут ли из клетки в клетку: хоть одна из них в воде.
+static func _floats(a: Vector3, b: Vector3) -> bool:
+	return [a, b, a.lerp(b, 0.5)].any(func(p: Vector3) -> bool: return G.world.water_level(p.x, p.z) - G.world.height(p.x, p.z) > DEEP)
+
+
+## Клетки дороги от a до b. raft - воду можно переплыть, но каждый её метр идёт за пять: ищут, где уже.
+static func _cells(a: Vector3, b: Vector3, raft: bool) -> Array[Vector3]:
 	var far := G.flat(b - a).length()
+	var none: Array[Vector3] = []
 	var most := far * 3.0 + 240.0
 	var to := Vector2i(roundi((b.x - a.x) / WIDE), roundi((b.z - a.z) / WIDE))
 	var g := {Vector2i.ZERO: 0.0}
@@ -104,7 +164,7 @@ static func overland(a: Vector3, b: Vector3) -> Array:
 		while not open.has(at):
 			at += 1
 			if at * WIDE > most:
-				return []
+				return none
 		var row: Array = open[at]
 		var c: Vector2i = row.pop_back()
 		if row.is_empty():
@@ -120,16 +180,23 @@ static func overland(a: Vector3, b: Vector3) -> Array:
 				c = from[c]
 			all.append(a)
 			all.reverse()
-			return _taut(all)
+			return all
 		for d in NEAR:
 			var q := c + d
 			var s: float = float(g[c]) + d.length() * WIDE
-			if shut.has(q) or s >= float(g.get(q, 1e9)) or not _walks(p, a + Vector3(q.x, 0, q.y) * WIDE):
+			if shut.has(q) or s >= float(g.get(q, 1e9)):
 				continue
+			var o := a + Vector3(q.x, 0, q.y) * WIDE
+			if not _walks(p, o):
+				if not raft or not _floats(p, o):
+					continue
+				s += d.length() * WIDE * 4.0
+				if s >= float(g.get(q, 1e9)):
+					continue
 			g[q] = s
 			from[q] = c
 			(open.get_or_add(maxi(int((s + Vector2(q - to).length() * WIDE) / WIDE), at), []) as Array).append(q)
-	return []
+	return none
 
 
 # --- идти по дороге с поворотами: точки от начала до конца

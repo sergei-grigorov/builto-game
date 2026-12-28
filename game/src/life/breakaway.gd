@@ -365,7 +365,10 @@ func _hunt(dt: float) -> void:
 func _fire(p: Vector3, d: float) -> void:
 	_shots += 1
 	var warn := _shots < 2
-	var aim := p + Vector3(G.rng.randf_range(-1, 1), 0, G.rng.randf_range(-1, 1)).normalized() * (G.rng.randf_range(7.0, 11.0) if warn else G.rng.randf_range(0.5, 2.0 + d * 0.05))
+	# Беглец нужен живым: пловца, за которым уже гребут, и раненого не добивают, а пугают - бьют рядом.
+	var spare := is_instance_valid(chaser) and (G.player.in_water or G.player.health < 50.0)
+	var side := Vector3(G.rng.randf_range(-1, 1), 0, G.rng.randf_range(-1, 1)).normalized()
+	var aim := p + side * (G.rng.randf_range(7.0, 11.0) if warn or spare else G.rng.randf_range(0.5, 2.0 + d * 0.05))
 	var gun: Build.Piece = null
 	for q in ship.parts:
 		if q.item != "cannon":
