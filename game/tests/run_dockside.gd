@@ -442,11 +442,15 @@ func _roadstead(w: Dictionary) -> void:
 	var steps := {}
 	var near := 99.0
 	var ghost := 0  # ноша уже на берегу, а лодка всё считает её своей
+	var night := ""  # что делала шлюпка, когда вечер перевели на утро: на прыжке времени её убирают, а груз считают по часам
+	G.sky.time = floorf(G.sky.time) + (0.36 if fposmod(G.sky.time, 1.0) <= 0.36 else 1.36)  # весь световой день впереди
 	for i in 420:
 		await T.sec(2.0)
 		# Часы назад не крутим: под вечер сразу утро, иначе дело по часам никогда не наступит.
 		var h := fposmod(G.sky.time, 1.0)
 		if h < 0.36 or h > 0.7:
+			night = ", ".join(D.tenders.filter(func(n: Variant) -> bool: return is_instance_valid(n)).map(func(n: Variant) -> String: return n._step))
+			print("      вечер, час %.1f, перевели на утро; шлюпки: %s; %s" % [h * 24.0, night, G.folk.freight.note(o).get_slice("\n", 1)])
 			G.sky.time = floorf(G.sky.time) + (0.36 if h < 0.36 else 1.36)
 		for n in D.tenders:
 			if is_instance_valid(n):
@@ -476,7 +480,7 @@ func _roadstead(w: Dictionary) -> void:
 	D._next.erase(w.id)
 	print("      ", steps)
 	T.ok(steps.has("unload") and near < 2.0, "шлюпка дошла до берега и разгружается")
-	T.ok(steps.has("home") and (steps.has("raise") or steps.has("park")), "вернулась и убрана: своя на борт, деревенская к причалу")
+	T.ok(steps.has("home") and (steps.has("raise") or steps.has("park") or night != "" and D.tenders.is_empty()), "вернулась и убрана: своя на борт, деревенская к причалу%s" % ("; вечер застал её за делом «%s», на прыжке времени она убрана" % night if night != "" else ""))
 	# Везёт тот, у кого нашлись гребцы: своя шлюпка брига или лодка порта. Главное - люди в лодке, а не часы.
 	T.ok(steps.has("row") and steps.has("load"), "груз везут лодкой: деревенской %s, судовой %s" % [steps.has("лодка с берега"), steps.has("lower")])
 	T.ok(ghost == 0, "выложенное на берег в лодке не числится: %d" % ghost)
@@ -810,9 +814,21 @@ func _clear(w: Dictionary) -> void:
 			s.free()
 			if mate:
 				mate.free()
-	print("      проходов ", ran, ", воды нет: ", shut)
+	print("      проходов ", ran, ", пути нет: ", shut)
+	# Кто стоит вокруг: запрёт протоку - не выйдет никто.
+	for n: Node in G.game.vehicles.get_children():
+		var o := n as Vehicle
+		if o and o._len > 6.0 and o.global_position.distance_to(f.origin) < 460.0:
+			print("      стоит длиной %.0f у %s, чьё «%s», якорь %s, рейс %s" % [o._len, o.global_position.round(), o.folk, o.moored, Dockside._trip_of(o).get("leg", "-")])
 	T.ok(ran > 5 and bad.is_empty(), "отход и подход, заходов корпуса в причал и чужие суда: %d из %d %s" % [bad.size(), ran, bad.slice(0, 8)])
-	for k: String in ["ketch", "k/carrack"]:
+	# Вживую - малое и самое большое из тех, кому отсюда хватает воды.
+	var live := ["ketch"]
+	for k: String in ["k/felucca", "k/caravel", "k/carrack"]:
+		var c := Traders.of(k)
+		var spot := D.place(w, c.l, c.wide, c.deep, "b")
+		if not spot.is_empty() and float(Dockside._way_out(G.vec(spot.gate), Dockside._built(w))[0]) >= float(c.deep):
+			live = ["ketch", k]
+	for k: String in live:
 		await _live(w, k, walls)
 
 
@@ -897,7 +913,7 @@ func _sail(t: Dictionary, s: Vehicle, hull: Array, walls: Array, home: Vector3, 
 			if not dock and s.global_position.distance_to(home) > 200.0:
 				return [hit, true]
 		elif dock and t.has("path") and (t.path as Array).size() < 2:
-			return [hit, s.global_position.distance_to(home) < 1.0]
+			return [hit, G.flat(s.global_position).distance_to(G.flat(home)) < 1.0]
 		else:
 			D._slide(t, s, 0.2)
 			if t.leg == "dock" and not t.has("path"):
@@ -921,6 +937,7 @@ func _live(w: Dictionary, k: String, walls: Array) -> void:
 	t.load = {"salt": 4}
 	var hull := _outline(k)
 	var home := G.vec(spot.at)
+	var where := {}  # где задело: метр за метром
 	G.sky.time = floorf(G.sky.time) + 0.4
 	D._off(t)
 	Engine.time_scale = 3.0
@@ -931,7 +948,9 @@ func _live(w: Dictionary, k: String, walls: Array) -> void:
 		await T.get_tree().physics_frame
 		if not is_instance_valid(s) or not t in G.folk.harbor.trips:
 			break
-		hit += 1 if Warp.hits(hull, s.global_position, s.global_rotation.y, walls) else 0
+		if Warp.hits(hull, s.global_position, s.global_rotation.y, walls):
+			hit += 1
+			where["%s %s" % [t.leg, s.global_position.round()]] = true
 		if t.leg == "out" and way.is_empty():
 			way = (t.way as Array).duplicate(true)
 		var d := s.global_position.distance_to(home)
@@ -943,6 +962,8 @@ func _live(w: Dictionary, k: String, walls: Array) -> void:
 		if d > 110.0:
 			break
 	var gone := is_instance_valid(s) and s.global_position.distance_to(home) > 100.0
+	if hit > 0:
+		print("      задело: ", where.keys().slice(0, 12), " попыток уйти ", t.tries)
 	T.ok(gone and hit == 0, "%s: игра увела судно от стенки, шагов корпуса в причале %d%s" % [k, hit, "" if gone else ", не ушло: нога %s" % t.leg])
 	if gone:
 		# И обратно тем же фарватером.

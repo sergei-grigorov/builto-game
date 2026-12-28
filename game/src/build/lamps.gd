@@ -450,7 +450,11 @@ static func fit_out(out: Array, s: Yard.Ship, c: Dictionary, deck: Callable) -> 
 		var m: Build.Piece = s.masts[mini(1, s.masts.size() - 1)]
 		for i in (c.decks as Array).size() - 1:
 			if float(c.decks[i + 1]) - float(c.decks[i]) > 1.7 and float(c.decks[i + 1]) + up < (deck.call(m.xf.origin.x) as float) + 0.1:
-				put.call(seat("lamp_deck", "hook", Vector3(m.xf.origin.x + m.size.y * 0.5, float(c.decks[i]) + up + 1.62, 0), Vector3.RIGHT), {"inner": true})
+				var y := float(c.decks[i]) + up + 1.62
+				var x := m.xf.origin.x + m.size.y * 0.5
+				# Перед мачтой бывает трап из люка: фонарь висел бы на высоте лица у первой ступени и не пускал наверх. Тогда он сбоку мачты.
+				var stairs := out.any(func(q: Build.Piece) -> bool: return q.item == "ladder" and absf(q.xf.origin.z) < 0.8 and q.xf.origin.x > x and q.xf.origin.x - x < 2.2 and absf(q.xf.origin.y - y) < q.size.y * 0.5 + 0.3)
+				put.call(seat("lamp_deck", "hook", Vector3(m.xf.origin.x, y, m.size.y * 0.5), Vector3.BACK) if stairs else seat("lamp_deck", "hook", Vector3(x, y, 0), Vector3.RIGHT), {"inner": true})
 
 
 ## Кто следит за огнями судна: 0 - никто, 1 - своя команда (зажигает и гасит, а масло тратится), 2 - хозяева.

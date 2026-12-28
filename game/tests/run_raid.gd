@@ -2,7 +2,7 @@ extends RefCounted
 ## Дело отряда у чужой деревни. f - набег на врага вдали: дух цел, дома не спросят; n - на соседей: дух падает, часть не идёт, деревни
 ## ссорятся; o - игрок ничей: отвечает сам; k - набег на глазах; b - суда ночью, рубят настоящими ударами; s - запись посреди дела;
 ## r - земляк: робкий откажет, согласный вернётся домой; j - пойманные: острог, отработка, враг, узнают в лицо; p - суда мирной деревни;
-## c - бой у судов; z - отозвали; x - зажат в прилавке; u - кнопки экрана и разговора; v - кадры ночной диверсии и набега.
+## w - напрямик вода: дорогу ищут в обход и идут по ней, а не по воде; c - бой у судов; z - отозвали; x - зажат в прилавке; u - кнопки экрана и разговора; v - кадры ночной диверсии и набега.
 
 var T: Node
 var S: Squad
@@ -38,7 +38,7 @@ func run(t: Node, seed_v: int) -> void:
 	await t.put(home.p + Vector3(5, 1.0, 5))
 	await t.sec(5.0)
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "fnosrjzxukbpc"
+	var only: String = a[3] if a.size() > 3 else "fnosrjzxukbpcw"
 	for k: String in only:
 		print("--- ", k)
 		_clean()
@@ -190,6 +190,54 @@ func _s() -> void:
 	T.ok(S.foray.on() and S.foray.men().size() == 4 and S.foray.now.stage == "back", "после загрузки идут назад: %d, %s" % [S.foray.men().size(), S.foray.note()])
 	T.ok(await _far() and S.count("coin") == 5, "донесли монет: %d" % S.count("coin"))
 	T.ok(S.mates.size() == 4 and not S.mates.any(func(m: Dictionary) -> bool: return m.has("foray")), "все снова при отряде")
+
+
+func _w() -> void:
+	var was := [home, prey]
+	var found := []
+	var tried := 0
+	for a: Dictionary in G.folk.around(home.p, 12):
+		for b: Dictionary in G.folk.around(a.p, 8):
+			if found.is_empty() and tried < 12 and a.id != b.id and a.has("fire") and b.has("fire") and not a.get("wild", false) and not b.get("wild", false) and not Exodus._dry(a.p, b.fire):
+				tried += 1
+				var way := Ford.overland(a.p, b.fire)
+				if not way.is_empty():
+					found = [a, b, way]
+	T.ok(not found.is_empty(), "есть соседи через залив, к которым ведёт берег: проверено пар %d" % tried)
+	if found.is_empty():
+		return
+	home = found[0]
+	prey = found[1]
+	for q: Dictionary in [home, prey]:
+		Ages.hurry(q)
+	await T.put(home.p + Vector3(5, 1.0, 5))
+	await T.sec(3.0)
+	_clean()
+	_citizen()
+	await _band(4)
+	W.declare(home, prey, "проверка")
+	var r := S.foray.order("raid", prey, S.mates)
+	T.ok(r[0] and not S.foray.on(), "сперва ищут дорогу: %s" % r[1])
+	T.ok(await T.till(func() -> bool: return S.foray.on(), 40.0), "нашли и пошли")
+	if S.foray.on():
+		var f := S.foray
+		var deep := 0.0
+		var far := f._way()
+		for i in int(far / 3.0):
+			f.now.k = i * 3.0
+			var p := f.where()
+			var l := G.world.water_level(p.x, p.z)
+			deep = maxf(deep, l - G.world.height(p.x, p.z) if l > -900.0 else 0.0)
+		f.now.k = 0.0
+		var straight := G.flat(G.vec(f.now.at) - G.vec(f.now.start)).length()
+		T.ok(deep < 1.4, "вся дорога по суше и мелководью, глубже всего %.1f м; длина %.0f, напрямик %.0f, поворотов %d" % [deep, far, straight, (f.now.via as Array).size()])
+		f.now.k = far * 0.6
+		f._home()
+		T.ok(f.where().distance_to(G.vec(f.now.at)) < 3.0 and f._way() < far * 0.7 + 30.0, "отозвали с полдороги - назад тем же путём: %.0f из %.0f" % [f._way(), far])
+		T.ok(await _far(), "вернулись")
+	_clean()
+	home = was[0]
+	prey = was[1]
 
 
 func _r() -> void:

@@ -535,7 +535,8 @@ func _crowd(t: Node, Y: RefCounted, w: Dictionary) -> void:
 				for m: Array in w.lots:
 					var o := Quarter.xf(m).affine_inverse() * q.at
 					var h := Quarter.size_of(m[4]) * 0.5
-					if int(m[6]) == 1 and absf(o.x) < h.x and absf(o.z) < h.y:
+					var gate: bool = (m[4] as String).begins_with("pgate") and absf(o.x) < 1.7  # в проходе ворот и ходят
+					if int(m[6]) == 1 and absf(o.x) < h.x and absf(o.z) < h.y and not gate:
 						inside += 1
 						_through(w, q, m, told)
 	var moved := 0

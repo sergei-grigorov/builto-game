@@ -659,9 +659,11 @@ func _posts() -> void:
 			(q.brain as Mate).post = {}
 
 
+const ABOARD := 110.0  # ближе этого команда судна - живые люди, дальше - только запись
+
 ## Моряк живёт на судне: рядом с игроком он виден, вдалеке его нет.
 func _muster(m: Dictionary, q: Person) -> void:
-	var near := vessel.global_position.distance_to(G.player.global_position) < 110.0
+	var near := vessel.global_position.distance_to(G.player.global_position) < ABOARD
 	if q == null:
 		if not near or not G.folk.knows(m.village):
 			return

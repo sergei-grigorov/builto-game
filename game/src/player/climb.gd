@@ -5,6 +5,7 @@ class_name Climb
 const REACH := 0.72
 const STEP := 1.1  # до реи с вант дотягиваются дальше: сами тянутся к ней
 const LEAN := 0.98  # с палубы до вант тянутся через планширь, а кто уже на них, того качка не стряхнёт
+const DOWN := 2.6  # с верхних вант до нижних, вокруг марса
 const WET := 1.9  # из воды хватаются за вант-путенсы под русленем и подтягиваются
 const OVER := 0.2  # до этой доли пути поднимаются по наружной стороне вант, выше перелезают внутрь, к мачте
 
@@ -40,6 +41,21 @@ static func find(c: Vector3, rigs := true, wet := false, nets := true, held := f
 		var y := yard(c)
 		if not y.is_empty() and y.d < bd:
 			best = y
+	return best
+
+
+## Ванты ниже этих: с марса спускаются на них, а не шагают с высоты вниз. Пусто - эти самые нижние.
+static func lower(c: Vector3, g: Dictionary) -> Dictionary:
+	var best := {}
+	var v: Vehicle = g.get("v")
+	for p: Build.Piece in v.climbs if v else []:
+		if p.data.get("form", "") != "net":
+			continue
+		var q := _try(p, v.global_transform * p.xf, c, DOWN)
+		if not q.is_empty() and float(q.foot) < float(g.foot) - 1.0 and (best.is_empty() or float(q.d) < float(best.d)):
+			best = q
+			best.v = v
+			best.p = p
 	return best
 
 
@@ -133,7 +149,7 @@ static func _try(p: Build.Piece, xf: Transform3D, c: Vector3, reach := REACH) ->
 		if n.dot(xf.basis.z * float(p.data.side)) > 0.0:
 			n = -n
 		var out := t < OVER and (reach >= WET or (o.z - at.z) * float(p.data.side) > 0.0)
-		return {"at": xf * at, "n": -n if out else n, "up": (xf.basis * (hi - lo)).normalized(), "t": t, "d": d, "net": true, "out": out}
+		return {"at": xf * at, "n": -n if out else n, "up": (xf.basis * (hi - lo)).normalized(), "t": t, "d": d, "net": true, "out": out, "foot": (p.xf * lo).y}
 	else:
 		return {}
 	var at := Geometry3D.get_closest_point_to_segment(c, a, b)

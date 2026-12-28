@@ -338,7 +338,12 @@ func _ship() -> void:
 		P.set_physics_process(false)
 		P.global_position = ya + v.global_basis * Vector3(0.3, -2.6, 1.6)
 		P.reset_physics_interpolation()
+		# Рея ходит под ветром: целят туда, где она сейчас.
+		await t.sec(0.5)
+		ya = v.global_transform * (Rig.now(yard) * Vector3(1.0, 0, 0))
+		var had := v.parts.duplicate()
 		var ok := await _hang("lamp_anchor", ya, "hang", 1)
+		print("      рея сместилась за время прицела на %.2f м, на судне прибавилось %s" % [ya.distance_to(v.global_transform * (Rig.now(yard) * Vector3(1.0, 0, 0))), v.parts.filter(func(p: Build.Piece) -> bool: return not p in had).map(func(p: Build.Piece) -> String: return "%s %s" % [p.item, p.data])])
 		var got := v.parts.filter(func(p: Build.Piece) -> bool: return p.item == "lamp_anchor" and p.data.has("tie"))
 		t.ok(ok and got.size() == 1, "фонарь на рее: %s" % [got[0].data if got else t.names()])
 		if got.size() == 1:

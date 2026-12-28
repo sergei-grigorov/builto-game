@@ -1878,7 +1878,10 @@ func _open(t: Town, i: int) -> void:
 		var out: Array[Build.Piece] = []
 		for q: Array in got[0]:
 			out.append(q[0])
-		got.append(Build.first(out, Build.tinted(mine)))
+		var inner: Array[Build.Piece] = []
+		for q: Array in got[1]:
+			inner.append(q[0])
+		got.append(Build.first(out, Build.tinted(mine), inner))
 		_cut_done.call_deferred(r, got)
 		# А подойдут ближе - вид понадобится подробнее. Считаем на своих копиях: сами детали уже у игры.
 		G.job(func() -> void:
@@ -1925,8 +1928,8 @@ static func _cut(plan: Array) -> Array:
 		# Обстановку вносят потом: снаружи нужны стены, крыша, окна, двери и крыльцо. Полы и перегородки держат дом, они идут со стенами.
 		# Лампа видна и с улицы, поэтому она не ждёт, пока поднимутся. А в трактире и ратуше наверху свои дела у жителей.
 		var into := 0
-		if data.has("room") or data.has("nook"):
-			into = 3 if plan[4] and at.origin.y > float(plan[3]) + UPPER and not Items.get_def(q[0]).has("light") else 1
+		if (data.has("room") or data.has("nook")) and not Items.get_def(q[0]).has("light"):  # свет в окнах виден издалека: лампы идут со стенами
+			into = 3 if plan[4] and at.origin.y > float(plan[3]) + UPPER else 1
 		out[into].append([Build.draw(q[0], at, s, data, true), low > float(plan[3])])
 	return out
 
@@ -2102,7 +2105,7 @@ func _work(t: Town, me: Vector3) -> void:
 	if order.size() > 1:
 		order.sort_custom(func(a: int, b: int) -> bool: return _turn(t.v.lots[a], me) < _turn(t.v.lots[b], me))
 	var rush: bool = not order.is_empty() and _turn(t.v.lots[order[0]], me) < CLOSE
-	var some: bool = not t.drop.is_empty() or not t.shed.is_empty() or order.any(func(i: int) -> bool: return not t.real[i].has("plan")) or t.real.values().any(func(r: Dictionary) -> bool: return (r.get("seen", false) or r.has("keep")) and not ((r.rest as Array).is_empty() and (r.loft as Array).is_empty()))
+	var some: bool = not t.drop.is_empty() or not t.shed.is_empty() or order.any(func(i: int) -> bool: return not t.real[i].has("plan")) or t.real.keys().any(func(i: int) -> bool: return _craves(t, i, me))
 	if not some or not G.turn(&"дом", 3.0 if rush else 1.0, rush):
 		return
 	_quota = (PORTION * 2 if rush else PORTION) if G.player.active else 1 << 20
@@ -2204,6 +2207,21 @@ static func _aloft(l: Array, me: Vector3) -> bool:
 
 
 ## Внести обстановку: стены уже нарисованы. Сперва туда, куда сейчас войдут, а поодаль - когда снаружи всё стоит.
+const INNER := 19.0  # до стены пятнадцать метров: обстановка становится деталями. Дальше она - часть картинки дома, см. Build.first
+
+
+## Пора ли вносить в дом обстановку.
+static func _craves(t: Town, i: int, me: Vector3) -> bool:
+	var r: Dictionary = t.real[i]
+	if (r.rest as Array).is_empty() and (r.loft as Array).is_empty():
+		return false
+	if r.has("keep"):
+		return r.done
+	if not r.get("seen", false):
+		return false
+	return (r.has("up") or minf(_gap(t.v.lots[i], me), _turn(t.v.lots[i], me)) < INNER) if not (r.rest as Array).is_empty() else _aloft(t.v.lots[i], me)
+
+
 func _furnish(t: Town, me: Vector3, busy: bool) -> void:
 	var one := -1
 	var best := INF
@@ -2213,7 +2231,7 @@ func _furnish(t: Town, me: Vector3, busy: bool) -> void:
 			r.rest = r.loft
 			r.loft = []
 			r.up = true
-		if (r.get("seen", false) or r.has("keep") and r.done) and not (r.rest as Array).is_empty():
+		if _craves(t, i, me) and not (r.rest as Array).is_empty():
 			var d := _turn(t.v.lots[i], me) if not r.has("keep") else 0.0
 			if d < best:
 				best = d
@@ -2239,7 +2257,7 @@ static var _quota := 0
 ## Окно и дверь - это свои узлы и тело, они стоят пяти отдельных досок.
 static func _weight(q: Array) -> int:
 	var p: Build.Piece = q[0]
-	return 10 if p.data.has("poly") or p.fix in ["lamp", "lashed", "sling"] else 1 if p.pre else 2  # у приготовленной с домом ни веса, ни формы считать не надо
+	return 1 if p.pre & Build.LUMP else 10 if p.data.has("poly") or p.fix in ["lamp", "lashed", "sling"] else 1 if p.pre else 2  # у приготовленной с домом ни веса, ни формы считать не надо
 
 
 ## Поставить одну деталь дома: [деталь, не касается ли земли], см. _cut.

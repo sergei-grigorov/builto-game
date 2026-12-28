@@ -189,7 +189,7 @@ class Gangway extends MeshInstance3D:
 	var _in := Transform3D.IDENTITY  # трап на палубу, в осях судна
 	const LAP := 0.14  # на столько сходня заходит за планширь
 	const SIDE := 0.47  # леер по краям доски
-	const NEAR := 0.35  # у берега и у борта леер не доходит до конца доски
+	const NEAR := 0.60  # у берега и у борта леер не доходит до конца доски
 	const HEAD := 0.45
 	const RISE := 0.40  # выше ступень не делают
 	const TREAD := 0.30
@@ -244,18 +244,20 @@ class Gangway extends MeshInstance3D:
 				var o := body.create_shape_owner(body)
 				body.shape_owner_set_transform(o, Transform3D(Basis.IDENTITY, Vector3(x, top * 0.5, 0) - body.position))
 				body.shape_owner_add_shape(o, b)
-		# Поручни над верхней ступенью до самого леера сходни: между ними была щель, и с планширя рядом с доской ступали за борт.
-		var from := LAP - SILL - HEAD - 0.06
-		var to := TREAD
-		for z: float in [-0.53, 0.53]:
+		# Поручни над верхней ступенью до самого леера сходни: между ними была щель, и с планширя рядом с доской ступали за борт. К доске они
+		# расходятся раструбом: судно гуляет на канатах, и доска встаёт к борту наискось.
+		var a := Vector2(TREAD, 0.53)
+		var c := Vector2(-SILL - 0.14, 0.74)
+		for hand: float in [-1.0, 1.0]:
 			var o := body.create_shape_owner(body)
 			var b := BoxShape3D.new()
-			b.size = Vector3(to - from, 0.92, 0.05)
-			body.shape_owner_set_transform(o, Transform3D(Basis.IDENTITY, Vector3((from + to) * 0.5, drop + 0.42, z) - body.position))
+			b.size = Vector3(a.distance_to(c), 0.92, 0.05)
+			body.shape_owner_set_transform(o, Transform3D(Basis(Vector3.UP, atan2((c.y - a.y) * hand, a.x - c.x)), Vector3((a.x + c.x) * 0.5, drop + 0.42, (a.y + c.y) * 0.5 * hand) - body.position))
 			body.shape_owner_add_shape(o, b)
-			for x: float in [to - 0.04, -SILL]:
-				Props.bar(u, Vector3(x, drop - (0.30 if x > 0.0 else 0.10), z), Vector3(x, drop + 0.80, z), 0.026, 0.026, Shaped.BARK, 12.0)
-			Props.cord(u, PackedVector3Array([Vector3(to - 0.04, drop + 0.76, z), Vector3((to - SILL) * 0.5, drop + 0.72, z), Vector3(-SILL, drop + 0.76, z), Vector3(from, drop + 0.74, z)]), 0.016, Shaped.ROPE)
+			for q: Vector2 in [a, c]:
+				Props.bar(u, Vector3(q.x, drop - (0.30 if q == a else 0.10), q.y * hand), Vector3(q.x, drop + 0.80, q.y * hand), 0.026, 0.026, Shaped.BARK, 12.0)
+			var m := (a + c) * 0.5
+			Props.cord(u, PackedVector3Array([Vector3(a.x, drop + 0.76, a.y * hand), Vector3(m.x, drop + 0.70, m.y * hand), Vector3(c.x, drop + 0.76, c.y * hand)]), 0.016, Shaped.ROPE)
 		_run = TREAD * n
 		_steps.mesh = Shaped.to_mesh(u)
 		_steps.top_level = true

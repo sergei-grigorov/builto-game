@@ -239,6 +239,12 @@ static func chart(job: Dictionary) -> Dictionary:
 			if free:
 				add.call(f * Vector3(s, 0, -6.4))
 				add.call(f * Vector3(s, 0, 4.3))
+	# За воротами - узел против прохода: пройти их можно только прямо.
+	var gates: Array[int] = []
+	for i in lots.size():
+		if half[i].x < 0.0:
+			gates.append(i)
+			add.call(Quarter.xf(lots[i]) * Vector3(0, 0, 5.5))
 	var fire: Vector3 = job.fire
 	for i in 8:
 		var a := TAU * i / 8.0
@@ -280,6 +286,9 @@ static func chart(job: Dictionary) -> Dictionary:
 		for j in range(i + 1, at.size()):
 			if absf(at[i].x - at[j].x) + absf(at[i].z - at[j].z) < 32.0 and at[i].distance_to(at[j]) < 23.0 and clear.call(at[i], at[j]):
 				star.connect_points(i, j)
+				for k in gates:
+					if _gated(back[k] * at[i], back[k] * at[j]):
+						tight[Vector2i(i, j)] = true  # в проходе в сторону не берут
 				if i < lots.size() or j < lots.size():
 					for k in lots.size():
 						if absf((at[i].x + at[j].x) * 0.5 - float(lots[k][0])) + absf((at[i].z + at[j].z) * 0.5 - float(lots[k][2])) < 28.0 and _cuts(back[k] * at[i], back[k] * at[j], half[k] + Vector2(0.75, 0.75)):
@@ -290,7 +299,7 @@ static func chart(job: Dictionary) -> Dictionary:
 	var wide := PackedFloat32Array()
 	for i in lots.size():
 		mids.append(Vector2(lots[i][0], lots[i][2]))
-		wide.append(half[i].length())
+		wide.append(half[i].length() if half[i].x > 0.0 else Vector2(GATE.y, GATE.z).length())
 	# Двери: только там, где к ним не надо карабкаться на высокий цоколь.
 	for i in lots.size():
 		var l: Array = lots[i]
@@ -320,10 +329,23 @@ static func chart(job: Dictionary) -> Dictionary:
 	return {"star": star, "doors": PackedInt32Array(Array(doors).filter(ours)), "posts": PackedInt32Array(Array(posts).filter(ours)), "back": back, "half": half, "tight": tight, "at": streets, "mids": mids, "wide": wide}
 
 
+const GATE := Vector3(1.25, 5.15, 3.1)  # ворота: полширины прохода, до внешнего края башен, полглубины; с запасом на плечи
+
+
+## Идёт ли отрезок сквозь ворота.
+static func _gated(a: Vector3, b: Vector3) -> bool:
+	return AABB(Vector3(-GATE.x, -50.0, -GATE.z), Vector3(GATE.x * 2.0, 100.0, GATE.z * 2.0)).intersects_segment(Vector3(a.x, 0, a.z), Vector3(b.x, 0, b.z)) != null
+
+
 ## Проходит ли отрезок через прямоугольник дома (в осях дома).
 static func _cuts(a: Vector3, b: Vector3, h: Vector2) -> bool:
 	if h.x < 0.0:
-		return false  # ворота
+		# Ворота: проход посередине, а по бокам башни.
+		for s: float in [-1.0, 1.0]:
+			var mid := (GATE.x + GATE.y) * 0.5 * s
+			if AABB(Vector3(mid - (GATE.y - GATE.x) * 0.5, -50.0, -GATE.z), Vector3(GATE.y - GATE.x, 100.0, GATE.z * 2.0)).intersects_segment(Vector3(a.x, 0, a.z), Vector3(b.x, 0, b.z)) != null:
+				return true
+		return false
 	var deep := maxf(h.y, 0.05)  # тонкая ограда и причал после отступа выходят «меньше нуля», а пройти сквозь них нельзя
 	return AABB(Vector3(-h.x, -50.0, -deep), Vector3(h.x * 2.0, 100.0, deep * 2.0)).intersects_segment(Vector3(a.x, 0, a.z), Vector3(b.x, 0, b.z)) != null
 

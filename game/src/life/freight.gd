@@ -748,10 +748,55 @@ func crewed(o: Order) -> bool:
 		return false
 	var c := G.folk.fleet.of(o.ship)
 	if c != null:
-		if o.sea:
-			return not _rowers(c).is_empty()
+		if o.sea and (not _rowers(c).is_empty() or not o.road and not _nearby(o).is_empty()):
+			return true
+		if o.sea and o.ship.global_position.distance_to(G.player.global_position) < Squad.ABOARD:
+			return false
+		# Погрузка видна дальше, чем люди на палубе: между этими границами команда на месте, только телами её нет.
 		return not c.ashore and c.mates.any(func(m: Dictionary) -> bool: return not m.get("out", false) and not m.get("away", false))
 	return o.hands > 0 or not o.mine
+
+
+const REACH_OWN := 40.0  # с такого расстояния свои возвращаются к судну за тюком
+
+
+## Свои с этого судна, что сошли на берег и стоят неподалёку: идут за игроком, ждут или отдыхают.
+func _nearby(o: Order) -> Array:
+	var c := G.folk.fleet.of(o.ship)
+	if c == null or not o.mine:
+		return []
+	return c.mates.map(func(m: Dictionary) -> Person:
+		if ["out", "away", "wait", "weak", "watch"].any(func(k: String) -> bool: return m.get(k, false)) or ["held", "halt", "foray", "haul_away", "catch"].any(func(k: String) -> bool: return m.has(k)):
+			return null
+		var q := c.person(m)
+		if q == null or c._aboard(q) or q.global_position.distance_to(o.ship.global_position) > REACH_OWN or q.state == "sleep" or not q.alarm.is_empty():
+			return null
+		return q if (q.brain as Mate).gang.is_empty() and (q.brain as Mate).ferry == null else null).filter(func(q: Variant) -> bool: return q != null)
+
+
+## Тюк у борта, а на палубе никого: его заносит ближний из своих, даже если велено идти следом. Занёс - и снова к игроку.
+func _by_own(o: Order) -> void:
+	var c := G.folk.fleet.of(o.ship)
+	if c == null or not o.mine or o.road or o.gone or o.over or not working() or not _rowers(c).is_empty():
+		return
+	for l: Dictionary in o.lots:
+		if not l.has("parcel") or not l["in"] or l.get("done", false) or l.at != "side" or int(l.get("busy", 0)) != 0 or l.has("sling") or l.id == "cannon":
+			continue
+		var best: Person = null
+		for q: Person in _nearby(o):
+			if _jobs.has(q.get_instance_id()) or q._load.visible or not q._steps.is_empty() and (q._on or q._steps[0].has("ride")):
+				continue
+			if best == null or q.global_position.distance_to(G.vec(l.pos)) < best.global_position.distance_to(G.vec(l.pos)):
+				best = q
+		if best == null:
+			return
+		c._free(best)
+		best._get_up()
+		best._steps.assign(_steps(o, l, "own", best))
+		best._on = false
+		best._left = 0.0
+		l.busy = best.get_instance_id()
+		_jobs[best.get_instance_id()] = {"q": best, "o": o, "lot": l, "kind": "own"}
 
 
 ## Заказу некуда дальше: принять некому. На рейд его и не везут, пока на судне никого.
@@ -1227,6 +1272,8 @@ func _turn(o: Order) -> void:
 			return
 		o.sea = minf(o.ship.global_position.distance_to(me), o.pile.origin.distance_to(me)) < NEAR
 		o.hands = _aboard_hands(o) if o.sea else 0
+		if o.sea:
+			_by_own(o)
 	else:
 		o.sea = false
 	o.land = _staffed(o)
@@ -1975,6 +2022,15 @@ func _steps(o: Order, l: Dictionary, kind: String, q: Person) -> Array:
 	if l.has("parcel") and not o.road and kind in ["out", "side"]:
 		return _to_side(o, l, store if kind == "out" else pile, q, look, grab, put, more, undo)
 	match kind:
+		"own":
+			# От сходен на палубу, поставил, привязал и назад на причал.
+			var s := o.ship
+			var spot: Vector3 = o.hatch.deck if not l.has("spot") else G.vec(l.spot)
+			var walk := func(x: Vector3, y: Vector3) -> Array: return Berth.way(s, x, y).map(func(p: Vector3) -> Dictionary: return {"on": s, "p": p}) if not o.hatch.flat else [{"on": s, "p": y}]
+			var up: Array = [{"p": o.foot}, {"on": s, "p": o.rail}, {"on": s, "p": o.step_in}] + walk.call(o.step_in, spot) + [{"on": s, "p": spot, "do": "tie", "t": 3.4, "carry": "", "fn": put.bind("hold")}]
+			var down: Array = walk.call(spot, o.step_in) + [{"on": s, "p": o.step_in}, {"on": s, "p": o.rail}, {"p": o.foot}]
+			var at := G.vec(l.pos)
+			return _road(o, q.global_position, at, "") + [_step(at, "lift", 1.0, "", grab, undo), ride(up + down, look, undo)]
 		"out":
 			a = store
 			b = pile

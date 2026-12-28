@@ -20,7 +20,7 @@ const WORK := 2.0  # и отработки, где острога нет
 const FORGIVE := 25  # с таким именем игрока его людям прощают
 const LEND := 1.5  # столько суток земляк ждёт дела, потом уходит домой
 
-var now: Dictionary = {}  # {kind: boats/raid, v, side, home, stage: out/wait/do/back, k - прошли, at, from, start, got, cut, saw, n, last}
+var now: Dictionary = {}  # {kind: boats/raid, v, side, home, stage: out/wait/do/back, k - прошли, at, from, start, via - повороты в обход воды, got, cut, saw, n, last}
 var caught: Array = []  # пойманные: {v, t - когда выпустят, m - запись человека}. Кто в остроге, тот ещё и в v.convicts
 var _toil: Dictionary = {}  # кто отрабатывает и на виду: ключ -> тело
 var _s: WeakRef
@@ -98,8 +98,16 @@ func order(kind: String, v: Dictionary, list: Array) -> Array:
 	var from: Vector3 = s.depot if s.depot != Vector3.INF else G.player.global_position
 	if not men_.is_empty():
 		from = s.person(men_[0]).global_position
+	var via: Array = []
 	if not Exodus._dry(from, v.fire):
-		return [false, Lang.t("Посуху к ним не пройти")]
+		var way: Variant = _ask_way(from, v)
+		if way == null:
+			_seek.kind = kind
+			_seek.list = list
+			return [true, Lang.t("Напрямик вода. Ищем дорогу в обход")]
+		if (way as Array).is_empty():
+			return [false, Lang.t("Посуху к ним не пройти")]
+		via = (way as Array).duplicate()
 	var go := men_.filter(func(m: Dictionary) -> bool: return _agree(m, v, foe))
 	var stay := men_.filter(func(m: Dictionary) -> bool: return not m in go)
 	if not foe:
@@ -110,7 +118,7 @@ func order(kind: String, v: Dictionary, list: Array) -> Array:
 	if go.size() < NEED:
 		return [false, Lang.t("Идти некому: нужно хотя бы двое") if stay.is_empty() else Lang.t("%s: на такое не пойдём") % names(stay)]
 	var home := G.folk.elder.village()
-	now = {"kind": kind, "v": v.id, "side": War.stance(home, v), "home": home.get("id", ""), "stage": "out", "k": 0.0, "from": G.arr(s.depot if s.depot != Vector3.INF else from), "start": G.arr(from), "at": G.arr(_goal(kind, v, from)), "got": {}, "cut": 0.0, "saw": false, "n": go.size(), "last": G.sky.time, "id": 1 + (randi() & 0xffffff)}
+	now = {"kind": kind, "v": v.id, "side": War.stance(home, v), "home": home.get("id", ""), "stage": "out", "k": 0.0, "from": G.arr(s.depot if s.depot != Vector3.INF else from), "start": G.arr(from), "at": G.arr(_goal(kind, v, from) if via.is_empty() else _edge(kind, v, from, via)), "via": via.map(func(p: Vector3) -> Array: return G.arr(p)), "got": {}, "cut": 0.0, "saw": false, "n": go.size(), "last": G.sky.time, "id": 1 + (randi() & 0xffffff)}
 	for m: Dictionary in go:
 		var q := s.person(m)
 		s._free(q)
@@ -118,6 +126,91 @@ func order(kind: String, v: Dictionary, list: Array) -> Array:
 		m.foray = now.id
 	var word := Lang.t("Идём ломать суда: %s. Дождёмся темноты") if kind == "boats" else Lang.t("Идём набегом: %s")
 	return [true, word % v.name + ("" if stay.is_empty() else ". " + Lang.t("Отказались: %s") % names(stay))]
+
+
+var _seek := {}  # дорога в обход: {v, from, till, way - null, пока ищут; kind и list - приказ, который её ждёт}
+
+
+## Дорогу в обход ищет рабочий поток. null - ещё ищут, пусто - её нет.
+func _ask_way(from: Vector3, v: Dictionary) -> Variant:
+	if _seek.get("v", "") == v.id and G.flat(from - (_seek.from as Vector3)).length() < 120.0 and G.sky.time < float(_seek.till):
+		return _seek.way
+	_seek = {"v": v.id, "from": from, "till": G.sky.time + 0.25, "way": null}
+	var to: Vector3 = v.fire
+	G.ask(_seek, "way", func() -> Array: return Ford.overland(from, to))
+	return null
+
+
+## Дорога нашлась или её нет: приказ, что её ждал, исполняют.
+func _found_way() -> void:
+	if not _seek.has("kind") or _seek.way == null:
+		return
+	var s: Squad = _s.get_ref()
+	var kind: String = _seek.kind
+	var list: Array = (_seek.list as Array).filter(func(m: Dictionary) -> bool: return m in s.mates)
+	_seek.erase("kind")
+	_seek.erase("list")
+	var v: Dictionary = G.folk.villages.get(_seek.v, {})
+	if on() or v.is_empty():
+		return
+	var r := order(kind, v, list)
+	G.say(r[1], "ok" if r[0] else "bad")
+
+
+## Где останавливаются, если шли в обход: у околицы, на самой дороге. Повороты ближе околицы из via уходят.
+func _edge(kind: String, v: Dictionary, from: Vector3, via: Array) -> Vector3:
+	via.pop_back()  # последний - сам огонь
+	if kind != "raid":
+		return _goal(kind, v, from)
+	var fire: Vector3 = v.fire
+	var b := fire
+	while not via.is_empty() and G.flat((via[-1] as Vector3) - fire).length() < 34.0:
+		b = via.pop_back()
+	var a: Vector3 = via[-1] if not via.is_empty() else from
+	for i in 41:
+		var p := a.lerp(b, i / 40.0)
+		if G.flat(p - fire).length() <= 34.0:
+			return _ground(p)
+	return _ground(b)
+
+
+## Вся дорога от начала до конца этой половины пути.
+func _line() -> Array:
+	var e := _ends()
+	var via: Array = (now.get("via", []) as Array).map(func(a: Array) -> Vector3: return G.vec(a))
+	if now.stage != "out":
+		via.reverse()
+	return [e[0]] + via + [e[1]]
+
+
+## Сколько дороги у него позади.
+func _along(p: Vector3) -> float:
+	var line := _line()
+	var best := 0.0
+	var near := 1e9
+	var sum := 0.0
+	for i in line.size() - 1:
+		var a := G.flat(line[i])
+		var b := G.flat(line[i + 1])
+		var c := Geometry2D.get_closest_point_to_segment(G.flat(p), a, b)
+		if c.distance_to(G.flat(p)) < near:
+			near = c.distance_to(G.flat(p))
+			best = sum + a.distance_to(c)
+		sum += a.distance_to(b)
+	return best
+
+
+## Куда идти сейчас: ближний поворот впереди или самый конец.
+func _next(p: Vector3) -> Vector3:
+	var line := _line()
+	if line.size() > 2:
+		var k := _along(p) + 4.0
+		var sum := 0.0
+		for i in line.size() - 1:
+			sum += G.flat(line[i + 1] - line[i]).length()
+			if sum > k:
+				return line[i + 1]
+	return line[-1]
 
 
 ## Отозвать: идут назад с тем, что есть.
@@ -158,15 +251,24 @@ func _ends() -> Array:
 
 
 func _way() -> float:
-	var e := _ends()
-	return G.flat(e[1] - e[0]).length()
+	var line := _line()
+	var sum := 0.0
+	for i in line.size() - 1:
+		sum += G.flat(line[i + 1] - line[i]).length()
+	return sum
 
 
 func where() -> Vector3:
 	if now.stage in ["wait", "do"]:
 		return G.vec(now.at)
-	var e := _ends()
-	return _ground((e[0] as Vector3).lerp(e[1], clampf(float(now.k) / maxf(1.0, _way()), 0.0, 1.0)))
+	var line := _line()
+	var left := maxf(0.0, float(now.k))
+	for i in line.size() - 1:
+		var far := G.flat(line[i + 1] - line[i]).length()
+		if left < far:
+			return _ground((line[i] as Vector3).lerp(line[i + 1], left / far))
+		left -= far
+	return _ground(line[-1])
 
 
 func note() -> String:
@@ -199,6 +301,7 @@ func tick() -> void:
 			_part(m)
 	_serve()
 	_known()
+	_found_way()
 	if not on():
 		return
 	var sec := maxf(0.0, G.sky.time - float(now.last)) * Sky3D.DAY
@@ -222,7 +325,7 @@ func tick() -> void:
 		var q := s.person(m)
 		if q.global_position.distance_to(me) > Rim.MAN and Rim.unseen(q.global_position):
 			if now.stage in ["out", "back"]:
-				now.k = maxf(float(now.k), minf(_way(), G.flat(q.global_position - (_ends()[0] as Vector3)).length()))
+				now.k = maxf(float(now.k), minf(_way(), _along(q.global_position)))
 			s._free(q)
 			G.folk.people.erase(q)
 			q.queue_free()
@@ -278,7 +381,17 @@ func _arrive() -> void:
 
 func _home() -> void:
 	if now.stage == "out":
-		now.at = G.arr(where())  # повернули с полдороги
+		# Повернули с полдороги: назад тем же путём, через те повороты, что прошли.
+		var at := where()
+		var line := _line()
+		var sum := 0.0
+		var past := []
+		for i in range(1, line.size() - 1):
+			sum += G.flat(line[i] - line[i - 1]).length()
+			if sum < float(now.k):
+				past.append(G.arr(line[i]))
+		now.at = G.arr(at)
+		now.via = past
 	now.k = 0.0
 	now.stage = "back"
 	_spots.clear()
@@ -328,6 +441,8 @@ func _live(here: Array) -> void:
 	var s: Squad = _s.get_ref()
 	var v := town(now)
 	var lead := s.person(here[0])
+	if now.stage in ["out", "back"] and not (now.get("via", []) as Array).is_empty():
+		now.k = maxf(float(now.k), _along(lead.global_position))
 	match str(now.stage):
 		"out":
 			if G.flat(lead.global_position - G.vec(now.at)).length() < 7.0:
@@ -383,7 +498,7 @@ func drive(b: Mate, q: Person, _dt: float) -> Array:
 	var off := Vector3(cos(i * 2.0), 0, sin(i * 2.0)) * (1.2 + i * 0.35)
 	match str(now.stage):
 		"out":
-			return _to(b, q, G.vec(now.at) + off, 2.4)
+			return _to(b, q, _next(q.global_position) + off, 2.4)
 		"wait":
 			var r := _to(b, q, G.vec(now.at) + off, 1.6)
 			q.state = "sit" if r[1] == 0.0 else "walk"
@@ -393,7 +508,7 @@ func drive(b: Mate, q: Person, _dt: float) -> Array:
 	var laden := not (now.got as Dictionary).is_empty()
 	if laden:
 		q._carry("sack")
-	return _to(b, q, G.vec(now.from) + off, 2.0 if laden else 2.8)
+	return _to(b, q, _next(q.global_position) + off, 2.0 if laden else 2.8)
 
 
 static func _to(b: Mate, q: Person, p: Vector3, sp: float) -> Array:

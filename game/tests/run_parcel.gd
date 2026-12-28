@@ -1,5 +1,5 @@
 extends RefCounted
-## Доставка покупок из лавки. Буквы: a - упаковка, цена, предупреждения; q - судно у причала, новый тюк; b - в свою бочку;
+## Доставка покупок из лавки. Буквы: o - команда сошла и идёт за игроком, а тюк у борта: заносят свои; a - упаковка, цена, предупреждения; q - судно у причала, новый тюк; b - в свою бочку;
 ## r - судно на рейде; g - судно ушло; c - в лагерь тюком, бочонком и сундуком; k - лагерь сняли; s - запись посреди дороги; j - острог.
 
 var T: Node
@@ -26,16 +26,18 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.wind = 0.3
 	G.sky.time = 3.36
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "aqbgcksrj"
+	var only: String = a[3] if a.size() > 3 else "aqobgcksrj"
 	if only.contains("a"):
 		_sums()
-	if only.contains("q") or only.contains("b") or only.contains("g"):
+	if only.contains("q") or only.contains("o") or only.contains("b") or only.contains("g"):
 		var w: Dictionary = await R._city()
 		if not w.is_empty():
 			var s: Vehicle = await R._berth(w, "ketch")
 			if s:
 				if only.contains("q"):
 					await _quay(w, s)
+				if only.contains("o"):
+					await _own(w, s)
 				if only.contains("b"):
 					await _box(w, s)
 				if only.contains("g"):
@@ -227,6 +229,43 @@ func _quay(w: Dictionary, s: Vehicle) -> void:
 	T.ok(int(p.data.st.load[0].n) == 6 and int(p.data.st.load[1].n) == 4 and Ration.title(p.data.st) == Lang.t("Твой тюк"), "внутри всё купленное, подпись «%s»" % Ration.title(p.data.st))
 	T.ok(int(p.data.ropes) > 0, "привязан верёвкой")
 	T.ok(Hold.count(s, "bread") == kg, "команда из него не берёт")
+
+
+func _own(w: Dictionary, s: Vehicle) -> void:
+	_unman()
+	_man(w, s, 5)
+	var c := G.folk.crew
+	var had := _mine(s).size()
+	var bad := Parcel.send(w, _shop(w), _goods(), s)
+	T.ok(bad == "", "заказ принят: %s" % bad)
+	if bad != "":
+		return
+	var id := int(K.list[0].id)
+	await T.put(G.vec(K.list[0].shop) + Vector3(3.5, 1.0, 1.5))
+	await _watch(500, func() -> bool: return not G.folk.freight.lot_of(id).is_empty(), s)
+	var o := G.folk.freight.of_ship(s)
+	T.ok(o != null, "груз отдан грузчикам")
+	if o == null:
+		return
+	# Между ста десятью и ста девяноста метрами погрузка ещё на глазах, а тел команды уже нет.
+	var far := s.global_position + ((w.fire as Vector3 - s.global_position) * Vector3(1, 0, 1)).normalized() * 145.0
+	await T.put(Vector3(far.x, G.world.top(far.x, far.z) + 1.0, far.z))
+	await T.sec(4.0)
+	T.ok(G.folk.freight.crewed(o), "игрок в %.0f м: команда на судне есть, хоть её и не видно, живых %d, на глазах %s" % [s.global_position.distance_to(P.global_position), c.mates.filter(func(m: Dictionary) -> bool: return c.person(m) != null).size(), o.sea])
+	await T.put(Freight.bank_near(w, s.global_position) + Vector3(0, 1.2, 0))
+	await T.sec(4.0)
+	print("    ", c._go_ashore())
+	await T.till(func() -> bool: return c.mates.all(func(m: Dictionary) -> bool: return m.get("watch", false) or c.person(m) != null and not c._aboard(c.person(m))), 60.0)
+	for m: Dictionary in c.mates:
+		m.job = "follow"
+	var seen := await _watch(700, Callable(), s)
+	T.ok(seen.has("ship:side+"), "тюк взяли с причала руками")
+	T.ok(K.list.is_empty() and _mine(s).size() == had + 1, "занесли на палубу: было %d, стало %d" % [had, _mine(s).size()])
+	await T.sec(25.0)
+	var off := c.mates.filter(func(m: Dictionary) -> bool: return not m.get("watch", false)).map(func(m: Dictionary) -> float: return snappedf(c.person(m).global_position.distance_to(P.global_position), 0.1) if c.person(m) else -1.0)
+	T.ok(c.mates.all(func(m: Dictionary) -> bool: return m.job == "follow") and off.all(func(d: float) -> bool: return d >= 0.0 and d < 25.0), "и вернулись к игроку: %s" % [off])
+	c.ashore = false
+	_unman()
 
 
 func _box(w: Dictionary, s: Vehicle) -> void:

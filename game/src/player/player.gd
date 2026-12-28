@@ -480,6 +480,21 @@ func _move(dt: float) -> void:
 		# Плывя мимо, за ванты не цепляются: тоже только если плыть прямо на них.
 		if in_water and _held.is_empty() and grip.get("net", false) and dir.dot(-(grip.n as Vector3)) < 0.3:
 			grip = {}
+	if not _pass.is_empty():
+		# С марса на нижние ванты: пока не дотянулся до них, держится за оба конца, а не падает между.
+		_pass_t -= dt
+		var v: Variant = _pass.v
+		var q := Climb._try(_pass.p, (v as Vehicle).global_transform * (_pass.p as Build.Piece).xf, global_position + Vector3(0, 0.9, 0), Climb.DOWN) if is_instance_valid(v) and _pass.p in (v as Vehicle).climbs else {}
+		if q.is_empty() or _pass_t < 0.0 or want_jump or want_crouch or stick.y < -0.2:
+			_pass = {}
+		else:
+			var there: bool = float(q.d) < 0.5
+			grip = q
+			grip.v = v
+			if there:
+				_pass = {}
+			else:
+				grip.p = _pass.p
 	if grip.is_empty() and not _held.is_empty() and not _held.get("net", false) and not _held.has("along") and stick.y < -0.2:
 		_let_go = maxf(_let_go, 0.35)  # сошёл с лестницы: за снасти рядом сразу не хватается
 		_ashore = 2.0  # а за ванты - пока не встанет на палубу
@@ -510,7 +525,9 @@ func _move(dt: float) -> void:
 	var fly := not is_on_floor()
 	_stair(dt)
 	# Судно на ходу для пловца - не стена, и он для судна не камень: корпус отодвигает его, а сам идёт дальше.
-	var afloat := (in_water or is_on_floor() and _wading()) and not climbing and deck == null and _rammed()
+	# Борт толкает стоящего по пояс, и ноги на миг отрываются от дна: стань корпус в этот миг снова твёрдым, он оказался бы внутри лодки. И кого вытолкали на сухое, того ведёт дальше.
+	_waded = 0.25 if in_water or is_on_floor() and (_wading() or _free_swim) else 0.0 if want_jump or velocity.y > 1.0 else _waded - dt
+	var afloat := _waded > 0.0 and not climbing and deck == null and _rammed()
 	if afloat != _free_swim:
 		_free_swim = afloat
 		collision_mask = (collision_mask & ~G.LAYER_VEHICLE) if afloat else (collision_mask | G.LAYER_VEHICLE)
@@ -537,6 +554,9 @@ func _move(dt: float) -> void:
 		global_position.y = G.world.top(global_position.x, global_position.z) + 1.0
 
 
+var _waded := 0.0  # столько секунд ещё считается, что стоит в воде
+var _pass := {}  # нижние ванты, на которые переступают с верхних, см. Climb.lower
+var _pass_t := 0.0
 var _ashore := 0.0  # столько секунд после сходни или трапа руки за ванты не хватаются
 
 
@@ -575,7 +595,12 @@ func _climb(g: Dictionary, dir: Vector3, side: Vector3) -> void:
 		# Верх: переваливаемся через край.
 		var over := (n * Vector3(1, 0, 1)).normalized() if absf(n.y) < 0.9 else n  # у наклонной лестницы край так же высок, как у прямой
 		velocity = Vector3(0, 2.6, 0) - over * 2.4
-	if float(g.t) < (0.12 if g.get("net", false) else 0.04) and up < -0.2:
+	if g.has("p"):
+		velocity = hold.limit_length(0.4) * 5.0  # переступает с верхних вант на нижние
+	elif not is_on_floor() and up < -0.2 and g.get("net", false) and float(g.t) < 0.2 and _pass.is_empty():
+		_pass = Climb.lower(c, g)
+		_pass_t = 2.0
+	if _pass.is_empty() and float(g.t) < (0.12 if g.get("net", false) else 0.04) and up < -0.2:
 		_let_go = 0.4
 		if g.get("net", false):
 			velocity = n * 2.4 + Vector3(0, 1.8, 0)  # с руслени - шаг через планширь на палубу

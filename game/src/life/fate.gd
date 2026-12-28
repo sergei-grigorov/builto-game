@@ -498,6 +498,12 @@ static func mend(v: Dictionary, quick := false) -> bool:
 	var ruin: Dictionary = v.get("ruin", {})
 	while not ruin.is_empty():
 		var k: String = ruin.keys()[0]
+		if G.folk.homes(v) == 0:
+			# Жить негде: сперва дом, а кузница и навесы подождут.
+			for e: String in ruin:
+				if int(e) < (v.done as Array).size() and Folk.UNITS.has(v.done[int(e)]):
+					k = e
+					break
 		ruin.erase(k)
 		var i := int(k)
 		if i >= mini((v.done as Array).size(), (v.plots as Array).size()):

@@ -113,9 +113,24 @@ func afar() -> Array:
 	var q := Fitted.simple(piece)
 	if q.is_empty():
 		return []
+	Fitted.ensure(q)
+	return [q[0], q[1]]
+
+
+## Слепить простую модель, если такой ещё не было. q - ответ simple.
+static func ensure(q: Array) -> void:
 	if not G.has_mesh(q[0]):
 		G.keep_mesh(q[0], Quarter.lone(q[2], q[3]))
-	return [q[0], q[1]]
+
+
+## Форма закрытого полотна в мире: [место, размер]. Та же, что у самого узла, см. setup.
+static func pane(p: Build.Piece) -> Array:
+	var lo := Vector2.INF
+	var hi := -Vector2.INF
+	for q: Array in p.data.poly:
+		lo = lo.min(Vector2(q[0], q[1]))
+		hi = hi.max(Vector2(q[0], q[1]))
+	return [p.xf * Transform3D(Basis.IDENTITY, Vector3((lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5, 0)), Vector3(snappedf(hi.x - lo.x, 0.001), snappedf(hi.y - lo.y, 0.001), 0.08)]
 
 
 ## То же без узла и без сетки: [имя, место, что лепить, каким]. Мира не трогает.

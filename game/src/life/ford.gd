@@ -86,6 +86,85 @@ static func ask(a: Vector3, b: Vector3, k: float) -> Variant:
 	return null
 
 
+const WIDE := 8.0  # м: клетка дальней дороги
+
+
+## Дальняя дорога по земле от a до b, в обход заливов и рек: точки поворотов и сам b. Пусто - посуху не дойти. Спрашивает только ядро мира,
+## поэтому годится для рабочего потока; мостов и мостков не знает. Мелкое место переходят вброд, на кручу не лезут.
+static func overland(a: Vector3, b: Vector3) -> Array:
+	var far := G.flat(b - a).length()
+	var most := far * 3.0 + 240.0
+	var to := Vector2i(roundi((b.x - a.x) / WIDE), roundi((b.z - a.z) / WIDE))
+	var g := {Vector2i.ZERO: 0.0}
+	var from := {}
+	var shut := {}
+	var at := int(far / WIDE)
+	var open := {at: [Vector2i.ZERO]}
+	while shut.size() < 14000:
+		while not open.has(at):
+			at += 1
+			if at * WIDE > most:
+				return []
+		var row: Array = open[at]
+		var c: Vector2i = row.pop_back()
+		if row.is_empty():
+			open.erase(at)
+		if shut.has(c):
+			continue
+		shut[c] = true
+		var p := a + Vector3(c.x, 0, c.y) * WIDE
+		if maxi(absi(c.x - to.x), absi(c.y - to.y)) <= 1 and _walks(p, b):
+			var all: Array[Vector3] = [b]
+			while from.has(c):
+				all.append(a + Vector3(c.x, 0, c.y) * WIDE)
+				c = from[c]
+			all.append(a)
+			all.reverse()
+			return _taut(all)
+		for d in NEAR:
+			var q := c + d
+			var s: float = float(g[c]) + d.length() * WIDE
+			if shut.has(q) or s >= float(g.get(q, 1e9)) or not _walks(p, a + Vector3(q.x, 0, q.y) * WIDE):
+				continue
+			g[q] = s
+			from[q] = c
+			(open.get_or_add(maxi(int((s + Vector2(q - to).length() * WIDE) / WIDE), at), []) as Array).append(q)
+	return []
+
+
+## Пройти ли по прямой: ни глубины, ни кручи. Смотрим через два с половиной метра, чтобы не перешагнуть ручей.
+static func _walks(a: Vector3, b: Vector3) -> bool:
+	var n := maxi(1, ceili(G.flat(b - a).length() / 2.5))
+	var was := G.world.height(a.x, a.z)
+	for i in range(1, n + 1):
+		var p := a.lerp(b, float(i) / n)
+		var y := G.world.height(p.x, p.z)
+		var l := G.world.water_level(p.x, p.z)
+		if l > -900.0 and l - y > DEEP or absf(y - was) > 3.2:
+			return false
+		was = y
+	return true
+
+
+## Клетки в прямые: остаются только повороты, начало убираем.
+static func _taut(all: Array[Vector3]) -> Array:
+	var out := []
+	var i := 0
+	while i < all.size() - 1:
+		var j := i + 1
+		var step := 1
+		while j + step < all.size() and _walks(all[i], all[j + step]):
+			j += step
+			step *= 2
+		while step > 1:
+			step /= 2
+			if j + step < all.size() and _walks(all[i], all[j + step]):
+				j += step
+		out.append(Vector3(all[j].x, G.world.height(all[j].x, all[j].z), all[j].z))
+		i = j
+	return out
+
+
 static func _cell(p: Vector3) -> Vector2i:
 	return Vector2i(roundi(p.x / CELL), roundi(p.z / CELL))
 
