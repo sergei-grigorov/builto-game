@@ -370,17 +370,35 @@ func _often() -> int:
 	return 2 if far < 64.0 and not Creature.unseen(self) else 3
 
 
+var _quiet := 0.0  # столько времени с прошлого решения можно не спрашивать, не пора ли решать
+var _idling := false  # и это потому, что он ничем не занят
+
+
+## До следующего решения every шагов: чем он занят, далеко ли игрок и видно ли его, заново до тех пор не выясняют.
+func _hush(every: int) -> void:
+	_quiet = every * Creature.STEP - 0.004
+	_idling = every > 3
+
+
+## Не случилось ли за это время срочного: такое не ждёт, см. _often.
+func _still_quiet() -> bool:
+	if _placed or boarding != null or _veiled or _thin > 0.0 or _hid_on != null or _drop_v > 0.0 or _coast == Vector3.ZERO and velocity.length_squared() > 0.04:
+		return false
+	return _free_now() if _idling else _leap <= 0.0 and _angry <= 0.0 and _scare <= 0.0 and alarm.is_empty()
+
+
 var _hop_t := 0.0  # когда снова попробует запрыгнуть
 var _spin := 0.0  # на сколько доворачивается за шаг физики
 
 
 ## Поворачивается к _yaw не рывком, а поровну за все шаги до следующего решения.
 func _face() -> void:
+	var n := 1 if _placed else _often()
+	_hush(n)
 	var left := absf(angle_difference(rotation.y, _yaw))
 	if left < 0.0005:
 		_spin = 0.0
 		return  # и так смотрит туда
-	var n := 1 if _placed else _often()
 	_spin = left / n if n > 1 else 0.0
 	rotation.y = rotate_toward(rotation.y, _yaw, _spin) if n > 1 else _yaw
 
@@ -787,14 +805,29 @@ func _each_step(dt: float) -> void:
 			_spin = _turned(_spin)
 		Laps.shut(&"шаг людей: между решениями", rolls)
 		return
+	if _acc + dt <= _quiet and _still_quiet():
+		# Решать рано, и ничего срочного: едет дальше, как решил, а руки и ноги идут своим чередом.
+		var rolls := Laps.open()
+		_acc += dt
+		if _coast != Vector3.ZERO:
+			global_position += _coast * dt
+			_ahead += dt
+		if _spin > 0.0:
+			_spin = _turned(_spin)
+		Laps.shut(&"шаг людей: между решениями", rolls)
+		if not _afar and _gait >= 0.0:
+			_animate(dt, _gait, global_position.distance_to(G.player.global_position))
+		return
 	if _waits_hull():
 		return
 	if _drop_v > 0.0:
 		_plunge(dt)
 		return
-	var held_ := Laps.open()
-	var hangs := (_placed or boarding != null) and _hangs(dt)
-	Laps.shut(&"шаг людей: опора", held_)
+	var hangs := false
+	if _placed or boarding != null:
+		var held_ := Laps.open()
+		hangs = _hangs(dt)
+		Laps.shut(&"шаг людей: опора", held_)
 	if hangs:
 		_drop_v = 0.5
 		boarding = null
@@ -837,6 +870,7 @@ func _each_step(dt: float) -> void:
 	var every := (Creature.SPARE * 3 if _dull() else 3) if off else _often()
 	# Решают в разных кадрах, но бывает, что сошлись многие: опоздавшие ещё шаг-два идут, как шли.
 	if not _placed and (not Creature.due(_acc, _lived, every) or every > 1 and _us > G.us(9000) and _acc < (every + 2) * Creature.STEP - 0.004):
+		_hush(every)
 		var rolls := Laps.open()
 		if _coast != Vector3.ZERO:
 			global_position += _coast * dt
@@ -850,6 +884,7 @@ func _each_step(dt: float) -> void:
 	var part := Laps.open()
 	dt = _acc
 	_acc = 0.0
+	_quiet = 0.0
 	_span = maxf(dt - _ahead, 0.001)
 	var ran := _coast.length() * _ahead
 	_ahead = 0.0
@@ -4036,6 +4071,9 @@ func _act(sp: float, dist: float) -> void:
 		_pose("head", Vector3(0.18, 0, 0), k)
 		return
 	# Ноги и руки - цельные бруски: качаются от бедра и плеча крест-накрест, тело подпрыгивает в такт.
+	if not (state == "work" and sp < 0.2) and not bearing and not tray and not tied and poles == 0 and _wave <= 0.0 and not (brain and brain.task == "shove" and sp > 0.05):
+		_sk.walk(k, 1.0 - exp(-dt * 5.0), s, swing, a, run, leg, SOLE, look, tm, 0 if not _load.visible else 2 if _load.transform.origin.y > 1.2 else 1)
+		return
 	_sk.shift("hips", Vector3(0, -leg * (1.0 - cos(s * swing)) * a - SOLE, 0), k)
 	_pose("hips", Vector3(-run * 0.08, -s * 0.06 * a, 0), k)
 	for q: String in ["L", "R"]:
