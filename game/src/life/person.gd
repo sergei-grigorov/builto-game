@@ -2452,7 +2452,8 @@ func _over_land(to: Vector3, dt: float) -> Vector3:
 				if not Ford.deep(o.x, o.z):
 					_bank[i] = o
 	# Дорога могла быть найдена для соседа: в начало не возвращается.
-	while _bank.size() > 1 and not Ford.crosses(global_position, _bank[1]):
+	# И заезд на мост не срезают: к середине настила напрямик сухо, а взойти на него сбоку нельзя.
+	while _bank.size() > 1 and not Ford.crosses(global_position, _bank[1]) and (not Ford.decked(_bank[1]) or Ford._open(global_position, _bank[1])):
 		_bank.remove_at(0)
 	return _bank[0] if not _bank.is_empty() else to
 
@@ -2460,7 +2461,7 @@ func _over_land(to: Vector3, dt: float) -> Vector3:
 ## Пройден ли поворот. На мосту - только когда сам уже на досках: с берега в шаге от них дальше вели прямо к съезду, мимо моста.
 func _turned_at(p: Vector3) -> bool:
 	var far := G.flat(p - global_position).length()
-	return far < 1.1 and (far < 0.4 or not Ford.decked(p) or Ford.decked(global_position) and global_position.y > G.water.level(global_position))
+	return far < 1.1 and (not Ford.decked(p) or Ford.decked(global_position) and global_position.y > G.water.level(global_position))
 
 
 ## Дорога наружу из дома с таким следом.
@@ -3463,6 +3464,9 @@ func _slide(p: Vector3) -> bool:
 func _to_bed(d: float) -> bool:
 	if d > 45.0 or lodging != null:
 		return false
+	if brain == null:
+		while _slept_on(_bunk().origin) and _slot >= 0 and _slot < _beds() - 1:
+			_slot += 1  # место заняли, пока шёл: идёт сразу к свободному, а не ложится, где об этом узнал
 	var bed := _bunk().origin
 	var far := G.flat(bed - global_position).length()
 	if far < 0.9 and absf(bed.y - global_position.y) < 1.6 or Rim.leap(global_position, bed):
@@ -3496,6 +3500,7 @@ func _to_bed(d: float) -> bool:
 
 
 var _abed_far := INF
+var _late_t := 0  # сколько раз лёг бы дальше шага от постели
 var _abed := 0  # сколько раз подряд не дошёл до кровати
 
 
@@ -3728,6 +3733,16 @@ func _on_ground(p: Vector3, yaw: float) -> Transform3D:
 
 
 func _lie_down() -> void:
+	if lodging == null and brain == null and _roofed(home) and _late_t < 3 and G.flat(global_position - G.player.global_position).length() < 45.0:
+		# Пока укладывался, постель заняли или она дальше шага: ещё подойдёт, а не ляжет посреди двора.
+		while _slept_on(_bunk().origin) and _slot >= 0 and _slot < _beds() - 1:
+			_slot += 1
+		if _bunk().origin.distance_to(global_position) > STRIDE and not newborn() and not Rim.leap(global_position, _bunk().origin):
+			_late_t += 1
+			state = "walk"
+			_t = 0.0
+			return
+	_late_t = 0
 	_lying = true
 	collision_layer = 0
 	velocity = Vector3.ZERO

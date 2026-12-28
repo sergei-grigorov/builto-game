@@ -236,7 +236,10 @@ func _log(t: Node, v: Dictionary) -> void:
 		box.up = maxf(box.up, feet - m.global_position.y)
 		box.by = minf(box.by, G.flat(m.global_position - b.global_position).length())
 		var top := b.global_position.y + b._size.y * 0.5  # бревно за это время оседает: верх меряют тот, что сейчас
-		if absf(o.x) < b._size.x * 0.5 and absf(o.z) < b._size.z * 0.5:
+		# Бревно могло перекатиться на другой бок: сбоку меряют по земле, а не по его осям.
+		var along := (b.global_basis.x * Vector3(1, 0, 1)).normalized()
+		var off_ := (m.global_position - b.global_position) * Vector3(1, 0, 1)
+		if absf(off_.dot(along)) < b._size.x * 0.5 and absf(off_.dot(along.cross(Vector3.UP))) < minf(b._size.y, b._size.z) * 0.5:
 			box.on = int(box.on) + 1
 			if feet - top < minf(box["in"], -0.05):
 				print("      в бревне на %.2f: %s, место в осях бревна %s, верх над землёй у ног %.2f, перешаг %.2f, ход %.2f, рост %.2f, низких рядом %d, решал назад %.3f с, на полу %s, дорога %d" % [top - feet, m.pname, o.snappedf(0.01), top - m.global_position.y, m._hop, G.flat(m._coast).length(), m.scale.y, m._low.size(), m._acc, m.is_on_floor(), m._path.size()])

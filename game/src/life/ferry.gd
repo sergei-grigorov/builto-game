@@ -21,6 +21,7 @@ var _down_at := 0
 var _mates: Array = []  # люди из команды игрока, записями
 var _need := 2
 var _dress_y := 0.0
+var homing := false  # заказа уже нет: только догрести до берега
 var _left_us := false  # дело кончено, ждёт, пока выйдут люди
 
 
@@ -267,7 +268,7 @@ func _physics_process(dt: float) -> void:
 
 
 func work(dt: float) -> void:
-	var off := o.over or o.gone or Dockside.dead(o.v) or not is_instance_valid(ship) or ship.lost
+	var off := homing or o.over or o.gone or Dockside.dead(o.v) or not is_instance_valid(ship) or ship.lost
 	_wait += dt
 	match _step:
 		"crew":
@@ -681,6 +682,15 @@ func _home_from_deck() -> void:
 ## Время прыгнуло или заказ закрыли: лодка сразу на своём месте.
 func recall() -> void:
 	hold.clear()
+	if _step in ["row", "home", "take", "give"] and craft.kind != "ship" and not homing and is_inside_tree() and men.any(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).brain is Rower and ((q as Person).brain as Rower).aboard) \
+			and Seaway.depth(global_position) > 1.0 and not Rim.hidden(global_position):
+		# Посреди воды и на глазах лодка не пропадает из-под гребцов: догребает к берегу, и выходят там.
+		homing = true
+		_home_from_deck()
+		_step = "row"
+		_t = 0.0
+		_way = [_quay()]
+		return
 	done = true
 	drop()
 

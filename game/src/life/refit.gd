@@ -1682,7 +1682,7 @@ class Porter extends Lading.Hand:
 		if _fresh or far <= 0.6:
 			q.global_position = p
 			return
-		if far > 1.0 and G.game.auto:
+		if far > 3.4 * dt + 0.6 and G.game.auto:  # шаг в прогоне бывает по полсекунды: метр за раз - обычная ходьба
 			print("      работа насчитала далеко: %s, %s, %.1f м, %s -> %s, числится %s, дело %s, дороги %d, тревога %s, до игрока %.0f" % [q.pname, why, far, q.global_position.snappedf(0.1), p.snappedf(0.1), at, acts[0].get("do", "") if not acts.is_empty() else "-", _way.size(), q.alarm.get("do", "-"), q.global_position.distance_to(G.player.global_position)])
 		q.global_position = q.global_position.move_toward(p, 3.4 * dt)
 

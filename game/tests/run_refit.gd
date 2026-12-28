@@ -12,6 +12,8 @@ var quay: StaticBody3D
 var _was := {}
 var jump := 0.0
 var _step := 0
+var _scale := 1.0
+var _last := {}
 var _now := 0.0  # часы игры в секундах
 var strangers := 0
 
@@ -51,7 +53,21 @@ func _watch() -> void:
 	if not is_instance_valid(G.player) or F == null:
 		return
 	var step := Engine.get_physics_frames()
-	_now += maxf(0.0, step - _step) / Engine.physics_ticks_per_second * Engine.time_scale
+	# Кадры шли с той скоростью часов, что была до этого: в конце ожидания её уже вернули к единице, и полсекунды считались за десятую.
+	var gone := maxf(0.0, step - _step) / Engine.physics_ticks_per_second * maxf(_scale, Engine.time_scale)
+	_scale = Engine.time_scale
+	_now += gone
+	var last := _last
+	_last = {}
+	for j in F.jobs:
+		for w in j.men:
+			if is_instance_valid(w.q) and not w.gone and w.seat < 0:
+				var id := w.q.get_instance_id()
+				var p := w.q.global_position
+				_last[id] = p
+				if last.has(id) and p.distance_to(last[id]) > 4.2 * gone + 0.6:
+					var m: Mate = w.q.brain as Mate
+					print("      рывок за кадр: %s, %.1f м за %.2f с, %s -> %s, числится %s, дело %s, несёт ли работа %s, дорожка %s, через борт %s, тревога %s, судна не видно %s, ход %s" % [w.q.pname, p.distance_to(last[id]), gone, (last[id] as Vector3).snappedf(0.1), p.snappedf(0.1), w.place(w.at).snappedf(0.1), w.acts[0].get("do", "") if not w.acts.is_empty() else "-", m != null and m.haul == w, m != null and m.trip != null, w.q.boarding != null, w.q.alarm.get("do", "-"), w.q._hid_on != null, w.q.state])
 	_step = step
 	var old := _was
 	_was = {}  # кто отходил от дела, того меряют заново
