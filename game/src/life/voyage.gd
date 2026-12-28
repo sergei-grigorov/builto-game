@@ -368,7 +368,22 @@ func _decide() -> void:
 		G.say(Lang.t("%s: значит, мимо") % _voice(c))
 
 
-## Капитан сам ведёт судно к причалу. Любой приказ о курсе отменяет заход.
+const BY := 120.0  # ближе этого до причала - уже у порта: вести туда незачем
+
+
+## Старший промолчал, а люди голодны. Порт рядом - туда не ведут: от него только что отошли по приказу старшего, и якорь у того же
+## берега ничего не дал бы. Порт дальше - ведут, но говорят, почему и как отменить.
+func feed(c: Squad, v: Dictionary) -> void:
+	if not is_instance_valid(c.vessel):
+		return
+	if G.flat(Harbor.dock(v, c.vessel._len)).distance_to(G.flat(c.vessel.global_position)) < BY:
+		G.say(Lang.t("%s: идём, как приказано, но люди голодные. Еду можно купить тут же, в порту %s") % [_voice(c), v.name], "bad")
+		return
+	G.say(Lang.t("%s: молчание - знак согласия. Идём за едой в порт %s. Прикажешь другое - отверну") % [_voice(c), v.name])
+	put_in(c, v)
+
+
+## Капитан сам ведёт судно к причалу. Любой приказ о ходе и курсе отменяет заход.
 func put_in(c: Squad, v: Dictionary) -> void:
 	if is_instance_valid(c.vessel):
 		var at := Harbor.haven(v, c.vessel._len, c.vessel.draft() + 0.2, c.vessel.global_position)
@@ -398,10 +413,13 @@ var stopped: Squad = null  # кому старший отменил этот п�
 
 ## Старший приказал своё про ход и курс: капитан больше не ведёт к берегу.
 func ordered(c: Squad, what: String) -> void:
-	if what in ["course", "hold", "left", "right", "stop", "moor", "long"] and not pilot.is_empty() and pilot.crew == c:
+	if what in ["course", "hold", "left", "right", "stop", "moor", "long", "go", "slow"] and not _own and (not pilot.is_empty() and pilot.crew == c or not _path.is_empty() and _path.crew == c):
 		pilot = {}
 		_path = {}
 		stopped = c
+
+
+var _own := false  # ход даёт сам капитан, ведя к порту: это не приказ старшего
 
 
 func _steer(_dt: float) -> void:
@@ -412,7 +430,9 @@ func _steer(_dt: float) -> void:
 		if (j.way as Array).is_empty() or not is_instance_valid(c.vessel):
 			G.say(Lang.t("%s: туда не подойти, мелко") % _voice(c), "bad")
 			return
+		_own = true
 		var bad := c.command("go") if not c.go else ""
+		_own = false
 		if not c.go:
 			G.say(bad, "bad")
 			return

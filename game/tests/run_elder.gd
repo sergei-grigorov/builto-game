@@ -768,6 +768,19 @@ func _helm() -> void:
 		if not E.voyage.pilot.is_empty():
 			break
 	T.ok(not E.voyage.pilot.is_empty(), "глава молчит, а еды мало: капитан сам повёл в порт")
+	print("    ", c.command("go"))
+	T.ok(E.voyage.pilot.is_empty() and c.go, "старший приказал полный вперёд: капитан больше не правит к порту, судно идёт")
+	# Порт под боком: туда не возвращаются и якорь не бросают, а говорят, что люди голодны.
+	var far_ := _ship.global_position
+	_ship.global_position = Vector3(dock.x, far_.y, dock.z)
+	E.voyage.feed(c, w)
+	_ship.global_position = far_
+	T.ok(E.voyage._path.is_empty() and E.voyage.pilot.is_empty() and c.go and not _ship.moored, "порт рядом: приказ старшего в силе, сказали: %s" % [G.told.slice(-1)])
+	E.voyage.put_in(c, w)
+	for i in 40:
+		await T.sec(0.25)
+		if not E.voyage.pilot.is_empty():
+			break
 	var far := G.flat(_ship.global_position).distance_to(G.flat(dock))
 	OS.set_environment("BUILTO_HELM", "1")
 	if _ship.pilot:

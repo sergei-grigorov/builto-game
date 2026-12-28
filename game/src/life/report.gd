@@ -378,7 +378,7 @@ func _food(s: Squad, v: Vehicle) -> bool:
 		if not port.is_empty():
 			var go := func() -> void: G.folk.elder.voyage.put_in(s, port)
 			acts.append([Lang.t("Идти к ближнему порту: %s") % port.name, go])
-			mute = go
+			mute = func() -> void: G.folk.elder.voyage.feed(s, port)
 	var text := Lang.t("Еда кончилась, капитан. Люди голодные") if d < 0.3 else Lang.t("Еды осталось на %s суток, капитан. Что прикажешь?") % G.fmt(snappedf(d, 0.1))
 	return tell(s, "food", text, false, acts, mute)
 

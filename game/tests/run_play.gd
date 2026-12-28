@@ -642,10 +642,14 @@ func _sloop() -> void:
 		return
 	new.sort_custom(func(a: Vehicle, b: Vehicle) -> bool: return a.parts.size() > b.parts.size())
 	ship = new[0]
+	var put_ := ship.global_position
 	Engine.time_scale = 3.0
 	await T.till(func() -> bool: return not is_instance_valid(ship) or not ship.hauling, 60.0)
 	await T.sec(15.0)
 	Engine.time_scale = 1.0
+	if is_instance_valid(ship):
+		var t: Haulers = ship.hands_on if is_instance_valid(ship.hands_on) else null
+		print("      после ската: на плаву %s, на мели %s, наклон %.2f, катят %s, на стапеле %s, осадка %.2f, глубина %.2f, место %s, от стройки %.0f м, до игрока %.0f, земля готова %s, вода внутри %.2f, у каната %s, говорят %s" % [ship._afloat, ship.stuck, ship.global_basis.y.y, ship.hauling, ship.held, ship.draft(), Seaway.depth(ship.global_position), ship.global_position.snappedf(0.1), G.flat(ship.global_position - put_).length(), ship.global_position.distance_to(P.global_position), G.terrain.loaded(ship.global_position), ship.water, "%s, на местах %d из %d" % [t.how, t.here(), t.who.size()] if t else "никого", G.told.slice(-3)])
 	T.ok(is_instance_valid(ship) and ship._afloat and not ship.stuck and ship.global_basis.y.y > 0.93, "спущен и на плаву" if is_instance_valid(ship) else "шлюп пропал")
 
 
