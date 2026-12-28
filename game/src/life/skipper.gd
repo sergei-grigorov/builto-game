@@ -29,9 +29,10 @@ func launch(at: Vector3, foe: Vehicle, ship: Vehicle = null) -> void:
 	_way = to.normalized().rotated(Vector3.UP, 0.25 if kind == "trader" else 0.1)
 	if model == "":
 		model = "cutter" if foe._len < 14.0 else "ketch" if kind == "trader" or foe._len < 20.0 else "brig"
-	var pose := Transform3D(Basis.looking_at(_way, Vector3.UP), at + Vector3(0, 0.1, 0))
+	# Сразу по своей осадке, а не плюхается с высоты. Опускать уже стоящее нельзя: физика ещё кадр держит палубу на старой высоте,
+	# и людей ставило бы на столько же выше досок.
+	var pose := Transform3D(Basis.looking_at(_way, Vector3.UP), at + Vector3(0, 0.1 + minf(0.0, Traders.line(model) + 0.3), 0))
 	v = Traders.stand(ship, pose) if ship else Traders.spawn(model, pose)
-	v.global_position.y += minf(0.0, Traders.line(model) + 0.3)  # сразу по своей осадке, а не плюхается с высоты
 	v.folk = "sea"
 	Magazine.dress(v)
 	if kind == "pirate":

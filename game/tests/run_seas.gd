@@ -165,6 +165,11 @@ func _raid(t: Node, ship: Vehicle, fight: bool) -> void:
 			break
 		await t.sec(0.5)
 	var k: Skipper = S.ships[0]
+	await t.sec(0.3)  # физика уже знает, где встало судно
+	var off := k.men.map(func(q: Person) -> float:
+		var h: Vector3 = (q.brain as Skipper.Deckhand).at
+		return snappedf(h.y - Mate.on_deck(k.v, h).y, 0.01))
+	t.ok(off.size() == 4 and off.all(func(y: float) -> bool: return absf(y) < 0.3), "встречная команда стоит на палубе, а не над ней: выше досок на %s м" % [off])
 	k._gun = 1e6
 	k.v.global_transform = Transform3D(ship.global_basis, ship.global_position + ship.global_basis.x * (ship._wide + 9.0))
 	k.v.reset_physics_interpolation()
@@ -214,7 +219,8 @@ func _raid(t: Node, ship: Vehicle, fight: bool) -> void:
 	else:
 		t.ok(carried > 0 and Hold.count(ship, "salt") < had, "груз вынесли на руках: было %d, стало %d, несли %s" % [had, Hold.count(ship, "salt"), bags.keys()])
 	if is_instance_valid(k):
-		t.ok(k.men.all(func(q: Variant) -> bool: return not is_instance_valid(q) or (q as Person).dead or (q as Person).boarding == null and ((q as Person).brain as Skipper.Deckhand).ship == k.v), "все вернулись к себе")
+		var astray := k.men.filter(func(q: Variant) -> bool: return is_instance_valid(q) and not (q as Person).dead and not ((q as Person).boarding == null and (q as Person).brain is Skipper.Deckhand and ((q as Person).brain as Skipper.Deckhand).ship == k.v))
+		t.ok(astray.is_empty(), "все вернулись к себе, а не вернулись: %s" % [astray.map(func(q: Person) -> String: return "%s %s %s, лезет %s" % ["рулевой" if q == k.men[0] else "матрос", "у нас" if q.brain is Skipper.Deckhand else "за бортом" if q.brain is Raid.Swimmer else "без дела", q.state, q.boarding != null])])
 		G.player.set_physics_process(false)
 		G.player.global_position += Vector3(900, 20, 0)
 		k._leave()

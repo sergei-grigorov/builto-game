@@ -497,13 +497,7 @@ func _village() -> void:
 	await T.sec(2.0)
 	# На «уходи!» человек отходит, а стик прогона идёт на медведя напролом, и тот его убивает. Здесь проверяют дорогу и разговор: хищников
 	# с неё убираем и пишем об этом, а бой со зверем - дело run_defend.
-	for q: Variant in G.fauna.list.duplicate():
-		if is_instance_valid(q) and q is Creature and not q is Person and not (q as Creature).dead and (q as Creature).d.has("warn"):
-			var o := (q as Creature).global_position
-			if G.flat(Geometry3D.get_closest_point_to_segment(o, from, c) - o).length() < 45.0:
-				print("    у дороги %s, до костра %.0f м: убран" % [(q as Creature).d.n, G.flat(o - c).length()])
-				G.fauna.list.erase(q)
-				(q as Creature).queue_free()
+	_calm(from, c)
 	T.ok(await _go(c + d.normalized() * 5.0, 3.0, 90.0), "дошёл до костра деревни %s" % vil.name)
 	await T.sec(8.0)
 	var men := _folk(vil)
@@ -878,6 +872,17 @@ func _night() -> void:
 	T.ok(lie == 0, "к %.1f ч никто не спит: %d" % [G.sky.hour(), lie])
 
 
+## Хищников у дороги от a до b убираем и пишем об этом: бой со зверем проверяет run_defend, а тут он заслонил бы собой то, на что глядят.
+func _calm(a: Vector3, b: Vector3) -> void:
+	for q: Variant in G.fauna.list.duplicate():
+		if is_instance_valid(q) and q is Creature and not q is Person and not (q as Creature).dead and (q as Creature).d.has("warn"):
+			var o := (q as Creature).global_position
+			if G.flat(Geometry3D.get_closest_point_to_segment(o, a, b) - o).length() < 45.0:
+				print("    у дороги %s, до места %.0f м: убран" % [(q as Creature).d.n, G.flat(o - b).length()])
+				G.fauna.list.erase(q)
+				(q as Creature).queue_free()
+
+
 func _grave() -> void:
 	await _need_village()
 	Kin.found(vil, maxi(10, int(vil.pop)))
@@ -899,7 +904,9 @@ func _grave() -> void:
 		if int(q.k) >= 0 and not q.has("h"):
 			e = q
 	var f: Transform3D = U._spot(e)
+	_calm(P.global_position, f.origin)
 	await _go(f * Vector3(1.25, 0.3, -0.3), 0.5, 60.0)
+	_calm(P.global_position, f.origin)
 	T.hold("shovel_iron")
 	var n := 0
 	while not e.get("s", false) and n < 40:

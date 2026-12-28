@@ -1469,6 +1469,12 @@ func _queue_gap(k: Vector3i, want: bool) -> float:
 	return _region_dist(k) if _region_gap(k) > CLOSE else _region_gap(k)
 
 
+## У стены дом стоит моделью и ждёт, пока соберут этот участок: он идёт вперёд прочих.
+func _urgent(k: Vector3i) -> bool:
+	var r: Dictionary = _regions.get(k, {})
+	return not r.is_empty() and r.live and r.dirty and r.get("calm", false) and r.get("want", false) and not r.has("waking") and not _held.has(k) and _flat_gap(k) < CLOSE * 2.0
+
+
 static var skins := true  # выключают только в замере, чтобы сравнить цену
 const CLOSE := 8.0  # до участка ближе - рисуется первым и своего кадра не ждёт
 const STEPS: Array[float] = [3.6, 7.2, 30.0]  # до скольких метров какая подробность
@@ -3628,7 +3634,7 @@ func _each_frame(dt: float) -> void:
 	var best := INF
 	# Пока один участок собирают, новых из очереди не берут: перебирать её всю каждый кадр незачем.
 	var look: bool = _slow.is_empty() or _loud or Engine.get_process_frames() % 4 == 0
-	if look and not _slow.is_empty() and not _slow.want and _todo.keys().any(func(k: Vector3i) -> bool: return _regions.has(k) and _regions[k].live and _regions[k].dirty and _regions[k].get("want", false) and not _regions[k].has("waking") and not _held.has(k) and _flat_gap(k) < CLOSE * 2.0):
+	if look and not _slow.is_empty() and not _slow.want and _todo.keys().any(_urgent):
 		# У стены дом стоит моделью: чужая перерисовка уступает и начнётся заново.
 		var late_: Vector3i = _slow.k
 		_slow = {}
@@ -3647,6 +3653,8 @@ func _each_frame(dt: float) -> void:
 			# Из тех, что могут подождать, первым идёт ближний: под ногами подробность нужнее.
 			if _slow.is_empty() and not r.has("waking") and not (r.has("swap") and _held.has(k)) and (r.get("want", false) or Engine.get_process_frames() - int(r.get("hot", -9)) > 2):
 				var d := _queue_gap(k, r.get("want", false))
+				if _urgent(k):
+					d -= 1000.0  # ради такого чужую сборку бросают, значит, и начинают с него: иначе брошенный ближний начинался бы снова и снова
 				if d < best:
 					best = d
 					next = k
