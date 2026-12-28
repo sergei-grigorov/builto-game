@@ -850,9 +850,26 @@ func _swap_step() -> void:
 			_hasten(s)
 
 
+## Есть ли что показать в каждом проёме прежней картинки. Узел окну могли завести, пока дом стоял моделью: рамы у такого ещё нет, а простой
+## модели в картинке не было - проём остался бы пустым.
+func _glazed_all(k: Vector3i) -> bool:
+	var r: Dictionary = _regions[k]
+	for id: int in r.ids:
+		var p: Piece = parts[id]
+		if p.den != k or not p.data.has("poly"):
+			continue
+		var f := p.node as Fitted
+		if f != null and not f.lean:
+			if f.raw or f._frame == null:
+				return false
+		elif not (r.mm as Dictionary).has((r.get("panes", {}) as Dictionary).get(id, "")):
+			return false
+	return true
+
+
 ## Дом прятали под модель, и с тех пор в нём ничего не изменилось: прежняя картинка годится, показываем её в этом же кадре.
 func _from_stash(s: Swap) -> bool:
-	if not s.on or s.rough.is_empty() or not s.rough.all(func(k: Vector3i) -> bool: return _regions[k].has("stash") and _regions[k].live and not _regions[k].dirty):
+	if not s.on or s.rough.is_empty() or not s.rough.all(func(k: Vector3i) -> bool: return _regions[k].has("stash") and _regions[k].live and not _regions[k].dirty and _glazed_all(k)):
 		return false
 	s.begun = true
 	s.keys = s.rough
@@ -1246,7 +1263,11 @@ func gaps(reach: float) -> Array[String]:
 		for id: int in r.ids:
 			var p: Piece = parts[id]
 			if p.den == k and p.data.has("poly") and not p.hid and id <= int(r.get("upto", -1)) and p.xf.origin.distance_to(me) < reach and not _drawn(p, r, eye):
-				out.append("%s %s, с %s, узел %s, лепится %s" % [p.item, p.data.get("lot", k), "улицы" if (p.xf.affine_inverse() * eye).z * float(p.data.get("out", 0)) > 0.0 else "комнаты", p.node != null, p.node is Fitted and (p.node as Fitted).raw])
+				var f := p.node as Fitted
+				var m: String = (r.get("panes", {}) as Dictionary).get(p.id, "")
+				var n: MultiMeshInstance3D = r.mm.get(m)
+				var how := "; рама %s, видна %s, вместо неё простая %s; простая «%s»: куча %s, видна %s, тает %s; участок грязен %s, подробность %d, собирают %s, крашено %s, открыто %s, гарь %s, гость %s" % [f != null and f._frame != null, f != null and f.visible, f != null and f.lean, m, n != null, n != null and n.is_visible_in_tree(), n != null and n.has_meta("melt"), r.dirty, r.lod, _held.has(k) or _slow.get("k") == k, p.data.has("paint"), p.data.get("open", false), p.data.has("soot"), p.folk == 0]
+				out.append("%s %s, с %s, узел %s, лепится %s" % [p.item, p.data.get("lot", k), "улицы" if (p.xf.affine_inverse() * eye).z * float(p.data.get("out", 0)) > 0.0 else "комнаты", p.node != null, p.node is Fitted and (p.node as Fitted).raw] + how)
 	return out
 
 
@@ -2993,7 +3014,10 @@ func remove(id: int, burnt := false) -> void:
 			_dirty[q] = true
 	if burnt and not lifting:
 		p.data.burnt = true
-		Wall.check.call_deferred(p)
+		(func() -> void:
+			var c := Laps.open()
+			Wall.check(p)
+			Laps.shut(&"постройки: стена после огня", c)).call_deferred()
 	if not lifting and not near.is_empty() and G.player and G.player.active and p.xf.origin.distance_squared_to(G.player.global_position) < 1600.0 and not p.data.has("scaf") and _grounded(p):
 		_loosed.append_array(near)
 	structure.remove(id)
@@ -3627,12 +3651,20 @@ func _each_frame(dt: float) -> void:
 	if not _loosed.is_empty():
 		var near := _loosed
 		_loosed = PackedInt32Array()
+		var c := Laps.open()
 		Slip.released(near)
+		Laps.shut(&"постройки: подпорки судна", c)
+	var fell := Laps.open()
+	var stop := Time.get_ticks_usec() + G.us(5000)
+	var down := 0
 	for id: int in _doom.keys():
 		if not _doom.has(id):
 			continue  # упало вместе с соседом
 		_doom[id] -= dt
 		if _doom[id] <= 0.0:
+			if down > 0 and G.player.active and Time.get_ticks_usec() > stop:
+				continue  # рушится многое разом: остальное упадёт в следующем кадре
+			down += 1
 			_doom.erase(id)
 			if parts.has(id):
 				var p: Piece = parts[id]
@@ -3642,6 +3674,7 @@ func _each_frame(dt: float) -> void:
 					Fx.dust(p.xf.origin, 0.9)
 				knock(id, _push.get(id, Vector3.ZERO))
 				_push.erase(id)
+	Laps.shut(&"постройки: падение", fell)
 	if not _unroll.is_empty():
 		var id: int = _unroll.pop_back()
 		if parts.has(id):
@@ -3655,6 +3688,7 @@ func _each_frame(dt: float) -> void:
 		_think(PackedInt32Array())
 	var mark := Laps.open()
 	_at_home()
+	Laps.shut(&"постройки: обход, дом у стены", mark)
 	_patrol()
 	if not _rising.is_empty():
 		var up := Laps.open()
@@ -3848,7 +3882,9 @@ func _rests(p: Piece, at: Transform3D, size: Vector3) -> bool:
 
 func _solve() -> void:
 	if not _shaken.is_empty():
+		var c := Laps.open()
 		_topple()
+		Laps.shut(&"постройки: утварь без опоры", c)
 	if _thinking:
 		return  # прошлый расчёт ещё идёт: тронутое подождёт следующего
 	var seeds := PackedInt32Array()

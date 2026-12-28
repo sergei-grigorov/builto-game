@@ -133,7 +133,7 @@ func _smoulder(id: int) -> void:
 			for nb in G.build.structure.neighbors(id):
 				var np: Build.Piece = G.build.parts.get(nb)
 				if np and Items.STUFF[np.stuff].burn and G.rng.randf() < 0.4:
-					ignite_part(np)
+					ignite_part(np, "от соседа")
 			if G.rng.randf() < 0.25:
 				_around(p.xf.origin, 1.6)
 		if q.t <= 0.0:
@@ -286,7 +286,7 @@ func _wild_step(key: Variant) -> void:
 
 
 ## Поджечь что-нибудь одно рядом.
-func _around(at: Vector3, r: float) -> void:
+func _around(at: Vector3, r: float, by := "искра рядом") -> void:
 	var c := G.flora.cell(at)
 	var may := []
 	for dx in range(-1, 2):
@@ -309,14 +309,18 @@ func _around(at: Vector3, r: float) -> void:
 	elif x is LooseItem:
 		ignite_loose(x)
 	else:
-		ignite_part(x)
+		ignite_part(x, by)
 
 
 func _open_sky(p: Vector3) -> bool:
 	return G.ray(p + Vector3(0, 0.4, 0), p + Vector3(0, 14, 0), G.LAYER_BUILD | G.LAYER_TERRAIN).is_empty()
 
 
-func ignite_part(p: Build.Piece) -> void:
+var tales: Array = []  # что и от чего занялось: [что, где, отчего, когда]. Для проверок
+
+
+## by - отчего занялось.
+func ignite_part(p: Build.Piece, by := "неизвестно") -> void:
 	if p.v:
 		ignite_vehicle(p.v._real(p) if p.owner_id >= 0 else p, p.v)
 		return
@@ -334,6 +338,8 @@ func ignite_part(p: Build.Piece) -> void:
 		f.scale = Vector3.ONE * 1.3
 	if burning.size() < 4:
 		Glow.make(n, Color(1.0, 0.68, 0.40), 8.0, 2.4)
+	if tales.size() < 200:
+		tales.append([p.item, p.xf.origin.snappedf(0.1), by, G.sky.time])
 	var t := clampf(p.size.x * p.size.y * p.size.z * 160.0, 14.0, 60.0)
 	burning[p.id] = {"t": t, "all": t, "node": n}
 	G.snd.at("ignite", p.xf.origin)
@@ -409,7 +415,7 @@ func strike(p: Vector3) -> void:
 	G.build.blast(p, 2.5, 60.0)
 	for id in G.build.structure.near(p, 4.0):
 		if G.build.parts.has(id):
-			ignite_part(G.build.parts[id])
+			ignite_part(G.build.parts[id], "молния")
 	if G.player.global_position.distance_to(p) < 3.0:
 		G.player.hurt(45.0, Lang.t("ударило молнией"))
 

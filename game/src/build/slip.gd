@@ -309,7 +309,8 @@ static func _holds(d: Dictionary) -> bool:
 ## Вызывается, когда из построек что-то выбили: near - соседи пропавшей детали.
 static func released(near: PackedInt32Array) -> bool:
 	for id in near:
-		if not G.build.parts.has(id):
+		# Ни корпусом, ни полозом, ни подпоркой деревенская стена не бывает: в пожар за каждой её доской перебирали весь сросшийся квартал.
+		if not G.build.parts.has(id) or (G.build.parts[id] as Build.Piece).folk > 0:
 			continue
 		var d := survey(id)
 		if d.is_empty() or (d.rails as Array).is_empty() or _holds(d):

@@ -460,6 +460,28 @@ func _city() -> void:
 	_clean("город")
 
 
+## Свеча в доме, где кто-то есть: зажигает её хозяин, хоть бы она и стояла в другом углу или наверху. То же правило, что в Folk._hearths.
+func _home(v: Dictionary, at: Vector3) -> bool:
+	for i in mini((v.done as Array).size(), (v.plots as Array).size()):
+		var c := G.vec(v.plots[i])
+		if G.flat(c).distance_to(G.flat(at)) < 5.2 and G.folk._someone(c, 4.6):
+			return true
+	return false
+
+
+## До ближнего человека: по земле и по высоте.
+func _nearest(at: Vector3) -> String:
+	var best := ""
+	var bd := INF
+	for q: Variant in G.folk.people:
+		if is_instance_valid(q) and not (q as Person).dead:
+			var o := (q as Person).global_position
+			if o.distance_to(at) < bd:
+				bd = o.distance_to(at)
+				best = "ближний человек в %.1f м, по высоте %.1f" % [G.flat(o).distance_to(G.flat(at)), o.y - at.y]
+	return best
+
+
 ## Сумерки: свечи и костёр загораются, только когда рядом есть человек.
 func _dusk(v: Dictionary) -> void:
 	var F := G.folk
@@ -486,14 +508,14 @@ func _dusk(v: Dictionary) -> void:
 			if p and p.data.get("on", false) and not was.has(id):
 				was[id] = true
 				lit[0] += 1
-				if not F._someone(p.xf.origin, 6.5) and not Rim.hidden(p.xf.origin):
-					alone.append(p.xf.origin.snappedf(0.1))
+				if not F._someone(p.xf.origin, 6.5) and not Rim.hidden(p.xf.origin) and not _home(v, p.xf.origin):
+					alone.append("%s %s %s" % [p.item, p.xf.origin.snappedf(0.1), _nearest(p.xf.origin)])
 		for f in G.fires.list:
 			if f.folk and f.lit and not was.has(f.get_instance_id()) and f.global_position.distance_to(v.fire) < 60.0:
 				was[f.get_instance_id()] = true
 				lit[0] += 1
 				if not F._someone(f.global_position, 6.5) and not Rim.hidden(f.global_position):
-					alone.append(f.global_position.snappedf(0.1))
+					alone.append("очаг %s %s, дома города %s, под кровлей %s, %s" % [f.kind, f.global_position.snappedf(0.1), f.lot, f.boxed(), _nearest(f.global_position)])
 		return false)
 	Engine.time_scale = 1.0
 	T.ok(int(lit[0]) > 1, "к ночи зажгли огней: %d из %d" % [lit[0], lamps.size()])

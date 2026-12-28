@@ -223,7 +223,8 @@ func watch_gaps() -> void:
 		return
 	peeped += int(peep)
 	for s in G.build.gaps(15.0):
-		var q: Array = holes.get_or_add(s, [0, "в избе" if peep else now])
+		# Тот же проём в другом состоянии - тот же проём: хвост строки о состоянии храним первый.
+		var q: Array = holes.get_or_add(s.get_slice("; ", 0), [0, "в избе" if peep else now, s.trim_prefix(s.get_slice("; ", 0))])
 		q[0] += 1
 
 
@@ -239,11 +240,13 @@ func _judge(who: String, model: bool, parts: int, ids := []) -> void:
 
 
 func tell_swaps() -> void:
+	for q: Array in G.fires.tales.slice(0, 5):
+		print("ЗАНЯЛОСЬ %s %s: %s" % [q[0], q[1], q[2]])
 	if not young.is_empty():
 		print("после прыжка модели ещё лепили: домов %d, дольше всех кадров %d" % [young.size(), young.values().max()])
 	for bad: String in swaps:
 		print("подмена, %s: кадров %d, домов %d: %s" % [bad, swaps[bad][0], swaps[bad][1].size(), str(swaps[bad][1]).left(700)])
-	T.ok(holes.is_empty(), "проёмов без окна или двери ближе 15 м нет: %d, кадров %d %s" % [holes.size(), holes.values().reduce(func(a: int, q: Array) -> int: return a + int(q[0]), 0), str(holes).left(500)])
+	T.ok(holes.is_empty(), "проёмов без окна или двери ближе 15 м нет: %d, кадров %d %s" % [holes.size(), holes.values().reduce(func(a: int, q: Array) -> int: return a + int(q[0]), 0), str(holes).left(1200)])
 	T.ok(looked > 0 and swaps.is_empty(), "каждый кадр у каждого дома в %d м либо модель, либо все детали: осмотрено %d, не так %d" % [int(EYE), looked, swaps.values().reduce(func(a: int, q: Array) -> int: return a + int(q[0]), 0)])
 
 

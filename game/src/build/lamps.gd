@@ -616,9 +616,9 @@ static func spill(at: Vector3, r := 1.0) -> bool:
 	if not h.is_empty():
 		var q := G.build.piece_at(h.collider, h.shape)
 		if q and Items.STUFF[q.stuff].burn:
-			G.fires.ignite_part(q)
+			G.fires.ignite_part(q, "упавший светильник")
 			return true
-	G.fires._around(at, r)
+	G.fires._around(at, r, "упавший светильник")
 	return true
 
 

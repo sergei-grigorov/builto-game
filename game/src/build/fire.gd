@@ -447,7 +447,7 @@ func _survey() -> void:
 				if ch > 0.5 and ch < 0.63 and G.player.global_position.distance_to(global_position) < 10.0:
 					G.say(Lang.t("Дерево у огня тлеет: отодвинь костёр или обложи камнем"), "bad")
 				if ch > 1.0:
-					G.fires.ignite_part(p)
+					G.fires.ignite_part(p, "очаг вплотную: " + kind)
 
 
 func _work(dt: float) -> void:

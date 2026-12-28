@@ -215,6 +215,8 @@ static func _quad() -> QuadMesh:
 
 ## Цело ли то, на чём висит или стоит.
 func _held() -> bool:
+	if piece.hid:
+		return true  # дом стоит моделью: его стены то складывают, то убирают, и лампа тут ни при чём
 	if piece.data.has("tie"):
 		var rig: Rig = (piece.v as Vehicle).rig if piece.v else G.build.rig
 		return rig.dirty or rig._by.has(int(piece.data.tie[0]))
@@ -225,7 +227,17 @@ func _held() -> bool:
 		return true
 	var q: Array = piece.data.hold
 	var at := host.global_transform * Vector3(q[0], q[1], q[2])
-	return not G.ray(at, at + host.global_basis * Vector3(q[3], q[4], q[5]) * 0.16, G.SOLID).is_empty()
+	if not G.ray(at, at + host.global_basis * Vector3(q[3], q[4], q[5]) * 0.16, G.SOLID).is_empty():
+		return true
+	if piece.v:
+		return false
+	# Стена на месте, а тела у неё ещё нет: участок просыпается по частям. Лампа падала сквозь такую стену, горящее масло проливалось - и
+	# дом загорался сам собой.
+	for id in G.build.structure.near(at, 0.3):
+		var p: Build.Piece = G.build.parts.get(id)
+		if p != null and p != piece and p.owner_id < 0 and p.node == null:
+			return true
+	return false
 
 
 ## Повешенное по чертежу само находит свою опору.

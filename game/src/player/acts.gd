@@ -2354,7 +2354,7 @@ func _o_piece(q: Build.Piece) -> void:
 	if _torch() and wood:
 		list.append(Rank.small(act(Lang.t("Поджечь"), id, "put", 0.8, func() -> void:
 			_wrong(q, "fire", 14)
-			G.fires.ignite_part(q))))
+			G.fires.ignite_part(q, "поджёг игрок"))))
 	if id == "bucket_water":
 		list.append(act(Lang.t("Залить"), id, "scoop", 0.6, func() -> void: _spill(at)))
 	if q.v == null and q.folk == 0 and G.build.structure.neighbors(q.id).is_empty() == false and (k == "paddle" or id == "rope"):
