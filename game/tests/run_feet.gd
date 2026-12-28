@@ -183,7 +183,7 @@ class Meter extends Node:
 		var log: Array = m.log
 		if not log.is_empty() and log[-1][3] != (s != null):
 			log.clear()
-		log.append([at, yaw, q._gait, s != null])
+		log.append([at, yaw, q._gait, s != null, q.state == "sit"])
 		if log.size() > 80:
 			log.pop_front()
 		# Туда-обратно на месте за последнюю секунду: разворот больше шести градусов - уже виден.
@@ -212,7 +212,7 @@ class Meter extends Node:
 			if flips >= 3 and last.all(func(e: Array) -> bool: return (e[0] as Vector3).distance_to(from) < 0.4):
 				_fail("spin", q, m, flips)
 		# Четыре секунды шагает, а топчется на пятачке.
-		if log.size() == 80 and q.state != "sit":  # кто сидит в лодке, того качает волна, а ноги стоят
+		if log.size() == 80 and not log.any(func(e: Array) -> bool: return e[4]):  # кто сидит в лодке, того качает волна, а ноги стоят
 			var path := 0.0
 			var from: Vector3 = log[0][0]
 			var far := 0.0

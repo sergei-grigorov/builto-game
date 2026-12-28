@@ -1126,8 +1126,10 @@ func _each_step(dt: float) -> void:
 				var at_ := global_position
 				var h := G.ray(at_ + Vector3(0, 1.1, 0), at_ + Vector3(0, 0.12, 0), G.LAYER_BUILD)
 				_thing_t = 0.0 if not is_nan(lofty(h)) else 0.15
-				if _thing_t == 0.0 and not state in ["sit", "sleep"]:
+				if _thing_t == 0.0 and state == "walk":
 					_shed(at_, h, dt)
+				elif _thing_t == 0.0 and not state in ["sit", "sleep"]:
+					_beside_thing(at_)
 		else:
 			var under := Laps.open()
 			_stand_up(dt, d, lift)
@@ -1321,6 +1323,26 @@ func _sink_down(dt: float) -> void:
 		_void = false
 		_sink = 0.0
 		velocity = Vector3.ZERO
+
+
+## Стоит дома внутри стола или лавки: отходит на свободное место, и своё место в доме теперь там. Боком его зажимало между столом и стулом.
+func _beside_thing(p: Vector3) -> void:
+	_thing_t = 1.0
+	for k in 10:
+		for i in 12:
+			var a := i * TAU / 12.0 + _yaw
+			var o := p + Vector3(cos(a), 0, sin(a)) * (0.4 + k * 0.25)
+			if not G.ray(o + Vector3(0, 1.1, 0), o + Vector3(0, 0.12, 0), G.LAYER_BUILD).is_empty() or not fits(o + Vector3(0, 0.03, 0)):
+				continue
+			if G.ray(o + Vector3(0, 0.3, 0), o - Vector3(0, 0.3, 0), G.LAYER_BUILD).is_empty() or not G.ray(p + Vector3(0, 1.35, 0), o + Vector3(0, 1.35, 0), G.LAYER_BUILD).is_empty():
+				continue  # пола нет или за стеной
+			if G.flat(home - p).length() < 1.2:
+				home = Vector3(o.x, home.y, o.z)
+			_goal = o
+			_way = PackedVector3Array([o])
+			_exit = true
+			_pause = 0.0
+			return
 
 
 ## Издали оказался внутри цоколя, штабеля или бочки: выходит из него ближним боком, а не стоит в нём по пояс.

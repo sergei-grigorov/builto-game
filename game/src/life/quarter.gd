@@ -1785,6 +1785,21 @@ func _pressing(t: Town, me: Vector3) -> bool:
 	return false
 
 
+## Чего ждёт раскрытый, но не разложенный дом: для проверок.
+func behind(t: Town, i: int, me: Vector3) -> String:
+	var r: Dictionary = t.real[i]
+	if r.has("plan"):
+		return "кроит поток"
+	var first := -1
+	for k: int in t.real:
+		if not t.real[k].done and not t.real[k].has("plan") and (first < 0 or _turn(t.v.lots[k], me) < _turn(t.v.lots[first], me)):
+			first = k
+	var q: Dictionary = t.real[first]
+	var kit: Variant = q.get("kit")
+	var what := "детали" if not (q.todo as Array).is_empty() else "готово" if kit == null else "прочность" if kit.web else "связи" if kit.loose else "тела"
+	return ("его очередь: " if first == i else "впереди другой: ") + what
+
+
 ## Почему дом рядом ещё не начали: для проверок.
 func why(t: Town, i: int) -> String:
 	var at := -1
@@ -1836,8 +1851,8 @@ func _unfold(t: Town, me: Vector3) -> void:
 			var far := -1
 			var fd := float(q[0]) + (2.0 if float(q[0]) < CLOSE + 4.0 else 5.0)
 			for i: int in t.real:
-				if fixed.call(i):
-					continue
+				if fixed.call(i) or not t.real[i].done and _turn(lots[i], me) < CLOSE:
+					continue  # недоложенный по дороге: бросишь его - начинать заново, и моделью останутся оба
 				var e := _yield(lots[i], me)
 				if e > fd:
 					fd = e
