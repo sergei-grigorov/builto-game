@@ -22,6 +22,8 @@ func run(t: Node, seed_v: int) -> void:
 	await t.do("Копать", 2)
 	t.ok(P.bag.count("dirt") > 0, "руками набрал земли: %d" % P.bag.count("dirt"))
 	await t.shot("d_hand")
+	await _edges(t)
+	await t.put(c + Vector3(0, 0.3, 0))
 	t.hold("shovel_iron")
 	for i in 14:
 		await t.aim(P.global_position + Vector3(sin(i * 0.9) * 0.9, -0.4, -1.5 + cos(i * 0.9) * 0.5))
@@ -126,3 +128,37 @@ func _high(p: Vector3) -> float:
 		for z in range(-3, 4):
 			h = maxf(h, G.world.top(p.x + 2.0 + x * 0.25, p.z + 0.3 + z * 0.25))
 	return h
+
+
+## Копаем руками на склоне в несколько приёмов рядом: дёрн у края без щелей, валик лежит на земле, на стенке земля. Числом это проверяет
+## ядро («Валик дёрна лежит на земле»), здесь - вид сверху и из ямы.
+func _edges(t: Node) -> void:
+	var P := G.player
+	var from := P.global_position
+	var best := Vector3.INF
+	for i in 600:
+		var a := i * 2.4
+		var r := 4.0 * sqrt(float(i))
+		var p := Vector3(from.x + cos(a) * r, 0, from.z + sin(a) * r)
+		var rise := Vector2(G.world.height(p.x + 2, p.z) - G.world.height(p.x - 2, p.z), G.world.height(p.x, p.z + 2) - G.world.height(p.x, p.z - 2)).length() / 4.0
+		var g: Vector3 = t.ground(p.x, p.z)
+		if rise > 0.15 and rise < 0.3 and G.world.material(g - Vector3(0, 0.1, 0)) == 1 and t._unwarded(g):
+			best = g
+			break
+	t.ok(best != Vector3.INF, "склон под дёрном нашёлся")
+	if best == Vector3.INF:
+		return
+	await t.stand(best + Vector3(-2.6, 0.4, 0))
+	for q: Vector3 in [Vector3(0, 0, 0), Vector3(0.45, 0, 0), Vector3(0.9, 0, 0.1), Vector3(0, 0, 0.5), Vector3(0.5, 0, 0.5), Vector3(0.9, 0, 0.6), Vector3(2.3, 0, 0.4), Vector3(0.4, 0, 2.0), Vector3(-1.1, 0, 0.6)]:
+		for k in 5 if q.x < 1.0 and q.z < 1.0 and q.x > -1.0 else 2:
+			var at: Vector3 = t.ground(best.x + q.x, best.z + q.z)
+			P.acts._dig(at, Vector3.UP, 0.3, 1.0)
+			await t.sec(0.15)
+	await t.sec(1.5)
+	await t.aim(t.ground(best.x + 0.5, best.z + 0.3))
+	await t.shot("d_edge_out")
+	await t.put(t.ground(best.x + 0.45, best.z + 0.3) + Vector3(0, 0.1, 0))
+	for i in 3:
+		var a := i * TAU / 3.0
+		await t.aim(P.global_position + Vector3(cos(a) * 1.2, P._eye - 0.1, sin(a) * 1.2))
+		await t.shot("d_edge_in%d" % i)

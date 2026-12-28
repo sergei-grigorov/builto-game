@@ -268,6 +268,10 @@ func _j(seed_v: int) -> void:
 	if one < 0:
 		return
 	await _count(id, "после подхода издали")
+	one = await _house(id)  # пока обходили остальных, этот мог свернуться и сейчас раскладывается заново
+	T.ok(one >= 0, "сруб снова рядом")
+	if one < 0:
+		return
 	var town: Quarter.Town = G.folk.quarter.towns[id]
 	var r: Dictionary = town.real[one]
 	# Острог вплотную к дому: напротив окна, до стены меньше полушага.
@@ -391,6 +395,9 @@ func _count(id: String, when: String) -> void:
 			if p and p.item == "log":
 				have += 1
 				rs[p.den] = true
+		# Подробность участку назначают сразу, а картинку под неё складывают потом: сличать их можно, когда всё дорисовано.
+		if not await T.till(func() -> bool: return rs.keys().all(_drawn_up), 25.0):
+			blind.append("дом %d не дорисован за 25 с" % i)
 		seen += _drawn(rs, blind)
 		var need: int = _were.get_or_add(i, have)
 		if need == 0:
@@ -403,6 +410,13 @@ func _count(id: String, when: String) -> void:
 	T.ok(missed.is_empty(), "%s: каждый раскрытый дом вблизи показан деталями, не показаны %s" % [when, missed])
 	T.ok(houses > 0 and bad.is_empty(), "%s: домов %d, брёвен %d%s" % [when, houses, logs, "" if bad.is_empty() else ", " + "; ".join(bad)])
 	T.ok(seen > 0 and blind.is_empty(), "%s: нарисованы все %d%s" % [when, seen, "" if blind.is_empty() else ", " + "; ".join(blind.slice(0, 6))])
+
+
+## Стоит ли на участке картинка той подробности, какая ему назначена.
+func _drawn_up(k: Vector3i) -> bool:
+	var B := G.build
+	var r: Dictionary = B._regions.get(k, {})
+	return r.is_empty() or not r.dirty and not B._held.has(k) and (B._slow.is_empty() or B._slow.k != k)
 
 
 ## Сколько брёвен в этих картинках; чего не хватает - в blind.

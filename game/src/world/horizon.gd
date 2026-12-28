@@ -220,6 +220,7 @@ func _draw(v: Dictionary, h: Dictionary, seen: PackedFloat32Array, solid: Dictio
 			m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			Shade.cast(m, false)
 			h.node.add_child(m)
+			m.set_meta("spot", at)
 			if cast.is_empty():
 				var s: Vector2 = G.folk._slope(at, 3.4)
 				m.global_transform = Transform3D(_stand(v, at).basis, Vector3(at.x, (s.x + s.y) * 0.5 if Quarter.bare(h.books[i]) else s.y + 0.16, at.z))
@@ -247,6 +248,15 @@ func _draw(v: Dictionary, h: Dictionary, seen: PackedFloat32Array, solid: Dictio
 		lights.material_override = Fx._flat(Color("ffc86a"), 1.0)
 		Shade.cast(lights, false)
 		h.node.add_child(lights)
+
+
+## Модель дома, что стоит в этом месте: [сетка, где], пусто - её здесь нет. Для проверок.
+func model_at(p: Vector3) -> Array:
+	for id: String in _homes:
+		for n: Node in _homes[id].node.get_children():
+			if n.has_meta("spot") and not n.is_queued_for_deletion() and G.flat((n.get_meta("spot") as Vector3) - p).length() < 5.5:
+				return [(n as MeshInstance3D).mesh, (n as MeshInstance3D).global_transform]
+	return []
 
 
 static func _known(v: Dictionary) -> int:

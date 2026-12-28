@@ -10,6 +10,7 @@ const FINE: Array[float] = [34.0, 40.0, 62.0]  # ближе - подробная
 const BARE: Array[float] = [56.0, 70.0, 100.0]  # ещё дальше - самая простая
 const NEAR := 44.0  # раскладка идёт порциями, и начинать надо раньше: до самого дома на бегу секунд шесть
 const AWAY := 56.0
+const LARGE := 16.0  # трактир, ратуша, церковь: деталей втрое против избы, и браться за них надо раньше, а бросать позже
 const INSIDE := 10.0  # до стены шесть метров: обстановку вносят сразу
 const SPARE := 2  # столько домов раскрываем сверх предела, если они прямо по дороге
 const CLOSE := 24.0  # до середины дома ближе - раскладываем и рисуем его без очереди
@@ -145,6 +146,8 @@ static func bake(list: Array, windows := false, foot := Vector2.ZERO, street := 
 			elif not windows:
 				if q[0] == "window" or Sashes.of(q[3]):
 					_pane(v, n, c, uv, q)
+					if float((q[3] as Dictionary).get("out", 0)) != 0.0:
+						_inside(v, n, c, uv, q[0], xf, size, q[3])  # в дом попадают и раньше, чем он сменит модель на детали
 				else:
 					_box(v, n, c, uv, xf, Vector3(size.x + 0.22, size.y + 0.22, 0.30), Color("c27d45"), 18.0)
 					for e: float in [0.0, PI]:
@@ -352,15 +355,15 @@ static func _boards(v: PackedVector3Array, n: PackedVector3Array, c: PackedColor
 
 ## То же окно или дверь изнутри. Лицо у простой модели одно, с улицы, а дом, разложенный на детали, бывает и вокруг игрока: пока подробную
 ## раму лепят, из избы в проёме было пусто. Стекло из комнаты прозрачно, поэтому у окна здесь только рама и переплёт.
-static func _inside(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, item: String, size: Vector3, data: Dictionary) -> void:
+static func _inside(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, item: String, xf: Transform3D, size: Vector3, data: Dictionary) -> void:
 	var back := signf(float(data.out))
 	if item != "window":
 		var like := data.duplicate()
 		like.out = -back
 		like.erase("cap")  # навес над дверью - с улицы
-		_pane(v, n, c, uv, [item, Transform3D.IDENTITY, size, like])
+		_pane(v, n, c, uv, [item, xf, size, like])
 		return
-	var f := Transform3D(Basis(Vector3.UP, PI if back > 0.0 else 0.0), Vector3.ZERO)
+	var f := xf * Transform3D(Basis(Vector3.UP, PI if back > 0.0 else 0.0), Vector3.ZERO)
 	var d := float(data.get("thick", 0.42)) * 0.5
 	var rim := Color(str(data.get("rim", "f1e3c6")))
 	for s: float in [-1.0, 1.0]:
@@ -382,7 +385,7 @@ static func lone(item: String, data: Dictionary) -> ArrayMesh:
 	var size := Vector3(Fitted.LONE.x, Fitted.LONE.y, 0.3)
 	_pane(v, n, c, uv, [item, Transform3D.IDENTITY, size, data])
 	if float(data.get("out", 0)) != 0.0:
-		_inside(v, n, c, uv, item, size, data)
+		_inside(v, n, c, uv, item, Transform3D.IDENTITY, size, data)
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = v
@@ -1719,9 +1722,9 @@ func _scan(t: Town, me: Vector3) -> void:
 			next.append([e, i])
 		_ward(t, i, l, q, me)
 		if t.real.has(i):
-			if q > AWAY and i != int(t.v.get("cast", -1)):
+			if q > AWAY + (LARGE if Publics.is_key(l[4]) else 0.0) and i != int(t.v.get("cast", -1)):
 				_fold(t, i)
-		elif minf(g, e) < NEAR and not t.going.has(i):  # на бегу начинаем с тех, к кому бежим, ещё издали
+		elif minf(g, e) < NEAR + (LARGE if q < AWAY + LARGE - 2.0 and Publics.is_key(l[4]) else 0.0) and not t.going.has(i):  # на бегу начинаем с тех, к кому бежим, ещё издали
 			near.append([e, i])
 	# Обход идёт несколько кадров: пока шли, двор могли снести.
 	near.assign(near.filter(func(q: Array) -> bool: return int(q[1]) < lots.size()))
@@ -2173,6 +2176,8 @@ func _work(t: Town, me: Vector3) -> void:
 			if not r.get("seen", false):
 				if _close_up(t, i, me):
 					_ask_swap(t, i, r)
+					if _gap(t.v.lots[i], me) < 4.6:
+						G.build.swap_now(r.ids)
 			elif Engine.get_process_frames() % 20 == i % 20 and not _close_up(t, i, me):
 				_disguise(t, i, r)
 	Laps.shut(&"люди: quarter, дома", lap)
@@ -2195,7 +2200,12 @@ func _work(t: Town, me: Vector3) -> void:
 	Laps.shut(&"люди: quarter, очередь", lap)
 	if not some or not G.turn(&"дом", 3.0 if rush else 1.0, rush):
 		return
-	_quota = (PORTION * 2 if rush else PORTION) if G.player.active else 1 << 20
+	# Игрок уже внутри (вернулся к жизни, перенесли), а вокруг него ещё модель: тут не до порций, их и так задерживают долгие кадры.
+	var home := -1
+	for i in order:
+		if _gap(t.v.lots[i], me) < 4.6:
+			home = i
+	_quota = (PORTION * 2 if rush else PORTION) if G.player.active and home < 0 else 1 << 20
 	lap = Laps.open()
 	if not rush:
 		_clear(t, G.spare(500, 150))
@@ -2203,12 +2213,12 @@ func _work(t: Town, me: Vector3) -> void:
 	lap = Laps.open()
 	_furnish(t, me, not order.is_empty())
 	Laps.shut(&"люди: quarter, обстановка", lap)
-	_lay_out(t, order)
+	_lay_out(t, order, home)
 
 
 ## Раскладка: стены домов по порциям, а как легли все - их прочность и тела.
-func _lay_out(t: Town, order: Array[int]) -> void:
-	var until := Time.get_ticks_usec() + G.us(6000)
+func _lay_out(t: Town, order: Array[int], home := -1) -> void:
+	var until := Time.get_ticks_usec() + (G.us(6000) if home < 0 else 1 << 30)
 	for i: int in order:
 		var r: Dictionary = t.real[i]
 		if r.has("plan"):
@@ -2223,7 +2233,7 @@ func _lay_out(t: Town, order: Array[int]) -> void:
 		if _quota <= 0 or not (r.todo as Array).is_empty() or Time.get_ticks_usec() > until:
 			return
 		lap = Laps.open()
-		var up := _raised(r, false)
+		var up := _raised(r, i == home, 10000 if _turn(t.v.lots[i], G.player.global_position) < CLOSE else 4000)
 		Laps.shut(&"люди: quarter, тела", lap)
 		if not up:
 			return
@@ -2236,9 +2246,9 @@ func _lay_out(t: Town, order: Array[int]) -> void:
 
 
 ## Дом разложен весь: прочность и тела входят в мир.
-func _raised(r: Dictionary, whole: bool) -> bool:
+func _raised(r: Dictionary, whole: bool, us := 4000) -> bool:
 	if r.has("kit"):
-		if not G.build.raise(r.kit, whole):
+		if not G.build.raise(r.kit, whole, us):
 			return false
 		r.erase("kit")
 	return true
@@ -2404,6 +2414,13 @@ func _unmodel(t: Town, i: int) -> void:
 		if at >= 0 and t.mm.has(name):
 			(t.mm[name] as MultiMeshInstance3D).multimesh.set_instance_transform(at, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 			t.sums.erase(name)
+
+
+## Модель дома на экране: [сетка, где], пусто - стоит деталями или простой. Для проверок.
+func model_of(lot: String) -> Array:
+	var t: Town = towns.get(lot.get_slice(":", 0))
+	var n: Variant = t.fine.get(int(lot.get_slice(":", 1))) if t else null
+	return [(n as MultiMeshInstance3D).multimesh.mesh, (n as MultiMeshInstance3D).global_transform * (n as MultiMeshInstance3D).multimesh.get_instance_transform(0)] if is_instance_valid(n) else []
 
 
 ## Стоит ли на месте дома модель.

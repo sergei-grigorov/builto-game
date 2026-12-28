@@ -226,8 +226,11 @@ var _culled := 0  # сколько раз трогали деталь, чью п
 ## Ввести дом в мир: сперва прочность, потом тела участков. Правда - всё на месте. whole - сразу, а не понемногу за кадр.
 ## Каждый приём короток: список и связи - частями, тела - не больше BODY форм. Физика при каждой новой форме пересчитывает тело целиком, и
 ## две сотни форм в одном теле стоили кадру до двадцати миллисекунд.
-func raise(k: Bulk, whole := false) -> bool:
-	if k.web:
+## us - сколько мкс телефона на это есть: приёмы идут друг за другом, пока оно не вышло. По одному приёму за кадр большой дом входил две сотни
+## кадров, и к трактиру подбегали раньше.
+func raise(k: Bulk, whole := false, us := 4000) -> bool:
+	var until := Time.get_ticks_usec() + G.us(us)
+	while k.web:
 		var lap := Laps.open()
 		if k.culled != _culled or whole:
 			k.culled = _culled
@@ -241,32 +244,32 @@ func raise(k: Bulk, whole := false) -> bool:
 			if on and p.pre & FIRM:
 				k.firm.append(p.id)
 		Laps.shut(&"люди: quarter, тела: список", lap)
-		if k.ids.size() < k.all.size():
-			return false
-		lap = Laps.open()
-		for p in k.all:
-			p.pre &= LUMP
-		if structure.has_method(&"lay"):
-			structure.call(&"lay", k.web, k.ids)
-			structure.call(&"ground_all", k.firm)
-			k.loose = true
-		else:
-			structure.call(&"join", k.web, k.ids)
-			for id in k.firm:
-				structure.set_grounded(id, true)
-		k.web = null
-		Laps.shut(&"люди: quarter, тела: прочность", lap)
-		if not whole:
+		if k.ids.size() == k.all.size():
+			lap = Laps.open()
+			for p in k.all:
+				p.pre &= LUMP
+			if structure.has_method(&"lay"):
+				structure.call(&"lay", k.web, k.ids)
+				structure.call(&"ground_all", k.firm)
+				k.loose = true
+			else:
+				structure.call(&"join", k.web, k.ids)
+				for id in k.firm:
+					structure.set_grounded(id, true)
+			k.web = null
+			Laps.shut(&"люди: quarter, тела: прочность", lap)
+		if not whole and Time.get_ticks_usec() > until:
 			return false
 	if k.loose:
 		var lap := Laps.open()
 		while not structure.call(&"knit", KNIT):
-			if not whole:
+			if not whole and Time.get_ticks_usec() > until:
 				Laps.shut(&"люди: quarter, тела: связи", lap)
 				return false
 		k.loose = false
 		Laps.shut(&"люди: quarter, тела: связи", lap)
-	var until := Time.get_ticks_usec() + G.us(3000)
+		if not whole and Time.get_ticks_usec() > until:
+			return false
 	while not k.lumps.is_empty():
 		var key: Array = k.lumps.keys()[0]
 		var rk: Vector3i = key[0]
@@ -624,6 +627,51 @@ func land(ids: Array) -> void:
 		_land(_regions[k])
 
 
+const AT_HOME := 2.5  # от игрока до ближней детали: он в доме или у самой стены
+
+
+## Игрок внутри деревенского дома, а тот ещё стоит моделью: участки рисовались бы по очереди, а потом ждали бы соседей. Рисуем их сразу, по
+## скольку успеем за кадр, но не меньше одного, и показываем весь дом разом. С ним - соседей, с которыми у него общие участки.
+func _at_home() -> void:
+	if not G.player.active:
+		return
+	var me := G.player.global_position
+	var home := false
+	var k := region_of(me)
+	for house: String in _guarded.get(k, []):
+		home = home or not _guards[house].open
+	if not home or not _regions.has(k) or not Array(structure.near(me + Vector3(0, 1.0, 0), AT_HOME)).any(func(id: int) -> bool: return parts.has(id) and (parts[id] as Piece).rk == k and (parts[id] as Piece).folk > 0):
+		return
+	var all: Array[Vector3i] = [k]
+	var been := {k: true}
+	var i := 0
+	while i < all.size():
+		for house: String in _guarded.get(all[i], []):
+			for z: Vector3i in _guards[house].keys:
+				if not been.has(z) and _regions.has(z):
+					been[z] = true
+					all.append(z)
+		i += 1
+	var until := Time.get_ticks_usec() + G.us(12000)
+	for z in all:
+		var r: Dictionary = _regions[z]
+		if r.live and (r.get("seen", false) or r.get("ready", false)) or (r.ids as Array).is_empty():
+			continue
+		if Time.get_ticks_usec() > until:
+			return
+		if not r.live:
+			_wake_region(z)
+		_forget(z)
+		r.calm = false
+		var j := _begin(z)
+		_gather(j, INF)
+		_finish(j)
+	for z in all:
+		if _regions[z].live and _regions[z].get("ready", false) and not _regions[z].get("seen", false):
+			_veil(z, true, true)
+	_greet(all)
+
+
 ## Дом разложен: его участки рисуем, не дожидаясь, пока рядом доложат соседа.
 func hurry(ids: Array) -> void:
 	for k: Vector3i in _last(ids):
@@ -670,6 +718,26 @@ func swap_all() -> void:
 			for k: Vector3i in s.keys:
 				_regions[k].swap = s
 			_hasten(s)
+
+
+## Игрок внутри дома, который ещё стоит моделью: сменить её сейчас же.
+func swap_now(ids: Array) -> void:
+	for s: Swap in _swaps:
+		if not is_same(s.ids, ids) or not s.on:
+			continue
+		if not s.begun:
+			s.rough = _last(s.ids).keys()
+			if s.rough.is_empty() or s.rough.any(func(k: Vector3i) -> bool: return _regions[k].has("swap") or not _open_to(_regions[k])):
+				return
+			s.begun = true
+			s.keys = s.rough
+			_hide(s.ids, false)
+			for k: Vector3i in s.keys:
+				_regions[k].swap = s
+				_regions[k].lod = 2
+				_regions[k].clad = true
+		_hasten(s)
+		return
 
 
 ## Подмену раздумали: на экране остаётся то, что было, а детали не видны.
@@ -1097,6 +1165,43 @@ static func _drawn(p: Piece, r: Dictionary, eye: Vector3) -> bool:
 		if gone is Vector2 and (gone as Vector2).x > 0.9:
 			return true  # проступила вся, а пометку снимут следующим кадром
 	return not n.has_meta("melt") or int(r.get("whole", 0)) > Time.get_ticks_msec() or (r.get("ghosts", []) as Array).any(func(g: Variant) -> bool: return is_instance_valid(g) and (g as MultiMeshInstance3D).multimesh.mesh == n.multimesh.mesh)
+
+
+static var _glazed: Dictionary = {}  # [сетка модели, проём, сторона] -> есть ли в нём грань лицом к этой стороне, только для проверок
+
+
+## Видно ли что-то в проёме, пока дом стоит моделью: идём от глаз сквозь проём у самой середины и ищем грань, повёрнутую к нам.
+static func _in_model(p: Piece, m: Mesh, at: Transform3D, eye: Vector3) -> bool:
+	var side := signf((p.xf.affine_inverse() * eye).z)
+	var key := [m, (at.affine_inverse() * p.xf.origin).snapped(Vector3.ONE * 0.05), side]
+	if not _glazed.has(key):
+		var back := at.affine_inverse() * p.xf
+		var a := back * Vector3(0.008, p.size.y * 0.27, side * 0.8)
+		var b := back * Vector3(0.008, p.size.y * 0.27, -side * 0.35)
+		var faces := m.get_faces()
+		var got := false
+		for i in range(0, faces.size(), 3):
+			var hit: Variant = Geometry3D.segment_intersects_triangle(a, b, faces[i], faces[i + 1], faces[i + 2])
+			# Лицо - по часовой стрелке, если смотреть на него.
+			if hit != null and (faces[i + 2] - faces[i]).cross(faces[i + 1] - faces[i]).dot(a - b) > 0.0:
+				got = true
+				break
+		_glazed[key] = got
+	return _glazed[key]
+
+
+## То же для домов, что ещё стоят моделью: проёмы, в которых из eye не видно ничего.
+func hollow_models(reach: float) -> Array[String]:
+	var out: Array[String] = []
+	var eye := G.player.camera.global_position
+	for id in structure.near(eye, reach):
+		var p: Piece = parts.get(id)
+		if p == null or not p.data.has("poly") or p.folk == 0 or _regions[p.den].get("seen", false) or p.data.get("open", false):
+			continue
+		var q: Array = G.folk.quarter.model_of(str(p.data.lot)) if p.data.has("lot") else G.terrain.horizon.model_at(p.xf.origin)
+		if not q.is_empty() and not _in_model(p, q[0], q[1], eye):
+			out.append("%s %s: модель, с %s" % [p.item, p.data.get("lot", p.rk), "улицы" if (p.xf.affine_inverse() * eye).z * float(p.data.get("out", 0)) > 0.0 else "комнаты"])
+	return out
 
 
 ## Проёмы без окна или двери у показанных домов не дальше reach: для проверок.
@@ -1953,7 +2058,7 @@ func _gather(j: Dictionary, until: float) -> bool:
 	var n := 0
 	var i: int = j.i
 	while i < ids.size():
-		if i % 4 == 3 and Time.get_ticks_usec() > until or aside and n >= GATHER and G.player.active:
+		if n > 0 and Time.get_ticks_usec() > until or aside and n >= GATHER and G.player.active:
 			break
 		n += 1
 		var p: Piece = ids[i] if ids[i] is Piece else parts.get(ids[i])
@@ -3464,6 +3569,7 @@ func _each_frame(dt: float) -> void:
 	elif not _thinking and Engine.get_process_frames() % 32 == 0 and G.player.active and structure.has_method(&"behind") and int(structure.call(&"behind")) > 2000:
 		_think(PackedInt32Array())
 	var mark := Laps.open()
+	_at_home()
 	_patrol()
 	if not _rising.is_empty():
 		var up := Laps.open()
@@ -3515,6 +3621,8 @@ func _each_frame(dt: float) -> void:
 		_drop_held(k)
 		r.calm = false
 		_redraw(k)
+	Laps.shut(&"постройки: сбор участка: очередь", mark)
+	var part_ := Laps.open()
 	if next != null and _slow.is_empty():
 		_regions[next].calm = false
 		_drop_held(next)
@@ -3525,6 +3633,8 @@ func _each_frame(dt: float) -> void:
 		if want and best < 2.0 * REGION:
 			_slow.ms = 5000
 			_slow.least = 3000  # здесь дом ещё стоит моделью
+	Laps.shut(&"постройки: сбор участка: начало", part_)
+	part_ = Laps.open()
 	if not _slow.is_empty():
 		began = Time.get_ticks_usec()
 		if not (_regions.has(_slow.k) and _regions[_slow.k].live):
@@ -3533,6 +3643,7 @@ func _each_frame(dt: float) -> void:
 			_held[_slow.k] = _slow
 			_slow = {}
 		G.spent(began)
+	Laps.shut(&"постройки: сбор участка: детали", part_)
 	Laps.shut(&"постройки: сбор участка", mark)
 	mark = Laps.open()
 	# За кадр встаёт один участок, ближний первым. Чего ещё ждут от рабочего потока, стоят прежними.

@@ -709,6 +709,110 @@ TEST_CASE("Валик дёрна у входа в пещеру идёт ровн
     CHECK(teeth * 200 <= n);
 }
 
+namespace {
+/// Земля, какой она нарисована: высота сетки перекопанных частей под точкой.
+struct Drawn {
+    std::vector<std::array<Vec3, 3>> tris;
+    Drawn(const World& w, float px, float pz) {
+        const auto part = [](float v) { return static_cast<std::int32_t>(std::floor(v / 8)); };
+        const std::int32_t cy = part(w.gen().height(px, pz));
+        for (int k = 0; k < 27; ++k) {
+            const ChunkKey c{part(px) + k % 3 - 1, cy + k / 9 - 1, part(pz) + k / 3 % 3 - 1};
+            const MeshData m = w.build_part(c);
+            for (std::size_t i = 0; i < m.idx.size(); i += 3) {
+                std::array<Vec3, 3> t;
+                for (std::size_t j = 0; j < 3; ++j) {
+                    const auto v = static_cast<std::size_t>(m.idx[i + j]) * 3;
+                    t[j] = {m.pos[v] + static_cast<float>(c.x) * 8,
+                            m.pos[v + 1] + static_cast<float>(c.y) * 8,
+                            m.pos[v + 2] + static_cast<float>(c.z) * 8};
+                }
+                tris.push_back(t);
+            }
+        }
+    }
+    [[nodiscard]] float at(float x, float z, float from) const {
+        float best = -1e3F;
+        for (const auto& [a, b, c] : tris) {
+            const float d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
+            if (std::fabs(d) < 1e-7F)
+                continue;
+            const float u = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / d,
+                        v = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / d;
+            if (u < -1e-4F || v < -1e-4F || u + v > 1.0001F)
+                continue;
+            const float y = u * a.y + v * b.y + (1 - u - v) * c.y;
+            if (y <= from && y > best)
+                best = y;
+        }
+        return best;
+    }
+};
+} // namespace
+
+TEST_CASE("Валик дёрна лежит на земле, как бы ни копали: рядом, внахлёст, на склоне, ямки у ямы") {
+    struct Spot {
+        std::uint32_t seed;
+        float x, z;
+    };
+    int sections = 0, hang = 0, gap = 0;
+    for (const Spot q : {Spot{7, 6.32F, 8.25F}, Spot{42, 18.06F, -17.94F}, Spot{7, -4.42F, 4.05F},
+                         Spot{11, 20.67F, 90.82F}, Spot{11, 0.74F, -8.45F}})
+        for (int form = 0; form < 3; ++form) {
+            CAPTURE(q.seed);
+            CAPTURE(q.x);
+            World w(q.seed);
+            w.set_soft(true);
+            const auto hand = [&](float x, float z) {
+                const float gx = (w.top(x + 0.25F, z) - w.top(x - 0.25F, z)) * 2,
+                            gz = (w.top(x, z + 0.25F) - w.top(x, z - 0.25F)) * 2,
+                            l = std::sqrt(1 + gx * gx + gz * gz);
+                // Горсть побольше, если малая прошла между точками, - как у игрока.
+                for (float r = 0.36F, got = 0; got <= 0.02F && r < 0.7F; r += 0.09F) {
+                    const float in = r * 0.42F / l;
+                    const EditResult e = w.dig({x + gx * in, w.top(x, z) - in, z + gz * in}, r,
+                                               0.3F, l > 1.67F ? 1.0F : 1.15F);
+                    for (const float v : e.removed)
+                        got = std::max(got, v);
+                }
+            };
+            for (int i = 0; i < 4; ++i)
+                for (int j = 0; j < (form == 0 ? 1 : 3); ++j)
+                    for (int k = 0; k < 4; ++k)
+                        hand(q.x + static_cast<float>(i) * (form == 0 ? 1.1F : 0.45F),
+                             q.z + static_cast<float>(j) * 0.45F);
+            for (int k = 0; form == 2 && k < 2; ++k) {
+                hand(q.x - 1.3F, q.z + 0.4F);
+                hand(q.x + 0.6F, q.z + 2.1F);
+                hand(q.x + 2.6F, q.z + 1);
+            }
+            const Drawn land(w, q.x + 1, q.z + 0.6F);
+            const auto cx = static_cast<std::int32_t>(std::floor(q.x / CHUNK)),
+                       cz = static_cast<std::int32_t>(std::floor(q.z / CHUNK));
+            for (int k = 0; k < 9; ++k) {
+                const std::int32_t rx = cx + k % 3 - 1, rz = cz + k / 3 - 1;
+                const MeshData m = w.rims(rx, rz);
+                for (std::size_t v = 0; v + 26 < m.pos.size(); v += 27) {
+                    const auto over = [&](std::size_t n, float up) {
+                        const float x = m.pos[v + n * 3] + static_cast<float>(rx) * CHUNK,
+                                    y = m.pos[v + n * 3 + 1],
+                                    z = m.pos[v + n * 3 + 2] + static_cast<float>(rz) * CHUNK;
+                        return y - land.at(x, z, y + up);
+                    };
+                    if (std::hypot(m.pos[v] + static_cast<float>(rx) * CHUNK - q.x - 1,
+                                   m.pos[v + 2] + static_cast<float>(rz) * CHUNK - q.z) > 5)
+                        continue;
+                    ++sections;
+                    hang += std::max(over(0, 0.6F), over(1, 0.6F)) > 0.15F ? 1 : 0;
+                    gap += over(8, 0.8F) > 0.04F ? 1 : 0;
+                }
+            }
+        }
+    CHECK(sections > 400);
+    CHECK(hang * 200 <= sections); // было до метра с лишним под каждым пятнадцатым
+    CHECK(gap * 50 <= sections);
+}
+
 TEST_CASE("Карта дёрна: на лугу трава, на дороге её нет, у ямы край и свисающий валик") {
     World w(7);
     w.set_soft(true);
