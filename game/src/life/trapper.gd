@@ -209,6 +209,8 @@ static func _pocket(s: Squad, sn: Snares.Snare) -> void:
 		if sn.r.get("bait", "") != "":
 			s.add(sn.r.bait, 1)
 	G.snares.drop(sn)
+	if G.snares.of(tag(s)).is_empty():
+		_done(s)  # последний снят: не ждут, пока каждый спросит о новом деле
 
 
 static func _spoils(sn: Snares.Snare, fn: Callable) -> void:
@@ -285,7 +287,8 @@ static func village(c: Crew, q: Person) -> Array:
 	out = _grass(v.fire + (p - (v.fire as Vector3)) * 0.5, func() -> void: pass)
 	for st: Dictionary in out:
 		st.undo = free
-	return out + [{"go": p, "r": 1.1, "do": "lift", "t": 5.0, "face": p, "carry": "", "wait": 160.0, "undo": free, "fn": func() -> void:
+		st.snare = true
+	return out + [{"go": p, "r": 1.1, "do": "lift", "t": 5.0, "face": p, "carry": "", "wait": 160.0, "snare": true, "undo": free, "fn": func() -> void:
 		free.call()
 		if q.global_position.distance_to(p) < 4.0 and G.snares.refuse(p, Vector3.UP, own) == "":
 			G.snares.add(p, G.rng.randf() * TAU, G.snares.of(own).size() == 3, own, ["grain", "carrot", ""][G.rng.randi() % 3])

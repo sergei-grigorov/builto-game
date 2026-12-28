@@ -597,6 +597,7 @@ class Rest extends Brain:
 	var sat := false  # сидел на банке: там и ждёт, а не встаёт сквозь неё
 	var _t := 1.0
 	var _n := 0
+	var _found := false  # место, где стоять, уже выбрал
 
 	func label(q: Person) -> String:
 		return "%s, %s" % [q.pname, Lang.t("матрос")]
@@ -620,6 +621,13 @@ class Rest extends Brain:
 		if Boarding.hidden(q.global_position) or low and not Brain.seen(q.global_position + Vector3(0, 1, 0)):
 			done = true
 			return [Vector3.INF, 0.0]
+		if not sat and not _found and not ship.bare():
+			_found = true
+			var o := Boarding.roomy(ship, at)
+			if o.distance_to(at) > 0.1:
+				at = o  # застали у борта или у трюма, где шпангоуты: стоять отходит на свободное место
+				Boarding.walk(q, [ship.global_transform * o], ship)
+				return [Vector3.INF, 0.0]
 		if low or ship.linear_velocity.length() > 0.5:
 			return [Vector3.INF, 0.0]
 		var g := Boarding.gate(G.folk.at(ship.global_position, 160.0), ship)
@@ -631,9 +639,28 @@ class Rest extends Brain:
 			var way := Boarding.hold_way(ship, at)
 			if not way.is_empty():
 				low = true
+				_found = false
 				at = way[-1]
 				Boarding.walk(q, way.map(func(p: Vector3) -> Vector3: return ship.global_transform * p), ship)
 		return [Vector3.INF, 0.0]
+
+
+## Ближнее к at место в осях судна, где ноги не в шпангоуте и не в обшивке, а под ними есть настил. Нет такого - само at.
+static func roomy(s: Vehicle, at: Vector3) -> Vector3:
+	var t := s.global_transform
+	for dx: float in [0.0, 0.25, 0.5, 0.75, 1.0, 1.3, 1.6]:
+		for dz: float in [0.0, 0.4, -0.4, 0.8, -0.8]:
+			var p := Vector3(move_toward(at.x, 0.0, dx), at.y, at.z + dz)
+			var clear := true
+			for d: Vector3 in [Vector3.ZERO, Vector3(0.2, 0, 0), Vector3(-0.2, 0, 0), Vector3(0, 0, 0.2), Vector3(0, 0, -0.2)]:
+				clear = clear and G.ray(t * (p + d + Vector3(0, 1.0, 0)), t * (p + d + Vector3(0, 0.12, 0)), G.LAYER_VEHICLE).is_empty()
+			if not clear:
+				continue
+			var h := G.ray(t * (p + Vector3(0, 0.12, 0)), t * (p - Vector3(0, 0.35, 0)), G.LAYER_VEHICLE)
+			if not h.is_empty():
+				p.y = (t.affine_inverse() * (h.position as Vector3)).y + 0.01
+				return p
+	return at
 
 
 ## Дорога по палубе к люку и вниз, в осях судна. Пусто - трюма нет.

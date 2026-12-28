@@ -164,6 +164,8 @@ func _who(p: Vector3) -> Person:
 			continue
 		var d := q.global_position.distance_to(p)
 		if not q._steps.is_empty():
+			if q._steps[0].has("snare") and not eager:
+				continue  # пошёл ставить силок: туша подождёт или достанется другому, иначе силка деревне не видать
 			if q._load.visible or not q._steps[0].do in ["chop", "cut", "dig", "saw", "lift"] or q._steps[0].has("fare") or q._on and not eager:
 				continue
 			d += 25.0

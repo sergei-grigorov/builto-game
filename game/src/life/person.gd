@@ -410,7 +410,7 @@ var _plain := false  # прошлый ход телом прошёл чисто:
 ## Идёт прямо по ровному, и впереди чисто: этот ход можно сделать по полу, не толкаясь телом. Через решение тело проверяет всё равно,
 ## а луч вперёд идёт своим чередом. Бег, поворот, вода, вещи под ногами, загон и игрок рядом - всегда телом.
 func _clear_ahead(f: Vector3, sp: float, d: float) -> bool:
-	return sp > 0.0 and sp <= 2.0 and d > 2.5 and _open and _dodge == 0.0 and _hop <= 0.0 and _low.is_empty() and _wet <= 0.0 and not _afloat and collision_mask == G.SOLID and absf(velocity.y) < 0.8 and Vector2(velocity.x - f.x, velocity.z - f.z).length_squared() < 0.06
+	return sp > 0.0 and sp <= 2.0 and d > 2.5 and _open and _dodge == 0.0 and _hop <= _skin + 0.001 and _low.is_empty() and _wet <= 0.0 and not _afloat and collision_mask == G.SOLID and absf(velocity.y) < 0.8 and Vector2(velocity.x - f.x, velocity.z - f.z).length_squared() < 0.06
 
 
 ## Доворот за шаг. Довернулся - дальше не тревожит ни тело, ни кости: каждая запись поворота обходит всё, что на нём висит.

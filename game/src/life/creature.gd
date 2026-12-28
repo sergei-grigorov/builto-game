@@ -287,12 +287,15 @@ static func slide(n: CharacterBody3D, dt: float) -> bool:
 	n.velocity *= k
 	n.move_and_slide()
 	n.velocity /= k
+	var d := (n.global_position - was) * Vector3(1, 0, 1)
+	# Сдвинулся не дальше, чем шёл сам: никто его не толкал, и чего он коснулся, можно не спрашивать.
+	if d.length_squared() <= pow(Vector2(n.velocity.x, n.velocity.z).length() * dt + 0.005, 2.0):
+		return false
 	for i in n.get_slide_collision_count():
 		var c := n.get_slide_collision(i)
 		for j in c.get_collision_count():
 			if _mobile(c.get_collider(j)) and (c.get_collider_velocity(j).length_squared() > 0.04 or not c.get_collider(j) is RigidBody3D or (c.get_collider(j) as RigidBody3D).linear_velocity.length_squared() > 0.04):
 				return true
-	var d := (n.global_position - was) * Vector3(1, 0, 1)
 	if d.length() > most:
 		var to := was + d.normalized() * most
 		n.global_position = Vector3(to.x, n.global_position.y, to.z)

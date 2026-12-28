@@ -2330,13 +2330,28 @@ func may_light(p: Vector3, lit: Callable) -> bool:
 	var foot := Vector3(p.x, minf(p.y, G.world.height(p.x, p.z) + 0.1), p.z)  # фонарь висит, а стоят под ним
 	if G.player.asleep or _someone(foot, 4.2) or Rim.hidden(p):
 		return true
-	var v := at(p, 90.0)
-	if v.is_empty():
-		v = at(p, 160.0)  # дальний конец набережной
+	var v := _whose(p)
 	if not v.is_empty():
 		_dim[Vector3i(p * 4.0)] = {"p": foot, "lit": lit, "v": v.id, "t": Time.get_ticks_msec()}
 		_lighters(v)
 	return false
+
+
+## Чьё это место: ближайшее обитаемое поселение, считая и его набережную. Порт большого города бывает дальше, чем оживает сам город: игрок
+## стоит у фонаря, а жители ещё не вышли. Поэтому ищем среди всех, а не только среди живых сейчас, - фонарщик придёт и оттуда.
+func _whose(p: Vector3) -> Dictionary:
+	var best := {}
+	var bd := 160.0
+	for v in around(p, 1, true):
+		if v.has("empty") or not (_live.has(v.id) or v.get("ready", false) or v.get("born", false)):
+			continue
+		var d := G.flat(v.p).distance_to(G.flat(p))
+		if v.has("port") and v.port.has("len"):
+			d = minf(d, maxf(0.0, G.flat(G.arr_xf(v.port.xf).origin).distance_to(G.flat(p)) - float(v.port.len) * 0.5))
+		if d < bd:
+			bd = d
+			best = v
+	return best
 
 
 const LIGHTERS := 6  # больше фонарщиков разом не выходит

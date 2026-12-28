@@ -116,6 +116,10 @@ func run(t: Node, seed_v: int) -> void:
 		if p.item == "lamp_street" and p.xf.origin.distance_to(G.player.global_position) < 38.0 and G.build._regions[p.rk].live:
 			near += 1
 			lit += int(p.data.get("on", true))
+			if not p.data.get("on", true):
+				var f := p.node as Fixture
+				var whose := F._whose(p.xf.origin)
+				print("    тёмный: до игрока %.0f м, до середины города %.0f, чей «%s», город живёт %s, узел %s, живёт %s, просит через %.1f, ночь у него %.2f, смотрят %s, не виден %s, рядом люди %s" % [p.xf.origin.distance_to(G.player.global_position), G.flat(w.p).distance_to(G.flat(p.xf.origin)), whose.get("id", "ничей"), F._live.has(w.id), f != null, f != null and f.is_processing() and f.can_process(), f._ask if f else -1.0, f._night if f else -1.0, p.data.get("watch", false), Rim.hidden(p.xf.origin), F._someone(p.xf.origin, 4.2)])
 	var who := {}
 	for q: Variant in F.people:
 		if is_instance_valid(q):

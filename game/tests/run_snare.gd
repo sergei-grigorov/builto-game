@@ -363,7 +363,8 @@ func _village(_seed: int) -> void:
 	Engine.time_scale = 3.0
 	var goal := Vector3.INF
 	for i in 40:
-		if not crew._taken.has("snare"):
+		var food_: bool = not man._steps.is_empty() and man._steps[0].do in ["cut", "drop"] and i > 0  # разделывает тушу: бросит - его же к ней и позовут снова
+		if not crew._taken.has("snare") and not food_:
 			if goal != Vector3.INF:
 				print("    не поставил у %s: до места %.0f м, помеха «%s», тревога %s, дела %s" % [goal.round(), G.flat(man.global_position - goal).length(), G.snares.refuse(goal, Vector3.UP, str(v.id)), man.alarm, man._steps.map(func(d: Dictionary) -> String: return str(d.do))])
 			man._drop_steps()  # охоту и прочее бросает: ждём именно силок
