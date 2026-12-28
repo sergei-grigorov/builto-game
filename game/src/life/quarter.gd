@@ -1697,10 +1697,16 @@ func _unfold(t: Town, me: Vector3) -> void:
 	t.drafts = _drawings
 	var most: int = [6, 10, 14][clampi(G.opt.get("quality", 1), 0, 2)]
 	var lots: Array = t.v.get("lots", [])
-	if t.real.size() > most:
+	# Дом, который разбирают под новый, раскрыт для артели, а не для игрока: места не занимает и не уступает. Иначе его сворачивали раньше, чем
+	# он успевал разложиться, каждую секунду раскрывали снова, и деревня не строила ничего.
+	var cast := int(t.v.get("cast", -1))
+	var held := t.real.size() - int(t.real.has(cast))
+	if held > most:
 		var last := -1
 		var ld := CLOSE + 6.0
 		for i: int in t.real:
+			if i == cast:
+				continue
 			var e := _turn(lots[i], me)
 			if e > ld:
 				ld = e
@@ -1713,11 +1719,13 @@ func _unfold(t: Town, me: Vector3) -> void:
 		if t.real.has(q[1]) or t.going.has(q[1]) or int(q[1]) >= lots.size() or int(lots[q[1]][6]) != 1 or not _sketched(lots[q[1]][4], q[1]):
 			continue
 		# Мимо которого вот-вот пробежим, тому места хватит и сверх предела: лишние уйдут, как только отстанут.
-		if t.real.size() >= most + (SPARE if float(q[0]) < CLOSE + 2.0 else 0):
+		if held >= most + (SPARE if float(q[0]) < CLOSE + 2.0 else 0):
 			# Мест нет: уступает самый дальний из раскрытых, если этот заметно ближе. Тому, у которого мы вот-вот окажемся, - сразу.
 			var far := -1
 			var fd := float(q[0]) + (2.0 if float(q[0]) < CLOSE + 4.0 else 5.0)
 			for i: int in t.real:
+				if i == cast:
+					continue
 				var e := _turn(lots[i], me)
 				if e > fd:
 					fd = e
@@ -2313,6 +2321,7 @@ func _kept(t: Town, i: int) -> void:
 	for id: int in r.ids:
 		if G.build.parts.has(id):
 			(G.build.parts[id] as Build.Piece).data.erase("lot")
+	G.build.handed(r.ids)
 	for q: Array in r.get("warm", []):
 		(Rooms.kindle(q[0], q[1], {"fire": q[2].fire, "folk": 1}) as Fire).lot = false
 	t.v.lots[i][6] = 2
@@ -2802,6 +2811,7 @@ func finished(v: Dictionary) -> void:
 			if absf(o.x) < s.x + 0.7 and o.z < s.y + 1.8 and o.z > -front:
 				p.data.lot = "%s:%d" % [v.id, i]
 				ids.append(id)
+	G.build.handed(ids)
 	t.real[i] = {"ids": ids, "todo": [], "rest": [], "loft": [], "done": true, "seen": true, "core": ids.size(), "r": s.length() + 1.0, "warm": [], "fires": []}
 	_upset(t)
 	v.moved = float(v.get("moved", 0.0)) + 0.3  # в новый дом переедет семья: своя или от соседей

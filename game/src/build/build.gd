@@ -1905,11 +1905,24 @@ func _veil(k: Vector3i, on: bool, hard := false) -> void:
 
 ## На участке только детали домов города. Склад или мостки по соседству моделью не подменены: им соседей ждать надо,
 ## иначе на набережной сперва появлялась одна стена склада.
+## Перебрать участок - это сотни деталей, а спрашивают о нём соседи и по многу раз за кадр: помним ответ, пока на участке ничего не изменилось.
 func _towns_only(r: Dictionary) -> bool:
+	if int(r.get("town_at", -1)) == int(r.walls):
+		return r.town
+	r.town_at = r.walls
+	r.town = true
 	for id: int in r.ids:
 		if not (parts[id] as Piece).data.has("lot"):
-			return false
-	return true
+			r.town = false
+			break
+	return r.town
+
+
+## Детали перешли от города к деревне или обратно (data.lot).
+func handed(ids: Array) -> void:
+	for id: int in ids:
+		if parts.has(id):
+			_regions[(parts[id] as Piece).rk].erase("town_at")
 
 
 const PATIENT := 300  # столько кадров участок ждёт соседей
@@ -1924,6 +1937,12 @@ func _reveal(k: Vector3i) -> void:
 	if not mine.has("since"):
 		mine.since = Engine.get_process_frames()
 	var patient := Engine.get_process_frames() - int(mine.since) < PATIENT
+	if patient and mine.has("stuck"):
+		# Того же соседа ждали и в прошлый раз: пока он не готов, обходить остальных незачем.
+		var w: Dictionary = _regions[mine.stuck]
+		if w.live and not w.get("seen", false) and not w.get("ready", false) and not w.ids.is_empty():
+			return
+		mine.erase("stuck")
 	var group: Array[Vector3i] = [k]
 	var been := {k: true}
 	var i := 0
@@ -1942,10 +1961,14 @@ func _reveal(k: Vector3i) -> void:
 						continue
 					if not r.get("ready", false):
 						if patient:
+							mine.stuck = q
 							return
 						continue
 					group.append(q)
 	var go := _entire(group)  # терпение кончилось - ждать чужих больше не будем, но куском дом не встанет и тогда
+	for q in group:
+		if not go.has(q):
+			_regions[q].nap = Engine.get_process_frames() + 20  # дом ещё не весь: вся эта кучка спросит не раньше, см. _patrol
 	for q: Vector3i in go:
 		_veil(q, true, _guarded.has(q))
 	_greet(go.keys())
@@ -2660,8 +2683,10 @@ func _patrol() -> void:
 			if _part(k):
 				_sleep_region(k)
 			continue
-		if r.get("ready", false) and not r.get("seen", false):
+		if r.get("ready", false) and not r.get("seen", false) and Engine.get_process_frames() > int(r.get("nap", -1)):
+			var since := Laps.open()
 			_reveal(k)
+			Laps.shut(&"постройки: обход, показ", since)
 		_repaint(k, r)
 		_shade_near(k, r)
 		if not (r.get("forms", {}) as Dictionary).is_empty():

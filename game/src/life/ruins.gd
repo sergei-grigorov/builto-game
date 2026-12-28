@@ -399,6 +399,7 @@ static func _take(q: Quarter, t: Quarter.Town, i: int) -> bool:
 			if G.build.parts.has(id):
 				(G.build.parts[id] as Build.Piece).data.erase("lot")
 				ids.append(id)
+		G.build.handed(ids)
 		t.real.erase(i)
 	var n := stage(l[4])
 	t.dirty = true

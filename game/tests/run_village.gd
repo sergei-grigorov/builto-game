@@ -135,6 +135,9 @@ func run(t: Node, seed_v: int) -> void:
 		if first >= 0 and i > maxi(40, first + 30):
 			break  # первая деталь - ещё не скорость: смотрим минуту после неё
 	t.ok(v.done.size() > n0 or v.has("lot") or (v.get("lots", []) as Array).any(func(l: Array) -> bool: return int(l[6]) == 1 and not (l as Array) in lots0), "начали строить: %s" % ("двор на улице" if v.has("lot") else str(v.done[-1])))
+	if most == 0:
+		var town: Variant = G.folk.quarter.towns.get(v.id)
+		print("    не начали: под снос дом %s, следующий двор %s, стадия «%s», ломают %s, семья без дома %d, можно с %.2f, сейчас %.2f, работы %.2f, место есть %s; дворов %d, целых %d из %d, раскрыто %s, размечают %s" % [v.get("cast", "-"), v.get("next_lot", "-"), v.get("stage", ""), v.has("tear"), G.folk._lost(v), float(v.get("lot_at", 0.0)), G.sky.time, float(v.work), Ages.room(v), (v.get("lots", []) as Array).size(), Ruins.alive(v), Quarter.want(v), town.real.keys().map(func(i: int) -> String: return "%d%s" % [i, "" if town.real[i].done else " раскладывают"]) if town else "-", town.busy if town else "-"])
 	t.ok(laid > 0, "кладут по детали: %d из %d" % [laid, most])
 	# Время здесь игровое: на машине без видеочипа кадров мало, и по часам на стене проверка идёт втрое дольше.
 	var pace := (laid - 1) / maxf(0.1, (seen - first) * 2.0 / 60.0) if first >= 0 else 0.0
