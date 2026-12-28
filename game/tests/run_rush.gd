@@ -606,6 +606,14 @@ func _poses() -> void:
 		add.call("часть: что в руках", u)
 		u = BuiltoStructure.cpu_time()
 		for i in TIMES:
+			q._stoop(1.0 / 60.0)
+		add.call("часть: не под скатом ли", u)
+		u = BuiltoStructure.cpu_time()
+		for i in 6:
+			G.snd.step(q.global_position, -21.0)
+		add.call("часть: шесть звуков шага на %d поз" % TIMES, u)
+		u = BuiltoStructure.cpu_time()
+		for i in TIMES:
 			q._sk.walk(0.2, 0.08, sin(i * 0.3), 0.6, 1.0, 0.0, 0.65, Person.SOLE, 0.1, i * 0.016, 0)
 		add.call("часть: кости одним вызовом", u)
 	print("ПОЗА, мкс за раз (людей): ", ", ".join(sums.keys().map(func(k: String) -> String: return "%s %.1f (%d)" % [k, float(sums[k][0]) / int(sums[k][1]), sums[k][1]])))
@@ -618,7 +626,8 @@ func _layers(off: Callable) -> void:
 	var kinds := {}  # файл скрипта -> узлы, что считают шаг
 	for n: Node in root.find_children("*", "", true, false):
 		if n.is_physics_processing() and n.get_script() != null and not n is Tick:
-			(kinds.get_or_add((n.get_script() as Script).resource_path.get_file(), []) as Array).append(n)
+			var file := (n.get_script() as Script).resource_path.get_file()
+			(kinds.get_or_add("сторож проверки, не игра" if file == "guard.gd" or file == "" and n.get_parent() and n.get_parent().get_script() and (n.get_parent().get_script() as Script).resource_path.get_file() == "guard.gd" else file, []) as Array).append(n)
 	var laps := Laps.on
 	Laps.on = false
 	var whole := await _steps_of("слои: всё", 8.0)

@@ -90,7 +90,7 @@ func at(n: String, p: Vector3, db := 0.0, pitch := 0.0, delay := 0.0) -> void:
 	_put(n, p, db, 1.0 + pitch + randf_range(-0.06, 0.06), delay)
 
 
-func _put(n: String, p: Vector3, db: float, pitch: float, delay := 0.0) -> AudioStreamPlayer3D:
+func _put(n: String, p: Vector3, db: float, pitch: float, delay := 0.0, foot := false) -> AudioStreamPlayer3D:
 	if G.player == null:
 		return null
 	var d := G.player.global_position.distance_to(p)
@@ -101,16 +101,34 @@ func _put(n: String, p: Vector3, db: float, pitch: float, delay := 0.0) -> Audio
 	var s := stream(n)
 	if s == null:
 		return null
-	var a := AudioStreamPlayer3D.new()
+	var a: AudioStreamPlayer3D = _feet.pop_back() if foot and not _feet.is_empty() else AudioStreamPlayer3D.new()
 	a.stream = s
 	a.volume_db = db
 	a.unit_size = 7.0
 	a.max_distance = 75.0
 	a.pitch_scale = maxf(0.3, pitch)
 	a.bus = "World"
-	_start(a, delay)
+	if foot:
+		_tread(a)
+	else:
+		_start(a, delay)
 	a.global_position = p
+	if foot:
+		a.reset_physics_interpolation()
 	return a
+
+
+var _feet: Array[AudioStreamPlayer3D] = []  # отзвучавшие шаги: люди и звери топают по нескольку раз в секунду, и заводить узел на каждый шаг дорого
+
+
+func _tread(a: AudioStreamPlayer3D) -> void:
+	_live += 1
+	if a.get_parent() == null:
+		add_child(a)
+		a.finished.connect(func() -> void:
+			_live -= 1
+			_feet.append(a))
+	a.play.call_deferred()
 
 
 ## Завести голос и убрать, когда отзвучит.
@@ -200,7 +218,7 @@ static func ground(p: Vector3) -> String:
 func step(p: Vector3, db := -20.0, heavy := 0.0) -> void:
 	if G.player == null or G.player.global_position.distance_squared_to(p) > 200.0:
 		return
-	_put("step_" + ground(p), p, db, 1.0 - heavy + randf_range(-0.06, 0.06))
+	_put("step_" + ground(p), p, db, 1.0 - heavy + randf_range(-0.06, 0.06), 0.0, true)
 
 
 ## Фоновая петля с плавной громкостью 0..1.

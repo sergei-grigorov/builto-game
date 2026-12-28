@@ -528,8 +528,10 @@ func _village() -> void:
 	await T.sec(2.0)
 	# На «уходи!» человек отходит, а стик прогона идёт на медведя напролом, и тот его убивает. Здесь проверяют дорогу и разговор: хищников
 	# с неё убираем и пишем об этом, а бой со зверем - дело run_defend.
-	_calm(from, c)
+	var way := {"on": true}
+	_guarded(way, from, c)  # и тех, кто подошёл, пока он в пути
 	T.ok(await _go(c + d.normalized() * 5.0, 3.0, 90.0), "дошёл до костра деревни %s" % vil.name)
+	way.on = false
 	await T.sec(8.0)
 	var men := _folk(vil)
 	T.ok(men.size() >= mini(3, int(vil.pop)), "жителей видно %d из %d" % [men.size(), int(vil.pop)])
@@ -920,6 +922,12 @@ func _calm(a: Vector3, b: Vector3) -> void:
 				print("    у дороги %s, до места %.0f м: убран" % [(q as Creature).d.n, G.flat(o - b).length()])
 				G.fauna.list.erase(q)
 				(q as Creature).queue_free()
+
+
+func _guarded(way: Dictionary, a: Vector3, b: Vector3) -> void:
+	while way.on:
+		_calm(a, b)
+		await T.get_tree().create_timer(0.5).timeout
 
 
 func _grave() -> void:

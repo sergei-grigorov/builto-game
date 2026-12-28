@@ -119,9 +119,9 @@ func run(t: Node, seed_v: int) -> void:
 	var who := {}
 	for q: Variant in F.people:
 		if is_instance_valid(q):
-			var k := "%s %s%s" % ["прохожий" if (q as Person).brain is Throng.Stroll else "с волей" if (q as Person).brain else "ребёнок" if (q as Person).kid else "житель", (q as Person).state, " " + str((q as Person)._steps[0].do) if not (q as Person)._steps.is_empty() else ""]
+			var k := "%s %s%s" % ["прохожий" if (q as Person).brain is Throng.Stroll else "фонарщик" if (q as Person).brain is Folk.Lampman else "с волей" if (q as Person).brain else "ребёнок" if (q as Person).kid else "житель", (q as Person).state, " " + str((q as Person)._steps[0].do) if not (q as Person)._steps.is_empty() else ""]
 			who[k] = int(who.get(k, 0)) + 1
-	print("    кто рядом: ", who)
+	print("    кто рядом: ", who, "; просят зажечь ", F._dim.values().map(func(e: Dictionary) -> String: return "%s в %.0f м" % [e.v, (e.p as Vector3).distance_to(G.player.global_position)]), ", место ", w.id)
 	print("    фонарщиков разом %d, людей %d, свободных %d, час %.1f" % [men, F.people.size(), Freight.idlers(w).size(), G.sky.hour()])
 	t.ok(near > 0 and lit == near, "вечером на глазах к темноте зажгли %d из %d" % [lit, near])
 	await Y._look(t, a, -along * 40.0 + Vector3(0, 7.0, 0) + Vector3.UP.cross(along) * 26.0, "li_quay_far")

@@ -235,6 +235,7 @@ func _dig() -> void:
 	T.hold("shovel_iron")
 	var n := 0
 	while not e.get("s", false) and n < 40:
+		T.calm(f.origin)
 		await T.aim(T.ground((f * Vector3(0, 0, -0.35)).x, (f * Vector3(0, 0, -0.35)).z) if n % 3 else T.ground((f * Vector3(0, 0, 0.25)).x, (f * Vector3(0, 0, 0.25)).z))
 		if not await T.do("Копать"):
 			break

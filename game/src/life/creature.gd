@@ -253,7 +253,7 @@ var _off := false  # дальше FAR_OFF
 func _still_quiet() -> bool:
 	if dead or rider or yoke or state in ["hunt", "flee"] or _free != Vector3.INF or _coast == Vector3.ZERO and velocity.length_squared() > 0.04:
 		return false
-	return not _idling or state in ["idle", "walk"] and _bleed <= 0.0 and not _afloat and not tame
+	return not _idling or state in ["idle", "walk"] and _bleed <= 0.0 and not _afloat and not (tame and _off)
 
 
 ## Через сколько шагов физики решать, что делать. Погоня, бегство, падение и плавание не ждут.
@@ -262,13 +262,16 @@ func _often() -> int:
 		return 2 if unseen(self) else 1
 	if state in ["hunt", "flee"] or _free != Vector3.INF or _coast == Vector3.ZERO and velocity.length_squared() > 0.04:
 		return 1
-	return 2 if global_position.distance_squared_to(G.player.global_position) < 64.0 and not unseen(self) else 3
+	var far := global_position.distance_squared_to(G.player.global_position)
+	if far > 64.0 and state == "idle" and _rear <= 0.0 and _bleed <= 0.0 and not _afloat and is_on_floor() and velocity.length_squared() < 0.01:
+		return 6  # стоит и щиплет траву: думает десять раз в секунду, а ноги, шея и хвост живут в позе
+	return 2 if far < 64.0 and not unseen(self) else 3
 
 
 func _face() -> void:
 	var n := _often()
 	_quiet = n * STEP - 0.004
-	_idling = false
+	_idling = n > 3
 	_spin = absf(angle_difference(rotation.y, _yaw)) / n if n > 1 else 0.0
 	rotation.y = rotate_toward(rotation.y, _yaw, _spin) if n > 1 else _yaw
 

@@ -2366,9 +2366,13 @@ func _lighters(v: Dictionary) -> void:
 		if has.is_empty() and _can_light(p):
 			men.append([p, p.global_position, 0.0 if p._steps.is_empty() else 12.0, []])
 	var left := _dim.keys().filter(func(k: Vector3i) -> bool: return _dim[k].v == v.id and not taken.has(k))
-	if left.is_empty() or men.is_empty():
+	if left.is_empty():
 		return
 	var c: Vector3 = _dim[left[left.size() / 2]].p
+	men = men.filter(func(m: Array) -> bool: return c.distance_to(m[1]) < 90.0)
+	if men.is_empty() and out < LIGHTERS:
+		_lampman(v, left)  # все при деле или далеко: из дома выходит тот, кто сегодня с фонарями
+		return
 	men.sort_custom(func(x: Array, y: Array) -> bool: return c.distance_squared_to(x[1]) < c.distance_squared_to(y[1]))
 	men.resize(mini(men.size(), 14))
 	while not left.is_empty():
@@ -2396,17 +2400,61 @@ func _lighters(v: Dictionary) -> void:
 		if (m[3] as Array).is_empty():
 			continue
 		var p: Person = m[0]
-		if p.brain is Throng.Stroll:
-			for k: Vector3i in m[3]:
-				(p.brain as Throng.Stroll).lamps.append({"k": k, "p": _dim[k].p, "fn": _dim[k].lit})
+		if p.brain:
+			_give_lamps(p.brain, m[3])
 			continue
 		p.assign((m[3] as Array).map(func(k: Vector3i) -> Dictionary: return {"go": _dim[k].p, "r": 1.7, "do": "lift", "t": 1.6, "face": _dim[k].p, "carry": "", "late": true, "lamp": k, "fn": _dim[k].lit}))
 
 
+func _give_lamps(b: Brain, keys: Array) -> void:
+	for k: Vector3i in keys:
+		b.lamps.append({"k": k, "p": _dim[k].p, "fn": _dim[k].lit})
+
+
+## Выйти фонарщику: взрослый житель, которого сейчас нет на виду. Появляется он, как все: из двери, из-за стены, см. Comings.
+func _lampman(v: Dictionary, left: Array) -> void:
+	var here := {}
+	for q: Variant in people:
+		if is_instance_valid(q) and is_same((q as Person).village, v):
+			here[(q as Person).index] = true
+	var away: Array = lumber.away(v) if v.has("cut") else []
+	for r: Dictionary in Kin.of(v):
+		var i := int(r.i)
+		if here.has(i) or i in away:
+			continue
+		# Первый - самый дальний от игрока: до него дольше идти. Остальные - ближние к нему, по дороге.
+		var me := G.player.global_position
+		var first: Vector3i = left.reduce(func(a: Vector3i, b: Vector3i) -> Vector3i: return b if me.distance_squared_to(_dim[b].p) > me.distance_squared_to(_dim[a].p) else a)
+		var at: Vector3 = _dim[first].p
+		var mine := left.duplicate()
+		mine.sort_custom(func(a: Vector3i, b: Vector3i) -> bool: return at.distance_squared_to(_dim[a].p) < at.distance_squared_to(_dim[b].p))
+		var b := Lampman.new()
+		_give_lamps(b, mine.slice(0, ROUND))
+		var in_ := (((v.p as Vector3) - at) * Vector3(1, 0, 1)).normalized()
+		Brain.spawn(v, i, str(r.r), at + in_ * 1.3, b)
+		return
+
+
+## Фонарщик: обходит свои фонари и уходит домой.
+class Lampman extends Brain:
+	var _free := 0.0
+
+	func label(q: Person) -> String:
+		return "%s, %s\n%s" % [q.pname, Lang.t("фонарщик"), Lang.t("Зажигаю фонари") if not lamps.is_empty() else Lang.t("Иду домой, вечер")]
+
+	func drive(q: Person, dt: float) -> Array:
+		if not lamps.is_empty():
+			_free = 0.0
+			return light(q, dt)
+		_free += dt
+		done = _free > 3.0  # вдруг рядом ещё один
+		return [Vector3.ZERO, 0.0]
+
+
 ## Какие фонари он сейчас идёт зажигать.
 static func lamps_of(p: Person) -> Array:
-	if p.brain is Throng.Stroll:
-		return (p.brain as Throng.Stroll).lamps.map(func(e: Dictionary) -> Vector3i: return e.k)
+	if p.brain:
+		return p.brain.lamps.map(func(e: Dictionary) -> Vector3i: return e.k)
 	return p._steps.filter(func(s: Dictionary) -> bool: return s.has("lamp")).map(func(s: Dictionary) -> Vector3i: return s.lamp)
 
 
@@ -2414,9 +2462,9 @@ static func lamps_of(p: Person) -> Array:
 static func _can_light(p: Person) -> bool:
 	if p.dead or p.kid or p.state == "sleep" or p._angry > 0.0 or p._scare > 0.0 or p._talk > 0.0 or not p.alarm.is_empty() or not p._way.is_empty():
 		return false
-	if p.brain is Throng.Stroll:
+	if p.brain is Throng.Stroll or p.brain is Lampman:
 		return true
-	return p.brain == null and not p.guest and not p._on and not p._load.visible and not p._steps.any(func(s: Dictionary) -> bool: return s.has("ride") or s.has("here") or s.has("high") or s.has("hearth") or s.has("track"))
+	return p.brain == null and p.village.get("crew") != null and not p.guest and not p._on and not p._load.visible and not p._steps.any(func(s: Dictionary) -> bool: return s.has("ride") or s.has("here") or s.has("high") or s.has("hearth") or s.has("track"))
 
 
 func _someone(at: Vector3, r: float) -> bool:

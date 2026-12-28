@@ -572,6 +572,33 @@ static func mouth(r: Array, p: Vector3) -> Vector3:
 
 
 ## Под низкой ли крышей эта точка: в шалаше не выпрямиться.
+## Под скатом ли шалаша эта точка. Для тех, кто спрашивает на каждом шагу: шалаши вокруг помнят полсекунды.
+static func hut_over(p: Vector3, m: float) -> bool:
+	var c := Build.region_of(p)
+	var now := Time.get_ticks_msec()
+	var q: Array = _huts.get(c, [])
+	if q.is_empty() or now > int(q[0]):
+		if _huts.size() > 200:
+			_huts.clear()
+		q = [now + 500, []]
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				for dy in range(-1, 2):
+					var k := c + Vector3i(dx, dy, dz)
+					if _of.has(k) and G.build._regions.has(k) and not (G.build._regions[k].free as Array).is_empty():
+						for r: Array in _of[k][1]:
+							if r[5] == "hut":
+								(q[1] as Array).append(r)
+		_huts[c] = q
+	for r: Array in q[1]:
+		if Route.gap(r, p) < m and absf(float(r[6]) - p.y) < 1.2:
+			return true
+	return false
+
+
+static var _huts := {}  # участок -> [до какого времени верить, шалаши вокруг]
+
+
 static func hut_at(p: Vector3, m := -0.05) -> Array:
 	var c := Build.region_of(p)
 	for dx in range(-1, 2):

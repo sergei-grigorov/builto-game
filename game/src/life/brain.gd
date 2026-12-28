@@ -8,7 +8,28 @@ var done := false  # закончил: житель возвращается к 
 var outward := false  # закончив, уходит прочь из деревни, а не в ближайший дом
 var polite := false  # с игроком в ладу: не подходит вплотную и уступает дорогу
 var bound := Vector3.INF  # куда идёт, если это далеко: по дороге поищет мост или брод
+var lamps: Array = []  # фонари, что его попросили зажечь: {k, p, fn}, см. Folk._lighters
+var _lamp_t := 0.0
 var ghost := false  # пришлый: закончив, уходит своими ногами и пропадает только вне взгляда, см. Leaver
+
+
+## Идёт к своему ближайшему фонарю и зажигает его. Отдаёт то же, что drive.
+func light(q: Person, dt: float) -> Array:
+	var e: Dictionary = lamps[0]
+	var to := Brain.to(q, e.p)
+	_lamp_t += dt
+	if to.length() > 1.7:
+		if _lamp_t > 60.0:
+			lamps.clear()  # не пройти: попросят другого
+			_lamp_t = 0.0
+		return [to, 1.7]
+	_lamp_t = maxf(_lamp_t, 1000.0)
+	q._yaw = lerp_angle(q._yaw, atan2(-to.x, -to.z), 1.0 - exp(-dt * 7.0))
+	if _lamp_t > 1001.4:
+		_lamp_t = 0.0
+		lamps.pop_front()
+		(e.fn as Callable).call()
+	return [Vector3.ZERO, 0.0]
 
 
 ## Куда идти и как быстро: [направление, скорость].

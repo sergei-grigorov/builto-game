@@ -378,7 +378,17 @@ func _pack(what: Array, n: int) -> void:
 	Cargo.tied(_pile, what, n, Cargo.MANNED)
 
 
+var _nap := 0.0  # сколько накопилось, пока стоит поодаль
+
+
 func _physics_process(dt: float) -> void:
+	if step in ["wait", "ask", "work", "unload"] and _v <= 0.02 and global_position.distance_squared_to(G.player.global_position) > 30.0 * 30.0:
+		# Стоит и покачивается: издали хватает двадцати раз в секунду. Реже едет она - реже переставляют и тех, кто в ней сидит.
+		_nap += dt
+		if (Engine.get_physics_frames() + no) % 3 != 0:
+			return
+		dt = _nap
+	_nap = 0.0
 	_t -= dt
 	if _oars.size() > 0:
 		_oars[0].active = step in ["out", "back"] and not sail
@@ -422,7 +432,15 @@ func _ease(p: Vector3, yaw: float, dt: float) -> void:
 	_v = move_toward(_v, 0.0, dt)
 	# Далеко от места - догребает, а не пролетает: людей в ней видно.
 	var go := (p - global_position) * (1.0 - exp(-dt * 1.4))
-	_put(global_position + (go if Rim.leap(global_position, p) else go.limit_length(PACE * 1.5 * dt)), lerp_angle(global_rotation.y, yaw, 1.0 - exp(-dt * 1.1)))
+	if go.length() > PACE * 1.5 * dt and not Rim.leap(global_position, p):  # видно ли её, спрашивают, только когда ей есть куда спешить
+		go = go.limit_length(PACE * 1.5 * dt)
+	_put(global_position + go, lerp_angle(global_rotation.y, yaw, 1.0 - exp(-dt * 1.1)))
+
+
+var _by := Vector3.ZERO  # куда править в обход судов
+var _shy := Vector3.ZERO  # и куда от них отводит
+var _by_at := 0
+var _by_way := -1
 
 
 func _move(dt: float) -> bool:
@@ -443,8 +461,15 @@ func _move(dt: float) -> bool:
 	if _vain > 25.0 and _way.size() > 1:
 		_way.pop_front()  # к этому повороту не подойти: дальше
 		return true
-	var by := ((Tender.skirt(global_position, _way[0], null) - global_position) * Vector3(1, 0, 1)).normalized()
-	var d := by + host.shun(global_position, null) * (clampf(to.length() / 9.0, 0.25, 1.0) if _way.size() == 1 else 1.0) * clampf(2.0 - _vain * 0.25, 0.0, 1.0)
+	var now := Engine.get_physics_frames()
+	if now >= _by_at or now < _by_at - 6 or _by_way != _way.size():
+		# Суда вокруг перебирают десять раз в секунду: за это время лодка проходит ладонь-другую.
+		_by_at = now + 6
+		_by_way = _way.size()
+		_by = Tender.skirt(global_position, _way[0], null)
+		_shy = host.shun(global_position, null)
+	var by := ((_by - global_position) * Vector3(1, 0, 1)).normalized()
+	var d := by + _shy * (clampf(to.length() / 9.0, 0.25, 1.0) if _way.size() == 1 else 1.0) * clampf(2.0 - _vain * 0.25, 0.0, 1.0)
 	d = d.normalized()
 	var want := atan2(-d.x, -d.z)
 	var off := absf(angle_difference(global_rotation.y, want))

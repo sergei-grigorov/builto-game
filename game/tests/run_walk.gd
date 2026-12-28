@@ -462,7 +462,7 @@ func _night(t: Node, v: Dictionary, bare: bool) -> void:
 	await t.shot("w_night%d" % int(bare))
 	for q: Person in _men(v):
 		if not q._lying:
-			print("    не лёг ", q.pname, " ", q.state, " до дома ", q.global_position.distance_to(q.home), " до цели ", G.flat(q._goal - q.global_position).length(), " цель=дом ", q._goal == q.home, " _t ", q._t, " путь ", q._path.size(), " дверь ", q._way.size(), " след ", Route.yards(v, q.global_position).map(func(r: Array) -> float: return snappedf(Route.gap(r, q.global_position), 0.1)).filter(func(x: float) -> bool: return x < 2.0), " упирался ", q._path_v, " скорость ", q.velocity.length(), " шаги ", q._steps.size(), " игрок ", q.global_position.distance_to(G.player.global_position), " крыша ", q._roofed(q.home))
+			print("    не лёг ", q.pname, " ", q.state, " до дома ", q.global_position.distance_to(q.home), " до цели ", G.flat(q._goal - q.global_position).length(), " цель=дом ", q._goal == q.home, " _t ", q._t, " путь ", q._path.size(), " дверь ", q._way.size(), " след ", Route.yards(v, q.global_position).map(func(r: Array) -> float: return snappedf(Route.gap(r, q.global_position), 0.1)).filter(func(x: float) -> bool: return x < 2.0), " упирался ", q._path_v, " скорость ", q.velocity.length(), " шаги ", q._steps.size(), " игрок ", q.global_position.distance_to(G.player.global_position), " крыша ", q._roofed(q.home), " разум ", str((q.brain.get_script() as Script).resource_path.get_file(), " ", q.brain.label(q).get_slice("\n", 0)) if q.brain else "-", " тревога ", q.alarm, " говорит ", q._talk, " сердит ", q._angry, " испуг ", q._scare, " ждёт дорогу ", q._queued, " ", q._halt, " вышел к ", q.inbound)
 	var out := []
 	var face := 1.0
 	var spots := []

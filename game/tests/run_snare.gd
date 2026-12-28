@@ -361,11 +361,15 @@ func _village(_seed: int) -> void:
 		return
 	man.role = "hunter"
 	Engine.time_scale = 3.0
+	var goal := Vector3.INF
 	for i in 40:
 		if not crew._taken.has("snare"):
+			if goal != Vector3.INF:
+				print("    не поставил у %s: до места %.0f м, помеха «%s», тревога %s, дела %s" % [goal.round(), G.flat(man.global_position - goal).length(), G.snares.refuse(goal, Vector3.UP, str(v.id)), man.alarm, man._steps.map(func(d: Dictionary) -> String: return str(d.do))])
 			man._drop_steps()  # охоту и прочее бросает: ждём именно силок
 			v.erase("snare_t")
 			var st := Trapper.village(crew, man)
+			goal = st[-1].go if not st.is_empty() else Vector3.INF
 			if not st.is_empty():
 				man.assign(st)
 		await T.sec(3.0)
@@ -386,7 +390,7 @@ func _village(_seed: int) -> void:
 	Engine.time_scale = 3.0
 	await T.till(func() -> bool: return mine[0].r.s != "held" and man._steps.is_empty(), 60.0)  # большая деревня и сама прибавляет: ждём именно его ношу
 	Engine.time_scale = 1.0
-	T.ok(mine[0].r.s == "set" and Larder.food(v) > food, "добычу снял и отнёс в припас: %.1f -> %.1f" % [food, Larder.food(v)])
+	T.ok(mine[0].r.s == "set" and Larder.food(v) > food, "добычу снял и отнёс в припас: %.1f -> %.1f, силок %s, дела %s, до силка %.0f м" % [food, Larder.food(v), mine[0].r.s, man._steps.map(func(d: Dictionary) -> String: return str(d.do)), man.global_position.distance_to(mine[0].global_position)])
 	# Обчистить чужой - кража, если видели.
 	var rep := int(v.rep)
 	G.snares.grip(mine[0], "rabbit")

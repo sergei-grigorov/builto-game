@@ -118,6 +118,19 @@ func aim(p: Vector3) -> void:
 		await sec(0.35 if i == 0 else 0.12)
 
 
+## Хищников и кабанов у дороги от a до b убираем и пишем об этом: бой со зверем проверяет run_defend, а в других проверках зверь заслоняет
+## собой то, на что глядят, или убивает игрока.
+func calm(a: Vector3, b := Vector3.INF) -> void:
+	b = a if b == Vector3.INF else b
+	for q: Variant in G.fauna.list.duplicate():
+		if is_instance_valid(q) and q is Creature and not q is Person and not (q as Creature).dead and (q as Creature).d.has("warn"):
+			var o := (q as Creature).global_position
+			if G.flat(Geometry3D.get_closest_point_to_segment(o, a, b) - o).length() < 45.0:
+				print("    рядом %s, до места %.0f м: убран" % [(q as Creature).d.n, G.flat(o - b).length()])
+				G.fauna.list.erase(q)
+				(q as Creature).queue_free()
+
+
 func put(p: Vector3) -> void:
 	P.global_position = p
 	P.velocity = Vector3.ZERO

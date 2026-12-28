@@ -130,7 +130,7 @@ func run(t: Node, seed_v: int) -> void:
 				var b: Build.Piece = G.build.parts.get(id)
 				if b:
 					near[b.item] = (b.xf.origin - q.global_position).snappedf(0.1)
-			print("    не дошёл ", flats[i][0], ": ", q.state, " ", (q.global_position - q.home).snappedf(0.1), " рядом ", near, " ", q._dodge, " ", G.ray(q.global_position + Vector3(0, 0.6, 0), q.global_position + Vector3(0, 0.6, 0) + ((q._goal - q.global_position) * Vector3(1, 0, 1)).normalized() * 1.5, q.collision_mask, [q.get_rid()]))
+			print("    не дошёл ", flats[i][0], ", ", q.pname, ", разум ", str((q.brain.get_script() as Script).resource_path.get_file(), " ", q.brain.label(q).get_slice("\n", 0)) if q.brain else "-", ", тревога ", q.alarm, ", шаги ", q._steps.map(func(e: Dictionary) -> String: return str(e.get("do", ""))), ", ждёт дорогу ", q._queued, ", путь ", q._path.size(), ", _t ", snappedf(q._t, 0.1), ", цель ", (q._goal - q.home).snappedf(0.1), ": ", q.state, " ", (q.global_position - q.home).snappedf(0.1), " рядом ", near, " ", q._dodge, " ", G.ray(q.global_position + Vector3(0, 0.6, 0), q.global_position + Vector3(0, 0.6, 0) + ((q._goal - q.global_position) * Vector3(1, 0, 1)).normalized() * 1.5, q.collision_mask, [q.get_rid()]))
 	t.ok(lost == 0, "без причины никто не пропал: %d" % lost)
 	t.ok(up.size() == who.size() and who.size() >= 3, "к ночи поднялись и легли %d из %d" % [up.size(), who.size()])
 

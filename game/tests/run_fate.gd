@@ -208,10 +208,20 @@ func run(t: Node, seed_v: int) -> void:
 		t.ok(F._lost(v) >= 0, "взялись за развалину")
 		# Развалину сперва разбирает бригада, и только потом закладывают новый дом.
 		Engine.time_scale = 3.0
-		for i in 90:
+		# Втроём большой дом разбирают долго: ждём, пока дело идёт, а минуту без единой снятой детали не прощаем.
+		var left := 1 << 20
+		var idle := 0
+		for i in 400:
 			v.work = maxf(1.0, float(v.work))
 			await t.sec(1.0)
 			if not (v.queue as Array).is_empty():
+				break
+			if G.sky.hour() > 17.0:
+				G.sky.time -= 0.3  # ночью и люди спят
+			var now := (v.get("tear", []) as Array).size()
+			idle = 0 if now != left else idle + 1
+			left = now
+			if idle > 60:
 				break
 		Engine.time_scale = 1.0
 		if (v.queue as Array).is_empty():

@@ -71,6 +71,7 @@ func _feud(t: Node, v: Dictionary) -> void:
 	var n1 := G.build.parts.values().filter(func(p: Build.Piece) -> bool: return p.folk == 0 and not p.data.has("sev") and p.hp > 0.0).size()
 	t.ok(n1 < n0, "постройка пострадала: %d -> %d" % [n0, n1])
 	if is_instance_valid(bad) and bad.brain:
+		t.calm(bad.global_position)
 		await t.put(bad.global_position + (bad.global_position - c).normalized() * 3.5 + Vector3(0, 0.4, 0))
 		await t.aim(bad.global_position + Vector3(0, 1.0, 0))
 		await t.sec(0.3)
@@ -81,6 +82,7 @@ func _feud(t: Node, v: Dictionary) -> void:
 			bad.brain.set("run", false)
 			bad.brain.set("quota", 0)
 			bad.set_physics_process(false)
+			t.calm(bad.global_position)
 			await t.put(bad.global_position + Vector3(1.2, 0.3, 0))
 			P.bag.slots[0] = {"id": "bread", "n": 2}
 			P.bag.sel = 0

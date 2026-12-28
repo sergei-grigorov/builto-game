@@ -718,6 +718,15 @@ func _to_bed(q: Person, b: Build.Piece, how: String) -> Array:
 		_bed_at = b.xf.origin
 		return [v.normalized(), 1.8]
 	if how == "sleep":
+		var top := Berth.lie(b).origin
+		if b.fix != "sling" and top.y - q.global_position.y > 0.9 and q.state != "sleep":
+			# Второй ярус нар: лезет по лесенке в ногах. Одним шагом туда не попасть, и он засыпал под нарами на полу.
+			var foot := b.xf * Vector3(0, 0, -b.size.z * 0.5 - 0.42)
+			foot.y = q.global_position.y
+			if not Person.fits(foot + Vector3(0, 0.05, 0)):
+				foot = q.global_position  # лесенка у самой стены: влезает сбоку
+			trip = Trip.walk(PackedVector3Array([foot, Vector3(foot.x, top.y, foot.z), top]))
+			return [Vector3.INF, 0.0]
 		q.lodging = Berth.lie(b)
 	q.home = q.global_position
 	q.state = how

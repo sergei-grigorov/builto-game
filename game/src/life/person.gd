@@ -1813,7 +1813,7 @@ func _stoop(dt: float) -> void:
 	_duck_t -= dt
 	if _duck_t <= 0.0:
 		_duck_t = 0.25
-		_under = not Detour.hut_at(global_position, 0.12).is_empty()
+		_under = Detour.hut_over(global_position, 0.12)
 	_duck = move_toward(_duck, 1.0 if _under and not _lying else 0.0, dt * 3.5)
 
 
@@ -3982,9 +3982,10 @@ func _act(sp: float, dist: float) -> void:
 		return
 	var hews := _afloat and brain != null and brain.task == "hew" and sp < 0.2  # рубит борт, держась на воде
 	var w := _want_tool() if _swim < 0.3 or hews else ""
-	var held: Mesh = null if w == "" else G.mesh(Items.get_def(w).get("m", w))
-	if held != _tool.mesh:
-		_tool.mesh = held
+	if w != "" or _tool.mesh != null:
+		var held: Mesh = null if w == "" else G.mesh(Items.get_def(w).get("m", w))
+		if held != _tool.mesh:
+			_tool.mesh = held
 	_pail(w.begins_with("bucket"))
 	_blaze(w == "torch")
 	_work += dt
