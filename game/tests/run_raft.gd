@@ -303,7 +303,11 @@ func _joined(t: Node, o: Vector3) -> void:
 	P.set_physics_process(true)
 	await stand(1.0, 0.6)
 	give("rope", 6)
-	await t.aim(at(0.7, 1.3))
+	for q: Vector2 in [Vector2(0.7, 1.3), Vector2(0.2, 1.1), Vector2(-0.4, 0.9), Vector2(0.9, -0.6)]:
+		# Бревно, оставшееся от прежних проверок, могло подплыть под самый взгляд.
+		await t.aim(at(q.x, q.y))
+		if t.has_act("Связать плоты") >= 0:
+			break
 	print("    ", t.names())
 	print("    до второго ", b.global_position.distance_to(V.global_position), " сидят ", b.lost, b.sunk, " пара ", Rafting.mate(V), " y ", b.global_position.y - V.global_position.y)
 	t.ok(t.has_act("Связать плоты") >= 0, "второй плот рядом: можно связать")

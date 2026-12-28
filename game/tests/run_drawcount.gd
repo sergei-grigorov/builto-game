@@ -1,6 +1,6 @@
 extends RefCounted
 ## Из чего складывается кадр: вызовы и треугольники по видам вещей. Буквы: p - набережная каменного города, c - суда по одному на глубокой воде,
-## k - снимки. К ним: m - площадь, улица и город с высоты, v - вызовы по видам, f - ещё и по частям, s - что можно слить. Город на средних: pmvfs. Время остановлено, вид прячем по одному и смотрим, насколько полегчал кадр, поэтому числа не зависят от скорости машины.
+## k - снимки. К ним: u - что нарисовано под сплошной землёй, m - площадь, улица и город с высоты, v - вызовы по видам, f - ещё и по частям, s - что можно слить. Город на средних: pmvfs. Время остановлено, вид прячем по одному и смотрим, насколько полегчал кадр, поэтому числа не зависят от скорости машины.
 
 var T: Node
 var _letters := ""
@@ -62,8 +62,74 @@ func _town(w: Dictionary) -> void:
 		_face(p, to)
 		G.player.pitch = asin((to - p).normalized().y) if q[1].y > 9.0 else -0.05
 		await T.sec(20.0)
+		await _covered()
 		G.sky.time = floorf(G.sky.time) + 0.45
 		await _still(q[0], true)
+
+
+## Дождаться заслонов земли: пока их нет, рисуются пещеры под ногами, и два прогона с разной скоростью не сравнить.
+func _covered() -> void:
+	var was: int = G.terrain.bare()
+	var since := Time.get_ticks_msec()
+	while G.terrain.bare() > 0 and Time.get_ticks_msec() - since < 90000:
+		await T.get_tree().process_frame
+	print("   земля: без заслона было %d кусков, стало %d за %.1f с; на перекраску ждут %d" % [was, G.terrain.bare(), (Time.get_ticks_msec() - since) / 1000.0, G.terrain._again.size()])
+
+
+## Скала и руда: сколько граней нарисовано и какая их доля под сплошной землёй. Под землёй - ниже верхней земли в той же точке на полметра,
+## поэтому своды у входа в пещеру и под навесом скалы тоже попадают в счёт. Нарисованное узнаём, пряча куски по одному.
+func _below() -> void:
+	var sums := {}  # вид -> [кусков, нарисовано кусков, граней, из них под землёй]
+	var deep := []
+	for k: Vector3i in G.terrain._chunks:
+		var c: Dictionary = G.terrain._chunks[k]
+		for e: Dictionary in [c] + c.parts.values():
+			var land := e.mi as MeshInstance3D
+			if land == null or not land.is_visible_in_tree():
+				continue
+			var list := {}
+			if (land.mesh.get_meta("mats") as Array).has("rock"):
+				list["скала"] = land
+			for n: Node in land.get_children():
+				if n is MeshInstance3D and (n as MeshInstance3D).material_override == G.mat("solid"):
+					list["руда"] = n
+			for name: String in list:
+				var g: MeshInstance3D = list[name]
+				var row: Array = sums.get_or_add(name, [0, 0, 0, 0.0])
+				row[0] += 1
+				var a: Array = await _now()
+				_see([g], false)
+				var b: Array = await _now()
+				_see([g], true)
+				var drawn := maxi(0, a[1] - b[1])
+				if a[0] - b[0] <= 0 or drawn == 0:
+					continue
+				var part := _sunk(g)
+				row[1] += 1
+				row[2] += drawn
+				row[3] += drawn * part
+				if part > 0.9:
+					deep.append("%s %s, до глаз %.0f м, заслон %s: %.1f тыс" % [name, g.global_position.round(), (g.global_transform * g.get_aabb()).get_center().distance_to(G.player.global_position), e.get("cover") != null, drawn / 1000.0])
+	for name: String in sums:
+		var r: Array = sums[name]
+		print("   под землёй, %s: кусков %d, нарисовано %d, %.1f тыс граней, из них под сплошной землёй %.1f тыс" % [name, r[0], r[1], r[2] / 1000.0, r[3] / 1000.0])
+	for s: String in deep:
+		print("      целиком внизу: ", s)
+
+
+## Доля граней сетки, над которыми есть земля.
+func _sunk(g: MeshInstance3D) -> float:
+	var all := 0
+	var low := 0
+	for i in g.mesh.get_surface_count():
+		var a := g.mesh.surface_get_arrays(i)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var t: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for j in range(0, t.size() - 2, 12):
+			var p := g.global_transform * ((v[t[j]] + v[t[j + 1]] + v[t[j + 2]]) / 3.0)
+			all += 1
+			low += int(p.y < G.world.top(p.x, p.z) - 0.5)
+	return float(low) / maxi(1, all)
 
 
 func _port(w: Dictionary) -> void:
@@ -248,6 +314,8 @@ func _still(what: String, deep := false, only: Node = null) -> void:
 		Lens.view().mesh_lod_threshold = own
 	if deep and _letters.contains("g"):
 		await _ground(what)
+	if deep and _letters.contains("u"):
+		await _below()
 	if deep and _letters.contains("q"):
 		await _houses(what)
 	if deep and _letters.contains("s"):

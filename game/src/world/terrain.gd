@@ -133,7 +133,8 @@ func _free_piece(q: Dictionary) -> void:
 		q.body.queue_free()
 	if q.get("cover") != null:
 		(q.cover as Node).free()
-		q.erase("cover")
+	for k: String in ["cover", "form", "shut"]:
+		q.erase(k)
 	q.mi = null
 	q.body = null
 
@@ -287,6 +288,7 @@ func _build(items: Array, chunk: Variant = null) -> void:
 				var at := Vector3(q[0]) * CHUNK * (0.5 if q[1] else 1.0)
 				mesh = _mesh(a)
 				land = a[5]
+				mesh.set_meta("form", hash(land))
 				ore = Ores.build(w, at, a)
 				if rocks:
 					stones = Bumps.prepare(w, a, mesh, at, q[1], eye, feet)
@@ -383,7 +385,10 @@ func _each_frame(dt: float) -> void:
 		_start(best)
 	if _running == 0 and _want.is_empty() and not _deep_done:
 		_reach()
-	if _running < 2 and _want.is_empty() and not _again.is_empty():
+	# Заслоны раньше новых красок: в городе тропы топчут без конца, и после всех перекрасок до заслонов не доходило бы никогда.
+	if _want.is_empty() and _running < 2 and _dig_runs == 0 and not _shielding and not _bare.is_empty():
+		_shield(_next_bare())
+	if _running + int(_shielding) < 2 and _want.is_empty() and not _again.is_empty():
 		var k := Vector3i.ZERO
 		var near := 1 << 30
 		for i: Vector3i in _again:
@@ -395,8 +400,6 @@ func _each_frame(dt: float) -> void:
 			_start(k)
 		elif not _flying.has(k):  # кусок ещё лепят впервые: перекрасим, когда встанет
 			_again.erase(k)
-	if _running == 0 and _want.is_empty() and not _shielding and not _bare.is_empty():
-		_shield(_bare.pop_back())
 	_lock.lock()
 	var raw := _done
 	_done = []
@@ -555,6 +558,7 @@ func _apply(batch: Dictionary) -> bool:
 			var made: Dictionary = g[8]
 			var was: Dictionary = _chunks[c].parts.get(k, {}) if part else _chunks[c]
 			if not was.is_empty():
+				_hand(was, made)
 				_free_piece(was)
 			if part:
 				_chunks[c].parts[k] = made
@@ -601,10 +605,14 @@ func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: Array[ConcavePol
 		q.mi.remove_child(n)
 		n.queue_free()
 	Bumps.lay(q.mi, stones)
-	if q.get("cover") != null:
-		(q.cover as Node).free()
-	q.cover = null
-	_bare.append([q, at, mesh, raw])
+	var form: int = mesh.get_meta("form")
+	if q.get("form") != form or not q.get("shut", false):
+		if q.get("cover") != null:
+			(q.cover as Node).free()
+		q.cover = null
+		q.form = form
+		q.shut = false
+		_bare.append([q, at, mesh, raw])
 	if ore:
 		var o := MeshInstance3D.new()
 		o.mesh = ore
@@ -618,11 +626,54 @@ func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: Array[ConcavePol
 	_body(q, at, shape)
 
 
+## Кусок перекрасили, а форма та же: заслон остаётся на месте. Иначе после каждой новой тропы всё, что под землёй, рисовалось бы, пока его
+## не посчитают заново.
+static func _hand(was: Dictionary, made: Dictionary) -> void:
+	if made.mi == null or not was.get("shut", false) or was.form != made.form:
+		return
+	made.cover = was.cover
+	made.shut = true
+	was.cover = null
+
+
+## Ждёт ли ещё кусок заслона.
+static func _open(e: Array) -> bool:
+	return is_instance_valid(e[0].mi) and (e[0].mi as MeshInstance3D).mesh == e[2] and not e[0].shut
+
+
+## Сколько кусков ещё без заслона.
+func bare() -> int:
+	return _bare.filter(_open).size() + int(_shielding)
+
+
+var _bare_next: Array = []  # ближние из ждущих: выбирают их сразу восемь, а не перебирают сотни кусков каждый кадр
+var _bare_at := 0  # мс: когда смотреть снова, если показанных среди ждущих не нашлось
+
+
+## Кому заслон нужнее: ближний закрывает больше всех. Кусок, который ещё не показан, ждёт: под его заслоном пропала бы прежняя земля.
+func _next_bare() -> Array:
+	while not _bare_next.is_empty():
+		var e: Array = _bare_next.pop_front()
+		if _open(e) and (e[0].mi as MeshInstance3D).visible:
+			return e
+	if Time.get_ticks_msec() < _bare_at:
+		return []
+	_bare = _bare.filter(_open)
+	var eye := G.player.global_position if G.player else Vector3.ZERO
+	var seen := _bare.filter(func(e: Array) -> bool: return (e[0].mi as MeshInstance3D).visible)
+	if seen.is_empty():
+		_bare_at = Time.get_ticks_msec() + 250
+		return []
+	var rows := seen.map(func(e: Array) -> Array: return [eye.distance_squared_to((e[1] as Vector3) + Vector3.ONE * CHUNK * 0.5), e])
+	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	_bare_next = rows.slice(0, 8).map(func(r: Array) -> Array: return r[1])
+	return _bare_next.pop_front()
+
+
 ## Заслон куска считается, когда со срочным разошлись: проверок породы в нём тысячи, и вместе с сеткой они задержали бы саму
 ## землю. Пока его нет, рисуется чуть больше. Кусок за это время перестроили - ответ уже не нужен.
 func _shield(e: Array) -> void:
-	var fits := func() -> bool: return is_instance_valid(e[0].mi) and (e[0].mi as MeshInstance3D).mesh == e[2]
-	if not fits.call():
+	if e.is_empty():
 		return
 	_shielding = true
 	var w := G.world
@@ -630,7 +681,10 @@ func _shield(e: Array) -> void:
 		var got := Cover.land(w, e[1], e[3])
 		(func() -> void:
 			_shielding = false
-			if fits.call() and not (got[1] as PackedInt32Array).is_empty():
+			if not _open(e):
+				return
+			e[0].shut = true
+			if not (got[1] as PackedInt32Array).is_empty():
 				var since := Laps.open()
 				e[0].cover = Cover.hang(self, Cover.form(got), Transform3D(Basis.IDENTITY, e[1]))
 				Laps.shut(&"сдача: заслон земли", since)
