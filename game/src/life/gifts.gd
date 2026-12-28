@@ -485,17 +485,18 @@ func fetch(q: Person, b: LooseItem) -> Array:
 	crew.take(i)
 	return [{"go": p, "r": 1.4, "wait": 5.0 + p.distance_to(q.global_position), "do": "lift", "t": 0.6, "face": p, "carry": "", "undo": crew.drop.bind(i), "vain": func() -> void: _seen[i] = Time.get_ticks_msec() + 60000, "fn": func() -> void:
 		crew.drop(i)
-		if not is_instance_valid(b) or b.is_queued_for_deletion():
+		var it := instance_from_id(i) as LooseItem  # шаг помнит номер, а не саму вещь: её могли уже забрать
+		if it == null or it.is_queued_for_deletion():
 			q._steps.clear()  # игрок передумал и забрал: своё - его дело
 			return
 		if q.global_position.distance_to(p) > 4.0 and G.player.global_position.distance_to(p) < 45.0:
 			_seen[i] = Time.get_ticks_msec() + 4000  # не пробился: пусть зайдёт другой
 			q._steps.clear()
 			return
-		var id: String = b.st.id
+		var id: String = it.st.id
 		var n := 0.0
 		var owed := 0.0
-		for o in G.loose.same_near(b, 1.8):
+		for o in G.loose.same_near(it, 1.8):
 			if n > 0.0 and ((n + 1.0) * Items.weight({"id": id, "n": 1}) > WEIGHT or crew.taken(o.get_instance_id())):
 				continue
 			n += pieces(o.st)

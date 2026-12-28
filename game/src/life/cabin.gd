@@ -345,10 +345,11 @@ func _tidy(q: Person, b: LooseItem) -> Array:
 	var due := {}  # в руках: см. Squad.in_hand
 	return [{"go": b.global_position, "r": 1.7, "do": "lift", "t": 0.8, "face": b.global_position, "carry": "", "undo": func() -> void: _taken.erase(i), "fn": func() -> void:
 			_taken.erase(i)
-			if is_instance_valid(b) and not b.is_queued_for_deletion():
-				st[0] = b.st
-				due[b.st.id] = int(b.st.get("n", 1))
-				b.queue_free()},
+			var it := instance_from_id(i) as LooseItem
+			if it and not it.is_queued_for_deletion():
+				st[0] = it.st
+				due[it.st.id] = int(it.st.get("n", 1))
+				it.queue_free()},
 		{"go": s._by_depot(q), "r": 1.6, "do": "drop", "t": 0.5, "face": s.depot, "carry": "block", "due": due, "undo": func() -> void:
 			if not (st[0] as Dictionary).is_empty():
 				G.loose.drop(st[0], q.global_position + Vector3(0, 0.8, 0))  # отвлекли по дороге: положил, где стоял

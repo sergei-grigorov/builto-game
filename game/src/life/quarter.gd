@@ -802,6 +802,11 @@ static var _unbaked: Dictionary = {}  # готовое есть в перечн�
 static var _cooking := ""  # какую модель сейчас лепит рабочий поток
 
 
+## Рабочий поток долепил: можно следующую.
+static func cook_over() -> void:
+	_cooking = ""
+
+
 ## Готова ли модель; нет - лепим её в рабочем потоке, по одной за раз: в главном это рывок на два-три кадра.
 static var _drafts: Dictionary = {}  # вид дома -> начерченные детали, пока из них не слепили модель
 
@@ -1676,6 +1681,9 @@ func _scan(t: Town, me: Vector3) -> void:
 				_fold(t, i)
 		elif minf(g, e) < NEAR and not t.going.has(i):  # на бегу начинаем с тех, к кому бежим, ещё издали
 			near.append([e, i])
+	# Обход идёт несколько кадров: пока шли, двор могли снести.
+	near.assign(near.filter(func(q: Array) -> bool: return int(q[1]) < lots.size()))
+	next.assign(next.filter(func(q: Array) -> bool: return int(q[1]) < lots.size()))
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	next.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	t.scan = {}
@@ -1717,6 +1725,8 @@ func _unfold(t: Town, me: Vector3) -> void:
 			t.drafts = -1
 			return
 	for q: Array in t.near:
+		if int(q[1]) >= lots.size():
+			continue
 		if t.real.has(q[1]) or t.going.has(q[1]) or int(q[1]) >= lots.size() or int(lots[q[1]][6]) != 1 or not _sketched(lots[q[1]][4], q[1]):
 			continue
 		# Мимо которого вот-вот пробежим, тому места хватит и сверх предела: лишние уйдут, как только отстанут.

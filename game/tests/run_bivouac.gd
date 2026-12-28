@@ -98,6 +98,11 @@ func run(t: Node, seed_v: int) -> void:
 			print("      ", took, " ", s.mates.map(func(m: Dictionary) -> String:
 				var q := s.person(m)
 				return "%s %.0f %s" % [m.name, q.global_position.distance_to(P.global_position), q._steps[0].do + ("*" if q._load.visible else "") if not q._steps.is_empty() else "-"]))
+	# Подошли - ещё не донесли: склад тут же, но до него несколько шагов.
+	for i in 60:
+		if not s.mates.any(func(m: Dictionary) -> bool: return s.person(m) and s.person(m)._load.visible):
+			break
+		await t.sec(0.5)
 	Engine.time_scale = 1.0
 	t.ok(took < 45.0, "все рядом через %.0f с, дальний был в %.0f м" % [took, far])
 	t.ok(s.count("log") > had, "бревно донесли: было %d, стало %d" % [had, s.count("log")])

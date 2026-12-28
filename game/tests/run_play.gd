@@ -176,7 +176,11 @@ func _look_round(name: String) -> void:
 		if v._afloat and v.global_basis.y.y < 0.8:
 			ill.append("судно %.0f м лежит на боку: %.2f" % [v._len, v.global_basis.y.y])
 	if P.dead:
-		ill.append("игрок погиб")
+		var said := []
+		for l: Label in G.hud.find_children("*", "Label", true, false):
+			if l.is_visible_in_tree() and l.text != "":
+				said.append(l.text)
+		ill.append("игрок погиб: %s" % " | ".join(said).left(200))
 	for s in ill.slice(0, 8):
 		print("    ВИДНО: ", s)
 	T.ok(ill.is_empty(), "%s: вокруг всё на местах, странностей %d" % [name, ill.size()])
@@ -473,6 +477,16 @@ func _village() -> void:
 			d = e * 70.0
 	var from := c + d
 	await T.stand(T.ground(from.x, from.z) + Vector3(0, 0.6, 0))
+	await T.sec(2.0)
+	# На «уходи!» человек отходит, а стик прогона идёт на медведя напролом, и тот его убивает. Здесь проверяют дорогу и разговор: хищников
+	# с неё убираем и пишем об этом, а бой со зверем - дело run_defend.
+	for q: Variant in G.fauna.list.duplicate():
+		if is_instance_valid(q) and q is Creature and not q is Person and not (q as Creature).dead and (q as Creature).d.has("warn"):
+			var o := (q as Creature).global_position
+			if G.flat(Geometry3D.get_closest_point_to_segment(o, from, c) - o).length() < 45.0:
+				print("    у дороги %s, до костра %.0f м: убран" % [(q as Creature).d.n, G.flat(o - c).length()])
+				G.fauna.list.erase(q)
+				(q as Creature).queue_free()
 	T.ok(await _go(c + d.normalized() * 5.0, 3.0, 90.0), "дошёл до костра деревни %s" % vil.name)
 	await T.sec(8.0)
 	var men := _folk(vil)

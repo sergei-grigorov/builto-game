@@ -635,12 +635,14 @@ func _tidy(one: Array) -> void:
 		e[3] = best
 		var home: Vector3 = (c as Crew).store()
 		var part: Array = e[2]
+		var bag := (b as Node).get_instance_id()
+		var crew := (c as Node).get_instance_id()
 		best.assign([{"go": at, "r": 1.2, "do": "lift", "t": 0.8, "face": at, "carry": "", "late": true, "fn": func() -> void:
-			if is_instance_valid(b):
-				(b as Node).queue_free()},
+			if is_instance_id_valid(bag):
+				(instance_from_id(bag) as Node).queue_free()},
 			{"go": home, "r": 1.6, "do": "drop", "t": 0.6, "face": home, "carry": "sack", "late": true, "fn": func() -> void:
-				if is_instance_valid(c):
-					(c as Crew).pile += Crew.cost([part[0], null, part[2]])}])
+				if is_instance_id_valid(crew):
+					(instance_from_id(crew) as Crew).pile += Crew.cost([part[0], null, part[2]])}])
 
 
 # --- один пожар

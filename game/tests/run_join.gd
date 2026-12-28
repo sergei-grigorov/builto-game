@@ -177,8 +177,10 @@ func _p() -> void:
 	T.ok(not _has(seen, "Уйти из команды"), "пассажиру уходить неоткуда")
 	G.hud.close()
 	# Сошёл на берег.
-	await T.put(T.ground(home.x + 30.0, home.z) + Vector3(0, 0.6, 0))
+	await T.stand(T.ground(home.x + 30.0, home.z) + Vector3(0, 0.6, 0))
 	await T.till(func() -> bool: return not tr.get("lift", false), 16.0)
+	if tr.get("lift", false):
+		print("    всё ещё пассажир: на суше %.1f с, в воде %s, лезет %s, судно в %.0f м, под стражей %s" % [G.folk.enlist._dry, P.in_water, P.climbing, ship.global_position.distance_to(P.global_position), not G.folk.culprit.me.is_empty()])
 	T.ok(not tr.get("lift", false), "сошёл на берег - больше не пассажир: палуба %s, земля под ногами %s" % [P.deck, P.is_on_floor()])
 	await T.put(G.vec(s.mates[0].at) + Vector3(5, 0.6, 0))
 	await T.till(func() -> bool: return s.mates.all(func(m: Dictionary) -> bool: return m.job == "follow"), 12.0)

@@ -165,8 +165,10 @@ func _cast(id: String, h: Dictionary, i: int, n: int, f: Transform3D, s: Vector2
 	Quarter._cooking = "yard"
 	G.job(func() -> void:
 		var m := Quarter.bake(list, false, Vector2.ZERO, false, true)
+		Quarter.cook_over.call_deferred()  # отдельно: из мира могли выйти, пока лепили
 		(func() -> void:
-			Quarter._cooking = ""
+			if G.player == null or not is_inside_tree():
+				return
 			h.casts[i] = {"n": n, "sum": sum, "mesh": Quarter._painted(m), "at": f}
 			h.key = -1
 			if _homes.has(id) and is_same(_homes[id], h):

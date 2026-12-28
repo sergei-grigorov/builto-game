@@ -196,9 +196,10 @@ func _ashore(dt: float) -> void:
 		if not t.get("lift", false) or not G.folk.culprit.me.is_empty():
 			continue
 		# Пока его поднимают из воды (hoist), пол под ногами - от прошлого кадра, и берега там нет.
-		# Стоит на земле или судно ушло далеко: вплавь за ним уже не гонятся.
+		# На суше или судно ушло далеко: вплавь за ним уже не гонятся. Землю щупаем под ногами: кто бежит и прыгает, тоже на берегу, а «стоит на
+		# полу» у него то и дело обрывалось, и счёт начинался заново.
 		var gone: bool = not is_instance_valid(t.ship) or (t.ship as Vehicle).global_position.distance_to(p.global_position) > 160.0
-		var off: bool = p.is_physics_processing() and p.deck == null and not p.climbing and (gone or p.vehicle == null and not p.in_water and p.is_on_floor())
+		var off: bool = p.is_physics_processing() and p.deck == null and not p.climbing and (gone or p.vehicle == null and not p.in_water and not G.ray(p.global_position + Vector3(0, 0.5, 0), p.global_position - Vector3(0, 1.2, 0), G.LAYER_TERRAIN | G.LAYER_BUILD).is_empty())
 		_dry = _dry + dt if off else 0.0
 		if _dry > 5.0:
 			_dry = 0.0

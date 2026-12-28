@@ -79,6 +79,13 @@ func run(t: Node, seed_v: int) -> void:
 		if v.stage != "clear":
 			break
 	print("    стадия ", v.stage, " осталось ", v.queue.size(), " обломков ", G.loose.get_children().filter(func(b: Node) -> bool: return b.has_meta("rubble")).size())
+	if v.stage == "clear":
+		print("    час %.1f, гроза %s, яма %s, прежний дом %s" % [G.sky.hour(), Folk.storm(), v.has("pit"), v.has("tear")])
+		for b: LooseItem in cr._rubble(v.site, 9.0):
+			print("      лежит %s x%d в %.1f м от середины, над землёй %.1f, занято %s" % [b.st.id, int(b.st.get("n", 1)), G.flat(b.global_position - v.site).length(), b.global_position.y - G.world.top(b.global_position.x, b.global_position.z), cr._taken.has(b.get_instance_id())])
+		for q in G.folk.people:
+			if is_instance_valid(q) and is_same(q.village, v):
+				print("      %s %s, до стройки %.0f м, ждёт %.1f, тревога %s, путь %d, выход %d, шаги %s" % [q.role, q.state, G.flat(q.global_position - v.site).length(), q._t, not q.alarm.is_empty(), q._path.size(), q._way.size(), q._steps.map(func(e: Dictionary) -> String: return "%s %s" % [e.do, (e.go as Vector3).snappedf(0.1)])])
 	t.ok(v.stage == "build" or v.stage == "", "обломки разобраны, дом чинят")
 	if not (v.queue as Array).is_empty():
 		G.folk._finish(v)

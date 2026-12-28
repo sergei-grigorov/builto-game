@@ -287,9 +287,12 @@ func _shop(v: Dictionary, s: Squad) -> void:
 			P.global_position = Vector3(c.x, G.world.top(c.x, c.z) + 1.0, c.z)
 		return false)
 	T.ok(Q.K.list.is_empty() and s.count("rope") == 4 and P.bag.count("rope") == 0, "верёвки легли в общий запас: %d" % s.count("rope"))
+	# Пока несли верёвки, отряд жил: шкур могло и прибавиться с охоты, и убавиться. Счёт ведём от того, что есть сейчас.
 	var was := s.count("coin")
+	s.store["hide"] = maxi(s.count("hide"), 2)
+	var hides := s.count("hide")
 	no = S.deal(v, shop, {}, {"hide": 2}, true, 0, s)
-	T.ok(no != "" or s.count("coin") > was and s.count("hide") == 6, "из запаса продали - монеты в казну: %s" % no)
+	T.ok(no != "" or s.count("coin") > was and s.count("hide") == hides - 2, "из запаса продали - монеты в казну: %s монет %d -> %d, шкур %d -> %d" % [no, was, s.count("coin"), hides, s.count("hide")])
 
 
 func _gun_home(v: Dictionary, s: Squad) -> void:

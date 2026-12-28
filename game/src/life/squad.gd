@@ -914,15 +914,17 @@ func _hunt(q: Person) -> Array:
 			prey = c
 	if prey == null or G.rng.randf() < 0.4:
 		return _pick(q, "food")
-	var it: Creature = prey
-	return [{"go": it.global_position, "r": 11.0, "do": "aim", "t": 1.6, "face": it.global_position, "carry": "", "fn": func() -> void:
-			if is_instance_valid(it) and not it.dead:
+	var game := prey.get_instance_id()  # зверя могли уже разделать и убрать: шаг помнит номер
+	return [{"go": prey.global_position, "r": 11.0, "do": "aim", "t": 1.6, "face": prey.global_position, "carry": "", "fn": func() -> void:
+			var it := instance_from_id(game) as Creature
+			if it and not it.dead:
 				var from := q.global_position + Vector3(0, 1.4, 0)
 				Shot.fire(from + (it.global_position - from).normalized() * 0.6, (it.global_position + Vector3(0, 0.7, 0) - from).normalized() * 30.0, "arrow", 40.0, q)
 				G.snd.at("bow", from)
 				it.hurt(60.0, from, q)},
-		{"go": it.global_position, "track": it, "r": 2.0, "do": "cut", "t": 3.0 if Kitchen.fits(it.kind) else 5.0, "face": it.global_position, "carry": "", "fn": func() -> void:
-			if not is_instance_valid(it) or not it.dead or it.meat_left <= 0:
+		{"go": prey.global_position, "track": prey, "r": 2.0, "do": "cut", "t": 3.0 if Kitchen.fits(prey.kind) else 5.0, "face": prey.global_position, "carry": "", "fn": func() -> void:
+			var it := instance_from_id(game) as Creature
+			if it == null or not it.dead or it.meat_left <= 0:
 				return
 			if not Kitchen.fits(it.kind):
 				# Крупного зверя не унести: разделал на месте.

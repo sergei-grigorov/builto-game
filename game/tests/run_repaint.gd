@@ -161,16 +161,23 @@ func _g(t: Node) -> void:
 ## Судно отнесло от склада, а травы на краску хватит на одну меру из двух: красят тем, что есть, и говорят, чего не хватило.
 func _n(t: Node) -> void:
 	print("  --- сырья не хватит")
+	# Стоянка не дальше сорока метров от берега: на отмели за шестьдесят метров глубины не набиралось, и судно ставили в открытом море.
 	var sea: Vector3 = Y._sea()
-	var shore := Exodus.shore_near(sea, 400.0)
-	var at := sea
-	if shore != Vector3.INF:
-		var d := ((sea - shore) * Vector3(1, 0, 1)).normalized()
-		for k in range(8, 60, 2):
-			if Seaway.depth(shore + d * k) > 2.0:
+	var at := Vector3.INF
+	for i in 16:
+		var c0 := sea + Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * 22.0 * i
+		var shore := Exodus.shore_near(c0, 400.0)
+		if shore == Vector3.INF:
+			continue
+		var d := ((c0 - shore) * Vector3(1, 0, 1)).normalized()
+		for k in range(8, 40, 2):
+			if at == Vector3.INF and Seaway.depth(shore + d * k) > 2.0:
 				at = shore + d * k
-				break
+	t.ok(at != Vector3.INF, "есть стоянка у берега")
+	if at == Vector3.INF:
+		return
 	var v: Vehicle = await R._ship(t, "cutter", at, 7)
+	print("    до берега ", snappedf(G.flat(s.bank() - v.global_position).length(), 0.1), " м")
 	s.add("boat", 2)
 	print("    ", s.recoat.order({"deck": "e6b84a"}, true))
 	t.ok(s.recoat.gather and s.ashore, "сходят на берег за краской")

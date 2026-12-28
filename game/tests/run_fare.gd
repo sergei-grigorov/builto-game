@@ -68,6 +68,7 @@ func _h(t: Node, v: Dictionary) -> void:
 	v.food = 0.0
 	var p := _spot(t, v, 0.3)
 	await t.stand(p + Vector3(3, 0.5, 0))
+	await t.aim(p + Vector3(0, 0.8, 0))  # у кого за спиной, тому руки не двигают: еды в них было бы не видно
 	_drop("meat_cooked", 3, p)
 	_drop("berries", 2, p + Vector3(0, 0, 0.5))
 	var t0 := Time.get_ticks_msec()
@@ -91,7 +92,7 @@ func _h(t: Node, v: Dictionary) -> void:
 			if q._on and not q._steps.is_empty() and q._steps[0].do == "eat":
 				ate[q] = true
 				held[q._tool.mesh] = true
-		return ate.size() > 2 and v.crew.fare.board != null, 40.0)
+		return ate.size() > 2 and v.crew.fare.board != null and held.has(G.mesh("meat_cooked")), 40.0)
 	t.ok(ate.size() > 1, "едят тут же и у стола: %d" % ate.size())
 	t.ok(held.has(G.mesh("meat_cooked")), "ест то, что принесли")
 	t.ok(v.crew.fare.board != null, "на общем столе видно угощение: %s" % [v.feast])
