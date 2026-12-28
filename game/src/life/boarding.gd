@@ -97,6 +97,22 @@ static func holds(b: Node3D, p: Vector3) -> bool:
 
 ## Где переступают через борт между местом внутри и местом снаружи, в мире: [верх борта, куда ступает нога за ним].
 static func over(b: Node3D, inside: Vector3, outside: Vector3) -> Array:
+	var out := _over(b, inside, outside)
+	if not _heap(out[1]):
+		return out
+	# Прямо там лежит штабель: выходят рядом с ним, а не на него.
+	for a: float in [0.5, -0.5, 1.0, -1.0, 1.5, -1.5]:
+		var got := _over(b, inside, inside + (outside - inside).rotated(Vector3.UP, a))
+		if not _heap(got[1]):
+			return got
+	return out
+
+
+static func _heap(p: Vector3) -> bool:
+	return not is_nan(Person.lofty(G.ray(p + Vector3(0, 1.6, 0), p - Vector3(0, 1.0, 0), G.LAYER_BUILD)))
+
+
+static func _over(b: Node3D, inside: Vector3, outside: Vector3) -> Array:
 	var t := b.global_transform
 	var a := t.affine_inverse() * inside
 	var d := (t.affine_inverse() * outside - a) * Vector3(1, 0, 1)

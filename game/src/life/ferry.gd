@@ -485,7 +485,7 @@ func hand(q: Person, i: int, dt: float) -> Array:
 		q._on = false
 		q._left = 0.0
 		return [Vector3.ZERO, 0.0]
-	if _step in ["load", "unload"] and i > 0 and _hop < 0.0 and G.terrain.loaded(global_position) and Freight.working():
+	if _step in ["load", "unload"] and i > 0 and _hop < 0.0 and not _crossed(i) and G.terrain.loaded(global_position) and Freight.working():
 		_hop = 1.5
 		var steps := G.folk.freight._job(o, q, true)
 		if not steps.is_empty():
@@ -507,7 +507,25 @@ func _aboard_again(from: Vector3, i: int) -> Array:
 	var sit: Vector3 = seat(i)[0]
 	var inv := global_transform.affine_inverse()
 	var e := Boarding.over(self, sit, to)
-	return Freight._road(o, from, to, "") + [Freight._step(to, "", 0.0, "", Callable(), Callable(), 1.6), Freight.ride([{"p": e[1]}, {"on": self, "p": inv * (e[0] as Vector3)}, {"on": self, "p": inv * sit}], "")]
+	# У борта место одному: остальные ждут на берегу лицом к лодке.
+	var me_: WeakRef = weakref(self)
+	var turn := {"go": Vector3.INF, "r": 1.0, "do": "wait", "t": 25.0, "face": global_position, "carry": "", "fn": Callable(), "each": func() -> bool:
+		var f := me_.get_ref() as Ferry
+		return f == null or not f._crossed(i)}
+	return Freight._road(o, from, to, "") + [Freight._step(to, "", 0.0, "", Callable(), Callable(), 1.6), turn, Freight.ride([{"p": e[1]}, {"on": self, "p": inv * (e[0] as Vector3)}, {"on": self, "p": inv * sit}], "")]
+
+
+## Перебирается ли через борт кто-то другой: садится, выходит или стоит в воде у самой лодки.
+func _crossed(i: int) -> bool:
+	for k in men.size():
+		var q: Variant = men[k]
+		if not is_instance_valid(q) or not (q as Person).brain is Tender.Oarsman or ((q as Person).brain as Tender.Oarsman).i == i:
+			continue
+		var p := q as Person
+		var seat_ := p.global_position.distance_to(seat(((q as Person).brain as Tender.Oarsman).i)[0]) < 0.3
+		if not seat_ and (p.boarding != null or not p._steps.is_empty() and p._steps[0].has("ride")) and G.flat(p.global_position - global_position).length() < 5.0:
+			return true
+	return false
 
 
 ## Лодка у берега, а он не в ней: ношу бросил, а обратно не дошёл.
@@ -524,7 +542,7 @@ func seat(i: int) -> Array:
 ## Кто-то из гребцов ещё на берегу с ношей.
 func _helping() -> bool:
 	for q: Variant in _people():
-		if is_instance_valid(q) and (not (q as Person)._steps.is_empty() or (q as Person).brain is Rower and ((q as Person).brain as Rower).aboard and _strayed(q, ((q as Person).brain as Rower).i)):
+		if is_instance_valid(q) and (not (q as Person)._steps.is_empty() or (q as Person).brain is Tender.Oarsman and (not (q as Person).brain is Rower or ((q as Person).brain as Rower).aboard) and _strayed(q, ((q as Person).brain as Tender.Oarsman).i)):
 			return true
 	return false
 
@@ -630,14 +648,23 @@ func drop() -> void:
 		else:
 			(q as Person).depart()
 	var busy: bool = not men.is_empty() and craft.kind == "ship" and not Rim.hidden(global_position) and is_inside_tree() and not Dockside.hull_at(global_position, 2.0) == ship
+	var out := men.duplicate()
 	men.clear()
 	if busy:
 		# Сперва из неё выходят, а уж потом её нет.
 		_left_us = true
 		set_physics_process(false)
-		get_tree().create_timer(2.5).timeout.connect(queue_free)
+		_wait_out(out, 24)
 	else:
 		queue_free()
+
+
+## Лодка стоит, пока последний не перешагнул через борт.
+func _wait_out(who: Array, n: int) -> void:
+	if n <= 0 or not who.any(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).boarding != null):
+		queue_free()
+		return
+	get_tree().create_timer(0.5).timeout.connect(_wait_out.bind(who, n - 1))
 
 
 ## Житель, которого позвали на вёсла: дошёл до лодки, сел, а отвёз - вернулся к своим делам.

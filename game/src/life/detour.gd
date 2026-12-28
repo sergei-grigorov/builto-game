@@ -55,7 +55,11 @@ static func near(at: Vector3, to: Vector3) -> Array:
 				var f := (v.global_basis.z * Vector3(1, 0, 1)).normalized()
 				_sift(out, [_slab(Transform3D(Basis(Vector3.UP.cross(f), Vector3.UP, f), Vector3(v.global_position.x, y, v.global_position.z)), v._wide * 0.5, v._len * 0.5, "")], mid, end, at.y)
 	for b: Vector3 in _boats(at):
-		_sift(out, [_slab(Transform3D(Basis(Vector3.UP, _boat_yaw[b]), b), 0.85, 2.15, "")], mid, end, at.y)
+		# Чуть уже борта: кто только что вышел, стоит в полушаге от него, и дорога не должна гнать его прочь.
+		_sift(out, [_slab(Transform3D(Basis(Vector3.UP, _boat_yaw[b]), b), 0.7, 2.0, "")], mid, end, at.y)
+	var pier := _pier(at)
+	if not pier.is_empty() and Route.gap(pier, to) > 0.0:
+		_sift(out, [pier], mid, end, at.y)
 	for n: Node in G.tree.get_nodes_in_group("hurdle"):
 		_sift(out, [n.call("hurdle")], mid, end, at.y)
 	for f in G.fires.list:
@@ -295,6 +299,20 @@ static func _sift(out: Array, all: Array, a: Vector2, b: Vector2, y: float) -> v
 
 
 # --- постройки
+
+
+## Деревенские мостки для того, кто бредёт рядом по воде: под настилом не пройти, обходят со стороны берега. Кто идёт поверху, тому они дорога.
+static func _pier(at: Vector3) -> Array:
+	var v := G.folk.at(at, 90.0)
+	if v.is_empty() or v.get("shore") == null or v.has("port") or not "pier" in v.get("done", []):
+		return []
+	var f := G.folk._shore_xf(v)
+	if at.y > f.origin.y + 0.25:
+		return []
+	# Со стороны моря след длиннее настила: вокруг конца пришлось бы плыть.
+	var out := _slab(f * Transform3D(Basis.IDENTITY, Vector3(0, 0, -(Folk.PIER + 6.0) * 0.5)), 0.85, (Folk.PIER + 6.0) * 0.5, "")
+	out[6] = at.y
+	return out
 
 
 static var _boat_yaw := {}

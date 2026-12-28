@@ -2271,7 +2271,7 @@ func _feel(dir: Vector3, dt: float) -> Vector3:
 		return dir.rotated(Vector3.UP, _veer)
 	_veer_t = 0.2
 	var end := _path[-1] if not _path.is_empty() else global_position + dir
-	var left := G.flat(end - global_position).length() - 0.9
+	var left := G.flat(end - global_position).length() - 0.35
 	if left < 0.3:
 		_veer = 0.0
 		return dir  # у самого места: к штабелю и к стене подходят вплотную
@@ -2284,7 +2284,7 @@ func _feel(dir: Vector3, dt: float) -> Vector3:
 	for a: float in [0.0, 0.5, 1.0, 1.5, 2.1, -0.5, -1.0, -1.5, -2.1]:
 		a *= signf(_hand)
 		var far := minf(left, 2.0 if a == 0.0 and _veer != 0.0 else 1.3)
-		if G.ray(c, c + way.rotated(Vector3.UP, a) * far, mask, [get_rid()]).is_empty():
+		if G.ray(c, c + way.rotated(Vector3.UP, a) * far, mask, [get_rid()]).is_empty() and (_afloat or not _ridge(way.rotated(Vector3.UP, a), far)):
 			_veer = a
 			if a != 0.0:
 				_hand = signf(a)
@@ -2292,6 +2292,25 @@ func _feel(dir: Vector3, dt: float) -> Vector3:
 			return dir.rotated(Vector3.UP, a)
 	_veer = 0.0
 	return dir
+
+
+## Впереди стенка выше шага, но ниже луча, а за ней снова низко: два ряда кладки (0.54) луч на 0.59 не видел, и шли сквозь неё. Пол и крыльцо не
+## в счёт: за ними не обрывается, а с пола, на котором стоит, сходит свободно. Зовётся, когда подъём (_rise) уже снят: ступни на рельефе.
+func _ridge(way: Vector3, far: float) -> bool:
+	var p := global_position
+	var low := p + Vector3(0, 0.2, 0)
+	if G.ray(low, low + way * far, G.LAYER_BUILD, [get_rid()]).is_empty():
+		return false
+	var top := -INF
+	for r: float in [0.25, 0.45, 0.65, 0.85, 1.05, 1.25, 1.5]:
+		var at := p + way * r
+		var h := G.ray(at + Vector3(0, STEP + 0.12, 0), at - Vector3(0, 1.2, 0), G.LAYER_BUILD | G.LAYER_TERRAIN, [get_rid()])
+		var y: float = (h.position as Vector3).y if not h.is_empty() else -INF
+		if top > -INF and y < top - 0.3:
+			return true
+		if r <= far and y > p.y + maxf(STEP, _rise + 0.15):
+			top = maxf(top, y)
+	return false
 
 
 const VAIN := 25.0  # столько идёт к ноше или к стене, не приближаясь
