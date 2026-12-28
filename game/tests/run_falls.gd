@@ -195,10 +195,11 @@ func _h() -> void:
 	var ids := ["stone", "stick", "bark", "firewood"]
 	# От прежних обвалов за двадцать пять метров отсюда осталась своя россыпь: к ней здесь не подходят, и вещами она не станет.
 	var old := S._bits.duplicate()
+	var before := S.count()
 	for i in 60:
 		G.loose.later({"id": ids[i % 4], "n": 1}, p + Vector3(G.rng.randf_range(-1.2, 1.2), 2.0 + i * 0.03, G.rng.randf_range(-1.2, 1.2)), Vector3.ZERO, i % 4 == 1, true)
 	var mine := func() -> Array: return S._bits.filter(func(b: Spill.Bit) -> bool: return not b in old)
-	var taken := Vector2i(mine.call().size(), 0)
+	var taken := S.count() - before  # и те, что ещё ждут своего полёта в очереди
 	print("    взято в россыпь %d из 60" % (taken.x + taken.y))
 	T.ok(taken.x + taken.y >= 45, "мелочь поодаль летит россыпью: %d" % (taken.x + taken.y))
 	var most := 0.0

@@ -757,6 +757,18 @@ func _clear(w: Dictionary) -> void:
 	D._next[w.id] = G.sky.time + 9.0
 	await T.put(f * Vector3(0, 1.5, 4.0))
 	await T.sec(3.0)
+	# Гавань чистая: ни одной скалы там, где ходят суда. Убирают их, когда игрок не смотрит, - отворачивается и ждёт.
+	var rocks := func() -> int:
+		var n := 0
+		var seen := {}
+		for q: Dictionary in w.port.berths:
+			for e: Dictionary in G.flora.standing(G.vec(q.at), Dockside.BASIN, seen):
+				n += int(Dockside.in_way(w.port, e.it))
+		return n
+	G.player.yaw = f.basis.get_euler().y + PI
+	print("      скал в гавани: ", rocks.call())
+	await T.till(func() -> bool: return w.port.get("swept", false), 60.0)
+	T.ok(rocks.call() == 0, "скал в гавани не осталось: %d" % rocks.call())
 	var walls := _walls(w)
 	print("      деталей порта у воды: ", walls.size())
 	T.ok(walls.size() > 60, "пирсы и набережная на месте")
@@ -788,6 +800,8 @@ func _clear(w: Dictionary) -> void:
 			if (q.way as Array).is_empty() or float(out[0]) < float(c.deep):
 				if float(out[0]) >= float(c.deep):
 					shut.append("%s %s" % [k, spot.slot])
+					if shut.size() < 3:
+						_bars(k, s, {"at": spot.at, "yaw": spot.yaw, "gate": spot.gate}, sea, float(c.deep))
 			else:
 				var line: Array = (q.way as Array).map(func(p: Vector3) -> Array: return G.arr(p))
 				t.way = line.duplicate(true)
@@ -810,6 +824,9 @@ func _clear(w: Dictionary) -> void:
 				var back := await _sail(t, s, hull, all, G.vec(spot.at), true)
 				ran += 1
 				if hit[0] + back[0] > 0 or not hit[1] or not back[1]:
+					if not back[1]:
+						_bars(k, s, {"at": G.arr(s.global_position), "yaw": s.global_rotation.y, "gate": G.arr(s.global_position)}, {"at": spot.at, "yaw": spot.yaw, "gate": spot.gate}, float(c.deep))
+						print("      встало у ", s.global_position.round(), ", место ", spot.at, ", рейс ", t.leg, " отказов ", t.get("shut", 0), " руль ", t.get("helm", []))
 					bad.append("%s %s: на отходе %d%s, на подходе %d%s" % [k, spot.slot, hit[0], "" if hit[1] else " не ушло", back[0], "" if back[1] else " не подошло"])
 			s.free()
 			if mate:
@@ -830,6 +847,22 @@ func _clear(w: Dictionary) -> void:
 			live = ["ketch", k]
 	for k: String in live:
 		await _live(w, k, walls)
+
+
+## Кто запер дорогу: ищут её заново, убирая преграды по одному роду, и говорят, без чего она нашлась.
+func _bars(k: String, s: Vehicle, a: Dictionary, b: Dictionary, need: float) -> void:
+	var o := Warp.by_hull(s, k)
+	var at: Array = [G.vec(a.at), G.vec(b.at)]
+	var w := G.folk.dockside._about(at, s)
+	var got := []
+	for q: Array in [["всё", w[0], w[1]], ["без судов", w[2], w[1]], ["без мола", w[3], w[1]], ["без лодок и стрел", w[0], []], ["пустая вода", [], []]]:
+		got.append("%s: %s" % [q[0], "есть" if not Dockside._route(o, a, b, need, q[1], q[2], []).is_empty() else "НЕТ"])
+	got.append("вода %.1f на половине хода: %s" % [need * 0.7, "есть" if not Dockside._route(o, a, b, need * 0.7, w[0], w[1], []).is_empty() else "НЕТ"])
+	print("      дорога ", k, " от ", at[0].round(), " к ", at[1].round(), ": ", ", ".join(got))
+	for n: Node in G.game.vehicles.get_children():
+		var v := n as Vehicle
+		if v and v != s and v._len > 3.0 and v.global_position.distance_to(at[0]) < 120.0:
+			print("        рядом %s длиной %.0f, до него %.0f м" % [v.global_position.round(), v._len, v.global_position.distance_to(at[0])])
 
 
 ## Прямоугольники деталей порта, о которые может задеть корпус: от воды и на рост человека над настилом.
@@ -985,6 +1018,8 @@ func _live(w: Dictionary, k: String, walls: Array) -> void:
 			hit += 1 if Warp.hits(hull, s.global_position, s.global_rotation.y, walls) else 0
 			if not t.leg in ["out", "dock", "cast"]:  # cast посреди пути - разворот на месте по новой дороге, а не конец рейса
 				break
+		if t.leg != "stay":
+			_bars(k, s, {"at": G.arr(s.global_position), "yaw": s.global_rotation.y, "gate": G.arr(s.global_position)}, {"at": spot.at, "yaw": spot.yaw, "gate": spot.gate}, float(c.deep))
 		T.ok(t.leg == "stay" and s.global_position.distance_to(home) < 1.5 and hit == 0, "%s: игра подвела судно к стенке, шагов корпуса в причале %d, до места %.1f, нога %s" % [k, hit, s.global_position.distance_to(home), t.leg])
 	Engine.time_scale = 1.0
 	G.folk.harbor.trips.erase(t)

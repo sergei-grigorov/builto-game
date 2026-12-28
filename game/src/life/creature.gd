@@ -307,9 +307,15 @@ static func rests(n: CharacterBody3D, sp: float, left: float) -> bool:
 
 ## Не в кадре: за спиной или далеко сбоку. Кости можно не двигать.
 static func unseen(n: Node3D) -> bool:
-	var cam := G.player.camera.global_transform
-	var v := n.global_position + Vector3(0, 0.8, 0) - cam.origin
-	return v.length_squared() > 9.0 and v.normalized().dot(-cam.basis.z) < 0.35
+	if _cam_at != Engine.get_process_frames():
+		_cam_at = Engine.get_process_frames()
+		_cam = G.player.camera.global_transform
+	var v := n.global_position + Vector3(0, 0.8, 0) - _cam.origin
+	return v.length_squared() > 9.0 and v.normalized().dot(-_cam.basis.z) < 0.35
+
+
+static var _cam := Transform3D()  # откуда смотрят: спрашивают об этом все и помногу раз за кадр
+static var _cam_at := -1
 
 
 ## Подать голос. cry - громкий особый крик: ржание, вой, рёв оленя; у кого его нет, скажет обычным.

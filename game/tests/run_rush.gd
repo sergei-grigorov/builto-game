@@ -64,6 +64,7 @@ var _nodes := 0
 var _objects := 0
 var step_us := 0  # счёт всех шагов физики вместе с движком
 var step_n := 0
+var step_of := {}  # часть шага людей -> мкс
 
 
 var marks := {}  # место -> кадры с засечками частей, см. Laps
@@ -71,6 +72,9 @@ var marks := {}  # место -> кадры с засечками частей, 
 
 func frame(cpu: float, wall: float, steps: int) -> void:
 	var took := Laps.take()
+	for k: StringName in took[0]:
+		if String(k).begins_with("шаг людей"):
+			step_of[k] = int(step_of.get(k, 0)) + int(took[0][k])
 	var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	var objects := int(Performance.get_monitor(Performance.OBJECT_COUNT))
 	var more := "узлов %+d, объектов %+d" % [nodes - _nodes, objects - _objects]
@@ -133,6 +137,10 @@ func watch_homes() -> void:
 				h.rest = (r.rest as Array).size()
 			if h.has("open") and not h.has("cut") and not r.is_empty() and not r.has("plan"):
 				h.cut = ms - h.when
+			if not h.has("asked") and r.has("asked"):
+				h.asked = ms - h.when
+			if r.has("asked") and not r.get("seen", false) and h.has("asked") and ms - h.when - int(h.asked) > 250:
+				h.waits = "через %d мс после просьбы ждал %s" % [ms - h.when - int(h.asked), G.build.pending(r.ids)]
 			if not h.has("done") and r.get("done", false):
 				h.done = ms - h.when
 			if not h.has("full") and h.has("seen") and (r.get("rest", []) as Array).is_empty():
@@ -295,7 +303,7 @@ func tell_homes() -> void:
 		list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.best < b.best)
 		print("дома, %s: рядом %d, настоящими стали %d; мс середина/худший: чертёж %s, начали %s, разложен %s, нарисован %s; ближе %d м моделью %d" % [k, list.size(), got.size(), mid.call("plan"), mid.call("open"), mid.call("done"), mid.call("seen"), int(CLOSE), list.filter(func(h: Dictionary) -> bool: return h.best < CLOSE).size()])
 		for h: Dictionary in list.slice(0, 5):
-			print("    %s до стены %.1f м, кадров %d: чертёж %s, начали %s (деталей %s и %s внутри), скроен %s, разложен %s, нарисован %s%s" % [h.key, h.best, h.last, h.get("plan", "-"), h.get("open", "-"), h.get("many", "-"), h.get("rest", "-"), h.get("cut", "-"), h.get("done", "-"), h.get("seen", "-"), "; " + str(h.why) if h.has("why") else ""])
+			print("    %s до стены %.1f м, кадров %d: чертёж %s, начали %s (деталей %s и %s внутри), скроен %s, разложен %s, просили показать %s, нарисован %s%s%s" % [h.key, h.best, h.last, h.get("plan", "-"), h.get("open", "-"), h.get("many", "-"), h.get("rest", "-"), h.get("cut", "-"), h.get("done", "-"), h.get("asked", "-"), h.get("seen", "-"), "; " + str(h.waits) if h.has("waits") else "", "; " + str(h.why) if h.has("why") else ""])
 	print("у стены (2 м) без обстановки: домов %d, кадров %d" % [told.filter(func(h: Dictionary) -> bool: return h.has("empty")).size(), told.reduce(func(a: int, h: Dictionary) -> int: return a + int(h.get("empty", 0)), 0)])
 	var bad := told.filter(func(h: Dictionary) -> bool: return h.best < CLOSE and h.now != "прыжок")
 	T.ok(bad.is_empty(), "ближе %d м до стены на бегу упрощённых домов нет: %d" % [int(CLOSE), bad.size()])
@@ -546,6 +554,7 @@ func _g(v: Dictionary, out: Vector3) -> void:
 func _steps_of(what: String, sec: float) -> float:
 	step_us = 0
 	step_n = 0
+	step_of = {}
 	await _stay(what, sec)
 	return float(step_us) / maxi(1, step_n)
 
@@ -559,6 +568,15 @@ func _f(v: Dictionary, _out: Vector3) -> void:
 	await T.sec(15.0)
 	var whole := await _steps_of("у костра", 15.0)
 	var F := G.folk
+	var men := maxi(1, F.people.size())
+	var parts := step_of.duplicate()
+	var steps := maxi(1, step_n)
+	var kinds_ := {}
+	for q: Variant in F.people:
+		if is_instance_valid(q):
+			var k := "%s %s" % [q.state, "дальше 22 м" if q.global_position.distance_to(P.global_position) > 22.0 else "рядом"]
+			kinds_[k] = int(kinds_.get(k, 0)) + 1
+	print("ФИЗИКА человека, мкс за шаг: всего %.1f, из них %s; кто чем занят: %s" % [float(parts.get(&"шаг людей", 0)) / steps / men, ", ".join(parts.keys().filter(func(k: StringName) -> bool: return k != &"шаг людей").map(func(k: StringName) -> String: return "%s %.1f" % [String(k).trim_prefix("шаг людей: "), float(parts[k]) / steps / men])), kinds_])
 	var near := F.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.global_position.distance_to(P.global_position) < 22.0).size()
 	var kinds := {}
 	for n: Node in T.get_tree().root.find_children("*", "", true, false):

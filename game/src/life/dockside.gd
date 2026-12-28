@@ -736,6 +736,19 @@ static func _dry(a: Vector3, b: Vector3) -> bool:
 	return true
 
 
+## Кто на пирсе, а идёт с него, тот сперва идёт к корню и на мостовую: напрямик он срезал бы угол через край настила. INF - идти и так.
+static func off_pier(b: Dictionary, from: Vector3, to: Vector3) -> Vector3:
+	var p := _port(b)
+	if p.is_empty() or absf(pave(from + Vector3(0, 0.3, 0)) - from.y) > 0.4:
+		return Vector3.INF
+	var i := _pier_of(p, from)
+	if i < 0 or _pier_of(p, to) == i:
+		return Vector3.INF
+	var root := G.vec(_piers(p)[i].root)
+	var o := root + ((root - G.vec(_piers(p)[i].tip)) * Vector3(1, 0, 1)).normalized() * 2.2
+	return o if G.flat(o - from).length() > 1.0 else Vector3.INF
+
+
 ## Направление к месту по дороге порта. memo помнит её между кадрами.
 static func toward(b: Dictionary, q: Person, to: Vector3, memo: Dictionary) -> Vector3:
 	if not memo.has("to") or (memo.to as Vector3).distance_to(to) > 1.0:
@@ -801,9 +814,55 @@ func tick(dt: float) -> void:
 			if not craft.has(id) and not _raising(v):
 				craft[id] = Craft.new(self, v, d)
 		if port:
+			_sweep(v)
 			_porters(v, d)
 		if craft.has(id):
 			(craft[id] as Craft).tick()
+
+
+const BASIN := 60.0  # на столько от причалов гавань чистят от скал, м
+var _basins := {}  # порт -> {cells - клетки, что ещё не просмотрены, rocks - что убрать}
+
+
+## Гавань строят - скалы в ней убирают: морская скала в три обхвата перед самым причалом запирала судно, стоящее у него. Смотрят
+## понемногу, по нескольку клеток, а убирают, когда игрок этого не видит. В старых мирах - так же, при первом подходе к порту.
+func _sweep(v: Dictionary) -> void:
+	var p := _port(v)
+	if not p.has("len") or p.get("swept", false) or v.done[-1] == "port" and not (v.get("queue", []) as Array).is_empty():
+		return
+	if not _basins.has(v.id):
+		var cells := {}
+		for q: Dictionary in p.berths:
+			var at := G.vec(q.at)
+			var a := Flora.cell(at - Vector3(BASIN, 0, BASIN))
+			var b := Flora.cell(at + Vector3(BASIN, 0, BASIN))
+			for x in range(a.x, b.x + 1):
+				for z in range(a.y, b.y + 1):
+					cells[Vector2i(x, z)] = true
+		_basins[v.id] = {"cells": cells.keys(), "rocks": []}
+	var w: Dictionary = _basins[v.id]
+	for i in mini(12, (w.cells as Array).size()):
+		w.rocks.append_array(G.flora.items_of(w.cells.pop_back()).filter(func(it: Dictionary) -> bool: return in_way(p, it)))
+	for it: Dictionary in (w.rocks as Array).duplicate():
+		if hidden(it.p):
+			w.rocks.erase(it)
+			G.flora.remove(it, 99999)
+	if (w.cells as Array).is_empty() and (w.rocks as Array).is_empty():
+		_basins.erase(v.id)
+		p.swept = true
+
+
+## Мешает ли этот камень судам порта: торчит со дна выше, чем ходит киль, и стоит у причала или велик и перед ним.
+static func in_way(p: Dictionary, it: Dictionary) -> bool:
+	var d: Dictionary = FloraDefs.LIST[it.k]
+	if d.t != "rock" or not d.has("r"):
+		return false
+	var r := float(d.r) * float(it.s)
+	var l := G.world.water_level(it.p.x, it.p.z)
+	var floor_ := G.world.top(it.p.x, it.p.z)
+	if l < -900.0 or l - floor_ < 0.8 or floor_ + (float(d.h) * float(it.s) if d.has("h") else r * 1.3) < l - 2.8:
+		return false
+	return (p.berths as Array).any(func(q: Dictionary) -> bool: return G.flat(G.vec(q.at) - it.p).length() < (BASIN if r > 0.9 else float(q.l) * 0.5 + 12.0))
 
 
 ## Не увидит ли игрок, как в этой точке появится или пропадёт судно.

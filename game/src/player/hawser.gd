@@ -356,6 +356,11 @@ func _physics_process(dt: float) -> void:
 	if l <= out + 0.005:
 		_slip_on(body, false)
 		_stuck = 0.0
+		if _sea < 0.99:
+			# Верёвка провисла, а край груза лежит на песке: дальше сам не катится, хоть другой край уже приподняло водой.
+			var k := exp(-dt * 6.0)
+			body.linear_velocity *= Vector3(k, 1.0, k)
+			body.angular_velocity.y *= k
 		return
 	_pull(way / maxf(l, 0.01), nose, l, got, dt)
 

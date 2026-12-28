@@ -1,5 +1,5 @@
 extends RefCounted
-## Ход малого судна под командой четырёх человек: ветер в борт, в корму и в лоб. Буквы: r - готовый шлюп, o - по заказу верфи, k - готовый кеч, s - игрок садится за вёсла, глядя в любую часть лодки.
+## Ход малого судна под командой четырёх человек: ветер в борт, в корму и в лоб. Буквы: a - сидит на мели у берега, r - готовый шлюп, o - по заказу верфи, k - готовый кеч, s - игрок садится за вёсла, глядя в любую часть лодки.
 
 var T: Node
 
@@ -23,6 +23,8 @@ func run(t: Node, seed_v: int) -> void:
 		await _sit(s)
 	if only.contains("b"):
 		await _beach()
+	if only.contains("a"):
+		await _aground(s)
 	for q: Array in [["r", "готовый шлюп", "sloop"], ["o", "заказной шлюп", "sloop"], ["k", "готовый кеч", "ketch"]]:
 		if only.contains(q[0]):
 			for w: Array in [["в борт", PI * 0.5], ["в корму", 0.0], ["в лоб", PI]]:
@@ -151,24 +153,23 @@ func _beach() -> void:
 		v.freeze = true
 		await load("res://tests/run_ships.gd").ready(T, v)
 		v.go_water(true)
-		await T.till(func() -> bool: return not v.hauling, 40.0)
+		T.ok(v.hauling, "судно пошло к воде")
+		# Толкает игрок, плечом у борта: без рук лодка осталась бы лежать на берегу.
+		await T.till(func() -> bool:
+			P.global_position = v.global_transform * Vector3(v._wide * 0.5 + 0.8, 0.5, 0.0)
+			return not v.hauling, 120.0)
 		await T.sec(2.0)
 		var c := v.global_position
 		var deep := G.world.water_level(c.x, c.z) - G.world.top(c.x, c.z)
 		print("      спущен: %s, глубина %.1f, осадка %.1f, масса %d, якорь %s, заморожен %s, парусов %d" % ["носом" if turn == 0.0 else "кормой", deep, v.draft(), int(v.mass), v.moored, v.freeze, (v.rig.spars + v.rig.lines).filter(func(p: Build.Piece) -> bool: return p.data.has("sail")).size()])
-		var s := G.folk.squad
-		s.sea = true
-		s.mates = []
-		home.born = true
-		for i in 4:
-			var m := {"village": home.id, "index": 400 + i, "name": "Матрос %d" % i, "role": "", "job": "stay", "work": "hunter", "fed": G.sky.time, "tired": 0.0, "at": G.arr(c), "post": G.arr(c)}
-			s.mates.append(m)
-			s._bring(m)
-			s.set_role(m, ["helm", "sail", "cook", "carp"][i], v)
-		s.course = v.global_rotation.y
-		s.go = true
-		s.canvas = 1.0
-		v.moored = false
+		var near := 99.0
+		for i in 24:
+			for r in range(1, 20):
+				var q := c + Vector3(cos(i * TAU / 24.0), 0, sin(i * TAU / 24.0)) * r
+				if not v.deep_at(q, v.draft()):
+					near = minf(near, r)
+		T.ok(near > 12.0, "спущен %s: до мели %.0f м" % ["носом" if turn == 0.0 else "кормой", near])
+		var s := _man(v, home)
 		var tick := Engine.get_physics_frames()
 		var t0 := Time.get_ticks_msec()
 		var far := 0.0
@@ -178,6 +179,80 @@ func _beach() -> void:
 			P.global_position = v.global_position + Vector3(0, 12, 14)
 			far = maxf(far, G.flat(v.global_position - c).length())
 		T.ok(far > 25.0, "спущен %s: отошёл на %.0f м за минуту" % ["носом" if turn == 0.0 else "кормой", far])
+		s.go = false
+		for m: Dictionary in s.mates.duplicate():
+			if s.person(m):
+				s.person(m).queue_free()
+				G.folk.people.erase(s.person(m))
+		s.mates = []
+		v.lost = true
+		v.queue_free()
+		await T.sec(0.5)
+
+
+## Команда из четырёх человек на борту и приказ идти, куда смотрит нос.
+func _man(v: Vehicle, home: Dictionary) -> Squad:
+	var s := G.folk.squad
+	s.sea = true
+	s.mates = []
+	home.born = true
+	for i in 4:
+		var m := {"village": home.id, "index": 400 + i, "name": "Матрос %d" % i, "role": "", "job": "stay", "work": "hunter", "fed": G.sky.time, "tired": 0.0, "at": G.arr(v.global_position), "post": G.arr(v.global_position)}
+		s.mates.append(m)
+		s._bring(m)
+		s.set_role(m, ["helm", "sail", "cook", "carp"][i], v)
+	s.course = v.global_rotation.y
+	s.go = true
+	s.canvas = 1.0
+	v.moored = false
+	return s
+
+
+## Судно вынесло на отмель у самого берега: люди стаскивают его шестами и плечом, хоть лодку, хоть кеч, и уходят на глубину.
+func _aground(sea: Vector3) -> void:
+	var P := G.player
+	var home: Dictionary = G.folk.around(sea, 2)[0]
+	for q: Array in [["boat7", 0.12, 0.30], ["sloop", 0.40, 0.60], ["ketch", 0.90, 1.15]]:
+		var k: String = q[0]
+		var at := Vector3.INF
+		var most := 0.0
+		for i in 48:
+			var d := Vector3(cos(i * TAU / 48.0), 0, sin(i * TAU / 48.0))
+			for r in range(8, 400, 2):
+				var p := sea + d * r
+				if G.world.water_level(p.x, p.z) < -900.0:
+					break
+				var e := G.world.water_level(p.x, p.z) - G.world.top(p.x, p.z)
+				if e < float(q[2]) and e > float(q[1]):
+					if at == Vector3.INF or r < most:
+						at = p
+						most = r
+					break
+		if at == Vector3.INF:
+			T.ok(false, "%s: отмель нашлась" % k)
+			return
+		P.global_position = at + Vector3(0, 12, 14)
+		await T.sec(6.0)
+		var out := (sea - at).normalized()
+		var tf := Transform3D(Basis(Vector3.UP, atan2(-out.x, -out.z) + PI * 0.5), at + Vector3(0, 0.6, 0))
+		var v: Vehicle = Whole.spawn(Kinds.order(k), tf) if k == "boat7" else Shipwright.spawn(k, tf)
+		await load("res://tests/run_ships.gd").ready(T, v)
+		await T.sec(3.0)
+		var c := v.global_position
+		var s := _man(v, home)
+		var tick := Engine.get_physics_frames()
+		var far := 0.0
+		var flips := 0
+		var was := false
+		while Engine.get_physics_frames() - tick < 150 * Engine.physics_ticks_per_second:
+			await T.sec(0.5)
+			P.global_position = v.global_position + Vector3(0, 12, 14)
+			far = maxf(far, G.flat(v.global_position - c).length())
+			flips += int(v.stuck != was)
+			was = v.stuck
+		var deep := Pilot.depth(v.global_position)
+		T.ok(far > 12.0 and deep > v.draft() + 0.2, "%s: сошёл с мели (%.1f м при осадке %.1f), отошёл на %.0f м, теперь глубина %.1f" % [k, Pilot.depth(c), v.draft(), far, deep])
+		T.ok(flips < 4, "%s: на мель и с мели переходил раз: %d" % [k, flips])
 		s.go = false
 		for m: Dictionary in s.mates.duplicate():
 			if s.person(m):

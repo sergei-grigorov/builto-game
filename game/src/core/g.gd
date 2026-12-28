@@ -406,8 +406,8 @@ static func sweep() -> void:
 		_scrap.resize(maxi(0, _scrap.size() - 40))
 
 
-static var _urgent: Array[Array] = []  # [дело, где это]
-static var _racing := 0
+static var _urgent: Array[Array] = []  # [дело, где это, долгое ли]
+static var _racing: Array[int] = [0, 0]  # сколько в работе: коротких, долгих
 
 
 ## Срочная мелочь для того, что у самых глаз (дом рядом, его окна): идёт впереди земли и травы. Но не вся сразу: быстрых
@@ -415,35 +415,42 @@ static var _racing := 0
 ## Узел, который могут убрать, делу не отдаём ни здесь, ни в job: при вызове движок заглядывает в каждый захваченный, а главный поток
 ## может его в этот миг освобождать. Отдаём номер (get_instance_id), а узел по нему берёт уже call_deferred.
 ## at - где это: из ждущих берут ближнее к игроку. Дома впереди бегущего кроили по порядку, и тот, к которому он свернул, ждал всех прежних.
-static func rush(fn: Callable, at := Vector3.INF) -> void:
-	_urgent.append([fn, at])
+## long - дом целиком: у таких свой поток. Рамы и кучи дома, что уже стоит у глаз, - дело на миг, а ждали они, пока скроят соседний.
+static func rush(fn: Callable, at := Vector3.INF, long := false) -> void:
+	_urgent.append([fn, at, long])
 	_race()
 
 
 ## Ближнее из срочных; чьё место неизвестно, то под рукой. Из равных - что ждёт дольше.
-static func _nearest() -> Callable:
-	var best := 0
+static func _nearest(long: bool) -> Callable:
+	var best := -1
 	var bd := INF
 	for i in _urgent.size():
+		if _urgent[i][2] != long:
+			continue
 		var at: Vector3 = _urgent[i][1]
 		var d := 12.0 if at == Vector3.INF or player == null else flat(at).distance_to(flat(player.global_position))
 		if d < bd:
 			bd = d
 			best = i
-	return _urgent.pop_at(best)[0]
+	return _urgent.pop_at(best)[0] if best >= 0 else Callable()
 
 
 static func _race() -> void:
-	while _racing < (1 if OS.get_processor_count() < 6 else 2) and not _urgent.is_empty():
-		_racing += 1
-		var fn := _nearest()
+	for k in 2:
+		if _racing[k] > 0:
+			continue
+		var fn := _nearest(k == 1)
+		if not fn.is_valid():
+			continue
+		_racing[k] += 1
 		Mill.add(func() -> void:
 			fn.call()
-			_raced.call_deferred(), Mill.RUSH)
+			_raced.call_deferred(k), Mill.RUSH)
 
 
-static func _raced() -> void:
-	_racing -= 1
+static func _raced(k: int) -> void:
+	_racing[k] -= 1
 	_race()
 
 

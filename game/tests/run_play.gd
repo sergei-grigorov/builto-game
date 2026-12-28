@@ -183,7 +183,9 @@ func _look_round(name: String) -> void:
 		if n is LooseItem and (n as LooseItem).global_position.distance_to(P.global_position) < 80.0:
 			var p := (n as LooseItem).global_position
 			if p.y < G.world.top(p.x, p.z) - 1.5:
-				ill.append("вещь %s под землёй на %.1f м" % [(n as LooseItem).st.id, G.world.top(p.x, p.z) - p.y])
+				var b := n as LooseItem
+				print("      провалилась: ", b.st, " место ", p.snappedf(0.1), ", лежит ", b.freeze, ", последний раз под небом ", b._open_at.snappedf(0.1) if b._open_at != Vector3.INF else "никогда", ", земля стоит ", G.terrain.loaded(p), ", вокруг пусто ", G.world.density(p) < 0.0, ", порода на пути ", b._open_at != Vector3.INF and b._pierced(p), ", наверху есть ", G.terrain.loaded(Vector3(p.x, G.world.top(p.x, p.z), p.z)), ", чужая ", not b.has_meta("own"), ", до игрока %.0f м" % p.distance_to(P.global_position))
+				ill.append("вещь %s под землёй на %.1f м" % [b.st.id, G.world.top(p.x, p.z) - p.y])
 	for v: Vehicle in _mine():
 		if v._afloat and v.global_basis.y.y < 0.8:
 			ill.append("судно %.0f м лежит на боку: %.2f" % [v._len, v.global_basis.y.y])
@@ -676,6 +678,8 @@ func _away(need: float) -> void:
 	var c := G.folk.fleet.of(ship)
 	print("    держит: касаний ", ship.get_contact_count(), " с ", ship.get_colliding_bodies().map(func(b: Node) -> String: return "%s %s" % [b.name, b.get_parent().name]), " место ", ship.global_position, " было ", at, " дно ", Seaway.depth(ship.global_position), " осадка ", ship.draft(), " спит ", ship.sleeping, " held ", ship.held, " докнуто ", ship.docked, " weigh ", ship.weigh, " масса ", ship.mass)
 	print("    ход: скорость %.2f, сила парусов %s, ветер %s, нос %s, рей %s, якорь %s, заморожено %s, тянут %s, приказ идти %s, полотна %.1f, рулевой %s, мель у носа %s" % [G.flat(ship.linear_velocity).length(), (ship.rig.force()[0] as Vector3).snappedf(1.0), Vehicle.wind_dir().snappedf(0.1), (-ship.global_basis.z).snappedf(0.1), ship.rig.spars.map(func(p: Build.Piece) -> String: return "%.1f/%.1f" % [float(p.data.get("up", -1.0)), float(p.data.get("turn", 0.0))]), ship.moored, ship.freeze, ship.hauling, c.go if c else "-", c.canvas if c else -1.0, c.mates.filter(func(m: Dictionary) -> bool: return m.role == "helm").size() if c else 0, c.lee if c else false])
+	var h: Array = c.mates.filter(func(m: Dictionary) -> bool: return m.role == "helm" and c.person(m) != null) if c else []
+	print("    рулевой: ", (c.person(h[0]).brain as Mate).task if not h.is_empty() else "нет", ", на плаву ", ship._afloat, ", выводит «", ship.pilot.stage if ship.pilot else "-", "», отдых %.0f, стоит %.0f" % [ship.pilot._rest if ship.pilot else 0.0, ship.pilot._still if ship.pilot else 0.0])
 	T.ok(G.flat(ship.global_position - at).length() > need * 0.5, "судно отошло на %.0f м, мель %s" % [G.flat(ship.global_position - at).length(), ship.stuck])
 	T.ok(P.deck == ship, "игрок остался на палубе")
 	await _order("Лечь в дрейф")
@@ -1002,6 +1006,10 @@ func _raid() -> void:
 	print("    ", _toast(), " | ", s.foray.note())
 	if G.hud.screen:
 		G.hud.close()
+	if not s.foray.on() and s.foray._seek.has("kind"):
+		# Напрямик от людей вода: дорогу в обход ищут, и выходят, когда нашли.
+		await T.till(func() -> bool: return s.foray.on() or not s.foray._seek.has("kind"), 40.0)
+		print("    дорогу искали: ", _toast(), " | ", s.foray.note())
 	if not Exodus._dry(P.global_position, foe.fire):
 		T.ok(not s.foray.on(), "до %s только морем: пешком не пошли" % foe.name)
 		return

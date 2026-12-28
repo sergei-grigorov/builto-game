@@ -361,7 +361,9 @@ func _each_step(dt: float) -> void:
 		_probe = 0.15
 		_rise()
 	if not G.terrain.loaded(global_position):
-		linear_velocity = Vector3.ZERO
+		# Земли здесь ещё нет: вещь ждёт на месте. С нулевой скоростью она всё равно оседала бы от веса, по ладони в секунду.
+		linear_velocity = -get_gravity() * gravity_scale * dt
+		angular_velocity = Vector3.ZERO
 		return
 	var l := G.water.level(global_position)
 	if l > -900.0 and global_position.y < l + _size.y * 0.5:
@@ -370,7 +372,8 @@ func _each_step(dt: float) -> void:
 		if _dip_t < 0.0 or _dip_at.distance_squared_to(global_position) > 0.04:
 			_dip_t = 0.15
 			_dip_at = global_position
-			_dip = G.water.covers(global_position)
+			# Спрашивают под самой поверхностью: над гребнем ответ «нет» держался бы ещё полдюжины шагов, и плавучее раскачивалось само собой.
+			_dip = G.water.covers(Vector3(global_position.x, minf(global_position.y, l - 0.05), global_position.z))
 	else:
 		_dip = false
 		_dip_t = 0.0
