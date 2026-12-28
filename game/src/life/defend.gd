@@ -433,11 +433,12 @@ func _fight(q: Person, a: Dictionary, c: Creature, dt: float) -> Array:
 		c.chase(q)  # встал между: зверь берётся за него
 	if d > reach:
 		var to := c.global_position
-		if foe and foe != q and d > 7.0:
+		if foe and foe != q and d > 7.0 and not a.get("past", false):
 			to = foe.global_position + ((c.global_position - foe.global_position) * Vector3(1, 0, 1)).limit_length(2.0)
 		var go := (to - q.global_position) * Vector3(1, 0, 1)
 		if go.length() < 0.6:
 			go = v
+			a.past = true  # заслонил собой - и дальше на зверя. А то шаг к зверю, шаг назад к своему: бежали на месте, да ещё вдвоём в одной точке
 		q.state = "walk"
 		return [go, 4.9 if d > 4.0 else 3.2]
 	_face(q, v, dt)

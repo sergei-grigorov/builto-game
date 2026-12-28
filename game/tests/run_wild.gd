@@ -228,6 +228,15 @@ func checks() -> void:
 	laid[5].global_position += Vector3(0, 0.5, 0)
 	await T.get_tree().process_frame
 	T.ok(own.call(laid[5]), "передвинутую рисует она сама, на новом месте")
+	# Побывавшее в кучке тело обязано слушаться узла: иначе ушедшее сквозь корку земли обратно не поднять.
+	var fell: LooseItem = laid[5]
+	var home_ := fell.global_position
+	fell.wake()
+	fell.global_position = home_ + Vector3(0, -3.0, 0)
+	var off: float = (PhysicsServer3D.body_get_state(fell.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM) as Transform3D).origin.distance_to(fell.global_position)
+	T.ok(off < 0.01, "тело идёт за узлом и после кучки: разошлись на %.2f м" % off)
+	await T.sec(1.5)
+	T.ok(fell.global_position.y > G.world.top(home_.x, home_.z) - 0.3, "ушедшее под землю вернулось наверх: %.1f м от верха" % (fell.global_position.y - G.world.top(home_.x, home_.z)))
 	var kept := L.save().map(func(q: Array) -> Dictionary: return q[0])  # рядом могут лежать и деревенские вещи, считаем свои
 	var mine := laid.filter(func(b: Variant) -> bool: return is_instance_valid(b))
 	T.ok(mine.size() == 8 and mine.all(func(b: LooseItem) -> bool: return b.st in kept), "в записи все вещи: %d" % mine.size())

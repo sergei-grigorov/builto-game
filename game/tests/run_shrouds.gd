@@ -103,6 +103,7 @@ func _climb(t: Node, v: Vehicle, name: String, side: float) -> void:
 			P.stick = Vector2(1, 0)
 			await t.sec(0.3)
 			got = P._held.has("along")
+			await t.sec(0.9)  # отходит по рее, откуда до вант уже не дотянуться
 			break
 	t.ok(got or not yards, tag + (": перешёл с вант на рею" if yards else ": рей у него нет"))
 	if side > 0.0:
@@ -110,6 +111,7 @@ func _climb(t: Node, v: Vehicle, name: String, side: float) -> void:
 	P.stick = Vector2.ZERO
 	await t.sec(0.6)
 	t.ok(P.climbing and (P._held.has("along") or not yards), tag + (": на рее держится и без движения" if yards else ": на вантах держится и без движения"))
+	var far: float = (P.global_position - v.global_position).length()
 	P.stick = Vector2(0, 1)
 	for i in 80:
 		await t.sec(0.1)
@@ -117,6 +119,7 @@ func _climb(t: Node, v: Vehicle, name: String, side: float) -> void:
 			break
 	P.stick = Vector2.ZERO
 	await t.sec(1.2)
+	print("      начал спуск в %.1f м от судна, теперь %s в осях судна, держится %s" % [far, _at(v).snappedf(0.01), P._held])
 	t.ok(not P.in_water and P.deck == v and _at(v).y < y0 + 1.6, "%s: спустился на судно, высота %.1f над палубой" % [tag, _at(v).y - y0])
 	# Из воды: подплыл к вантам, ухватился под русленем, поднялся и перелез внутрь.
 	var out: Vector3 = v.global_basis.z * side

@@ -168,6 +168,9 @@ func _strangers(s: Vehicle) -> Array:
 	return G.folk.people.filter(func(q: Variant) -> bool:
 		if not is_instance_valid(q) or (q as Person).brain is Mate:
 			return false
+		var own := (q as Person).craft()
+		if own != null and not own is Vehicle and own.is_inside_tree() and Boarding.holds(own, q.global_position):
+			return false  # сидит в своей шлюпке, а она у борта вплотную
 		var o := inv * (q as Person).global_position
 		return absf(o.x) < s._wide * 0.5 - 0.15 and absf(o.z) < s._len * 0.42 and o.y > low)
 

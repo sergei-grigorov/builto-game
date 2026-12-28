@@ -379,7 +379,32 @@ static func _roofed(p: Vector3, top: float) -> bool:
 	return false
 
 
+const LIGHT: Array[String] = ["stick", "firewood", "bark"]
+
+
+## Провалилось ли это сквозь землю: лежит в сплошной породе, а хворост - и в пещере, где никто не копал. Своё в шахте остаётся в шахте.
+static func _sunk(id: String, p: Vector3, top: float, dug: Dictionary) -> bool:
+	if p.y > top - 1.5:
+		return false
+	if G.world.density(p) > 0.6:
+		return true
+	if not id in LIGHT or not _roofed(p, top):
+		return false
+	if dug.is_empty():
+		dug[Vector3i.MAX] = true
+		for k: Vector3i in G.world.edited():
+			dug[k] = true
+	var c := Vector3i((p / Terrain.CHUNK).floor())
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			for z in range(-1, 2):
+				if dug.has(c + Vector3i(x, y, z)):
+					return false
+	return true
+
+
 func restore(a: Array) -> void:
+	var dug := {}  # какие куски земли копали
 	for q: Array in a:
 		if Items.has(q[0].id):
 			var at := G.arr_xf(q[1])
@@ -389,5 +414,9 @@ func restore(a: Array) -> void:
 			if str(q[0].id) == "arrow" and not own and at.origin.y < top - 1.5 and _roofed(at.origin, top):
 				# В прежних версиях чужие стрелы пролетали сквозь землю и навсегда оставались в пещере под ней.
 				at.origin.y = top + 0.1
+				still = false
+			elif _sunk(str(q[0].id), at.origin, top, dug):
+				# Лежавшее в кучке и разбуженное проваливалось и не могло подняться, см. Litter._make.
+				at.origin.y = top + 0.3
 				still = false
 			_far.append({"st": q[0], "xf": at, "still": still, "own": own})

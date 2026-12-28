@@ -238,15 +238,16 @@ func _bridge(t: Node, v: Dictionary) -> void:
 			var way := 0.0
 			var p := q.global_position
 			var most := 0
+			var trace := []
 			while T < 110.0 and G.flat(q.global_position - g.to_).length() > 1.4:
 				await t.sec(0.2)
 				T += 0.2
 				way += G.flat(q.global_position - p).length()
 				p = q.global_position
 				swam += int(q._afloat)
-				if OS.has_environment("WADE") and off > 0.0 and heavy and int(T * 5.0) % 5 == 0:
+				if off > 0.0 and heavy and roundi(T * 5.0) % 5 == 0:
 					var e := q.global_position - (a + b) * 0.5
-					print("      ", snappedf(T, 0.1), " вдоль ", snappedf(e.dot(u), 0.1), " вбок ", snappedf(e.dot(s), 0.1), " над водой ", snappedf(q.global_position.y - l, 0.01), " ", q._afloat, " точек ", Array(q._bank).map(func(o: Vector3) -> Array: return [snappedf((o - (a + b) * 0.5).dot(u), 0.1), snappedf((o - (a + b) * 0.5).dot(s), 0.1), snappedf(o.y - l, 0.1)]))
+					trace.append(str(snappedf(T, 0.1), " вдоль ", snappedf(e.dot(u), 0.1), " вбок ", snappedf(e.dot(s), 0.1), " над водой ", snappedf(q.global_position.y - l, 0.01), " ", q._afloat, " дальний ", q._afar, " углов ", q._path.size(), " отвернул ", snappedf(q._veer, 0.1), " точек ", Array(q._bank).map(func(o: Vector3) -> Array: return [snappedf((o - (a + b) * 0.5).dot(u), 0.1), snappedf((o - (a + b) * 0.5).dot(s), 0.1), snappedf(o.y - l, 0.1)])))
 				if not Ford._job.is_empty():
 					most = maxi(most, int(Ford._job.n))
 			var there := G.flat(q.global_position - g.to_).length() < 1.5
@@ -254,6 +255,8 @@ func _bridge(t: Node, v: Dictionary) -> void:
 			if off > 0.0:
 				print("    досок осталось ", ids.filter(func(id: int) -> bool: return G.build.parts.has(id)).size(), " из ", ids.size())
 			if off > 0.0 and heavy:
+				if swam > 3:
+					print("      ", "\n      ".join(trace))
 				t.ok(there and swam <= 3, "с бревном - мостом, не вплавь: на плаву %.1f с" % (swam * 0.2))
 				await t.shot("wade_bridge")
 			elif off > 0.0:
@@ -350,6 +353,7 @@ func _tent(t: Node, v: Dictionary) -> void:
 	for q: Person in lie:
 		if huts.all(func(h: Vector3) -> bool: return G.flat(q.global_position - h).length() > 1.6):
 			var near: Vector3 = huts.reduce(func(a: Vector3, b: Vector3) -> Vector3: return a if q.global_position.distance_to(a) < q.global_position.distance_to(b) else b)
+			print("    лежит в %s, дом %s, постель %s" % [q.global_position.snappedf(0.1), q.home.snappedf(0.1), q._bunk().origin.snappedf(0.1)])
 			print("    не в чуме: %s №%d, место %d, до чума %.1f м, дом его в %.1f м от чума, гостит %s" % [q.pname, q.index, q._slot, G.flat(q.global_position - near).length(), G.flat(q.home - near).length(), q._own != Vector3.INF])
 	t.ok(inn >= mini(lie.size(), huts.size() * 2) and out.is_empty(), "в чумах %d, торчат наружу: %s" % [inn, out])
 	if inn > 0:

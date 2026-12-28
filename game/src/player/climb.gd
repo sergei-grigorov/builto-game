@@ -101,8 +101,32 @@ static func next(c: Vector3, was: Dictionary, stick: Vector2, rigs: bool, wet :=
 				return q
 		var y := yard(c, STEP)
 		if not y.is_empty():
+			if stick.y > 0.5 and not side:
+				return _off_yard(c, y)
 			return y
 	return find(c, rigs, wet, was.is_empty())  # с лестницы шагают на настил, а не на ванты рядом
+
+
+## Вниз с реи, а ванты не под рукой: перебирается по рее к ближним, а поравнявшись - переступает на них (p - на какие).
+## На рею с вант дотягиваются дальше, чем с неё до вант, да ещё отходят по ней вбок: без этого с неё было не слезть.
+static func _off_yard(c: Vector3, y: Dictionary) -> Dictionary:
+	var v: Vehicle = y.get("v")
+	var best := {}
+	for p: Build.Piece in v.climbs if v else []:
+		if p.data.get("form", "") != "net":
+			continue
+		var q := _try(p, v.global_transform * p.xf, c, 14.0)
+		if not q.is_empty() and (best.is_empty() or float(q.d) < float(best.d)):
+			best = q
+			best.v = v
+			best.p = p
+	if best.is_empty():
+		return y
+	var off := (y.along as Vector3).dot((best.at as Vector3) - c)
+	if float(best.d) < STEP or absf(off) < 0.2 and float(best.d) < DOWN:
+		return best
+	y.to = signf(off) if absf(off) > 0.1 else 0.0
+	return y
 
 
 static func _try(p: Build.Piece, xf: Transform3D, c: Vector3, reach := REACH) -> Dictionary:

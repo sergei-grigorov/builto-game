@@ -1090,8 +1090,12 @@ class Job extends RefCounted:
 		var y: float = at.get("y", p.y)
 		if now > g:
 			g = now + 130
-			var h := G.ray(p + Vector3(0, 1.3, 0), p - Vector3(0, 2.2, 0), G.LAYER_TERRAIN | G.LAYER_BUILD)
+			var l := G.water.level(p)
+			var wet := l > -900.0 and p.y < l - 0.4
+			var h := G.ray(p + Vector3(0, 2.6 if wet else 1.3, 0), p - Vector3(0, 2.2, 0), G.LAYER_TERRAIN | G.LAYER_BUILD)  # из воды на причал вылезают и выше шага
 			y = (h.position as Vector3).y if not h.is_empty() else G.world.top(p.x, p.z)
+			if l > -900.0:
+				y = maxf(y, l - Person.DRAFT)  # на глубине плывут, а не сходят на дно: оттуда человека выталкивало наверх, а потом возвращало
 		p.y = move_toward(p.y, y, dt * 2.4)
 		return {"p": p, "g": g, "y": y}
 
@@ -1290,6 +1294,7 @@ class Job extends RefCounted:
 			w.turn = here.size()
 			if _fresh:
 				w.at = {"p": spot(-Refit.WIDE if w.turn % 2 else Refit.WIDE, -1.0)}
+				w._moved = true
 			elif skiff and not ashore:
 				w.rides = true
 			here.append(w)
@@ -1668,6 +1673,7 @@ class Porter extends Lading.Hand:
 	var _idle := 0.0
 	var _last := false
 	var _ask := 0.0
+	var _moved := true  # место назначено заново: к нему его и ставят
 
 	func start() -> void:
 		var o := j.v.global_transform.affine_inverse() * q.global_position
@@ -1699,6 +1705,7 @@ class Porter extends Lading.Hand:
 	func rise(to: Dictionary) -> void:
 		seat = -1
 		at = to.duplicate()
+		_moved = true
 		_home = at.duplicate()
 		acts = []
 		_way = []
@@ -1746,7 +1753,15 @@ class Porter extends Lading.Hand:
 			q._yaw = a[1]
 			q.state = "sit"
 			_do("row" if a[2] else "")
+			_moved = true
 			return true
+		if not _moved and not (there and not acts.is_empty() and acts[0].has("team")) and q.global_position.distance_to(place(at)) > 1.0:
+			# Столкнули, упал или отстал от общей ноши: дальше идёт оттуда, где он есть, а не оказывается там, где числился.
+			var o := j.v.global_transform.affine_inverse() * q.global_position
+			at = {"deck": -1, "p": o} if j.aboard(q) else {"p": q.global_position}
+			_k = 0.0
+			_way = j.path(at, acts[0].to) if not acts.is_empty() else []
+		_moved = false
 		if acts.is_empty():
 			_way = []
 			_k = 0.0

@@ -404,6 +404,11 @@ func sail_to(c: Squad, to: Vector3, name: String, id := "") -> void:
 	_path = job
 	stopped = null
 	G.ask(job, "way", func() -> Array:
+		# Судно уже в море, а не у причала: мель рядом с ним - такая же мель, через неё курс не берут. Нет иного пути - как от причала.
+		for more: float in [0.4, 0.0]:
+			var clear := Harbor.fairway(from, to, need + more, [], 0.0, true)
+			if not clear.is_empty():
+				return clear
 		var way := Harbor.fairway(from, to, need + 0.4)
 		return way if not way.is_empty() else Harbor.fairway(from, to, need))
 

@@ -396,11 +396,14 @@ static func glide(n: CharacterBody3D, dir: Vector3, sp: float, yaw: float, dt: f
 		n.global_position.y += minf((CLIMB if wet > -900.0 and wet > G.world.top(n.global_position.x, n.global_position.z) + 0.6 else 4.0) * dt, p.y - n.global_position.y)
 		n.velocity = Vector3.ZERO
 		return yaw
+	var bed := p.y
 	if p.y < n.global_position.y - 0.6:
 		p.y = maxf(p.y, n.global_position.y - 6.0 * dt)  # с уступа сходит, а не проваливается
 	var l := G.water.level(p)
-	if l > -900.0 and l - p.y > draft:
-		var deck := G.ray(Vector3(p.x, l + 3.0, p.z), Vector3(p.x, l - 0.5, p.z), G.LAYER_BUILD)
+	if l > -900.0 and l - bed > draft:
+		# Мост ищут по глубине под ним, а не по тому, насколько уже провалился: иначе сходил с досок вниз и всплывал посреди реки.
+		var dry := n.global_position.y > l - 0.3
+		var deck := G.ray(Vector3(p.x, minf(l + 3.0, n.global_position.y + 1.0) if dry else l + 3.0, p.z), Vector3(p.x, l - 0.5, p.z), G.LAYER_BUILD)
 		var top := (deck.position as Vector3).y if not deck.is_empty() else -INF
 		if top > n.global_position.y + 0.7:
 			# Доплыл до пирса: лезет по сваям, а не взлетает на настил.
@@ -408,7 +411,10 @@ static func glide(n: CharacterBody3D, dir: Vector3, sp: float, yaw: float, dt: f
 			n.global_position.y += CLIMB * dt
 			n.velocity = Vector3.ZERO
 			return yaw
-		p.y = top if top > -INF else move_toward(clampf(n.global_position.y, p.y, l), l - draft, 1.2 * dt)
+		if top > -INF:
+			p.y = maxf(top, n.global_position.y - 6.0 * dt)
+		elif l - p.y > draft:
+			p.y = move_toward(clampf(n.global_position.y, p.y, l), l - draft, 1.2 * dt)
 	n.rotation.y = yaw
 	n.global_position = p
 	n.velocity = Vector3.ZERO

@@ -63,9 +63,9 @@ func run(t: Node, seed_v: int) -> void:
 		G.player.global_position = q.global_position + Vector3(2, 0.4, 0)
 		await t.sec(0.5)
 		for what: String in ["hi", "talk", "ask", "mm", "laugh", "sigh", "cough", "hurt", "snore"]:
-			var n0 := s.get_child_count()
+			var n0: int = s._live  # отзвучавшие голоса берут снова, новых узлов может и не быть
 			s.say(q, what)
-			t.ok(s.get_child_count() == n0 + 1, "говорит: " + what)
+			t.ok(s._live == n0 + 1, "говорит: " + what)
 			await t.sec(0.3)
 	var t0 := Time.get_ticks_usec()
 	for i in 20:

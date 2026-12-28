@@ -38,6 +38,8 @@ func run(t: Node, seed_v: int) -> void:
 func _spawn(t: Node, name: String, at: Vector3) -> Vehicle:
 	var L := float(Shipwright.PLANS[name].l)
 	var v := Shipwright.spawn(name, Transform3D(Basis(Vector3.UP, 0.6), at + Vector3(0, L * 0.05 + 0.6, 0)), 3)
+	# Стоит на подпорках, как вытащенное на берег: одного freeze мало, судно само его снимает, и на неровной земле оно валилось бы и ползло.
+	v.held = true
 	v.freeze = true
 	await t.sec(0.3)
 	return v
@@ -294,6 +296,7 @@ func _stern(t: Node, c: Vector3) -> void:
 
 func _poop(t: Node, c: Vector3) -> void:
 	var v := await _spawn(t, "galleon", c)
+	var put_ := v.global_transform
 	var p := _tower(v, {"side": 1, "x": -12.0, "y": _y("galleon", 1), "r": 1.0, "tiers": 1, "roof": "dome", "doors": 1})
 	var q := _tower(v, {"side": 1, "x": 7.0, "y": _y("galleon", 2), "r": 0.9, "tiers": 1, "roof": "cone", "doors": 0})
 	var m := _tower(v, {"side": -1, "x": -4.6, "y": _y("galleon", 3), "r": 1.0, "tiers": 1, "roof": "deck", "doors": 1})
@@ -347,6 +350,7 @@ func _poop(t: Node, c: Vector3) -> void:
 		t.ok(steps > 5 and absf(y) < 0.2, "стоишь на её полу: %.2f, внутри %d раз, %s" % [y, steps, out if out != "" else "наружу не выходил"])
 	if m:
 		await Y._look(t, _pt(v, m, 0, 1.0, 0), s.xf.basis * Vector3(-4.0, 1.8, -5.0), "tu_mid")
+	t.ok(v.global_transform.origin.distance_to(put_.origin) < 0.05 and v.global_basis.y.dot(put_.basis.y) > 0.999, "судно стоит, где поставили: сдвиг %.2f м, наклон %.3f" % [v.global_transform.origin.distance_to(put_.origin), v.global_basis.y.dot(put_.basis.y)])
 	if q:
 		await _old(t, v, q)
 	await _gone(t, v)
@@ -378,6 +382,7 @@ func _old(t: Node, v: Vehicle, q: Build.Piece) -> void:
 		var had: int = G.game.vehicles.get_child_count()
 		Vehicle.restore(d)
 		var u: Vehicle = G.game.vehicles.get_child(had)
+		u.held = true
 		u.freeze = true
 		await t.sec(0.5)
 		var b: Build.Piece = _all(u, "turret").filter(func(o: Build.Piece) -> bool: return float(o.data.x) > 0.0)[0]

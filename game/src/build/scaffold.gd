@@ -1561,6 +1561,11 @@ static func _raise(sq: Squad, q: Person) -> Array:
 		some = _above(s, j, lv)
 	if some.is_empty():
 		return []  # ярус доделывают другие
+	# Что в прошлый раз не далось, оставляют напоследок: остальное из охапки встанет и без него.
+	var rank := {}
+	for i in some.size():
+		rank[some[i].key] = int(some[i].ord) * 10000 + mini(int(some[i].get("fails", 0)), 9) * 100 + i  # порядок сборки прежний: жердь раньше доски
+	some.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return rank[a.key] < rank[b.key])
 	var need := {}
 	for e: Dictionary in some:
 		for id: String in e.need:
@@ -1581,14 +1586,27 @@ static func _raise(sq: Squad, q: Person) -> Array:
 	var carry := "plank" if some[0].item == "plank" else "beam"
 	var steps := [{"go": sq._by_depot(q), "r": 1.6, "do": "lift", "t": 0.6, "face": sq.depot, "carry": "", "fn": Callable()}]
 	var high := {}
+	var told := [false]  # бросают всю охапку разом, а не далась только та деталь, за которую взялись
 	for i in some.size():
 		var e: Dictionary = some[i]
+		var fails := int(e.get("fails", 0))
 		j.busy[e.key] = true
 		var at: Vector3 = (e.xf as Transform3D).origin
 		var st := spot(s.rid, s.xf.origin, s.len(), at)
+		if not st.is_empty() and fails % 2 == 1:
+			# С края настила не вышло: встаёт посередине.
+			var d: Dictionary = (web(s.rid, s.xf.origin, s.len()).n as Array)[int(st.i)]
+			st.at = Geometry3D.get_closest_point_to_segment(at, d.a, d.b)
+			(st.path as PackedVector3Array)[-1] = st.at
 		var held: Dictionary = (e.need as Dictionary).duplicate()
-		var one := {"go": e.by, "r": 1.5, "do": "build", "t": 1.2, "face": at, "carry": carry, "due": held, "undo": func() -> void:
+		# К самому месту бывает не подойти: там уже жерди, борт или соседний штабель. Со второго раза тянется издали, на длину жерди.
+		var one := {"go": e.by, "r": minf(1.5 + 0.75 * fails, 3.2), "do": "build", "t": 1.2, "face": at, "carry": carry, "due": held, "undo": func() -> void:
 			(j.busy as Dictionary).erase(e.key)
+			if not told[0]:
+				told[0] = true
+				e.fails = fails + 1
+				if G.game.auto and is_instance_valid(q):
+					print("    леса: %s не поставил %s (%s, ярус %d, раз %d): стоит %s, выше земли %.1f, надо к %s, деталь %s, с настила %s, на лесах %s, взялся %s, осталось %.2f, шагов %d, упирался %d, падает %.1f, тревога %s, отдых %.1f" % [q.pname, e.key, e.data.k, int(e.lv), fails + 1, q.global_position.snappedf(0.1), q.global_position.y - G.world.top(q.global_position.x, q.global_position.z), (e.by as Vector3).snappedf(0.1), at.snappedf(0.1), not st.is_empty(), (q.brain as Mate).high.get("lv", "-") if q.brain is Mate else "?", q._on, q._left, q._steps.size(), q._path_v, q._drop_v, q.alarm.get("do", "-"), (q.brain as Mate)._rest if q.brain is Mate else 0.0])
 			for id: String in held:
 				sq.add(id, int(held[id])), "fn": func() -> void:
 			(j.busy as Dictionary).erase(e.key)

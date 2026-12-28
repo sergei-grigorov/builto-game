@@ -1745,6 +1745,7 @@ func _sway(dt: float) -> bool:
 		_stance_at = p
 	if first:
 		_nap = true
+		_speed_in = Vector3.ZERO  # дремлет - хода нет, и удара по старому ходу не считают
 		_kept[3] = 0.0  # сила, что держала до дремоты, к пробуждению уже чужая
 		_owed = 0.0
 		freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
@@ -2474,7 +2475,19 @@ func _rolls_over(shape: int, where: Vector3) -> bool:
 	return p != null and p.item == "wheel" and where.y < (global_transform * p.xf.origin).y - p.size.y * 0.1
 
 
+## Сколько встречной скорости два судна потеряли друг о друга за этот шаг.
+func _lost(s: PhysicsDirectBodyState3D, o: Vehicle) -> float:
+	var was := _speed_in
+	var now := s.linear_velocity
+	if not o.freeze:
+		was -= o._speed_in
+		now -= PhysicsServer3D.body_get_direct_state(o.get_rid()).linear_velocity
+	return (was - now).length()
+
+
 func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
+	var other: Vehicle = null
+	var lost_v := 0.0
 	for i in s.get_contact_count():
 		if s.get_contact_collider_object(i) is CharacterBody3D:
 			continue  # возница и люди на палубе едут вместе с ней, а человек на пути - не скала: доски от него не ломаются
@@ -2482,6 +2495,12 @@ func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
 		var o := s.get_contact_collider_object(i) as Vehicle
 		# Бьёт встречная скорость: стоящему судну достаётся от того, кто в него пришёл.
 		var v := -(_speed_in - (o._speed_in if o and not o.freeze else Vector3.ZERO)).dot(n)
+		if o:
+			# Нос входит меж досок, и касание приходится на торцы и кромки, поперёк хода: удар тогда виден по тому, сколько хода потеряно разом.
+			if o != other:
+				other = o
+				lost_v = _lost(s, o)
+			v = maxf(v, lost_v)
 		if v > 3.4:
 			var sh := s.get_contact_local_shape(i)
 			if _rolls_over(sh, s.get_contact_collider_position(i)):

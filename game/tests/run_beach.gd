@@ -352,6 +352,8 @@ func _row(t: Node, b: Vehicle) -> void:
 			await t.sec(0.1)
 			way += G.flat(b.global_position - last).length()
 			last = b.global_position
+			if i % 15 == 14:
+				print("      %.1f с: прошёл %.1f, ход %.2f, ход вёсел %.2f/%.2f, на плаву %s, на якоре %s, глубина у носа %.2f, посередине %.2f, осадка %.2f, задевает дно %s, касается %s, силы %.0f, за вёслами %s" % [(i + 1) * 0.1, way, b.linear_velocity.length(), b.throttle, b.row_power, b._afloat, b.moored, Seaway.depth(b.global_transform * Vector3(0, 0, -b._len * 0.45)), Seaway.depth(b.global_position), b.draft(), b._touch(), b.get_colliding_bodies(), P.energy, b.at_oars()])
 		P.stick = Vector2.ZERO
 		t.ok(way > 2.0, "проплыл %.1f м" % way)
 		if form == "rudder":

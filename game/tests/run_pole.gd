@@ -180,6 +180,7 @@ func _sand(b: Dictionary, only: String) -> void:
 	T.ok(_top() == Lang.t("Притянуть") and not P.acts.list[0].has("off"), "стоя в воде тянуть можно")
 	var out0 := tug.out
 	var from := r.global_position
+	P.energy = 100.0  # вброд пришёл уставшим, а за передышку силы вернулись бы и выше прежнего
 	var energy := P.energy
 	await _hold("Притянуть", 1.6)
 	await T.shot("i_pull1")
@@ -217,6 +218,8 @@ func _sand(b: Dictionary, only: String) -> void:
 	await T.put(Vector3(deep.x, G.world.top(deep.x, deep.z) + 0.05, deep.z))
 	tug.out = G.flat(r.global_transform * tug.knot - P.global_position).length()
 	await T.sec(1.0)
+	# По грудь - по спокойной воде: в подошве волны она ниже, ждём, пока волна пройдёт.
+	await T.till(func() -> bool: return P.in_water and tug.footing() and (tug._near or not P.acts.list[0].has("off")), 5.0)
 	T.ok(P.in_water and tug.footing() and (tug._near or not P.acts.list[0].has("off")), "по грудь (%.2f м) дно ещё под ногами: %s" % [float(b.y) - P.global_position.y, T.names()])
 	if "s" in only:
 		await _swim(r, b)

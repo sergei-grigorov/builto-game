@@ -288,27 +288,28 @@ const QUAY := 24.0  # ближе к причалу глубину не спра�
 
 
 ## Путь по воде клетками по 12 м, до полутора километров. Берега обходит, глубину берёт с запасом need. Годится для потока.
-static func fairway(a: Vector3, b: Vector3, need: float, walls := [], wide := 0.0) -> Array:
+## open - начинают с открытой воды, а не от причала: и первые метры должны быть глубоки.
+static func fairway(a: Vector3, b: Vector3, need: float, walls := [], wide := 0.0, open := false) -> Array:
 	if OS.get_thread_caller_id() != OS.get_main_thread_id():
 		# Есть время - смотрят и между клетками: там прячется камень или коса.
-		var clean := _lane(a, b, need, 12.0, true, false, walls, wide)
+		var clean := _lane(a, b, need, 12.0, true, open, walls, wide)
 		if not clean.is_empty():
 			return clean
-	var way := _lane(a, b, need, 12.0, false, false, walls, wide)
+	var way := _lane(a, b, need, 12.0, false, open, walls, wide)
 	# Лодка пройдёт и узкой протокой, которую крупные клетки перешагнули: ищем ещё раз помельче.
 	if way.is_empty() and need <= 0.7 and G.flat(a).distance_to(G.flat(b)) < 260.0:
-		way = _lane(a, b, need, 5.0, false, false, walls, wide)
+		way = _lane(a, b, need, 5.0, false, open, walls, wide)
 	# Клетки кладут от самого судна: стоит оно на пару метров иначе - и проход, по которому пришли, попадает между ними. Прежде чем сказать
 	# «туда не подойти», смотрят внимательнее. Дело долгое: только в рабочем потоке.
 	if way.is_empty() and OS.get_thread_caller_id() != OS.get_main_thread_id() and G.flat(a).distance_to(G.flat(b)) < 700.0:
-		way = _lane(a, b, need, 7.0, false, false, walls, wide)
-		if way.is_empty():
+		way = _lane(a, b, need, 7.0, false, open, walls, wide)
+		if way.is_empty() and not open:
 			# И от того берега к судну: там клетки лягут иначе.
 			way = _lane(b, a, need, 12.0, false, false, walls, wide)
 			way.reverse()
 		if way.is_empty() and not walls.is_empty():
 			# Мимо чужого причала в узкой протоке: щель меньше клетки, смотрят совсем мелко.
-			way = _lane(a, b, need, 4.0, false, false, walls, wide)
+			way = _lane(a, b, need, 4.0, false, open, walls, wide)
 	return way
 
 

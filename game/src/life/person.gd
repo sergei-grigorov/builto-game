@@ -1876,7 +1876,7 @@ func _elbow(dt: float, every := 0.18, go := false) -> Vector3:
 			continue  # почти все: каждого проверяет каждый, и расспрашивать дальних незачем
 		d.y = 0.0
 		var still: bool = go and not q._goes()
-		if still and G.flat(_path_to - q.global_position).length() > 0.9:
+		if still and G.flat(_path_to - q.global_position).length() > (0.9 if brain else 0.45):  # со своим разумом идут к человеку, а житель - к месту
 			# Впереди стоят, сидят или работают: обходит заранее. Кто идёт к этому самому человеку, тот не сворачивает.
 			var far := -d.dot(fwd)
 			var by := d + fwd * far
@@ -3454,10 +3454,16 @@ func _to_bed(d: float) -> bool:
 	var far := G.flat(bed - global_position).length()
 	if far < 0.9 and absf(bed.y - global_position.y) < 1.6 or Rim.leap(global_position, bed):
 		_abed = 0
+		_abed_far = INF
 		return false
-	_abed += 1
+	# Бросает, только если не становится ближе: будила ночью тревога - и пятый раз ложился на улице, хотя до постели было два шага.
+	_abed = 0 if far < _abed_far - 0.3 else _abed + 1
+	_abed_far = far
 	if _abed > 4:
 		_abed = 0
+		_abed_far = INF
+		if G.game.auto:
+			print("    до постели не дойти: %s №%d, стоит %s, постель %s, место %d, дом %s" % [pname, index, global_position.snappedf(0.1), bed.snappedf(0.1), _slot, home.snappedf(0.1)])
 		return false  # никак не дойти
 	var g := Doorway.of(village, home)
 	if not g.is_empty() and not Doorway.inside(g, global_position) and Doorway.inside(g, Vector3(bed.x, home.y, bed.z)):
@@ -3476,6 +3482,7 @@ func _to_bed(d: float) -> bool:
 	return not _slide(Vector3(bed.x, global_position.y, bed.z))
 
 
+var _abed_far := INF
 var _abed := 0  # сколько раз подряд не дошёл до кровати
 
 

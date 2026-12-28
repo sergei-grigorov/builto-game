@@ -480,6 +480,9 @@ func _move(dt: float) -> void:
 		# Плывя мимо, за ванты не цепляются: тоже только если плыть прямо на них.
 		if in_water and _held.is_empty() and grip.get("net", false) and dir.dot(-(grip.n as Vector3)) < 0.3:
 			grip = {}
+	if _pass.is_empty() and grip.has("p"):
+		_pass = grip  # с реи на ванты
+		_pass_t = 2.0
 	if not _pass.is_empty():
 		# С марса на нижние ванты: пока не дотянулся до них, держится за оба конца, а не падает между.
 		_pass_t -= dt
@@ -581,7 +584,7 @@ func _climb(g: Dictionary, dir: Vector3, side: Vector3) -> void:
 		return
 	if g.has("along"):
 		var al: Vector3 = g.along
-		velocity = al * dir.dot(al) * 1.7 + hold * 6.0
+		velocity = al * float(g.get("to", dir.dot(al))) * 1.7 + hold * 6.0
 		if want_crouch:
 			_let_go = 0.4
 		return

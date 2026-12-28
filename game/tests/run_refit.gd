@@ -75,7 +75,7 @@ func _watch() -> void:
 			var d := p.distance_to(was[0]) - 2.4 * sec
 			if d > 1.0 and d > jump:
 				jump = d
-				print("      прыжок %.1f за %.1f с: %s %s -> %s, где %s, дел %d" % [d, sec, w.post, (was[0] as Vector3).round(), p.round(), w.at, w.acts.size()])
+				print("      прыжок %.1f за %.1f с: %s, дело %s %s, ноша %s, общая %s, упал %.1f: %s %s -> %s, где %s, дел %d" % [d, sec, w.q.pname, w.q.state, w.acts[0].get("do", "") if not w.acts.is_empty() else "-", is_instance_valid(w._box), w.acts[0].has("team") if not w.acts.is_empty() else false, w.q._drop_v, w.post, (was[0] as Vector3).round(), p.round(), w.at, w.acts.size()])
 			_was[id] = [p, true, _now]
 
 

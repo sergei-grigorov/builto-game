@@ -83,8 +83,7 @@ func _make(k: Array, list: Array) -> void:
 			b._smudge.visible = false
 		b._mi.visible = false
 		b.packed = k
-		b.set_meta("lay", b.global_transform)
-		b.set_notify_transform(true)
+		b.set_meta("lay", b.global_transform)  # о сдвиге тело узнаёт само: по тому же оповещению движок ведёт за узлом физику, и выключать его нельзя
 	var n := _crowd(k[0], G.mat("solid"), at)
 	n.set_instance_shader_parameter("lift", k[1])
 	if k[3]:
@@ -133,7 +132,6 @@ func _free(k: Array) -> void:
 		var b := instance_from_id(id) as LooseItem
 		if b:
 			b.packed = []
-			b.set_notify_transform(false)
 			if is_instance_valid(b._mi):
 				b._mi.visible = true
 			if is_instance_valid(b._smudge):

@@ -45,7 +45,7 @@ func _limits(t: Node) -> void:
 
 func _ready_ship(t: Node, n: String, only: String) -> void:
 	var P := G.player
-	var sea: Vector3 = Y._sea()
+	var sea := _deep()
 	P.set_physics_process(false)
 	P.global_position = sea + Vector3(0, 14, 34)
 	await t.sec(4.0)
@@ -86,6 +86,20 @@ func _clear(v: Vehicle) -> Array:
 	return out
 
 
+## Глубокая вода под всю длину: линейный корабль сидит на 5.5 м при длине 68, а на пяти метрах он ляжет носом на дно.
+func _deep() -> Vector3:
+	for r in range(6, 200):
+		for i in 16:
+			var p := G.player.global_position + Vector3(cos(i * TAU / 16.0), 0, sin(i * TAU / 16.0)) * r * 16.0
+			var ok := G.world.height(p.x, p.z) < -8.0
+			for k in 24 if ok else 0:
+				var q := p + Vector3(cos(k * TAU / 8.0), 0, sin(k * TAU / 8.0)) * (15.0 + (k / 8) * 15.0)
+				ok = ok and G.world.height(q.x, q.z) < -8.0
+			if ok:
+				return Vector3(p.x, 0, p.z)
+	return Y._sea()
+
+
 func _afloat(t: Node, v: Vehicle, n: String) -> void:
 	var got := _clear(v)
 	t.ok(got.size() > 2 and got.min() > 2.0, "%s: в рост под каждой палубой: %s" % [n, got])
@@ -102,7 +116,7 @@ func _afloat(t: Node, v: Vehicle, n: String) -> void:
 		by[int(p.data.row)] = int(by.get(int(p.data.row), 0)) + 1
 	var guns := v.parts.filter(func(p: Build.Piece) -> bool: return p.item == "cannon").size()
 	t.ok(low > 0.5, "%s: нижние порты над водой на %.2f м" % [n, low])
-	print("   осадка y ", snappedf(v.global_position.y, 0.01), " масса ", int(v.mass), " объём ", int(v._room), " тяжесть на ", snappedf(v.center_of_mass.y, 0.01), " ширина ", snappedf(v._wide, 0.1), " люки по рядам ", by, " пушек ", guns, " мест спать ", Berth.beds(v).size())
+	print("   осадка y ", snappedf(v.global_position.y, 0.01), " сидит на ", snappedf(v.draft(), 0.1), " глубина от кормы до носа ", [0.45, 0.0, -0.45].map(func(z: float) -> float: return snappedf(Seaway.depth(v.global_transform * Vector3(0, 0, v._len * z)), 0.1)), " масса ", int(v.mass), " объём ", int(v._room), " тяжесть на ", snappedf(v.center_of_mass.y, 0.01), " ширина ", snappedf(v._wide, 0.1), " люки по рядам ", by, " пушек ", guns, " мест спать ", Berth.beds(v).size())
 	t.ok(guns >= 20 and guns == Battery.ports(v).size(), "%s: у каждого люка пушка: %d из %d" % [n, guns, Battery.ports(v).size()])
 
 
@@ -258,7 +272,7 @@ func _ordered(t: Node, n: String) -> void:
 	var v: Vehicle = Y.lift(y.keel())
 	print("   снято со стапеля за ", Time.get_ticks_msec() - t1, " мс, деталей ", v.parts.size())
 	v.freeze = true
-	var sea: Vector3 = Y._sea()
+	var sea := _deep()
 	P.set_physics_process(false)
 	P.global_position = sea + Vector3(0, 14, 34)
 	await t.sec(5.0)
