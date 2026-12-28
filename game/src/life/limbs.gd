@@ -83,6 +83,14 @@ func walk(k: float, head_k: float, s: float, swing: float, a: float, run: float,
 		_stir()
 
 
+## То же вместе с самим шагом, см. BuiltoPose.stroll. Отдаёт новое место ноги в круге.
+func stroll(dt: float, sp: float, phase: float, snap: bool, leg: float, sole: float, look: float, tm: float, carry: int) -> float:
+	var got := _pose.stroll(dt, sp, phase, snap, leg, sole, look, tm, carry)
+	if got.y > 0.0:
+		_stir()
+	return got.x
+
+
 ## Как повёрнута кость.
 func turned(b: String) -> Quaternion:
 	return _pose.turned(_idx[b])

@@ -36,6 +36,10 @@ public:
     /// насколько бежит. carry: 0 - руки свободны, 1 - ноша перед собой, 2 - на плече.
     bool walk(double k, double head_k, double s, double swing, double a, double run, double leg,
               double sole, double look, double tm, int carry);
+    /// То же вместе с самим шагом: по скорости sp считает размах, круг ноги и сглаживание. phase -
+    /// где нога в круге. Отдаёт [новое место ноги в круге, сменилось ли что на экране].
+    godot::Vector2 stroll(double dt, double sp, double phase, bool snap, double leg, double sole,
+                          double look, double tm, int carry);
     [[nodiscard]] godot::Quaternion turned(int bone) const;
     [[nodiscard]] godot::TypedArray<godot::Quaternion> wanted() const;
     [[nodiscard]] godot::TypedArray<godot::Quaternion> given() const;

@@ -619,6 +619,85 @@ func _poses() -> void:
 	print("ПОЗА, мкс за раз (людей): ", ", ".join(sums.keys().map(func(k: String) -> String: return "%s %.1f (%d)" % [k, float(sums[k][0]) / int(sums[k][1]), sums[k][1]])))
 
 
+## Во что обходится каждый вопрос из шага человека, без засечек: одно и то же зовут много раз подряд, сам вызов вычтен. Место, скорость и
+## сроки возвращают, как были. Повтор на одном месте показывает цену с памятью ядра; «новое место» - цену первого вопроса.
+func _parts() -> void:
+	const TIMES := 40
+	var sums := {}
+	var dt := 1.0 / 30.0
+	var far_ := Vector3(0.61, 0, 0.37)  # другой столбец каждый раз
+	for q: Person in G.folk.people:
+		if not is_instance_valid(q) or q._lying or q.boarding != null or not q._way.is_empty():
+			continue
+		var d := q.global_position.distance_to(P.global_position)
+		if d > 70.0:
+			continue
+		var at := q.global_position
+		var dir := Vector3(-sin(q._yaw), 0, -cos(q._yaw))
+		var ask := {
+			"пусто": func(_i: int) -> void: pass,
+			"луч вниз": func(_i: int) -> void: G.ray(at + Vector3(0, 0.8, 0), at - Vector3(0, 0.6, 0), G.LAYER_BUILD | G.LAYER_TERRAIN),
+			"земля готова ли": func(_i: int) -> void: G.terrain.loaded(at),
+			"вода, то же место": func(_i: int) -> void: G.water.level(at),
+			"вода, новое место": func(i: int) -> void: G.water.level(at + far_ * i),
+			"верх земли, то же место": func(_i: int) -> void: G.world.top(at.x, at.z),
+			"верх земли, новое место": func(i: int) -> void: G.world.top(at.x + far_.x * i, at.z + far_.z * i),
+			"плотность, то же место": func(_i: int) -> void: G.world.density(at),
+			"мостовая": func(_i: int) -> void: Dockside.pave(at),
+			"виден ли": func(_i: int) -> void: Creature.unseen(q),
+			"соседи": func(_i: int) -> void:
+				q._crowd_t = 0.0
+				q._elbow(dt, 0.18, true),
+			"обход игрока": func(_i: int) -> void: q._give_way(dir, 1.4),
+			"вещи под ногами": func(_i: int) -> void:
+				q._low_t = 0.0
+				q._over(dt, 1.4, d),
+		}
+		if d < Creature.FAR_OFF:
+			ask["ход телом"] = func(_i: int) -> void:
+				q.velocity = dir * 1.4 + Vector3(0, -0.4, 0)
+				Creature.slide(q, dt)
+				q.global_position = at
+		else:
+			ask["опора вдали"] = func(_i: int) -> void:
+				q._stand_up(dt, d, q._rise)
+				q.global_position = at
+			ask["обход вдали"] = func(_i: int) -> void:
+				q._veer_t = 0.0
+				q._feel(dir, dt)
+			ask["ход вдали"] = func(_i: int) -> void:
+				Creature.glide(q, dir, 1.4, q._yaw, dt)
+				q.global_position = at
+		var keep := [q.velocity, q._rise, q._rise_to, q._rise_t, q._rose_at, q._veer, q._veer_t, q._hand, q.rotation.y, q._round, q._aside, q._yaw]
+		var empty := 0.0
+		for k: String in ask:
+			var fn: Callable = ask[k]
+			var u := BuiltoStructure.cpu_time()
+			for i in TIMES:
+				fn.call(i)
+			var us := float(BuiltoStructure.cpu_time() - u) / TIMES
+			if k == "пусто":
+				empty = us
+			var s: Array = sums.get_or_add(("ближе: " if d < Creature.FAR_OFF else "дальше: ") + k, [0.0, 0])
+			s[0] += us - (empty if k != "пусто" else 0.0)
+			s[1] += 1
+		q.velocity = keep[0]
+		q._rise = keep[1]
+		q._rise_to = keep[2]
+		q._rise_t = keep[3]
+		q._rose_at = keep[4]
+		q._veer = keep[5]
+		q._veer_t = keep[6]
+		q._hand = keep[7]
+		q.rotation.y = keep[8]
+		q._round = keep[9]
+		q._aside = keep[10]
+		q._yaw = keep[11]
+	var names := sums.keys()
+	names.sort()
+	print("ВОПРОСЫ шага, мкс за раз (людей): ", ", ".join(names.map(func(k: String) -> String: return "%s %.1f (%d)" % [k, float(sums[k][0]) / int(sums[k][1]), sums[k][1]])))
+
+
 ## Из чего сложен шаг: части снимают одну за другой и назад не возвращают, поэтому их цены в сумме дают весь шаг. Засечки на это время
 ## выключены: они стоят сотни мкс за шаг и все записаны на людей. Под конец не остаётся ни скриптов, ни самой физики.
 func _layers(off: Callable) -> void:
@@ -627,6 +706,9 @@ func _layers(off: Callable) -> void:
 	for n: Node in root.find_children("*", "", true, false):
 		if n.is_physics_processing() and n.get_script() != null and not n is Tick:
 			var file := (n.get_script() as Script).resource_path.get_file()
+			if n is Person:
+				# Вблизи и вдали человек живёт по-разному: тело и лучи против высот рельефа. Стоящих от идущих отделяем тоже.
+				file = "люди %s, %s" % ["дальше 22 м" if (n as Person).global_position.distance_to(P.global_position) > Creature.FAR_OFF else "ближе 22 м", "идут" if (n as Person).state == "walk" else "на месте"]
 			(kinds.get_or_add("сторож проверки, не игра" if file == "guard.gd" or file == "" and n.get_parent() and n.get_parent().get_script() and (n.get_parent().get_script() as Script).resource_path.get_file() == "guard.gd" else file, []) as Array).append(n)
 	var laps := Laps.on
 	Laps.on = false
@@ -680,6 +762,7 @@ func _layers(off: Callable) -> void:
 	for k: String in kinds:
 		off.call(kinds[k], true)
 	_poses()
+	_parts()
 	print("СЛОИ проверка: всё снова на месте, шаг %.0f мкс против %.0f в начале" % [await _steps_of("слои: снова всё", 8.0), whole])
 	Laps.on = laps
 

@@ -3,6 +3,9 @@
 #include "builto/noise.hpp"
 
 #include <algorithm>
+#include <array>
+#include <atomic>
+#include <bit>
 #include <cmath>
 #include <cstring>
 #include <deque>
@@ -413,10 +416,16 @@ float World::density(float x, float y, float z) const {
     const float fx = x / VOX, fy = y / VOX, fz = z / VOX;
     const std::int32_t ix = cell(fx), iy = cell(fy), iz = cell(fz);
     const float u = fx - fl(ix), v = fy - fl(iy), w = fz - fl(iz);
+    // Столбцов под восемью точками всего четыре: каждый считаем один раз на обе высоты.
+    std::array<Column, 4> cols;
+    for (int k = 0; k < 4; ++k)
+        cols[static_cast<std::size_t>(k)] =
+            column_seen(fl(ix + (k & 1)) * VOX, fl(iz + (k >> 1)) * VOX);
     float s = 0;
     for (int k = 0; k < 8; ++k) {
         const int a = k & 1, b = (k >> 1) & 1, c = k >> 2;
-        s += point_d(ix + a, iy + b, iz + c) * (a ? u : 1 - u) * (b ? v : 1 - v) * (c ? w : 1 - w);
+        s += point_d(ix + a, iy + b, iz + c, &cols[static_cast<std::size_t>(a + 2 * c)]) *
+             (a ? u : 1 - u) * (b ? v : 1 - v) * (c ? w : 1 - w);
     }
     return s;
 }
@@ -497,11 +506,84 @@ bool World::edited(std::int32_t ix, std::int32_t iz, float h) const {
     return false;
 }
 
+/// Что этот поток уже спрашивал. Люди, звери и сам игрок стоят на месте или идут по полшага и по
+/// нескольку раз за решение спрашивают об одном и том же столбце, а столбец - это десятки проб
+/// шума. Ответ тот же до последнего бита: столбец зависит только от мира, а земля и вода - ещё и от
+/// stamp_, что растёт с правкой.
+struct World::Seen {
+    struct Col {
+        float x = NAN, z = NAN;
+        Column c;
+    };
+    struct Ground {
+        std::int32_t ix = 0, iz = 0, iy = 0;
+        float y = NAN;
+    };
+    struct Level {
+        std::int32_t cx = 0, cz = 0;
+        float y = NAN;
+    };
+    std::uint64_t whose = 0, stamp = 0;
+    std::array<Col, 128> cols;
+    std::array<Ground, 128> ground;
+    std::array<Level, 128> level;
+
+    static std::size_t slot(std::uint32_t a, std::uint32_t b) {
+        return (a * 0x9E3779B1U ^ b * 0x85EBCA6BU) >> 25U;
+    }
+};
+
+World::Seen& World::seen() const {
+    thread_local Seen s;
+    if (s.whose != serial_) {
+        s = Seen{};
+        s.whose = serial_;
+        s.stamp = stamp_;
+    } else if (s.stamp != stamp_) {
+        s.ground.fill({});
+        s.level.fill({});
+        s.stamp = stamp_;
+    }
+    return s;
+}
+
+std::uint64_t World::next_serial() {
+    static std::atomic<std::uint64_t> n{0};
+    return ++n;
+}
+
+Column World::column_seen(float x, float z) const {
+    Seen::Col& q =
+        seen().cols[Seen::slot(std::bit_cast<std::uint32_t>(x), std::bit_cast<std::uint32_t>(z))];
+    if (q.x != x || q.z != z) {
+        q.c = gen_.column(x, z);
+        q.x = x;
+        q.z = z;
+    }
+    return q.c;
+}
+
+float World::ground_seen(std::int32_t ix, std::int32_t iz, std::int32_t iy) const {
+    Seen::Ground& q =
+        seen().ground[Seen::slot(static_cast<std::uint32_t>(ix), static_cast<std::uint32_t>(iz))];
+    if (std::isnan(q.y) || q.ix != ix || q.iz != iz || q.iy != iy)
+        q = {ix, iz, iy, down(ix, iz, iy, column_seen(fl(ix) * VOX, fl(iz) * VOX))};
+    return q.y;
+}
+
+float World::height(float x, float z) const {
+    return column_seen(x, z).height;
+}
+
 float World::surface_nl(float x, float z, float from) const {
     const std::int32_t ix = near_point(x), iz = near_point(z);
-    const Column c = gen_.column(fl(ix) * VOX, fl(iz) * VOX);
+    return down(ix, iz, near_point(from), gen_.column(fl(ix) * VOX, fl(iz) * VOX));
+}
+
+/// Верх земли в столбце, если идти вниз от точки iy.
+float World::down(std::int32_t ix, std::int32_t iz, std::int32_t from, const Column& c) const {
     float prev = -1;
-    for (std::int32_t iy = near_point(from); fl(iy) * VOX > WORLD_BOTTOM; --iy) {
+    for (std::int32_t iy = from; fl(iy) * VOX > WORLD_BOTTOM; --iy) {
         const float d = point_d(ix, iy, iz, &c);
         if (d > 0)
             return prev < 0 ? (fl(iy) + d / (d - prev)) * VOX : fl(iy) * VOX;
@@ -511,11 +593,11 @@ float World::surface_nl(float x, float z, float from) const {
 }
 float World::surface(float x, float z, float from) const {
     const std::shared_lock lock(mutex_);
-    return surface_nl(x, z, from);
+    return ground_seen(near_point(x), near_point(z), near_point(from));
 }
 float World::top(float x, float z) const {
     const std::shared_lock lock(mutex_);
-    return surface_nl(x, z, gen_.height(x, z) + 9);
+    return ground_seen(near_point(x), near_point(z), near_point(height(x, z) + 9));
 }
 
 bool World::hollow(float x, float z, float deep) const {
@@ -1204,6 +1286,7 @@ void World::settle(std::int32_t ix, std::int32_t iz, std::int32_t iy0, std::int3
 EditResult World::dig(Vec3 p, float r, float max_hard, float squash) {
     EditResult out;
     const std::unique_lock lock(mutex_);
+    ++stamp_; // прежние ответы о земле и воде больше не годятся, см. Seen
     const float reach = r + 1.0F;
     const std::int32_t x0 = cell((p.x - reach) / VOX), x1 = cell((p.x + reach) / VOX) + 1,
                        y0 = cell((p.y - reach) / VOX), y1 = cell((p.y + reach) / VOX) + 1,
@@ -1258,6 +1341,7 @@ static bool earthy(Mat m) {
 EditResult World::dent(Vec3 p, float r, float deep) {
     EditResult out;
     const std::unique_lock lock(mutex_);
+    ++stamp_; // прежние ответы о земле и воде больше не годятся, см. Seen
     r = std::max(r, 0.45F); // столбцы стоят через полметра: в круг поменьше не попал бы ни один
     const float reach =
         r + 0.45F; // края покатые: до дна земля сходит плавно, а не ступенькой в один столбик
@@ -1287,6 +1371,7 @@ EditResult World::pour(Vec3 p, float volume, Mat m) {
     if (m == M_DIRT)
         m = M_LOOSE;
     const std::unique_lock lock(mutex_);
+    ++stamp_; // прежние ответы о земле и воде больше не годятся, см. Seen
     std::map<std::pair<std::int32_t, std::int32_t>, std::pair<float, float>> cols; // было, стало
     auto col = [&](std::int32_t x, std::int32_t z) -> std::pair<float, float>& {
         auto [it, fresh] = cols.try_emplace({x, z});
@@ -1341,6 +1426,7 @@ EditResult World::pour(Vec3 p, float volume, Mat m) {
 EditResult World::pack(Vec3 p, float r) {
     EditResult out;
     const std::unique_lock lock(mutex_);
+    ++stamp_; // прежние ответы о земле и воде больше не годятся, см. Seen
     const std::int32_t n = static_cast<std::int32_t>(r / VOX) + 1, cx = near_point(p.x),
                        cz = near_point(p.z);
     for (std::int32_t z = cz - n; z <= cz + n; ++z)
@@ -1367,6 +1453,7 @@ EditResult World::pack(Vec3 p, float r) {
 EditResult World::paint(Vec3 p, float r, Mat m) {
     EditResult out;
     const std::unique_lock lock(mutex_);
+    ++stamp_; // прежние ответы о земле и воде больше не годятся, см. Seen
     const std::int32_t n = static_cast<std::int32_t>(r / VOX) + 1, cx = near_point(p.x),
                        cz = near_point(p.z);
     for (std::int32_t z = cz - n; z <= cz + n; ++z)
@@ -1434,11 +1521,17 @@ float World::level_nl(std::int32_t cx, std::int32_t cz) const {
 }
 float World::water_level(float x, float z) const {
     const std::shared_lock lock(mutex_);
-    return level_nl(cell(x), cell(z));
+    const std::int32_t cx = cell(x), cz = cell(z);
+    Seen::Level& q =
+        seen().level[Seen::slot(static_cast<std::uint32_t>(cx), static_cast<std::uint32_t>(cz))];
+    if (std::isnan(q.y) || q.cx != cx || q.cz != cz)
+        q = {cx, cz, level_nl(cx, cz)};
+    return q.y;
 }
 
 std::vector<ChunkKey> World::flood(float x, float z, float r) {
     const std::unique_lock lock(mutex_);
+    ++stamp_; // прежние ответы о земле и воде больше не годятся, см. Seen
     std::unordered_set<ChunkKey, KeyHash> tiles;
     std::deque<std::pair<std::int32_t, std::int32_t>> queue;
     for (std::int32_t j = cell(z - r) - 1; j <= cell(z + r) + 1; ++j)
@@ -2430,6 +2523,7 @@ void World::load_chunk(ChunkKey k, const std::uint8_t* data, std::size_t size) {
     if (size != CN * CN * CN * 2)
         return;
     const std::unique_lock lock(mutex_);
+    ++stamp_; // прежние ответы о земле и воде больше не годятся, см. Seen
     auto e = std::make_unique<Edit>();
     std::memcpy(e->d.data(), data, e->d.size());
     std::memcpy(e->m.data(), data + e->d.size(), e->m.size());
@@ -2460,6 +2554,7 @@ std::vector<float> World::save_water() const {
 }
 void World::load_water(const std::vector<float>& v) {
     const std::unique_lock lock(mutex_);
+    ++stamp_; // прежние ответы о земле и воде больше не годятся, см. Seen
     for (std::size_t i = 0; i + 2 < v.size(); i += 3)
         wet_[{static_cast<std::int32_t>(v[i]), 0, static_cast<std::int32_t>(v[i + 1])}] = v[i + 2];
     // Миры до 1.3.0: вода ступенями - выравниваем каждое зеркало по самому низкому месту.

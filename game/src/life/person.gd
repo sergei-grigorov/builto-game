@@ -3961,6 +3961,25 @@ func _rests(sp: float) -> bool:
 	return sp < 0.05 and state == _calm_as and state in ["idle", "sit"] and _wave <= 0.0 and _dine <= 0.0 and _swim <= 0.0 and _angry <= 0.0 and _talk <= 0.0 and not tied and not snap and (_duck <= 0.0 or _duck >= 1.0) and (brain == null or brain.task == "")
 
 
+const LEG := 0.65
+
+
+## Шаг и стойка со свободными руками или с ношей: те же числа, что и дальше в _act, только посчитаны в ядре.
+func _stride(dt: float, sp: float, dist: float) -> void:
+	var tm := Time.get_ticks_msec() * 0.001 + float(seed_v % 50)
+	var look := sin(tm * 0.37) * 0.4
+	if dist < 7.0:
+		var to := G.player.global_position - global_position
+		look = clampf(angle_difference(_yaw, atan2(-to.x, -to.z)), -1.1, 1.1)
+		if brain is Mate and (brain as Mate).s.breaker.guilty():
+			look = 0.75 if look <= 0.0 else -0.75  # виноват: прячет глаза
+	_walk = _sk.stroll(dt, sp, _walk, snap, LEG, SOLE, look, tm, 0 if not _load.visible else 2 if _load.transform.origin.y > 1.2 else 1)
+	snap = false
+	if sp > 0.3 and dist < 14.0 and (sin(_walk) > 0.0) != _odd:
+		_odd = not _odd
+		G.snd.step(global_position, lerpf(-21.0, -16.0, clampf((sp - 2.2) / 2.2, 0.0, 1.0)))
+
+
 ## Руки ничем особым не заняты: поза идущего и стоящего, её считает ядро одним вызовом.
 func _strolls(sp: float) -> bool:
 	return not (state == "work" and sp < 0.2) and not bearing and not tray and not tied and poles == 0 and _wave <= 0.0 and not (brain and brain.task == "shove" and sp > 0.05)
@@ -3991,12 +4010,21 @@ func _act(sp: float, dist: float) -> void:
 	_pail(w.begins_with("bucket"))
 	_blaze(w == "torch")
 	_work += dt
+	var stooped := false
+	if _swim <= 0.0 and _dish == null and not hews and state in ["walk", "idle"] and _strolls(sp):
+		# Идёт или просто стоит, руки свободны или с ношей: так живут почти все, и весь счёт шага ведёт ядро.
+		_dine = 0.0
+		_stoop(dt)
+		stooped = true
+		if _duck <= 0.02 and not (_under and state == "idle" and sp < 0.2):
+			_stride(dt, sp, dist)
+			return
 	var a := clampf(sp / 0.9, 0.0, 1.0)
 	var run := clampf((sp - 2.2) / 2.2, 0.0, 1.0)
 	var k := 1.0 if snap else 1.0 - exp(-dt * 14.0)
 	snap = false
 	var tm := Time.get_ticks_msec() * 0.001 + float(seed_v % 50)
-	var leg := 0.65
+	var leg := LEG
 	var swing := lerpf(0.55, 0.95, run) * lerpf(0.6, 1.0, a)
 	_walk = fmod(_walk + Limbs.turn(sp * dt, leg, swing), TAU)
 	var s := sin(_walk)
@@ -4019,7 +4047,8 @@ func _act(sp: float, dist: float) -> void:
 			return
 	_dine = maxf(0.0, _dine - dt) if state == "sit" else 0.0
 	_bowl(_dine > 0.0 and dist < 30.0)
-	_stoop(dt)
+	if not stooped:
+		_stoop(dt)
 	if (state == "sit" or _under and state == "idle") and sp < 0.2:
 		# Сидит у огня: ноги вперёд, руки на коленях.
 		_sk.shift("hips", Vector3(0, -0.53, 0), k)

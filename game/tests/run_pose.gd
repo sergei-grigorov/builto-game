@@ -126,7 +126,43 @@ static func compare(tree: SceneTree) -> Array:
 	return [turn, place, n, float(was) / n, float(now) / n]
 
 
+## Шаг целиком в ядре против того же счёта в скрипте: [худшая разница поворота, худшая разница места ноги в круге].
+static func stride(tree: SceneTree) -> Array:
+	var a := _bones()
+	var b := _bones()
+	tree.root.add_child(a)
+	tree.root.add_child(b)
+	var p := BuiltoPose.new()
+	var q := BuiltoPose.new()
+	for r: Array in [[p, a], [q, b]]:
+		r[0].setup(r[1], PackedVector3Array(REST))
+		r[0].track(PackedInt32Array([0, 5, 6, 1, 3, 4, 2]))
+	var one := 1.0
+	var two := 1.0
+	var turn := 0.0
+	var far := 0.0
+	for f in 300:
+		var dt: float = [STEP, STEP * 2.0, STEP * 3.0][f / 30 % 3]
+		var sp: float = [0.0, 0.7, 1.6, 3.2, 5.0][f / 20 % 5]
+		var tm := f * 0.05
+		var snap := f % 71 == 0
+		var go := clampf(sp / 0.9, 0.0, 1.0)
+		var run_ := clampf((sp - 2.2) / 2.2, 0.0, 1.0)
+		var swing := lerpf(0.55, 0.95, run_) * lerpf(0.6, 1.0, go)
+		one = fmod(one + Limbs.turn(sp * dt, 0.65, swing), TAU)
+		p.walk(1.0 if snap else 1.0 - exp(-dt * 14.0), 1.0 - exp(-dt * 5.0), sin(one), swing, go, run_, 0.65, 0.022, 0.2, tm, f / 40 % 3)
+		two = q.stroll(dt, sp, two, snap, 0.65, 0.022, 0.2, tm, f / 40 % 3).x
+		far = maxf(far, absf(angle_difference(one, two)))
+		for i in REST.size():
+			turn = maxf(turn, (a.get_bone_pose_rotation(i) - b.get_bone_pose_rotation(i)).length() * 2.0)
+	a.queue_free()
+	b.queue_free()
+	return [turn, far]
+
+
 func run(t: Node, _seed: int) -> void:
+	var s := stride(t.get_tree())
+	t.ok(s[0] < 0.002 and s[1] < 0.001, "шаг в ядре тот же: поворот до %.6f рад, нога в круге до %.6f рад" % s)
 	var r: Array = await compare(t.get_tree())
 	print("ПОЗА: прежний счёт %.2f мкс, в ядре %.2f мкс на человека" % [r[3], r[4]])
 	t.ok(r[0] < 0.001 and r[1] < 0.0001, "поза идущего в ядре та же: поворот до %.6f рад, место до %.6f м за %d кадров" % [r[0], r[1], r[2]])

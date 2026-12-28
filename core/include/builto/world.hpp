@@ -129,6 +129,8 @@ public:
     /// Верх земли в столбце, если спускаться с высоты from.
     [[nodiscard]] float surface(float x, float z, float from) const;
     [[nodiscard]] float top(float x, float z) const;
+    /// Высота рельефа без правок: то же, что gen().height, но повторный вопрос даром.
+    [[nodiscard]] float height(float x, float z) const;
     /// Пусто ли под этим местом где-то между метром и deep: вход в пещеру, тонкий свод или яма.
     [[nodiscard]] bool hollow(float x, float z, float deep) const;
 
@@ -223,6 +225,13 @@ private:
     void mesh_fine(MeshData& out, ChunkKey part) const;
     [[nodiscard]] MeshData mesh_plain(ChunkKey corner, int n) const;
     [[nodiscard]] float surface_nl(float x, float z, float from) const;
+    [[nodiscard]] float down(std::int32_t ix, std::int32_t iz, std::int32_t from,
+                             const Column& c) const;
+    struct Seen; // память потока о том, что он недавно спрашивал
+    [[nodiscard]] Seen& seen() const;
+    [[nodiscard]] Column column_seen(float x, float z) const;
+    [[nodiscard]] float ground_seen(std::int32_t ix, std::int32_t iz, std::int32_t iy) const;
+    [[nodiscard]] static std::uint64_t next_serial();
     [[nodiscard]] float level_nl(std::int32_t cx, std::int32_t cz) const;
 
     Generator gen_;
@@ -239,6 +248,8 @@ private:
     std::unordered_map<ChunkKey, std::unique_ptr<Edit>, KeyHash> edits_;
     std::unordered_set<ChunkKey, KeyHash> fine_; // части 8 м, построенные мелкой сеткой
     std::unordered_map<ChunkKey, float, KeyHash> wet_;
+    std::uint64_t serial_ = next_serial(); // у каждого мира свой: память потока не спутает их
+    std::atomic<std::uint64_t> stamp_{0}; // растёт с каждой правкой земли и воды
 };
 
 } // namespace builto

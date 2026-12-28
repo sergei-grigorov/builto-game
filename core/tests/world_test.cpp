@@ -1284,3 +1284,39 @@ TEST_CASE("Кто меняет землю, не ждёт, пока её чита
         t.join();
     CHECK(took.count() < 5.0);
 }
+
+TEST_CASE("Повторный вопрос о земле и воде даёт то же, что и первый, и после правки тоже") {
+    World w(7);
+    const Generator& g = w.gen();
+    const auto same = [&](const World& a, const World& b) {
+        int bad = 0;
+        for (int turn = 0; turn < 3; ++turn) // второй и третий раз отвечает память
+            for (int i = 0; i < 400; ++i) {
+                const float x = static_cast<float>(i % 20) * 0.31F - 3,
+                            z = static_cast<float>(i / 20) * 0.37F - 3;
+                const float y = g.height(x, z);
+                bad += a.top(x, z) == b.top(x, z) ? 0 : 1;
+                bad += a.surface(x, z, y + 2) == b.surface(x, z, y + 2) ? 0 : 1;
+                bad += a.surface(x, z, y - 1) == b.surface(x, z, y - 1) ? 0 : 1;
+                bad += a.density(x, y + 0.5F, z) == b.density(x, y + 0.5F, z) ? 0 : 1;
+                bad += a.water_level(x, z) == b.water_level(x, z) ? 0 : 1;
+                bad += a.height(x, z) == y ? 0 : 1;
+            }
+        return bad;
+    };
+    World other(7);
+    CHECK(same(w, other) == 0);
+    // Одинаковые правки в двух мирах: первый перед этим уже всё спрашивал, второй - ещё нет.
+    World late(7);
+    for (World* q : {&w, &late}) {
+        const float y = g.height(0, 0);
+        (void)q->dig({0, y, 0}, 1.6F, 1.0F, 1.0F);
+        (void)q->pour({2, g.height(2, 1), 1}, 1.5F, M_DIRT);
+        (void)q->flood(0, 0, 3);
+    }
+    CHECK(same(w, late) == 0);
+    CHECK(w.top(0, 0) < g.height(0, 0) - 0.5F);
+    // Другой мир на том же месте в памяти старых ответов не получает.
+    const World sea(8);
+    CHECK(sea.height(3, 4) == Generator(8).height(3, 4));
+}

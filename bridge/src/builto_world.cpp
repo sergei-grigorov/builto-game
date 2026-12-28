@@ -257,7 +257,7 @@ Dictionary BuiltoWorld::column(double x, double z) const {
     return d;
 }
 double BuiltoWorld::height(double x, double z) const {
-    return world_->gen().height(f(x), f(z));
+    return world_->height(f(x), f(z));
 }
 int BuiltoWorld::biome(double x, double z) const {
     return world_->gen().column(f(x), f(z)).biome;

@@ -3,6 +3,7 @@
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/core/class_db.hpp>
 
+#include <algorithm>
 #include <cmath>
 
 using namespace godot;
@@ -148,6 +149,20 @@ bool BuiltoPose::walk(double k, double head_k, double s, double swing, double a,
     return on;
 }
 
+Vector2 BuiltoPose::stroll(double dt, double sp, double phase, bool snap, double leg, double sole,
+                           double look, double tm, int carry) {
+    constexpr double TURN = 6.283185307179586;
+    const double a = std::clamp(sp / 0.9, 0.0, 1.0);
+    const double run = std::clamp((sp - 2.2) / 2.2, 0.0, 1.0);
+    const double k = snap ? 1.0 : 1.0 - std::exp(-dt * 14.0);
+    const double swing = (0.55 + (0.95 - 0.55) * run) * (0.6 + (1.0 - 0.6) * a);
+    // Какой частью круга живёт нога, чтобы стопа не скользила, см. Limbs.turn.
+    phase = std::fmod(phase + sp * dt * TURN / std::max(0.05, 4.0 * leg * std::sin(swing)), TURN);
+    const bool on = walk(k, 1.0 - std::exp(-dt * 5.0), std::sin(phase), swing, a, run, leg, sole,
+                         look, tm, carry);
+    return Vector2(static_cast<real_t>(phase), on ? 1.0F : 0.0F);
+}
+
 Quaternion BuiltoPose::turned(int bone) const {
     return has(bone) ? bones_[static_cast<std::size_t>(bone)].now : Quaternion();
 }
@@ -179,6 +194,9 @@ void BuiltoPose::_bind_methods() {
     ClassDB::bind_method(D_METHOD("walk", "k", "head_k", "s", "swing", "a", "run", "leg", "sole",
                                   "look", "tm", "carry"),
                          &BuiltoPose::walk);
+    ClassDB::bind_method(
+        D_METHOD("stroll", "dt", "sp", "phase", "snap", "leg", "sole", "look", "tm", "carry"),
+        &BuiltoPose::stroll);
     ClassDB::bind_method(D_METHOD("turned", "bone"), &BuiltoPose::turned);
     ClassDB::bind_method(D_METHOD("wanted"), &BuiltoPose::wanted);
     ClassDB::bind_method(D_METHOD("given"), &BuiltoPose::given);
