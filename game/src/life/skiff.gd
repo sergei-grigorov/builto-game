@@ -207,7 +207,7 @@ func think() -> void:
 				if men.size() < 2:
 					if host.may_hire():
 						_call_men()
-				elif men.all(func(q: Person) -> bool: return q.brain is Boatman and (q.brain as Boatman).in_boat):
+				elif men.all(func(q: Person) -> bool: return q.brain is Boatman and (q.brain as Boatman).in_boat and q.boarding == null):  # сели, а не только ступили в воду
 					crewed = 2
 					_t = 3.0
 			elif crewed == 2 and not _day():
@@ -521,6 +521,8 @@ class Boatman extends Brain:
 		if _pts.is_empty():
 			_pts = Dockside.road(boat.v, q.global_position, Dockside.step_out(boat.v, boat.place()))
 		var to := Brain.to(q, _pts[0])
+		if _pts.size() == 1 and to.length() < 1.3 and boat.global_position.distance_to(boat.place()) > 3.0:
+			return [Vector3.ZERO, 0.0]  # лодка ушла: ждёт её на берегу, а не плывёт за ней
 		_late += dt
 		if to.length() < (1.3 if _pts.size() == 1 else 0.9) or _late > 40.0 and _pts.size() == 1:
 			_pts.pop_front()

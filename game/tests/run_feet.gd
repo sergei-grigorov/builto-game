@@ -124,8 +124,8 @@ class Meter extends Node:
 
 	## Сидит, спит, плывёт, лезет или в прыжке: подошвы тут не мерка.
 	func _sits(q: Person, p: Vector3) -> bool:
-		if q.state in ["sit", "sleep"] or q._lying or q._afloat or q._swim > 0.05 or q.tied or q.hover > 0.0:
-			return true
+		if q.state in ["sit", "sleep"] or q._lying or q._afloat or q._swim > 0.05 or q.tied or q.hover > 0.0 and _boat(q) == null:
+			return true  # ждёт мостовой; гребцу ждать нечего, у него есть лодка
 		if q.brain and q.brain.task in ["climb", "nail"] or not q._way.is_empty() or absf(q.velocity.y) > 0.4:
 			return true  # лезет, прыгнул или падает по-настоящему
 		var step: Dictionary = q._steps[0] if not q._steps.is_empty() else {}
@@ -363,6 +363,7 @@ func _boats(m: Meter, w: Dictionary, mins: float, f: Transform3D) -> void:
 	print("    место лодки: глубина %.2f, до выхода %.1f м" % [Dockside._deep(o.place()), G.flat(Dockside.step_out(w, o.place())).distance_to(G.flat(o.place()))])
 	await T.till(func() -> bool: return is_instance_valid(o) and o.crewed == 2 and o.men.size() == 2, 90.0)
 	T.ok(is_instance_valid(o) and o.crewed == 2, "двое сели в лодку")
+	T.ok(is_instance_valid(o) and o.men.all(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).boarding == null), "лодка собралась идти, когда оба уже на банках")
 	await _watch(m, mins * 30.0, f * Vector3(0, 0.6, -5))
 	if not is_instance_valid(o):
 		return
@@ -408,6 +409,15 @@ func _f(_mins: float) -> void:
 		T.ok(is_nan(Person.lofty(h)) and absf(q.global_position.y - G.world.top(q.global_position.x, q.global_position.z)) < 0.12, "%s: слез на землю, выше неё на %.2f, отошёл на %.1f м" % [list[i], q.global_position.y - G.world.top(q.global_position.x, q.global_position.z), G.flat(q.global_position).distance_to(G.flat(o + Vector3((i - 2) * 2.6, 0, 0)))])
 		G.folk.people.erase(q)
 		q.queue_free()
+	# Издали стоит, а опоры под ним нет: падает, а не висит.
+	var far := o + Vector3(0, 0, -27.0)
+	far.y = G.world.top(far.x, far.z)
+	var q := Brain.spawn(v, 70, "farmer", far, Stay.new(), true)
+	q.global_position = far + Vector3(0, 1.5, 0)
+	await T.sec(2.0)
+	T.ok(q._afar and q.global_position.y - G.world.top(q.global_position.x, q.global_position.z) < 0.3, "издали без опоры не висят: в %.0f м, над землёй %.2f" % [q.global_position.distance_to(P.global_position), q.global_position.y - G.world.top(q.global_position.x, q.global_position.z)])
+	G.folk.people.erase(q)
+	q.queue_free()
 
 
 class Stay extends Brain:

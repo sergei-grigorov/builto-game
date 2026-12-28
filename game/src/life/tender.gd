@@ -68,10 +68,14 @@ func man_up(v: Dictionary, i: int) -> void:
 		o.boat = self
 		o.i = i
 		var out := Boarding.hold_out(ship) if _from_ship() and is_instance_valid(ship) and not Boarding.hidden(global_position) else []
-		var q := Brain.spawn(v, 100 + (int(t.get("id", 0)) + slot * 3 + i) % 50, "fisher", global_position, o, not out.is_empty())
+		# Шлюпка, что ещё висит у борта, - тоже шлюпка: под ней вода, а не настил, на котором ждут. Иначе гребца ставило рядом с банкой,
+		# шлюпку спускали без него, и он оставался в воздухе.
+		var sit := out.is_empty() and (Comings.aboard(global_position) or Seaway.depth(global_position) > 0.25)
+		var q := Brain.spawn(v, 100 + (int(t.get("id", 0)) + slot * 3 + i) % 50, "fisher", global_position, o, sit or not out.is_empty())
 		men.append(q)
-		if out.is_empty() and Comings.aboard(global_position):
-			q.hover = 0.0
+		if sit or not out.is_empty():
+			q.hover = 0.0  # опора у него есть: банка или палуба
+		if sit:
 			q.inbound = Vector3.INF
 			q.global_position = seat(i)[0]  # сразу на банке, а не на дне под шлюпкой
 			q.reset_physics_interpolation()

@@ -1044,6 +1044,7 @@ func _each_step(dt: float) -> void:
 	if _afloat and not off and _pier_up(dt):
 		return
 	if off:
+		_rest = 0.0  # подойдут ближе - опору проверит сразу, а не поверит той, что была до дальнего хода
 		var lift := _rise if global_position.is_equal_approx(_rose_at) else 0.0
 		global_position.y -= lift
 		if sp <= 0.0 and d < 70.0 and (not (state in ["sit", "sleep"]) or _on_lap(_elbow(dt, 0.8))):
@@ -1190,6 +1191,9 @@ var _rose_at := Vector3.INF
 ## Издали идёт по высотам рельефа, а под ногами бывает штабель, бревно и сама сетка земли чуть иная: без этого стоял в них по колено.
 func _stand_up(dt: float, d: float, was: float) -> void:
 	_rise_t -= dt
+	if state != "idle" or _afloat:
+		_void = false
+		_sink = 0.0
 	if d > 70.0 or _afloat or _swim > 0.0:
 		_rise_to = 0.0
 	elif _rise_t <= 0.0 or state == "walk" and d < 45.0:
@@ -1217,9 +1221,41 @@ func _stand_up(dt: float, d: float, was: float) -> void:
 			_shed(p, h, dt)
 		elif _rise_to > STEP:
 			_over_rail(p, h, dt)
+		_void = h.is_empty() and _baseless(p)
 	_rise = move_toward(was, _rise_to, dt * 8.0)
 	global_position.y += _rise
+	if _void:
+		_sink_down(dt)
 	_rose_at = global_position
+
+
+var _void := false  # стоит издали, а под ногами пусто
+var _sink := 0.0  # падает, м/с
+
+
+## Издали на месте стоят без шагов, и высоту никто не правил: чья опора пропала или кто сошёл с края и встал, висел бы, пока не пойдёт.
+func _baseless(p: Vector3) -> bool:
+	if state != "idle" or _lying or not _steps.is_empty() and (_steps[0].get("high", false) or _steps[0].has("ride") or _steps[0].has("rising")):
+		return false
+	if Dockside.pave(p) > p.y - 0.6 or G.world.surface(p.x, p.z, p.y + 0.5) > p.y - 0.3:
+		return false
+	return G.ray(p + Vector3(0, 0.8, 0), p - Vector3(0, 0.6, 0), G.SOLID, [get_rid()] as Array[RID]).is_empty()
+
+
+func _sink_down(dt: float) -> void:
+	var p := global_position
+	_sink = minf(_sink + 13.0 * dt, 14.0)
+	var h := G.ray(p + Vector3(0, 0.3, 0), p - Vector3(0, 8.0, 0), G.SOLID, [get_rid()] as Array[RID])
+	var low := maxf((h.position as Vector3).y if not h.is_empty() else -INF, G.world.surface(p.x, p.z, p.y + 0.5))
+	var l := G.water.level(p)
+	if l > -900.0 and l - low > SWIM * scale.y:
+		low = l - DRAFT * scale.y
+	global_position.y = maxf(p.y - _sink * dt, minf(low, p.y))
+	velocity = Vector3(0, -_sink, 0)
+	if global_position.y <= low + 0.01:
+		_void = false
+		_sink = 0.0
+		velocity = Vector3.ZERO
 
 
 ## Издали оказался внутри цоколя, штабеля или бочки: выходит из него ближним боком, а не стоит в нём по пояс.
