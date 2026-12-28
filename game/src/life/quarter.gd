@@ -8,7 +8,7 @@ extends RefCounted
 const SHOW := 460.0
 const FINE: Array[float] = [34.0, 40.0, 62.0]  # ближе - подробная модель, дальше - простая; по качеству картинки
 const BARE: Array[float] = [56.0, 70.0, 100.0]  # ещё дальше - самая простая
-const NEAR := 34.0
+const NEAR := 44.0  # раскладка идёт порциями, и начинать надо раньше: до самого дома на бегу секунд шесть
 const AWAY := 56.0
 const INSIDE := 10.0  # до стены шесть метров: обстановку вносят сразу
 const SPARE := 2  # столько домов раскрываем сверх предела, если они прямо по дороге
@@ -41,13 +41,10 @@ class Town:
 	var vanes := {}  # номер -> крылья, колесо, стрелки, см. Vanes
 	var real := {}  # номер -> {ids, todo, done}
 	var dirty := true
-	var welds := {}  # имя сросшейся кучи далёких домов -> сетка, пусто - ещё лепят
 	var sorting := {}  # картинка города, которую сейчас раскладывают по порциям, см. _draw
 	var busy := false
 	var box := AABB()
 	var lit := false
-	var baked_at := 0
-	var sewn := false
 	var baked := -1  # сколько видов домов было готово, когда рисовали неполный город
 	var aged := -9.0  # когда ветшание смотрели в последний раз, см. Ruins
 	var stony := 0
@@ -1598,10 +1595,20 @@ func _watch(id: String, me: Vector3) -> void:
 	var t: Town = towns[id]
 	var d := G.flat(t.v.p).distance_to(G.flat(me))
 	if d > SHOW + 80.0:
+		# Уходим и из города по частям: по дому за обход, потом его кучи.
+		if G.player.active and not t.real.is_empty():
+			_fold(t, t.real.keys()[0], false, true)
+			return
+		if G.player.active and not (t.drop.is_empty() and t.shed.is_empty()):
+			return  # детали ещё разбирают, см. _work
 		for i: int in t.real.keys():
 			_fold(t, i, true)
 		_clear(t, 1e9)
-		t.node.queue_free()
+		for n: Node in t.node.get_children():
+			if n is Node3D:
+				(n as Node3D).visible = false
+			G.build._waste.append(n)
+		G.build._waste.push_front(t.node)  # сам - последним
 		t.ward.clear()
 		towns.erase(id)
 		return
@@ -1671,8 +1678,8 @@ func _scan(t: Town, me: Vector3) -> void:
 	t.drafts = -1  # раскрываем их в _work
 
 
-const AHEAD := 64.0  # чертежи домов готовят отсюда, раньше, чем дом понадобится: см. NEAR
-const DRAFTS := 3  # столько чертят сразу
+const AHEAD := 80.0  # чертежи домов готовят отсюда, раньше, чем дом понадобится: см. NEAR
+const DRAFTS := 4  # столько чертят сразу
 static var _drafting := 0
 static var _drawings := 0  # сколько чертежей уже готово
 
@@ -2004,11 +2011,6 @@ func _work(t: Town, me: Vector3) -> void:
 		elif t.baked != _mesh.size():
 			# Какие дома уже вылеплены, те и показываем, а не ждём все.
 			t.baked = _mesh.size()
-			t.baked_at = Time.get_ticks_msec()
-			t.sewn = false
-			_sort(t, me)
-		elif not t.sewn and Time.get_ticks_msec() - t.baked_at > 3000:
-			t.sewn = true  # новых моделей давно нет: сливаем далёкие, какие есть. Иначе один непоспевший вид держал бы весь город порознь
 			_sort(t, me)
 		G.cost(&"город", u)
 	# Модель уходит, только когда детали уже нарисованы: иначе дом мигал бы. Проверяем до раскладки следующих:
@@ -2032,10 +2034,10 @@ func _work(t: Town, me: Vector3) -> void:
 	if order.size() > 1:
 		order.sort_custom(func(a: int, b: int) -> bool: return _turn(t.v.lots[a], me) < _turn(t.v.lots[b], me))
 	var rush: bool = not order.is_empty() and _turn(t.v.lots[order[0]], me) < CLOSE
-	var some: bool = not t.drop.is_empty() or not t.shed.is_empty() or order.any(func(i: int) -> bool: return not t.real[i].has("plan")) or t.real.values().any(func(r: Dictionary) -> bool: return r.get("seen", false) and not ((r.rest as Array).is_empty() and (r.loft as Array).is_empty()))
-	if not some or not G.turn(&"дом", 3.0 if rush else 1.0):
+	var some: bool = not t.drop.is_empty() or not t.shed.is_empty() or order.any(func(i: int) -> bool: return not t.real[i].has("plan")) or t.real.values().any(func(r: Dictionary) -> bool: return (r.get("seen", false) or r.has("keep")) and not ((r.rest as Array).is_empty() and (r.loft as Array).is_empty()))
+	if not some or not G.turn(&"дом", 3.0 if rush else 1.0, rush):
 		return
-	_quota = PORTION if G.player.active else 1 << 20
+	_quota = (PORTION * 2 if rush else PORTION) if G.player.active else 1 << 20
 	if not rush:
 		_clear(t, G.spare(500, 150))
 	_furnish(t, me, not order.is_empty())
@@ -2051,6 +2053,8 @@ func _work(t: Town, me: Vector3) -> void:
 				return
 		r.done = true
 		G.build.hurry(r.ids)
+		if r.has("keep") and (r.rest as Array).is_empty():
+			_kept(t, i)
 
 
 const UPPER := 2.05  # выше пола на столько с запасом - уже второй этаж
@@ -2072,8 +2076,8 @@ func _furnish(t: Town, me: Vector3, busy: bool) -> void:
 			r.rest = r.loft
 			r.loft = []
 			r.up = true
-		if r.get("seen", false) and not (r.rest as Array).is_empty():
-			var d := _turn(t.v.lots[i], me)
+		if (r.get("seen", false) or r.has("keep") and r.done) and not (r.rest as Array).is_empty():
+			var d := _turn(t.v.lots[i], me) if not r.has("keep") else 0.0
 			if d < best:
 				best = d
 				one = i
@@ -2086,6 +2090,8 @@ func _furnish(t: Town, me: Vector3, busy: bool) -> void:
 		r.ids.append(_put(r.rest.pop_front()))
 	if (r.rest as Array).is_empty():
 		G.build.land(r.ids)
+		if r.has("keep"):
+			_kept(t, one)
 
 
 const PORTION := 24  # деталей за раз: около миллисекунды на машине прогонов, шесть - на телефоне. По времени меряли и прежде, но быстрая
@@ -2156,9 +2162,12 @@ static func _cool(r: Dictionary) -> void:
 
 
 ## Свернуть дом обратно в модель, если его никто не трогал.
-func _fold(t: Town, i: int, quick := false) -> void:
-	Laps.made(&"дом свёрнут")
+## gone - город остался далеко позади: модель на смену ставить незачем.
+func _fold(t: Town, i: int, quick := false, gone := false) -> void:
 	var r: Dictionary = t.real[i]
+	if r.has("keep") and not quick:
+		return  # дотронулись: он останется
+	Laps.made(&"дом свёрнут")
 	if r.done and not quick:
 		# Внутри или на стене чужие детали: дом остаётся настоящим.
 		var l: Array = t.v.lots[i]
@@ -2171,7 +2180,7 @@ func _fold(t: Town, i: int, quick := false) -> void:
 	t.shed.append(r.ids)
 	if quick:
 		_clear(t, 1e9)
-	elif not t.fine.has(i) and cooked(t.v.lots[i][4]):
+	elif not gone and not t.fine.has(i) and cooked(t.v.lots[i][4]):
 		# Модель - сразу: до ближайшей перерисовки вместо дома зияло бы пустое место.
 		t.fine[i] = _still(t, model(t.v.lots[i][4])[0], xf(t.v.lots[i]) * SNUG)
 		_curb(t, i)
@@ -2203,11 +2212,29 @@ func _clear(t: Town, us: float) -> void:
 
 
 ## Дом теперь сам по себе: детали сохраняются, модель больше не нужна.
+## Обстановку, которой в нём ещё нет, вносят порциями, как всегда, но не выбирая расстояния: разом это три сотни деталей, и в пожар их ставили
+## в одном кадре у каждого занявшегося дома.
 func _keep(t: Town, i: int) -> void:
 	var r: Dictionary = t.real[i]
-	_now(r)
-	for q: Array in r.todo + r.rest + r.loft:
-		r.ids.append(_put(q))
+	if r.has("keep"):
+		return
+	if r.has("plan") or (r.todo as Array).is_empty() and (r.rest as Array).is_empty() and (r.loft as Array).is_empty() or not G.player.active:
+		_now(r)
+		for q: Array in r.todo + r.rest + r.loft:
+			r.ids.append(_put(q))
+		r.todo = []
+		r.rest = []
+		r.loft = []
+		_kept(t, i)
+		return
+	r.keep = true
+	r.rest = r.rest + r.loft
+	r.loft = []
+
+
+## Всё на местах: дом больше не чертёж.
+func _kept(t: Town, i: int) -> void:
+	var r: Dictionary = t.real[i]
 	G.build.hurry(r.ids)
 	for id: int in r.ids:
 		if G.build.parts.has(id):
@@ -2493,7 +2520,7 @@ func _spot(t: Town, i: int, l: Array) -> Dictionary:
 		return q
 	var f := xf(l)
 	var key: String = l[4]
-	q = {"key": key, "y": l[1], "bare": bare(key), "f": f, "at": Vector2(l[0], l[2]), "near": key + "#1" + _plot(l, PLOT), "far": key + "#3" + _plot(l, PLOT * 4.0), "tile": _plot(l, PLOT * 4.0), "lamp": key + "#2" + _plot(l, PLOT * 4.0), "shade": "~" + key + "#4", "lit": absi(hash([t.v.id, i])) % 10 < 7}
+	q = {"key": key, "y": l[1], "bare": bare(key), "f": f, "at": Vector2(l[0], l[2]), "near": key + "#1" + _plot(l, PLOT), "far": key + "#3" + _plot(l, PLOT * 4.0), "lamp": key + "#2" + _plot(l, PLOT * 4.0), "shade": "~" + key + "#4", "lit": absi(hash([t.v.id, i])) % 10 < 7}
 	if not q.bare:
 		q.base = ("base_s" if key[0] in ["s", "p"] else "base_l") + _plot(l, PLOT * 4.0)
 		q.stone = f * _base(l)
@@ -2521,48 +2548,8 @@ const SORT := 400  # мкс на раскладку домов по кучам �
 
 
 func _sort(t: Town, me: Vector3) -> void:
-	t.sorting = {"i": 0, "here": G.flat(me), "groups": {}, "seen": {}, "plain": {}, "shut": {}, "lots": t.v.get("lots", []), "far": {}, "weld": Weld.on and (t.sewn or _cooked(t)) and not G._snowy and not G.inked}
+	t.sorting = {"i": 0, "here": G.flat(me), "groups": {}, "seen": {}, "plain": {}, "shut": {}, "lots": t.v.get("lots", [])}
 	_draw(t)
-
-
-static var _lone: Dictionary = {}  # виды домов, которые ни с чем не слить
-const WELD := 66.0  # дальше рисунок на стенах сошёл на нет (lite.gdshader), и краске всё равно, чья это стена
-
-
-## Далёкие дома квартала - одной сеткой: почти каждый своего вида, и множеств выходило столько же, сколько домов. Правда - сетки готовы.
-func _welded(t: Town, j: Dictionary) -> bool:
-	var ready_ := true
-	for tile: String in j.far:
-		var one: Array = j.far[tile]
-		var name := "=%s:%d" % [tile, hash(one[0])]
-		var mid: Vector3 = (one[1][0][1] as Transform3D).origin
-		if not t.mm.has(name) and t.welds.get(name) == null:
-			var rows: Array = (one[1] as Array).map(func(q: Array) -> Array: return [model(q[0])[3], q[1], q[0]])
-			if not G.player.active:
-				t.welds[name] = Weld.join(rows, mid)
-			elif not t.welds.has(name):
-				t.welds[name] = null
-				G.rush(func() -> void:
-					var m := Weld.join(rows, mid)
-					(func() -> void:
-						if m == null:
-							# Среди них есть вид, который слить нельзя: он останется своей кучей, а прочие попробуем снова.
-							for q: Array in rows:
-								if Weld._of(q[0]).is_empty():
-									_lone[q[2]] = true
-							t.welds.erase(name)
-							_upset(t)
-						else:
-							t.welds[name] = m).call_deferred())
-			if t.welds.get(name) == null and G.player.active:
-				ready_ = false
-				continue
-		if t.mm.has(name) or t.welds.get(name) != null:
-			j.groups[name] = [[0], [Transform3D(Basis.IDENTITY, mid)]]
-			continue
-		for i in (one[0] as Array).size():  # не слились: каждый вид своей кучей, как вблизи
-			_put_in(j.groups, _spot(t, one[0][i][0], j.lots[one[0][i][0]]).far, one[0][i][0], one[1][i][1])
-	return ready_
 
 
 ## Какой дом каким показать. Сперва по порциям раскладываем их по кучам, ничего не трогая, а потом картинка меняется вся разом.
@@ -2601,12 +2588,7 @@ func _draw(t: Town) -> void:
 		# Проступающую подробную модель держит простая, пока та не проявится вся.
 		if not fine or t.rising.has(i) or t.fine.get(i) == null and t.plain.has(i) and G.player.active:
 			plain[i] = true
-			if j.weld and gap > WELD and gap >= simple and not _lone.has(l[4]) and G.noted(model(l[4])[3], "soil") == null:
-				var one: Array = (j.far as Dictionary).get_or_add(spot.tile, [[], []])
-				one[0].append([i, l[4], l[1]])
-				one[1].append([l[4], f])
-			else:
-				_put_in(groups, spot.near if gap < simple else spot.far, i, f)
+			_put_in(groups, spot.near if gap < simple else spot.far, i, f)
 		if not spot.bare:
 			# Детали уже раскладываются: общий камень уходит под плиты террасы, иначе рябит сквозь них.
 			var sunk: bool = t.real.has(i)
@@ -2614,7 +2596,7 @@ func _draw(t: Town) -> void:
 		if t.lit and spot.lit:
 			_put_in(groups, spot.lamp, i, f)
 	j.i = lots.size()
-	if not _welded(t, j) or not G.turn(&"город"):
+	if not G.turn(&"город"):
 		return
 	t.sorting = {}
 	Laps.made(&"картинка города")
@@ -2673,9 +2655,9 @@ func _draw(t: Town) -> void:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			var bare := name.trim_prefix("~").get_slice("@", 0)
-			mm.mesh = t.welds[name] if name.begins_with("=") else G.mesh(Build.far_mesh("ashlar", "p_ashlar")) if bare == "base_s" else G.mesh(Build.far_mesh("block", "p_block")) if bare == "base_l" else model(bare.get_slice("#", 0))[int(bare.get_slice("#", 1))]
+			mm.mesh = G.mesh(Build.far_mesh("ashlar", "p_ashlar")) if bare == "base_s" else G.mesh(Build.far_mesh("block", "p_block")) if bare == "base_l" else model(bare.get_slice("#", 0))[int(bare.get_slice("#", 1))]
 			n.multimesh = mm
-			n.material_override = G.mat("lite") if name.begins_with("=") else G.mat("caster" if name.begins_with("~") else "multi:plain") if name.begins_with("~") or bare.ends_with("#2") else _coat(mm.mesh)
+			n.material_override = G.mat("caster" if name.begins_with("~") else "multi:plain") if name.begins_with("~") or bare.ends_with("#2") else _coat(mm.mesh)
 			t.node.add_child(n)
 			Shade.cast(n, name.begins_with("~"), name.begins_with("~"))
 			t.mm[name] = n
@@ -2687,7 +2669,6 @@ func _draw(t: Town) -> void:
 		n.multimesh.instance_count = list.size()
 		for i in list.size():
 			n.multimesh.set_instance_transform(i, list[i])
-	t.welds.clear()
 
 
 # --- рост

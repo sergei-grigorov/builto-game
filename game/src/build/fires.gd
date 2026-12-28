@@ -84,15 +84,36 @@ func _each_frame(dt: float) -> void:
 	_age += dt
 	_tick -= dt
 	if _tick > 0.0:
+		# Секунду всех очагов проживаем по нескольку за кадр: в пожар их четыре десятка, и рушили они опоры все разом.
+		var until := Time.get_ticks_usec() + G.us(4000)
+		while not _due.is_empty():
+			_smoulder(_due.pop_back())
+			if Time.get_ticks_usec() > until:
+				break
 		return
+	while not _due.is_empty():
+		_smoulder(_due.pop_back())  # не успели за секунду - кадры длинные
 	_tick = 1.0
 	_soot -= 1
+	_black = _soot <= 0
 	var hot: Array[Vector3] = []
 	for id: int in burning:
 		hot.append((burning[id].node as Node3D).global_position)
 	if not hot.is_empty() or not Plume.all.is_empty():
 		Plume.tick(hot, 1.0)
-	for id: int in burning.keys():
+	_due = burning.keys()
+	if _soot <= 0:
+		_soot = 3  # чернеют разом, раз в три секунды: стену каждый раз собирают заново
+	for key: Variant in wild.keys():
+		_wild_step(key)
+
+
+var _due: Array = []  # чью секунду ещё не прожили
+var _black := false
+
+
+func _smoulder(id: int) -> void:
+	for once in 1:
 		if not burning.has(id):
 			continue  # прогорела опора, и эта деталь рухнула вместе с ней
 		var q: Dictionary = burning[id]
@@ -106,7 +127,7 @@ func _each_frame(dt: float) -> void:
 				part_gone(id)
 				continue
 		q.t -= 1.0
-		if _soot <= 0 and q.t < q.all * 0.75:
+		if _black and q.t < q.all * 0.75:
 			Paint.scorch(p)
 		if G.rng.randf() < 0.05:
 			for nb in G.build.structure.neighbors(id):
@@ -119,12 +140,6 @@ func _each_frame(dt: float) -> void:
 			G.build.spill(p)
 			G.build.remove(id, true)
 			Fx.dust(p.xf.origin, 0.9, Color("4a4644"))
-
-
-	if _soot <= 0:
-		_soot = 3  # чернеют разом, раз в три секунды: стену каждый раз собирают заново
-	for key: Variant in wild.keys():
-		_wild_step(key)
 
 
 static func burns(id: String) -> bool:

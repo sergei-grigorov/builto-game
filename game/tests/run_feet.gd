@@ -107,7 +107,7 @@ class Meter extends Node:
 			elif y - top > (0.16 if deck else UP):
 				kind = "air"
 				how = minf(y - top, 9.0)
-			elif mid - y > DOWN:
+			elif mid - y > (0.1 if deck else DOWN):  # на палубе доски и шпангоуты неровные, сантиметр над порогом не виден
 				kind = "sunk"
 				how = mid - y
 		for k: String in ["air", "sunk", "over", "upright", "perch"]:
@@ -314,6 +314,7 @@ func _v(mins: float) -> void:
 		q._drop_steps()
 		var wet := f * Vector3(3.2, 0, -5.0)
 		q.global_position = Vector3(wet.x, Boarding.sole(wet), wet.z)
+		T.guard._was.erase(q.get_instance_id())  # в воду его ставит сама проверка: это не прыжок
 		q._steps = [Freight.ride([{"p": out, "do": "drop", "t": 60.0, "carry": "", "fn": Callable()}], "")]
 		var up: bool = await T.till(func() -> bool: return is_instance_valid(q) and G.flat(q.global_position).distance_to(G.flat(out)) < 0.2, 20.0)
 		T.ok(up and absf(q.global_position.y - f.origin.y - 0.605) < 0.06, "из воды вылез на доски: %.2f над водой" % (q.global_position.y - f.origin.y))

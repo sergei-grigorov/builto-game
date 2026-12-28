@@ -2,7 +2,7 @@ extends RefCounted
 ## Куда уходит кадр в маленьком городке и в лесу. Буквы: p - процессор по функциям, без экрана, движку нужен ключ -d (к вводу подать «yes c»);
 ## c - сколько всего считает главный поток, стоя и на бегу; e - сколько из этого уходит без каждой части игры и сколько чего движок ведёт;
 ## n - кто держит множественные сетки и во что обошлось бы слить их по участкам; f - соседи по клеткам те же, что перебором, и сколько скелетов тронуто;
-## d - вызовы и треугольники по видам и подготовка кадра, в окне; w - сросшиеся сетки против прежних, по одной, в окне; s - один застывший кадр краской clean и прежней built, в окне. Разбирает tests/towncost.py.
+## d - вызовы и треугольники по видам и подготовка кадра, в окне; s - один застывший кадр краской clean и прежней built, в окне. Разбирает tests/towncost.py.
 
 var T: Node
 
@@ -226,12 +226,10 @@ func _parts_of_towns(where: String) -> void:
 	for t: Quarter.Town in G.folk.quarter.towns.values():
 		var by := {}
 		for m: String in t.mm:
-			var k := "сросшиеся" if m.begins_with("=") else "тень" if m.begins_with("~") else "цоколь" if m.begins_with("base") else "модель " + m.get_slice("@", 0).get_slice("#", 1)
+			var k := "тень" if m.begins_with("~") else "цоколь" if m.begins_with("base") else "модель " + m.get_slice("@", 0).get_slice("#", 1)
 			by[k] = int(by.get(k, 0)) + 1
 		var all: Array = t.v.get("lots", [])
-		print("ГОРОД %s, %s: дворов %d, вылеплено %d, до него %.0f м; %s; подробных %d, цоколей %d, не слить %d" % [where, t.v.get("name", ""), all.size(), all.filter(func(l: Array) -> bool: return Quarter.cooked(l[4])).size(), G.flat(t.v.p).distance_to(G.flat(G.player.global_position)), by, t.fine.size(), t.curb.size(), Quarter._lone.size()])
-	var welded := G.build._regions.values().filter(func(r: Dictionary) -> bool: return (r.mm as Dictionary).keys().any(func(m: String) -> bool: return m.begins_with("@"))).size()
-	print("УЧАСТКИ %s: сросшихся %d из %d нарисованных" % [where, welded, G.build._regions.values().filter(func(r: Dictionary) -> bool: return not (r.mm as Dictionary).is_empty()).size()])
+		print("ГОРОД %s, %s: дворов %d, вылеплено %d, до него %.0f м; %s; подробных %d, цоколей %d" % [where, t.v.get("name", ""), all.size(), all.filter(func(l: Array) -> bool: return Quarter.cooked(l[4])).size(), G.flat(t.v.p).distance_to(G.flat(G.player.global_position)), by, t.fine.size(), t.curb.size()])
 
 
 ## Кто держит множественные сетки, сколько из них в кадре и сколько в каждой вещей. У построек - сколько вызовов и памяти вышло бы, слей все
@@ -326,7 +324,9 @@ func _f(where: String) -> void:
 		var o: Build.Piece = G.build.parts[id]
 		if not o.data.has("lot") or ready_ > 1500:
 			continue
-		bare += int(o.looks.is_empty())
+		if o.looks_paint != Build._tone(o) or o.looks_mesh != o.mesh or o.looks_xf != o.xf or o.looks_size != o.size:
+			continue  # деталь с тех пор тронули (закоптили, покрасили): её вид участок сложит заново сам
+		bare += int(o.looks.is_empty() and not (o.data.has("poly") or o.data.has("nook")))
 		for kind: int in o.looks:
 			if kind < 0:
 				bad += int(Build._lid(o) != o.looks[kind])
@@ -395,37 +395,6 @@ func _s(where: String) -> void:
 	D._diff(where + " clean и built", a[0], b[0])
 	D._diff(where + " lite и house", a[0], e[0])
 	D._diff(where + " сам с собой", a[0], c[0])
-	Engine.time_scale = 1.0
-	T.get_tree().paused = false
-
-
-## Сросшиеся сетки построек и далёких домов обязаны дать ту же картинку, что по одной.
-func _w(where: String) -> void:
-	var D: RefCounted = load("res://tests/run_drawcount.gd").new()
-	D.T = T
-	T.process_mode = Node.PROCESS_MODE_ALWAYS
-	G.game.process_mode = Node.PROCESS_MODE_PAUSABLE
-	T.get_tree().paused = true
-	Engine.time_scale = 0.0
-	var a: Array = await D._pic()
-	var calls := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
-	var n := 0
-	for k: Vector3i in G.build._regions:
-		if (G.build._regions[k].mm as Dictionary).keys().any(func(m: String) -> bool: return m.begins_with("@")):
-			G.build._redraw(k)
-			n += 1
-	Weld.on = false
-	for t: Quarter.Town in G.folk.quarter.towns.values():
-		n += t.mm.keys().filter(func(m: String) -> bool: return m.begins_with("=")).size()
-		G.folk.quarter._sort(t, G.player.global_position)
-		while not t.sorting.is_empty():
-			G.folk.quarter._draw(t)
-	for i in 10:
-		await RenderingServer.frame_post_draw
-	var b: Array = await D._pic()
-	print("СРОСЛОСЬ %s: сеток %d, вызовов %d, по одной %d" % [where, n, calls, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
-	D._diff(where + " сросшиеся и по одной", a[0], b[0])
-	Weld.on = true
 	Engine.time_scale = 1.0
 	T.get_tree().paused = false
 

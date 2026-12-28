@@ -919,23 +919,21 @@ static func clad(item: String, xf: Transform3D, s: Vector3, data: Dictionary) ->
 
 ## Перерисовать участок. Детали помнят свой готовый вид (Piece.looks), поэтому второй раз участок просто склеивается.
 ## Куча одинаковых деталей участка: одна сетка на много мест.
-func _heap(m: String, painted: bool, far := 0, whole: Mesh = null) -> MultiMeshInstance3D:
+func _heap(m: String, painted: bool, far := 0) -> MultiMeshInstance3D:
 	var n := G.many()
-	n.material_override = G.mat("clean") if whole else G.far_mat(G.built_mat(m), far, m)
+	n.material_override = G.far_mat(G.built_mat(m), far, m)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = painted
-	mm.mesh = whole if whole else G.mesh(m)
+	mm.mesh = G.mesh(m)
 	n.multimesh = mm
 	add_child(n)
 	Shade.cast(n, false)
 	return n
 
 
-## Кирпич, камень и черепица участка - одной сеткой: краска clean считает точку только по её месту в мире, и чья это была деталь, ей всё
-## равно. Сеток таких на участке до десятка, часто ради одной детали. Вблизи не сливаем: там подробность меняется на каждом шагу, а
-## правки ждать не могут. Правда - ждать больше нечего.
-func _weld(j: Dictionary) -> bool:
+## Сложить виды деталей участка в кучи - в рабочем потоке. Правда - готово.
+func _pile_up(j: Dictionary) -> bool:
 	if j.has("welding"):
 		return j.welding.done
 	var box := {"done": false}
@@ -943,9 +941,6 @@ func _weld(j: Dictionary) -> bool:
 	var list: Array = j.list
 	var kind := Build._kind(int(j.lod), j.puff, j.clad, j.painted)
 	var ask := [int(j.lod), j.clad, j.painted, j.puff]
-	var had: Array = _regions[j.k].mm.keys()
-	var mid := (Vector3(j.k) + Vector3.ONE * 0.5) * REGION
-	var sew: bool = int(j.lod) > 1 and Weld.on and not G.inked
 	G.rush(func() -> void:
 		var looks := []
 		var new_ := []  # [деталь, вид, лист заслона]
@@ -962,7 +957,6 @@ func _weld(j: Dictionary) -> bool:
 				looks.append(q)
 		var groups := {}
 		_stack(groups, looks)
-		var whole: ArrayMesh = _sew(groups, ask[2], mid, had) if sew else null
 		var sums := {}
 		for m: String in groups:
 			if not m.begins_with("~"):
@@ -975,40 +969,10 @@ func _weld(j: Dictionary) -> bool:
 					p.looks[LID] = q[2]
 			j.groups = groups
 			j.sums = sums
-			j.whole = whole
 			j.cover.append_array(cover)
 			j.list = []
 			box.done = true).call_deferred())
 	return false
-
-
-## Слить в кучах участка всё, что красит clean. had - имена куч, что стоят на участке сейчас: такая же сетка второй раз не нужна.
-static func _sew(groups: Dictionary, painted: bool, mid: Vector3, had: Array) -> ArrayMesh:
-	var names: Array[String] = []
-	var rows := []
-	var sum := 0
-	for m: String in groups:
-		if m.begins_with("~") or not G.only(m, G.CLEAN_KINDS):
-			continue
-		var at := Weld.places(groups[m], painted)
-		if at.is_empty():
-			continue
-		names.append(m)
-		sum = hash([sum, m, groups[m]])
-		for x in at:
-			rows.append([G.mesh(m), x])
-	if names.size() < 2:
-		return null
-	var name := "@%d" % sum
-	var made: ArrayMesh = null
-	if not name in had:
-		made = Weld.join(rows, mid)
-		if made == null:
-			return null
-	for m in names:
-		groups.erase(m)
-	groups[name] = _pack([Transform3D(Basis.IDENTITY, mid)], painted, Color.WHITE)
-	return made
 
 
 ## Завести узлы собранного участка заранее и понемногу, невидимыми: у высокого дома их сотня с лишним, и разом это был рывок.
@@ -1022,13 +986,13 @@ func _prepare(j: Dictionary, until: int) -> bool:
 		j.logs = {}
 		j.ask = (j.groups as Dictionary).keys().filter(func(m: String) -> bool: return not m.begins_with("~") and (not mm.has(m) or int(r.sums.get(m, 0)) != Build._sum(j, m)))
 		j.cut = (j.hewn as Dictionary).keys().filter(func(k: Variant) -> bool: return not had.has(k))
-	var some := 6 if G.player.active else 1 << 20
+	var some := 24 if G.player.active else 1 << 20  # главный предел здесь - время
 	while not (j.ask as Array).is_empty():
 		some -= 1
 		if some < 0:
 			return false
 		var m: String = j.ask.pop_back()
-		var n := _heap(m, j.painted, r.get("lite", 0), j.get("whole") if m.begins_with("@") else null)
+		var n := _heap(m, j.painted, r.get("lite", 0))
 		n.visible = false
 		var f: PackedFloat32Array = j.groups[m]
 		n.multimesh.instance_count = f.size() / (16 if j.painted else 12)
@@ -1097,7 +1061,7 @@ func _gather(j: Dictionary, until: float) -> bool:
 	var ids: Array = j.ids
 	var painted: bool = j.painted
 	var kind := Build._kind(int(j.lod), j.puff, j.clad, painted)
-	var aside: bool = until != INF  # виды складывает рабочий поток, см. _weld
+	var aside: bool = until != INF  # виды складывает рабочий поток, см. _pile_up
 	var list: Array = j.get_or_add("list", [])
 	var n := 0
 	var i: int = j.i
@@ -1146,6 +1110,7 @@ func _gather(j: Dictionary, until: float) -> bool:
 			# Вид ещё не считали: отдаём рабочему потоку копию, сама деталь остаётся у игры.
 			var twin := Build.draw(p.item, p.xf, p.size, p.data.duplicate())
 			twin.mesh = p.mesh
+			twin.xf = p.xf  # draw выправляет оси ещё раз, и числа расходились бы в последнем знаке
 			twin.folk = p.folk
 			list.append([p, twin])
 			continue
@@ -1359,6 +1324,7 @@ var _times := 0  # сколько участков нарисовано
 
 
 func _finish(j: Dictionary) -> void:
+	var since := Laps.open()
 	Laps.made(&"участок")
 	var r: Dictionary = _regions[j.k]
 	_times += 1
@@ -1379,6 +1345,7 @@ func _finish(j: Dictionary) -> void:
 		# Пока участок готовили, стапель мог опустеть: детали уже на судне, и рисует их оно.
 		j.forms[k] = (j.forms[k] as Array).filter(func(p: Piece) -> bool: return is_same(parts.get(p.id), p))
 	r.forms = Shaped.show(self, r.get("forms", {}), j.forms)
+	Laps.shut(&"постройки: вставка, рубленое", since)
 	var cast := {}
 	for m: String in groups.keys():
 		if m.begins_with("~"):
@@ -1416,7 +1383,7 @@ func _finish(j: Dictionary) -> void:
 				n.visible = true
 				r.sums[m] = Build._sum(j, m)
 			else:
-				n = _heap(m, j.painted, r.get("lite", 0), j.get("whole") if m.begins_with("@") else null)
+				n = _heap(m, j.painted, r.get("lite", 0))
 			r.mm[m] = n
 			born.append(n)
 		var tinted: bool = j.painted
@@ -2523,7 +2490,7 @@ func _each_frame(dt: float) -> void:
 		began = Time.get_ticks_usec()
 		if not (_regions.has(_slow.k) and _regions[_slow.k].live):
 			_slow = {}
-		elif G.turn(&"сбор участка", 2.0 if _slow.want else 1.0) and _gather(_slow, began + G.spare(int(_slow.ms), int(_slow.least))):
+		elif G.turn(&"сбор участка", 2.0 if _slow.want else 1.0, _slow.want and _flat_gap(_slow.k) < CLOSE * 2.0) and _gather(_slow, began + G.spare(int(_slow.ms), int(_slow.least))):
 			_held[_slow.k] = _slow
 			_slow = {}
 		G.spent(began)
@@ -2538,7 +2505,7 @@ func _each_frame(dt: float) -> void:
 			continue
 		var d := _queue_gap(k, _held[k].want)
 		var carved := _carve(_held[k])  # спрашиваем каждого: так все резцы заняты сразу
-		carved = _weld(_held[k]) and carved
+		carved = _pile_up(_held[k]) and carved
 		if d < best and carved and not (_held[k].nodes as Array).any(func(n: Variant) -> bool: return is_instance_valid(n) and n is Fitted and (n as Fitted).raw):
 			best = d
 			done = k
@@ -2551,7 +2518,7 @@ func _each_frame(dt: float) -> void:
 		began = Time.get_ticks_usec()
 		var j: Dictionary = _held[done]
 		var near: bool = best <= CLOSE or j.want and _flat_gap(done) < CLOSE * 2.0  # здесь дом ещё стоит моделью
-		if G.turn(&"вставка участка", 3.0 if near else 1.5) and _prepare(j, began + (G.spare(4000, 3000) if near else G.spare(2000, 1000))):
+		if G.turn(&"вставка участка", 3.0 if near else 1.5, near) and _prepare(j, began + (G.spare(4000, 3000) if near else G.spare(2000, 1000))):
 			_held.erase(done)
 			j.now = false
 			var u := Time.get_ticks_usec()
@@ -2644,7 +2611,12 @@ func _solve() -> void:
 	_dirty.clear()
 	if seeds.is_empty():
 		return
+	var since := Laps.open()
+	var from := Time.get_ticks_usec()
 	var v: Dictionary = structure.solve(seeds)
+	_tick = maxf(_tick, (Time.get_ticks_usec() - from) * 1e-5)  # долгий счёт - реже: в пожар его просят без конца
+	Laps.shut(&"постройки: прочность", since)
+	Laps.made(&"деталей в расчёте", (v.stress as Dictionary).size())
 	var loud := false
 	for id: int in v.crack:
 		if not _doom.has(id):

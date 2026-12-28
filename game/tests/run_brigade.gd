@@ -67,6 +67,8 @@ func _calm() -> void:
 	await T.sec(7.0)
 	F.brigade.ops.clear()
 	F.brigade._heap.clear()
+	F.brigade._jobs.clear()
+	F.brigade._of.clear()
 	Plume.clear()
 	v.erase("wells")
 	v.erase("pails")

@@ -27,23 +27,38 @@ var _heap: Array = []  # вынесенное из огня лежит на зе
 var _t := 0.0
 
 
+var _jobs: Array[Callable] = []  # что осталось сделать в этот обход, по порядку
+var _of: Dictionary = {}  # горящая деталь -> деревня, "" - ничья
+
+
+## Обход пожаров - раз в полсекунды, но по кусочку за кадр: в городе горит до сорока деталей, вокруг каждой сотня соседей, а людей под сотню.
 func tick(dt: float) -> void:
 	_t -= dt
+	if not _jobs.is_empty():
+		var until := Time.get_ticks_usec() + G.us(5000)
+		while not _jobs.is_empty():
+			(_jobs.pop_front() as Callable).call()
+			if Time.get_ticks_usec() > until:
+				return
+		return
 	if _t > 0.0:
 		return
+	var gone := 0.5 - _t  # на медленном телефоне обход длится дольше, а огонь ждать не станет
 	_t = 0.5
-	if not _heap.is_empty():
-		_tidy()
+	for e: Array in _heap:
+		_jobs.append(_tidy.bind(e))
 	if ops.is_empty() and G.fires.burning.is_empty():
+		_of.clear()
 		return
 	var by := {}
 	for id: int in G.fires.burning:
 		var p: Build.Piece = G.build.parts.get(id)
 		if p == null or p.folk <= 0 or p.v != null or p.data.has("trek"):
 			continue
-		var v := G.folk.at(p.xf.origin, 90.0)
-		if not v.is_empty():
-			(by.get_or_add(v.id, []) as Array).append(p)
+		if not _of.has(id):
+			_of[id] = str(G.folk.at(p.xf.origin, 90.0).get("id", ""))
+		if _of[id] != "":
+			(by.get_or_add(_of[id], []) as Array).append(p)
 	for id: String in by:
 		if not ops.has(id):
 			var o := Op.new()
@@ -54,42 +69,72 @@ func tick(dt: float) -> void:
 			(ops[id] as Op).over = true
 			ops.erase(id)
 			continue
-		_step(ops[id], by.get(id, []), 0.5)
+		_jobs.append(_step.bind(ops[id], by.get(id, []), gone))
+
+
+## Эти дела - прежде остальных.
+func _first(list: Array[Callable]) -> void:
+	list.append_array(_jobs)
+	_jobs = list
 
 
 func _step(o: Op, fires: Array, dt: float) -> void:
-	o.fires = fires
+	if o.over:
+		return
+	o.burn(fires)
+	var next: Array[Callable] = []
 	for p: Build.Piece in fires:
-		var i := Trial._plot(o.v, p.xf.origin)
+		var i := o.plot(p)
 		if i >= 0 and not o.plots.has(i):
-			o.plots[i] = parts(o.v, i)
+			o.plots[i] = {}
+			var ids := G.build.structure.near(G.vec(o.v.plots[i]) + Vector3(0, 1.5, 0), 7.0)
+			for from in range(0, ids.size(), 24):
+				next.append(_note.bind(o, i, ids.slice(from, from + 24)))
 	if fires.is_empty():
 		o.calm += dt
 		if o.calm > 5.0:
 			_end(o)
+		_first(next)
 		return
 	o.calm = 0.0
-	_rouse(o)
+	var all := G.folk.people
+	for from in range(0, all.size(), 12):
+		next.append(_rouse.bind(o, all.slice(from, from + 12)))
 	if not o.seen:
-		for q in G.folk.people:
-			if is_instance_valid(q) and is_same(q.village, o.v) and not q.guest and _sees(o, q):
-				_cry(o, q)
-				break
+		for from in range(0, all.size(), 6):
+			next.append(_spot_fire.bind(o, all.slice(from, from + 6)))
+		_first(next)
 		return
 	o.t += dt
 	o.look -= dt
 	if o.look <= 0.0:
 		o.look = 2.0
-		_water(o)
-		_call(o)
-		_plan(o)
-		_hooks(o)
+		next.append_array([_water.bind(o), _call.bind(o), _plan.bind(o), _hooks.bind(o)] as Array[Callable])
+	_first(next)
+
+
+func _spot_fire(o: Op, some: Array) -> void:
+	if o.seen or o.over:
+		return
+	for q: Variant in some:
+		if is_instance_valid(q) and is_same((q as Person).village, o.v) and not (q as Person).guest and _sees(o, q):
+			_cry(o, q)
+			return
+
+
+## Запомнить, из чего сложено то, что занялось. Детали прогорают не раньше чем через четверть минуты: успеваем.
+func _note(o: Op, i: int, ids: PackedInt32Array) -> void:
+	(o.plots[i] as Dictionary).merge(_parts(o.v, i, ids))
 
 
 ## Из чего сложена эта постройка: номер -> [вещь, место, размер, данные].
 static func parts(v: Dictionary, i: int) -> Dictionary:
+	return _parts(v, i, G.build.structure.near(G.vec(v.plots[i]) + Vector3(0, 1.5, 0), 7.0))
+
+
+static func _parts(v: Dictionary, i: int, ids: PackedInt32Array) -> Dictionary:
 	var out := {}
-	for id in G.build.structure.near(G.vec(v.plots[i]) + Vector3(0, 1.5, 0), 7.0):
+	for id in ids:
 		var p: Build.Piece = G.build.parts.get(id)
 		if p and p.folk > 0 and p.v == null and Trial._plot(v, p.xf.origin) == i:
 			var d := p.data.duplicate(true)
@@ -140,14 +185,16 @@ static func _wake(q: Person) -> void:
 
 
 ## Кто в горящем доме или у самого огня - выходит, кем бы он ни был.
-func _rouse(o: Op) -> void:
-	for q in G.folk.people:
+func _rouse(o: Op, some: Array) -> void:
+	if o.over or o.fires.is_empty():
+		return
+	for q: Variant in some:
 		if not is_instance_valid(q) or q.dead or q.brain != null and not q.brain is Trespass.Host or q.guest or not is_same(q.village, o.v) or q.collision_layer == 0 and q.state != "sleep":
 			continue
 		var d := o.near(q.global_position)
 		if d > 9.0:
 			continue
-		var g := o.room(q.global_position)
+		var g: Dictionary = o.room(q.global_position)
 		if g.is_empty() and d > HEAT + 0.6:
 			if q.state == "sleep" and d < SMOKE:
 				_wake(q)
@@ -170,6 +217,9 @@ static func _free(o: Op, q: Variant) -> bool:
 
 ## Свободные взрослые - к делу, остальные - подальше. Кто побежал за ведром, в цепочку встаёт, когда вернётся: его места никто не ждёт.
 func _call(o: Op) -> void:
+	if o.over or o.fires.is_empty():
+		return
+	var have := pails(o.v)
 	var on := func(q: Variant) -> bool: return is_instance_valid(q) and not (q as Person).dead and (q as Person).brain is Hand
 	var all_hands := (o.men + o.going).filter(on)
 	o.men = o.men.filter(on)
@@ -178,15 +228,30 @@ func _call(o: Op) -> void:
 			o.men.append(q)
 	o.going = all_hands.filter(func(q: Person) -> bool: return not q in o.men)
 	o.lent = all_hands.filter(func(q: Person) -> bool: return (q.brain as Hand).hands != "" or (q.brain as Hand).errand != Vector3.INF).size()
-	var wet := not o.water.is_empty() and pails(o.v) > 0
+	var wet := not o.water.is_empty() and have > 0
 	var out := G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and is_same((q as Person).village, o.v) and (q as Person).brain is Save).size()
-	var most := mini(MOST, pails(o.v) * 2 + 2)  # одно ведро на восьмерых быстрее не ходит
+	var most := mini(MOST, have * 2 + 2)  # одно ведро на восьмерых быстрее не ходит
 	var c := o.center()
 	var all := G.folk.people.filter(func(q: Variant) -> bool: return _free(o, q))
 	all.sort_custom(func(a: Person, b: Person) -> bool: return a.global_position.distance_squared_to(c) < b.global_position.distance_squared_to(c))
+	o.muster_ = {"wet": wet, "out": out, "most": most, "c": c, "pails": have}
+	var next: Array[Callable] = []
 	for q: Person in all:
 		if q.global_position.distance_to(c) > EAR + 20.0:
 			break
+		next.append(_enlist.bind(o, q))
+	_first(next)
+
+
+## Одному свободному - дело.
+func _enlist(o: Op, who: Variant) -> void:
+	if o.over or not _free(o, who):
+		return
+	var m := o.muster_
+	var c: Vector3 = m.c
+	var wet: bool = m.wet and not o.water.is_empty()
+	var most: int = m.most
+	for q: Person in [who as Person]:
 		if not _grown(q):
 			if q.global_position.distance_to(c) < 20.0:
 				var b := Aside.new()
@@ -195,7 +260,7 @@ func _call(o: Op) -> void:
 				_give(q, b)
 			continue
 		var n := o.men.size() + o.going.size()
-		if not wet or n >= 3 and out < 2 or n >= most:
+		if not wet or n >= 3 and int(m.out) < 2 or n >= most:
 			# Трое уже у воды: двое тем временем выносят добро. Без воды или вёдер выносят все.
 			var e := o.good()
 			if e != null:
@@ -203,14 +268,14 @@ func _call(o: Op) -> void:
 				b.o = o
 				b.p = e
 				o.taken[e.id] = true
-				out += 1
+				m.out = int(m.out) + 1
 				_give(q, b)
 				continue
 		if not wet or n >= most:
 			continue
 		var h := Hand.new()
 		h.o = o
-		if o.lent < mini(pails(o.v), MOST):
+		if o.lent < mini(int(o.muster_.pails), MOST):
 			h.errand = o.shed(q.global_position)
 			if h.errand != Vector3.INF:
 				o.lent += 1
@@ -256,8 +321,8 @@ static func draw(v: Dictionary, at: Vector3) -> bool:
 	return true
 
 
-## Ближняя к огню вода: {at - откуда черпают, foot - где стоят, well}. Пусто - далеко или нет.
-static func _find(o: Op, c: Vector3) -> Dictionary:
+## Ближний к огню колодец: {at - откуда черпают, foot - где стоят, well}. Пусто - далеко или нет.
+static func _well(o: Op, c: Vector3) -> Dictionary:
 	var v := o.v
 	var best := {}
 	var bd := FAR
@@ -267,19 +332,28 @@ static func _find(o: Op, c: Vector3) -> Dictionary:
 			var d := G.flat(at - c).length()
 			if d < bd and left(v, at) > 3 and not o.dry(at):
 				bd = d
-				var foot := at + ((c - at) * Vector3(1, 0, 1)).normalized() * 1.75
-				foot.y = G.world.top(foot.x, foot.z)
-				best = {"at": at + Vector3(0, 0.8, 0), "foot": Person.clear_spot(foot + Vector3(0, 0.05, 0), 1.6), "well": at}
+				best = {"at": at + Vector3(0, 0.8, 0), "well": at, "far": d}
+	if not best.is_empty():
+		var at: Vector3 = best.well
+		var foot := at + ((c - at) * Vector3(1, 0, 1)).normalized() * 1.75
+		foot.y = G.world.top(foot.x, foot.z)
+		best.foot = Person.clear_spot(foot + Vector3(0, 0.05, 0), 1.6)
+	return best
+
+
+## Берег или яма с водой ближе bd. Это сотни проб рельефа, их считает рабочий поток.
+static func _shore(w: BuiltoWorld, c: Vector3, closed: Array, bd: float) -> Dictionary:
+	var best := {}
 	for k in 20:
-		var w := Vector3(cos(k * TAU / 20.0), 0, sin(k * TAU / 20.0))
+		var way := Vector3(cos(k * TAU / 20.0), 0, sin(k * TAU / 20.0))
 		var r := 4.0
 		while r < bd:
-			var p := c + w * r
-			var y := G.world.top(p.x, p.z)
-			if G.world.water_level(p.x, p.z) > y + 0.12:
-				var foot := p - w * 1.0
-				foot.y = G.world.top(foot.x, foot.z)
-				if absf(foot.y - c.y) < 7.0 and not o.dry(p):
+			var p := c + way * r
+			var y := w.top(p.x, p.z)
+			if w.water_level(p.x, p.z) > y + 0.12:
+				var foot := p - way * 1.0
+				foot.y = w.top(foot.x, foot.z)
+				if absf(foot.y - c.y) < 7.0 and not closed.any(func(b: Vector3) -> bool: return G.flat(b - p).length() < 3.0):
 					bd = r
 					best = {"at": Vector3(p.x, y, p.z), "foot": foot}
 				break
@@ -289,23 +363,79 @@ static func _find(o: Op, c: Vector3) -> Dictionary:
 
 ## Откуда брать воду. Колодец вычерпали или к нему не подойти - ищут другую.
 func _water(o: Op) -> void:
-	if not o.water.is_empty() and not (o.water.has("well") and left(o.v, o.water.well) <= 0):
+	if o.over or o.finding or not o.water.is_empty() and not (o.water.has("well") and left(o.v, o.water.well) <= 0):
 		return
-	o.water = _find(o, o.center())
+	var c := o.center()
+	var well := _well(o, c)
+	var closed := o.closed.duplicate()
+	var w := G.world
+	o.finding = true
+	G.job(func() -> void:
+		var got := _shore(w, c, closed, float(well.get("far", FAR)))
+		(func() -> void:
+			o.finding = false
+			if G.world == w and not o.over:
+				_watered(o, got if not got.is_empty() else well)).call_deferred(), false, c, false)
+
+
+func _watered(o: Op, found: Dictionary) -> void:
+	o.water = found
 	o.spots.clear()
-	if o.water.is_empty():
-		for q: Person in (o.men + o.going).filter(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).brain is Hand):
-			(q.brain as Hand).quit = true  # черпать неоткуда: ведро на место, а сам выносит добро
-		o.men.clear()
-		o.going.clear()
+	if not found.is_empty():
+		o.look = 0.0  # к делу сразу, а не через обход
+		return
+	for q: Person in (o.men + o.going).filter(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).brain is Hand):
+		(q.brain as Hand).quit = true  # черпать неоткуда: ведро на место, а сам выносит добро
+	o.men.clear()
+	o.going.clear()
 
 
 ## Где стоит последний и по каким местам расставить остальных.
 func _plan(o: Op) -> void:
-	if o.water.is_empty() or o.men.is_empty():
+	if o.over or o.water.is_empty() or o.men.is_empty() or o.fires.is_empty():
 		return
 	var w: Vector3 = o.water.foot
-	var end := _end_of(o, w)
+	if o.end != Vector3.INF and o.near(o.end) > HEAT + 0.3 and o.cast(o.end) < REACH - 0.4 and (o.guards or o.threat.is_empty()):
+		_line_up(o)
+		return
+	# Откуда льют: где огонь ближе к воде, а прежде всего - где он подбирается к соседям. Пока там горит и стоять можно, цепочку не двигают.
+	o.guards = not o.threat.is_empty()
+	var c := o.center()
+	var list := o.fires.map(func(p: Build.Piece) -> Array: return [G.flat(p.xf.origin - w).length() + maxf(0.0, p.xf.origin.y - c.y - 1.5) * 1.5 - (5.0 if o.threat.has(p.id) else 0.0), p])
+	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	_first([_approach.bind(o, list.slice(0, 8), 0, w)] as Array[Callable])
+
+
+## Можно ли подступиться к очагу номер k из этих. Нельзя - следующим делом следующий.
+func _approach(o: Op, list: Array, k: int, w: Vector3) -> void:
+	if o.over:
+		return
+	if k >= list.size():
+		# Вплотную не подступиться: стоят поодаль и ждут, пока прогорит.
+		o.front = (list[0][1] as Build.Piece).xf.origin
+		o.end = o.front + ((w - o.front) * Vector3(1, 0, 1)).normalized() * 6.0
+		o.end.y = G.world.top(o.end.x, o.end.z) + 0.05
+		_first([_line_up.bind(o)] as Array[Callable])
+		return
+	var f := (list[k][1] as Build.Piece).xf.origin
+	var p := _brink(o, f, w)
+	if p != Vector3.INF:
+		o.front = f
+		o.end = p
+		_first([_line_up.bind(o)] as Array[Callable])
+	else:
+		_first([_approach.bind(o, list, k + 1, w)] as Array[Callable])
+
+
+## Расписать места от воды до огня.
+func _line_up(o: Op) -> void:
+	if o.over or o.water.is_empty() or o.end == Vector3.INF:
+		return
+	o.men = o.men.filter(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).brain is Hand)
+	if o.men.is_empty():
+		return
+	var w: Vector3 = o.water.foot
+	var end := o.end
 	if o.spots.size() == o.men.size() + 1 and o.spots[-1] == end and o.row == o.men:
 		return
 	var all := Route.yards(o.v, w) + Route.yards(o.v, end) + Detour.near(w, end)
@@ -317,14 +447,21 @@ func _plan(o: Op) -> void:
 	# Каждый встаёт туда, к чему он и так ближе.
 	o.men.sort_custom(func(a: Person, b: Person) -> bool: return _along(road, a.global_position) < _along(road, b.global_position))
 	o.spots.clear()
+	o.row = o.men.duplicate()
 	var n := o.men.size()
-	for i in n + 1:
-		var p := _at(road, long * i / n)
-		p.y = G.world.top(p.x, p.z) + 0.05
-		o.spots.append(p if i in [0, n] else Person.clear_spot(_cool(p), 1.4))
 	for i in n:
 		((o.men[i] as Person).brain as Hand).i = i
-	o.row = o.men.duplicate()
+	var made: Array[Vector3] = []
+	var next: Array[Callable] = []
+	for i in n + 1:
+		next.append(func() -> void:
+			var p := _at(road, long * i / n)
+			p.y = G.world.top(p.x, p.z) + 0.05
+			made.append(p if i in [0, n] else Person.clear_spot(_cool(p), 1.4)))
+	next.append(func() -> void:
+		if not o.over and o.men == o.row:
+			o.spots = made)
+	_first(next)
 
 
 ## У костра на площади не стоят: место отодвигают от него.
@@ -336,29 +473,6 @@ static func _cool(p: Vector3) -> Vector3:
 	var o := f.global_position + (d.normalized() if d.length() > 0.05 else Vector3.RIGHT) * 2.3
 	o.y = G.world.top(o.x, o.z) + 0.05
 	return o
-
-
-## Откуда льют: где огонь ближе к воде, а прежде всего - где он подбирается к соседям. Пока там горит и стоять можно, цепочку не двигают.
-func _end_of(o: Op, w: Vector3) -> Vector3:
-	if o.end != Vector3.INF and o.near(o.end) > HEAT + 0.3 and o.cast(o.end) < REACH - 0.4 and (o.guards or o.threat.is_empty()):
-		return o.end
-	o.guards = not o.threat.is_empty()
-	var c := o.center()
-	var rank := func(p: Build.Piece) -> float: return G.flat(p.xf.origin - w).length() + maxf(0.0, p.xf.origin.y - c.y - 1.5) * 1.5 - (5.0 if o.threat.has(p.id) else 0.0)
-	var list := o.fires.map(func(p: Build.Piece) -> Array: return [rank.call(p), p])
-	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	for e: Array in list.slice(0, 8):
-		var f := (e[1] as Build.Piece).xf.origin
-		var p := _brink(o, f, w)
-		if p != Vector3.INF:
-			o.front = f
-			o.end = p
-			return p
-	# Вплотную не подступиться: стоят поодаль и ждут, пока прогорит.
-	o.front = (list[0][1] as Build.Piece).xf.origin
-	o.end = o.front + ((w - o.front) * Vector3(1, 0, 1)).normalized() * 6.0
-	o.end.y = G.world.top(o.end.x, o.end.z) + 0.05
-	return o.end
 
 
 ## Место у огня снаружи дома, где ещё не жжёт: сперва со стороны воды, потом кругом. INF - нет такого.
@@ -406,20 +520,39 @@ static func _along(road: PackedVector3Array, p: Vector3) -> float:
 
 ## Что у соседей так близко к огню, что вот-вот займётся: верх, кровля, застрехи.
 func _hooks(o: Op) -> void:
-	o.threat.clear()
+	if o.over:
+		return
+	var threat := {}
 	var list := {}
+	var next: Array[Callable] = []
 	for f: Build.Piece in o.fires:
-		var i := Trial._plot(o.v, f.xf.origin)
-		for id in G.build.structure.near(f.xf.origin, GAP + f.size.x * 0.3):
-			var p: Build.Piece = G.build.parts.get(id)
-			if p == null or p.folk <= 0 or p.v != null or G.fires.burning.has(id) or not Items.STUFF[p.stuff].burn:
-				continue
-			var k := Trial._plot(o.v, p.xf.origin)
-			if k < 0 or k == i or o.plots.has(k):
-				continue
-			o.threat[f.id] = true
-			if p.xf.origin.y > G.vec(o.v.plots[k]).y + 1.8:
-				list[id] = p
+		next.append(_beside.bind(o, f, threat, list))
+	next.append(_tear.bind(o, threat, list))
+	_first(next)
+
+
+## Что рядом с этим очагом ещё не горит, а вот-вот займётся.
+func _beside(o: Op, f: Build.Piece, threat: Dictionary, list: Dictionary) -> void:
+	var i := o.plot(f)
+	for id in G.build.structure.near(f.xf.origin, GAP + f.size.x * 0.3):
+		if list.has(id):
+			threat[f.id] = true
+			continue
+		var p: Build.Piece = G.build.parts.get(id)
+		if p == null or p.folk <= 0 or p.v != null or G.fires.burning.has(id) or not Items.STUFF[p.stuff].burn:
+			continue
+		var k := o.plot(p)
+		if k < 0 or k == i or o.plots.has(k):
+			continue
+		threat[f.id] = true
+		if p.xf.origin.y > G.vec(o.v.plots[k]).y + 1.8:
+			list[id] = p
+
+
+func _tear(o: Op, threat: Dictionary, list: Dictionary) -> void:
+	if o.over:
+		return
+	o.threat = threat
 	if o.t < LOSING or o.torn >= TEAR or list.is_empty() or o.fires.size() < 4:
 		return
 	var busy := G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).brain is Hook)
@@ -482,8 +615,8 @@ func _owed(o: Op, e: Array) -> void:
 
 
 ## Вынесенное добро подбирают и несут в общую кучу: из неё потом и поставят на место.
-func _tidy() -> void:
-	for e: Array in _heap.duplicate():
+func _tidy(one: Array) -> void:
+	for e: Array in [one]:
 		var v: Dictionary = e[0]
 		var b: Variant = e[1]
 		var c: Variant = v.get("crew")
@@ -546,6 +679,33 @@ class Op extends RefCounted:
 	var _gates := {}
 	var _muster := Vector3.INF
 
+	var finding := false  # воду ищет рабочий поток
+	var muster_ := {}  # кому сколько дел в этот обход, см. _call
+	var _pts := PackedVector3Array()  # где горит
+	var _where := {}  # деталь -> на каком она участке
+	var _homes: Array = []  # [где живут, участок]
+	var _homes_t := -1e9
+
+	func burn(list: Array) -> void:
+		fires = list
+		_pts.clear()
+		for p: Build.Piece in list:
+			_pts.append(p.xf.origin)
+
+	## Участок детали. Деталь с места не сходит, спрашиваем один раз.
+	func plot(p: Build.Piece) -> int:
+		if not _where.has(p.id):
+			_where[p.id] = Trial._plot(v, p.xf.origin)
+		return _where[p.id]
+
+	## Где в деревне живут, вместе с участком. Меняется это не чаще, чем строят дома.
+	func homes() -> Array:
+		var now := Time.get_ticks_msec() * 0.001
+		if now - _homes_t > 5.0:
+			_homes_t = now
+			_homes = G.folk.dwellings(v).map(func(d: Vector3) -> Array: return [d, Trial._plot(v, d)])
+		return _homes
+
 	func center() -> Vector3:
 		if fires.is_empty():
 			return front if front != Vector3.INF else v.fire
@@ -559,16 +719,17 @@ class Op extends RefCounted:
 	## До ближнего огня, по земле. Что горит высоко над головой, жжёт меньше.
 	func near(p: Vector3) -> float:
 		var d := INF
-		for f: Build.Piece in fires:
-			var o := f.xf.origin - p
+		for at_ in _pts:
+			var o := at_ - p
 			d = minf(d, Vector2(o.x, o.z).length() + maxf(0.0, o.y - 2.6))
 		return d
 
 	## Сколько до ближнего огня лететь воде: вверх труднее.
 	func cast(p: Vector3) -> float:
 		var d := INF
-		for f: Build.Piece in fires:
-			d = minf(d, reach(f, p))
+		for at_ in _pts:
+			var o := at_ - p
+			d = minf(d, Vector2(o.x, o.z).length() + maxf(0.0, o.y - 2.0) * 0.6)
 		return d
 
 	static func reach(f: Build.Piece, p: Vector3) -> float:
@@ -588,8 +749,9 @@ class Op extends RefCounted:
 		return house(p, true)
 
 	func house(p: Vector3, burns := false) -> Dictionary:
-		for d: Vector3 in G.folk.dwellings(v):
-			if G.flat(d - p).length() > 6.5 or absf(d.y - p.y) > 2.4 or burns and not plots.has(Trial._plot(v, d)):
+		for h: Array in homes():
+			var d: Vector3 = h[0]
+			if G.flat(d - p).length() > 6.5 or absf(d.y - p.y) > 2.4 or burns and not plots.has(h[1]):
 				continue
 			var g := gate(d)
 			if not g.is_empty() and Doorway.inside(g, p):
@@ -605,8 +767,9 @@ class Op extends RefCounted:
 	func shed(from: Vector3) -> Vector3:
 		var best := Vector3.INF
 		var bd := 40.0
-		for d: Vector3 in G.folk.dwellings(v):
-			if plots.has(Trial._plot(v, d)) or G.flat(d - from).length() > bd:
+		for h: Array in homes():
+			var d: Vector3 = h[0]
+			if G.flat(d - from).length() > bd or plots.has(h[1]):
 				continue
 			var g := gate(d)
 			if not g.is_empty():
@@ -638,9 +801,9 @@ class Op extends RefCounted:
 
 	## Что ещё можно вынести: дом занялся, но войти и выйти успеют.
 	func good() -> Build.Piece:
-		for d: Vector3 in G.folk.dwellings(v):
-			var i := Trial._plot(v, d)
-			if not plots.has(i):
+		for h: Array in homes():
+			var d: Vector3 = h[0]
+			if not plots.has(h[1]):
 				continue
 			var g := gate(d)
 			if g.is_empty() or near((g.f as Transform3D).origin) < HEAT + 0.4 or heat(d) > ENTER:
@@ -1057,7 +1220,8 @@ class Save extends Fighter:
 				return _stop(q, o.center(), dt)  # войти уже нельзя: остаётся смотреть
 			o.taken[p.id] = true
 		var g := {}
-		for d: Vector3 in G.folk.dwellings(o.v):
+		for h: Array in o.homes():
+			var d: Vector3 = h[0]
 			if G.flat(d - p.xf.origin).length() < 6.5 and not o.gate(d).is_empty() and Doorway.inside(o.gate(d), p.xf.origin):
 				g = o.gate(d)
 				_home = d

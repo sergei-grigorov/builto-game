@@ -119,6 +119,7 @@ func _each_frame(dt: float) -> void:
 		f.call()
 	if not _swaps.is_empty():
 		_step_swaps(dt)
+	var since := Laps.open()
 	var quota := 1 if G.player and G.player.active else 6
 	var play: bool = G.player != null and G.player.active
 	var some: bool = not _steps.is_empty() or not _grown.is_empty() or not _stale.is_empty()
@@ -153,9 +154,14 @@ func _each_frame(dt: float) -> void:
 			quota -= 1
 		_pressing.erase(k)
 	_show(ours and (_hot or not did or not play))
+	Laps.shut(&"лес: клетки и ступени", since)
+	since = Laps.open()
 	_far_step()
 	field.flush(_far, self, _at, dt, G.player == null or not G.player.active)
+	Laps.shut(&"лес: даль", since)
+	since = Laps.open()
 	_fall(dt)
+	Laps.shut(&"лес: падает дерево", since)
 	_veil_t -= dt
 	if _veil_t < 0.0 and G.player != null:
 		_veil_t = 0.12

@@ -91,8 +91,6 @@ static func art_steps() -> Array[Callable]:
 				var m := shared(_models[all[i]])
 				kinds(m)
 				_models[all[i]] = m
-				if String(all[i]).begins_with("p_") and only(all[i], CLEAN_KINDS):
-					Weld._of(m)  # точки, пока грузимся: потом за ними пришлось бы ждать видеочип
 				if all[i] == str(Items.get_def("boulder").get("m", "boulder")):
 					LooseItem.hull(m, 1.0))  # грани для формы глыбы - тоже
 	out.append(func() -> void:
@@ -506,8 +504,9 @@ static var _mine_at := -1
 ## Тяжёлая служба в кадре одна: раскладка дома, картинка города, сбор и вставка участка, новая земля, лес, рождение человека. Каждая по
 ## отдельности мала, а вместе они и были рывками на бегу. Просят каждый кадр, пока есть дело; очередь за тем, кто дольше ждёт, вес её
 ## приближает. Правда - твой кадр.
-static func turn(who: StringName, weight := 1.0) -> bool:
-	if player == null or not player.active:
+## must - дело у самого игрока: своего кадра не ждёт, но и время на него своё, короткое.
+static func turn(who: StringName, weight := 1.0, must := false) -> bool:
+	if must or player == null or not player.active:
 		return true
 	var f := Engine.get_process_frames()
 	var q: Array = _asks.get(who, [])
@@ -859,9 +858,6 @@ static var _snowy := false
 
 ## Лёг снег или сошёл. Шапку на камне и кирпиче считает точка, а clean этого не умеет: пока лежит снег, его красит built.
 static func snow(on: bool) -> void:
-	if folk != null and on != _snowy:
-		for t: Quarter.Town in folk.quarter.towns.values():
-			t.dirty = true  # под снегом дома вдали не сливают, см. Quarter._sort
 	if on == _snowy:
 		return
 	_snowy = on
@@ -872,8 +868,6 @@ static func snow(on: bool) -> void:
 ## Та же краска для стоящего поодаль: house и built сменяет lite, остальное годится как есть. far: 0 - рядом, 1 - дерево, камень и
 ## кровля уже lite, 2 - все.
 static func far_mat(own: Material, far: int, model: String) -> Material:
-	if own == mat("clean"):
-		return own  # одна на любом расстоянии
 	if far > 0 and only(model, LITE_KINDS if far > 1 else LITE_NEAR):
 		return mat("lite") if own == mat("house") or own == mat("built") else own
 	return built_mat(model) if own == mat("lite") else own
@@ -888,11 +882,7 @@ static func live_mat(model: String, near: bool, step := -1) -> ShaderMaterial:
 
 
 ## Включить или убрать контуры разом у всего.
-static var inked := false
-
-
 static func ink(on: bool) -> void:
-	inked = on
 	_guard.lock()
 	var all := _mats.keys()
 	_guard.unlock()

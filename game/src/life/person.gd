@@ -508,6 +508,8 @@ func _physics_process(dt: float) -> void:
 	var since := Laps.open()
 	_each_step(dt)
 	Laps.shut(&"шаг людей", since)
+	if Laps.open() - since > 1500:
+		Laps.made(StringName("долгий шаг: %s, %s, путь %d" % [(brain.get_script() as Script).get_global_name() if brain else "сам", state, _way.size()]))
 
 
 func _each_step(dt: float) -> void:
@@ -1441,11 +1443,32 @@ func _over(dt: float, sp: float, d: float) -> void:
 ## Идёт по палубе местом, что ему задано: через комингс, канат и банку перешагивает, а не проходит насквозь.
 func step_over(dt: float) -> void:
 	var p := global_position
-	if p.distance_squared_to(G.player.global_position) > 900.0:
+	if p.distance_squared_to(G.player.global_position) > 2025.0:
+		_raise(0.0)
 		return
-	var h := G.ray(p + Vector3(0, 0.75, 0), p + Vector3(0, 0.02, 0), G.LAYER_VEHICLE)
-	var up := (h.position as Vector3).y - p.y if not h.is_empty() else 0.0
-	_raise(move_toward(_hop, up if up > 0.05 and up < 0.6 else 0.0, dt * 4.0))
+	# Нога выносится вперёд: на банку в лодке встают и сходят с неё, а не проходят сквозь доску.
+	var f := Vector3(-sin(_yaw), 0, -cos(_yaw))
+	var to := 0.0
+	for k: float in [0.0, 0.32, -0.18]:
+		var o := p + f * k
+		var h := G.ray(o + Vector3(0, 0.9, 0), o + Vector3(0, 0.02, 0), G.LAYER_VEHICLE)
+		var up := (h.position as Vector3).y - p.y if not h.is_empty() else 0.0
+		if up <= 0.05 or up >= 0.9:
+			continue
+		var bench := false
+		if up >= 0.6 or k != 0.0:
+			var v := h.collider as Vehicle
+			var part := v.piece_at(h.shape) if v else null
+			bench = part != null and part.data.get("form", "") == "thwart"
+		if bench or k == 0.0 and up < 0.6:
+			to = maxf(to, up)
+	_raise(move_toward(_hop, to, dt * 4.0))
+
+
+## Дошёл по палубе: снова на досках обеими ногами.
+func step_down(dt: float) -> void:
+	if _hop > 0.0:
+		_raise(move_toward(_hop, 0.0, dt * 4.0))
 
 
 func _raise(h: float) -> void:

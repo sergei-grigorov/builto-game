@@ -1851,6 +1851,7 @@ class Hand extends Brain:
 		if _way.is_empty():
 			q.global_position = ship.global_transform * at
 			q._yaw = lerp_angle(q._yaw, ship.global_rotation.y + float(to.yaw), 1.0 - exp(-dt * 8.0))
+			q.step_down(dt)
 			return true
 		var d: Vector3 = (_way[0] as Vector3) - at
 		if d.length() <= pace * dt:

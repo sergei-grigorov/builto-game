@@ -1302,6 +1302,7 @@ func _walk(q: Person, to: Dictionary, dt: float, sp := 1.7) -> bool:
 		_path = Berth.way(ship, post.at, to.at)
 	if _path.is_empty():
 		post.yaw = lerp_angle(float(post.yaw), float(to.yaw), 1.0 - exp(-dt * 9.0))
+		q.step_down(dt)
 		return true
 	var v: Vector3 = (_path[0] as Vector3) - (post.at as Vector3)
 	stride = sp
@@ -1324,6 +1325,8 @@ func _walk(q: Person, to: Dictionary, dt: float, sp := 1.7) -> bool:
 		task = "climb"
 		tool = ""
 		stride = 0.0
+	else:
+		q.step_over(dt)
 	return false
 
 

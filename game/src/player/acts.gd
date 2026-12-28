@@ -122,7 +122,9 @@ func _each_frame(dt: float) -> void:
 			G.loose.drop(_stone_of(was) if was.id == "boulder" else was, p.eye() + f.normalized() * 0.9 + Vector3(0, -0.7, 0), Vector3.DOWN * 0.1)
 	if _tick < 0.0 or dirty:
 		_tick = 0.09
+		var since := Laps.open()
 		_look(dirty)
+		Laps.shut(&"дела: взгляд", since)
 	if _draw >= 0.0:
 		_draw = minf(1.0, _draw + dt * 1.3)
 		p.hands.pull = _draw

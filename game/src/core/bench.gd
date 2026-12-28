@@ -293,7 +293,7 @@ func _goods() -> Array:
 	for r: Dictionary in G.build._regions.values():
 		out.append(r.get("room"))
 		for m: String in r.mm:
-			if not m.begins_with("p_") and not m.begins_with("fit_") and not m.begins_with("@"):
+			if not m.begins_with("p_") and not m.begins_with("fit_"):
 				out.append(r.mm[m])
 	for p: Build.Piece in G.build.parts.values():
 		if p.node is Fixture:

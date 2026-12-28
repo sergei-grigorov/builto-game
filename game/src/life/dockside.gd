@@ -2174,6 +2174,7 @@ class Sailor extends Harbor.Hand:
 		at = to
 		q.global_position = ship.global_transform * at
 		q.velocity = Vector3.ZERO
+		q.step_down(dt)
 		match role:
 			"cap":
 				task = "helm" if not quiet else ""

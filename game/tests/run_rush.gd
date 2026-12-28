@@ -2,6 +2,7 @@ extends RefCounted
 ## Бег по городу с портом без остановок: подход, улицы, причал, судно, дома, запись, полночь, прочь и обратно. Каждый кадр дольше порога
 ## печатается с местом. Телефон в 4-6 раз медленнее: 40 мс здесь - пятая часть секунды там.
 ## Буквы: t - высокие дома, f - у костра, a - подход, s - улицы, p - причал и суда, h - дома, w - запись, n - полночь, b - прочь и обратно.
+## g - пожар: занимается дом в середине города, стоим рядом и бежим мимо.
 ## m - дома вблизи: на бегу и после прыжка через полмира; ближе CLOSE до стены дом обязан быть настоящим и нарисованным.
 ## Запускать без картинки и без других игр рядом, часы настоящие: рабочим потокам нужно их время.
 
@@ -197,7 +198,7 @@ func tell_homes() -> void:
 func run(t: Node, seed_v: int) -> void:
 	T = t
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "asphwnb"
+	var only: String = a[3] if a.size() > 3 else "asphwnbg"
 	await t.begin(seed_v)
 	P = G.player
 	G.opt.tips = false
@@ -397,6 +398,40 @@ func _t(v: Dictionary, out: Vector3) -> void:
 	for i in range(1, 8):
 		var l: Array = lots[(i * 13 + 5) % lots.size()]
 		await _go("высокие дома", Quarter.xf(l) * Vector3(0, 0, -Quarter.size_of(l[4]).y * 0.5 - 2.5))
+
+
+## Пожар нарочно: дом квартала и дом с участка деревни, по дюжине деталей в каждом.
+func _g(v: Dictionary, _out: Vector3) -> void:
+	now = ""
+	var lots: Array = (v.lots as Array).filter(func(l: Array) -> bool: return int(l[6]) == 1)
+	lots.sort_custom(func(x: Array, y: Array) -> bool: return G.flat(v.p).distance_to(Vector2(x[0], x[2])) < G.flat(v.p).distance_to(Vector2(y[0], y[2])))
+	var l: Array = lots[0]
+	var at := Vector3(l[0], l[1], l[2])
+	_at(Quarter.xf(l) * Vector3(0, 0, -Quarter.size_of(l[4]).y * 0.5 - 12.0))
+	G.sky.set_weather("clear", 60.0)
+	await T.sec(12.0)
+	var spots := [at]
+	var homes_: Array = G.folk.dwellings(v)
+	homes_.sort_custom(func(x: Vector3, y: Vector3) -> bool: return x.distance_to(at) < y.distance_to(at))
+	if not homes_.is_empty():
+		spots.append(homes_[0])
+	now = "пожар, занялся"
+	for c: Vector3 in spots:
+		var n := 0
+		for id in G.build.structure.near(c + Vector3(0, 2.0, 0), 5.0):
+			var p: Build.Piece = G.build.parts.get(id)
+			if p and p.v == null and p.folk > 0 and Items.STUFF[p.stuff].burn and n < 12:
+				G.fires.ignite_part(p)
+				n += 1
+	var lit: int = G.fires.burning.size()
+	await _stay("пожар, занялся", 15.0)
+	await _stay("пожар, тушат", 30.0)
+	await _go("бег у пожара", at + Vector3(45, 0, 0))
+	await _go("бег у пожара", at + Vector3(0, 0, 14))
+	await _stay("пожар, рушится", 30.0)
+	print("пожар: занялось %d, горит %d, тушат деревень %d" % [lit, G.fires.burning.size(), G.folk.brigade.ops.size()])
+	T.ok(lit > 5, "пожар нарочно занялся: деталей %d" % lit)
+	now = ""
 
 
 ## Во что обходится шаг физики, мкс: скрипты и движок вместе, считал только главный поток.
