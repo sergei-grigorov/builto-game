@@ -1473,10 +1473,11 @@ func _seat(t: Dictionary, s: Vehicle, p: Vector3, yaw: float, heel: float) -> vo
 		s.remove_meta("stance_kg")
 	if not s.has_meta("stance_kg"):
 		s.set_meta("stance_kg", s.mass)
+	var sea := s.swell(p, yaw)
 	var sit: Array = s.get_meta("stance", [0.0, 0.0, 0.0])  # дифферент и крен, с какими оно стоит и само
 	if l > -900.0:
-		p.y = l + float(t.line) + sin(tm * 0.9) * 0.09 * k
-	s.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, sin(tm * 0.53) * 0.010 * k + float(sit[1])) * Basis(Vector3.BACK, sin(tm * 0.7) * 0.022 * k + heel + float(sit[2])), p)
+		p.y = l + float(t.line) + sea.x
+	s.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, sin(tm * 0.53) * 0.004 * k + float(sit[1]) + atan(sea.y)) * Basis(Vector3.BACK, sin(tm * 0.7) * 0.008 * k + heel + float(sit[2]) + atan(sea.z)), p)
 
 
 static func _pace(s: Vehicle) -> float:

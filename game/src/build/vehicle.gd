@@ -1491,7 +1491,7 @@ func thin(r: Dictionary) -> PackedFloat32Array:
 ## опирается ещё и о дно. Нужно, чтобы дремлющее и настоящее судно стояли одинаково и оно не подскакивало, когда к нему подошли.
 func poise(at := Transform3D.IDENTITY, sea := 0.0, shoal := false) -> Array:
 	if _cols.is_empty() and _solid.is_empty():
-		return [0.0, 0.0, 0.0, 1.0, 1.0, 0]
+		return [0.0, 0.0, 0.0, 1.0, 1.0, 0, 0]
 	var lo := INF
 	var area := 0.0
 	var sum := _cols.size() / 5
@@ -1577,6 +1577,23 @@ var _stood := false  # уже жило настоящей физикой: дал
 static var _poised := -1  # в каком кадре уже считали: на лодку уходит миллисекунда-другая, считаем по одной
 
 
+## Волна под корпусом: [насколько поднята вода в среднем, уклон к носу, уклон к правому борту]. Настоящее судно ложится на волну
+## именно так, поэтому и то, что ведут без сил, стоит на той же воде: иначе в миг, когда оно оживает, его подбрасывало бы к волне.
+func swell(p := global_position, yaw := global_rotation.y) -> Vector3:
+	var w := G.water
+	if absf(G.world.water_level(p.x, p.z)) > 0.01:
+		return Vector3.ZERO  # на реке и озере волны нет
+	var f := Vector3(-sin(yaw), 0, -cos(yaw))
+	var r := Vector3(cos(yaw), 0, -sin(yaw))
+	var a := _len * 0.30
+	var b := _wide * 0.30
+	var up := w.wave(p.x + f.x * a, p.z + f.z * a)
+	var back := w.wave(p.x - f.x * a, p.z - f.z * a)
+	var right := w.wave(p.x + r.x * b, p.z + r.z * b)
+	var left := w.wave(p.x - r.x * b, p.z - r.z * b)
+	return Vector3((up + back + right + left + w.wave(p.x, p.z)) * 0.2, (up - back) / (a * 2.0), (right - left) / (b * 2.0))
+
+
 ## Качание на волне без счёта сил, true - качается: высота, дифферент и крен те же, что у настоящего судна на этом месте, и к ним волна.
 func _sway(dt: float) -> bool:
 	var p := global_position
@@ -1602,15 +1619,15 @@ func _sway(dt: float) -> bool:
 		global_rotate(Vector3.UP, clampf(off * 0.25, -0.05, 0.05) * dt)
 		if absf(off) < 0.05:
 			remove_meta("swing")
-	var f := (-global_basis.z * Vector3(1, 0, 1)).normalized() * _len * 0.4
-	var rise := (G.water.level(p + f) - G.water.level(p - f)) / (_len * 0.8)
-	var k := 1.0 - exp(-dt * 2.0)
-	var turn := Basis.looking_at(f.normalized() + Vector3(0, clampf(rise, -0.2, 0.2), 0), Vector3.UP) * Basis(Vector3.RIGHT, float(_stance[1])) * Basis(Vector3.BACK, float(_stance[2]))
+	# Севшая на дно лежит на дне, а не ходит вместе с волной.
+	var s := swell() if int(_stance[6]) == 0 else Vector3.ZERO
+	var k := 1.0 - exp(-dt * 9.0)
+	var turn := Basis(Vector3.UP, global_rotation.y) * Basis(Vector3.RIGHT, float(_stance[1]) + atan(s.y)) * Basis(Vector3.BACK, float(_stance[2]) + atan(s.z))
 	if first and not _stood:
 		_stood = true
 		_afloat = true
 		k = 1.0  # только что встала в мир: сразу так, как будет стоять
-	p.y = lerpf(p.y, G.water.level(p) + float(_stance[0]), k)
+	p.y = lerpf(p.y, l + s.x + float(_stance[0]), k)
 	global_transform = Transform3D(global_basis.slerp(turn, k).orthonormalized(), p)
 	return true
 

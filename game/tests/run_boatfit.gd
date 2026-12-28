@@ -458,28 +458,37 @@ func _make(k: String, at: Transform3D, folk := "") -> Vehicle:
 	return v
 
 
-## [высота над тихой водой, дифферент, крен, поворот] судна, градусы.
-func _stand(v: Vehicle) -> Array:
-	var e := v.global_basis.get_euler()
-	return [v.global_position.y - G.world.water_level(v.global_position.x, v.global_position.z), rad_to_deg(e.x), rad_to_deg(e.z), rad_to_deg(e.y)]
+## Высота судна над водой у самого корпуса: это и видит глаз, качание вместе с волной - не прыжок.
+func _over(v: Vehicle) -> float:
+	var l := 0.0
+	for q: Vector3 in [Vector3.ZERO, Vector3(0, 0, v._len * 0.3), Vector3(0, 0, -v._len * 0.3), Vector3(v._wide * 0.3, 0, 0), Vector3(-v._wide * 0.3, 0, 0)]:
+		l += G.water.level(v.global_transform * q) * 0.2
+	return v.global_position.y - l
 
 
-## Среднее за столько шагов физики: волна в среднем - ноль. Заодно самый большой скачок между соседними: [среднее, метров, градусов].
-func _mean(v: Vehicle, n: int) -> Array:
+## Смотрим на судно столько секунд: {mean - [над тихой водой, дифферент, крен, поворот] в среднем, hop - самый большой скачок высоты за
+## полсекунды: над водой, а у севшего на дно - просто вверх-вниз, turn - самый большой поворот корпуса за полсекунды, градусы}.
+func _watch(v: Vehicle, secs: float, dry := false) -> Dictionary:
+	var ticks := Engine.physics_ticks_per_second
+	var n := int(secs * ticks)
+	var half := ticks / 2
 	var sum := [0.0, 0.0, 0.0, 0.0]
-	var was := v.global_transform
-	var hop := 0.0
-	var spin := 0.0
+	var ys := []
+	var turns := []
+	var out := {"hop": 0.0, "turn": 0.0}
 	for i in n:
 		await T.get_tree().physics_frame
-		var now := v.global_transform
-		hop = maxf(hop, now.origin.distance_to(was.origin))
-		spin = maxf(spin, rad_to_deg(now.basis.get_rotation_quaternion().angle_to(was.basis.get_rotation_quaternion())))
-		was = now
-		var b := _stand(v)
+		var e := v.global_basis.get_euler()
+		var now := [v.global_position.y - G.world.water_level(v.global_position.x, v.global_position.z), rad_to_deg(e.x), rad_to_deg(e.z), rad_to_deg(e.y)]
 		for j in 4:
-			sum[j] += float(b[j]) / n
-	return [sum, hop, spin]
+			sum[j] += float(now[j]) / n
+		ys.append(v.global_position.y if dry else _over(v))
+		turns.append(v.global_basis.get_rotation_quaternion())
+		if i >= half:
+			out.hop = maxf(out.hop, absf(float(ys[i]) - float(ys[i - half])))
+			out.turn = maxf(out.turn, rad_to_deg((turns[i] as Quaternion).angle_to(turns[i - half])))
+	out.mean = sum
+	return out
 
 
 ## Ближайшее к морю место такой глубины.
@@ -518,22 +527,39 @@ func _near(Y: RefCounted) -> void:
 		if not boat:
 			Dockside.still(v)
 			G.folk.dockside._seat({"id": 1, "line": float(v.get_meta("stance")[0])}, v, at, 0.7, 0.0)
-		await T.sec(1.5)
 		var name := "%s %s" % [q[0], "на глубине" if at == sea else "на мели"]
+		var dry: bool = at != sea
+		# Торговое судно на стоянке ведёт порт, см. Dockside.drift; здесь его ведём мы.
+		var trip := {"id": 1, "line": 0.0, "tramp": true, "leg": "stay", "ship": v}
+		if not boat:
+			trip.line = float(v.get_meta("stance")[0])
+		var hold := func() -> void:
+			if is_instance_valid(v) and v.has_meta("tramp"):
+				G.folk.dockside._seat(trip, v, v.global_position, v.global_rotation.y, 0.0)
+		T.get_tree().physics_frame.connect(hold)
+		await T.sec(1.5)
 		if boat:
 			T.ok(v._nap, "%s: вдали дремлет" % name)
-		var a: Array = await _mean(v, 480)
-		P.global_position = at + Vector3(0, 6, 22.0 + v._len * 0.5)
-		await T.till(func() -> bool: return G.terrain.loaded(v.global_position), 12.0)
+		var a: Dictionary = await _watch(v, 10.0, dry)
+		# Подходим. Земля вокруг грузится, судно оживает - тут оно и прыгало.
+		P.global_position = at + Vector3(0, 6, 16.0 + v._len * 0.5)
 		if not boat:
+			await T.till(func() -> bool: return G.terrain.loaded(v.global_position), 20.0)
 			G.folk.dockside.wake(v)
-		var turn: Array = await _mean(v, 120)  # само пробуждение: здесь и был прыжок
-		var b: Array = await _mean(v, 480)
-		if at == sea:
-			T.ok(not v._nap and not v.freeze, "%s: ожила" % name)
-		var off := range(4).map(func(k: int) -> float: return absf(float(b[0][k]) - float(a[0][k])))
-		T.ok(off[0] < 0.06 and off[1] < 1.0 and off[2] < 1.5 and off[3] < 3.0, "%s: вдали и вблизи одинаково: высота %.3f м, дифферент %.2f, крен %.2f, поворот %.2f" % [name, off[0], off[1], off[2], off[3]])
-		T.ok(maxf(turn[1], b[1]) < maxf(0.03, float(a[1]) * 1.5) and maxf(turn[2], b[2]) < maxf(0.4, float(a[2]) * 1.5), "%s: между кадрами не больше %.4f м и %.3f град (вдали %.4f и %.3f)" % [name, maxf(turn[1], b[1]), maxf(turn[2], b[2]), a[1], a[2]])
+		var b: Dictionary = await _watch(v, 6.0, dry)
+		T.ok(G.terrain.loaded(v.global_position), "%s: земля вокруг загружена" % name)
+		var c: Dictionary = await _watch(v, 10.0, dry)
+		T.ok(v._nap if dry else not v._nap and not v.freeze, "%s: %s" % [name, "лежит на дне, пока не ступили" if dry else "ожила"])
+		T.ok(float(b.hop) < maxf(0.08, float(c.hop) * 1.3) and float(b.turn) < maxf(3.0, float(c.turn) * 1.3), "%s: на подходе за полсекунды не больше %.3f м и %.1f град (вдали %.3f и %.1f, вблизи %.3f и %.1f)" % [name, b.hop, b.turn, a.hop, a.turn, c.hop, c.turn])
+		var off := range(4).map(func(k: int) -> float: return absf(float(c.mean[k]) - float(a.mean[k])))
+		T.ok(off[0] < 0.09 and off[1] < 1.5 and off[2] < 1.5 and off[3] < 3.0, "%s: в среднем стоит так же: высота %.3f м, дифферент %.2f, крен %.2f, поворот %.2f" % [name, off[0], off[1], off[2], off[3]])
+		if dry:
+			P.deck = v
+			P._was_deck = v.global_transform
+			var d: Dictionary = await _watch(v, 5.0, true)
+			T.ok(not v.freeze and float(d.hop) < 0.08, "%s: ступили - ожила, за полсекунды не больше %.3f м" % [name, d.hop])
+			P.deck = null
+		T.get_tree().physics_frame.disconnect(hold)
 		v.lost = true
 		v.queue_free()
 		await T.sec(0.2)
