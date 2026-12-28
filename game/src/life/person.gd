@@ -1402,6 +1402,7 @@ func _balk(want: bool, dt: float) -> void:
 			_path_t = 0.0
 
 
+const SOLE := 0.022  # башмак снизу круглый и касался земли одной точкой, а носок и пятка висели: на столько он вдавлен
 const STEP := 0.47  # ниже этого вещь на земле перешагивают, выше - обходят
 
 var _low: Array = []  # низкое вокруг: [обратное место, полразмера, верх]
@@ -1433,9 +1434,11 @@ func _over(dt: float, sp: float, d: float) -> void:
 		var h: Vector3 = q[1]
 		var out := Vector2(maxf(absf(p.x) - h.x, 0.0), maxf(absf(p.z) - h.z, 0.0)).length()
 		# Поднимается заранее: нога выносится вперёд на полшага и не должна пройти сквозь вещь. Стоящий рядом стоит на земле.
-		var from := 0.30 if sp > 0.2 else 0.06
-		var till := 0.72 if sp > 0.2 else 0.16
-		if out < till:
+		var from := 0.30
+		var till := 0.72
+		if sp < 0.2:
+			up = maxf(up, float(q[2]) - global_position.y if out < 0.08 else 0.0)  # либо стоит на вещи, либо рядом на земле: на полпути он висел
+		elif out < till:
 			up = maxf(up, (float(q[2]) - global_position.y) * (1.0 - smoothstep(from, till, out)))
 	_raise(move_toward(_hop, maxf(clampf(up, 0.0, STEP), _skin), dt * maxf(1.4, sp * 1.3)))
 
@@ -3473,7 +3476,7 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 		_pose("head", Vector3(0.18, 0, 0), k)
 		return
 	# Ноги и руки - цельные бруски: качаются от бедра и плеча крест-накрест, тело подпрыгивает в такт.
-	_sk.shift("hips", Vector3(0, -leg * (1.0 - cos(s * swing)) * a, 0), k)
+	_sk.shift("hips", Vector3(0, -leg * (1.0 - cos(s * swing)) * a - SOLE, 0), k)
 	_pose("hips", Vector3(-run * 0.08, -s * 0.06 * a, 0), k)
 	for q: String in ["L", "R"]:
 		_pose("leg" + q, Vector3(s * swing * a * (-1.0 if q == "R" else 1.0), 0, 0), k)

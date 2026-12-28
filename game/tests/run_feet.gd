@@ -247,6 +247,8 @@ class Meter extends Node:
 			var mind: Script = q.brain.get_script() if q.brain else null
 			print("      ", KINDS[kind], " %.2f: " % how, q.pname, ", ", q.role, ", дело ", q.brain.label(q).replace("\n", " ") if q.brain else str(q._steps.map(func(e: Dictionary) -> String: return str(e.do) + ("+ride" if e.has("ride") else ""))), " (", mind.resource_path.get_file() if mind else "житель", " ", q.brain.task if q.brain else "", "), ", q.state, ", через борт " if q.boarding else "", ", у ", q.global_position.snapped(Vector3.ONE * 0.01), " до игрока %.0f" % q.global_position.distance_to(G.player.global_position), " вода %.2f" % G.water.level(q.global_position))
 			print("        ", _why(q))
+			if kind == "spin":
+				print("        куда: ", q._steps.map(func(e: Dictionary) -> String: return "%s%s r%.1f%s" % [e.do, (e.go as Vector3).snappedf(0.1) if e.get("go", Vector3.INF) != Vector3.INF else "", float(e.get("r", 0.0)), " всход" if e.has("ramp") else ""]), "; дорога ", Array(q._path).map(func(p: Vector3) -> Vector3: return p.snappedf(0.1)), "; рыскал ", (m.log as Array).slice(-20).map(func(e: Array) -> String: return "%.2f" % float(e[1])))
 
 
 ## Смотреть столько секунд; at - куда глядит игрок.

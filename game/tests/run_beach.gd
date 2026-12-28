@@ -65,6 +65,25 @@ func _view(t: Node, Y: RefCounted, v: Dictionary) -> void:
 	var B := G.folk.beach
 	var all: Array = v.beach.spots
 	var bad := 0
+	# Каждая вещь в груде стоит на земле или на другой вещи, а не в воздухе: по всем деревням у воды поблизости.
+	var hang: Array[String] = []
+	var seen := 0
+	for w: Dictionary in G.folk.around(v.p, 4):
+		if not G.folk._shore(w):
+			continue
+		var spots: Array = w.beach.spots if Beach.has(w) else Beach.find(Vector2(w.shore[0], w.shore[1]), Beach.PLAN[0], Beach._used(w))
+		for s: Dictionary in spots:
+			if not s.k in ["box", "log", "plank"]:
+				continue
+			var q := {"k": s.k, "n": 6, "got": range(8).map(func(i: int) -> Array: return [["fish_salted", "bread", "cloth", "salt"][(i * 3 + seen) % 4], i + seen])}
+			var f := G.arr_xf(s.xf)
+			var list := Beach.laid(q, f)
+			for i in list.size():
+				var h := _gap(list, f, i)
+				seen += 1
+				if h > 0.05 and s.k == "box" or h > 0.12:
+					hang.append("%s: %s %.2f" % [w.name, list[i][0], h])
+	t.ok(seen > 40 and hang.is_empty(), "вещи в грудах лежат, а не висят: из %d висит %s" % [seen, hang.slice(0, 6)])
 	for i in all.size():
 		var p := _at(all[i])
 		var l := G.world.water_level(p.x, p.z)
@@ -93,6 +112,19 @@ func _view(t: Node, Y: RefCounted, v: Dictionary) -> void:
 	for s: Dictionary in all:
 		if s.k in ["box", "skiff", "net"]:
 			await Y._look(t, _at(s) + Vector3(0, 0.6, 0), f * Vector3(2.6, 1.6, 3.4) * (1.5 if s.k == "skiff" else 1.0), "strand_" + str(s.k))
+
+
+## Насколько вещь выше того, на чём лежит: земли под серединой или верха другой вещи под ней.
+func _gap(list: Array, f: Transform3D, i: int) -> float:
+	var b: AABB = (list[i][1] as Transform3D) * Beach.mesh(list[i][0]).get_aabb()
+	var c := b.get_center()
+	var out := maxf(0.0, b.position.y - Beach.under(f, c.x, c.z))
+	for j in list.size():
+		var o: AABB = (list[j][1] as Transform3D) * Beach.mesh(list[j][0]).get_aabb()
+		var over: bool = AABB(o.position * Vector3(1, 0, 1), Vector3(o.size.x, 1, o.size.z)).intersects(AABB(b.position * Vector3(1, 0, 1), Vector3(b.size.x, 1, b.size.z)))
+		if j != i and over and o.position.y < b.position.y - 0.03:
+			out = minf(out, absf(b.position.y - o.end.y))
+	return out
 
 
 ## Люди носят товар туда и обратно, пилят и собирают лодку.

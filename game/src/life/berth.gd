@@ -656,6 +656,26 @@ static func pit(l: Dictionary, p: Vector3, r := 0.0) -> Array:
 	return []
 
 
+## Лежит ли тут рангоут - бушприт, упавшая мачта, запасная рея - на высоте от щиколотки до головы. p - на палубе, в осях судна.
+## Центр у восьмиметрового бушприта за форштевнем, а шпор на палубе: мерить надо по всей длине.
+static func spar(q: Build.Piece, p: Vector3, r: float) -> bool:
+	var half := q.xf.basis.x * q.size.x * 0.5
+	var a := q.xf.origin - half
+	var b := q.xf.origin + half
+	var thick := q.size.y * 0.5
+	var lo := p.y + 0.05 - thick
+	var hi := p.y + 1.75 + thick
+	if minf(a.y, b.y) > hi or maxf(a.y, b.y) < lo:
+		return false
+	if absf(a.y - b.y) > 0.01:
+		var u := clampf((lo - a.y) / (b.y - a.y), 0.0, 1.0)
+		var w := clampf((hi - a.y) / (b.y - a.y), 0.0, 1.0)
+		var c := a
+		a = c.lerp(b, minf(u, w))
+		b = c.lerp(b, maxf(u, w))
+	return Geometry2D.get_closest_point_to_segment(G.flat(p), G.flat(a), G.flat(b)).distance_to(G.flat(p)) < r + thick
+
+
 ## Середина прохода легла на грузовой люк: идут вдоль его края, а не по решётке и тому, что на ней привязано.
 static func _aside(v: Vehicle, a: Vector3, b: Vector3, path: Array) -> Array:
 	var out := []

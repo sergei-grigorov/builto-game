@@ -318,9 +318,9 @@ func _j(seed_v: int) -> void:
 		no += 1
 	G.folk.jail._raise()
 	await T.sec(10.0)
-	await _count(id, "после починки острога")
 	var at := P.global_position
-	G.folk.jail.on = {}
+	G.folk.jail.on = {}  # узника от срубов уводят обратно в острог: считать их надо вольным
+	await _count(id, "после починки острога")
 	await T._again(seed_v)
 	P = G.player
 	await T.stand(at + Vector3(0, 0.6, 0))
@@ -373,6 +373,11 @@ func _count(id: String, when: String) -> void:
 	var seen := 0
 	for i: int in t.real.keys():
 		if not await _visit(t, i):
+			if int(t.v.lots[i][6]) == 2:
+				print("   дом %d тронут и живёт сам по себе" % i)
+				continue
+			var q: Dictionary = t.real.get(i, {})
+			print("   дом %d: раскрыт %s, разложен %s, просили показать %s, прячется %s, до стены %.1f; %s" % [i, not q.is_empty(), q.get("done", false), q.has("asked"), q.has("hiding"), Quarter._gap(t.v.lots[i], P.global_position) - 4.0, G.folk.quarter.why(t, i)])
 			missed.append(i)
 			continue
 		var r: Dictionary = t.real[i]

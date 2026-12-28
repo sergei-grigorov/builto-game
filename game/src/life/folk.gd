@@ -1441,7 +1441,7 @@ func _shore(v: Dictionary) -> bool:
 static func _find_place(v: Dictionary, half: float, big: bool, gap := 0.0, deep := 0.0, steep := 2.4) -> Vector3:
 	var thin := []
 	for ring: float in ([10.5, 17.5, 25.0, 32.0] if not big else [25.0, 32.0, 38.0]) + ([38.0] if v.get("town", false) else []) + ([45.0, 52.0, 59.0, 66.0, 73.0] if (v.get("lots", []) as Array).size() > 20 else [45.0, 52.0, 59.0] if v.get("city", false) else [45.0, 52.0]):  # большое село занято своими дворами до самой околицы: новое встаёт за ней; дальние кольца - когда ближе всё занято: лучше дом на отшибе, чем никакого
-		var seats := 9 if ring < 40.0 else 15 if ring < 50.0 else 19
+		var seats := 9 if ring < 40.0 else 15 if ring < 50.0 else 19 if (v.get("lots", []) as Array).size() <= 20 else int(ring * 0.6)  # за околицей села места наперечёт: щупают через десять шагов, а не через двадцать
 		var fits: Array = []  # [оценка, место]
 		for q in seats:
 			var a: float = v.a0 + (q + (0.5 if ring > 15.0 and ring < 20.0 else 0.0)) * TAU / seats

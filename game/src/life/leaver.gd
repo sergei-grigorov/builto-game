@@ -13,6 +13,9 @@ var door := false  # цель - дом: войдёт и закроет за со
 var deck: Vehicle = null  # с этой палубы сойти некуда
 var _spot := Vector3.ZERO
 var _turn := 0.0
+var _sat := false  # сидел на банке: там и остаётся, а не встаёт сквозь неё
+var _to := Vector3.INF  # свободное место на палубе, куда отходит, в осях судна
+var _road: Array = []
 var _t := 0.0
 var _look := 0.0
 var _gate := {}
@@ -44,6 +47,7 @@ static func send(q: Person, out := false) -> void:
 	if b.deck:
 		b._spot = b.deck.global_transform.affine_inverse() * q.global_position
 		b._turn = q._yaw - b.deck.global_rotation.y
+		b._sat = q.state == "sit"
 	else:
 		b._aim(q)
 	q._drop_steps()
@@ -106,6 +110,21 @@ static func _thin() -> void:
 		best.brain.done = true
 
 
+## Свободные доски рядом: не в банке, не в люке и не там, где уже стоит другой уходящий.
+func _clear_spot() -> void:
+	_to = _spot
+	for d: Vector2 in [Vector2.ZERO, Vector2(0, 0.8), Vector2(0, -0.8), Vector2(0.7, 0), Vector2(-0.7, 0), Vector2(0, 1.6), Vector2(0, -1.6)]:
+		var at := Dockside._bare(deck, _spot.x + d.x, _spot.z + d.y)
+		if absf(at.y - _spot.y) > 0.8 or G.folk.people.any(func(o: Variant) -> bool:
+			var b: Leaver = (o as Person).brain as Leaver if is_instance_valid(o) else null
+			return b != null and b != self and b.deck == deck and (b._to if b._to != Vector3.INF else b._spot).distance_to(at) < 0.6):
+			continue
+		_to = at
+		if at.distance_to(_spot) > 0.15:
+			_road = Berth.way(deck, _spot, at)
+		return
+
+
 func label(q: Person) -> String:
 	return "%s, %s" % [q.pname, Lang.t("под стражей")] if q.tied else Lang.t("%s, возвращается домой") % q.pname
 
@@ -129,9 +148,33 @@ func drive(q: Person, dt: float) -> Array:
 			deck = null
 			_aim(q)
 			return [Vector3.ZERO, 0.0]
+		if not _sat and _to == Vector3.INF:
+			_clear_spot()
+		if not _road.is_empty():
+			# Застали на ходу или в чужом месте: доходит до свободных досок, банку перешагивает.
+			var d := (_road[0] as Vector3) - _spot
+			if d.length() <= dt * 1.1:
+				_spot = _road.pop_front()
+			else:
+				_spot += d.normalized() * dt * 1.1
+			if G.flat(d).length() > 0.05:
+				_turn = lerp_angle(_turn, atan2(-d.x, -d.z), 1.0 - exp(-dt * 8.0))
 		q.global_position = deck.global_transform * _spot
 		q._yaw = deck.global_rotation.y + _turn
-		q.state = "idle"
+		q.velocity = Vector3.ZERO
+		if _sat:
+			q.state = "sit"
+		elif _road.is_empty():
+			q.state = "idle"
+			q.step_down(dt)
+		else:
+			var steep: bool = absf((_road[0] as Vector3).y - _spot.y) > 0.3
+			q.state = "work" if steep else "walk"
+			task = "climb" if steep else ""
+			if not steep:
+				q.step_over(dt, deck)
+			return [Vector3.INF, 0.0 if steep else 1.1]
+		task = ""
 		return [Vector3.INF, 0.0]
 	if _in:
 		# Вошёл. Игрок в этой же комнате - посидит с ним, а не исчезнет.

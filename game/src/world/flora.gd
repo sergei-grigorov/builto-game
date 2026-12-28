@@ -681,29 +681,50 @@ func _veil(eye: Vector3) -> void:
 					continue
 				var far := G.flat(it.p - eye).length() - float(CROWN.get(d.m, 1.5)) * float(it.s)
 				if far < 1.6 and absf(it.p.y - eye.y) < 12.0:
-					near.append([far, _mesh_name(d, it, 0), item_xf(it), d.m in ["fir", "pine"]])
+					near.append([far, _mesh_name(d, it, 0), item_xf(it), d.m in ["fir", "pine"], it.id])
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	near = near.slice(0, 4)
+	# У каждого дерева свой узел, пока оно рядом: порядок по близости меняется на каждом шагу, и деревья менялись бы узлами.
+	var seat: Array = [null, null, null, null]
+	for i in mini(4, _veiled.size()):
+		for q: Array in near:
+			if _veiled[i].visible and str(_veiled[i].get_meta("tree", "")) == str(q[4]):
+				seat[i] = q
+	for q: Array in near:
+		if not seat.any(func(o: Variant) -> bool: return is_same(o, q)):
+			seat[seat.find(null)] = q
+	near = seat
 	var at := PackedVector2Array()
 	for i in 4:
-		if i >= near.size() or not G.live_mat(near[i][1], true) == G.mat("leaf"):
+		if near[i] == null or not G.live_mat(near[i][1], true) == G.mat("leaf"):
 			at.append(Vector2(1e9, 1e9))
 			if i < _veiled.size():
 				_veiled[i].visible = false
 				_veiled[i].set_meta("into", 0.0)
 			continue
-		if i >= _veiled.size():
+		while i >= _veiled.size():
 			var n := MeshInstance3D.new()
+			# Узел переставляют от дерева к дереву. Сглаживай его движок, он пару кадров летел бы через поляну, а на месте дерева
+			# зияла бы ямка от комля: из общего множества оно уже убрано.
+			n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			n.visible = false
 			n.material_override = G.mat("leaf_near")
 			Shade.cast(n, false)
 			add_child(n)
 			_veiled.append(n)
+		if str(_veiled[i].get_meta("tree", "")) != str(near[i][4]):
+			_veiled[i].set_meta("tree", str(near[i][4]))
+			_veiled[i].set_meta("into", 0.0)
 		_veiled[i].mesh = G.mesh(near[i][1])
 		_veiled[i].transform = near[i][2]
 		_veiled[i].visible = true
 		# Снаружи хвоя сплошная. А когда глаза внутри конуса, ярусы проходят у самого лица: ветви рядом тают, ствол стоит.
 		var o := (near[i][2] as Transform3D).affine_inverse() * eye
-		var into := smoothstep(-0.05, 0.30, _skirt(near[i][1], o.y) - Vector2(o.x, o.z).length()) if near[i][3] else 0.0
-		into = move_toward(float(_veiled[i].get_meta("into", 0.0)), into, 0.25)
+		# В шапку лиственного голова входит сразу вся: изнутри это клочья изнанки, обрубки сучьев и яблоки с голову. Она тает целиком, а из дерева только то, что у самого лица.
+		var deep := _skirt(near[i][1], o.y) - Vector2(o.x, o.z).length()
+		var into := smoothstep(-0.05, 0.30, deep) if near[i][3] else smoothstep(-0.30, 0.05, deep)
+		into = move_toward(float(_veiled[i].get_meta("into", 0.0)), into, 0.25 if near[i][3] else 0.5)
+		_veiled[i].set_instance_shader_parameter("melt", 0.66 if near[i][3] else 2.0 * (near[i][2] as Transform3D).basis.y.length() + 1.0)
 		_veiled[i].set_meta("into", into)
 		_veiled[i].set_instance_shader_parameter("into", into)
 		at.append(G.flat((near[i][2] as Transform3D).origin))

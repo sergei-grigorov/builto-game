@@ -1056,8 +1056,68 @@ static func _net() -> ArrayMesh:
 	return Shaped.to_mesh(s)
 
 
-## Места вещей в осях штабеля: [сетка, где].
-static func layout(s: Dictionary) -> Array:
+## Где под этой точкой штабеля земля или мостовая, в его осях по высоте. f - где стоит штабель, в мире.
+static func under(f: Transform3D, x: float, z: float) -> float:
+	var p := f * Vector3(x, 0, z)
+	var y := Dockside.pave(p) if G.folk and G.player else -INF
+	if y == -INF or absf(y - p.y) > 1.0:
+		y = G.world.top(p.x, p.z)
+	return (y - p.y) / maxf(0.5, f.basis.y.y)
+
+
+## То же, но каждая вещь лежит на земле под собой, а не на ровной плоскости через середину штабеля: берег горбится, и с края
+## бочки висели над песком. Длинное - брёвна, доски, лодка, сеть - ложится по склону целиком.
+static func laid(s: Dictionary, f: Transform3D) -> Array:
+	if s.k == "box":
+		return layout(s, f)
+	var a := under(f, -1.2, 0.0)
+	var b := under(f, 1.2, 0.0)
+	var c := under(f, 0.0, -0.5)
+	var d := under(f, 0.0, 0.5)
+	var x := Vector3(2.4, b - a, 0).normalized()
+	var up := Vector3(0, d - c, 1.0).cross(x).normalized()
+	var ends := (a + b + c + d) * 0.25
+	# Горб посередине или яма: вещь ложится между ними, чтобы края не висели.
+	var y := ends + clampf((under(f, 0.0, 0.0) - ends) * 0.5, -0.12, 0.12) - 0.01
+	var hang := 0.0
+	for e: Vector2 in [Vector2(-1.2, -0.5), Vector2(1.2, -0.5), Vector2(-1.2, 0.5), Vector2(1.2, 0.5)]:
+		hang = maxf(hang, y + (b - a) / 2.4 * e.x + (d - c) * e.y - under(f, e.x, e.y))
+	y -= clampf(hang - 0.02, 0.0, 0.10)
+	var t := Transform3D(Basis(x, up, x.cross(up)), Vector3(0, y, 0))
+	return layout(s).map(func(q: Array) -> Array: return [q[0], t * (q[1] as Transform3D)])
+
+
+const ROW: Array = [[0, 3], [1, 4], [2, 5]]
+
+
+## Куда лечь вещи второго ряда: [место, высота]. На две соседние, когда верх у них вровень, иначе на одну - посередине её крышки.
+static func _atop(low: Array, taken: Array) -> Array:
+	var best := []
+	var bs := 1e9
+	for q: Array in ROW:
+		if q.any(func(j: int) -> bool: return j >= low.size() or taken.has(j) or low[j][2] == "sack"):
+			continue
+		var a: Array = low[q[0]]
+		var b: Array = low[q[1]]
+		var off := absf(float(a[1]) - float(b[1]))
+		if off < 0.03 and off + float(a[1]) * 0.1 < bs:
+			bs = off + float(a[1]) * 0.1
+			best = [((a[0] as Vector3) + (b[0] as Vector3)) * 0.5, minf(a[1], b[1]), q]
+	if not best.is_empty():
+		return best
+	for hard: bool in [true, false]:
+		for j in low.size():
+			if taken.has(j) or hard and low[j][2] == "sack":
+				continue
+			if best.is_empty() or float(low[j][1]) < float(best[1]):
+				best = [low[j][0], low[j][1], [j]]
+		if not best.is_empty():
+			return best
+	return [Vector3.ZERO, 0.0, []]
+
+
+## Места вещей в осях штабеля: [сетка, где]. on - где штабель стоит в мире: тогда каждая коробка стоит на своей земле.
+static func layout(s: Dictionary, on: Variant = null) -> Array:
 	var out := []
 	match str(s.k):
 		"log":
@@ -1076,7 +1136,8 @@ static func layout(s: Dictionary) -> Array:
 				for x: float in [-0.8, 0.8]:
 					out.append(["log", Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis.from_scale(Vector3(1.05, 0.14, 0.14)), Vector3(x, 0.06, 0))])
 		"box":
-			var tall := []
+			var low := []  # первый ряд: [где, верх, что это]
+			var taken := []
 			for i in (s.got as Array).size():
 				var b: Array = s.got[i]
 				var name := pack_of(b[0], int(b[1]))
@@ -1084,10 +1145,18 @@ static func layout(s: Dictionary) -> Array:
 				var k := minf(1.0, 0.86 / maxf(a.size.x, a.size.z))
 				var at := Vector3((i % 3 - 1) * 0.92, 0, (i / 3 - 0.5) * 0.76)
 				if i > 5:
-					at = Vector3((i - 6.5) * 0.92, 0, 0)
-					for j: int in ([0, 1, 3, 4] if i == 6 else [1, 2, 4, 5]):
-						at.y = maxf(at.y, tall[j])
-				tall.append(at.y + a.size.y * k)
+					var seat := _atop(low, taken)
+					at = seat[0]
+					at.y = float(seat[1]) - 0.01
+					taken.append_array(seat[2])
+				else:
+					if on != null:
+						# По нижнему краю донышка: лучше чуть утонуть в песке, чем висеть.
+						var r := minf(a.size.x, a.size.z) * k * 0.35
+						at.y = 1e9
+						for e: Vector2 in [Vector2.ZERO, Vector2(r, 0), Vector2(-r, 0), Vector2(0, r), Vector2(0, -r)]:
+							at.y = minf(at.y, under(on, at.x + e.x, at.z + e.y))
+					low.append([at, at.y + a.size.y * k, name])
 				var turn := Basis(Vector3.UP, 0.28 * sin(float(hash([b[0], i]) % 97)))
 				var c := a.get_center()
 				out.append([name, Transform3D(turn * Basis.from_scale(Vector3.ONE * k), at - turn * Vector3(c.x, a.position.y, c.z) * k)])
@@ -1119,8 +1188,25 @@ class Strand extends Node3D:
 	func _init() -> void:
 		name = "Beach"
 
-	func look(_me: Vector3) -> void:
-		if not dirty:
+	var _soil := 0
+	var _soil_t := 0
+
+	## Земля под штабелями та же, что когда их клали? Её копают, ровняют и насыпают, а место помнит прежнюю высоту.
+	func _moved(me: Vector3) -> bool:
+		var now := Time.get_ticks_msec()
+		if now < _soil_t or global_position.distance_to(me) > 70.0:
+			return false
+		_soil_t = now + 2000
+		var sum := []
+		for s: Dictionary in v.beach.spots:
+			for e: float in [-0.8, 0.8]:
+				sum.append(roundi(Beach.under(G.arr_xf(s.xf), e, 0.0) * 40.0))
+		var was := _soil
+		_soil = hash(sum)
+		return was != _soil
+
+	func look(me: Vector3) -> void:
+		if not _moved(me) and not dirty:
 			return
 		dirty = false
 		var all: Array = v.beach.spots
@@ -1136,8 +1222,8 @@ class Strand extends Node3D:
 		var groups := {}
 		for i in all.size():
 			var f := G.arr_xf(all[i].xf)
+			var list := Beach.laid(all[i], f)
 			f.origin -= c
-			var list := Beach.layout(all[i])
 			for q: Array in list:
 				(groups.get_or_add(q[0], []) as Array).append(f * (q[1] as Transform3D))
 			_tall[i].fit(all[i], f, list)

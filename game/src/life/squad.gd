@@ -1619,8 +1619,9 @@ func _camp_step(q: Person) -> Array:
 		_hut = G.folk.tents.up(Tents.hut(c.xf, int(c.beds), {"nail": true, "tent": int(camp.huts)}), camp.ids, p, [q], up)
 		return q._steps if not _hut.is_empty() else []
 	var aside := p + Vector3(-4.0, 0, 3.0)
+	var by := _reach(q, p, aside) if c.what == "bunk" else Vector3.INF
 	return [{"lair": own.ids, "go": aside, "r": 1.6, "do": "lift", "t": 1.6, "face": aside, "carry": "", "wait": 15.0, "fn": Callable()},
-		{"lair": own.ids, "go": p + Vector3(0.9, 0, 0.9), "r": 1.8, "do": "tie", "t": 4.0, "face": p, "carry": "firewood" if c.what == "fire" else "bedroll", "fn": func() -> void:
+		{"lair": own.ids, "go": by if by != Vector3.INF else p + Vector3(0.9, 0, 0.9), "r": 0.8 if by != Vector3.INF else 1.8, "do": "tie", "t": 4.0, "face": p, "carry": "firewood" if c.what == "fire" else "bedroll", "fn": func() -> void:
 		if not is_same(own, camp):
 			return
 		if c.what == "fire":
@@ -1638,6 +1639,25 @@ func _camp_step(q: Person) -> Array:
 		G.snd.at("place_wood", p, -3.0)
 		if _camp_next().is_empty():
 			_camped()}]
+
+
+## Откуда стелют лежанку: свободное место рядом, с которого до неё ничего не загораживает - обычно вход шалаша. Прежде вставали всегда
+## с одного угла, и если там скат, то к лежанке не подойти никогда. INF - такого места нет.
+static func _reach(q: Person, p: Vector3, from: Vector3) -> Vector3:
+	var best := Vector3.INF
+	var bs := 1e9
+	for r: float in [1.2, 1.6, 2.0, 2.4]:
+		for i in 16:
+			var a := i * TAU / 16.0
+			var o := p + Vector3(cos(a), 0, sin(a)) * r
+			o.y = G.world.top(o.x, o.z)
+			var cost := r * 2.0 + G.flat(o).distance_to(G.flat(from)) * 0.3
+			if cost > bs or absf(o.y - p.y) > 0.6 or G.water.level(o) > o.y + 0.2 or not q.fits(o + Vector3(0, 0.05, 0)):
+				continue
+			if G.ray(o + Vector3(0, 0.55, 0), p + Vector3(0, 0.45, 0), G.LAYER_BUILD).is_empty():
+				bs = cost
+				best = o
+	return best
 
 
 func _camped() -> void:

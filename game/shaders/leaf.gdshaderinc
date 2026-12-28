@@ -10,7 +10,8 @@ varying mediump vec4 gleam; // блик, w - к небу: где лежит сн
 varying mediump vec4 ready; // готовый цвет вместе с туманом: хватает всему, на чём нет рисунка и снега; w - хватит ли его
 #ifdef NEAR
 varying vec4 veil; // от глаз до точки в метрах; w - листва ли это
-instance uniform float into = 0.0; // насколько глаза внутри хвои, см. Flora._veil
+instance uniform float into = 0.0; // насколько глаза внутри кроны, см. Flora._veil
+instance uniform float melt = 0.66; // на сколько метров вокруг глаз она тогда тает: хвоя ярусом, а шапка лиственного вся
 #else
 uniform vec4 near_a = vec4(1e9); // места деревьев, которые рядом с игроком рисует leaf_near: здесь их нет
 uniform vec4 near_b = vec4(1e9);
@@ -44,7 +45,9 @@ void vertex() {
 	vec3 form = kind == 4.0 || blade ? normalize(n + vec3(0.0, kind == 4.0 ? 1.6 : 0.7, 0.0)) : n;
 	float ao = COLOR.a;
 #ifdef NEAR
-	veil = vec4(look, kind > 0.5 && kind < 3.5 || kind == 21.0 ? 1.0 : 0.0);
+	// Сучья остаются: без них от дерева торчал бы пень. Тает только то, что у самого лица, ствол не тает никогда.
+	bool limb = melt > 1.0 && kind > 9.5 && kind < 13.5 && dot(VERTEX.xz, VERTEX.xz) > 0.09;
+	veil = vec4(look, kind > 0.5 && kind < 3.5 || kind == 21.0 || limb ? 1.0 : 0.0);
 	// Зашёл под ветки - глаза привыкают: изнанка лапника зелёная, а ствол бурый, а не чёрные.
 	float in_shade = st(3.2, 1.6, away);
 	ao = max(ao, (veil.w > 0.5 ? 0.85 : 0.55) * in_shade);
@@ -65,7 +68,7 @@ void fragment() {
 #ifdef NEAR
 	// Рвать крону дырой не нужно: снаружи листва сплошная, а изнутри её граней не видно. Убираем только то, что режет передний край кадра.
 	// Другое дело, когда глаза уже внутри ели: ярус, проходящий у лица, закрыл бы пол-экрана, поэтому он тает.
-	if (veil.w > 0.5 && length(veil.xyz) < 0.10 + 0.66 * into + (0.02 + 0.14 * into) * fract(52.9829 * fract(dot(FRAGCOORD.xy, vec2(0.0671106, 0.0058372))))) discard;
+	if (veil.w > 0.5 && length(veil.xyz) < 0.10 + (kind > 9.5 && kind < 13.5 ? min(melt, 0.60) : melt) * into + (0.02 + (0.05 + 0.15 * melt) * into) * fract(52.9829 * fract(dot(FRAGCOORD.xy, vec2(0.0671106, 0.0058372))))) discard;
 #endif
 	// Рисунок коры вдали не виден, и считать его незачем.
 	if (ready.w > 0.5 || beam.w >= 5.67 && season_b.x < 0.01) {

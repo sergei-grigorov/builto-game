@@ -1057,6 +1057,10 @@ static func _drawn(p: Piece, r: Dictionary, eye: Vector3) -> bool:
 	if not _on_screen(n, far) or n.multimesh.instance_count == 0 or not _faces_to(n.multimesh.mesh, side):
 		return false
 	# Проступает весь дом - проступает и стена; одно окно - на его месте обязано таять прежнее.
+	if n.has_meta("melt"):
+		var gone: Variant = n.get_instance_shader_parameter(&"melt")
+		if gone is Vector2 and (gone as Vector2).x > 0.9:
+			return true  # проступила вся, а пометку снимут следующим кадром
 	return not n.has_meta("melt") or int(r.get("whole", 0)) > Time.get_ticks_msec() or (r.get("ghosts", []) as Array).any(func(g: Variant) -> bool: return is_instance_valid(g) and (g as MultiMeshInstance3D).multimesh.mesh == n.multimesh.mesh)
 
 

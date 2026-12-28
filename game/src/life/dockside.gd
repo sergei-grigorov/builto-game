@@ -2593,7 +2593,9 @@ static func _bare(s: Vehicle, x: float, z: float) -> Vector3:
 ## Торчит ли деталь над палубой там, где встали бы ноги. at - в осях судна.
 static func _juts(p: Build.Piece, at: Vector3) -> bool:
 	var form := str(p.data.get("form", ""))
-	if not (form in ["thwart", "grate", "coam", "bitts", "capstan", "galley", "mech", "kit"] or p.fix != "" or p.item in ["mast", "barrel", "crate", "chest", "bench", "table"]):
+	if p.item == "mast":
+		return Berth.spar(p, at, 0.2)
+	if not (form in ["thwart", "grate", "coam", "bitts", "capstan", "galley", "mech", "kit"] or p.fix != "" or p.item in ["barrel", "crate", "chest", "bench", "table"]):
 		return false
 	var o := at - p.xf.origin
 	if o.length_squared() > 9.0 or p.xf.origin.y + p.size.y * 0.5 < at.y + 0.08 or p.xf.origin.y - p.size.y * 0.5 > at.y + 1.3:

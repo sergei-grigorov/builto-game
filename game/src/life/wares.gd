@@ -84,7 +84,8 @@ func lay(list: Array) -> void:
 		var at: Vector3 = [Vector3.ZERO, Vector3(ROOM.x, 0, 0), Vector3(-ROOM.x, 0, 0), Vector3(0, 0, ROOM.z), Vector3(ROOM.x, 0, ROOM.z), Vector3(-ROOM.x, 0, ROOM.z)][k] if solid else Vector3(0, 0.0, 0) + Vector3(ROOM.x * k, 0, 0)
 		if not solid and k > 1:
 			break  # на палубе места на два штабеля
-		for q: Array in Beach.layout(piles[k]):
+		var spot := Transform3D(Basis.IDENTITY, at)
+		for q: Array in Beach.laid(piles[k], transform * spot) if solid else Beach.layout(piles[k]):
 			var t: Transform3D = Transform3D(Basis.IDENTITY, at) * (q[1] as Transform3D)
 			(groups.get_or_add(q[0], []) as Array).append(t)
 			var a := t * Beach.mesh(q[0]).get_aabb()

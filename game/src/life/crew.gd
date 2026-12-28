@@ -334,7 +334,8 @@ func _at_home() -> Array[Person]:
 	_home.clear()
 	_subs.clear()
 	var others: Array[Person] = []
-	var need := 2
+	var all: bool = v.has("tear")  # развалину разбирают все, кто есть: пока она стоит, строить негде, и другого дела у деревни важнее нет
+	var need := 6 if all else 2
 	for o: Variant in G.folk.people:
 		if not is_instance_valid(o):
 			continue
@@ -353,7 +354,7 @@ func _at_home() -> Array[Person]:
 		var x := int(HANDS.get(a.role, 3)) + (0 if a._steps.is_empty() or _laying(a) else 10)
 		var y := int(HANDS.get(b.role, 3)) + (0 if b._steps.is_empty() or _laying(b) else 10)
 		return x < y or x == y and a.index < b.index)
-	for q in others.slice(0, mini(need, maxi(1, others.size() - 1))):
+	for q in others.slice(0, mini(need, others.size() if all else maxi(1, others.size() - 1))):
 		_subs[q.get_instance_id()] = true
 	return _home
 

@@ -153,6 +153,9 @@ static func sole(p: Vector3, aim := -INF) -> float:
 	var h := G.ray(Vector3(p.x, maxf(p.y, minf(aim, p.y + 3.0)) + 0.9, p.z), p - Vector3(0, 1.6, 0), G.LAYER_BUILD | G.LAYER_TERRAIN)
 	if not h.is_empty() and (h.normal as Vector3).y > 0.5:
 		y = (h.position as Vector3).y + skin(h)
+		var top := Dockside.pave(p)
+		if top > y and top - y < 0.4 and p.y > top - 0.5:
+			y = top  # кромка набережной: плиты над ней нарисованы, а тела у них издали нет
 	else:
 		var pave := Dockside.pave(p)
 		if pave > y and p.y > pave - (Dockside.UNDER if aim > pave - 1.0 else 2.0):
