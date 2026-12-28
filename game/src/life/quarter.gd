@@ -350,13 +350,39 @@ static func _boards(v: PackedVector3Array, n: PackedVector3Array, c: PackedColor
 		_quad(v, n, c, uv, f * Transform3D(Basis.IDENTITY, Vector3(0, y * h, 0.03)), w - 0.05, h * 0.07, Color("a9683a"), 0.0)
 
 
+## То же окно или дверь изнутри. Лицо у простой модели одно, с улицы, а дом, разложенный на детали, бывает и вокруг игрока: пока подробную
+## раму лепят, из избы в проёме было пусто. Стекло из комнаты прозрачно, поэтому у окна здесь только рама и переплёт.
+static func _inside(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, item: String, size: Vector3, data: Dictionary) -> void:
+	var back := signf(float(data.out))
+	if item != "window":
+		var like := data.duplicate()
+		like.out = -back
+		like.erase("cap")  # навес над дверью - с улицы
+		_pane(v, n, c, uv, [item, Transform3D.IDENTITY, size, like])
+		return
+	var f := Transform3D(Basis(Vector3.UP, PI if back > 0.0 else 0.0), Vector3.ZERO)
+	var d := float(data.get("thick", 0.42)) * 0.5
+	var rim := Color(str(data.get("rim", "f1e3c6")))
+	for s: float in [-1.0, 1.0]:
+		_quad(v, n, c, uv, f * Transform3D(Basis.IDENTITY, Vector3(s * (size.x * 0.5 + 0.06), 0, d)), 0.12, size.y + 0.24, rim, 0.0)
+		_quad(v, n, c, uv, f * Transform3D(Basis.IDENTITY, Vector3(0, s * (size.y * 0.5 + 0.06), d)), size.x, 0.12, rim, 0.0)
+		# Откосы: торцы брёвен за рамой не видны.
+		_quad(v, n, c, uv, f * Transform3D(Basis(Vector3.UP, -s * PI * 0.5), Vector3(s * size.x * 0.5, 0, 0)), d * 2.0, size.y, rim, 0.0)
+		_quad(v, n, c, uv, f * Transform3D(Basis(Vector3.RIGHT, s * PI * 0.5), Vector3(0, s * size.y * 0.5, 0)), size.x, d * 2.0, rim, 0.0)
+	_quad(v, n, c, uv, f, 0.05, size.y, rim, 0.0)
+	_quad(v, n, c, uv, f * Transform3D(Basis.IDENTITY, Vector3(0, size.y * 0.1, 0.002)), size.x, 0.05, rim, 0.0)
+
+
 ## Одно окно или дверь простой моделью, см. Fitted.afar.
 static func lone(item: String, data: Dictionary) -> ArrayMesh:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
 	var uv := PackedVector2Array()
-	_pane(v, n, c, uv, [item, Transform3D.IDENTITY, Vector3(Fitted.LONE.x, Fitted.LONE.y, 0.3), data])
+	var size := Vector3(Fitted.LONE.x, Fitted.LONE.y, 0.3)
+	_pane(v, n, c, uv, [item, Transform3D.IDENTITY, size, data])
+	if float(data.get("out", 0)) != 0.0:
+		_inside(v, n, c, uv, item, size, data)
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = v
@@ -1958,6 +1984,9 @@ static func _cut_done(r: Dictionary, got: Array) -> void:
 		r.rest = got[1]
 		r.warm = got[2]
 		r.loft = got[3]
+		if r.has("keep"):
+			r.rest = r.rest + r.loft
+			r.loft = []
 		if got.size() > 4 and got[4] != null:
 			r.kit = got[4]
 		if got.size() > 5:
@@ -2091,6 +2120,7 @@ static func _foot(key: String) -> Vector2:
 
 
 func _work(t: Town, me: Vector3) -> void:
+	var lap := Laps.open()
 	if not t.sorting.is_empty():
 		_draw(t)
 	elif t.dirty and t.node.is_inside_tree() and G.room(&"город", _began):
@@ -2104,6 +2134,8 @@ func _work(t: Town, me: Vector3) -> void:
 			t.baked = _mesh.size()
 			_sort(t, me)
 		G.cost(&"город", u)
+	Laps.shut(&"люди: quarter, картинка", lap)
+	lap = Laps.open()
 	# Дом разложен - просим сменить модель деталями: целиком и в одном кадре, см. Build.Swap.
 	for i: int in t.real:
 		var r: Dictionary = t.real[i]
@@ -2113,16 +2145,21 @@ func _work(t: Town, me: Vector3) -> void:
 				r.erase("must")  # дверь закроют - дом можно снова спрятать, см. _disguise
 		if r.done and (r.get("seen", false) or not r.has("asked")):
 			if r.has("extras"):
+				var fit := Laps.open()
 				_fit_out(t, i, r)
+				Laps.shut(&"люди: quarter, обвес", fit)
 			if not r.get("seen", false):
 				if _close_up(t, i, me):
 					_ask_swap(t, i, r)
 			elif Engine.get_process_frames() % 20 == i % 20 and not _close_up(t, i, me):
 				_disguise(t, i, r)
+	Laps.shut(&"люди: quarter, дома", lap)
+	lap = Laps.open()
 	if t.drafts != _drawings and not t.near.is_empty() and (_pressing(t, me) or G.room(&"дом", _began)):
 		var u := Time.get_ticks_usec()
 		_unfold(t, me)
 		G.cost(&"дом", u)
+	Laps.shut(&"люди: quarter, раскрытие", lap)
 	# Ближний дом раскладываем первым. У самого дома торопимся, а впрок хватает и миллисекунды на кадр.
 	var order: Array[int] = []
 	for i: int in t.real:
@@ -2135,9 +2172,13 @@ func _work(t: Town, me: Vector3) -> void:
 	if not some or not G.turn(&"дом", 3.0 if rush else 1.0, rush):
 		return
 	_quota = (PORTION * 2 if rush else PORTION) if G.player.active else 1 << 20
+	lap = Laps.open()
 	if not rush:
 		_clear(t, G.spare(500, 150))
+	Laps.shut(&"люди: quarter, уборка", lap)
+	lap = Laps.open()
 	_furnish(t, me, not order.is_empty())
+	Laps.shut(&"люди: quarter, обстановка", lap)
 	var until := Time.get_ticks_usec() + G.us(6000)
 	for i: int in order:
 		var r: Dictionary = t.real[i]
@@ -2168,9 +2209,15 @@ func _raised(r: Dictionary, whole: bool) -> bool:
 ## Модель, какой её видно издали, проще дома: нет фонаря и плит крыльца, а у общественных домов - и перил с лавками. Подойдя к ней на шестнадцать метров, подмену
 ## было бы видно. Поэтому раскрытому дому лепим обвес - всё, чего модели не хватает, из тех же сеток. Одна сетка на дом, лепит рабочий поток.
 func _fit_out(t: Town, i: int, r: Dictionary) -> void:
+	if _fitting == Engine.get_process_frames():
+		return
+	_fitting = Engine.get_process_frames()
 	for e: Array in r.extras:
-		if _prime(G.mesh(e[0]), e[0]):
-			return  # числа сетки спрашиваем в главном потоке, по одной за кадр
+		var m := G.mesh(e[0])
+		if m != null and G.peek(_arrays, m) == null:
+			if G.turn(&"обвес", 0.5):
+				_lists(m)  # точки сетки спрашивает главный поток: по одной за кадр на весь город, а не по одной на каждый дом
+			return
 	var list: Array = r.extras
 	r.erase("extras")
 	if list.is_empty():
@@ -2193,6 +2240,9 @@ func _fit_out(t: Town, i: int, r: Dictionary) -> void:
 			r.fitted = true
 			if is_same(t.real.get(i), r) and is_same(towns.get(t.v.id), t):
 				_upset(t)).call_deferred())
+
+
+var _fitting := -1  # в каком кадре уже занимались обвесом: по дому за кадр
 
 
 ## Обвес стоит ровно там, где на экране подробная модель раскрытого дома.
@@ -2514,7 +2564,8 @@ func _keep(t: Town, i: int) -> void:
 	if r.has("hiding"):
 		G.build.unstage(r.ids)
 		r.erase("hiding")
-	if r.has("plan") or (r.todo as Array).is_empty() and (r.rest as Array).is_empty() and (r.loft as Array).is_empty() or not G.player.active:
+	# Чертёж ещё кроят или стены не доложены - дальше тоже порциями, см. _work: разом это полтысячи миллисекунд на одного задетого огнём соседа.
+	if r.done and (r.rest as Array).is_empty() and (r.loft as Array).is_empty() or not G.player.active:
 		_now(r)
 		for q: Array in r.todo:
 			r.ids.append(_put(q, r))
@@ -2573,10 +2624,12 @@ func fill(r: Dictionary) -> void:
 	r.loft = []
 
 
-## Дом тронули: сломали деталь, покрасили.
-func hurt(lot: String) -> void:
+## Дом тронули: сломали деталь, покрасили. id - какую: деталь прежнего дома на этом месте, которую ещё не убрали, нового не касается.
+func hurt(lot: String, id := -1) -> void:
 	var t: Town = towns.get(lot.get_slice(":", 0))
 	var i := int(lot.get_slice(":", 1))
+	if id >= 0 and t and t.real.has(i) and not t.going.has(i) and not (t.real[i].ids as Array).has(id):
+		return
 	if t and t.going.has(i):
 		_revive(t, i)
 	if t and t.real.has(i):

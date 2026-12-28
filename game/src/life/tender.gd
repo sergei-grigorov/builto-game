@@ -52,6 +52,11 @@ func dress() -> void:
 	_seats = Rowing.seats(parts, turn)
 
 
+## Гребцы с самого судна: выходят из его трюма.
+func _from_ship() -> bool:
+	return true
+
+
 ## Гребец сразу в лодке: выходят по одному за кадр.
 func man_up(v: Dictionary, i: int) -> void:
 	host._hire.append([self, func() -> void:
@@ -60,7 +65,7 @@ func man_up(v: Dictionary, i: int) -> void:
 		var o := Oarsman.new()
 		o.boat = self
 		o.i = i
-		var out := Boarding.hold_out(ship) if is_instance_valid(ship) and not Boarding.hidden(global_position) else []
+		var out := Boarding.hold_out(ship) if _from_ship() and is_instance_valid(ship) and not Boarding.hidden(global_position) else []
 		var q := Brain.spawn(v, 100 + (int(t.get("id", 0)) + slot * 3 + i) % 50, "fisher", global_position, o, not out.is_empty())
 		men.append(q)
 		if out.is_empty() and Comings.aboard(global_position):

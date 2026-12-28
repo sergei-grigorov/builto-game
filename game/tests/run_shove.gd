@@ -117,11 +117,19 @@ func _stand(t: Node, v: Vehicle, at: Vector3, speed: float) -> String:
 	v.global_transform = Transform3D(Basis(out, Vector3.UP, out.cross(Vector3.UP)), Vector3(at.x, v.global_position.y, at.z) + out * (v._wide * 0.5 + 2.0))
 	v.linear_velocity = Vector3.ZERO
 	await t.sec(1.0)
+	var was := []
 	for i in 240:
 		await t.get_tree().physics_frame
 		v.freeze = false
 		v.sleeping = false
 		v.linear_velocity = Vector3(-out.x * speed, v.linear_velocity.y, -out.z * speed)
 		if _in(v):
+			var by := []
+			for k in P.get_slide_collision_count():
+				var c := P.get_slide_collision(k)
+				by.append([c.get_collider(), c.get_normal().snappedf(0.1)])
+			print("      в осях лодки %s, вода на %.2f выше ног, на дне %s, корпус толкает %s, в лодке %s, упёрся в %s; за секунду до того: %s" % [(v.global_transform.affine_inverse() * P.global_position).snappedf(0.01), G.water.level(P.global_position) - P.global_position.y, P.is_on_floor(), P._free_swim, P.deck != null, by, was.slice(-8)])
 			return "внутри на %d-м кадре" % i
+		if i % 8 == 0:
+			was.append([(v.global_transform.affine_inverse() * P.global_position).snappedf(0.01), P._free_swim, P.is_on_floor()])
 	return ""

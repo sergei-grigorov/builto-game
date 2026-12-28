@@ -242,6 +242,7 @@ class Deckhand:
 	var dig := 0.0
 	var look := 0.0
 	var idle := 0.0
+	var post := Vector3.INF  # его место на палубе: сделал дело и вернулся
 	var _to := Vector3.INF
 	var _way: Array = []
 
@@ -260,6 +261,7 @@ class Deckhand:
 		ship = to
 		at = Mate.on_deck(to, p)
 		_to = Vector3.INF
+		post = at
 		var inv := from.global_transform.affine_inverse()
 		var e := 1.0 if (inv * to.global_position).x >= 0.0 else -1.0
 		var z := (inv * q.global_position).z
@@ -294,6 +296,11 @@ class Deckhand:
 			return [Vector3.ZERO, 0.0]
 		if raid:
 			raid.hand(self, q, dt)
+			return [Vector3.INF, 1.6 if q.state == "walk" else 0.0]
+		if post == Vector3.INF:
+			post = at
+		task = ""
+		if ship.side_ladder and ship.side_ladder.deckhand(self, q, dt) or at.distance_to(post) > 0.3 and not go(q, post, dt):
 			return [Vector3.INF, 1.6 if q.state == "walk" else 0.0]
 		q.global_position = ship.global_transform * at
 		q._yaw = ship.global_rotation.y

@@ -227,6 +227,7 @@ func _ladders(t: Node, s: Vector3) -> void:
 		var v := Shipwright.spawn(plan, Transform3D(Basis.IDENTITY, s + Vector3(0, 0.6, 0)))
 		v.folk = str(home.id)
 		v.moored = true
+		home.sailed = G.sky.time  # иначе деревня посылает судно в свой рейс, и ведёт его уже она: ход ему не задать
 		var n := v.parts.size()
 		await t.sec(6.0)
 		await t.till(func() -> bool: return v.side_ladder != null and v.side_ladder._side == 0.0 and v.side_ladder._calm != 0.0 and (v.side_ladder.pieces.size() > 0 or v.side_ladder._calm < 0.0), 25.0)
@@ -279,6 +280,7 @@ func _moods(t: Node, v: Vehicle, home: Dictionary, hung: Callable) -> void:
 		await t.sec(0.1)
 		if v.side_ladder._job == "up":
 			break
+	print("      ход в среднем %.2f м/с, на якоре %s, рейс деревни %s" % [v.side_ladder._way.length(), v.moored, v.has_meta("tramp")])
 	t.ok(v.side_ladder._job == "up", "на ходу трап велено поднять: людей на борту нет, поднять некому")
 	v.linear_velocity = Vector3.ZERO
 	v.moored = true

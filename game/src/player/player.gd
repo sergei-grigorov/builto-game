@@ -781,6 +781,10 @@ func _shove() -> void:
 		var hit := move_and_collide(push.limit_length(0.7))
 		if hit and push.y < 0.0:
 			move_and_collide(away * maxf(hit.get_remainder().length(), 0.12))
+		elif hit:
+			# Спиной к камню или крутому берегу: наружу некуда, и борт накрыл бы его. Протискивается вдоль борта к ближнему концу.
+			move_and_collide(hit.get_remainder().slide(hit.get_normal()))
+			move_and_collide(_hull.global_basis.z * (signf(o.z) if o.z != 0.0 else 1.0) * 0.06)
 		var n := push.normalized()
 		velocity -= n * minf(0.0, velocity.dot(n) - _hull.linear_velocity.dot(n))
 

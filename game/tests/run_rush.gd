@@ -2,6 +2,7 @@ extends RefCounted
 ## Бег по городу с портом без остановок: подход, улицы, причал, судно, дома, запись, полночь, прочь и обратно. Каждый кадр дольше порога
 ## печатается с местом. Телефон в 4-6 раз медленнее: 40 мс здесь - пятая часть секунды там.
 ## Буквы: t - высокие дома, f - у костра, a - подход, s - улицы, p - причал и суда, h - дома, w - запись, n - полночь, b - прочь и обратно.
+## i - внутрь дома сразу, переносом: окна и двери обязаны быть нарисованы и изнутри. Идёт и вслед за g, отдельно её звать не нужно.
 ## g - пожар: занимается дом в середине города, стоим рядом и бежим мимо.
 ## m - дома вблизи: на бегу и после прыжка через полмира; ближе CLOSE до стены дом обязан быть настоящим и нарисованным.
 ## Запускать без картинки и без других игр рядом, часы настоящие: рабочим потокам нужно их время.
@@ -192,12 +193,35 @@ func watch_swaps() -> void:
 
 ## Проём без окна или двери в показанном доме ближе пятнадцати метров: ни одного кадра.
 var holes := {}  # что -> [кадров, где впервые]
+var peep := false  # игрока перенесли сразу внутрь дома: смотрим только на проёмы
+var peeped := 0
+
+
+## Перенестись сразу внутрь дома и смотреть на окна и двери изнутри, пока вокруг собирают подробный вид. По трём домам из разных концов города.
+func _i(v: Dictionary, out: Vector3) -> void:
+	var lots: Array = (v.lots as Array).filter(func(l: Array) -> bool: return int(l[6]) == 1 and not Publics.is_key(l[4]) and not Quarter.bare(l[4]))
+	var rooms := 0
+	for i in mini(3, lots.size()):
+		now = ""  # перенос - не бег: в счёт кадров не идёт
+		_at(out)
+		await T.sec(6.0)  # прежний дом успел свернуться
+		var l: Array = lots[i * lots.size() / 3]
+		var was := peeped
+		peep = true
+		P.global_position = Quarter.xf(l) * Vector3(0, 0.6, 0)
+		P.velocity = Vector3.ZERO
+		P.reset_physics_interpolation()
+		await T.sec(8.0)
+		peep = false
+		rooms += int(peeped > was)
+	T.ok(rooms > 0, "на проёмы смотрели изнутри: домов %d" % rooms)
 
 func watch_gaps() -> void:
-	if now == "" or now.begins_with("!") or now == "прыжок":
+	if not peep and (now == "" or now.begins_with("!") or now == "прыжок"):
 		return
+	peeped += int(peep)
 	for s in G.build.gaps(15.0):
-		var q: Array = holes.get_or_add(s, [0, now])
+		var q: Array = holes.get_or_add(s, [0, "в избе" if peep else now])
 		q[0] += 1
 
 
@@ -479,7 +503,7 @@ func _t(v: Dictionary, out: Vector3) -> void:
 
 
 ## Пожар нарочно: дом квартала и дом с участка деревни, по дюжине деталей в каждом.
-func _g(v: Dictionary, _out: Vector3) -> void:
+func _g(v: Dictionary, out: Vector3) -> void:
 	now = ""
 	var lots: Array = (v.lots as Array).filter(func(l: Array) -> bool: return int(l[6]) == 1)
 	lots.sort_custom(func(x: Array, y: Array) -> bool: return G.flat(v.p).distance_to(Vector2(x[0], x[2])) < G.flat(v.p).distance_to(Vector2(y[0], y[2])))
@@ -510,6 +534,7 @@ func _g(v: Dictionary, _out: Vector3) -> void:
 	print("пожар: занялось %d, горит %d, тушат деревень %d" % [lit, G.fires.burning.size(), G.folk.brigade.ops.size()])
 	T.ok(lit > 5, "пожар нарочно занялся: деталей %d" % lit)
 	now = ""
+	await _i(v, out)
 
 
 ## Во что обходится шаг физики, мкс: скрипты и движок вместе, считал только главный поток.

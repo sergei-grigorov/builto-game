@@ -137,6 +137,9 @@ func _smoulder(id: int) -> void:
 			if G.rng.randf() < 0.25:
 				_around(p.xf.origin, 1.6)
 		if q.t <= 0.0:
+			if G.player.active and int(q.get("wait", 0)) < 6 and G.build.unroll_over(id):
+				q.wait = int(q.get("wait", 0)) + 1  # бывает, что листу лечь досками не на что: вечно не ждём
+				continue  # догорит через секунду, когда настил над ней разойдётся на доски
 			G.build.spill(p)
 			G.build.remove(id, true)
 			Fx.dust(p.xf.origin, 0.9, Color("4a4644"))

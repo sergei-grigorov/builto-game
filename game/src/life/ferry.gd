@@ -490,8 +490,15 @@ func hand(q: Person, i: int, dt: float) -> Array:
 			q.state = "idle"
 			q.brain.task = ""
 			q.velocity = Vector3.ZERO
-			var h := Freight.hatch_of(ship)
-			q.global_position = ship.global_transform * Mate.on_deck(ship, (h.deck as Vector3) + Vector3(0.6 * (i - 1), 0, 0.5))
+			var on := ship.global_transform * _waits_at(i)
+			if G.flat(on - q.global_position).length() > 0.8 or absf(on.y - q.global_position.y) > 0.8:
+				Boarding.walk(q, Boarding.road(q.global_position, on, ship), ship)
+			else:
+				q.global_position = on
+		return [Vector3.INF, 0.0]
+	if _adrift(q, i):
+		# Судна под ним уже нет, а до берега вода: он с рейсом, в своей лодке.
+		Boarding.walk(q, Boarding.road(q.global_position, seat(i)[0]), self)
 		return [Vector3.INF, 0.0]
 	if _strayed(q, i):
 		# Нёс и бросил на полдороге: возвращается в лодку ногами, а не оказывается в ней.
@@ -543,11 +550,42 @@ func _crossed(i: int) -> bool:
 	return false
 
 
-## Остался на судне, когда шлюпка отошла: стоит на его палубе или у его борта выше воды.
+## Гребцы деревенской лодки приходят с берега, а не из трюма судна, за чьим грузом она идёт.
+func _from_ship() -> bool:
+	return craft.get("kind", "") == "ship"
+
+
+var _wait_at := {}  # номер гребца -> где он ждёт на палубе, в осях судна
+
+
+func _waits_at(i: int) -> Vector3:
+	if not _wait_at.has(i):
+		var d: Vector3 = Freight.hatch_of(ship).deck
+		_wait_at[i] = Dockside._bare(ship, d.x + 0.6 * (i - 1), d.z + 0.5)
+	return _wait_at[i]
+
+
+## Под ногами ни досок, ни причала, ни земли.
+func _in_air(q: Person) -> bool:
+	var p := q.global_position
+	return p.y > G.world.top(p.x, p.z) + 1.6 and Dockside.pave(p) == -INF and G.ray(p + Vector3(0, 0.6, 0), p - Vector3(0, 3.0, 0), G.SOLID, [q.get_rid()] as Array[RID]).is_empty()
+
+
+## Над водой, и стоять не на чем.
+func _adrift(q: Person, i: int) -> bool:
+	return _strayed(q, i) and q.global_position.y > G.water.level(q.global_position) + 0.6 and G.water.level(q.global_position) > -900.0 and _in_air(q)
+
+
+## Остался на судне, когда шлюпка отошла: стоит на его палубе или у его борта выше воды. Чья это лодка, всё равно: и гребец
+## деревенской лодки до берега с палубы пешком не дойдёт.
 func _behind(q: Person, i: int) -> bool:
-	if craft.kind != "ship" or not is_instance_valid(ship) or ship.lost or q.boarding != null or q.global_position.distance_to(seat(i)[0]) < 2.0:
+	if not is_instance_valid(ship) or ship.lost or q.boarding != null or q.global_position.distance_to(seat(i)[0]) < 2.0:
 		return false
-	return q.global_position.y > G.water.level(q.global_position) + 0.6 and Dockside.hull_at(q.global_position, 0.6) == ship
+	if q.global_position.y < G.water.level(q.global_position) + 0.6:
+		return false
+	if craft.kind == "ship" and Dockside.hull_at(q.global_position, 0.6) == ship:
+		return true
+	return Dockside.hull_at(q.global_position, 4.0) == ship and _in_air(q)  # застали, пока перелезал через борт, или палубы под ним ещё нет
 
 
 ## Лодка у берега, а он не в ней: ношу бросил, а обратно не дошёл.

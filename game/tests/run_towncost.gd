@@ -4,7 +4,7 @@ extends RefCounted
 ## n - кто держит множественные сетки и во что обошлось бы слить их по участкам; f - соседи по клеткам те же, что перебором, и сколько скелетов тронуто;
 ## w - застывший кадр, в окне: дальние раскрытые дома моделями и деталями, толпа одной сеткой и множествами, живые тени придержанные и снятые заново;
 ##     с вызовами и треугольниками до и после, ещё и в городе с портом;
-## d - вызовы и треугольники по видам и подготовка кадра, в окне; s - один застывший кадр краской clean и прежней built, в окне. Разбирает tests/towncost.py.
+## d - вызовы и треугольники по видам, цена порога ступеней и подготовка кадра, в окне, и в городе с портом; s - один застывший кадр краской clean и прежней built, в окне. Разбирает tests/towncost.py.
 
 var T: Node
 
@@ -38,7 +38,7 @@ func run(t: Node, seed_v: int) -> void:
 		face(at[1])
 		print("городок %s: дворов %d, построек %d, людей рядом %d, прохожих %d, деталей %d" % [w.name, (w.get("lots", []) as Array).size(), (w.done as Array).size(), G.folk.people.size(), G.folk.throng.walkers.size(), G.build.parts.size()])
 		await call("_" + k, "городок")
-	if only.contains("w"):
+	if only.contains("w") or only.contains("d"):
 		var o: Dictionary = await haven()
 		t.ok(not o.is_empty(), "город с портом есть: %s" % o.get("name", ""))
 		if not o.is_empty():
@@ -47,7 +47,9 @@ func run(t: Node, seed_v: int) -> void:
 			await t.sec(50.0)
 			face(at[1])
 			await t.sec(1.0)
-			await _w("порт")
+			for k: String in only:
+				if k in ["w", "d"]:
+					await call("_" + k, "порт")
 
 
 ## Ближний город с портом: на набережной людей и домов больше всего. Порты города строят сами и не сразу, поэтому берегу, где порту есть место,
@@ -573,7 +575,7 @@ func _s(where: String) -> void:
 func _d(where: String) -> void:
 	var D: RefCounted = load("res://tests/run_drawcount.gd").new()
 	D.T = T
-	D._letters = "vf"
+	D._letters = "vfl"
 	for i in 3:
 		G.player.yaw += 0.0 if i == 0 else TAU / 3.0
 		await T.sec(2.0)

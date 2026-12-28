@@ -306,6 +306,10 @@ func _j(seed_v: int) -> void:
 	var l: Array = town.v.lots[one]
 	var out := Vector3(best.x - l[0], 0, best.z - l[2]).normalized()
 	await _look(best + out.rotated(Vector3.UP, 0.9) * 8.0 + Vector3(0, 2.4, 0), Vector3(l[0], best.y + 1.4, l[2]), "snag_jail_house")
+	if G.folk.jail.on.is_empty():
+		# Пока обходили срубы, срок кончился: запираем снова, чинить надо живой острог.
+		T.ok(G.folk.jail.lock(v), "острог заперт снова")
+		await T.sec(3.0)
 	# Острог обобрали больше чем наполовину: его ставят заново.
 	var no := 0
 	for k: int in (G.folk.jail.on.ids as Array).duplicate():

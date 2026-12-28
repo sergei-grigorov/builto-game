@@ -906,6 +906,8 @@ func _sail(t: Dictionary, s: Vehicle, hull: Array, walls: Array, home: Vector3, 
 	var hit := 0
 	for i in 4000:
 		if t.leg == "out":
+			if D._leads.has(1):
+				await T.sec(0.02)  # новый путь считает рабочий поток
 			if not D.glide(t, s, 0.2):
 				if not dock:
 					return [hit, true]

@@ -223,12 +223,14 @@ func _still(what: String, deep := false, only: Node = null) -> void:
 		await _twin(what)
 	if deep and _letters.contains("l"):
 		var one: Array = await _pic()
+		var own := Lens.view().mesh_lod_threshold
+		print("   порог ступеней сейчас %.2f" % own)
 		for k: float in [1.0, 1.5, 2.0, 3.0]:
-			T.get_tree().root.mesh_lod_threshold = k
+			Lens.view().mesh_lod_threshold = k  # у корня мира нет
 			var q: Array = await _now()
 			print("   порог ступеней %.1f: %d вызовов %d тыс, тени %d тыс" % [k, q[0], q[1] / 1000, q[3] / 1000])
 			_diff("%s ступени %.1f" % [what, k], one[0], (await _pic())[0])
-		T.get_tree().root.mesh_lod_threshold = 1.0
+		Lens.view().mesh_lod_threshold = own
 	if deep and _letters.contains("g"):
 		await _ground(what)
 	if deep and _letters.contains("q"):

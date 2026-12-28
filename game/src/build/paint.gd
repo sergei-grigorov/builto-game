@@ -123,7 +123,7 @@ static func put(q: Build.Piece, c: String) -> bool:
 	if p == null or str(p.data.get("paint", "")) == c and not p.data.has("paints"):
 		return false
 	if p.data.has("lot"):
-		G.folk.quarter.hurt(p.data.lot)
+		G.folk.quarter.hurt(p.data.lot, p.id)
 	p.data.erase("paints")
 	if c == "":
 		p.data.erase("paint")
@@ -138,7 +138,7 @@ static func scorch(p: Build.Piece) -> void:
 	if p == null or p.v != null or p.data.has("soot") or not Items.STUFF[p.stuff].burn:
 		return
 	if p.data.has("lot"):
-		G.folk.quarter.hurt(p.data.lot)
+		G.folk.quarter.hurt(p.data.lot, p.id)
 	for k: String in ["paints", "back", "face"]:
 		p.data.erase(k)
 	p.data.soot = true
@@ -162,7 +162,7 @@ static func _side(q: Build.Piece, p: Build.Piece, c: String, f: int) -> bool:
 	if here == c:
 		return false
 	if p.data.has("lot"):
-		G.folk.quarter.hurt(p.data.lot)
+		G.folk.quarter.hurt(p.data.lot, p.id)
 	for k: String in ["paint", "paints", "back", "face"]:
 		p.data.erase(k)
 	p.data.face = f

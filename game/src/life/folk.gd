@@ -1158,15 +1158,20 @@ func _next_kind(v: Dictionary) -> String:
 	if ship != "":
 		return ship
 	var shop := Shops.next(v)
-	if shop != "":
+	if shop != "" and not (v.get("nofit", []) as Array).has(shop):
 		return shop
 	# Суда и причал вне очереди: на порядок домов они не влияют.
 	var i := 0
 	for q: String in v.done:
 		i += 0 if FLEET.has(q) or Shops.KINDS.has(q) else 1
 	i = maxi(0, i - int(v.get("bonus", 0)))  # подаренные дома очередь не сдвигают
+	i += int(v.get("skip", 0))  # чему не нашлось места, то пропускают: пристроить и перестроить можно и в тесноте
 	if i >= plan.size():
-		return _town(v, i - plan.size())
+		var far := _town(v, i - plan.size())
+		if far == "" and v.has("skip"):
+			v.erase("skip")  # список прошли до конца: в другой раз снова поищут место под пропущенное
+			v.erase("nofit")
+		return far
 	var k := plan[i]
 	if k in ["house", "rich"] and int(v.pop) > homes(v) * 2 + 3 and homes(v) > 3 and not v.style in ["tent", "stilt"] and n.get("barrack", 0) < 2:
 		return "barrack"  # тесно: ставят барак сразу на несколько семей
@@ -1435,7 +1440,7 @@ func _shore(v: Dictionary) -> bool:
 ## Свободное место под дом: по кольцам вокруг огня, где ровнее. INF - места нет.
 static func _find_place(v: Dictionary, half: float, big: bool, gap := 0.0, deep := 0.0, steep := 2.4) -> Vector3:
 	var thin := []
-	for ring: float in ([10.5, 17.5, 25.0, 32.0] if not big else [25.0, 32.0, 38.0]) + ([38.0] if v.get("town", false) else []) + ([45.0, 52.0, 59.0] if v.get("city", false) else [45.0, 52.0]):  # дальние кольца - когда ближе всё занято: лучше дом на отшибе, чем никакого
+	for ring: float in ([10.5, 17.5, 25.0, 32.0] if not big else [25.0, 32.0, 38.0]) + ([38.0] if v.get("town", false) else []) + ([45.0, 52.0, 59.0, 66.0, 73.0] if (v.get("lots", []) as Array).size() > 20 else [45.0, 52.0, 59.0] if v.get("city", false) else [45.0, 52.0]):  # большое село занято своими дворами до самой околицы: новое встаёт за ней; дальние кольца - когда ближе всё занято: лучше дом на отшибе, чем никакого
 		var seats := 9 if ring < 40.0 else 15 if ring < 50.0 else 19
 		var fits: Array = []  # [оценка, место]
 		for q in seats:
@@ -1830,6 +1835,9 @@ func dig_out(v: Dictionary, most := 99) -> void:
 ## Места под постройку нет. Дом, которого нет, в построенных не числится: берутся за следующее. Трём подряд негде встать -
 ## вокруг всё занято, и новую стройку несколько суток не начинают.
 func _no_room(v: Dictionary) -> void:
+	var k: String = v.done[-1]
+	if Shops.KINDS.has(k) and not (v.get_or_add("nofit", []) as Array).has(k):
+		(v.nofit as Array).append(k)
 	v.done[-1] = "mend"  # номера участков и построек должны совпадать, а такую запись в счёт не берут
 	v.plots.append(G.arr(v.fire))
 	var n: int = v.done.size()
@@ -1838,6 +1846,7 @@ func _no_room(v: Dictionary) -> void:
 			return
 	(v.done as Array).resize(n - 3)
 	(v.plots as Array).resize(n - 3)
+	v.skip = int(v.get("skip", 0)) + 3
 	if _live.has(v.id) and v.get("seen", false) and not v.has("tight"):
 		G.say(Lang.t("%s: строить больше негде, вокруг всё занято") % v.name)
 	v.tight = snappedf(Ages.now(), 0.01)

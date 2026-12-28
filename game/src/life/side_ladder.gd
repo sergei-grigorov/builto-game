@@ -187,6 +187,18 @@ func hand(b: Harbor.Hand, q: Person, dt: float) -> bool:
 	return true
 
 
+## Матрос купца или пирата: команда у них своя, а трап тот же.
+func deckhand(b: Skipper.Deckhand, q: Person, dt: float) -> bool:
+	if b.helm or not _call(b):
+		return false
+	if b.go(q, _stand, dt):
+		q._yaw = lerp_angle(q._yaw, v.global_rotation.y + _yaw(), 1.0 - exp(-dt * 8.0))
+		q.state = "work"
+		b.task = "haul"
+		_haul(q.global_position, dt)
+	return true
+
+
 ## То же свой матрос по приказу.
 func mate(b: Mate, q: Person, dt: float) -> bool:
 	if v.folk != "" or not Weigh._able(b.m) or b.m.role == "helm" and Weigh.crew(v).size() > 1 or not _call(b):

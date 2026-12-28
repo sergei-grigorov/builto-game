@@ -215,7 +215,7 @@ func run(t: Node, seed_v: int) -> void:
 				break
 		Engine.time_scale = 1.0
 		if (v.queue as Array).is_empty():
-			print("      не заложили: осталось снять %d, участок ждёт %d, сил %.2f, час %.1f, люди %s" % [(v.get("tear", []) as Array).size(), F._lost(v), float(v.work), G.sky.hour(), F.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and is_same(q.village, v)).map(func(q: Person) -> String: return "%s %s %s" % [q.role, q.state, q._steps[0].do if not q._steps.is_empty() else "-"])])
+			print("      не заложили: осталось снять %d, участок ждёт %d, сил %.2f, час %.1f, люди %s" % [(v.get("tear", []) as Array).size(), F._lost(v), float(v.work), G.sky.hour(), F.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and is_same(q.village, v)).map(func(q: Person) -> String: return "%s %s %s%s%s" % [q.role, q.state, q._steps[0].do if not q._steps.is_empty() else "-", " гость" if q.guest else "", " ребёнок" if q.kid else ""])])
 		t.ok(not (v.queue as Array).is_empty(), "ставят дом заново: деталей %d" % (v.queue as Array).size())
 		F._finish(v)
 		F.built(v)

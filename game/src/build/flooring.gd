@@ -56,7 +56,7 @@ static func split(p: Build.Piece, at := Vector3.INF) -> Array[Build.Piece]:
 	var B := G.build
 	rest = []
 	if p.data.has("lot"):
-		G.folk.quarter.hurt(p.data.lot)  # дом тронут: дальше он живёт в записи, а не в чертеже квартала
+		G.folk.quarter.hurt(p.data.lot, p.id)  # дом тронут: дальше он живёт в записи, а не в чертеже квартала
 	var under: Array[Build.Piece] = []
 	var around := B.structure.neighbors(p.id)
 	for id in around:

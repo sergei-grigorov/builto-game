@@ -470,7 +470,8 @@ func _prying() -> Array:
 	var ids: Array = v.tear
 	var got: Array[int] = []
 	var at := Vector3.INF
-	var most := 3 if ids.size() < 60 else 6 if ids.size() < 200 else 10
+	# Втроём ходят реже: сперва скидывают побольше, потом уносят. По три доски за ходку три новосёла возились с одним домом почти полдня.
+	var most := 3 if ids.size() < 60 and _at_home().size() > 4 else 6 if ids.size() < 200 else 10
 	for id: int in ids:
 		if _taken.has("tear%d" % id) or not G.build.parts.has(id):
 			continue

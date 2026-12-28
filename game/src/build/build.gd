@@ -717,6 +717,9 @@ func _swap_step() -> void:
 		for k: Vector3i in s.keys:
 			var r: Dictionary = _regions[k]
 			r.swap = s
+			if r.has("den") and s.on and G.player.active:
+				r.lod = 2
+				r.clad = true
 			_forget(k)
 			if r.live:
 				_land(r)
@@ -740,9 +743,6 @@ func _ready_made(k: Vector3i) -> void:
 		_hush(r)
 		r.want = true
 		return
-	for q: Array in f.fits:
-		if not G.has_mesh(q[0]):
-			G.keep_mesh(q[0], Quarter.lone(q[1], q[2]))
 	var g: Dictionary = f.looks[int(j.puff)]
 	j.groups = (g.groups as Dictionary).duplicate()
 	j.sums = g.sums
@@ -774,7 +774,7 @@ static func first(all: Array[Piece], painted: bool, inner: Array[Piece] = []) ->
 	for p in inner:
 		if not (p.data.has("poly") or Rig.soft(p) or p.fix in ["lashed", "sling", "lamp"] or Shaped.of(p.data) or Notch.of(p.data) or p.item == "trough" or p.data.get("form", "") != ""):
 			still.append(p)
-	var out := {"still": still, "rooms": [], "n": all.size(), "painted": painted, "looks": [], "fits": [], "knots": [], "hewn": [], "cover": PackedFloat32Array()}
+	var out := {"still": still, "rooms": [], "n": all.size(), "painted": painted, "looks": [], "knots": [], "hewn": [], "cover": PackedFloat32Array()}
 	var plain := []
 	var known := {}
 	for p in all:
@@ -785,7 +785,7 @@ static func first(all: Array[Piece], painted: bool, inner: Array[Piece] = []) ->
 				plain.append([[q[0], _pack([q[1]], painted, Color.WHITE)]])
 				if not known.has(q[0]):
 					known[q[0]] = true
-					out.fits.append([q[0], q[2], q[3]])
+					Fitted.ensure(q)  # мы в рабочем потоке: у каждого дома свои цвета рам, и лепить их в кадре подмены долго
 		elif Rig.soft(p) or p.fix in ["lashed", "sling"] or p.fix == "lamp" and p.data.has("how"):
 			out.knots.append([p, false])
 		elif Notch.of(p.data):
@@ -1021,18 +1021,58 @@ static func _paned(p: Piece, r: Dictionary) -> bool:
 	return (r.get("panes", {}) as Dictionary).has(p.id) or p.node is Fitted and p.node.visible and not (p.node as Fitted).raw
 
 
+static var _facing: Dictionary = {}  # сетка -> [есть ли грани, что смотрят по -z, по +z], только для проверок
+
+
+## Есть ли у сетки грани, видные с этой стороны: краска построек односторонняя.
+static func _faces_to(m: Mesh, side: float) -> bool:
+	if m == null or m.get_surface_count() == 0:
+		return false
+	if not _facing.has(m):
+		var got := [false, false]
+		for s in m.get_surface_count():
+			for q: Vector3 in m.surface_get_arrays(s)[Mesh.ARRAY_NORMAL]:
+				got[0] = got[0] or q.z < -0.7
+				got[1] = got[1] or q.z > 0.7
+		_facing[m] = got
+	return _facing[m][int(side > 0.0)]
+
+
+## На экране ли узел для того, кто смотрит с такого расстояния.
+static func _on_screen(n: GeometryInstance3D, far: float) -> bool:
+	return n != null and n.is_visible_in_tree() and (n.visibility_range_end <= 0.0 or far < n.visibility_range_end) and far >= n.visibility_range_begin
+
+
+## Нарисовано ли что-то в проёме для того, кто смотрит из eye: сетка есть, видна, повёрнута к нему и не растаяла.
+static func _drawn(p: Piece, r: Dictionary, eye: Vector3) -> bool:
+	var side := (p.xf.affine_inverse() * eye).z
+	var far := p.xf.origin.distance_to(eye)
+	var f := p.node as Fitted
+	if f != null and _on_screen(f._frame, far) and _faces_to(f._frame.mesh, side):
+		return true
+	var q := Fitted.simple(p)
+	if q.is_empty() or not (r.get("panes", {}) as Dictionary).has(p.id):
+		return false
+	var n: MultiMeshInstance3D = r.mm.get(q[0])
+	if not _on_screen(n, far) or n.multimesh.instance_count == 0 or not _faces_to(n.multimesh.mesh, side):
+		return false
+	# Проступает весь дом - проступает и стена; одно окно - на его месте обязано таять прежнее.
+	return not n.has_meta("melt") or int(r.get("whole", 0)) > Time.get_ticks_msec() or (r.get("ghosts", []) as Array).any(func(g: Variant) -> bool: return is_instance_valid(g) and (g as MultiMeshInstance3D).multimesh.mesh == n.multimesh.mesh)
+
+
 ## Проёмы без окна или двери у показанных домов не дальше reach: для проверок.
 func gaps(reach: float) -> Array[String]:
 	var out: Array[String] = []
 	var me := G.player.global_position
+	var eye := G.player.camera.global_position
 	for k: Vector3i in _regions:
 		var r: Dictionary = _regions[k]
 		if not r.live or not r.get("seen", false) or _region_gap(k) > reach:
 			continue
 		for id: int in r.ids:
 			var p: Piece = parts[id]
-			if p.den == k and p.data.has("poly") and not p.hid and id <= int(r.get("upto", -1)) and p.xf.origin.distance_to(me) < reach and not _paned(p, r):
-				out.append("%s %s, узел %s, лепится %s" % [p.item, p.data.get("lot", k), p.node != null, p.node is Fitted and (p.node as Fitted).raw])
+			if p.den == k and p.data.has("poly") and not p.hid and id <= int(r.get("upto", -1)) and p.xf.origin.distance_to(me) < reach and not _drawn(p, r, eye):
+				out.append("%s %s, с %s, узел %s, лепится %s" % [p.item, p.data.get("lot", k), "улицы" if (p.xf.affine_inverse() * eye).z * float(p.data.get("out", 0)) > 0.0 else "комнаты", p.node != null, p.node is Fitted and (p.node as Fitted).raw])
 	return out
 
 
@@ -1288,6 +1328,8 @@ func _refine(k: Vector3i, r: Dictionary) -> bool:
 	var gap := _region_gap(k)
 	if r.get("room") != null:
 		(r.room as GeometryInstance3D).lod_bias = 0.5 if gap < STEPS[1] else 0.2  # подробна утварь изнутри, а с улицы сквозь стекло хватает простой
+	if r.has("den") and r.has("swap") and (r.swap as Swap).on and G.player.active:
+		return false  # дом встаёт на место модели таким, каким его сложил рабочий поток, а подробности проступят потом: ждать их - стоять у модели вплотную
 	var fresh: bool = not r.get("ready", false)
 	var lod := STEPS.size()
 	for i in STEPS.size():
@@ -2693,12 +2735,25 @@ func settle_stream() -> void:
 	_stirred.clear()
 
 
+## Лежат ли на этой детали листы настила. Лист надо распустить на доски, пока опора цела, и каждый - десятки миллисекунд: ставим их в очередь, по
+## одному за кадр. Правда - опору пока убирать рано.
+func unroll_over(id: int) -> bool:
+	var p: Piece = parts.get(id)
+	if p == null:
+		return false
+	_unroll_over(p)
+	for q in structure.neighbors(id):
+		if q in _unroll:
+			return true
+	return false
+
+
 func remove(id: int, burnt := false) -> void:
 	var p: Piece = parts.get(id)
 	if p == null:
 		return
 	if not lifting and p.data.has("lot"):
-		G.folk.quarter.hurt(p.data.lot)
+		G.folk.quarter.hurt(p.data.lot, id)
 	if not stream and not lifting:
 		# Настил теряет опору: пока она на месте, лист расходится на доски, а какие удержатся, решит расчёт.
 		for q in structure.neighbors(id):

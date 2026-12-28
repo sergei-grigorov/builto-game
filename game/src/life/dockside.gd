@@ -343,25 +343,28 @@ static func _trip_of(s: Vehicle) -> Dictionary:
 ## Путь целиком, в рабочем потоке: от стенки на чистую воду, фарватером и к чистой воде у другой стенки. a и b - место: {at, yaw} или
 ## {gate}, если стоянки там нет. more получает [отход, подход]. Пусто - пути нет.
 static func _passage(o: Array, a: Dictionary, b: Dictionary, need: float, about: Array, more: Array, tired := false) -> Array:
-	var way := _route(o, a, b, need, about[0], about[1], more)
+	var way := _route(o, a, b, need, about[0], about[1], more, tired)
 	if way.is_empty() and tired and _route(o, a, b, need, about[2], about[1], []).is_empty():
 		# Не судно встало поперёк, а сама коса заперла: в старых мирах такое бывает. Из двух зол уходят над камнями.
 		way = _route(o, a, b, need, about[3], about[1], more)
 	return way
 
 
-static func _route(o: Array, a: Dictionary, b: Dictionary, need: float, hard: Array, soft: Array, more: Array) -> Array:
+static func _route(o: Array, a: Dictionary, b: Dictionary, need: float, hard: Array, soft: Array, more: Array, tired := false) -> Array:
 	var ends := []
 	for q: Dictionary in [a, b]:
 		if not q.has("yaw") or q.get("sea", false):
 			ends.append([G.vec(q.gate)])
 			continue
 		var way := Warp.lead(o, G.vec(q.at), float(q.yaw), need, hard, soft)
+		if way.is_empty() and q.get("afloat", false):
+			way = [G.vec(q.at)]  # уже на ходу, а развернуться негде: идут, как стоят, и доворачивают малым ходом
 		if way.is_empty():
 			return []
 		ends.append(way)
 	more.assign(ends)
-	for room: float in [LANE, LANE * 0.35]:  # в узком месте жмутся ближе
+	# В узком месте жмутся ближе, а кого не выпускают который раз - тот протягивается на канатах, чуть не задевая.
+	for room: float in [LANE, LANE * 0.35, LANE * 0.13] if tired else [LANE, LANE * 0.35]:
 		var way := Harbor.fairway(ends[0][-1], ends[1][-1], need, hard, float(o[0][2]) + room)
 		if not way.is_empty():
 			return way
@@ -369,13 +372,15 @@ static func _route(o: Array, a: Dictionary, b: Dictionary, need: float, hard: Ar
 
 
 ## Запрёт ли судно протоку, встав здесь на якорь: с двух сторон вода, а сбоку от корпуса другому не пройти.
-static func _plugs(at: Vector3, yaw: float, l: float, wide: float) -> bool:
+static func _plugs(at: Vector3, yaw: float, l: float, wide: float, walls: Array) -> bool:
 	const N := 24
 	const PASS := 2.6  # столько воды нужно тому, кто идёт мимо
 	var ring := l * 0.6 + 14.0
+	var near := walls.filter(func(w: Array) -> bool: return Warp.gap(G.flat(at), w) < ring * 1.5)
+	var open := func(p: Vector3) -> bool: return _deep(p) >= PASS and not near.any(func(w: Array) -> bool: return Warp.gap(G.flat(p), w) < 1.5)
 	var wet: Array[bool] = []
 	for i in N:
-		wet.append(_deep(at + Vector3(cos(i * TAU / N), 0, sin(i * TAU / N)) * ring) >= PASS)
+		wet.append(open.call(at + Vector3(cos(i * TAU / N), 0, sin(i * TAU / N)) * ring))
 	var arms: Array[float] = []  # середины отрезков воды на кольце
 	for i in N:
 		if wet[i] and not wet[posmod(i - 1, N)]:
@@ -395,7 +400,7 @@ static func _plugs(at: Vector3, yaw: float, l: float, wide: float) -> bool:
 			var free := func(side: float) -> bool:
 				for x: float in [-0.8, -0.4, 0.0, 0.4, 0.8]:
 					for y: float in [4.0, 9.0, 14.0]:
-						if _deep(at + d * x * ring + n * side * (half + y)) < PASS:
+						if not open.call(at + d * x * ring + n * side * (half + y)):
 							return false
 				return true
 			if not free.call(1.0) and not free.call(-1.0):
@@ -416,7 +421,7 @@ func place(b: Dictionary, l: float, wide: float, need: float, only := "") -> Dic
 		var o := Warp.outline(l, wide, l * 0.3 if l > 6.5 else 0.0)
 		var fits := func(at: Vector3, yaw: float) -> bool: return not Warp.hits(o, at, yaw, full)
 		if only != "r" and l < LONGEST:
-			var got := _at_pier(p, l, wide, need, used, fits)
+			var got := _at_pier(p, l, wide, need, used, fits, func(slot: String, o: Vector3, yaw: float) -> bool: return _locks(b, slot, o, yaw, l, wide))
 			if not got.is_empty():
 				return got
 		if only == "b":
@@ -429,10 +434,11 @@ func place(b: Dictionary, l: float, wide: float, need: float, only := "") -> Dic
 			p.outer = true
 			if not (p.roads as Array).any(func(q: Array) -> bool: return _deep(G.vec(q)) > 6.2):
 				_wider(p, x, [8.0, 6.4], (p.roads as Array).size() + 2, 62.0)
+		var banks := _built(b) + _mole(b)
 		for i in (p.roads as Array).size():
 			var at := G.vec(p.roads[i])
 			var yaw := atan2(-x.basis.x.x, -x.basis.x.z) + 0.35 * sin(i * 2.1)
-			if used.has("r%d" % i) or not _floats(at, yaw, l, need + 0.3) or not fits.call(at, yaw) or _plugs(at, yaw, l, wide):
+			if used.has("r%d" % i) or not _floats(at, yaw, l, need + 0.3) or not fits.call(at, yaw) or _plugs(at, yaw, l, wide, banks):
 				continue
 			return {"slot": "r%d" % i, "at": G.arr(at), "yaw": yaw, "road": true, "gate": G.arr(at)}
 		return {}
@@ -447,14 +453,14 @@ func place(b: Dictionary, l: float, wide: float, need: float, only := "") -> Dic
 		return {"slot": "b0", "at": G.arr(at), "yaw": yaw, "road": false, "gate": G.arr(_gate(at, d, l, need))}
 	for r in 13 if only != "b" else 0:
 		var o := at + d * (14.0 + r * 15.0)
-		if _floats(o, yaw, l, need + 0.3) and not _plugs(o, yaw, l, wide):
+		if _floats(o, yaw, l, need + 0.3) and not _plugs(o, yaw, l, wide, _built(b)):
 			return {"slot": "r0", "at": G.arr(o), "yaw": yaw, "road": true, "gate": G.arr(o)}
 	return {}
 
 
 ## У пирса: сбоку, поперёк конца или у площадки на конце, где глубже всего и куда достаёт кран. Длинное судно отходит от стенки,
 ## пока под ним не станет воды от носа до кормы.
-func _at_pier(p: Dictionary, l: float, wide: float, need: float, used: Dictionary, fits: Callable) -> Dictionary:
+func _at_pier(p: Dictionary, l: float, wide: float, need: float, used: Dictionary, fits: Callable, locks: Callable) -> Dictionary:
 	var x := G.arr_xf(p.xf)
 	var piers := _piers(p)
 	for i in (p.berths as Array).size():
@@ -474,7 +480,7 @@ func _at_pier(p: Dictionary, l: float, wide: float, need: float, used: Dictionar
 			var o := at + sea * 1.8 * k
 			if l <= 6.5 or _floats(o, float(q.yaw), l, need):
 				for yaw: float in [float(q.yaw), wrapf(float(q.yaw) + PI, -PI, PI)]:
-					if fits.call(o, yaw):
+					if fits.call(o, yaw) and not locks.call("b%d" % i, o, yaw):
 						return {"slot": "b%d" % i, "at": G.arr(o), "yaw": yaw, "road": false, "gate": G.arr(_gate(o, sea, l, need))}
 	for i in piers.size():
 		var half := _head(p, i)
@@ -495,7 +501,7 @@ func _at_pier(p: Dictionary, l: float, wide: float, need: float, used: Dictionar
 					break
 				var o := tip + d * (0.5 + l * 0.07 * k) + side * e * (half + wide * 0.5 + 0.7)
 				o.y = float(p.y) + 0.1
-				if _floats(o, yaw, l, need) and fits.call(o, yaw):
+				if _floats(o, yaw, l, need) and fits.call(o, yaw) and not locks.call(slot, o, yaw):
 					return {"slot": slot, "at": G.arr(o), "yaw": yaw, "road": false, "gate": G.arr(_gate(o, d, l, need))}
 	return {}
 
@@ -889,9 +895,102 @@ func _survey(q: Dictionary, plan: String, a: Dictionary, b: Dictionary, s: Vehic
 func _sound(v: Dictionary, gate: Vector3) -> void:
 	_exits[v.id] = [-1.0, gate]
 	var walls := _built(v) + _mole(v)
+	var gates: Array = (_port(v).get("berths", []) as Array).map(func(q: Dictionary) -> Vector3: return G.vec(q.at))
+	if gates.is_empty():
+		gates = [gate]
 	G.job(func() -> void:
 		var got := _way_out(gate, walls)
-		(func() -> void: _exits[v.id] = got).call_deferred(), true)
+		var pool := {}
+		for aside: float in [3.6, 2.6, 1.8]:  # в тесной гавани жмутся: чем уже протока, тем мельче те, кто по ней ходит
+			pool = _basin(gates, got[1], walls, aside)
+			pool.all = _gates_met(pool, _reached(pool, []))
+			if int(pool.all) * 2 >= gates.size():
+				break
+		(func() -> void:
+			_exits[v.id] = got
+			_pools[v.id] = pool).call_deferred(), true)
+
+
+const CELL := 4.0
+const PASSES := 1.7  # столько воды нужно тому, кто идёт мимо
+var _pools := {}  # порт -> {at, free: клетка -> true, gates, out, memo}: где в гавани ходят суда
+
+
+## Вода гавани клетками: где пройдёт судно средней руки. gates - откуда отходят, out - куда уходят. Считает рабочий поток.
+static func _basin(gates: Array, out: Vector3, walls: Array, aside: float) -> Dictionary:
+	var c := Vector3.ZERO
+	for g: Vector3 in gates:
+		c += g / gates.size()
+	var free := {}
+	var n := int(150.0 / CELL)
+	for x in range(-n, n + 1):
+		for z in range(-n, n + 1):
+			var p := c + Vector3(x, 0, z) * CELL
+			if _deep(p) >= PASSES and not walls.any(func(w: Array) -> bool: return Warp.gap(G.flat(p), w) < aside):
+				free[Vector2i(x, z)] = true
+	return {"at": c, "free": free, "n": n, "gates": gates, "out": out, "aside": aside, "memo": {}}
+
+
+## Клетки, докуда от чистой воды за гаванью дойдёт судно, если здесь стоит ещё и это. me - его обвод.
+static func _reached(pool: Dictionary, me: Array) -> Dictionary:
+	var free: Dictionary = pool.free
+	var n: int = pool.n
+	var c: Vector3 = pool.at
+	var aside: float = pool.aside
+	var shut := {}  # клетки, занятые этим судном
+	for w: Array in me:
+		var r := ceili((float(w[3]) + float(w[4]) + aside) / CELL)
+		var o := Vector2i(roundi(((w[0] as Vector2).x - c.x) / CELL), roundi(((w[0] as Vector2).y - c.z) / CELL))
+		for x in range(-r, r + 1):
+			for z in range(-r, r + 1):
+				if Warp.gap(Vector2(c.x, c.z) + Vector2(o.x + x, o.y + z) * CELL, w) < aside:
+					shut[o + Vector2i(x, z)] = true
+	# С того края, куда уходят: ближняя к выходу клетка на границе.
+	var from := Vector2i.MAX
+	var best := INF
+	for q: Vector2i in free:
+		if maxi(absi(q.x), absi(q.y)) == n:
+			var d := Vector2(c.x + q.x * CELL, c.z + q.y * CELL).distance_squared_to(G.flat(pool.out))
+			if d < best:
+				best = d
+				from = q
+	var seen := {}
+	if from == Vector2i.MAX:
+		return seen
+	seen[from] = true
+	var line: Array[Vector2i] = [from]
+	var i := 0
+	while i < line.size():
+		var q := line[i]
+		i += 1
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if free.has(q + d) and not seen.has(q + d) and not shut.has(q + d):
+				seen[q + d] = true
+				line.append(q + d)
+	return seen
+
+
+## Скольким причалам закроет выход судно на этом месте.
+func _locks(v: Dictionary, slot: String, at: Vector3, yaw: float, l: float, wide: float) -> bool:
+	var pool: Dictionary = _pools.get(v.id, {})
+	if pool.is_empty():
+		return false
+	var key := "%s %d %d %d %d" % [slot, ceili(l / 5.0), roundi(yaw * 4.0), roundi(at.x * 0.5), roundi(at.z * 0.5)]
+	if not pool.memo.has(key):
+		pool.memo[key] = _gates_met(pool, _reached(pool, Warp.rects(Warp.outline(l, wide, 0.0), at, yaw))) < int(pool.all) - 1
+	return pool.memo[key]
+
+
+static func _gates_met(pool: Dictionary, seen: Dictionary) -> int:
+	var n := 0
+	for g: Vector3 in pool.gates:
+		var o := (g - (pool.at as Vector3)) / CELL
+		var met := false
+		for x in range(-2, 3):
+			for z in range(-2, 3):
+				met = met or seen.has(Vector2i(roundi(o.x) + x, roundi(o.z) + z))
+		n += 1 if met else 0
+	return n
 
 
 ## С какой осадкой отсюда уйдёшь дальше четырёхсот метров по воде: разливаемся от порта сперва по глубокой воде, потом по мелкой.
@@ -1717,7 +1816,7 @@ func _steer(t: Dictionary, s: Vehicle, want: float, rate: float, pace: float) ->
 		return [0.0, 0.0]  # уже коснулось: стоп, и путь прокладывают заново - сперва от стенки
 	var best := [0.0, 0.0]
 	var most := 0
-	for k: float in [1.0, 0.45]:
+	for k: float in [1.0, 0.45, 0.2]:  # на самом малом разворачиваются почти на месте
 		for h: float in [want, want * 0.4, 0.0, 1.0, -1.0]:
 			var n := _free_for(t, o, near, p, yaw, h, rate, pace * k)
 			if n >= AHEAD:
@@ -1778,7 +1877,7 @@ func _anew(t: Dictionary, s: Vehicle, dt: float) -> bool:
 	t.idle = 0.0
 	q = {"way": null, "t": t}
 	_leads[id] = q
-	_survey(q, str(t.plan), {"at": G.arr(s.global_position), "yaw": s.global_rotation.y, "gate": G.arr(s.global_position)}, t.spot, s)
+	_survey(q, str(t.plan), {"at": G.arr(s.global_position), "yaw": s.global_rotation.y, "gate": G.arr(s.global_position), "afloat": true}, t.spot, s)
 	return false
 
 
@@ -2474,7 +2573,21 @@ static func _bare(s: Vehicle, x: float, z: float) -> Vector3:
 			var at := Mate.on_deck(s, Vector3(x + dx, 0, z + dz))
 			if not s.parts.any(func(p: Build.Piece) -> bool: return _juts(p, at)):
 				return at
-	return Mate.on_deck(s, Vector3(x, 0, z))
+	# Грузовой люк шире, чем тут отступают: встают у его края, с той стороны, что ближе.
+	var mid := Mate.on_deck(s, Vector3(x, 0, z))
+	var best := Vector3.INF
+	for l: Dictionary in Berth.levels(s):
+		for q: Array in l.get("pits", []):
+			if x < float(q[0]) - 0.3 or x > float(q[1]) + 0.3 or z < float(q[2]) - 0.3 or z > float(q[3]) + 0.3:
+				continue
+			for c: Vector2 in [Vector2(float(q[0]) - 0.45, z), Vector2(float(q[1]) + 0.45, z), Vector2(x, float(q[2]) - 0.5), Vector2(x, float(q[3]) + 0.5)]:
+				var w := Berth.breadth(l, c.y - 0.2, c.y + 0.2)
+				if c.x < float(w[0]) + 0.3 or c.x > float(w[1]) - 0.3:
+					continue
+				var at := Mate.on_deck(s, Vector3(c.x, 0, c.y))
+				if absf(at.y - float(l.y)) < 0.4 and not s.parts.any(func(p: Build.Piece) -> bool: return _juts(p, at)) and (best == Vector3.INF or at.distance_to(mid) < best.distance_to(mid)):
+					best = at
+	return best if best != Vector3.INF else mid
 
 
 ## Торчит ли деталь над палубой там, где встали бы ноги. at - в осях судна.
@@ -3443,6 +3556,7 @@ func restore(d: Dictionary) -> void:
 	_hire.clear()
 	_gangs.clear()
 	_exits.clear()
+	_pools.clear()
 	_next.clear()
 	_seen_at.clear()
 	_parties.clear()

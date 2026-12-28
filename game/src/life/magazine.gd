@@ -139,6 +139,8 @@ static func _free(v: Vehicle, lv: Dictionary, at: Vector3, r: float) -> bool:
 	for z: float in lv.walls:
 		if absf(z - at.z) < r + 0.45:
 			return false
+	if not Berth.pit(lv, at, r).is_empty():
+		return false  # большой грузовой люк кругом не описать: углы решётки оставались свободными, и на них вставали
 	var shun := _shun(v, lv)
 	for q: Array in shun[1]:
 		if (q[0] as Vector2).distance_to(Vector2(at.x, at.z)) < r + float(q[1]):

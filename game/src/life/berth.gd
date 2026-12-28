@@ -620,7 +620,74 @@ static func _nook(v: Vehicle) -> Array:
 
 ## Дорога по судну: вдоль прохода, между настилами - по трапу, чужие каюты - верхом, проёмы люков - стороной.
 static func way(v: Vehicle, a: Vector3, b: Vector3) -> Array:
-	return _past(v, a, clear(v, a, _way(v, a, b)))
+	var off := _off_rungs(v, a, b)
+	if off != Vector3.INF:
+		return [off] + way(v, off, b)
+	return _past(v, a, clear(v, a, _aside(v, a, b, _way(v, a, b))))
+
+
+## Застали на трапе с новым делом: сперва долезает до конца, что ближе к цели, а не идёт по воздуху на той высоте, где был. INF - стоит на настиле.
+static func _off_rungs(v: Vehicle, a: Vector3, b: Vector3) -> Vector3:
+	var l := level_at(v, a.y)
+	if l.is_empty() or absf(a.y - float(l.y)) < 0.35:
+		return Vector3.INF
+	for p: Build.Piece in _fixed(v).ladders:
+		var low := p.xf * Vector3(0, -p.size.y * 0.5, 0)
+		var high := p.xf * Vector3(0, p.size.y * 0.5, 0)
+		if low.y > high.y:
+			var t := low
+			low = high
+			high = t
+		if a.y < low.y - 0.1 or a.y > high.y + 0.1 or Geometry3D.get_closest_point_to_segment(a, low, high).distance_to(a) > 0.6:
+			continue
+		var end := high if b.y > a.y else low
+		var on := level_at(v, end.y + 0.3)
+		if on.is_empty() or absf(float(on.y) - end.y) > 0.65 or absf(float(on.y) - a.y) < 0.35:
+			continue
+		return Vector3(end.x, on.y, end.z)
+	return Vector3.INF
+
+
+## Проём люка под этой точкой или ближе r от неё, [x0, x1, z0, z1]. Пусто - под ногами доски. На решётке над проёмом не стоят и не работают.
+static func pit(l: Dictionary, p: Vector3, r := 0.0) -> Array:
+	for q: Array in l.get("pits", []):
+		if p.x > float(q[0]) - r and p.x < float(q[1]) + r and p.z > float(q[2]) - r and p.z < float(q[3]) + r:
+			return q
+	return []
+
+
+## Середина прохода легла на грузовой люк: идут вдоль его края, а не по решётке и тому, что на ней привязано.
+static func _aside(v: Vehicle, a: Vector3, b: Vector3, path: Array) -> Array:
+	var out := []
+	var from := a
+	for i in path.size():
+		var p: Vector3 = path[i]
+		var l := level_at(v, p.y)
+		var q := pit(l, p) if i < path.size() - 1 and absf(p.y - from.y) < 0.3 and absf((path[i + 1] as Vector3).y - p.y) < 0.3 else []
+		if q.is_empty() or not pit(l, from).is_empty() and out.is_empty():
+			out.append(p)
+			from = p
+			continue
+		var w := breadth(l, float(q[2]), float(q[3]))
+		var left := float(q[0]) - 0.42
+		var right := float(q[1]) + 0.42
+		var near: Vector3 = b if absf(b.y - p.y) < 0.3 and b.z > float(q[2]) and b.z < float(q[3]) else from
+		var x := left if absf(near.x - left) < absf(near.x - right) else right
+		if x < float(w[0]) + 0.25 or x > float(w[1]) - 0.25:
+			x = left if x == right else right
+		if x < float(w[0]) + 0.25 or x > float(w[1]) - 0.25:
+			out.append(p)  # люк во всю палубу: кроме как по решётке, не пройти
+			from = p
+			continue
+		# К краю и от края - за углом проёма, а не наискось через него.
+		if from.z < float(q[2]) or from.z > float(q[3]):
+			out.append(Vector3(x, p.y, float(q[2]) - 0.4 if from.z < float(q[2]) else float(q[3]) + 0.4))
+		out.append(Vector3(x, p.y, p.z))
+		var on: Vector3 = path[i + 1]
+		if on.z < float(q[2]) or on.z > float(q[3]):
+			out.append(Vector3(x, p.y, float(q[2]) - 0.4 if on.z < float(q[2]) else float(q[3]) + 0.4))
+		from = out[-1]
+	return out
 
 
 ## Насколько поднята нога у банки открытой лодки: над доской - на всю высоту, за полшага от неё - ничего. p - подошвы, в мире.
