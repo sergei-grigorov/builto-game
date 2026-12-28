@@ -11,6 +11,8 @@ const POSES: Array[String] = ["idle", "walk", "sit", "eat", "row", "haul", "bail
 const SPAN: Array[float] = [6.0, 0.87, 6.0, 3.3, 2.4, 2.1, 2.42, 10.5, 1.15, 3.3, 4.8, 3.6, 1.01, 2.1, 2.03, 5.0]
 
 static var _mesh: Dictionary = {}  # "тело:ступень" -> сетка
+static var _raw: Dictionary = {}  # совсем простые тела числами: из них складывают общую сетку, см. Host._muster
+static var flocks := true  # выключают только в проверке, чтобы сличить картинку
 static var _tex: ImageTexture = null
 static var _dye: Dictionary = {}  # цвет -> номер в палитре
 static var _dyes: Image = null
@@ -35,6 +37,7 @@ static func clear() -> void:
 	_stand.clear()
 	_wardrobe = null
 	_mesh.clear()
+	_raw.clear()
 	_mats.clear()
 	_tex = null
 	_dye.clear()
@@ -118,7 +121,10 @@ static func _key(body: Variant, low: bool) -> String:
 static func body_mesh(body: Variant, low := false) -> ArrayMesh:
 	var key := _key(body, low)
 	if not _mesh.has(key):
-		_mesh[key] = _cast(_shape(G.people(str(body) + "_far") if body is String else body, low))
+		var a := _shape(G.people(str(body) + "_far") if body is String else body, low)
+		_mesh[key] = _cast(a)
+		if low:
+			_raw[key] = a
 	return _mesh[key]
 
 
@@ -157,6 +163,8 @@ static func _came(body: Variant, name: String, src: Mesh, a: Array, far: Array) 
 		var key := _key(body, low)
 		if not _mesh.has(key):
 			_mesh[key] = _cast(far if low else a)
+			if low:
+				_raw[key] = far
 		for mm: MultiMesh in _stand.get(key, []):
 			mm.mesh = _mesh[key]
 		_stand.erase(key)
@@ -373,6 +381,50 @@ static func mat(step: int) -> ShaderMaterial:
 	return _mats[step]
 
 
+## Своя копия краски дальних для общей сетки: картинка мест у каждого хозяина своя.
+static func flock_mat() -> ShaderMaterial:
+	var m: ShaderMaterial = mat(3).duplicate()
+	m.shader = load("res://shaders/crowd_flock.gdshader")
+	return m
+
+
+## Одна сетка из тел list ([числа тела]...): номер человека - в CUSTOM0. Считает и рабочий поток.
+static func _together(list: Array) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var who := PackedFloat32Array()
+	var idx := PackedInt32Array()
+	for i in list.size():
+		var a: Array = list[i]
+		var from := v.size()
+		v.append_array(a[Mesh.ARRAY_VERTEX])
+		n.append_array(a[Mesh.ARRAY_NORMAL])
+		c.append_array(a[Mesh.ARRAY_COLOR])
+		uv.append_array(a[Mesh.ARRAY_TEX_UV])
+		uv2.append_array(a[Mesh.ARRAY_TEX_UV2])
+		var mark := PackedFloat32Array()
+		mark.resize(v.size() - from)
+		mark.fill(float(i))
+		who.append_array(mark)
+		for k: int in a[Mesh.ARRAY_INDEX]:
+			idx.append(from + k)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = n
+	arr[Mesh.ARRAY_COLOR] = c
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_TEX_UV2] = uv2
+	arr[Mesh.ARRAY_CUSTOM0] = who
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	return m
+
+
 static func _rates() -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	for s in SPAN:
@@ -396,6 +448,91 @@ class Host:
 		if is_instance_valid(node):
 			node.queue_free()
 		sets.clear()
+		_seat.clear()
+		_last.clear()
+		_all = null
+
+	# --- дальние одной сеткой
+
+	const FEW := 6  # меньше - незачем
+	var _all: MeshInstance3D = null  # тела всех, у кого есть строка
+	var _paint: ShaderMaterial = null
+	var _seat: Dictionary = {}  # человек -> [строка, какое на ней тело]
+	var _buf := PackedFloat32Array()  # по шестнадцать чисел на строку, как у множества
+	var _pic: ImageTexture = null
+	var _dirty := false
+	var _busy := false
+	var _again := 0  # раньше этого времени заново не складывать
+	var _far := 0  # сколько дальних сейчас видно
+	var _last: Array = []
+	var _last_eye := Vector3.ZERO
+
+	## У кого из толпы ещё нет строки - сложить общую сетку заново, в рабочем потоке. Пока её нет, такой рисуется множеством, как прежде.
+	func _muster(figs: Array) -> void:
+		if _busy or figs.size() < FEW or Time.get_ticks_msec() < _again:
+			return
+		var list: Array = []
+		var seat := {}
+		var fresh: bool = _seat.size() > 2 * shown_of(figs) + FEW  # разошлись по домам: лишние тела считать незачем
+		for f: Fig in figs:
+			if not f.shown:
+				continue
+			var key := Figures._key(f.look.body, true)
+			var a: Variant = Figures._raw.get(key)
+			if a == null or a[Mesh.ARRAY_COLOR] == null:
+				continue  # тело ещё лепят
+			fresh = fresh or not _seat.has(f) or _seat[f][1] != key
+			seat[f] = [list.size(), key]
+			list.append(a)
+		if not fresh or list.size() < FEW:
+			return
+		_busy = true
+		_again = Time.get_ticks_msec() + 1000
+		G.job(func() -> void:
+			var m := Figures._together(list)
+			_mustered.call_deferred(m, seat))
+
+	static func shown_of(figs: Array) -> int:
+		var n := 0
+		for f: Fig in figs:
+			n += int(f.shown)
+		return n
+
+	func _mustered(m: ArrayMesh, seat: Dictionary) -> void:
+		_busy = false
+		if not is_instance_valid(node) or node.is_queued_for_deletion():
+			return
+		if _all == null:
+			_all = MeshInstance3D.new()
+			_all.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			_paint = Figures.flock_mat()
+			_all.material_override = _paint
+			_all.custom_aabb = box
+			Shade.cast(_all, false)
+			node.add_child(_all)
+		_all.mesh = m
+		_seat = seat
+		_buf = PackedFloat32Array()
+		_buf.resize(seat.size() * 16)
+		_pic = null
+		if not _last.is_empty():
+			fill(_last, _last_eye)  # строки сменились: раскладываем в том же кадре
+
+	func _send() -> void:
+		_dirty = false
+		if _all == null or _buf.is_empty():
+			return
+		var img := Image.create_from_data(4, _buf.size() / 16, false, Image.FORMAT_RGBAF, _buf.to_byte_array())
+		if _pic == null:
+			_pic = ImageTexture.create_from_image(img)
+			_paint.set_shader_parameter("flock", _pic)
+		else:
+			_pic.update(img)
+
+	func _mark() -> void:
+		if not _dirty:
+			_dirty = true
+			_send.call_deferred()
 
 	func _of(key: String, body: Variant, step: int, need: int) -> Array:
 		if not sets.has(key):
@@ -419,6 +556,12 @@ class Host:
 	func fill(figs: Array, eye: Vector3) -> void:
 		var by := {}
 		shown = 0
+		_last = figs
+		_last_eye = eye
+		if Figures.flocks:
+			_muster(figs)
+		_buf.fill(0.0)
+		_far = 0
 		for f: Fig in figs:
 			f._set = ""
 			if not f.shown:
@@ -426,6 +569,12 @@ class Host:
 			shown += 1
 			var d := f.at.distance_to(eye)
 			var step := 0 if d < Figures.STEP.x - 1.5 else 3 if d > Figures.STEP.y + 1.5 else 1
+			if step == 3 and Figures.flocks and _all != null and _seat.has(f) and _seat[f][1] == Figures._key(f.look.body, true):
+				f._set = "*"
+				f._no = _seat[f][0]
+				Host.write(_buf, f._no * 16, f)
+				_far += 1
+				continue
 			for s: int in [1, 2] if step == 1 else [step]:
 				var key := "%s:%d" % [f.look.body if f.look.body is String else (f.look.body as Mesh).get_instance_id(), s]
 				if not by.has(key):
@@ -452,6 +601,9 @@ class Host:
 				sets[key][1].visible_instance_count = 0
 				sets[key][0].visible = false
 				sets[key][2] = 0
+		if _all != null:
+			_all.visible = _far > 0
+			_mark()
 
 	static func write(buf: PackedFloat32Array, o: int, f: Fig) -> void:
 		var k: float = f.look.size
@@ -471,6 +623,11 @@ class Host:
 
 	## Один сдвинулся: переписать только его. Тающие переписываются в fill, до четверти секунды они идут по-старому.
 	func move(f: Fig) -> void:
+		if f._set == "*":
+			if (f._no + 1) * 16 <= _buf.size():
+				Host.write(_buf, f._no * 16, f)
+				_mark()
+			return
 		if f._set == "" or not sets.has(f._set):
 			return
 		var mm: MultiMesh = sets[f._set][1]
@@ -484,4 +641,7 @@ class Host:
 			if int(sets[key][2]) > 0:
 				out.x += 1
 				out.y += int(sets[key][2]) * ((sets[key][1] as MultiMesh).mesh.surface_get_array_index_len(0) / 3)
+		if _all != null and _all.visible:
+			out.x += 1
+			out.y += (_all.mesh as ArrayMesh).surface_get_array_index_len(0) / 3
 		return out

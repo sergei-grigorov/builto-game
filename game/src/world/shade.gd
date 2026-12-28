@@ -78,6 +78,7 @@ func setup(on: bool, side: int) -> void:
 		size = Vector2i(side, side)
 		_still.size = size
 	_tick = 0.0
+	_calm = TAIL
 	_under.visible = on
 	_eye.cull_mask = LIVE if on else 0
 	if not on:
@@ -109,9 +110,58 @@ func follow(eye: Vector3, sun: Vector3) -> void:
 	_aim()
 	# При частом кадре живое снимаем через один: тридцати раз в секунду теням хватает.
 	_odd = not _odd
-	drawn = _odd or dt > 0.024 or shot
+	drawn = (_odd or dt > 0.024 or shot) and (_stirred(eye) or shot)
 	if drawn:
 		render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+static var _lives: Dictionary = {}  # номер узла, чья тень живая
+static var stir := 0  # в каком кадре у кого-то рядом двинулась кость, см. Limbs
+var _melted: Dictionary = {}  # кого убрали из снимка: тень растаяла
+var _seen_as := 0  # где все стояли в прошлом снимке живого
+var _seen_from := Transform3D()
+var _drew := -1  # в каком кадре он сделан
+var _calm := 0  # сколько ещё снимать после последнего движения: сглаживание доводит узлы до места кадр-другой
+const TAIL := 3
+
+
+## Изменилось ли в живых тенях хоть что-то с прошлого снимка. Заодно те, чья тень уже растаяла, в снимок больше не идут.
+func _stirred(eye: Vector3) -> bool:
+	var sum := 0
+	var restless := false
+	for id: int in _lives.keys():
+		var n := instance_from_id(id) as GeometryInstance3D
+		if n == null:
+			_lives.erase(id)
+			_melted.erase(id)
+			continue
+		if not n.layers & LIVE and not _melted.has(id) or not n.is_visible_in_tree():
+			continue
+		var at := n.global_transform
+		var up := n.get_parent()
+		if not up is Limbs and not up is LooseItem:  # эти решают за себя сами
+			var far := Vector2(at.origin.x - eye.x, at.origin.z - eye.z).length() > REACH + 6.0 + n.get_aabb().size.length() * at.basis.get_scale().x
+			if far != _melted.has(id):
+				if far:
+					_melted[id] = true
+					n.layers &= ~LIVE
+				else:
+					_melted.erase(id)
+					n.layers |= LIVE
+		if not n.layers & LIVE:
+			continue
+		if n is MultiMeshInstance3D:
+			restless = true  # что внутри множества, отсюда не видно
+		sum = hash([sum, id, at, (n as MeshInstance3D).mesh if n is MeshInstance3D else null])
+	if sum != _seen_as or restless or stir >= _drew or not _eye.global_transform.is_equal_approx(_seen_from):
+		_calm = TAIL
+	_seen_as = sum
+	_seen_from = _eye.global_transform
+	if _calm <= 0:
+		return false
+	_calm -= 1
+	_drew = Engine.get_process_frames()
+	return true
 
 
 var shot := false  # в этом кадре переснято неподвижное
@@ -179,6 +229,7 @@ func _busy(eye: Vector3) -> bool:
 
 ## Снять всё сейчас же: замерам и проверкам.
 func fresh() -> void:
+	_calm = TAIL
 	_still.render_target_update_mode = SubViewport.UPDATE_ONCE
 	render_target_update_mode = SubViewport.UPDATE_ONCE
 
@@ -188,3 +239,5 @@ static func cast(n: GeometryInstance3D, on: bool, only := false, live := false) 
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var own := LIVE if live else LAYER
 	n.layers = own if only else 1 | (own if on else 0)
+	if live and on:
+		_lives[n.get_instance_id()] = true

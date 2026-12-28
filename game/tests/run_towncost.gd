@@ -2,6 +2,8 @@ extends RefCounted
 ## Куда уходит кадр в маленьком городке и в лесу. Буквы: p - процессор по функциям, без экрана, движку нужен ключ -d (к вводу подать «yes c»);
 ## c - сколько всего считает главный поток, стоя и на бегу; e - сколько из этого уходит без каждой части игры и сколько чего движок ведёт;
 ## n - кто держит множественные сетки и во что обошлось бы слить их по участкам; f - соседи по клеткам те же, что перебором, и сколько скелетов тронуто;
+## w - застывший кадр, в окне: дальние раскрытые дома моделями и деталями, толпа одной сеткой и множествами, живые тени придержанные и снятые заново;
+##     с вызовами и треугольниками до и после, ещё и в городе с портом;
 ## d - вызовы и треугольники по видам и подготовка кадра, в окне; s - один застывший кадр краской clean и прежней built, в окне. Разбирает tests/towncost.py.
 
 var T: Node
@@ -36,6 +38,25 @@ func run(t: Node, seed_v: int) -> void:
 		face(at[1])
 		print("городок %s: дворов %d, построек %d, людей рядом %d, прохожих %d, деталей %d" % [w.name, (w.get("lots", []) as Array).size(), (w.done as Array).size(), G.folk.people.size(), G.folk.throng.walkers.size(), G.build.parts.size()])
 		await call("_" + k, "городок")
+	if only.contains("w"):
+		var o := haven()
+		t.ok(not o.is_empty(), "город с портом есть: %s" % o.get("name", ""))
+		if not o.is_empty():
+			var at := street(o)
+			await t.put(at[0] + Vector3(0, 1.0, 0))
+			await t.sec(50.0)
+			face(at[1])
+			await t.sec(1.0)
+			await _w("порт")
+
+
+## Ближний город с портом: на набережной людей и домов больше всего.
+static func haven() -> Dictionary:
+	for v: Dictionary in G.folk.around(G.player.global_position, 24):
+		if v.has("port") and not v.has("empty") and not v.get("wild", false):
+			Ages.hurry(v)
+			return v
+	return {}
 
 
 ## Не хутор и не портовый город: дворов от десяти до сорока, ближайший.
@@ -361,6 +382,50 @@ func _p(where: String) -> void:
 		EngineDebugger.profiler_enable("scripts", false)
 		print("КОНЕЦ ПРОФИЛЯ")
 	_run_on(false)
+
+
+## Картинка обязана остаться прежней: каждую из трёх замен выключаем на одном застывшем кадре.
+func _w(where: String) -> void:
+	var D: RefCounted = load("res://tests/run_drawcount.gd").new()
+	D.T = T
+	T.process_mode = Node.PROCESS_MODE_ALWAYS
+	G.game.process_mode = Node.PROCESS_MODE_PAUSABLE
+	T.get_tree().paused = true
+	Engine.time_scale = 0.0
+	for i in 6:
+		await RenderingServer.frame_post_draw
+	var shade: Shade = G.sky._shade
+	var held := shade.get_texture().get_image()
+	var now: Array = await D._pic()
+	D._diff(where + " живые тени придержанные и заново", held, now[1])
+	var base: Array = await D._now()
+	var again: Array = await D._pic()
+	D._diff(where + " сам с собой", now[0], again[0])
+	print("СЧЁТ %s, как есть: вид %d вызовов %d тыс, тени %d вызовов %d тыс" % [where, base[0], base[1] / 1000, base[2], base[3] / 1000])
+	var C := G.folk.throng
+	if C.host != null and is_instance_valid(C.node):
+		for on: bool in [false, true]:
+			Figures.flocks = on
+			C._lay = 0.0
+			C._draw(G.player.global_position)
+			for i in 12:
+				await RenderingServer.frame_post_draw
+			if not on:
+				var old: Array = await D._now()
+				var pic: Array = await D._pic()
+				D._diff(where + " толпа одной сеткой и множествами", now[0], pic[0])
+				print("СЧЁТ %s, толпа множествами: вид %d вызовов %d тыс; было бы больше на %d" % [where, old[0], old[1] / 1000, old[0] - base[0]])
+	Quarter.disguise = false
+	G.folk.quarter.unmask()
+	for i in 90:
+		await RenderingServer.frame_post_draw  # срубы, тени и заслоны лепят рабочие потоки
+	var full: Array = await D._now()
+	var parts: Array = await D._pic()
+	D._diff(where + " дома моделями и деталями", now[0], parts[0])
+	print("СЧЁТ %s, дома деталями: вид %d вызовов %d тыс, тени %d вызовов %d тыс" % [where, full[0], full[1] / 1000, full[2], full[3] / 1000])
+	Quarter.disguise = true
+	Engine.time_scale = 1.0
+	T.get_tree().paused = false
 
 
 ## Кирпич, камень и черепица без рисунка: clean обязан дать ту же картинку, что built.

@@ -78,6 +78,8 @@ func turn_to(i: int, q: Quaternion) -> void:
 			return
 		_moved = Engine.get_process_frames()
 		settle()
+	if _put[i] != q:
+		_stir()
 	_put[i] = q
 	set_bone_pose_rotation(i, q)
 
@@ -85,6 +87,12 @@ func turn_to(i: int, q: Quaternion) -> void:
 ## Как повёрнута кость.
 func turned(b: String) -> Quaternion:
 	return _now[_idx[b]]
+
+
+## Поза на экране сменилась: живую тень рядом пора снять заново.
+func _stir() -> void:
+	if mi != null and mi.layers & Shade.LIVE:
+		Shade.stir = Engine.get_process_frames()
 
 
 func _hold() -> void:
@@ -98,6 +106,7 @@ func settle() -> void:
 	if not _late:
 		return
 	_late = false
+	_stir()
 	for i in _now.size():
 		if _put[i] != _now[i]:
 			_put[i] = _now[i]
@@ -118,6 +127,8 @@ func shift(b: String, v: Vector3, k: float) -> void:
 			return
 		_moved = Engine.get_process_frames()
 		settle()
+	if _stood[i] != p:
+		_stir()
 	_stood[i] = p
 	set_bone_pose_position(i, p)
 

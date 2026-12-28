@@ -319,6 +319,8 @@ func ignite_part(p: Build.Piece) -> void:
 		return
 	if burning.has(p.id) or not Items.STUFF[p.stuff].burn or burning.size() > 40 or float(_wet.get(p.id, 0.0)) > _age:
 		return
+	if p.data.has("lot"):
+		G.folk.quarter.show(p.data.lot, true)
 	var n := Node3D.new()
 	add_child(n)
 	n.global_position = p.xf.origin

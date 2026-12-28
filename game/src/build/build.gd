@@ -604,6 +604,21 @@ func stage(ids: Array, on: bool, then: Callable) -> void:
 	_swaps.append(s)
 
 
+## Завершить все подмены сейчас же: проверкам на застывшем кадре.
+func swap_all() -> void:
+	for s: Swap in _swaps.duplicate():
+		if not s.begun and s.on:
+			s.rough = _last(s.ids).keys()
+			if s.rough.any(func(k: Vector3i) -> bool: return _regions[k].has("swap") or not _open_to(_regions[k])):
+				continue
+			s.begun = true
+			s.keys = s.rough
+			_hide(s.ids, false)
+			for k: Vector3i in s.keys:
+				_regions[k].swap = s
+			_hasten(s)
+
+
 ## Подмену раздумали: на экране остаётся то, что было, а детали не видны.
 func unstage(ids: Array) -> void:
 	for s: Swap in _swaps.duplicate():

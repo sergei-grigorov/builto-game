@@ -444,11 +444,40 @@ func _told() -> Array[String]:
 	# Самое дорогое - первой строкой: ради неё замер и нужен.
 	var worst := range(_rows.size()).filter(func(i: int) -> bool: return not str(_rows[i][0]).begins_with(_empty) and _rows[i][0] != _same and not _long.has(_rows[i][0]))
 	worst.sort_custom(func(a: int, b: int) -> bool: return _rows[a][1] - _level(a, 1) < _rows[b][1] - _level(b, 1))
+	out.push_front(_held_by())
 	out.push_front(Lang.t("Дороже всего: ") + ", ".join(worst.slice(0, 4).map(func(i: int) -> String: return "%s %.1f" % [_rows[i][0], _rows[i][1] - _level(i, 1)])))
 	for i in range(_rows.size() - 1, -1, -1):
 		if _long.has(_rows[i][0]):
 			out.push_front(_ran(_rows[i]))
 	return out
+
+
+## Чем держится видеочип. Точки - по замеру вполовину чёткости: их там меньше, а остальное то же. Вершины - по грубым сеткам: вызовы те же,
+## треугольников меньше. Что осталось сверх пустого кадра - вызовы и смена красок. Это прикидка: части чипа работают разом.
+func _held_by() -> String:
+	var row := func(what: String) -> int:
+		for i in _rows.size():
+			if _rows[i][0] == what:
+				return i
+		return -1
+	var half: int = row.call(Lang.t("чёткость 50%"))
+	var rough: int = row.call(Lang.t("сетки вчетверо грубее"))
+	var bare: int = row.call(_empty)
+	if half < 0 or rough < 0 or bare < 0 or _level(half, 2) < 0.1:
+		return Lang.t("Чем держится видеочип: он своё время не измеряет.")
+	var all := _level(half, 2)
+	var dots := maxf(0.0, (all - _rows[half][2]) / (1.0 - 0.25 / (0.75 * 0.75)))
+	var less := 1.0 - float(_rows[rough][7]) / maxf(1.0, _level(rough, 7))
+	var tips := maxf(0.0, (_level(rough, 2) - _rows[rough][2]) / less) if less > 0.05 else 0.0
+	dots = minf(dots, all)
+	tips = minf(tips, all - dots)
+	var rest := all - dots - tips
+	var parts := {Lang.t("точки"): dots, Lang.t("вершины"): tips, Lang.t("вызовы и прочее"): rest}
+	var most: String = Lang.t("точки")
+	for k: String in parts:
+		if parts[k] > parts[most]:
+			most = k
+	return Lang.t("Видеочип держат %s: из %.1f мс точки около %.1f, вершины %.1f, вызовы и прочее %.1f (пустой кадр %.1f)") % [most, all, dots, tips, rest, _rows[bare][2]]
 
 
 ## Долгий замер словами: средний кадр ещё не бег, рывки видно по худшим.

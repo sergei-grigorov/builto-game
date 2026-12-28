@@ -355,8 +355,8 @@ func _count(id: String, when: String) -> void:
 	var rs := {}
 	for i: int in t.real:
 		var r: Dictionary = t.real[i]
-		if not r.done:
-			continue
+		if not r.done or not r.get("seen", false):
+			continue  # дальние стоят моделями
 		var lost := 0  # номер у дома есть, а детали уже нет
 		for k: int in r.ids:
 			lost += int(not G.build.parts.has(k))

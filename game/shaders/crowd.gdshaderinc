@@ -9,6 +9,10 @@ uniform sampler2D poses : filter_nearest, repeat_disable;
 uniform sampler2D dyes : filter_nearest, repeat_disable;
 uniform float rate[24]; // кругов в секунду у каждой позы
 
+#ifdef FLOCK
+uniform sampler2D flock : filter_nearest, repeat_disable; // по строке на человека: место и INSTANCE_CUSTOM, как в множестве
+#endif
+
 #ifdef MELT
 uniform vec2 span; // на каком расстоянии простое тело начинает таять и где его уже нет
 uniform bool low; // это совсем простое, что проступает
@@ -33,8 +37,19 @@ void bend(int b, ivec2 at, float k, inout vec3 p, inout vec3 n) {
 }
 
 void vertex() {
-	int what = int(floor(INSTANCE_CUSTOM.x));
-	float t = fract(INSTANCE_CUSTOM.x - float(what) + TIME * rate[what]) * float(FRAMES);
+	mat4 own = MODEL_MATRIX;
+	vec4 about = INSTANCE_CUSTOM;
+#ifdef FLOCK
+	int row = int(CUSTOM0.x + 0.5);
+	vec4 rx = texelFetch(flock, ivec2(0, row), 0);
+	vec4 ry = texelFetch(flock, ivec2(1, row), 0);
+	vec4 rz = texelFetch(flock, ivec2(2, row), 0);
+	about = texelFetch(flock, ivec2(3, row), 0);
+	mat4 seat = mat4(vec4(rx.x, ry.x, rz.x, 0.0), vec4(rx.y, ry.y, rz.y, 0.0), vec4(rx.z, ry.z, rz.z, 0.0), vec4(rx.w, ry.w, rz.w, 1.0));
+	own = MODEL_MATRIX * seat;
+#endif
+	int what = int(floor(about.x));
+	float t = fract(about.x - float(what) + TIME * rate[what]) * float(FRAMES);
 	int f = min(int(t), FRAMES - 1);
 	ivec2 at = ivec2(what * FRAMES + f, what * FRAMES + (f + 1) % FRAMES);
 	vec3 p = VERTEX;
@@ -48,11 +63,16 @@ void vertex() {
 		p = mix(p, p2, part);
 		n = mix(n, n2, part);
 	}
+#ifdef FLOCK
+	VERTEX = (seat * vec4(p, 1.0)).xyz;
+	NORMAL = mat3(seat) * n;
+#else
 	VERTEX = p;
 	NORMAL = n;
+#endif
 	float kind = floor(UV.x + 0.5);
-	float a = INSTANCE_CUSTOM.y;
-	float b = INSTANCE_CUSTOM.z;
+	float a = about.y;
+	float b = about.z;
 	vec3 dye = vec3(1.0);
 	if (kind == 6.0) dye = dye_of(mod(a, 256.0));
 	else if (kind == 7.0) dye = dye_of(mod(floor(a / 256.0), 256.0));
@@ -60,15 +80,15 @@ void vertex() {
 	else if (kind == 9.0) dye = dye_of(mod(b, 256.0));
 	else if (kind == 11.0) dye = dye_of(mod(floor(b / 256.0), 256.0));
 	else if (kind == 12.0) dye = dye_of(mod(floor(a / 256.0), 256.0));
-	vec3 world_n = normalize((MODEL_MATRIX * vec4(n, 0.0)).xyz);
-	vec3 w = (MODEL_MATRIX * vec4(p, 1.0)).xyz;
+	vec3 world_n = normalize((own * vec4(n, 0.0)).xyz);
+	vec3 w = (own * vec4(p, 1.0)).xyz;
 	vec3 light = fill_at(world_n, COLOR.a) + beam_at(world_n);
 	if (amb_light.w > 0.5) light += fires_on(w, world_n, COLOR.a);
 	light += (amb_light.rgb * 0.7 + sun_light.rgb * 0.3) * (kind == 8.0 ? vec3(0.40, 0.33, 0.27) : vec3(0.09)) * COLOR.a; // как в person
 	paint = film(lin(COLOR.rgb) * dye * light + gleam_at(world_n, normalize(CAMERA_POSITION_WORLD - w), COLOR.a, UV.y < -0.5 ? GLOSS * 0.12 : GLOSS));
 	far = vec2(for_shade(CAMERA_VISIBLE_LAYERS) ? shade_left(w.xz) : fog_at(distance(w, CAMERA_POSITION_WORLD)), w.y);
 #ifdef MELT
-	ripe = for_shade(CAMERA_VISIBLE_LAYERS) ? 0.0 : clamp((distance(MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD) - span.x) / (span.y - span.x), 0.0, 1.0);
+	ripe = for_shade(CAMERA_VISIBLE_LAYERS) ? 0.0 : clamp((distance(own[3].xyz, CAMERA_POSITION_WORLD) - span.x) / (span.y - span.x), 0.0, 1.0);
 #endif
 }
 

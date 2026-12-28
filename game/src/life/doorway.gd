@@ -153,6 +153,8 @@ static func swing(id: int, open: bool) -> bool:
 	var q: Build.Piece = G.build.parts.get(id)
 	if q != null and q.node == null and bool(q.data.get("open", false)) != open:
 		G.build.open_eye(q)  # поодаль у двери своего узла нет
+	if q != null and q.hid and q.data.has("lot") and bool(q.data.get("open", false)) != open:
+		G.folk.quarter.show(q.data.lot)
 	if q == null or not q.node is Fitted or bool(q.data.get("open", false)) == open:
 		return false
 	return (q.node as Fitted).toggle()

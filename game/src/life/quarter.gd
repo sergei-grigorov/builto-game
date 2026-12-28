@@ -1591,7 +1591,7 @@ func arrived(dt: float) -> bool:
 		var t: Town = towns[id]
 		var lots: Array = t.v.get("lots", [])
 		for i in lots.size():
-			if int(lots[i][6]) == 1 and _gap(lots[i], me) < CLOSE and not (t.real.has(i) and t.real[i].get("seen", false)):
+			if int(lots[i][6]) == 1 and _gap(lots[i], me) < CLOSE and not (t.real.has(i) and (t.real[i].get("seen", false) or t.real[i].done and not _close_up(t, i, me))):
 				return false
 	return true
 
@@ -2091,8 +2091,14 @@ func _work(t: Town, me: Vector3) -> void:
 		var r: Dictionary = t.real[i]
 		if Engine.get_process_frames() % 20 == i % 20:
 			_stoke(t, i, me)
-		if r.done:
-			_ask_swap(t, i, r)
+			if r.get("must", true) == false and r.get("seen", false):
+				r.erase("must")  # дверь закроют - дом можно снова спрятать, см. _disguise
+		if r.done and (r.get("seen", false) or not r.has("asked")):
+			if not r.get("seen", false):
+				if _close_up(t, i, me):
+					_ask_swap(t, i, r)
+			elif Engine.get_process_frames() % 20 == i % 20 and not _close_up(t, i, me):
+				_disguise(t, i, r)
 	if t.drafts != _drawings and not t.near.is_empty() and (_pressing(t, me) or G.room(&"дом", _began)):
 		var u := Time.get_ticks_usec()
 		_unfold(t, me)
@@ -2139,6 +2145,64 @@ func _raised(r: Dictionary, whole: bool) -> bool:
 	return true
 
 
+const SHOW_IN := 20.0  # до стены шестнадцать метров: дом показываем деталями. Дальше на экране его модель, а детали держат тела
+const SHOW_OUT := 25.0  # обратно в модель - дальше, чтобы на границе не менялся туда-сюда
+static var disguise := true  # выключают только в проверке, чтобы сличить картинку
+
+
+## Нужны ли дому на экране детали.
+static func _close_up(t: Town, i: int, me: Vector3) -> bool:
+	var r: Dictionary = t.real[i]
+	if not disguise or r.has("keep") or r.has("must") or not cooked(t.v.lots[i][4]):
+		return true
+	return minf(_gap(t.v.lots[i], me), _turn(t.v.lots[i], me)) < (SHOW_OUT if r.get("seen", false) else SHOW_IN)
+
+
+## Отошли от целого дома: на экране снова модель, детали остаются на местах. Открытая дверь в модель не прячется.
+func _disguise(t: Town, i: int, r: Dictionary) -> void:
+	if not r.has("den") or r.has("hiding"):
+		return
+	for id: int in r.ids:
+		var p: Build.Piece = G.build.parts.get(id)
+		if p != null and p.data.has("poly") and p.data.get("open", false):
+			return
+	r.hiding = true
+	G.build.stage(r.ids, false, _disguised.bind(t, i, r))
+
+
+func _disguised(t: Town, i: int, r: Dictionary) -> void:
+	for k: String in ["hiding", "asked"]:
+		r.erase(k)
+	r.seen = false
+	_cool(r)
+	if is_same(towns.get(t.v.id), t) and i < (t.v.lots as Array).size():
+		_stand_in(t, i)
+
+
+func _stand_in(t: Town, i: int) -> void:
+	t.fine[i] = _still(t, model(t.v.lots[i][4])[0], xf(t.v.lots[i]) * SNUG)
+	_curb(t, i)
+	_upset(t)
+
+
+## С домом, что стоит моделью, что-то случилось: открыли дверь, занялся огонь. Показать деталями. fire - и больше не прятать.
+func show(lot: String, fire := false) -> void:
+	var t: Town = towns.get(lot.get_slice(":", 0))
+	var i := int(lot.get_slice(":", 1))
+	if t and t.real.has(i):
+		t.real[i].must = fire or t.real[i].get("must", false)
+
+
+## Показать деталями все разложенные дома сейчас же: проверкам.
+func unmask() -> void:
+	for t: Town in towns.values():
+		for i: int in t.real.keys():
+			var r: Dictionary = t.real[i]
+			if r.done and not r.get("seen", false):
+				_ask_swap(t, i, r)
+	G.build.swap_all()
+
+
 func _ask_swap(t: Town, i: int, r: Dictionary) -> void:
 	if r.has("asked") or r.get("seen", false):
 		return
@@ -2168,9 +2232,7 @@ func _model_now(t: Town, i: int, r: Dictionary) -> void:
 	if not is_same(towns.get(t.v.id), t) or i >= lots.size():
 		_clear(t, 1e9)
 		return
-	t.fine[i] = _still(t, model(lots[i][4])[0], xf(lots[i]) * SNUG)
-	_curb(t, i)
-	_upset(t)
+	_stand_in(t, i)
 
 
 ## Убрать модель дома отовсюду, не дожидаясь общей перерисовки города.
@@ -2323,7 +2385,7 @@ static func _cool(r: Dictionary) -> void:
 ## gone - город остался далеко позади: модель на смену ставить незачем.
 func _fold(t: Town, i: int, quick := false, gone := false) -> void:
 	var r: Dictionary = t.real[i]
-	if r.has("keep") and not quick:
+	if (r.has("keep") or r.has("hiding")) and not quick:
 		return  # дотронулись: он останется
 	Laps.made(&"дом свёрнут")
 	if r.done and not quick:
@@ -2385,6 +2447,9 @@ func _keep(t: Town, i: int) -> void:
 	var r: Dictionary = t.real[i]
 	if r.has("keep"):
 		return
+	if r.has("hiding"):
+		G.build.unstage(r.ids)
+		r.erase("hiding")
 	if r.has("plan") or (r.todo as Array).is_empty() and (r.rest as Array).is_empty() and (r.loft as Array).is_empty() or not G.player.active:
 		_now(r)
 		for q: Array in r.todo:
@@ -2723,7 +2788,6 @@ func _spot(t: Town, i: int, l: Array) -> Dictionary:
 	if not q.bare:
 		q.base = ("base_s" if key[0] in ["s", "p"] else "base_l") + _plot(l, PLOT * 4.0)
 		q.stone = f * _base(l)
-		q.sunk = Transform3D(Basis.IDENTITY, Vector3(0, -0.06, 0)) * (q.stone as Transform3D)
 	t.spots[i] = q
 	return q
 
@@ -2789,9 +2853,7 @@ func _draw(t: Town) -> void:
 			plain[i] = true
 			_put_in(groups, spot.near if gap < simple else spot.far, i, f)
 		if not spot.bare:
-			# Детали уже раскладываются: общий камень уходит под плиты террасы, иначе рябит сквозь них.
-			var sunk: bool = t.real.has(i)
-			_put_in(groups, spot.base, -1 - i if sunk else i, spot.sunk if sunk else spot.stone)
+			_put_in(groups, spot.base, i, spot.stone)
 		if t.lit and spot.lit:
 			_put_in(groups, spot.lamp, i, f)
 	j.i = lots.size()
