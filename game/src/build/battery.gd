@@ -13,8 +13,17 @@ const KICK := 0.28  # отдача
 const REAR := 0.62  # до задних катков от середины пушки
 
 var v: Vehicle
-var slots: Array[Dictionary] = []  # места: {port, gun, at, out, row, side, todo, hands [[человек, когда был]], fire}
-var guns: Array[Build.Piece] = []  # все пушки судна, и без люка тоже
+var slots: Array[Dictionary]:  # спросить можно и до того, как судно нарисовано
+	get:
+		_know()
+		return _slots
+var guns: Array[Build.Piece]:  # все пушки судна, и без люка тоже
+	get:
+		_know()
+		return _guns
+var _known := -1  # при каком составе судна разобрались
+var _slots: Array[Dictionary] = []  # места: {port, gun, at, out, row, side, todo, hands [[человек, когда был]], fire}
+var _guns: Array[Build.Piece] = []
 var hot := false  # идёт стрельба: после выстрела заряжают и накатывают снова
 var place: Dictionary = {}  # пушка -> [ключ сетки судна, номер в ней]
 var _moves: Dictionary = {}  # деталь -> {k - где сейчас (0 закрыто, закатана; 1 открыто, выкачена), to, rate, flat}
@@ -65,19 +74,26 @@ static func is_out(p: Build.Piece) -> bool:
 const BAY := 2.5  # шире, чем пушка отстоит от своего порта
 
 
-## Разобраться, какая пушка у какого люка. Зовётся, когда судно перерисовано.
+## Пушки и люки есть, как только судно собрано, а рисуют его, бывает, позже и по частям.
+func _know() -> void:
+	if _known != v.rev:
+		survey()
+
+
+## Разобраться, какая пушка у какого люка. Зовётся, когда судно перерисовано или изменилось.
 func survey() -> void:
+	_known = v.rev
 	var was := {}
-	for q in slots:
+	for q in _slots:
 		was[q.port] = q
-	slots.clear()
-	guns = []
+	_slots = []  # прежний список, может быть, как раз перебирают
+	_guns = []
 	for p in v.parts:
 		if p.item == "cannon" and p.owner_id >= 0:
-			guns.append(p)
+			_guns.append(p)
 	# Сто портов на сто пушек - десять тысяч примерок. Пушка стоит у своего порта не дальше двух с половиной метров: ищем среди соседних.
 	var near := {}  # клетка вдоль борта -> [[пушка, где стояла бы, куда смотрит]...]
-	for g in guns:
+	for g in _guns:
 		var at_ := _rest(g)
 		(near.get_or_add(floori(at_.z / BAY), []) as Array).append([g, at_, -g.xf.basis.z])
 	for p in ports(v):
@@ -98,7 +114,7 @@ func survey() -> void:
 			for k: String in ["todo", "hands", "fire", "then"]:
 				if was[p].has(k):
 					q[k] = was[p][k]
-		slots.append(q)
+		_slots.append(q)
 	for p: Build.Piece in _moves.keys():
 		if not p in v.parts:
 			_moves.erase(p)
@@ -299,7 +315,7 @@ func dress() -> void:
 
 func _draw_lid(p: Build.Piece, k: float) -> void:
 	for i in slots.size():
-		if slots[i].port == p and _lids:
+		if slots[i].port == p and _lids and i < _lids.multimesh.instance_count:
 			_lids.multimesh.set_instance_transform(i, hung(p, k))
 			return
 

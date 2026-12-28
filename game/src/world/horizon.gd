@@ -136,11 +136,18 @@ func _heed(id: String, p: Vector3) -> void:
 		var s: Vector2 = Quarter.size_of(h.books[i]) if h.books[i] != "" else Vector2(8, 8)
 		var tall := Quarter.tall_of(h.books[i]) if h.books[i] != "" else 8.0
 		var n := G.build.stir_of(f, s, tall)
-		if n != h.walls[i]:
-			h.walls[i] = n
-			G.build.guard(h.names[i], G.build.holds(f, s, tall))
 		var cast: Dictionary = h.casts[i]
-		if int(cast.get("n", -1)) != n and (d > STILL or cast.is_empty()) and G.build.opened(h.names[i]) >= 0 and not one and not _rising(h.v, h.spots[i]):
+		var fresh: bool = n != h.walls[i]
+		if fresh or h.late.has(i):
+			h.walls[i] = n
+			var keys := G.build.holds(f, s, tall)
+			# Дом только что построен рядом, модели у него ещё нет: беречь под неё место незачем, иначе и деталей не покажут, и модели нет.
+			if G.build.opened(h.names[i]) >= 0 or not cast.is_empty() or h.books[i] != "" or d > FLAT or keys.all(G.build._seen):
+				G.build.guard(h.names[i], keys)
+				h.late.erase(i)
+			else:
+				h.late[i] = not keys.is_empty()
+		if int(cast.get("n", -1)) != n and (d > STILL or cast.is_empty()) and (G.build.opened(h.names[i]) >= 0 or h.late.get(i, false)) and not one and not _rising(h.v, h.spots[i]):
 			_cast(id, h, i, n, f, s, tall)
 			one = true  # перебор деталей: по дому за обход
 
@@ -298,4 +305,4 @@ func _settle(v: Dictionary) -> Dictionary:
 		walls.append(-1)
 		casts.append({})
 		_whose[names[-1]] = v.id
-	return {"v": v, "node": root, "spots": spots, "books": books, "names": names, "walls": walls, "casts": casts, "seen": PackedFloat32Array(), "key": -1, "n": _known(v)}
+	return {"v": v, "node": root, "spots": spots, "books": books, "names": names, "walls": walls, "late": {}, "casts": casts, "seen": PackedFloat32Array(), "key": -1, "n": _known(v)}

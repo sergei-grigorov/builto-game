@@ -311,7 +311,9 @@ func work(dt: float) -> void:
 					G.say(Lang.t("Лодка с твоим заказом ушла к берегу: принять некому"), "bad")
 		"take":
 			_moor_by(dt)
-			if not _busy_sling:
+			if _short():
+				_late += dt  # гребцы ещё на судне или перелезают: без них не отходят
+			elif not _busy_sling:
 				_take(off)
 		"row":
 			if _way.is_empty():
@@ -485,14 +487,19 @@ func hand(q: Person, i: int, dt: float) -> Array:
 	if _behind(q, i):
 		# Шлюпка ушла без него: он на судне, и до берега ему идти не по чему. Ждёт на палубе, а вернулась к борту - садится.
 		if _step in ["take", "give"]:
-			Boarding.walk(q, Boarding.road(q.global_position, seat(i)[0], ship), self)
+			Boarding.aboard_boat(q, ship, self, [], seat(i)[0])
+			if q.boarding:
+				q.boarding.wait = i * 2.2  # через борт по одному
 		else:
 			q.state = "idle"
 			q.brain.task = ""
 			q.velocity = Vector3.ZERO
 			var on := ship.global_transform * _waits_at(i)
 			if G.flat(on - q.global_position).length() > 0.8 or absf(on.y - q.global_position.y) > 0.8:
-				Boarding.walk(q, Boarding.road(q.global_position, on, ship), ship)
+				# По палубе, а кого застали за бортом - через планширь внутрь.
+				var inv := ship.global_transform.affine_inverse()
+				var way := Berth.way(ship, inv * q.global_position, inv * on).map(func(p: Vector3) -> Vector3: return ship.global_transform * p)
+				Boarding.walk(q, Boarding.road(q.global_position, on, ship) if way.is_empty() else way, ship)
 			else:
 				q.global_position = on
 		return [Vector3.INF, 0.0]
@@ -565,6 +572,17 @@ func _waits_at(i: int) -> Vector3:
 	return _wait_at[i]
 
 
+## Кого-то из гребцов в шлюпке ещё нет. Ждут недолго: кто так и не сел, остаётся на судне.
+func _short() -> bool:
+	return craft.kind == "ship" and not o.mine and _late < 60.0 and men.any(func(q: Variant) -> bool:
+		if not is_instance_valid(q) or (q as Person).dead or not (q as Person).brain is Tender.Oarsman or not (q as Person)._steps.is_empty():
+			return false
+		if (_climb_k > 0.0 or _aloft != null) and ((q as Person).brain as Tender.Oarsman).i in [_need - 1, 2]:
+			return false  # старший наверху по делу, см. _on_board
+		var p := q as Person
+		return p.boarding != null or not Boarding.holds(self, p.global_position))
+
+
 ## Под ногами ни досок, ни причала, ни земли.
 func _in_air(q: Person) -> bool:
 	var p := q.global_position
@@ -633,7 +651,7 @@ func _on_board(q: Person, dt: float) -> Array:
 		q.global_position = p
 		q.velocity = Vector3.ZERO
 		q.state = "work"
-		q.brain.task = "haul"
+		q.brain.task = "climb"  # лезет по борту
 		return [Vector3.INF, 0.0]
 	var on := _aloft.step(q, dt)
 	q.brain.task = _aloft.task

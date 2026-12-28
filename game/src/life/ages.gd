@@ -167,6 +167,8 @@ static func found(v: Dictionary, most := 100000) -> void:
 		v.full = int(v.want)  # недозаложенные в прежних сохранениях
 		v.erase("want")
 	if not v.has("full"):
+		if most < 1000 and not F.scouted(v.p, 2):
+			return  # с кем воевать и дружить, ещё не известно
 		v.full = size_now(v)
 		F.war.apart(v)
 		if most < 1000:
@@ -199,7 +201,7 @@ static func found(v: Dictionary, most := 100000) -> void:
 		_lay(v, most)
 
 
-const SLICE := 4000  # мкс телефона на кадр: детали бывают разные, и десять штук занимали то миллисекунду, то десять
+const SLICE := 7000  # мкс телефона на кадр: детали бывают разные, и десять штук занимали то миллисекунду, то десять
 
 
 ## Детали очередной постройки ставим понемногу, чтобы кадр не вставал. laying: found - место новое, step - дом из тех, что прибавились без
@@ -337,7 +339,10 @@ static func work(v: Dictionary, most := 100000) -> void:
 		Fate.rot(v, most * 2)
 		return
 	var end: bool = v.get("laying", "") == "end"
+	var c := Laps.open()
+	var what := str(v.get("laying", "")) if v.has("laying") else "дни" if v.get("ready", false) else "новое место"
 	_work(v, most)
+	Laps.shut(StringName("люди: впрок: " + what), c)
 	if most < 1000 and not end and not pending(v) and not v.get("parted", false):
 		_part(v)
 

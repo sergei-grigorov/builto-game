@@ -23,6 +23,7 @@ var rising := false  # лезет на настил
 var _legs: Array = []  # что ещё впереди, см. plan
 var _after := Callable()
 var _task := ""
+var _held := Vector3.INF  # где был прошлым шагом, когда шёл в лодку
 
 
 ## Отправить человека на новое место. to - в мире, on - на чём оно: палуба, лодка, нет - земля. hull - борт, вдоль которого лезть.
@@ -270,6 +271,12 @@ static func road(from: Vector3, to: Vector3, hull: Vehicle = null) -> Array:
 	var high := to if rise > 0.0 else from
 	var inv := hull.global_transform.affine_inverse()
 	var a := inv * low
+	if absf(a.x) < hull._wide * 0.5 - 0.25 and absf(a.z) < hull._len * 0.42:
+		# Нижний конец не за бортом, а на палубе: туда спускаются внутри, а не по наружному борту сквозь обшивку.
+		var h := inv * high
+		var over := hull.global_transform * Vector3(clampf(h.x, -hull._wide * 0.5 + 0.6, hull._wide * 0.5 - 0.6), h.y, h.z)
+		var under := Vector3(over.x, low.y, over.z)
+		return [under, over, to] if rise > 0.0 else [over, under, to]
 	var side := 1.0 if a.x >= 0.0 else -1.0
 	var z := clampf(a.z, -hull._len * 0.36, hull._len * 0.36)
 	var x := hull._wide * 0.5 + 0.30
@@ -371,6 +378,12 @@ func step(q: Person, dt: float) -> bool:
 		q.state = "idle"
 		return true
 	_t += dt
+	if _on and not base is Vehicle and not pts.is_empty() and base.is_inside_tree():
+		# Лодка отчалила, пока он тянулся к ней с борта: место в ней уехало, и сам он уехал бы за ней по воздуху.
+		if _held != Vector3.INF and q.global_position.distance_to(base.global_transform * pts[-1]) > 5.0 and not holds(base, q.global_position):
+			_after = Callable()
+			return false
+		_held = q.global_position
 	var t := base.global_transform if _on else Transform3D.IDENTITY
 	var left := dt
 	_task = ""

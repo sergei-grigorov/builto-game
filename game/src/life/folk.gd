@@ -153,15 +153,7 @@ var _lock := Mutex.new()
 
 
 func _scout(p: Vector3) -> void:
-	_lock.lock()
-	var got := _found
-	_found = []
-	_lock.unlock()
-	for q: Array in got:
-		for i in PLOT.size():
-			var k: String = q[0] + PLOT[i]
-			if not villages.has(k) and not _none.has(k):
-				_keep(k, q[1 + i])
+	_take_found()
 	var c := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
 	var n := 0
 	for r in 4:
@@ -172,20 +164,56 @@ func _scout(p: Vector3) -> void:
 					continue
 				if n >= 2:
 					return
-				n += 1
-				_looked[o] = true
-				var id := "%d,%d" % [o.x, o.y]
-				if PLOT.all(func(e: String) -> bool: return villages.has(id + e) or _none.has(id + e)):
-					continue
-				G.job(func() -> void:
-					var got_ := [id]
-					var at_ := []
-					for i in PLOT.size():
-						got_.append(_find(o, i, at_) if i == 0 or G.rules >= 3 else {})
-						at_.append(got_[-1].get("p", Vector3.INF))
-					_lock.lock()
-					_found.append(got_)
-					_lock.unlock(), false, Vector3.INF, false)
+				n += int(_look_at(o))
+
+
+## Осмотрены ли клетки вокруг места. Нет - их осмотрит рабочий поток: соседей спрашивали разом, и двадцать пять клеток рельефа занимали
+## кадр в двадцать миллисекунд. За дощечкой загрузки спешим как можем.
+func scouted(p: Vector3, n: int) -> bool:
+	if G.player == null or not G.player.active:
+		return true
+	_take_found()
+	var c := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+	var ok := true
+	for x in range(-n, n + 1):
+		for z in range(-n, n + 1):
+			var o := c + Vector2i(x, z)
+			if range(PLOT.size() if G.rules >= 3 else 1).all(func(i: int) -> bool: return ready_at(o, i)):
+				continue
+			ok = false
+			if not _looked.has(o):
+				_look_at(o)
+	return ok
+
+
+func _take_found() -> void:
+	_lock.lock()
+	var got := _found
+	_found = []
+	_lock.unlock()
+	for q: Array in got:
+		for i in PLOT.size():
+			var k: String = q[0] + PLOT[i]
+			if not villages.has(k) and not _none.has(k):
+				_keep(k, q[1 + i])
+
+
+## Отдать клетку рабочему потоку.
+func _look_at(o: Vector2i) -> bool:
+	_looked[o] = true
+	var id := "%d,%d" % [o.x, o.y]
+	if PLOT.all(func(e: String) -> bool: return villages.has(id + e) or _none.has(id + e)):
+		return true
+	G.job(func() -> void:
+		var got_ := [id]
+		var at_ := []
+		for i in PLOT.size():
+			got_.append(_find(o, i, at_) if i == 0 or G.rules >= 3 else {})
+			at_.append(got_[-1].get("p", Vector3.INF))
+		_lock.lock()
+		_found.append(got_)
+		_lock.unlock(), false, Vector3.INF, false)
+	return true
 
 
 ## Есть ли такая деревня. Матрос бывает родом оттуда, где игрок ещё не был: в записи её нет, но место и имя у неё те же от зерна мира.
@@ -553,17 +581,18 @@ func _each_frame(dt: float) -> void:
 	_t -= dt
 	_bt -= dt
 	_at -= dt
-	if not _owing.is_empty() and (_at < 0.0 or _owing[0].has("laying")):
-		_at = 0.05
+	if not _owing.is_empty():
 		if Ages.pending(_owing[0]):
-			Ages.work(_owing[0], 4 if _owing[0].has("laying") else 10)  # детали - каждый кадр понемногу, а не пачкой раз в три кадра
+			Ages.work(_owing[0], 10)  # каждый кадр понемногу: не успеть, пока игрок идёт, - значит, ставить у него на глазах
 		else:
 			_owing.pop_front()
 	elif _at < 0.0 and not _ahead.is_empty():
 		_at = 0.1
 		var next: Dictionary = _ahead.pop_front()
+		var part := Laps.open()
 		if not _foresee(next):
 			_ahead.append(next)
+		Laps.shut(&"люди: впрок: дальнее место", part)
 	Laps.shut(&"люди: деревни впрок", c)
 	if Laps.on:
 		_timed(dt)
@@ -717,7 +746,7 @@ func _visit(v: Dictionary) -> bool:
 	var p := G.player.global_position
 	var heavy := false
 	var d := minf(G.flat(v.p).distance_to(G.flat(p)), Beach.near(v, p))
-	if d < 230.0 and not _live.has(v.id) and not _owing.has(v):
+	if d < 230.0 and not _live.has(v.id) and not _owing.has(v) and (d < 100.0 or scouted(v.p, 2)):
 		if v.get("ready", false):
 			Ages.owe(v)
 		if Ages.pending(v):

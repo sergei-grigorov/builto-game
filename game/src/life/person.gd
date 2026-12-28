@@ -498,6 +498,97 @@ func veil(on: bool) -> void:
 		reset_physics_interpolation()
 
 
+const PROP := 1.0  # м: опора ниже этого - уже не опора
+var _air := 0.0  # сколько висит без опоры
+var _air_t := 0.0
+var _drop_v := 0.0  # падает, м/с
+
+
+## Общий закон для всех, кому место задаёт дело, а не собственные ноги: под ногами должна быть опора. Лезет, плывёт, сидит в лодке, стоит
+## на палубе, сходне или плоту - она есть. Нет её дольше мгновения - дело место назвало неверно, и человек падает, как упал бы всякий.
+func _hangs(dt: float) -> bool:
+	_air_t -= dt
+	if _air_t > 0.0:
+		return false
+	_air_t = 0.2
+	if _propped():
+		_air = 0.0
+		return false
+	_air += 0.2
+	return _air > 0.7
+
+
+func _propped() -> bool:
+	var p := global_position
+	if dead or tied or hover > 0.0 or _lying or _afloat or _swim > 0.05 or _veiled or not visible or not is_inside_tree() or newborn():
+		return true
+	if p.distance_squared_to(G.player.global_position) > 14400.0 or not G.terrain.loaded(p):
+		return true  # издали опор ещё нет, и мерить не по чему
+	if not _steps.is_empty() and (_steps[0].get("high", false) or _steps[0].has("rising")) or brain and brain.task == "nail":
+		return true  # на лесах, на качелях у борта
+	if brain is Mate and is_instance_valid((brain as Mate).ship):
+		return true  # на реях и вантах своя опора, см. Rig
+	if G.world.top(p.x, p.z) > p.y - PROP or Dockside.pave(p) > p.y - PROP:
+		return true
+	var l := G.water.level(p)
+	if l > p.y - 0.3:
+		return true
+	var on := craft()
+	if on and not on is Vehicle and on.is_inside_tree() and Boarding.holds(on, p) and absf((on.global_transform.affine_inverse() * p).y) < 1.6:
+		return true  # в своей лодке: дно у неё нарисовано, а тела нет
+	var climbs := boarding != null and (boarding.rising or boarding._task == "climb") or brain and brain.task == "climb" or state == "work" and toil() == "climb"
+	var hull_ := Dockside.hull_at(p, 1.2 if climbs else 0.3)
+	if hull_:
+		if climbs:
+			return true  # лезет по борту или по трапу
+		var a := hull_.global_transform.affine_inverse() * p
+		for f: Dictionary in Berth.levels(hull_):
+			var w: Array = f.wide.get(floori(a.z / 0.25), [])
+			if not w.is_empty() and a.x > float(w[0]) - 0.4 and a.x < float(w[1]) + 0.4 and a.y > float(f.y) - 0.4 and a.y < float(f.y) + PROP:
+				return true
+		if hull_.parts.any(func(q: Build.Piece) -> bool: return q.item == "mast" and Geometry3D.get_closest_point_to_segment(a, q.xf * Vector3(-q.size.x * 0.5, 0, 0), q.xf * Vector3(q.size.x * 0.5, 0, 0)).distance_to(a) < 1.6):
+			return true  # на мачте или рее
+	# Через борт и с доски на доску шагают над щелью: опора рядом тоже опора.
+	var near := 0.7 if boarding != null or not _steps.is_empty() and _steps[0].has("ride") else 0.0
+	for d: Vector3 in [Vector3.ZERO] if near <= 0.0 else [Vector3.ZERO, Vector3(near, 0, 0), Vector3(-near, 0, 0), Vector3(0, 0, near), Vector3(0, 0, -near)]:
+		if not G.ray(p + d + Vector3(0, 0.6, 0), p + d - Vector3(0, PROP, 0), G.SOLID | G.LAYER_WARD, [get_rid()] as Array[RID]).is_empty():
+			return true
+	if climbs:
+		return not G.build.structure.near(p, 1.4).is_empty()
+	return false
+
+
+## Падает: на землю - встаёт и живёт дальше, в воду - всплывает и плывёт. Кто был при лодке или судне - к берегу, как любой упавший за борт.
+func _plunge(dt: float) -> void:
+	_drop_v = minf(_drop_v + 13.0 * dt, 14.0)
+	velocity = Vector3.ZERO
+	var p := global_position
+	var y := p.y - _drop_v * dt
+	var h := G.ray(p + Vector3(0, 0.3, 0), Vector3(p.x, y, p.z), G.SOLID, [get_rid()] as Array[RID])
+	var floor_ := maxf((h.position as Vector3).y if not h.is_empty() else -INF, G.world.surface(p.x, p.z, p.y + 0.5))
+	var l := G.water.level(p)
+	state = "idle"
+	if l > -900.0 and l - floor_ > SWIM and y < l - DRAFT * 0.5:
+		global_position.y = y
+		_drop_v = 0.0
+		_air = 0.0
+		if not Boarding.hidden(p):
+			Fx.splash(Vector3(p.x, l, p.z), 1.2)
+			G.snd.any("splash", 3, p, -2.0)
+		collision_layer = G.LAYER_BODY
+		if brain and craft():
+			Raid.overboard(self, null)
+	elif y <= floor_:
+		global_position.y = floor_ + 0.02
+		_drop_v = 0.0
+		_air = 0.0
+		collision_layer = G.LAYER_BODY
+	else:
+		global_position.y = y
+	_face()
+	_animate(dt, 0.0, p.distance_to(G.player.global_position))
+
+
 var _hid_on: Vehicle = null  # судно, которого ещё не видно: и он с ним, а не в пустоте над водой
 var _hid_at := Vector3.ZERO
 var _hull_t := 0
@@ -622,6 +713,15 @@ func _each_step(dt: float) -> void:
 			rotation.y = rotate_toward(rotation.y, _yaw, _spin)
 		return
 	if _waits_hull():
+		return
+	if _drop_v > 0.0:
+		_plunge(dt)
+		return
+	if (_placed or boarding != null) and _hangs(dt):
+		_drop_v = 0.5
+		boarding = null
+		_drop_steps()
+		_get_up()
 		return
 	if _deck_of != null and Engine.get_physics_frames() - _deck_at > 90:
 		_ashore()  # сошёл на берег: борт для него снова стена
@@ -1094,6 +1194,8 @@ func _stand_up(dt: float, d: float, was: float) -> void:
 			var slab: Build.Piece = G.build.piece_at(over.collider, over.shape) if not over.is_empty() else null
 			if slab and slab.item in ["block", "ashlar"] and AABB(-slab.size * 0.5, slab.size).has_point(slab.xf.affine_inverse() * (p + Vector3(0, 0.4, 0))):
 				_shed(p, over, dt)
+			elif not over.is_empty() and not is_nan(lofty(over)) and lofty(over) < p.y + maxf(_rise_to, 0.0) + 0.3:
+				_shed(p, over, dt)  # бочка или стол на полу выше рельефа: с рельефа луч их не доставал
 		if _rise_to > 0.1 and _rise_to <= STEP:
 			# Над нижней жердью бывает ещё одна, выше луча: на такую не встают, загон перелезают целиком.
 			var top := G.ray(p + Vector3(0, 1.45, 0), p + Vector3(0, 0.8, 0), G.LAYER_BUILD)

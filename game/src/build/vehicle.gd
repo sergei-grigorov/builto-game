@@ -1301,12 +1301,12 @@ func _each_frame(dt: float) -> void:
 	var drawn := false
 	if rig.dirty and parts.size() > 600 and has_meta("raw") and _mm.is_empty():
 		var c := Laps.open()
-		rig.refresh(true)  # большое судно ещё не показано: снасти разбираем кадром раньше корпуса
+		rig.refresh(_aside(80.0))  # большое судно ещё не показано: снасти разбираем кадром раньше корпуса
 		Laps.shut(&"суда: снасти", c)
 		return
 	if not rig.unveiled():
 		var c := Laps.open()
-		rig.unveil()
+		rig.unveil(not _aside(80.0))
 		Laps.shut(&"суда: снасти", c)
 		return
 	if _dirty:
@@ -1316,7 +1316,7 @@ func _each_frame(dt: float) -> void:
 		else:
 			_late = false
 			var since := Laps.open()
-			if _redraw():
+			if _redraw(true):
 				_dirty = false
 				Laps.made(&"судно")
 			drawn = true
@@ -1359,6 +1359,11 @@ const SLICE := 5000  # мкс телефона на кадр: столько р�
 var _heaps := {}  # недоложенные кучи: {at, of, g, ...}
 
 
+## Дальше ли судно от игрока, чем столько метров от борта. Невидимое ближе 80 м ставят сразу: к пустому месту подплывать нельзя.
+func _aside(d: float) -> bool:
+	return G.player != null and G.player.active and G.player.deck != self and global_position.distance_to(G.player.global_position) > _len * 0.5 + d
+
+
 ## Судно изменилось: начатое новое убирают, раскладывают заново.
 func _drop_heaps() -> void:
 	for m: String in _heaps.get("new", {}):
@@ -1368,9 +1373,9 @@ func _drop_heaps() -> void:
 
 ## Правда - нарисовано. Большое далёкое судно раскладывается по кучам за несколько кадров, а прежний вид тем временем стоит: у трёхпалубного
 ## полторы тысячи деталей. Рядом с игроком - сразу: свою работу видят в тот же миг. Новые сетки ставят скрытыми, по скольку успеют, и меняют
-## на них прежние разом.
-func _redraw() -> bool:
-	var far: bool = parts.size() > HEAP * 2 and G.player != null and G.player.active and G.player.deck != self and (_mm.is_empty() and has_meta("raw") or global_position.distance_to(G.player.global_position) > _len * 0.5 + 25.0)
+## на них прежние разом. slow - по частям можно: так рисует само судно, а кто зовёт со стороны, ждёт готового.
+func _redraw(slow := false) -> bool:
+	var far: bool = slow and parts.size() > HEAP * 2 and G.player != null and G.player.active and G.player.deck != self and _aside(80.0 if _mm.is_empty() else 25.0)
 	var until := Time.get_ticks_usec() + G.us(SLICE)
 	if _heaps.is_empty() or int(_heaps.rev) != rev or int(_heaps.n) != parts.size():
 		_drop_heaps()
