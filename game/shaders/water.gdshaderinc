@@ -6,7 +6,7 @@
 //   MIDDLE - поодаль: гладь ровная, но рябь и пена ещё видны;
 //   FAR - вдали: ни ряби, ни пены уже не разглядеть;
 //   THICK - дна не видно вовсе: рисуется плотной, раньше дна, и то, что под ней, видеочип не красит;
-//   HULLS - рядом судно, в чьём корпусе моря нет; WAKE - рядом судно на плаву: пена вдоль борта, бурун и след; CUT - даль ещё грузится, и часть её уже закрыта ближней водой.
+//   HULLS - рядом судно, в чьём корпусе моря нет; WAKE - рядом судно на плаву: пена вдоль борта, бурун и след; GALE - даль в шторм: валы одной краской; CUT - даль ещё грузится, и часть её уже закрыта ближней водой.
 #include "toon.gdshaderinc"
 #include "swell.gdshaderinc"
 #ifdef HULLS
@@ -205,13 +205,20 @@ void fragment() {
 #ifdef WAKE
 		mediump float lather = 0.0;
 #endif
+#ifndef FAR
 		mediump float gale = clamp((sea.x - 0.40) * 1.4, 0.0, 1.0); // сколько в море шторма
-#ifdef FAR
+#endif
+#ifdef GALE
+		mediump float gale = clamp((sea.x - 0.40) * 1.4, 0.0, 1.0);
 		// Вдали сетка плоская, и вал рисуем одной краской - но только в шторм: в тихую погоду его там не разглядеть.
 		float swell = 1.0;
-		if (gale > 0.0 && dist < 520.0) swell += slope(wave(w.xz, t)) * gale * (1.0 - st(180.0, 520.0, dist)) * clamp(depth * 0.4, 0.0, 1.0);
+		if (dist < 520.0) swell += slope(wave(w.xz, t)) * gale * (1.0 - st(180.0, 520.0, dist)) * clamp(depth * 0.4, 0.0, 1.0);
 #endif
+#if defined(FAR) && !defined(GALE)
+		mediump float top = (slow.g - 0.5) * 0.7;
+#else
 		mediump float top = (swell - 1.0) * 3.6 + (slow.g - 0.5) * 0.7;
+#endif
 		mediump float open = clamp((shore - 0.9) * 0.35, 0.0, 1.0);
 		c = mix(c, pale * vec3(0.86, 1.0, 1.0), 0.38 * st(0.05, 0.75, top) * open * (1.0 - far * 0.6));
 		c *= 1.0 - 0.15 * st(0.0, -0.8, top) * open;
@@ -237,7 +244,9 @@ void fragment() {
 			al = max(al, cap * 0.8);
 		}
 #endif
+#if !defined(FAR) || defined(GALE)
 		c *= swell;
+#endif
 		c = lin(c);
 		// Днём вода берёт краску общего света: на закате теплеет, в пасмурный день сереет. Ночь уже учтена в самих красках.
 		c *= warm.rgb;

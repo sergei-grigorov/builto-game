@@ -863,6 +863,8 @@ const PAINTS: Dictionary = {
 	"water_mid_thick": {"noise_map": "noise"},
 	"water_far": {"noise_map": "noise"},
 	"water_far_thick": {"noise_map": "noise"},
+	"water_far_gale": {"noise_map": "noise"},
+	"water_far_thick_gale": {"noise_map": "noise"},
 	"bilge": {"noise_map": "noise"},
 	"lava": {"noise_map": "noise"},
 	"sky": {"clouds": "clouds"},

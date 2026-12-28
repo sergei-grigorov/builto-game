@@ -107,7 +107,7 @@ func run(t: Node, seed_v: int) -> void:
 	Engine.time_scale = 4.0
 	while G.sky.night < 0.55:
 		await t.sec(0.5)
-		men = maxi(men, F.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person)._steps.any(func(s: Dictionary) -> bool: return s.has("lamp"))).size())
+		men = maxi(men, F.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and not Folk.lamps_of(q).is_empty()).size())
 	Engine.time_scale = 1.0
 	await t.sec(1.0)
 	lit = 0
@@ -116,6 +116,12 @@ func run(t: Node, seed_v: int) -> void:
 		if p.item == "lamp_street" and p.xf.origin.distance_to(G.player.global_position) < 38.0 and G.build._regions[p.rk].live:
 			near += 1
 			lit += int(p.data.get("on", true))
+	var who := {}
+	for q: Variant in F.people:
+		if is_instance_valid(q):
+			var k := "%s %s%s" % ["прохожий" if (q as Person).brain is Throng.Stroll else "с волей" if (q as Person).brain else "ребёнок" if (q as Person).kid else "житель", (q as Person).state, " " + str((q as Person)._steps[0].do) if not (q as Person)._steps.is_empty() else ""]
+			who[k] = int(who.get(k, 0)) + 1
+	print("    кто рядом: ", who)
 	print("    фонарщиков разом %d, людей %d, свободных %d, час %.1f" % [men, F.people.size(), Freight.idlers(w).size(), G.sky.hour()])
 	t.ok(near > 0 and lit == near, "вечером на глазах к темноте зажгли %d из %d" % [lit, near])
 	await Y._look(t, a, -along * 40.0 + Vector3(0, 7.0, 0) + Vector3.UP.cross(along) * 26.0, "li_quay_far")

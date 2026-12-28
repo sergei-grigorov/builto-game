@@ -1582,7 +1582,45 @@ static func _shore_at(from: Vector3) -> Variant:
 
 
 ## Свободное место под дом: по кольцам вокруг огня, где ровнее. INF - места нет.
-static func _find_place(v: Dictionary, half: float, big: bool, gap := 0.0, deep := 0.0, steep := 2.4) -> Vector3:
+const TALL: Dictionary = {"tall": Vector2(6.0, 4.6), "tower3": Vector2(6.0, 4.6), "manor": Vector2(7.6, 5.8)}  # с галереей и лестницей вдоль фасада, см. Blueprint.tall
+const NEAR_STAIR := 5.0  # от лестницы до середины соседней постройки: половина дома с выпусками брёвен и проход
+
+
+## Где у высокого дома кончается лестница, а под ней ходят: три точки вдоль фасада. Дом стоит лицом к огню.
+static func _stair(v: Dictionary, p: Vector3, size: Vector2) -> Array[Vector2]:
+	var to := G.flat((v.p as Vector3) - p).normalized()
+	var side := Vector2(-to.y, to.x)
+	var out: Array[Vector2] = []
+	for x: float in [-0.5, 0.0, 0.5]:
+		out.append(G.flat(p) + to * (size.y * 0.5 + 2.9) + side * size.x * x)
+	return out
+
+
+## Не упрётся ли лестница этого дома в соседа, а сам он - в лестницу соседа. front - размер дома с лестницей, ноль - её нет.
+static func _stair_free(v: Dictionary, p: Vector3, half: float, front: Vector2) -> bool:
+	var mine := _stair(v, p, front) if front != Vector2.ZERO else ([] as Array[Vector2])
+	for i in (v.plots as Array).size():
+		var k := str(v.done[i]) if i < (v.done as Array).size() else ""
+		if k in ["fire", "wall", "mend"]:
+			continue
+		var o := G.vec(v.plots[i])
+		if mine.any(func(e: Vector2) -> bool: return e.distance_to(G.flat(o)) < NEAR_STAIR):
+			return false
+		if TALL.has(k) and _stair(v, o, TALL[k]).any(func(e: Vector2) -> bool: return e.distance_to(G.flat(p)) < minf(half + 0.6, NEAR_STAIR)):
+			return false
+	return not (v.get("lots", []) as Array).any(func(o: Array) -> bool: return mine.any(func(e: Vector2) -> bool: return e.distance_to(Vector2(o[0], o[2])) < NEAR_STAIR))
+
+
+## Место под постройку. front - у дома лестница на улицу: сперва ищут, где она ни во что не упрётся, а нет такого - где просто свободно.
+static func _find_place(v: Dictionary, half: float, big: bool, gap := 0.0, deep := 0.0, steep := 2.4, front := Vector2.ZERO) -> Vector3:
+	if front != Vector2.ZERO or (v.done as Array).any(func(k: String) -> bool: return TALL.has(k)):
+		var got := _spot(v, half, big, gap, deep, steep, front, true)
+		if got != Vector3.INF:
+			return got
+	return _spot(v, half, big, gap, deep, steep, front, false)
+
+
+static func _spot(v: Dictionary, half: float, big: bool, gap: float, deep: float, steep: float, front: Vector2, strict: bool) -> Vector3:
 	var thin := []
 	for ring: float in ([10.5, 17.5, 25.0, 32.0] if not big else [25.0, 32.0, 38.0]) + ([38.0] if v.get("town", false) else []) + ([45.0, 52.0, 59.0, 66.0, 73.0] if (v.get("lots", []) as Array).size() > 20 else [45.0, 52.0, 59.0] if v.get("city", false) else [45.0, 52.0]):  # большое село занято своими дворами до самой околицы: новое встаёт за ней; дальние кольца - когда ближе всё занято: лучше дом на отшибе, чем никакого
 		var seats := 9 if ring < 40.0 else 15 if ring < 50.0 else 19 if (v.get("lots", []) as Array).size() <= 20 else int(ring * 0.6)  # за околицей села места наперечёт: щупают через десять шагов, а не через двадцать
@@ -1596,7 +1634,7 @@ static func _find_place(v: Dictionary, half: float, big: bool, gap := 0.0, deep 
 					busy = true
 			for o: Array in v.get("lots", []):
 				busy = busy or Vector2(o[0], o[2]).distance_to(G.flat(p)) < (9.6 if big else 8.0)
-			if busy or G.world.water_level(p.x, p.z) > -900.0 or Graves.taken(v, p.x, p.z, half) or v.has("hist") and (Layout.onto(v, p.x, p.z, half - 0.6) or v.get("acres", []).any(func(e: Array) -> bool: return Acres.spot(e).near(G.flat(p), half))):
+			if busy or strict and not _stair_free(v, p, half, front) or G.world.water_level(p.x, p.z) > -900.0 or Graves.taken(v, p.x, p.z, half) or v.has("hist") and (Layout.onto(v, p.x, p.z, half - 0.6) or v.get("acres", []).any(func(e: Array) -> bool: return Acres.spot(e).near(G.flat(p), half))):
 				continue
 			var s := _slope(p, half)
 			if steep < 2.0 and absf(_porch_top(v, p) - (s.x + s.y) * 0.5) > 0.45:
@@ -1746,7 +1784,7 @@ static func _seat_for(v: Dictionary, k: String, i: int, again := -1) -> Array:
 	if best == Vector3.INF and piled:
 		best = _find_place(v, half, big, 8.6 if book != "" else 0.0, deep, 1.2)  # на круче лестница свайного дома упёрлась бы в склон
 	if best == Vector3.INF:
-		best = _find_place(v, half, big, 8.6 if book != "" else 0.0, deep)
+		best = _find_place(v, half, big, 8.6 if book != "" else 0.0, deep, 2.4, TALL.get(k, Vector2.ZERO) if book == "" else Vector2.ZERO)
 	return [best, half, book, piled, big]
 
 
@@ -2000,8 +2038,8 @@ func _start_next(v: Dictionary) -> void:
 		var base := Blueprint.foot(list, Vector2(w, w - 1.1)) if book == "" else Quarter._foot(book)
 		list.push_front(Blueprint._p("block", Vector3(0, -h * 0.5, 0), Vector3(base.x, h, base.y)))
 		if book == "":
-			list.append(Blueprint._p("block", Vector3(-0.05, -h * 0.5 - 0.14, -base.y * 0.5 - 0.35), Vector3(1.4, h, 0.9)))
-			if k in ["tall", "tower3", "manor"] and (s.y - s.x > 0.5 or _stoop(k, t, Blueprint.storey(_mat(v, k), _tall(v, k))) > 0.42):
+			_doorsteps(list, t, h, -base.y * 0.5, not TALL.has(k))
+			if TALL.has(k) and (s.y - s.x > 0.5 or _stoop(k, t, Blueprint.storey(_mat(v, k), _tall(v, k))) > 0.42):
 				list.append_array(_landing(k, t, h, Blueprint.storey(_mat(v, k), _tall(v, k))))
 		else:
 			list.append_array(_steps(book, t, h, base))
@@ -2070,6 +2108,27 @@ func _no_room(v: Dictionary) -> void:
 	if _live.has(v.id) and v.get("seen", false) and not v.has("tight"):
 		G.say(Lang.t("%s: строить больше негде, вокруг всё занято") % v.name)
 	v.tight = snappedf(Ages.now(), 0.01)
+
+
+## Камень у порога каждой двери: у барака их две. Земля дальше уходит вниз больше, чем на шаг, - от камня спускаются ступени.
+func _doorsteps(list: Array, t: Transform3D, h: float, front: float, down: bool) -> void:
+	var at := []
+	for q: Array in list:
+		var o := (q[1] as Transform3D).origin
+		if q[0] == "door" and o.y < 1.8 and absf(o.z - front) < 1.0:
+			at.append(o.x)
+	for x: float in at if at.size() > 1 else [-0.05]:
+		list.append(Blueprint._p("block", Vector3(x, -h * 0.5 - 0.14, front - 0.35), Vector3(1.4, h, 0.9)))
+		var top := -0.14
+		var z := front - 0.80
+		for i in 8 if down else 0:
+			var e := t * Vector3(x, 0, z - 0.25)
+			if t.origin.y + top - G.world.top(e.x, e.z) < 0.45:
+				break
+			top -= 0.27
+			var deep := maxf(0.3, t.origin.y + top - G.world.top(e.x, e.z) + 0.25)
+			list.append(Blueprint._p("block", Vector3(x, top - deep * 0.5, z - 0.17), Vector3(1.4, deep, 0.34)))
+			z -= 0.34
 
 
 ## Насколько земля у низа наружной лестницы ниже её начала.
@@ -2277,58 +2336,87 @@ func may_light(p: Vector3, lit: Callable) -> bool:
 	return false
 
 
-const LIGHTERS := 4  # больше фонарщиков разом не выходит
-const ROUND := 3  # по столько огней на человека, прежде чем звать следующего
+const LIGHTERS := 6  # больше фонарщиков разом не выходит
+const ROUND := 3  # больше огней одному не достаётся
 var _dim := {}  # фонари, что пора зажечь: место -> {p, lit, v, t - когда просили}
 var _dim_t := 0
 
 
-## Фонарщики: на каждые три тёмных фонаря по человеку, но не больше четырёх. Каждый обходит свой кусок - от ближнего к следующему ближнему, а
-## не бегает через всю набережную.
+## Фонарщики. Каждый тёмный фонарь достаётся тому, кто дойдёт до него раньше всех, считая и дорогу через прежние его фонари: дальний конец
+## набережной берёт тот, кто к нему ближе, а не тот, кто первым вышел. Идут свободные жители, те, кто ещё только собирается за дело, и прохожие.
 func _lighters(v: Dictionary) -> void:
 	var now := Time.get_ticks_msec()
 	if now < _dim_t:
 		return
 	_dim_t = now + 700
-	var taken := {}
-	var out := 0
-	for q: Variant in people:
-		if is_instance_valid(q) and (q as Person)._steps.any(func(s: Dictionary) -> bool: return s.has("lamp")):
-			out += int((q as Person).village == v)
-			for s: Dictionary in (q as Person)._steps:
-				if s.has("lamp"):
-					taken[s.lamp] = true
 	for k: Vector3i in _dim.keys():
 		if now - int(_dim[k].t) > 6000:
 			_dim.erase(k)  # больше не просит: горит или скрылся
+	var taken := {}
+	var out := 0
+	var men := []  # [человек, где он будет, сколько до того пройдёт, фонари]
+	for q: Variant in people:
+		if not is_instance_valid(q) or not is_same((q as Person).village, v):
+			continue
+		var p := q as Person
+		var has := lamps_of(p)
+		for k: Vector3i in has:
+			taken[k] = true
+		out += int(not has.is_empty())
+		if has.is_empty() and _can_light(p):
+			men.append([p, p.global_position, 0.0 if p._steps.is_empty() else 12.0, []])
 	var left := _dim.keys().filter(func(k: Vector3i) -> bool: return _dim[k].v == v.id and not taken.has(k))
-	var free := Freight.idlers(v)
-	var more := mini(clampi(ceili(float(left.size() + taken.size()) / ROUND), 1, LIGHTERS) - out, free.size())
-	while more > 0 and not left.is_empty():
-		var who: Person = null
-		var from := Vector3i.ZERO
-		var bd := INF
-		for q: Person in free:
+	if left.is_empty() or men.is_empty():
+		return
+	var c: Vector3 = _dim[left[left.size() / 2]].p
+	men.sort_custom(func(x: Array, y: Array) -> bool: return c.distance_squared_to(x[1]) < c.distance_squared_to(y[1]))
+	men.resize(mini(men.size(), 14))
+	while not left.is_empty():
+		var best := INF
+		var who := []
+		var at := Vector3i.ZERO
+		for m: Array in men:
+			var busy: int = (m[3] as Array).size()
+			if busy >= ROUND or busy == 0 and out >= LIGHTERS:
+				continue
 			for k: Vector3i in left:
-				var d := q.global_position.distance_squared_to(_dim[k].p)
-				if d < bd:
-					bd = d
-					who = q
-					from = k
-		if who == null:
-			return
-		var steps := []
-		for n in mini(ceili(float(left.size()) / more), left.size()):
-			var e: Dictionary = _dim[from]
-			steps.append({"go": e.p, "r": 1.7, "do": "lift", "t": 1.6, "face": e.p, "carry": "", "late": true, "lamp": from, "fn": e.lit})
-			left.erase(from)
-			if left.is_empty():
-				break
-			var here: Vector3 = e.p
-			from = left.reduce(func(a: Vector3i, b: Vector3i) -> Vector3i: return b if here.distance_squared_to(_dim[b].p) < here.distance_squared_to(_dim[a].p) else a)
-		who.assign(steps)
-		free.erase(who)
-		more -= 1
+				var d: float = float(m[2]) + (m[1] as Vector3).distance_to(_dim[k].p)
+				if d < best:
+					best = d
+					who = m
+					at = k
+		if who.is_empty():
+			break
+		out += int((who[3] as Array).is_empty())
+		(who[3] as Array).append(at)
+		who[1] = _dim[at].p
+		who[2] = best + 4.0  # пока зажигает, прошёл бы ещё столько
+		left.erase(at)
+	for m: Array in men:
+		if (m[3] as Array).is_empty():
+			continue
+		var p: Person = m[0]
+		if p.brain is Throng.Stroll:
+			for k: Vector3i in m[3]:
+				(p.brain as Throng.Stroll).lamps.append({"k": k, "p": _dim[k].p, "fn": _dim[k].lit})
+			continue
+		p.assign((m[3] as Array).map(func(k: Vector3i) -> Dictionary: return {"go": _dim[k].p, "r": 1.7, "do": "lift", "t": 1.6, "face": _dim[k].p, "carry": "", "late": true, "lamp": k, "fn": _dim[k].lit}))
+
+
+## Какие фонари он сейчас идёт зажигать.
+static func lamps_of(p: Person) -> Array:
+	if p.brain is Throng.Stroll:
+		return (p.brain as Throng.Stroll).lamps.map(func(e: Dictionary) -> Vector3i: return e.k)
+	return p._steps.filter(func(s: Dictionary) -> bool: return s.has("lamp")).map(func(s: Dictionary) -> Vector3i: return s.lamp)
+
+
+## Можно ли послать его к фонарю: прохожий, свободный или тот, кто к своему делу ещё не приступил и ничего не несёт.
+static func _can_light(p: Person) -> bool:
+	if p.dead or p.kid or p.state == "sleep" or p._angry > 0.0 or p._scare > 0.0 or p._talk > 0.0 or not p.alarm.is_empty() or not p._way.is_empty():
+		return false
+	if p.brain is Throng.Stroll:
+		return true
+	return p.brain == null and not p.guest and not p._on and not p._load.visible and not p._steps.any(func(s: Dictionary) -> bool: return s.has("ride") or s.has("here") or s.has("high") or s.has("hearth") or s.has("track"))
 
 
 func _someone(at: Vector3, r: float) -> bool:

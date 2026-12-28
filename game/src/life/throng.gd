@@ -37,10 +37,14 @@ class Stroll extends Brain:
 	var crowd: Throng
 	var _slow := 0.0
 	var _was := Vector3.INF
+	var lamps: Array = []  # фонари, что его попросили зажечь по дороге: {k, p, fn}, см. Folk._lighters
+	var _by := 0.0
 
 	func drive(q: Person, dt: float) -> Array:
 		w.at = q.global_position
 		w.yaw = q._yaw
+		if not lamps.is_empty():
+			return _light(q, dt)
 		if w.state == "talk":
 			w.t -= dt
 			var o := crowd.mate(w)
@@ -64,6 +68,23 @@ class Stroll extends Brain:
 			_was = w.at
 			_slow = 0.0
 		return [to, 1.35]
+
+	func _light(q: Person, dt: float) -> Array:
+		var e: Dictionary = lamps[0]
+		var to := Brain.to(q, e.p)
+		_by += dt
+		if to.length() > 1.7:
+			if _by > 60.0:
+				lamps.clear()  # не пройти: попросят другого
+				_by = 0.0
+			return [to, 1.6]
+		_by = maxf(_by, 1000.0)
+		q._yaw = lerp_angle(q._yaw, atan2(-to.x, -to.z), 1.0 - exp(-dt * 7.0))
+		if _by > 1001.4:
+			_by = 0.0
+			lamps.pop_front()
+			(e.fn as Callable).call()
+		return [Vector3.ZERO, 0.0]
 
 	## Обидели - дальше он обычный житель деревни, со всеми последствиями.
 	func hurt(q: Person, _who: Node3D) -> void:

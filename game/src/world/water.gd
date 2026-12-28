@@ -369,9 +369,17 @@ func _process(dt: float) -> void:
 	Laps.shut(&"вода", since)
 
 
+var _stormy := false  # у дальней воды сейчас краска с валами
+
+
 func _each_frame(dt: float) -> void:
 	clock += dt
 	RenderingServer.global_shader_parameter_set("sea", Vector4(amp, clock, G.sky.gloom, G.sky.ice))
+	if _stormy != (amp > 0.40):
+		# Валы вдали видны только в шторм, и только тогда за них платят. На этой высоте волн обе краски дают одно и то же.
+		_stormy = amp > 0.40
+		for m: String in ["water_far", "water_far:early", "water_far_thick", "water_far_thick:sea"]:
+			G.mat(m).shader = load("res://shaders/%s%s.gdshader" % [m.get_slice(":", 0), "_gale" if _stormy else ""])
 	Froth.sync(dt)
 	Bilge.sync()
 

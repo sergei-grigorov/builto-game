@@ -187,6 +187,13 @@ func _ways(t: Node, H: RefCounted, v: Dictionary) -> void:
 			continue
 		var i: int = v.plots.size() - 1 if k != "loft" else int((v.loft as Dictionary).keys()[0])
 		var at := G.vec(v.plots[i])
+		if Folk.TALL.has(k):
+			# Лестница выходит на улицу: до соседних построек от неё остаётся проход.
+			var tight := []
+			for e in v.plots.size() - 1:
+				if not v.done[e] in ["fire", "wall", "mend"] and Folk._stair(v, at, Folk.TALL[k]).any(func(o: Vector2) -> bool: return o.distance_to(G.flat(G.vec(v.plots[e]))) < Folk.NEAR_STAIR):
+					tight.append("%s в %.1f м" % [v.done[e], G.flat(G.vec(v.plots[e]) - at).length()])
+			t.ok(tight.is_empty(), "%s: лестница не упирается в соседей: %s" % [m, tight])
 		await t.put(at + Vector3(0, 16.0, 0))
 		await t.sec(4.0)
 		await t.till(func() -> bool: return G.terrain.loaded(at) and not G.ray(at + Vector3(0, 30, 0), at - Vector3(0, 5, 0), G.LAYER_TERRAIN).is_empty(), 20.0)
@@ -224,6 +231,9 @@ func _ways(t: Node, H: RefCounted, v: Dictionary) -> void:
 						var q := G.build.piece_at(h.collider, h.shape)
 						if q == null or q.item != "door" and not (steep and q.item in ["ladder", "plank"]):
 							bad.append("%s на %d/%d %s" % [q.item if q else str(h.collider), j, way.size(), (d.f as Transform3D).affine_inverse() * p])
+							var near := range(v.plots.size()).filter(func(e: int) -> bool: return e != i and G.flat(G.vec(v.plots[e]) - p).length() < 9.0)
+							if bad.size() < 3 and q:
+								print("      %s: %s размером %s место %s, дом %s, рядом %s" % [m, q.item, q.size, q.xf.origin.snappedf(0.01), at.snappedf(0.1), near.map(func(e: int) -> String: return "%s в %.1f м" % [v.done[e], G.flat(G.vec(v.plots[e]) - at).length()])])
 		v.style = was
 		v.knows = knows
 		t.ok(bad.is_empty() and n > 0, "%s: дорог %d, помех %d %s" % [m, n, bad.size(), ", ".join(bad.slice(0, 5 if n else 60))])

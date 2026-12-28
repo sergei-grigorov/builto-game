@@ -158,9 +158,9 @@ func _sun(h: float) -> float:
 	return -(absf(s) - 1.0) * 60.0 if absf(s) > 1.0 else cos(s * PI * 0.5) * 58.0
 
 
-## Вечер, и через час стемнеет: пора зажигать огни, что зажигают руками.
+## Вечер, и через полтора часа стемнеет: пора зажигать огни, что зажигают руками.
 func dusk() -> bool:
-	return hour() > 13.0 and smoothstep(4.0, -9.0, _sun(hour() + 1.0)) > 0.12
+	return hour() > 13.0 and smoothstep(4.0, -9.0, _sun(hour() + 1.5)) > 0.12
 
 
 func day() -> int:

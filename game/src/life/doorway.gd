@@ -55,11 +55,12 @@ static func of(v: Dictionary, home: Vector3) -> Dictionary:
 			if n > 1:
 				way.append_array([Vector3(foot - 0.55, y - step, -2.11), Vector3(foot - 0.55, y - step, -0.85)] as Array[Vector3])
 			else:
-				way.append(Vector3(foot - 0.9, y - step - 0.2, -2.3))
+				way.append(_landing(f, way[-1], foot, y - step - 0.2))
 		if floor_ == 0:
 			# Между столбом галереи и нижней ступенью.
 			var gap := foot - (0.75 if w > 5.0 else 0.35)
-			way.append_array([Vector3(gap, -0.05, -0.85), Vector3(gap, -0.1, -1.6), Vector3(foot - 0.9, -0.2, -2.3)] as Array[Vector3])
+			way.append_array([Vector3(gap, -0.05, -0.85), Vector3(gap, -0.1, -1.6)] as Array[Vector3])
+			way.append(_landing(f, way[-1], foot, -0.2))
 	else:
 		way = [Vector3(0, 0, 0.9), Vector3(0, -0.1, -1.3)]
 	var out := PackedVector3Array()
@@ -73,6 +74,19 @@ static func of(v: Dictionary, home: Vector3) -> Dictionary:
 		var mid := f.affine_inverse() * (home * Vector3(1, 0, 1) + Vector3(0, f.origin.y, 0))
 		return {"f": f, "door": door.id, "way": out, "deep": s.y - 0.4, "half": s.x * 0.5 - 0.3, "y": 0.0, "mid": mid.x}
 	return {"f": f, "door": door.id, "way": out, "deep": float(DEEP.get(k, 4.2)), "half": float(HALF.get(k, 2.1)), "y": step * floor_ if stone else 0.0}
+
+
+## Куда сходят у низа наружной лестницы. В старых деревнях сосед бывает поставлен вплотную, и бревно его угла торчит как раз там:
+## тогда обходят его со стороны галереи.
+static func _landing(f: Transform3D, from: Vector3, foot: float, y: float) -> Vector3:
+	var first := Vector3(foot - 0.9, y, -2.3)
+	for e: Vector2 in [Vector2(0.9, -2.3), Vector2(1.0, -1.7), Vector2(1.5, -1.9), Vector2(1.1, -1.2)]:
+		var to := Vector3(foot - e.x, y, e.y)
+		var on := (to - from) * Vector3(1, 0, 1)
+		var side := on.normalized().cross(Vector3.UP) * 0.22
+		if [0.6, 0.85, 1.1, 1.4].all(func(h: float) -> bool: return [Vector3.ZERO, side, -side].all(func(d: Vector3) -> bool: return G.ray(f * (Vector3(from.x, y + h, from.z) + d), f * (to + Vector3(0, h, 0) + on.normalized() * 0.25 + d), G.LAYER_BUILD).is_empty())):
+			return to
+	return first
 
 
 ## Чум: вместо двери просвет между полотнищами. Он там, где полотнища нет.
