@@ -12,6 +12,7 @@ const NEAR := 44.0  # раскладка идёт порциями, и начи�
 const AWAY := 56.0
 const LARGE := 16.0  # трактир, ратуша, церковь: деталей втрое против избы, и браться за них надо раньше, а бросать позже
 const INSIDE := 10.0  # до стены шесть метров: обстановку вносят сразу
+const PARK: Array[int] = [8, 14, 20]  # столько домов сверх предела стоит отложенными: детали, связи и тела целы, на экране модель, см. _set_aside
 const SPARE := 2  # столько домов раскрываем сверх предела, если они прямо по дороге
 const CLOSE := 24.0  # до середины дома ближе - раскладываем и рисуем его без очереди
 const DEPTH := 6.0
@@ -1806,7 +1807,7 @@ func why(t: Town, i: int) -> String:
 	for n in t.near.size():
 		if int(t.near[n][1]) == i:
 			at = n
-	return "в очереди %d из %d, раскрыто %d, из них тронутых %d, чертёж %s, сворачивается %s" % [at, t.near.size(), t.real.size(), t.real.values().filter(func(r: Dictionary) -> bool: return r.has("keep")).size(), not (_plans.get(_plan_key(t.v.lots[i][4], i), []) as Array).is_empty(), t.going.has(i)]
+	return "в очереди %d из %d, раскрыто %d, отложено %d, из них тронутых %d, чертёж %s, сворачивается %s" % [at, t.near.size(), t.real.size(), t.real.values().filter(func(r: Dictionary) -> bool: return r.has("parked")).size(), t.real.values().filter(func(r: Dictionary) -> bool: return r.has("keep")).size(), not (_plans.get(_plan_key(t.v.lots[i][4], i), []) as Array).is_empty(), t.going.has(i)]
 
 
 ## Ближним домам, чей чертёж готов, стать настоящими. Чертёж ещё не готов - дом не держит остальных, до него дойдёт очередь, как поспеет.
@@ -1818,7 +1819,10 @@ func _unfold(t: Town, me: Vector3) -> void:
 	# он успевал разложиться, каждую секунду раскрывали снова, и деревня не строила ничего.
 	var cast := int(t.v.get("cast", -1))
 	# Тронутый дом свернуть нельзя: выберешь его, и место не освободится, а остальные будут ждать.
-	var fixed := func(i: int) -> bool: return i == cast or t.real[i].has("keep") or not cooked(lots[i][4])
+	var fixed := func(i: int) -> bool: return i == cast or t.real[i].has("keep") or t.real[i].has("parked") or not cooked(lots[i][4])
+	for i: int in t.real:
+		if t.real[i].has("parked") and _yield(lots[i], me) < CLOSE:
+			t.real[i].erase("parked")  # к нему вернулись: он и так готов, раскладывать нечего
 	var held := t.real.keys().filter(func(i: int) -> bool: return not fixed.call(i)).size()
 	if held > most:
 		var last := -1
@@ -1831,9 +1835,10 @@ func _unfold(t: Town, me: Vector3) -> void:
 				ld = e
 				last = i
 		if last >= 0:
-			_fold(t, last)  # раскрывали сверх предела, а мы уже мимо
 			t.drafts = -1
-			if not _pressing(t, me):
+			if _set_aside(t, last, me):  # раскрывали сверх предела, а мы уже мимо
+				held -= 1
+			elif not _pressing(t, me):
 				return
 	# Очередь составлена при обходе, а на бегу ближним за это время стал другой.
 	for q: Array in t.near:
@@ -1859,9 +1864,9 @@ func _unfold(t: Town, me: Vector3) -> void:
 					far = i
 			if far >= 0:
 				var lap := Laps.open()
-				_fold(t, far)
+				var free := _set_aside(t, far, me)
 				Laps.shut(&"люди: quarter, раскрытие: свернуть дальний", lap)
-				if not t.real.has(far) and float(q[0]) >= WALL:
+				if not free and float(q[0]) >= WALL:
 					t.drafts = -1  # место есть, а откроем кадром позже: свернуть и раскрыть разом - вдвое дольше
 					return
 			elif float(q[0]) >= WALL:
@@ -1873,6 +1878,25 @@ func _unfold(t: Town, me: Vector3) -> void:
 		if not t.real.has(q[1]):
 			continue  # этому открыться нечем: остальные из-за него не ждут
 		return
+
+
+## Уступить место. Дом рядом не выбрасывают: на повороте к нему возвращаются через секунду-другую, и раскладывать пришлось бы заново. Он только
+## не занимает места, а в модель прячется сам, как отойдут. Насовсем сворачивают самого дальнего из лишних отложенных, а всех прочих - обход,
+## см. AWAY. true - обошлось без сворачивания, кадру это ничего не стоило.
+func _set_aside(t: Town, i: int, me: Vector3) -> bool:
+	t.real[i].parked = true
+	var aside := t.real.keys().filter(func(k: int) -> bool: return t.real[k].has("parked") and not t.real[k].has("keep"))
+	if aside.size() <= PARK[clampi(G.opt.get("quality", 1), 0, 2)]:
+		return true
+	var far := -1
+	var fd := -INF
+	for k: int in aside:
+		var e := _yield(t.v.lots[k], me)
+		if e > fd:
+			fd = e
+			far = k
+	_fold(t, far)
+	return false
 
 
 ## Пока дом рядом ещё не разложен на детали, вместо стен стоит простой короб: на бегу сквозь дом не проскочить.
@@ -2239,7 +2263,11 @@ func _work(t: Town, me: Vector3) -> void:
 		if not t.real[i].done:
 			order.append(i)
 	if order.size() > 1:
-		order.sort_custom(func(a: int, b: int) -> bool: return _turn(t.v.lots[a], me) < _turn(t.v.lots[b], me))
+		# Отложенный недоложенным - после всех: место он уступил, а начатое не пропадает.
+		var turn := func(i: int) -> float:
+			var e := _turn(t.v.lots[i], me)
+			return e + 1000.0 if e >= CLOSE and t.real[i].has("parked") else e
+		order.sort_custom(func(a: int, b: int) -> bool: return turn.call(a) < turn.call(b))
 	var rush: bool = not order.is_empty() and _turn(t.v.lots[order[0]], me) < CLOSE
 	var some: bool = not t.drop.is_empty() or not t.shed.is_empty() or order.any(func(i: int) -> bool: return not t.real[i].has("plan")) or t.real.keys().any(func(i: int) -> bool: return _craves(t, i, me))
 	Laps.shut(&"люди: quarter, очередь", lap)
@@ -2361,7 +2389,16 @@ static func _close_up(t: Town, i: int, me: Vector3) -> bool:
 	var r: Dictionary = t.real[i]
 	if not disguise or r.has("keep") or r.has("must") or not cooked(t.v.lots[i][4]):
 		return true
-	return minf(_gap(t.v.lots[i], me), _turn(t.v.lots[i], me)) < (SHOW_OUT if r.get("seen", false) else SHOW_IN)
+	var l: Array = t.v.lots[i]
+	var seen: bool = r.get("seen", false)
+	if minf(_gap(l, me), _turn(l, me)) < (SHOW_OUT if seen else SHOW_IN):
+		return true
+	# На бегу смена нужна раньше: пока она дождётся очереди, до дома уже рукой подать.
+	var go := G.player.velocity * Vector3(2.5, 0, 2.5)
+	if go.length_squared() < 7.5 * 7.5:
+		return false
+	var at := Geometry2D.get_closest_point_to_segment(Vector2(l[0], l[2]), G.flat(me), G.flat(me + go))
+	return _gap(l, Vector3(at.x, 0, at.y)) < (SHOW_OUT + 4.0 if seen else SHOW_OUT)
 
 
 ## Отошли от целого дома: на экране снова модель, детали остаются на местах. Открытая дверь в модель не прячется.

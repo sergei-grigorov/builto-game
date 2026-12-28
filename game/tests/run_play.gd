@@ -610,7 +610,13 @@ func _sloop() -> void:
 	Engine.time_scale = 6.0
 	var from := G.sky.time
 	var last := -1.0
-	while G.sky.time - from < 9.0 and not y.line.is_empty() and _mine().size() <= ships.size():
+	var met := []
+	# Конец стройки - когда пуста очередь: её чистит сам спуск. По новому ничейному судну рядом о своём не судят - бывают и чужие.
+	while G.sky.time - from < 9.0 and not y.line.is_empty():
+		for v: Vehicle in _mine():
+			if not ships.has(v) and not met.has(v.get_instance_id()):
+				met.append(v.get_instance_id())
+				print("      ничейное судно, пока строим: длиной %.1f, место %s, до игрока %.0f м, рейс %s, метки %s, в воде %s, спущено с берега %s, вытянуто %s" % [v._len, v.global_position.round(), v.global_position.distance_to(P.global_position), Dockside._trip_of(v).get("leg", "-"), v.get_meta_list(), v._afloat, v.hauling, v.held])
 		await T.sec(3.0)
 		P.food = 90.0
 		P.thirst = 90.0

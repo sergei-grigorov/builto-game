@@ -584,6 +584,15 @@ func _f(v: Dictionary, _out: Vector3) -> void:
 	var men := maxi(1, F.people.size())
 	var parts := step_of.duplicate()
 	var steps := maxi(1, step_n)
+	# Сама засечка тоже стоит времени, и вся она записана на человека.
+	var tick := Laps.open()
+	for i in 2000:
+		Laps.shut(&"проба", Laps.open())
+	var toll := (Laps.open() - tick) / 2000.0
+	var bare := float(parts.get(&"шаг людей", 0))
+	for k: StringName in parts:
+		bare -= float(parts[k]) if String(k).count(":") == 1 else 0.0
+	print("ФИЗИКА человека: вне всех частей %.1f мкс за шаг; одна засечка стоит %.2f мкс" % [bare / steps / men, toll])
 	var kinds_ := {}
 	for q: Variant in F.people:
 		if is_instance_valid(q):
