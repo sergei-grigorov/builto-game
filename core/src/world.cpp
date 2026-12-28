@@ -1691,6 +1691,18 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
             for (int k = 0; clay[vid(i, j)] && k < 9; ++k)
                 if (soil[vid(i + k % 3 - 1, j + k / 3 - 1)] >= 1.0F)
                     soil[vid(i, j)] = 0.99F;
+    // Просторная ли тут яма: у неё земля сперва проседает и рвётся дальше, дёрн держится до самого
+    // обрыва. У ямки в горсть так край сомкнулся бы над ней.
+    std::vector<float> wide(V * V);
+    for (int j = 2; j + 2 < V; ++j)
+        for (int i = 2; i + 2 < V; ++i) {
+            float n = 0;
+            for (int k = 0; k < 25; ++k) {
+                const auto q = vid(i + k % 5 - 2, j + k / 5 - 2);
+                n += hit[q] && !born[q] && sunk[q] > 0.8F ? 1.0F : 0.0F;
+            }
+            wide[vid(i, j)] = smooth(4.0F, 8.0F, n);
+        }
     std::vector<bool> lip(LN * LN); // здесь земля провалилась сама: край у входа в пещеру
     const auto spline = [](float v) {
         v = std::fabs(v);
@@ -1702,12 +1714,13 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
                         v = (z0 + fl(j) * LSTEP) / VOX - fl(bz);
             const int iu = std::clamp(static_cast<int>(std::lround(u)), 1, V - 2),
                       iv = std::clamp(static_cast<int>(std::lround(v)), 1, V - 2);
-            float w = 0, most = 0, dug = 0, gold = 0, crumbs = 0;
+            float w = 0, most = 0, dug = 0, gold = 0, crumbs = 0, broad = 0;
             bool near = false, wild = true;
             for (int q = iv - 1; q <= iv + 1; ++q)
                 for (int r = iu - 1; r <= iu + 1; ++r) {
                     const float one = spline(fl(r) - u) * spline(fl(q) - v);
                     w += one * live[vid(r, q)];
+                    broad += one * wide[vid(r, q)];
                     if (hit[vid(r, q)]) {
                         dug += one;
                         gold += one * sand[vid(r, q)];
@@ -1755,7 +1768,8 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
             // столбиками.
             // У входа в пещеру земля сперва прогибается, а рвётся дальше: дёрн держится до самого
             // обрыва.
-            const float edge = std::clamp(most * 0.35F, 0.03F, wild ? 0.42F : 0.13F);
+            const float edge =
+                std::clamp(most * 0.35F, 0.03F, wild ? 0.42F : lerp(0.13F, 0.27F, broad));
             kept[lid(i, j)] =
                 most > 0.05F ? clamp01(0.5F + (edge - down) / std::clamp(most * 1.2F, 0.12F, 0.5F))
                              : w;
@@ -2118,11 +2132,26 @@ MeshData World::rims(std::int32_t cx, std::int32_t cz) const {
     }
     for (Spot& w : spots)
         if (w.ok && w.ours) {
+            for (int k = 0; k < 5 && over(w, w.in + w.back) > 0.35F; ++k)
+                w.back *= 0.7F; // соседи могли вытянуть корень обратно за обрыв
+            // Под ним пусто и у корня, и у самого края: лежать не на чем, и валик сходит на нет
+            // раньше.
+            const bool held = over(w, w.in + w.back) <= 0.40F;
+            bool sole = false;
+            for (const float off : {0.06F, 0.14F, 0.22F, 0.34F})
+                sole = sole || over(w, w.in + off) < 0.60F;
+            w.ok = held && sole;
             w.dr = std::clamp(over(w, w.in + w.back) - 0.02F, -0.10F, 0.35F);
             w.db = std::clamp(over(w, w.in + w.back * 0.5F) - 0.02F, -0.10F, 0.35F);
         }
     even(&Spot::dr, 1);
     even(&Spot::db, 1);
+    for (Spot& w : spots)
+        if (w.ok && w.ours) {
+            // Сглаженное не должно поднять валик над землёй.
+            w.dr = std::max(w.dr, over(w, w.in + w.back) - 0.08F);
+            w.db = std::max(w.db, over(w, w.in + w.back * 0.5F) - 0.08F);
+        }
     // Там, где валик кончается, он сходит на нет, а не обрывается.
     constexpr float FADE = 0.9F;
     for (Spot& w : spots)

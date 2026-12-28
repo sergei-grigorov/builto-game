@@ -814,7 +814,18 @@ TEST_CASE("Валик дёрна лежит на земле, как бы ни к
                         const float x = m.pos[v + n * 3] + static_cast<float>(rx) * CHUNK,
                                     y = m.pos[v + n * 3 + 1],
                                     z = m.pos[v + n * 3 + 2] + static_cast<float>(rz) * CHUNK;
-                        return y - land.at(x, z, y + up);
+                        // У отвесной стенки земля в пяти сантиметрах может быть на метр выше:
+                        // касается и её.
+                        float g = land.at(x, z, y + up);
+                        for (int e = 0; e < 4; ++e)
+                            g = std::max(g, land.at(x + (e == 0   ? 0.05F
+                                                         : e == 1 ? -0.05F
+                                                                  : 0.0F),
+                                                    z + (e == 2   ? 0.05F
+                                                         : e == 3 ? -0.05F
+                                                                  : 0.0F),
+                                                    y + up));
+                        return y - g;
                     };
                     if (std::hypot(m.pos[v] + static_cast<float>(rx) * CHUNK - q.x - 1,
                                    m.pos[v + 2] + static_cast<float>(rz) * CHUNK - q.z) > 5)
@@ -831,6 +842,33 @@ TEST_CASE("Валик дёрна лежит на земле, как бы ни к
     CHECK(steps > 400);
     CHECK(folds * 200 <= steps);
     CHECK(jumps * 200 <= steps);
+}
+
+TEST_CASE("Траншея на склоне: валик по всему краю, и просевшая земля его не накрывает") {
+    World w(7, 7);
+    w.set_soft(true);
+    const Vec3 c{190.2625F, 7.294482F, 342.6838F};
+    for (const float y : {-0.5F, -1.2F})
+        for (int i = 0; i < 9; ++i)
+            w.dig({c.x + static_cast<float>(i - 4) * 0.55F, c.y + y, c.z}, 0.75F, 0.6F, 1.0F);
+    const Drawn land(w, c.x, c.z);
+    const auto cx = static_cast<std::int32_t>(std::floor(c.x / CHUNK)),
+               cz = static_cast<std::int32_t>(std::floor(c.z / CHUNK));
+    int sections = 0, under = 0;
+    for (int k = 0; k < 9; ++k) {
+        const std::int32_t rx = cx + k % 3 - 1, rz = cz + k / 3 - 1;
+        const MeshData m = w.rims(rx, rz);
+        for (std::size_t v = 0; v + 26 < m.pos.size(); v += 27) {
+            const float x = m.pos[v + 9] + static_cast<float>(rx) * CHUNK, y = m.pos[v + 10],
+                        z = m.pos[v + 11] + static_cast<float>(rz) * CHUNK;
+            if (std::hypot(x - c.x, z - c.z) > 4)
+                continue;
+            ++sections;
+            under += land.at(x, z, y + 1) > y ? 1 : 0;
+        }
+    }
+    CHECK(sections > 40);
+    CHECK(under * 50 <= sections);
 }
 
 TEST_CASE("Карта дёрна: на лугу трава, на дороге её нет, у ямы край и свисающий валик") {
