@@ -171,6 +171,14 @@ const LONE := Vector2(0.95, 1.1)  # размер, под который лепи
 
 static var _wait: Dictionary = {}  # что сейчас лепит рабочий поток: вид -> кому отдать
 var raw := false  # сетки ещё нет
+var eager := false  # вместо неё пока простая модель: готова будет - перерисовать дом
+var _due := Callable()
+
+
+## Ждать поток нельзя: слепить сетки сейчас.
+func mold_now() -> void:
+	if raw and _due.is_valid():
+		_due.call()
 
 
 ## Надеть сетки. Новый вид окна лепит рабочий поток: десяток миллисекунд посреди кадра - это рывок.
@@ -186,8 +194,13 @@ func _dress(p: Build.Piece, poly: PackedVector2Array, door: bool, off: Vector3, 
 		frame.mesh = got[0]
 		pane.mesh = got[1]
 		raw = false
+		_due = Callable()
 		if piece.data.has("paint"):
 			tone()
+		if eager:
+			eager = false
+			G.build.fresh(piece)
+	_due = func() -> void: give.call(_pair(p, poly, door, off))
 	if _wait.has(key):
 		(_wait[key] as Array).append([get_instance_id(), give])
 		return

@@ -125,6 +125,22 @@ var _calm := 0  # сколько ещё снимать после последн
 const TAIL := 3
 
 
+var _sizes: Dictionary = {}  # сетка -> поперечник
+
+
+## Поперечник вещи. Спрашиваем раз на сетку: рамку знает видеосервер, и на отдельном потоке каждый такой вопрос останавливает главный.
+func _long(n: MeshInstance3D) -> float:
+	var m := n.mesh
+	if m == null:
+		return 0.0
+	var id := m.get_instance_id()
+	if not _sizes.has(id):
+		if _sizes.size() > 400:
+			_sizes.clear()
+		_sizes[id] = m.get_aabb().size.length()
+	return _sizes[id]
+
+
 ## Изменилось ли в живых тенях хоть что-то с прошлого снимка. Заодно те, чья тень уже растаяла, в снимок больше не идут.
 func _stirred(eye: Vector3) -> bool:
 	var sum := 0
@@ -139,8 +155,8 @@ func _stirred(eye: Vector3) -> bool:
 			continue
 		var at := n.global_transform
 		var up := n.get_parent()
-		if not up is Limbs and not up is LooseItem:  # эти решают за себя сами
-			var far := Vector2(at.origin.x - eye.x, at.origin.z - eye.z).length() > REACH + 6.0 + n.get_aabb().size.length() * at.basis.get_scale().x
+		if n is MeshInstance3D and not up is Limbs and not up is LooseItem:  # эти, как и множества, решают за себя сами
+			var far := Vector2(at.origin.x - eye.x, at.origin.z - eye.z).length() > REACH + 6.0 + _long(n) * at.basis.get_scale().x
 			if far != _melted.has(id):
 				if far:
 					_melted[id] = true

@@ -13,7 +13,7 @@ instance uniform vec2 melt = vec2(1.0, 0.0); // x - сколько прошло,
 varying vec2 mapped; // место на карте теней: у широких стен тень свеса считаем в точке
 
 void vertex() {
-	kind = floor(UV.x + 0.5);
+	kind = sort_of(UV.x);
 	face = NORMAL;
 	tick = TIME;
 	vec3 size = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
@@ -40,6 +40,7 @@ void vertex() {
 		}
 		spot += fract(along * 0.20833) * 4.8;
 		if (kind == 29.0 && lean > 0.0) spot.x = -spot.x;
+		if (kind == 28.25) spot *= FINER;
 	} else if (kind >= 12.0 && kind < 25.5 && !cut) {
 		spot += fract(dot(MODEL_MATRIX[3].xyz, vec3(0.37, 0.71, 0.53))) * (kind >= 17.0 ? vec3(3.1, 0.0, 0.0) : vec3(3.1, 1.7, 2.3));
 	}
@@ -72,7 +73,7 @@ void fragment() {
 	} else {
 		mediump vec3 c = snow_on(paint_thing(COLOR.rgb), season_b.x);
 		mediump float s = beam.w;
-		if (kind == 28.0 || kind == 30.0) {
+		if (kind == 28.0 || kind == 28.25 || kind == 30.0) {
 			// Стена вдоль солнца на карте теней тоньше точки, и тень на ней рвалась бы зубцами: такая стена просто в тени,
 			// а чуть повёрнутая к солнцу берёт тень с мягким краем.
 			mediump float bare = st(0.7, 2.6, tone.x);

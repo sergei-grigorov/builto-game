@@ -13,7 +13,7 @@ global uniform vec4 shade_y;
 varying vec3 sun; // x - сколько солнца дошло, yz - место на карте теней: у широких стен тень свеса считаем в точке
 
 void vertex() {
-	kind = floor(UV.x + 0.5);
+	kind = sort_of(UV.x);
 	vec4 col = COLOR;
 	float show = sway(VERTEX, col, UV, MODEL_MATRIX, kind, TIME);
 	vec3 base = MODEL_MATRIX[3].xyz;
@@ -46,7 +46,7 @@ void fragment() {
 	} else {
 		mediump vec3 c = snow_on(paint_thing(COLOR.rgb), season_b.x);
 		mediump float s = sun.x;
-		if ((kind == 28.0 || kind == 30.0) && roofed > 0.5) {
+		if ((kind == 28.0 || kind == 28.25 || kind == 30.0) && roofed > 0.5) {
 			// Стена вдоль солнца на карте теней тоньше точки, и тень на ней рвалась бы зубцами: такая стена просто в тени,
 			// а чуть повёрнутая к солнцу берёт тень с мягким краем.
 			mediump float bare = st(0.7, 2.6, tone.x);

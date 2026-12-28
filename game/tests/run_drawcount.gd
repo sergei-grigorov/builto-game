@@ -186,7 +186,7 @@ func _now() -> Array:
 	G.sky._shade.fresh()
 	await RenderingServer.frame_post_draw
 	var out := []
-	for v: RID in [T.get_viewport().get_viewport_rid(), G.sky._shade.get_viewport_rid()]:
+	for v: RID in [Lens.view().get_viewport_rid(), G.sky._shade.get_viewport_rid()]:  # мир рисует окно Lens, у корня трёхмерного нет
 		for k in [RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME]:
 			out.append(RenderingServer.viewport_get_render_info(v, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, k))
 	for i in 2:  # снимок неподвижного - тоже тени

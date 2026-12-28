@@ -143,7 +143,7 @@ func _call(dt: float) -> void:
 		done()
 		return
 	var h := G.sky.hour()
-	if (v.queue as Array).is_empty() or not v.has("site") or not v.get("stage", "") in ["build", "clear"] or h < 6.0 or h > 18.4 or Folk.storm():
+	if not v.has("tear") and ((v.queue as Array).is_empty() or not v.has("site") or not v.get("stage", "") in ["build", "clear"]) or h < 6.0 or h > 18.4 or Folk.storm():
 		return
 	var now := Time.get_ticks_msec()
 	if _called.size() > 60:
@@ -292,8 +292,11 @@ var _litter_on := false
 var _litter_till := 0
 
 
-## Рухнуло, и обломки ещё лежат: пока их не вынесут, строить негде. Это дело тех же, кто кладёт.
+## Рухнуло, и обломки ещё лежат, или на участке стоит развалина: пока их не вынесут, строить негде. Это дело тех же, кто кладёт. Среди
+## трёх новосёлов нет ни плотника, ни охотника - разбирают те, кто есть, а не ждут их вечно.
 func _litter() -> bool:
+	if v.has("tear"):
+		return (v.tear as Array).any(func(id: int) -> bool: return not _taken.has("tear%d" % id) and G.build.parts.has(id))
 	var stage: String = v.get("stage", "")
 	if stage == "crash":
 		return true

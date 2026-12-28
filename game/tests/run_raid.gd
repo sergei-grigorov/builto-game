@@ -196,13 +196,19 @@ func _w() -> void:
 	var was := [home, prey]
 	var found := []
 	var tried := 0
-	for a: Dictionary in G.folk.around(home.p, 12):
-		for b: Dictionary in G.folk.around(a.p, 8):
-			if found.is_empty() and tried < 12 and a.id != b.id and a.has("fire") and b.has("fire") and not a.get("wild", false) and not b.get("wild", false) and not Exodus._dry(a.p, b.fire):
-				tried += 1
-				var way := Ford.overland(a.p, b.fire)
-				if not way.is_empty():
-					found = [a, b, way]
+	# Все соседи ближе четырёхсот двадцати метров друг от друга: у первых трёх деревень обхода может и не быть, остров есть остров.
+	var list: Array = G.folk.around(home.p, 6).filter(func(v: Dictionary) -> bool: return not v.get("wild", false) and Fate.doom(v) > 90.0)
+	for a: Dictionary in list:
+		for b: Dictionary in list:
+			if not found.is_empty() or a.id == b.id or G.flat(a.p).distance_to(G.flat(b.p)) > 420.0 or Exodus._dry(a.p, b.p):
+				continue
+			tried += 1
+			if Ford.overland(a.p, b.p).is_empty():
+				continue
+			for q: Dictionary in [a, b]:
+				Ages.hurry(q)
+			if not Exodus._dry(a.p, b.fire) and not Ford.overland(a.p, b.fire).is_empty():
+				found = [a, b]
 	T.ok(not found.is_empty(), "есть соседи через залив, к которым ведёт берег: проверено пар %d" % tried)
 	if found.is_empty():
 		return

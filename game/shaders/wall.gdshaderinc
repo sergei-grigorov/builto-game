@@ -11,6 +11,7 @@
 		if (kind == 29.0 && abs(az.y) > abs(ax.y)) { spot = spot.zyx; vec3 t = ax; ax = az; az = t; } \
 		spot += fract(vec3(dot(base, ax), dot(base, ay), dot(base, az)) * 0.20833) * 4.8; \
 		if (kind == 29.0 && ax.y > 0.0) spot.x = -spot.x; \
+		if (kind == 28.25) spot *= FINER; \
 	}
 
 /// Тень на постройке. Дальше сорока метров теней нет вовсе, и карту не читаем. У каждой доски и бревна свой кусок рисунка.

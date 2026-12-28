@@ -78,7 +78,7 @@ static func _shade(skin: String, paint: String) -> Color:
 	if skin == "log":
 		return Color("a86d40")
 	if skin.begins_with("brick"):
-		return {"brick_brown": Color("8f4d38"), "brick_yellow": Color("d5ad69")}.get(skin, Color("b35a3e"))
+		return {"brick_brown": Color("95644f"), "brick_yellow": Color("d8b57d")}.get(skin, Color("b77158"))  # кирпич вместе со швами, см. Trims._brick
 	if skin == "ashlar":
 		return Color(paint) if paint != "" else Color("dcd4c8")
 	return Color(paint if paint != "" else "d6ab74" if skin == "mud" else "efe2c8")
@@ -218,7 +218,7 @@ static func _storey(k: Arch.Pack, h: Dictionary, f: int) -> void:
 	h.rooms.append(room)
 	if f == 0 and q.has("cross") and not h.open:
 		_cross(k, h, y, door)
-	h.blocks.append([Rect2(-w * 0.5, -d * 0.5 - over, w, d + over), y, y + H, _shade(skin, paint), 28.0 if skin == "ashlar" or skin.begins_with("brick") else 12.0 if skin in ["log", "board"] else 30.0, 0.0, "z", skin])
+	h.blocks.append([Rect2(-w * 0.5, -d * 0.5 - over, w, d + over), y, y + H, _shade(skin, paint), 28.0 if skin == "ashlar" else Trims.FLAT if skin.begins_with("brick") else 12.0 if skin in ["log", "board"] else 30.0, 0.0, "z", skin])
 
 
 ## Место лестницы в комнате: ничем не занимать; наверх входят через лаз.

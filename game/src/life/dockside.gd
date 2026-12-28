@@ -27,6 +27,7 @@ var _t := 0.0
 var _seek := {}  # фарватер считает рабочий поток: {t, b, spot, way} или {new, ...}
 var _laying := {}  # судно собирается по частям, чтобы не было рывка: {v, parts, i, at, fn}
 var _gangs := {}  # порт -> грузчики
+var _seen_at := {}  # порт -> когда игрок был от него близко
 var _next := {}  # порт -> когда ждать следующее судно
 var _lost: Array = []
 var far: Array = []  # суда за краем видимости: те же рейсы, но без корпуса, идут и торгуют по часам
@@ -261,6 +262,16 @@ static func _built(b: Dictionary) -> Array:
 	for q: Array in _quays(p):
 		var f: Transform3D = q[0]
 		out.append(_box(f * Vector3(0, 0, Port.DEEP * 0.5), f.basis.get_euler().y, Port.DEEP + 0.6, float(q[1])))
+	# Углы, где участки набережной сходятся под наклоном, замощены так же, см. pave.
+	var list := _quays(p)
+	var bend := signf(((list[0][0] as Transform3D).affine_inverse() * (list[-1][0] as Transform3D).origin).x)
+	for i in range(1, list.size()):
+		var one: Transform3D = list[i - 1][0]
+		var two: Transform3D = list[i][0]
+		var a := one * Vector3(bend * float(list[i - 1][1]) * 0.5, 0, 0)
+		var c := two * Vector3(-bend * float(list[i][1]) * 0.5, 0, 0)
+		var back := (one.basis.z + two.basis.z).normalized()
+		out.append(_box((a + c) * 0.5 + back * Port.DEEP * 0.5, atan2(back.x, back.z), Port.DEEP + 0.6, G.flat(a).distance_to(G.flat(c)) + 0.8))
 	if p.has("boats"):
 		# Лестница к воде выходит из-под набережной.
 		var z := G.arr_xf(p.xf).basis.z.normalized()
@@ -273,7 +284,7 @@ static func _mole(b: Dictionary) -> Array:
 	var p := _port(b)
 	if not p.has("len"):
 		return []
-	if not p.has("mole"):
+	if not p.has("moles"):
 		var end: Array = _quays(p)[-1]
 		var f: Transform3D = end[0]
 		if G.build == null or G.player == null or G.flat(f.origin).distance_to(G.flat(G.player.global_position)) > 160.0:
@@ -281,10 +292,10 @@ static func _mole(b: Dictionary) -> Array:
 		var got := []
 		for id in G.build.structure.near(f.origin, float(end[1]) * 0.5 + 60.0):
 			var q: Build.Piece = G.build.parts.get(id)
-			if q and q.item in ["block", "ashlar"] and q.v == null and (f.affine_inverse() * q.xf.origin).z < 1.0:
+			if q and q.item in ["block", "ashlar"] and q.v == null:
 				got.append([q.item, q.xf, q.size])
-		p.mole = Port.mole(got, float(p.y))
-	return (p.mole as Array).map(func(q: Array) -> Array: return _box(Vector3(q[0], 0, q[1]), float(q[2]), float(q[3]), float(q[4])))
+		p.moles = Port.mole(got, float(p.y))
+	return (p.moles as Array).map(func(q: Array) -> Array: return _box(Vector3(q[0], 0, q[1]), float(q[2]), float(q[3]), float(q[4])))
 
 
 ## Кого судну обходить вокруг этих мест: [причалы с набережными и суда на стоянке; то, чего касаются, только если иначе не пройти - стрелы
@@ -808,6 +819,13 @@ func _populate(v: Dictionary) -> void:
 		return
 	if not _next.has(v.id):
 		_next[v.id] = -1.0
+	# Город давно скрылся из глаз: пока туда не смотрели, суда приходили и уходили. Вернулся игрок - кто-то у причалов уже стоит, а не
+	# пустая гавань, где первого паруса ждать ещё часа два.
+	var quay := G.arr_xf(v.port.xf).origin if _port(v).has("len") else Vector3(v.shore[0], 0, v.shore[1])
+	if G.flat(quay).distance_to(G.flat(G.player.global_position)) < REACH or not _seen_at.has(v.id):
+		_seen_at[v.id] = G.sky.time
+	elif G.sky.time - float(_seen_at[v.id]) > 40.0 / Sky3D.DAY and float(_next[v.id]) > 0.0 and float(_next[v.id]) - G.sky.time < 1.0:
+		_next[v.id] = -1.0
 	if G.sky.time < absf(float(_next[v.id])) and float(_next[v.id]) != -1.0:
 		return
 	var plan := _pick(v, roads)
@@ -1285,7 +1303,7 @@ func _settle(t: Dictionary, o: Freight.Order) -> void:
 
 
 func _remember(t: Dictionary) -> void:
-	for k: String in ["ship", "hold", "stop", "dolls", "s0", "s1", "path", "cast", "warned", "late", "hail", "camp", "fire", "boat"]:
+	for k: String in ["ship", "hold", "stop", "dolls", "s0", "s1", "path", "helm", "cast", "warned", "late", "hail", "camp", "fire", "boat"]:
 		t.erase(k)
 	t.last = G.sky.time
 	t.stuck = 0.0
@@ -1655,10 +1673,19 @@ func glide(t: Dictionary, s: Vehicle, dt: float) -> bool:
 		t.shun = _give_way(t, s, fw)
 	var shun: Array = t.get("shun", [0.0, 1.0])
 	t.jam = float(t.get("jam", 0.0)) + dt if float(shun[1]) < 1.0 else maxf(0.0, float(t.get("jam", 0.0)) - dt)
-	turn = float(shun[0]) if float(shun[0]) != 0.0 else turn
-	t.v = move_toward(float(t.v), _pace(s) * slow * float(shun[1]) * (1.0 - 0.45 * minf(1.0, absf(turn))), dt * (0.22 if float(shun[1]) >= 1.0 else 0.8))
+	turn = clampf(float(shun[0]) if float(shun[0]) != 0.0 else turn, -1.0, 1.0)
 	var rate := clampf(4.2 / s._len, 0.12, 0.4)
-	t.r = lerpf(float(t.get("r", 0.0)), clampf(turn, -1.0, 1.0) * rate, minf(1.0, dt * 0.8))
+	var pace := _pace(s) * slow * float(shun[1])
+	if float(t.eyes) == 0.5:
+		t.helm = _steer(t, s, turn, rate, pace)
+	# Уступая дорогу или срезая поворот, на причал не идут: впереди стена - кладут руль иначе или гасят ход.
+	var helm: Array = t.get("helm", [INF, 1.0])
+	if float(helm[0]) != INF:
+		turn = float(helm[0])
+	t.v = move_toward(float(t.v), pace * float(helm[1]) * (1.0 - 0.45 * minf(1.0, absf(turn))), dt * (0.22 if float(shun[1]) >= 1.0 and float(helm[1]) >= 1.0 else 0.8))
+	t.r = lerpf(float(t.get("r", 0.0)), turn * rate, minf(1.0, dt * 0.8))
+	if float(helm[1]) == 0.0 and _anew(t, s, dt):
+		return true
 	var yaw := s.global_rotation.y + float(t.r) * dt
 	_seat(t, s, p + Vector3(-sin(yaw), 0, -cos(yaw)) * float(t.v) * dt, yaw, -float(t.r) * 0.12)
 	# Вода у носа слышна рядом.
@@ -1667,6 +1694,92 @@ func glide(t: Dictionary, s: Vehicle, dt: float) -> bool:
 		t.wash = 2.2
 		G.snd.any("splash", 3, s.global_position - s.global_basis.z * s._len * 0.45, -15.0)
 	return true
+
+
+var _fences := {}  # номер рейса -> [до какого мига верно, преграды рядом]
+
+
+## Куда положить руль, чтобы корпус с выносом ближайшие секунды не вошёл в причал и стоящее судно: [руль или INF - как хотели, доля хода].
+func _steer(t: Dictionary, s: Vehicle, want: float, rate: float, pace: float) -> Array:
+	var id := int(t.id)
+	var had: Array = _fences.get(id, [0, []])
+	if Time.get_ticks_msec() > int(had[0]) or Time.get_ticks_msec() < int(had[0]) - 20000:
+		had = [Time.get_ticks_msec() + 5000, _about([s.global_position], s)[0]]
+		_fences[id] = had
+	var o := Warp.by_hull(s, str(t.plan))
+	var p := s.global_position
+	var yaw := s.global_rotation.y
+	var far := Warp.reach(o) + 34.0
+	var near := (had[1] as Array).filter(func(w: Array) -> bool: return Warp.gap(G.flat(p), w) < far)
+	if near.is_empty():
+		return [INF, 1.0]
+	if Warp.hits(o, p, yaw, near):
+		return [0.0, 0.0]  # уже коснулось: стоп, и путь прокладывают заново - сперва от стенки
+	var best := [0.0, 0.0]
+	var most := 0
+	for k: float in [1.0, 0.45]:
+		for h: float in [want, want * 0.4, 0.0, 1.0, -1.0]:
+			var n := _free_for(t, o, near, p, yaw, h, rate, pace * k)
+			if n >= AHEAD:
+				return [INF if h == want and k == 1.0 else h, k]
+			if n > most:
+				most = n
+				best = [h, k]
+	return best if most >= 6 else [0.0, 0.0]  # с полного хода судно встаёт секунды за четыре
+
+
+const AHEAD := 9  # на столько секунд вперёд смотрит рулевой
+
+
+## Сколько секунд судно с таким рулём и ходом ни во что не войдёт.
+func _free_for(t: Dictionary, o: Array, near: Array, p: Vector3, yaw: float, turn: float, rate: float, pace: float) -> int:
+	var v := float(t.v)
+	var w := float(t.get("r", 0.0))
+	for i in AHEAD:
+		v = move_toward(v, pace * (1.0 - 0.45 * absf(turn)), 0.22 if pace > v else 0.8)
+		w = lerpf(w, turn * rate, 0.55)
+		yaw += w
+		p += Vector3(-sin(yaw), 0, -cos(yaw)) * v
+		if Warp.hits(o, p, yaw, near, 0.4) or i % 2 == 1 and _deep(p + Vector3(-sin(yaw), 0, -cos(yaw)) * float(o[0][1])) < float(t.need) * 0.7:
+			return i
+	return AHEAD
+
+
+## Упёрлись: путь прокладывают заново с этого места. true - новый путь есть, судно сперва отводят на чистую воду.
+func _anew(t: Dictionary, s: Vehicle, dt: float) -> bool:
+	var id := int(t.id)
+	var q: Dictionary = _leads.get(id, {})
+	if q.has("way"):
+		if q.way == null:
+			return false
+		_leads.erase(id)
+		if (q.way as Array).is_empty():
+			t.shut = int(t.get("shut", 0)) + 1
+			if int(t.shut) > 4:
+				t.erase("shut")
+				t.erase("helm")
+				_off(t)  # туда не пройти: ищут другой порт
+				return true
+			return false
+		t.erase("shut")
+		t.erase("helm")
+		t.way = (q.way as Array).map(func(p: Vector3) -> Array: return G.arr(p))
+		t.cast = G.arr(q.ends[0][-1])
+		t.path = _off_wall(t, s, q.ends[0])
+		t.k = 0.0
+		t.v = 0.0
+		t.r = 0.0
+		if not (t.path as Array).is_empty():
+			t.leg = "cast"
+		return true
+	t.idle = float(t.get("idle", 0.0)) + dt
+	if float(t.idle) < 5.0 or absf(float(t.v)) > 0.1:
+		return false
+	t.idle = 0.0
+	q = {"way": null, "t": t}
+	_leads[id] = q
+	_survey(q, str(t.plan), {"at": G.arr(s.global_position), "yaw": s.global_rotation.y, "gate": G.arr(s.global_position)}, t.spot, s)
+	return false
 
 
 ## Впереди чужое судно на ходу или в дрейфе - обходят, сперва вправо, а нет там воды - гасят ход и ждут. Стоящих на якоре и у причала
@@ -1825,7 +1938,7 @@ static func _facing(t: Dictionary, s: Vehicle) -> float:
 ## Дорога к стенке или от неё для того, у кого её нет.
 func _chart(t: Dictionary, s: Vehicle) -> void:
 	var id := int(t.id)
-	if not _leads.has(id):
+	if not (_leads.get(id, {}) as Dictionary).has("path"):
 		if G.sky.time < float(t.get("again", 0.0)):
 			return
 		t.again = G.sky.time + 6.0 / Sky3D.DAY
@@ -2330,9 +2443,8 @@ func crew(t: Dictionary, s: Vehicle, v: Dictionary) -> Array:
 			var o: Vector3 = b.seat[0]
 			b.spots.assign([_bare(s, o.x * 0.5, o.z - 0.45)])
 		b.at = b.spots[0]
-		_hire.append([self, func() -> void:
-			# Пока очередь дошла, судно могло и уйти из виду.
-			if is_instance_valid(s) and not s.lost and is_same(G.folk.harbor._men.get(t.id), out):
+		_hire.append([s, func() -> void:  # судно за это время могло уйти из мира: тогда и звать некуда
+			if not s.lost and is_same(G.folk.harbor._men.get(t.id), out):
 				out.append(Brain.spawn(v, 430 + (int(t.id) + i * 7) % 60, "trader" if i == 0 else "fisher", s.global_transform * b.at, b))
 				_dolls(t, s, n)])
 	return out
@@ -3332,9 +3444,11 @@ func restore(d: Dictionary) -> void:
 	_gangs.clear()
 	_exits.clear()
 	_next.clear()
+	_seen_at.clear()
 	_parties.clear()
 	_seek = {}
 	_leads.clear()
+	_fences.clear()
 	_laying = {}
 	_outfit.clear()
 

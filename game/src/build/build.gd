@@ -32,6 +32,7 @@ class Piece:
 	var owner_id := -1
 	var body: StaticBody3D = null  # тело участка, в котором лежит её форма
 	var node: Node3D = null
+	var extra := 0  # чего нет у модели дома: 1 - цоколь и крыльцо участка, 3 - фонарь и прочее навесное
 	var den := NOWHERE  # чья картинка её рисует: своего участка (rk) или дома целиком, см. house
 	var pre := 0  # что о ней уже сделано вместе со всем домом, см. Bulk
 	var hid := false  # вместо дома стоит модель: деталь есть, но её не рисуют, см. Swap
@@ -433,6 +434,22 @@ static func preview(all: Array[Piece], lods: Array[int], puffs: Array[bool]) -> 
 				p.looks[_kind(lod, puff, true, paint)] = look
 
 
+## Чего не хватает модели дома рядом с настоящим: кучи тех деталей, каких в ней нет, теми же сетками и на тех же местах. laid - ступени и
+## камни цоколя у модели уже свои. Мира не трогает.
+static func extras(all: Array[Piece], painted: bool, laid: bool) -> Array:
+	var out := []
+	var kind := _kind(2, false, true, painted)
+	for p in all:
+		if p.extra == 0:
+			continue
+		for e: Array in p.looks.get(kind, []):
+			var m: String = e[0]
+			if m.begins_with("~") or p.extra == 1 and laid and not m.begins_with("p_flag"):
+				continue
+			out.append([m, e[1], 16 if painted else 12])
+	return out
+
+
 ## Есть ли в доме краска: тогда цвет несёт каждая его деталь.
 static func tinted(all: Array[Piece]) -> bool:
 	return all.any(func(p: Piece) -> bool: return p.data.has("paint") or p.data.has("back"))
@@ -734,7 +751,10 @@ func _ready_made(k: Vector3i) -> void:
 	j.list = []
 	j.i = (j.ids as Array).size()
 	j.welding = {"done": true}
+	j.room = f.room
 	for q: Array in f.knots:
+		if q[1]:
+			j.panes[(q[0] as Piece).id] = true
 		var n: Node3D = (q[0] as Piece).node
 		if n != null:
 			j.nodes.append(n)
@@ -790,6 +810,7 @@ static func first(all: Array[Piece], painted: bool, inner: Array[Piece] = []) ->
 	for p in still:
 		if p.data.has("nook"):
 			out.rooms.append([p.data.nook, p.xf * Transform3D(Basis.IDENTITY, Vector3(0, -p.size.y * 0.5, 0))])
+	out.room = [_room_key(out.rooms), null if (out.rooms as Array).is_empty() else Nooks.fuse(out.rooms)]
 	for p: Piece in all + still:
 		if p.looks.has(LID) and not (p.looks[LID] as Array).is_empty():
 			out.cover.append_array(p.looks[LID][0])
@@ -995,6 +1016,26 @@ func missing(ids: Array) -> String:
 	return ""
 
 
+## Есть ли в проёме хоть что-то: простая модель в картинке или готовый узел.
+static func _paned(p: Piece, r: Dictionary) -> bool:
+	return (r.get("panes", {}) as Dictionary).has(p.id) or p.node is Fitted and p.node.visible and not (p.node as Fitted).raw
+
+
+## Проёмы без окна или двери у показанных домов не дальше reach: для проверок.
+func gaps(reach: float) -> Array[String]:
+	var out: Array[String] = []
+	var me := G.player.global_position
+	for k: Vector3i in _regions:
+		var r: Dictionary = _regions[k]
+		if not r.live or not r.get("seen", false) or _region_gap(k) > reach:
+			continue
+		for id: int in r.ids:
+			var p: Piece = parts[id]
+			if p.den == k and p.data.has("poly") and not p.hid and id <= int(r.get("upto", -1)) and p.xf.origin.distance_to(me) < reach and not _paned(p, r):
+				out.append("%s %s, узел %s, лепится %s" % [p.item, p.data.get("lot", k), p.node != null, p.node is Fitted and (p.node as Fitted).raw])
+	return out
+
+
 ## Что из этих деталей на экране: 0 - ничего, 1 - часть, 2 - все. Судим по самой картинке участков, а не по намерениям.
 func sight(ids: Array) -> int:
 	var some := false
@@ -1005,8 +1046,8 @@ func sight(ids: Array) -> int:
 			continue
 		var r: Dictionary = _regions[p.den]
 		var on: bool = r.live and r.get("seen", false) and id <= int(r.get("upto", -1)) and not (r.get("shut", {}) as Dictionary).has(id)
-		if on and p.node is Fitted:
-			on = p.node.visible or (p.node as Fitted).lean
+		if on and p.data.has("poly"):
+			on = _paned(p, r)
 		elif on and (r.get("hewn", {}) as Dictionary).has(id):
 			on = (r.hewn[id][0] as Node3D).visible
 		some = some or on
@@ -1695,6 +1736,9 @@ func _pile_up(j: Dictionary) -> bool:
 	var list: Array = j.list
 	var kind := Build._kind(int(j.lod), j.puff, j.clad, j.painted)
 	var ask := [int(j.lod), j.clad, j.painted, j.puff]
+	var rooms: Array = j.rooms
+	var room_key := _room_key(rooms)
+	var fuse: bool = not rooms.is_empty() and int(_regions[j.k].get("room_key", 0)) != room_key
 	G.rush(func() -> void:
 		var looks := []
 		var new_ := []  # [деталь, вид, лист заслона]
@@ -1709,6 +1753,7 @@ func _pile_up(j: Dictionary) -> bool:
 				looks.append(look)
 			else:
 				looks.append(q)
+		var room: ArrayMesh = Nooks.fuse(rooms) if fuse else null
 		var groups := {}
 		_stack(groups, looks)
 		var sums := {}
@@ -1716,6 +1761,8 @@ func _pile_up(j: Dictionary) -> bool:
 			if not m.begins_with("~"):
 				sums[m] = hash(groups[m])
 		(func() -> void:
+			if fuse:
+				j.room = [room_key, room]
 			for q: Array in new_:
 				var p: Piece = q[0]
 				if p.looks_xf == p.xf and p.looks_size == p.size and p.looks_mesh == p.mesh and p.looks_paint == Build._tone(p):
@@ -1811,7 +1858,7 @@ func _begin(k: Vector3i) -> Dictionary:
 			painted = true
 			break
 	var ids: Array = (r.ids as Array).duplicate()
-	return {"k": k, "top": ids.max() if not ids.is_empty() else -1, "ids": ids + r.get("still", []), "i": 0, "groups": {}, "hewn": {}, "forms": {}, "rooms": [], "cover": PackedFloat32Array(), "nodes": [], "lean": {}, "shut": {}, "painted": painted, "lod": r.lod, "clad": r.get("clad", true), "puff": r.get("puff", true), "want": want}
+	return {"k": k, "top": ids.max() if not ids.is_empty() else -1, "ids": ids + r.get("still", []), "i": 0, "groups": {}, "hewn": {}, "forms": {}, "rooms": [], "cover": PackedFloat32Array(), "nodes": [], "lean": {}, "panes": {}, "shut": {}, "painted": painted, "lod": r.lod, "clad": r.get("clad", true), "puff": r.get("puff", true), "want": want}
 
 
 ## Собрать детали в кучи по моделям, пока не вышло время. Правда - собраны все.
@@ -1841,15 +1888,26 @@ func _gather(j: Dictionary, until: float) -> bool:
 		if aside and not p.looks.has(kind) and not _ripe(p):
 			i -= 1
 			break
+		if p.node == null and p.data.has("poly") and Fitted.simple(p).is_empty():
+			open_eye(p)  # кривое или открытое простой моделью не показать, а проём пустым не бывает
 		if p.node != null:
 			j.nodes.append(p.node)
 			if p.node is Fitted:
 				# Окна и двери поодаль - простыми моделями, все одинаковые на участке разом: у города это сотни вызовов.
-				var far: Array = (p.node as Fitted).afar() if j.lod > 1 else []
-				j.lean[p.node] = not far.is_empty()  # узел переменится вместе с картинкой, а не раньше неё, см. _finish
+				var fit := p.node as Fitted
+				var far: Array = fit.afar() if j.lod > 1 else []
 				if far.is_empty():
-					(p.node as Fitted).look()
-				else:
+					fit.look()
+					if fit.raw:
+						# Раму ещё лепят. Пока её нет, в проёме стоит простая модель; простой не бывает - либо ждём (см. _held), либо лепим сейчас.
+						far = fit.afar()
+						if not far.is_empty():
+							fit.eager = true
+						elif not aside:
+							fit.mold_now()
+				j.lean[p.node] = not far.is_empty()  # узел переменится вместе с картинкой, а не раньше неё, см. _finish
+				if not far.is_empty():
+					j.panes[p.id] = true
 					list.append([[far[0], _pack([far[1]], painted, Color.WHITE)]])
 		if p.looks_xf != p.xf or p.looks_size != p.size or p.looks_mesh != p.mesh or p.item == "trough" or p.looks_paint != Build._tone(p):
 			p.looks.clear()
@@ -1861,6 +1919,7 @@ func _gather(j: Dictionary, until: float) -> bool:
 			var far := Fitted.simple(p)
 			if not far.is_empty():
 				Fitted.ensure(far)
+				j.panes[p.id] = true
 				list.append([[far[0], _pack([far[1]], painted, Color.WHITE)]])
 		if p.data.has("poly") or Rig.soft(p) or p.fix in ["lashed", "sling"] or p.fix == "lamp" and p.data.has("how"):
 			continue
@@ -2103,6 +2162,9 @@ func _finish(j: Dictionary, hard := false) -> void:
 	j.no = _times
 	r.upto = j.top
 	r.shut = j.shut
+	r.panes = j.panes
+	if j.has("room"):
+		_room_in(r, j.room[0], j.room[1])
 	for n: Variant in j.lean:
 		if is_instance_valid(n):
 			(n as Fitted).lean = j.lean[n]
@@ -2199,33 +2261,48 @@ const INDOOR := 30.0  # от середины участка: домашнюю �
 ## поток. Смена подробности стен её не касается.
 func _fit_rooms(k: Vector3i, list: Array) -> void:
 	var r: Dictionary = _regions[k]
-	var key := 0
-	for q: Array in list:
-		key += hash(q)  # порядок не важен: вещь могла из картинки стать деталью
+	var key := _room_key(list)
 	if r.get("room_key", 0) == key:
 		return
-	r.room_key = key
 	if list.is_empty():
-		if r.get("room") != null:
-			(r.room as Node).queue_free()
-			r.room = null
+		_room_in(r, key, null)
 		return
+	r.room_key = key
 	G.job(func() -> void:
 		var m := Nooks.fuse(list)
 		(func() -> void:
 			if not _regions.has(k) or _regions[k] != r or r.get("room_key", 0) != key:
 				return
-			var n: MeshInstance3D = r.get("room")
-			if n == null:
-				n = MeshInstance3D.new()
-				n.material_override = G.mat("solid")
-				n.lod_bias = 0.5
-				Shade.cast(n, false)
-				Shaped.ranged(n, 0.0, INDOOR)
-				n.visible = r.get("seen", false)
-				add_child(n)
-				r.room = n
-			n.mesh = m).call_deferred(), false, _plot_of(k).get_center())
+			_room_in(r, key, m)).call_deferred(), false, _plot_of(k).get_center())
+
+
+## Порядок не важен: вещь могла из картинки стать деталью.
+static func _room_key(list: Array) -> int:
+	var key := 0
+	for q: Array in list:
+		key += hash(q)
+	return key
+
+
+## Поставить готовую сетку утвари. Когда её слепили вместе с кучами, она встаёт в одном кадре со стенами.
+func _room_in(r: Dictionary, key: int, m: ArrayMesh) -> void:
+	r.room_key = key
+	if m == null:
+		if r.get("room") != null:
+			(r.room as Node).queue_free()
+			r.room = null
+		return
+	var n: MeshInstance3D = r.get("room")
+	if n == null:
+		n = MeshInstance3D.new()
+		n.material_override = G.mat("solid")
+		n.lod_bias = 0.5
+		Shade.cast(n, false)
+		Shaped.ranged(n, 0.0, INDOOR)
+		n.visible = r.get("seen", false)
+		add_child(n)
+		r.room = n
+	n.mesh = m
 
 
 ## Тени участка - одна сетка на все детали: силуэту ни цвет, ни узор не нужны, а вызовов на снимок уходило по одному на каждый вид

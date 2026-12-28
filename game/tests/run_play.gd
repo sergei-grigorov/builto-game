@@ -169,8 +169,11 @@ func _look_round(name: String) -> void:
 		if p.y < top - 1.2 and wet < -900.0:
 			ill.append("%s под землёй на %.1f м" % [who.pname, top - p.y])
 		var h := G.ray(p + Vector3(0, 0.6, 0), p - Vector3(0, 3.5, 0), G.SOLID, [who.get_rid()] as Array[RID])
+		var hull := Dockside.hull_at(p, 0.3)
+		if h.is_empty() and hull != null and absf((hull.global_transform * Mate.on_deck(hull, hull.global_transform.affine_inverse() * p)).y - p.y) < 0.7:
+			continue  # стоит на палубе судна, тело которого издали убрано
 		if h.is_empty() and p.y > top + 1.6 and p.y > wet + 1.0:
-			ill.append("%s висит на %.1f м у %s, настил порта на %.1f, до игрока %.0f м, под ним деталей %d (%s, %s)" % [who.pname, p.y - top, p.snappedf(0.1), Dockside.pave(p), P.global_position.distance_to(p), G.build.structure.near(p, 1.6).size(), who.state, who._steps.map(func(x: Dictionary) -> String: return str(x.get("do", "")))])
+			ill.append("%s висит на %.1f м у %s, настил порта на %.1f, до игрока %.0f м, под ним деталей %d, судно рядом %s (%s, %s)" % [who.pname, p.y - top, p.snappedf(0.1), Dockside.pave(p), P.global_position.distance_to(p), G.build.structure.near(p, 1.6).size(), Dockside.hull_at(p, 4.0) != null, who.state, who._steps.map(func(x: Dictionary) -> String: return str(x.get("do", "")))])
 	for n: Node in G.loose.get_children():
 		if n is LooseItem and (n as LooseItem).global_position.distance_to(P.global_position) < 80.0:
 			var p := (n as LooseItem).global_position
@@ -204,6 +207,11 @@ func _shape() -> Dictionary:
 
 
 func _reload(name: String) -> void:
+	# После долгого сна дальняя деревня отстаёт: её дни считают, когда к ней подходят или загружают мир. Прогон при загрузке досчитывает
+	# всех ближе 420 м, см. auto.begin, - значит, и до записи надо досчитать тех же, иначе родившиеся за ночь выглядят пропажей.
+	for v: Dictionary in G.folk.around(P.global_position, 1):
+		if G.flat(v.p).distance_to(G.flat(P.global_position)) < 420.0 and not G.folk._live.has(v.id):
+			Ages.hurry(v)
 	G.saver.path = "%s/%s" % [Saver.DIR, dir]
 	G.saver.save()
 	var was := _shape()

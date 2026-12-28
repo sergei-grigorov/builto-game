@@ -39,7 +39,7 @@ func run(t: Node, seed_v: int) -> void:
 		print("городок %s: дворов %d, построек %d, людей рядом %d, прохожих %d, деталей %d" % [w.name, (w.get("lots", []) as Array).size(), (w.done as Array).size(), G.folk.people.size(), G.folk.throng.walkers.size(), G.build.parts.size()])
 		await call("_" + k, "городок")
 	if only.contains("w"):
-		var o := haven()
+		var o: Dictionary = await haven()
 		t.ok(not o.is_empty(), "город с портом есть: %s" % o.get("name", ""))
 		if not o.is_empty():
 			var at := street(o)
@@ -50,13 +50,90 @@ func run(t: Node, seed_v: int) -> void:
 			await _w("порт")
 
 
-## Ближний город с портом: на набережной людей и домов больше всего.
-static func haven() -> Dictionary:
-	for v: Dictionary in G.folk.around(G.player.global_position, 24):
+## Ближний город с портом: на набережной людей и домов больше всего. Порты города строят сами и не сразу, поэтому берегу, где порту есть место,
+## ставим его, как в run_dockside.
+func haven() -> Dictionary:
+	var F := G.folk
+	var near: Array = F.around(G.player.global_position, 24)
+	for v: Dictionary in near:
 		if v.has("port") and not v.has("empty") and not v.get("wild", false):
 			Ages.hurry(v)
 			return v
+	for v: Dictionary in near:
+		if not v.style in ["wood", "stone"] or v.has("empty") or not F._shore(v) or Harbor.water(v, 16.0) <= 1.4 or Port.scout(F._port_job(v)).is_empty():
+			continue
+		Ages.hurry(v)
+		v.town = true
+		v.city = true
+		v.pop = 24
+		await T.put(v.p + Vector3(5, 1.0, 5))
+		await T.sec(5.0)
+		(v.queue as Array).clear()
+		F.force = "port"
+		F._start_next(v)
+		F.force = ""
+		F._finish(v)
+		F.built(v)
+		if v.has("port"):
+			return v
 	return {}
+
+
+## Встать в двадцати метрах от стены дома так, чтобы его ничто не заслоняло, а за ним было больше прохожих, и дождаться, пока он разложен на
+## детали, но стоит моделью. Без этого сравнивать в кадре нечего. Возвращает [город, номер дома] или пусто.
+func _before_house() -> Array:
+	var best := []
+	var most := -1
+	for t: Quarter.Town in G.folk.quarter.towns.values():
+		var lots: Array = t.v.get("lots", [])
+		for i in lots.size():
+			var l: Array = lots[i]
+			if int(l[6]) != 1 or not Quarter.cooked(l[4]) or Quarter.bare(l[4]):
+				continue
+			var f := Quarter.xf(l)
+			var s := Quarter.size_of(l[4])
+			for side: float in [-1.0, 1.0]:
+				var p := f * Vector3(0, 0, side * (s.y * 0.5 + 20.0))
+				if G.world.water_level(p.x, p.z) > -900.0:
+					continue
+				p.y = G.world.top(p.x, p.z)
+				if absf(p.y - float(l[1])) > 3.0 or not _open_to(lots, i, p + Vector3(0, 1.6, 0), f * Vector3(0, 1.8, 0)):
+					continue
+				var to := G.flat(f.origin - p).normalized()
+				var n := 0
+				for w: Variant in G.folk.throng.walkers:
+					var d := G.flat(w.at - p)
+					n += int(d.length() > 33.0 and d.length() < 90.0 and d.normalized().dot(to) > 0.8)
+				if n > most:
+					most = n
+					best = [t, i, p, f.origin]
+	if best.is_empty():
+		return []
+	await T.put(best[2] + Vector3(0, 1.0, 0))
+	for k in 60:
+		await T.sec(1.0)
+		face(best[3])
+		if k > 8 and _masked(best[0], best[1]):
+			return best
+	return []
+
+
+## Не стоит ли точка у другого дома и не заслоняет ли он дорогу взгляду.
+static func _open_to(lots: Array, me: int, a: Vector3, b: Vector3) -> bool:
+	for i in lots.size():
+		var l: Array = lots[i]
+		if i == me or int(l[6]) == 0:
+			continue
+		var back := Quarter.xf(l).affine_inverse()
+		var s := Quarter.size_of(l[4])
+		var box := AABB(Vector3(-s.x * 0.5, -3.0, -s.y * 0.5), Vector3(s.x, 14.0, s.y)).grow(1.0)
+		if box.has_point(back * a) or box.intersects_segment(back * a, back * b):
+			return false
+	return true
+
+
+static func _masked(t: Quarter.Town, i: int) -> bool:
+	return t.real.has(i) and t.real[i].done and not t.real[i].get("seen", false) and t.fine.has(i) and not t.rising.has(i)
 
 
 ## Не хутор и не портовый город: дворов от десяти до сорока, ближайший.
@@ -388,12 +465,25 @@ func _p(where: String) -> void:
 func _w(where: String) -> void:
 	var D: RefCounted = load("res://tests/run_drawcount.gd").new()
 	D.T = T
+	var town := where != "лес"
+	var one: Array = await _before_house() if town else []
+	if town:
+		T.ok(not one.is_empty(), where + ": в двадцати метрах есть дом, разложенный на детали и стоящий моделью")
 	T.process_mode = Node.PROCESS_MODE_ALWAYS
 	G.game.process_mode = Node.PROCESS_MODE_PAUSABLE
 	T.get_tree().paused = true
 	Engine.time_scale = 0.0
 	for i in 6:
 		await RenderingServer.frame_post_draw
+	if not one.is_empty():
+		var t: Quarter.Town = one[0]
+		var sum := {"модели": 0, "обвес": 0}
+		for i: int in t.real:
+			if _masked(t, i):
+				sum["домов"] = int(sum.get("домов", 0)) + 1
+				sum["модели"] += _tris(t.fine[i])
+				sum["обвес"] += _tris(t.trim.get(i))
+		print("МОДЕЛИ %s: разложенные дома, что стоят моделью, треугольников без упрощения вдали: %s" % [where, sum])
 	var shade: Shade = G.sky._shade
 	var held := shade.get_texture().get_image()
 	var now: Array = await D._pic()
@@ -402,8 +492,12 @@ func _w(where: String) -> void:
 	var again: Array = await D._pic()
 	D._diff(where + " сам с собой", now[0], again[0])
 	print("СЧЁТ %s, как есть: вид %d вызовов %d тыс, тени %d вызовов %d тыс" % [where, base[0], base[1] / 1000, base[2], base[3] / 1000])
+	T.ok(base[0] > 0 and base[1] > 0, "%s: вид сосчитан, вызовов %d" % [where, base[0]])
 	var C := G.folk.throng
 	if C.host != null and is_instance_valid(C.node):
+		print("ТОЛПА %s: на виду %d, из них дальних в общей сетке %d" % [where, C.host.shown, C.host._far])
+		if where == "порт":
+			T.ok(C.host._far >= Figures.Host.FEW, "%s: дальних прохожих хватает на общую сетку: %d" % [where, C.host._far])
 		for on: bool in [false, true]:
 			Figures.flocks = on
 			C._lay = 0.0
@@ -419,6 +513,8 @@ func _w(where: String) -> void:
 	G.folk.quarter.unmask()
 	for i in 90:
 		await RenderingServer.frame_post_draw  # срубы, тени и заслоны лепят рабочие потоки
+	if not one.is_empty():
+		T.ok((one[0] as Quarter.Town).real.get(one[1], {}).get("seen", false), where + ": дом перед глазами переключился на детали")
 	var full: Array = await D._now()
 	var parts: Array = await D._pic()
 	D._diff(where + " дома моделями и деталями", now[0], parts[0])
@@ -426,6 +522,16 @@ func _w(where: String) -> void:
 	Quarter.disguise = true
 	Engine.time_scale = 1.0
 	T.get_tree().paused = false
+
+
+static func _tris(n: Variant) -> int:
+	if not is_instance_valid(n):
+		return 0
+	var m: Mesh = (n as MultiMeshInstance3D).multimesh.mesh
+	var sum := 0
+	for s in m.get_surface_count():
+		sum += (m.surface_get_array_index_len(s) if m.surface_get_array_index_len(s) > 0 else m.surface_get_array_len(s)) / 3
+	return sum
 
 
 ## Кирпич, камень и черепица без рисунка: clean обязан дать ту же картинку, что built.

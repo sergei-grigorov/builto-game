@@ -283,8 +283,12 @@ func work(dt: float) -> void:
 			if off:
 				_step = "raise"
 				_t = 0.0
-			elif hang(dt, false):
-				_at_ship("take")
+			else:
+				if _late < 25.0 and not o.mine and (men.size() < _need or men.any(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).boarding != null)):
+					_late += dt
+					_t = 0.0  # ждут, пока гребцы поднимутся из трюма и сядут
+				if hang(dt, false):
+					_at_ship("take")
 		"give":
 			_moor_by(dt)
 			if off and craft.kind == "ship" and is_instance_valid(ship) and not ship.lost:
@@ -478,6 +482,17 @@ func hand(q: Person, i: int, dt: float) -> Array:
 		q.collision_layer = G.LAYER_BODY
 		var go := q._follow(dt)
 		return [go, (1.3 if q._load.visible else 1.7) if go != Vector3.ZERO else 0.0]
+	if _behind(q, i):
+		# Шлюпка ушла без него: он на судне, и до берега ему идти не по чему. Ждёт на палубе, а вернулась к борту - садится.
+		if _step in ["take", "give"]:
+			Boarding.walk(q, Boarding.road(q.global_position, seat(i)[0], ship), self)
+		else:
+			q.state = "idle"
+			q.brain.task = ""
+			q.velocity = Vector3.ZERO
+			var h := Freight.hatch_of(ship)
+			q.global_position = ship.global_transform * Mate.on_deck(ship, (h.deck as Vector3) + Vector3(0.6 * (i - 1), 0, 0.5))
+		return [Vector3.INF, 0.0]
 	if _strayed(q, i):
 		# Нёс и бросил на полдороге: возвращается в лодку ногами, а не оказывается в ней.
 		q.collision_layer = G.LAYER_BODY
@@ -528,9 +543,16 @@ func _crossed(i: int) -> bool:
 	return false
 
 
+## Остался на судне, когда шлюпка отошла: стоит на его палубе или у его борта выше воды.
+func _behind(q: Person, i: int) -> bool:
+	if craft.kind != "ship" or not is_instance_valid(ship) or ship.lost or q.boarding != null or q.global_position.distance_to(seat(i)[0]) < 2.0:
+		return false
+	return q.global_position.y > G.water.level(q.global_position) + 0.6 and Dockside.hull_at(q.global_position, 0.6) == ship
+
+
 ## Лодка у берега, а он не в ней: ношу бросил, а обратно не дошёл.
 func _strayed(q: Person, i: int) -> bool:
-	return _step in ["crew", "load", "unload", "park"] and q.boarding == null and G.terrain.loaded(global_position) and q.global_position.distance_to(seat(i)[0]) > 2.0
+	return _step in ["crew", "load", "unload", "park"] and q.boarding == null and G.terrain.loaded(global_position) and q.global_position.distance_to(seat(i)[0]) > 2.0 and not _behind(q, i)
 
 
 func seat(i: int) -> Array:

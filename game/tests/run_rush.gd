@@ -53,6 +53,7 @@ class Tick:
 		steps = 0
 		host.watch_homes()
 		host.watch_swaps()
+		host.watch_gaps()
 		host.watch_parts()
 		_cpu = BuiltoStructure.cpu_time()
 		_wall = Time.get_ticks_usec()
@@ -189,6 +190,17 @@ func watch_swaps() -> void:
 			_judge("%s %s" % [h.names[i], h.books[i]], h.seen.has(i), 0 if on == 0 else 2 if on == keys.size() else 1)
 
 
+## Проём без окна или двери в показанном доме ближе пятнадцати метров: ни одного кадра.
+var holes := {}  # что -> [кадров, где впервые]
+
+func watch_gaps() -> void:
+	if now == "" or now.begins_with("!") or now == "прыжок":
+		return
+	for s in G.build.gaps(15.0):
+		var q: Array = holes.get_or_add(s, [0, now])
+		q[0] += 1
+
+
 func _judge(who: String, model: bool, parts: int, ids := []) -> void:
 	looked += 1
 	var bad := "двойной" if model and parts > 0 else "пусто" if not model and parts == 0 else "кусок" if not model and parts == 1 else ""
@@ -205,6 +217,7 @@ func tell_swaps() -> void:
 		print("после прыжка модели ещё лепили: домов %d, дольше всех кадров %d" % [young.size(), young.values().max()])
 	for bad: String in swaps:
 		print("подмена, %s: кадров %d, домов %d: %s" % [bad, swaps[bad][0], swaps[bad][1].size(), str(swaps[bad][1]).left(700)])
+	T.ok(holes.is_empty(), "проёмов без окна или двери ближе 15 м нет: %d, кадров %d %s" % [holes.size(), holes.values().reduce(func(a: int, q: Array) -> int: return a + int(q[0]), 0), str(holes).left(500)])
 	T.ok(looked > 0 and swaps.is_empty(), "каждый кадр у каждого дома в %d м либо модель, либо все детали: осмотрено %d, не так %d" % [int(EYE), looked, swaps.values().reduce(func(a: int, q: Array) -> int: return a + int(q[0]), 0)])
 
 

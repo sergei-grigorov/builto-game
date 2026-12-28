@@ -397,6 +397,8 @@ func _roadstead(w: Dictionary) -> void:
 	var D := G.folk.dockside
 	var f := G.arr_xf(w.port.xf)
 	await T.put(f * Vector3(0, 1.5, 4.0))
+	# Весь рабочий день впереди. Часы ставят до того, как бриг возьмёт груз: иначе ночь прошла бы у него разом, и лодкам везти нечего.
+	G.sky.time = floorf(G.sky.time) + (0.26 if fposmod(G.sky.time, 1.0) <= 0.26 else 1.26)
 	await T.sec(4.0)
 	# Места лодкам порта размечает рабочий поток: пока их нет, судно возит груз одними своими.
 	var row: bool = await T.till(func() -> bool: return D.craft.has(w.id) and (D.craft[w.id] as Dockside.Craft)._mm != null, 60.0)
@@ -442,16 +444,13 @@ func _roadstead(w: Dictionary) -> void:
 	var steps := {}
 	var near := 99.0
 	var ghost := 0  # ноша уже на берегу, а лодка всё считает её своей
-	var night := ""  # что делала шлюпка, когда вечер перевели на утро: на прыжке времени её убирают, а груз считают по часам
-	G.sky.time = floorf(G.sky.time) + (0.36 if fposmod(G.sky.time, 1.0) <= 0.36 else 1.36)  # весь световой день впереди
 	for i in 420:
 		await T.sec(2.0)
 		# Часы назад не крутим: под вечер сразу утро, иначе дело по часам никогда не наступит.
-		var h := fposmod(G.sky.time, 1.0)
-		if h < 0.36 or h > 0.7:
-			night = ", ".join(D.tenders.filter(func(n: Variant) -> bool: return is_instance_valid(n)).map(func(n: Variant) -> String: return n._step))
-			print("      вечер, час %.1f, перевели на утро; шлюпки: %s; %s" % [h * 24.0, night, G.folk.freight.note(o).get_slice("\n", 1)])
-			G.sky.time = floorf(G.sky.time) + (0.36 if h < 0.36 else 1.36)
+		# Прыжок убирает шлюпку с воды и считает груз по часам, поэтому ждут, пока рабочий день кончится и сам.
+		if not Freight.working() and D.tenders.is_empty() or G.sky.hour() > 23.0:
+			print("      вечер, час %.1f, перевели на утро; %s" % [G.sky.hour(), G.folk.freight.note(o).get_slice("\n", 1)])
+			G.sky.time = floorf(G.sky.time) + (0.26 if G.sky.hour() < 6.0 else 1.26)
 		for n in D.tenders:
 			if is_instance_valid(n):
 				steps[n._step] = int(steps.get(n._step, 0)) + 1
@@ -480,7 +479,7 @@ func _roadstead(w: Dictionary) -> void:
 	D._next.erase(w.id)
 	print("      ", steps)
 	T.ok(steps.has("unload") and near < 2.0, "шлюпка дошла до берега и разгружается")
-	T.ok(steps.has("home") and (steps.has("raise") or steps.has("park") or night != "" and D.tenders.is_empty()), "вернулась и убрана: своя на борт, деревенская к причалу%s" % ("; вечер застал её за делом «%s», на прыжке времени она убрана" % night if night != "" else ""))
+	T.ok(steps.has("home") and (steps.has("raise") or steps.has("park")), "вернулась и убрана: своя на борт, деревенская к причалу")
 	# Везёт тот, у кого нашлись гребцы: своя шлюпка брига или лодка порта. Главное - люди в лодке, а не часы.
 	T.ok(steps.has("row") and steps.has("load"), "груз везут лодкой: деревенской %s, судовой %s" % [steps.has("лодка с берега"), steps.has("lower")])
 	T.ok(ghost == 0, "выложенное на берег в лодке не числится: %d" % ghost)
@@ -667,6 +666,7 @@ func _ruins(w: Dictionary) -> void:
 
 func _saved(w: Dictionary) -> void:
 	var D := G.folk.dockside
+	await T.put(G.arr_xf(w.port.xf) * Vector3(0, 1.5, 4.0))  # прошлая буква могла увести игрока за край видимости, а там суда живут записью
 	var n: int = D.ships_at(w.id).size()
 	var d := D.save()
 	var raw := var_to_bytes(d)

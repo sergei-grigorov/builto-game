@@ -267,7 +267,7 @@ func _j(seed_v: int) -> void:
 	T.ok(one >= 0, "сруб рядом стал настоящим")
 	if one < 0:
 		return
-	_count(id, "после подхода издали")
+	await _count(id, "после подхода издали")
 	var town: Quarter.Town = G.folk.quarter.towns[id]
 	var r: Dictionary = town.real[one]
 	# Острог вплотную к дому: напротив окна, до стены меньше полушага.
@@ -302,7 +302,7 @@ func _j(seed_v: int) -> void:
 	T.ok(G.folk.jail.lock(v), "острог поставлен")
 	await T.sec(3.0)
 	await _house(id)
-	_count(id, "после постройки острога")
+	await _count(id, "после постройки острога")
 	var l: Array = town.v.lots[one]
 	var out := Vector3(best.x - l[0], 0, best.z - l[2]).normalized()
 	await _look(best + out.rotated(Vector3.UP, 0.9) * 8.0 + Vector3(0, 2.4, 0), Vector3(l[0], best.y + 1.4, l[2]), "snag_jail_house")
@@ -314,14 +314,14 @@ func _j(seed_v: int) -> void:
 		no += 1
 	G.folk.jail._raise()
 	await T.sec(10.0)
-	_count(id, "после починки острога")
+	await _count(id, "после починки острога")
 	var at := P.global_position
 	G.folk.jail.on = {}
 	await T._again(seed_v)
 	P = G.player
 	await T.stand(at + Vector3(0, 0.6, 0))
 	await _house(id)
-	_count(id, "после загрузки")
+	await _count(id, "после загрузки")
 
 
 ## Ближний сруб, у которого встали все детали: номер участка.
@@ -346,17 +346,33 @@ func _house(id: String) -> int:
 var _were := {}  # дом -> сколько в нём было брёвен, когда его увидели впервые
 
 
+## Дом дальше шестнадцати метров стоит моделью: к каждому подходим вплотную и ждём деталей. Отдаёт, показался ли.
+func _visit(t: Quarter.Town, i: int) -> bool:
+	var l: Array = t.v.lots[i]
+	var o := Quarter.xf(l) * Vector3(0, 0, -Quarter.size_of(l[4]).y * 0.5 - 3.5)
+	await T.stand(T.ground(o.x, o.z) + Vector3(0, 0.6, 0))
+	var ok: bool = await T.till(func() -> bool: return t.real.has(i) and t.real[i].done and t.real[i].get("seen", false), 40.0)
+	await T.sec(2.0)
+	return ok and t.real.has(i)
+
+
 ## По каждому настоящему дому: брёвен прежде, теперь и нарисованных.
 func _count(id: String, when: String) -> void:
 	var t: Quarter.Town = G.folk.quarter.towns[id]
+	var stood := P.global_position
+	var missed: Array[int] = []
 	var bad: Array[String] = []
 	var houses := 0
 	var logs := 0
 	var rs := {}
-	for i: int in t.real:
+	var blind: Array[String] = []
+	var seen := 0
+	for i: int in t.real.keys():
+		if not await _visit(t, i):
+			missed.append(i)
+			continue
 		var r: Dictionary = t.real[i]
-		if not r.done or not r.get("seen", false):
-			continue  # дальние стоят моделями
+		rs.clear()
 		var lost := 0  # номер у дома есть, а детали уже нет
 		for k: int in r.ids:
 			lost += int(not G.build.parts.has(k))
@@ -366,6 +382,7 @@ func _count(id: String, when: String) -> void:
 			if p and p.item == "log":
 				have += 1
 				rs[p.den] = true
+		seen += _drawn(rs, blind)
 		var need: int = _were.get_or_add(i, have)
 		if need == 0:
 			continue
@@ -373,8 +390,14 @@ func _count(id: String, when: String) -> void:
 		logs += have
 		if have != need or lost > 0:
 			bad.append("дом %d: было брёвен %d, стоит %d, пропало деталей %d" % [i, need, have, lost])
+	await T.stand(stood)
+	T.ok(missed.is_empty(), "%s: каждый раскрытый дом вблизи показан деталями, не показаны %s" % [when, missed])
 	T.ok(houses > 0 and bad.is_empty(), "%s: домов %d, брёвен %d%s" % [when, houses, logs, "" if bad.is_empty() else ", " + "; ".join(bad)])
-	var blind: Array[String] = []
+	T.ok(seen > 0 and blind.is_empty(), "%s: нарисованы все %d%s" % [when, seen, "" if blind.is_empty() else ", " + "; ".join(blind.slice(0, 6))])
+
+
+## Сколько брёвен в этих картинках; чего не хватает - в blind.
+func _drawn(rs: Dictionary, blind: Array[String]) -> int:
 	var seen := 0
 	for k: Vector3i in rs:
 		var r: Dictionary = G.build._regions[k]
@@ -402,7 +425,7 @@ func _count(id: String, when: String) -> void:
 			var n: MultiMeshInstance3D = r.mm.get(m)
 			if n == null or not n.visible or n.multimesh.instance_count < int(want[m]):
 				blind.append("%s %s: надо %d, нарисовано %d" % [k, m, want[m], n.multimesh.instance_count if n else 0])
-	T.ok(seen > 0 and blind.is_empty(), "%s: нарисованы все %d%s" % [when, seen, "" if blind.is_empty() else ", " + "; ".join(blind.slice(0, 6))])
+	return seen
 
 
 ## Вальмовые крыши: сквозь скат нигде не видно неба, ни у рёбер, ни у конька.

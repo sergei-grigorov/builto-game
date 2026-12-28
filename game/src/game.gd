@@ -228,7 +228,8 @@ func _each_frame(dt: float) -> void:
 			G.player.camera.add_child(_warm)
 			G.player.camera.cull_mask = Warm.LAYER
 		var ready_: bool = _again or _warm.step(4000)
-		if Quarter.warm(6000) and ready_ and k >= 1.0 and G.flora.settled() and _at_home(dt):
+		# Каждый кадр, где сетку спрашивают у видеосервера, главный поток ждёт поток рисования. Поэтому помногу за раз: кадров выходит всемеро меньше.
+		if Quarter.warm(40000) and ready_ and k >= 1.0 and G.flora.settled() and _at_home(dt):
 			# Несколько кадров мир рисуется ещё под дощечкой: телефон готовит краски, и первый шаг выйдет без запинки.
 			G.player.camera.cull_mask = _mask
 			_shown += 1

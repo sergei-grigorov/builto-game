@@ -218,3 +218,12 @@ vec4 dented(sampler2D pics, vec2 at, vec3 n_in, float step_l, float deep_in) {
 	mediump vec2 k = (a.xy * 2.0 - 1.0) + (b.yx * 2.0 - 1.0) * 0.55;
 	return vec4(normalize(n + vec3(k.x, 0.0, k.y) * fade), mix(1.0, 0.55 + 0.5 * a.z * (0.6 + 0.4 * b.z), min(fade, 1.0)));
 }
+
+const vec3 FINER = vec3(2.5, 3.5, 2.5); // во сколько раз кирпич мельче тёсаного камня; на 4,8 м ложится целое число листов
+
+/// Вид материала. Плоская кирпичная стена - та же кладка (28), но с дробью: 0,1, а если ещё и не блестит, то 0,4.
+float sort_of(float u) {
+	float part = fract(u + 0.5);
+	float k = floor(u + 0.5);
+	return k == 28.0 && (abs(part - 0.6) < 0.05 || part > 0.85) ? 28.25 : k;
+}

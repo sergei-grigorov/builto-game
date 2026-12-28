@@ -4,6 +4,7 @@ class_name Trims
 ## «rail_turned:12». Сетка одна на вид, под размер детали её тянут. См. Build.clad, Quarter.bake.
 
 const BRICK := Vector2(1.2, 0.6)  # кусок кирпичной стены: пять рядов по четыре
+const FLAT := 28.1  # кирпич одной плоскостью: рисунок того же размера, что кирпичи поштучно, см. sort_of в toon.gdshaderinc
 const WHITE := Color("efe6d4")
 
 static var _size: Dictionary = {}  # имя -> размер, под который слеплена сетка
@@ -92,11 +93,11 @@ static func _mould(tag_: String, far: bool) -> Array:
 		"horse":
 			size = _horse(s)
 		"brick_red":
-			size = _brick(s, [Color("b4573a"), Color("a94e33"), Color("bf6244"), Color("9f4a33")], Color("d9c7a8"))
+			size = _brick(s, [Color("b4573a"), Color("a94e33"), Color("bf6244"), Color("9f4a33")], Color("d9c7a8"), HouseBuild._shade(tag_, ""))
 		"brick_brown":
-			size = _brick(s, [Color("8f4a34"), Color("7f4231"), Color("9a553c"), Color("74392c")], Color("cbb797"))
+			size = _brick(s, [Color("8f4a34"), Color("7f4231"), Color("9a553c"), Color("74392c")], Color("cbb797"), HouseBuild._shade(tag_, ""))
 		"brick_yellow":
-			size = _brick(s, [Color("d8b06a"), Color("cfa45e"), Color("e0bb78"), Color("c4985a")], Color("efe2c6"))
+			size = _brick(s, [Color("d8b06a"), Color("cfa45e"), Color("e0bb78"), Color("c4985a")], Color("efe2c6"), HouseBuild._shade(tag_, ""))
 		"straw":
 			size = _straw(s, n)
 		"siding":
@@ -259,13 +260,13 @@ static func _horse(s: Shaped.Soup) -> Vector3:
 
 
 ## Кирпичи поштучно, перевязка через ряд. Лицо в +z, от плоскости стены на сантиметр-два.
-static func _brick(s: Shaped.Soup, cols: Array, mortar: Color) -> Vector3:
+static func _brick(s: Shaped.Soup, cols: Array, mortar: Color, tone: Color) -> Vector3:
 	s.quad(Vector3(-0.6, -0.3, 0.004), Vector3(0.6, -0.3, 0.004), Vector3(0.6, 0.3, 0.004), Vector3(-0.6, 0.3, 0.004), Vector3.BACK, mortar, 0.0, Vector3.ZERO, 0.0)
 	var w := 0.3
 	var h := 0.12
 	if s.far:
 		s.clear()
-		s.quad(Vector3(-0.6, -0.3, 0.018), Vector3(0.6, -0.3, 0.018), Vector3(0.6, 0.3, 0.018), Vector3(-0.6, 0.3, 0.018), Vector3.BACK, cols[0], 28.0, Vector3.ZERO, 0.0)
+		s.quad(Vector3(-0.6, -0.3, 0.018), Vector3(0.6, -0.3, 0.018), Vector3(0.6, 0.3, 0.018), Vector3(-0.6, 0.3, 0.018), Vector3.BACK, tone, FLAT, Vector3.ZERO, 0.0)
 		return Vector3(1.2, 0.6, 0.3)
 	for r in 5:
 		var off := 0.0 if r % 2 == 0 else -w * 0.5

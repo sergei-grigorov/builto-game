@@ -18,6 +18,7 @@ varying mediump vec2 how; // x - сила рисунка, y - 1: тень счи
 
 void vertex() {
 	float kind = floor(UV.x + 0.5);
+	bool brick = sort_of(UV.x) == 28.25;
 	vec3 size = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	vec3 n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 face = abs(NORMAL);
@@ -41,6 +42,7 @@ void vertex() {
 		}
 		spot += fract(along * 0.20833) * 4.8;
 		if (kind == 29.0 && lean > 0.0) spot.x = -spot.x;
+		if (brick) spot *= FINER;
 	} else if (kind >= 12.0 && kind < 25.5 && !cut) {
 		spot += fract(dot(MODEL_MATRIX[3].xyz, vec3(0.37, 0.71, 0.53))) * (kind >= 17.0 ? vec3(3.1, 0.0, 0.0) : vec3(3.1, 1.7, 2.3));
 	}
@@ -51,8 +53,8 @@ void vertex() {
 	if (kind > 27.5) {
 		vec2 q = kind == 29.0 && face.x > 0.2 && face.y > 0.2 ? vec2(spot.z, spot.x * sign(NORMAL.x) * 1.17) : kind == 29.0 ? (face.y > 0.5 ? vec2(spot.z, spot.x) : vec2(spot.x + spot.z, spot.y * 0.3)) : face.y > 0.64 ? spot.xz : side ? vec2(spot.z, -spot.y) : vec2(spot.x, -spot.y);
 		at = vec3(q * 0.4167, kind - 13.0);
-		cast.w -= 1.1;
-		how.x = kind == 30.0 ? 0.3 : 1.0;
+		cast.w += brick ? 0.4 : -1.1;
+		how.x = kind == 30.0 ? 0.3 : brick ? -1.0 : 1.0; // меньше нуля - швы светлее, как у кирпича
 	} else if (cut) {
 		at = vec3(spot.yz + 0.5, 10.0);
 		how.x = 0.35;
@@ -94,8 +96,9 @@ void fragment() {
 #else
 	mediump vec3 c = bright;
 	if (how.y > 0.01) c = mix(c, mix(dusk, bright, sun_at(shade_map, cast.xy, cast.z, 0.8) * 1.163 - 0.163), how.y);
-	if (how.x > 0.01) {
-		mediump vec3 p = mix(vec3(1.0), textureLod(ground, at, cast.w).rgb * 2.0, how.x);
+	if (abs(how.x) > 0.01) {
+		mediump vec3 t = textureLod(ground, at, cast.w).rgb * 2.0;
+		mediump vec3 p = mix(vec3(1.0), how.x < 0.0 ? 2.0 - t : t, abs(how.x));
 		c *= p * (0.75 + 0.25 * p); // рисунок лежит на краске, а не на готовом свете: кривая его чуть усиливает
 	}
 	ALBEDO = c;
