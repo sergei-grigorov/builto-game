@@ -17,6 +17,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.set_weather("clear", 9.0)
 	G.sky.wind = 0.2
 	G.sky.time = 3.42
+	G.folk.seas._next = INF  # глубокое место уже открытое море: встречный пират обстрелял бы и таранил корабль, а меряем сам корабль
 	var a := OS.get_cmdline_user_args()
 	var names: Array = Array(a[3].split(",")) if a.size() > 3 and a[3] != "" else ALL
 	var only: String = a[4] if a.size() > 4 else "rnwmq"
@@ -155,7 +156,10 @@ func _head(t: Node, v: Vehicle, n: String) -> void:
 		var x := -p.xf.origin.z
 		var z := p.xf.origin.x
 		await R.stand(t, Vector3(x - 1.3, main, z))
-		t.ok(await R.walk(t, Vector3(x + 1.2, main, z)), "%s: из бака на нос вышел: %s" % [n, R.at()])
+		var out: bool = await R.walk(t, Vector3(x + 1.2, main, z))
+		if not out:
+			print("      не вышел: палуба %s, на полу %s, держится %s, упёрся %s, ход судна %s, наклон %.3f, здоровье %.0f, еда %.0f, вода %.0f, чужих судов %d" % [G.player.deck == v, G.player.is_on_floor(), G.player._held, R.stop, v.linear_velocity.snappedf(0.01), v.global_basis.y.y, G.player.health, G.player.food, G.player.thirst, G.folk.seas.ships.size()])
+		t.ok(out, "%s: из бака на нос вышел: %s" % [n, R.at()])
 		var side := 1.0 if z >= 0.0 else -1.0
 		var ok := true
 		for k: float in [2.6, 5.0, 8.0]:
@@ -207,6 +211,7 @@ func _volley(t: Node, v: Vehicle) -> void:
 	var most: int = Complement.salvo(G.folk.crew, v)
 	t.ok(n > 0 and n == mini(most, guns.size() / 2), "залп борта: %d, людей хватает на %d, пушек на борту %d" % [n, most, guns.size() / 2])
 	await t.sec(6.0)
+	print("   деталей %d, воды %.1f, пробоин %d, глубина %.1f, чужих судов рядом %s" % [v.parts.size(), v.water, Hole._survey(v).size(), Seaway.depth(v.global_position), G.game.vehicles.get_children().filter(func(o: Node) -> bool: return o != v and (o as Vehicle).global_position.distance_to(v.global_position) < 200.0).map(func(o: Vehicle) -> String: return "%s в %.0f м" % [o.folk, o.global_position.distance_to(v.global_position)])])
 	t.ok(v.global_basis.y.y > 0.95 and v.water < v._room * 0.03, "после залпа ровно и сухо: %.3f" % v.global_basis.y.y)
 
 

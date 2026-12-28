@@ -117,7 +117,8 @@ static func ship_of(t: Build.Piece) -> Ship:
 	var now := Time.get_ticks_msec()
 	if _seen.rid == rid and now < int(_seen.t):
 		var old: Ship = _seen.ship
-		if old.host == null or is_instance_valid(old.host):
+		# Номер киля у копии судна тот же, что у него самого: помнят остов только этого судна, а не чужого с тем же номером.
+		if t.v == old.host and (old.host == null or is_instance_valid(old.host)):
 			if old.host:
 				old.xf = old.host.global_transform * old.keel.xf
 			return old

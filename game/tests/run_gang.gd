@@ -366,6 +366,7 @@ func _ships(t: Node, Y: RefCounted) -> void:
 	var seen := {}
 	var parts := 0
 	var rose := true
+	var lost_ := false
 	for k: float in [0.35, 0.65, 0.9]:
 		b.hull.got = float(b.hull.need) * k
 		# На глазах корпус растёт по детали: ждём, пока стадию доставят.
@@ -377,6 +378,11 @@ func _ships(t: Node, Y: RefCounted) -> void:
 			b.hull.got = float(b.hull.need) * k
 			if int(b.hull.stage) >= want:
 				break
+			if not lost_ and is_instance_valid(b.ship) and not (b.hull.props as Array).all(func(n: int) -> bool: return G.build.parts.has(n)):
+				lost_ = true
+				print("      подпорка пропала: осталось %s из %s, у борта %s" % [(b.hull.props as Array).filter(func(n: int) -> bool: return G.build.parts.has(n)), b.hull.props, b.squad.mates.map(func(m: Dictionary) -> String:
+					var w: Person = b.squad.person(m)
+					return "%.0f м %s" % [w.global_position.distance_to(b.ship.global_position), w._steps[0] if not w._steps.is_empty() else w.state] if w else "нет")])
 			if i % 8 == 0:
 				print("      стадия %d, нужна %d, деталей %d, осталось %s, у борта %s" % [int(b.hull.stage), want, b.ship.parts.size(), b._fit._todo.size() if b._fit else "-", b.squad.mates.map(func(m: Dictionary) -> String:
 					var w: Person = b.squad.person(m)
@@ -402,7 +408,7 @@ func _ships(t: Node, Y: RefCounted) -> void:
 	t.ok(off < 1.0 and not b.ship in Harbor.ships_of(b.home()), "недостроенный корпус стоит, где заложили, и в рейс его не берут: сдвинут на %.1f м" % off)
 	t.ok(seen.has("build"), "у корпуса стучат: %s" % ", ".join(seen.keys()))
 	var props: Array = (b.hull.props as Array).duplicate()
-	t.ok(props.size() == 4 and props.all(func(i: int) -> bool: return G.build.parts.has(i)), "стоит на подпорках")
+	t.ok(props.size() == 4 and props.all(func(i: int) -> bool: return G.build.parts.has(i)), "стоит на подпорках: %s, целы %d" % [props, props.filter(func(i: int) -> bool: return G.build.parts.has(i)).size()])
 	b.job = {"what": "wood", "got": 0.0, "need": 4.0}
 	P.bag.gain({"id": "log", "n": 4})
 	var g0 := float(b.hull.got)

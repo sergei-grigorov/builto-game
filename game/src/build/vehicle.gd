@@ -2488,6 +2488,7 @@ func _lost(s: PhysicsDirectBodyState3D, o: Vehicle) -> float:
 func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
 	var other: Vehicle = null
 	var lost_v := 0.0
+	var told := false
 	for i in s.get_contact_count():
 		if s.get_contact_collider_object(i) is CharacterBody3D:
 			continue  # возница и люди на палубе едут вместе с ней, а человек на пути - не скала: доски от него не ломаются
@@ -2495,26 +2496,30 @@ func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
 		var o := s.get_contact_collider_object(i) as Vehicle
 		# Бьёт встречная скорость: стоящему судну достаётся от того, кто в него пришёл.
 		var v := -(_speed_in - (o._speed_in if o and not o.freeze else Vector3.ZERO)).dot(n)
-		if o:
-			# Нос входит меж досок, и касание приходится на торцы и кромки, поперёк хода: удар тогда виден по тому, сколько хода потеряно разом.
-			if o != other:
-				other = o
-				lost_v = _lost(s, o)
-			v = maxf(v, lost_v)
-		if v > 3.4:
-			var sh := s.get_contact_local_shape(i)
-			if _rolls_over(sh, s.get_contact_collider_position(i)):
-				continue
-			if o and folk != "" and (G.player.vehicle == o or o.folk == "" and G.player.deck == o):
+		if o and o != other:
+			other = o
+			told = false
+			lost_v = _lost(s, o)
+		if maxf(v, lost_v if o else 0.0) <= 3.4:
+			continue
+		var sh := s.get_contact_local_shape(i)
+		if _rolls_over(sh, s.get_contact_collider_position(i)):
+			continue
+		# Нос входит меж досок, и касание приходится на торцы и кромки, поперёк хода: что таранят, люди судят и по потерянному ходу.
+		# А доски ломает лишь удар в борт: иначе суда, что трутся бортами на волне, дырявили бы друг друга.
+		if o and not told:
+			told = true
+			if folk != "" and (G.player.vehicle == o or o.folk == "" and G.player.deck == o):
 				G.folk.hole.struck.call_deferred(self, s.get_contact_local_position(i), true)  # таранят судном игрока
-			_crash.call_deferred(sh, v, s.get_contact_local_position(i))
-			if o and o.freeze:
-				# Судно в рейсе ведут по месту, и само удара оно не чует: считаем его за него.
-				var at := s.get_contact_collider_position(i)
-				if o.folk != "" and (G.player.vehicle == self or folk == "" and G.player.deck == self):
-					G.folk.hole.struck.call_deferred(o, at, true)
-				o._crash.call_deferred(s.get_contact_collider_shape(i), v, at)
-			break
+			if o.freeze and o.folk != "" and (G.player.vehicle == self or folk == "" and G.player.deck == self):
+				G.folk.hole.struck.call_deferred(o, s.get_contact_collider_position(i), true)
+		if v <= 3.4:
+			continue
+		_crash.call_deferred(sh, v, s.get_contact_local_position(i))
+		if o and o.freeze:
+			# Судно в рейсе ведут по месту, и само удара оно не чует: считаем его за него.
+			o._crash.call_deferred(s.get_contact_collider_shape(i), v, s.get_contact_collider_position(i))
+		break
 
 
 func _crash(shape: int, v: float, where: Vector3) -> void:
