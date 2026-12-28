@@ -62,7 +62,11 @@ var step_us := 0  # счёт всех шагов физики вместе с д
 var step_n := 0
 
 
+var marks := {}  # место -> кадры с засечками частей, см. Laps
+
+
 func frame(cpu: float, wall: float, steps: int) -> void:
+	var took := Laps.take()
 	var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	var objects := int(Performance.get_monitor(Performance.OBJECT_COUNT))
 	var more := "узлов %+d, объектов %+d" % [nodes - _nodes, objects - _objects]
@@ -75,6 +79,11 @@ func frame(cpu: float, wall: float, steps: int) -> void:
 	# Ограничитель частоты спит до 16.7 мс, это не остановка. Дольше - главный поток чего-то ждал.
 	var ms := maxf(cpu, wall if wall > 34.0 else 0.0)
 	all[now].append(ms)
+	(marks.get_or_add(now, []) as Array).append([cpu, took, "; ждал %.0f, шагов %d, %s" % [maxf(wall - cpu, 0.0), steps, more]])
+	if (marks[now] as Array).size() > 64:
+		# Держим только худшие: прогон долгий.
+		(marks[now] as Array).sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
+		(marks[now] as Array).resize(8)
 	if ms > LONG:
 		slow.append([ms, cpu, now, Engine.get_process_frames()])
 		print("ДОЛГО %.0f мс (считал %.0f, шагов физики %d за %.0f мс, %s) %s, у игрока %s" % [ms, cpu, steps, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, more, now, P.global_position.round()])
@@ -206,6 +215,7 @@ func run(t: Node, seed_v: int) -> void:
 	P.set_physics_process(false)
 	_at(out)
 	await t.sec(12.0)
+	Laps.on = true
 	var tick := Tick.new()
 	tick.host = self
 	t.add_child(tick)
@@ -218,6 +228,9 @@ func run(t: Node, seed_v: int) -> void:
 		var q: Array = all[k].duplicate()
 		q.sort()
 		print("  %-22s кадров %5d, середина %.1f, p99 %.1f, худшие %s" % [k, q.size(), q[q.size() / 2], q[int(q.size() * 0.99)], str(q.slice(-4).map(func(e: float) -> int: return roundi(e)))])
+	Laps.on = false
+	for k: String in marks:
+		Laps.told(k, marks[k])
 	slow.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
 	t.ok(slow.is_empty() or slow[0][0] < LIMIT, "самый долгий кадр %.0f мс, дольше 40: %d, дольше %d: %d" % [slow[0][0] if not slow.is_empty() else 0.0, slow.filter(func(e: Array) -> bool: return e[0] > 40.0).size(), int(LONG), slow.size()])
 	tell_homes()

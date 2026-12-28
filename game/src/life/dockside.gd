@@ -53,6 +53,8 @@ static func _quays(p: Dictionary) -> Array:
 	return [[G.arr_xf(p.xf), float(p.len)]] + (p.get("wings", []) as Array).map(func(q: Array) -> Array: return [G.arr_xf(q[0]), float(q[1])])
 
 
+const UNDER := 3.0  # кто не глубже этого под мостовой, тот лезет на неё, а не плывёт под плитами
+
 static var _paves: Array = []  # мостовые и пирсы вокруг: [обратный кадр, полудлина, от, до, высота, середина]
 static var _paves_t := -1
 
@@ -62,9 +64,12 @@ static func pave(p: Vector3) -> float:
 	if _paves_t < 0 or now > _paves_t or now < _paves_t - 5000:
 		_paves_t = now + 1000
 		_paves.clear()
-		for id: String in G.folk._live if G.folk else {}:
-			var v: Dictionary = G.folk.villages.get(id, {})
+		# Порт стоит и тогда, когда до самого города далеко и жизнь в нём ещё не идёт: набережная под ногами та же.
+		for id: String in G.folk.villages if G.folk else {}:
+			var v: Dictionary = G.folk.villages[id]
 			var port := _port(v)
+			if v.get("shore") == null or G.player and G.flat(v.p).distance_to(G.flat(G.player.global_position)) > 420.0:
+				continue
 			if port.is_empty() and v.get("shore") != null and "pier" in v.get("done", []) and not (v.done[-1] == "pier" and not (v.get("queue", []) as Array).is_empty()):
 				# Деревенские мостки: без них дальний брёл по дну сквозь настил и таким же оказывался вблизи.
 				var w := G.folk._shore_xf(v)
@@ -74,6 +79,20 @@ static func pave(p: Vector3) -> float:
 			for q: Array in _quays(port):
 				var f: Transform3D = q[0]
 				_paves.append([f.affine_inverse(), float(q[1]) * 0.5, -0.2, Port.DEEP, f.origin.y + 0.055, f.origin])  # булыжник пухлый: ноги на нём, см. Boarding.skin
+			var list := _quays(port)
+			var turn := signf(((list[0][0] as Transform3D).affine_inverse() * (list[-1][0] as Transform3D).origin).x)
+			for i in range(1, list.size()):
+				# Угол между участками: спереди узкий, а в бухте к суше шире.
+				var one: Transform3D = list[i - 1][0]
+				var two: Transform3D = list[i][0]
+				var a := one * Vector3(turn * float(list[i - 1][1]) * 0.5, 0, 0)
+				var b := two * Vector3(-turn * float(list[i][1]) * 0.5, 0, 0)
+				var back := (one.basis.z + two.basis.z).normalized()
+				var x := Transform3D(Basis(Vector3.UP.cross(back), Vector3.UP, back), (a + b) * 0.5)
+				var half := a.distance_to(b) * 0.5
+				var deep := (a + one.basis.z * Port.DEEP * 0.5).distance_to(b + two.basis.z * Port.DEEP * 0.5) * 0.5
+				_paves.append([x.affine_inverse(), half + 0.4, -0.2, Port.DEEP - 0.4, x.origin.y - 0.03, x.origin])
+				_paves.append([x.affine_inverse(), deep + 0.2, Port.DEEP * 0.5, Port.DEEP - 0.4, x.origin.y - 0.03, x.origin])
 			for q: Dictionary in _piers(port):
 				var a := G.vec(q.root)
 				var b := G.vec(q.tip)
@@ -470,9 +489,24 @@ static func _along(p: Dictionary, from: Vector3, to: Vector3) -> Array:
 		return best
 	var a: int = near.call(from)
 	var c: int = near.call(to)
+	if a >= 0 and c < 0:
+		var home := _along(p, to, from)  # с набережной в город - той же дорогой, что из города
+		home.reverse()
+		return home
 	if c < 0 or a == c:
 		return []
 	var f: Transform3D = all[c][0]
+	if a < 0 and all.size() > 1:
+		# Берег изогнут, и прямая к дальнему участку идёт по воде: на мостовую выходят там, куда дойдут посуху.
+		var order := range(all.size())
+		order.sort_custom(func(i: int, j: int) -> bool: return absi(i - c) < absi(j - c))
+		for i: int in order:
+			var g: Transform3D = all[i][0]
+			var half := float(all[i][1]) * 0.5 - 1.0
+			var back := g.affine_inverse()
+			var on := g * Vector3(clampf((back * (to if i == c else from)).x, -half, half), 0, 2.4)
+			if (back * from).z > Port.DEEP and _dry(from, on):
+				return [on] + (_along(p, on, to) if i != c else [])
 	if a < 0:
 		var o := f.affine_inverse() * to
 		var side := f.affine_inverse() * from
@@ -488,6 +522,16 @@ static func _along(p: Dictionary, from: Vector3, to: Vector3) -> Array:
 			out.append(g * Vector3(way * (float(all[e[0]][1]) * 0.5 - 0.6), 0, 2.4))
 		i += step
 	return out
+
+
+## Нет ли на прямой воды по пояс: мостовая и пирсы над водой - суша.
+static func _dry(a: Vector3, b: Vector3) -> bool:
+	var n := ceili(G.flat(b - a).length() / 1.5)
+	for i in range(1, n):
+		var o := a.lerp(b, float(i) / n)
+		if _deep(o) > 0.6 and pave(Vector3(o.x, b.y + 1.0, o.z)) == -INF:
+			return false
+	return true
 
 
 ## Направление к месту по дороге порта. memo помнит её между кадрами.
@@ -2572,8 +2616,12 @@ static func moorings(v: Dictionary, used: Array) -> Array:
 		var way := f.basis * Vector3(0, 0, -1)
 		for i in 6:
 			var o := f * Vector3(float(e[1]) * (float(e[0][1]) * 0.5 + 3.0 + i * 3.3), 0, 0)
-			for r in range(-9, 18):
+			# Кромку ищут от суши. У изгиба берега вода начинается далеко за набережной: оттуда лодки оказывались в двадцати шагах от
+			# берега, и гребцы плыли к ним.
+			for r in range(-26, 18):
 				var c := o + way * r
+				if r == -26 and _deep(c) > 0.35:
+					break
 				if _deep(c) > 0.35 and _deep(c + way * 2.8) > 0.5:
 					if free.call(c + way * 1.4, 1.2):
 						put.call(c + way * 1.4, f.basis.get_euler().y + PI)
@@ -2589,7 +2637,14 @@ static func moorings(v: Dictionary, used: Array) -> Array:
 					put.call(c, f.basis.get_euler().y + PI * 0.5 + 0.5 * sin(x * 1.7))
 					x += 3.0
 				x += 1.5
-	return out
+	# Выходят в море с первых мест: там, куда до лодки идти посуху, а не плыть.
+	var near_ := out.filter(func(q: Array) -> bool: return at_hand(v, q[0]))
+	return near_ + out.filter(func(q: Array) -> bool: return not at_hand(v, q[0]))
+
+
+## Дотянется ли до этой лодки гребец с берега или настила.
+static func at_hand(v: Dictionary, at: Vector3) -> bool:
+	return G.flat(step_out(v, at)).distance_to(G.flat(at)) < 6.0
 
 
 ## Суда вокруг порта для разметки: [точка, радиус].

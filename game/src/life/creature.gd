@@ -82,6 +82,7 @@ func setup(k: String) -> void:
 	add_child(cs)
 	_body = Node3D.new()
 	add_child(_body)
+	Laps.made(&"зверь")
 	_sk = Limbs.new()
 	_body.add_child(_sk)
 	_sk.setup("a_" + k, G.meta.beast, G.meta.beast_parent, "solid:skin")
@@ -329,7 +330,7 @@ static func glide(n: CharacterBody3D, dir: Vector3, sp: float, yaw: float, dt: f
 	var p := n.global_position + Vector3(-sin(yaw), 0, -cos(yaw)) * sp * dt
 	p.y = G.world.surface(p.x, p.z, n.global_position.y + 2.0)
 	var pave := Dockside.pave(p)
-	if pave > p.y and n.global_position.y > pave - 2.0:
+	if pave > p.y and n.global_position.y > pave - Dockside.UNDER:
 		p.y = pave  # набережная и пирс - не дно под ними
 	if p.y > n.global_position.y + 0.7:
 		# Крутой уступ: сперва забирается, потом идёт дальше.
@@ -381,6 +382,15 @@ func _look_out(dt: float, dist: float) -> void:
 
 
 func _physics_process(dt: float) -> void:
+	if not Laps.on:
+		_each_step(dt)
+		return
+	var since := Laps.open()
+	_each_step(dt)
+	Laps.shut(&"шаг зверей", since)
+
+
+func _each_step(dt: float) -> void:
 	if _lived == Engine.get_process_frames() and _acc + dt <= 3.0 * STEP - 0.004 and not rider and not yoke:
 		# В этом кадре уже жил: остальные его шаги физики только едет дальше, см. due.
 		_acc += dt

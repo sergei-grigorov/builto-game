@@ -79,6 +79,7 @@ func size_of(st: Dictionary) -> Vector3:
 
 
 func spawn(st: Dictionary, xf: Transform3D, vel: Vector3, still := false) -> LooseItem:
+	Laps.made(&"вещь")
 	var b := LooseItem.new()
 	b.setup(st, size_of(st))
 	b.freeze = still  # до входа в мир: иначе физика заводит падающее тело и тут же переделывает
@@ -224,6 +225,15 @@ func drop(st: Dictionary, p: Vector3, vel := Vector3.ZERO) -> LooseItem:
 
 
 func _process(dt: float) -> void:
+	if not Laps.on:
+		_each_frame(dt)
+		return
+	var since := Laps.open()
+	_each_frame(dt)
+	Laps.shut(&"вещи", since)
+
+
+func _each_frame(dt: float) -> void:
 	_shed()
 	if G.player != null:
 		spill.step(dt)

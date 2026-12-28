@@ -125,6 +125,7 @@ func _ride() -> Transform3D:
 
 ## Снять неподвижное заново.
 func _shoot(eye: Vector3, sun: Vector3) -> void:
+	Laps.made(&"снимок теней")
 	# Солнце идёт, и длинная тень едет быстрее короткой: снимаем так часто, чтобы её край сдвигался меньше чем на полточки карты.
 	_tick = 0.2 if _busy(eye) else clampf(0.88 * sun.y * sun.y, 0.2, 0.7)
 	_was = eye

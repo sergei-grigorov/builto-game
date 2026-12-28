@@ -105,6 +105,7 @@ func update_around(p: Vector3) -> void:
 			_want[k] = need[k]
 	_tiles_around(p)
 	_tick = 0.0
+	_turn = 0  # сперва вырез в дальней земле: ушедшие куски уже спрятаны
 	if _cols.size() > 900:
 		_cols.clear()
 
@@ -313,6 +314,15 @@ static func _mesh(parts: Array) -> ArrayMesh:
 
 
 func _process(dt: float) -> void:
+	if not Laps.on:
+		_each_frame(dt)
+		return
+	var since := Laps.open()
+	_each_frame(dt)
+	Laps.shut(&"земля", since)
+
+
+func _each_frame(dt: float) -> void:
 	if G.world == null:
 		return
 	if not _after.is_empty():
@@ -376,6 +386,7 @@ func _process(dt: float) -> void:
 			break
 		_running -= 1
 		n += 1 if _apply(got[i]) else 0
+		Laps.made(&"кусок земли")
 	G.spent(began)
 	if not _grass_dirty.is_empty():
 		_grass_wait -= dt
@@ -385,10 +396,16 @@ func _process(dt: float) -> void:
 	bumps.step()
 	_tick -= dt
 	if _tick < 0.0:
-		_tick = 0.25
-		bumps.tick(G.player.camera.global_position if G.player and G.player.camera else Vector3.ZERO)
-		_update_rects()
-		_show_tiles()
+		# Три обхода, каждый раз в четверть секунды, но не в одном кадре.
+		_turn = (_turn + 1) % 3
+		_tick = 0.25 / 3.0
+		var now: bool = G.player == null or not G.player.active
+		if now or _turn == 0:
+			bumps.tick(G.player.camera.global_position if G.player and G.player.camera else Vector3.ZERO)
+		if now or _turn == 1:
+			_update_rects()
+		if now or _turn == 2:
+			_show_tiles()
 
 
 ## Пещера уходит под куски, которые видны с поверхности: без её продолжения в устье зияла бы дыра в пустоту.
@@ -419,6 +436,7 @@ func _reach() -> void:
 					_deep_done = false
 
 
+var _turn := 0
 var _waste: Array[Node] = []  # куски, от которых ушли: уже спрятаны, убираем понемногу
 
 
@@ -431,6 +449,7 @@ func _stage(batch: Dictionary) -> bool:
 	if i >= (batch.got as Array).size():
 		return true
 	batch.set = i + 1
+	Laps.made(&"часть куска")
 	var g: Array = batch.got[i]
 	var q := {"mi": null, "body": null}
 	_place(q, Vector3(g[0]) * CHUNK * (0.5 if g[1] else 1.0), g[3], g[4], g[5], g[6], g[7])
@@ -598,7 +617,14 @@ func _lava_at(k: Vector3i) -> void:
 # --- дальние плитки
 
 
+var _tiles_at := Vector3i(99999, 0, 0)
+
+
 func _tiles_around(p: Vector3) -> void:
+	var here := Vector3i(floori(p.x / 64.0), far_range, floori(p.z / 64.0))
+	if here == _tiles_at:
+		return  # дальние плитки меняются вчетверо реже ближних кусков
+	_tiles_at = here
 	var need := {}
 	for q: Array in [[64.0, 2 + far_range, 16], [256.0, 2 + far_range, 16]]:
 		var s: float = q[0]

@@ -11,6 +11,8 @@ var _pic: Image
 var _tex: ImageTexture
 var _have := {}
 var _dirty := false
+var _soon := false  # плитка у самых ног: ждать нельзя
+var _wait := 0  # кадров до следующей отправки: на каждой границе плиток приходит семь, и каждая гнала в видеопамять весь мегабайт
 var _held: Array[Callable] = []  # ждёт, пока сменится сама земля
 
 
@@ -65,6 +67,8 @@ func _done(k: Vector2i, ver: int, b: PackedByteArray) -> void:
 		return
 	_pic.blit_rect(Image.create_from_data(64, 64, false, Image.FORMAT_RGBA8, b), Rect2i(0, 0, 64, 64), Vector2i(posmod(k.x, SIDE), posmod(k.y, SIDE)) * 64)
 	_dirty = true
+	var p := G.player.global_position if G.player else Vector3.ZERO
+	_soon = _soon or G.player == null or not G.player.active or maxi(absi(k.x - floori(p.x / 16.0)), absi(k.y - floori(p.z / 16.0))) < 2
 
 
 ## Раз за кадр: всё пришедшее уходит в видеопамять одной отправкой.
@@ -73,6 +77,9 @@ func flush() -> void:
 	_held = []
 	for f: Callable in held:
 		f.call()
-	if _dirty:
+	_wait -= 1
+	if _dirty and (_soon or _wait <= 0):
+		_soon = false
+		_wait = 12
 		_dirty = false
 		_tex.update(_pic.duplicate())  # отдельный поток отрисовки прочтёт её позже, а мы ещё будем в ней рисовать

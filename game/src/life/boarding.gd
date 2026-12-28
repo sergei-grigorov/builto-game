@@ -114,8 +114,19 @@ static func over(b: Node3D, inside: Vector3, outside: Vector3) -> Array:
 	e.y = float(s[2]) + 0.04
 	var o := t * (a + d * (k + 0.4))
 	o.y = sole(o)
-	if outside.y - o.y > 0.7 and G.flat(outside - t * e).length() < 2.2:
-		o = outside  # рядом стенка: с борта прямо на неё, а не через воду
+	if outside.y - o.y > 0.7:
+		# Рядом стенка или настил: с борта прямо на их край, а не через воду к середине пирса.
+		var rim := t * e
+		var way := (outside - rim) * Vector3(1, 0, 1)
+		var r := 0.2
+		while r <= minf(way.length(), 2.6):
+			var q := rim + way.normalized() * r
+			q.y = outside.y
+			if sole(q, outside.y) > outside.y - 0.5:
+				q = rim + way.normalized() * minf(r + 0.35, way.length())
+				o = Vector3(q.x, sole(Vector3(q.x, outside.y, q.z), outside.y), q.z)
+				break
+			r += 0.2
 	return [t * e, o]
 
 
@@ -128,7 +139,7 @@ static func sole(p: Vector3, aim := -INF) -> float:
 		y = (h.position as Vector3).y + skin(h)
 	else:
 		var pave := Dockside.pave(p)
-		if pave > y and p.y > pave - 2.0:
+		if pave > y and p.y > pave - (Dockside.UNDER if aim > pave - 1.0 else 2.0):
 			y = pave
 	var l := G.water.level(p)
 	return l - Person.DRAFT if l > -900.0 and l - y > Person.SWIM else y
@@ -358,7 +369,7 @@ func _plod(q: Person, dt: float) -> void:
 		q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), 1.0 - exp(-dt * 8.0))
 	var aim := pts[0].y
 	rising = false
-	if sole(_at, aim) > _at.y + 0.7:
+	if sole(_at, aim) > _at.y + 0.3:
 		sp = 0.0  # уступ: сперва забирается
 		rising = true
 	elif d.length() <= sp * dt:
@@ -367,7 +378,7 @@ func _plod(q: Person, dt: float) -> void:
 	else:
 		_at += d.normalized() * sp * dt
 	var y := sole(_at, aim)
-	_at.y = move_toward(_at.y, y, dt * (4.0 if y < _at.y + 0.7 else CLIMB * 2.0))
+	_at.y = move_toward(_at.y, y, dt * (4.0 if y < _at.y + 0.3 else CLIMB * 2.0))
 	if pts.is_empty() and _legs.is_empty() and absf(_at.y - y) > 0.05:
 		pts.append(_at)  # дошёл, но ещё не встал на обе ноги
 

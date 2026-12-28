@@ -502,6 +502,15 @@ func _ashore() -> void:
 
 
 func _physics_process(dt: float) -> void:
+	if not Laps.on:
+		_each_step(dt)
+		return
+	var since := Laps.open()
+	_each_step(dt)
+	Laps.shut(&"шаг людей", since)
+
+
+func _each_step(dt: float) -> void:
 	if _lived == Engine.get_process_frames() and _acc + dt <= 3.0 * Creature.STEP - 0.004 and not _placed and boarding == null and not _veiled and _thin <= 0.0:
 		# В этом кадре уже жил, а шагов физики в нём несколько: только едет дальше. Расспрашивать его заново незачем, см. Creature.due.
 		_acc += dt
@@ -831,7 +840,7 @@ func _physics_process(dt: float) -> void:
 				var wl := G.water.level(global_position)
 				if wl > -900.0 and not _afloat and global_position.y > wl + 0.15 and not _footed(p2 + e.normalized() * 0.3, global_position.y, wl):
 					p2 = global_position  # с пирса в воду не выталкивают
-				global_position = Vector3(p2.x, maxf(G.world.surface(p2.x, p2.z, p2.y + 1.0), Dockside.pave(p2) if p2.y > Dockside.pave(p2) - 2.0 else -INF) if _gate.is_empty() or not Doorway.inside(_gate, p2) else p2.y, p2.z)
+				global_position = Vector3(p2.x, maxf(G.world.surface(p2.x, p2.z, p2.y + 1.0), Dockside.pave(p2) if p2.y > Dockside.pave(p2) - Dockside.UNDER else -INF) if _gate.is_empty() or not Doorway.inside(_gate, p2) else p2.y, p2.z)
 		var y := global_position.y
 		var up := not _gate.is_empty() and _gate_home == home and Doorway.inside(_gate, global_position)
 		if sp > 0.0 and not up and d < 70.0 and _level < -900.0:
@@ -841,6 +850,9 @@ func _physics_process(dt: float) -> void:
 				var j := _jostle(dir, sp, e)
 				dir = j[0]
 				sp = j[1]
+		if sp > 0.0 and not up and d < 70.0:
+			dir = _past_pens(dir)  # и издали загон обходят, а не идут сквозь жерди
+			collision_mask = G.SOLID
 		_yaw = Creature.glide(self, dir.normalized(), sp, _yaw, dt, DRAFT * scale.y)
 		if up:
 			global_position.y = y + lift  # под ногами пол, а не земля под домом
@@ -969,9 +981,27 @@ func _stand_up(dt: float, d: float, was: float) -> void:
 		_rise_to = (h.position as Vector3).y + Boarding.skin(h) - p.y if not h.is_empty() else 0.0
 		if _rise_to > STEP and not is_nan(lofty(h)):
 			_rise_to = 0.0  # через стол и бочку поверху не ходят
+		elif _rise_to > STEP:
+			_over_rail(p, h, dt)
 	_rise = move_toward(was, _rise_to, dt * 8.0)
 	global_position.y += _rise
 	_rose_at = global_position
+
+
+## Под ногами жердь загона. Идёт внутрь или наружу - перелезает поверху, а не стоит на нижней жерди, пройдя сквозь верхнюю; остановился тут -
+## отходит в сторону.
+func _over_rail(p: Vector3, h: Dictionary, dt: float) -> void:
+	var q: Build.Piece = G.build.piece_at(h.collider, h.shape)
+	if q == null or q.item != "stick":
+		return
+	if state != "walk":
+		var z := (q.xf.basis.z * Vector3(1, 0, 1)).normalized()
+		global_position += z * (1.0 if z.dot(p - q.xf.origin) >= 0.0 else -1.0) * 0.8 * dt
+		_rise_t = 0.0
+		return
+	var top := G.ray(p + Vector3(0, 1.6, 0), p + Vector3(0, 0.75, 0), G.LAYER_BUILD)
+	if not top.is_empty():
+		_rise_to = (top.position as Vector3).y - p.y
 
 
 const SWIM := 1.05  # вода глубже этого, в росте жителя, - поплыл; мельче - бредёт

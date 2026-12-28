@@ -352,6 +352,15 @@ func wash(tiles: Array, p: Vector3) -> void:
 
 
 func _process(dt: float) -> void:
+	if not Laps.on:
+		_each_frame(dt)
+		return
+	var since := Laps.open()
+	_each_frame(dt)
+	Laps.shut(&"вода", since)
+
+
+func _each_frame(dt: float) -> void:
 	clock += dt
 	RenderingServer.global_shader_parameter_set("sea", Vector4(amp, clock, G.sky.gloom, G.sky.ice))
 	Bilge.sync()

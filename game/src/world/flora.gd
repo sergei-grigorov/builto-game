@@ -101,6 +101,15 @@ func settled() -> bool:
 
 
 func _process(dt: float) -> void:
+	if not Laps.on:
+		_each_frame(dt)
+		return
+	var since := Laps.open()
+	_each_frame(dt)
+	Laps.shut(&"лес", since)
+
+
+func _each_frame(dt: float) -> void:
 	var began := Time.get_ticks_usec()
 	if _lawn != null:
 		_lawn.flush()
@@ -360,13 +369,16 @@ func _show() -> void:
 		_assemble(best)
 		quota -= 1
 	_dim_t -= get_process_delta_time()
-	if _dim and (_dim_t < 0.0 or not play):
+	if not _cast_due.is_empty():
+		_cast_some(6)
+	elif _dim and (_dim_t < 0.0 or not play):
 		_dim = false
 		_dim_t = 0.25
 		_shadows()
 
 
 func _assemble(g: Vector3i) -> void:
+	Laps.made(&"ступень леса")
 	_stale.erase(g)
 	var t := _side(g.y)
 	var all := {}
@@ -554,11 +566,22 @@ func _shadows() -> void:
 		if not all.has(m):
 			_casters[m].queue_free()
 			_casters.erase(m)
-	for m: String in all:
+	_cast_due = all
+	if G.player == null or not G.player.active:
+		_cast_some(999)
+
+
+var _cast_due: Dictionary = {}  # тени, которым ещё отдать новые места
+
+
+## Видов вокруг три десятка: по нескольку за кадр.
+func _cast_some(most: int) -> void:
+	for m: String in _cast_due.keys().slice(0, most):
 		if not _casters.has(m):
 			_casters[m] = _crowd(m, G.mat("caster"))
 			Shade.cast(_casters[m], true, true)
-		_fill(_casters[m], all[m])
+		_fill(_casters[m], _cast_due[m])
+		_cast_due.erase(m)
 
 
 ## Всё, чем нарисованы растения, с именами: [[ступень, имя сетки, узел]]. Замерам и проверкам.
@@ -785,6 +808,7 @@ func _exit_tree() -> void:
 
 
 func _plant_cell(q: Dictionary) -> void:
+	Laps.made(&"клетка леса")
 	var k: Vector2i = q.k
 	var body: StaticBody3D = null
 	for e: Array in q.solids:

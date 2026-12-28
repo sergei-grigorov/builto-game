@@ -247,6 +247,15 @@ func set_weather(w: String, days := 0.3) -> void:
 
 
 func _process(dt: float) -> void:
+	if not Laps.on:
+		_each_frame(dt)
+		return
+	var since := Laps.open()
+	_each_frame(dt)
+	Laps.shut(&"небо и тени", since)
+
+
+func _each_frame(dt: float) -> void:
 	if G.world == null or G.player == null:
 		return
 	if G.player.active:

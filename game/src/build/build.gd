@@ -319,6 +319,7 @@ static func _kind(lod: int, puff: bool, clad_: bool, painted: bool) -> int:
 
 ## Поставить готовую деталь.
 func place(p: Piece, calm := false) -> int:
+	Laps.made(&"деталь")
 	var item := p.item
 	var data := p.data
 	var dp: Dictionary = Items.get_def(item).get("part", {"stuff": "wood", "mesh": "p_plank"})
@@ -524,6 +525,7 @@ func _refine(k: Vector3i, r: Dictionary) -> bool:
 
 
 func _wake_region(k: Vector3i) -> void:
+	Laps.made(&"участок проснулся")
 	var r: Dictionary = _regions[k]
 	if r.live:
 		return
@@ -587,6 +589,7 @@ func _rouse(until: int) -> void:
 
 
 func _sleep_region(k: Vector3i) -> void:
+	Laps.made(&"участок уснул")
 	var r: Dictionary = _regions[k]
 	r.live = false
 	for b: Node in r.bodies:
@@ -1256,6 +1259,7 @@ var _times := 0  # сколько участков нарисовано
 
 
 func _finish(j: Dictionary) -> void:
+	Laps.made(&"участок")
 	var r: Dictionary = _regions[j.k]
 	_times += 1
 	r.no = _times
@@ -2302,6 +2306,15 @@ func _patrol() -> void:
 
 
 func _process(dt: float) -> void:
+	if not Laps.on:
+		_each_frame(dt)
+		return
+	var since := Laps.open()
+	_each_frame(dt)
+	Laps.shut(&"постройки", since)
+
+
+func _each_frame(dt: float) -> void:
 	if G.player == null:
 		return
 	_tick -= dt
@@ -2333,7 +2346,10 @@ func _process(dt: float) -> void:
 	if _tick < 0.0 and not (_dirty.is_empty() and _shaken.is_empty()):
 		_tick = 0.12
 		_solve()
+	var mark := Laps.open()
 	_patrol()
+	Laps.shut(&"постройки: обход", mark)
+	mark = Laps.open()
 	var began := Time.get_ticks_usec()
 	_rouse(began + G.spare(1200))
 	G.spent(began)
@@ -2379,6 +2395,8 @@ func _process(dt: float) -> void:
 			_held[_slow.k] = _slow
 			_slow = {}
 		G.spent(began)
+	Laps.shut(&"постройки: сбор участка", mark)
+	mark = Laps.open()
 	# За кадр встаёт один участок, ближний первым. Чего ещё ждут от рабочего потока, стоят прежними.
 	var done: Variant = null
 	best = INF
@@ -2410,6 +2428,7 @@ func _process(dt: float) -> void:
 			for n: Node in (j.fresh as Dictionary).values():
 				n.queue_free()  # пока готовили, такую кучу участок уже завёл
 		G.spent(began)
+	Laps.shut(&"постройки: вставка участка", mark)
 
 
 const STANDS: Array[String] = ["table", "bed", "chest", "barrel", "sit", "workbench", "rug"]  # стоит на полу, а не держится за стену

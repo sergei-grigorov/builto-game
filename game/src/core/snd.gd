@@ -221,6 +221,15 @@ func loop(n: String, vol: float) -> void:
 
 
 func _process(dt: float) -> void:
+	if not Laps.on:
+		_each_frame(dt)
+		return
+	var since := Laps.open()
+	_each_frame(dt)
+	Laps.shut(&"звук", since)
+
+
+func _each_frame(dt: float) -> void:
 	for n: String in _loops.keys():
 		var q: Array = _loops[n]
 		q[1] = move_toward(q[1], q[2], dt * 0.6)

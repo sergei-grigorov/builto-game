@@ -761,6 +761,15 @@ static func _deck(f: Transform3D, l: float, ends: Array) -> Array:
 	return out
 
 
+## Причальные тумбы стоят по краю набережной, но не посреди входа на пирс: в них упирались и шли сквозь них.
+static func _unpost(list: Array, x: float, wide: float) -> void:
+	for i in range(list.size() - 1, -1, -1):
+		var q: Array = list[i]
+		var o := (q[1] as Transform3D).origin
+		if q[0] == "log" and (q[3] as Dictionary).has("nail") and absf(o.x - x) < wide * 0.5 + 0.15 and o.z < 1.0:
+			list.remove_at(i)
+
+
 ## Угол между двумя участками набережной: стенка от края до края и мостовая, которая закрывает клин за ней.
 ## a и b - края участков, z1 и z2 - куда у них суша.
 static func _joint(a: Vector3, b: Vector3, z1: Vector3, z2: Vector3, side: float) -> Array:
@@ -834,6 +843,11 @@ static func stall(k: int) -> Array:
 ## Участок набережной дальше главного. no - какой по счёту: торговый пирс, рыбацкие мостки, снова пирс.
 static func _wing(f: Transform3D, l: float, side: float, no: int, last: bool, tone: int, into: Dictionary) -> Array:
 	var out := _deck(f, l, [side] if last else [])
+	if no % 2 == 0:
+		_unpost(out, side * -l * 0.12, 3.4)
+	else:
+		for i in 3:
+			_unpost(out, (i - 1) * l * 0.31, 1.7)
 	var yaw := f.basis.get_euler().y
 	var sea := -TOP + 0.1
 	var w3 := func(x: float, y: float, z: float) -> Array: return G.arr(f * Vector3(x, y, z))
@@ -887,6 +901,7 @@ static func plan(v: Dictionary, q: Dictionary) -> Array:
 	var tone := absi(hash(str(v.id)))
 	var wings: Array = q.get("wings", [])
 	out.append_array(_deck(f, l, [-side] if not wings.is_empty() else [-1.0, 1.0]))
+	_unpost(out, side * -l * 0.32, 3.4)
 	# Лестница к воде и место для шлюпок.
 	var bx := side * -l * 0.12
 	for i in 5:

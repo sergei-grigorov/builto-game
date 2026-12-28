@@ -78,6 +78,9 @@ class Meter extends Node:
 			for b: Variant in [q.boarding.base, _boat(q), _ship(q), Dockside.hull_at(p, 1.5)]:
 				if is_instance_valid(b) and _by(b, p):
 					near = true
+			for c: Dockside.Craft in G.folk.dockside.craft.values():
+				# Отвезли и вышли: лодка снова из тех, что стоят у берега рядом и нарисованы все разом, узла у неё нет.
+				near = near or c._idle.any(func(e: Array) -> bool: return G.flat(e[0]).distance_to(G.flat(p)) < 3.4)
 			how = 1.0
 			kind = "" if near or _under(q, p, 0.25) - p.y > -0.4 else "over"
 		elif _sits(q, p):
@@ -415,6 +418,30 @@ func _g(mins: float) -> void:
 		_sum(m, str(w.name))
 
 
+## Дороги порта по чертежу: от склада и из города к концу каждого пирса и обратно - по мостовой, доскам и суше, нигде не по воде.
+func _roads(w: Dictionary) -> void:
+	var ends := (Dockside._piers(w.port).map(func(q: Dictionary) -> Vector3: return G.vec(q.tip).lerp(G.vec(q.root), 0.1)) + (w.port.stores as Array).map(func(q: Array) -> Vector3: return G.vec(q)))
+	var wet := []
+	for from: Vector3 in [G.vec(w.port.store), w.p]:
+		for to: Vector3 in ends:
+			for back: bool in [false, true]:
+				var a := to if back else from
+				var b := from if back else to
+				var way := [a] + Dockside.road(w, a, b)
+				var n := 0
+				var first := Vector3.INF
+				for i in way.size() - 1:
+					var m := ceili(G.flat(way[i + 1] - way[i]).length() / 0.5)
+					for k in m:
+						var o: Vector3 = (way[i] as Vector3).lerp(way[i + 1], float(k) / m)
+						if Dockside._deep(o) > 0.6 and Dockside.pave(Vector3(o.x, float(w.port.top), o.z)) == -INF:
+							n += 1
+							first = o if first == Vector3.INF else first
+				if n > 0:
+					wet.append("%s -> %s: %d шагов, с %s" % [a.snappedf(0.1), b.snappedf(0.1), n, first.snappedf(0.1)])
+	T.ok(wet.is_empty(), "дороги порта посуху: мимо %d %s" % [wet.size(), wet.slice(0, 4)])
+
+
 func _p(mins: float) -> void:
 	var B := G.folk.dockside
 	var w: Dictionary = await D._city()
@@ -432,6 +459,7 @@ func _p(mins: float) -> void:
 	await T.put(f * Vector3(0, 1.5, 4.0))
 	await T.sec(6.0)
 	var stay: Array = B.ships_at(w.id).filter(func(t: Dictionary) -> bool: return t.leg == "stay")
+	_roads(w)
 	T.ok(not stay.is_empty(), "стоят у причала и на рейде: %d" % stay.size())
 	if stay.is_empty():
 		return
@@ -449,6 +477,8 @@ func _p(mins: float) -> void:
 			continue
 		var by := Dockside.bank(w, s.global_position)
 		await T.put(by + Vector3(0, 1.0, 0))
+		await T.sec(1.2)
+		T.ok(Dockside.pave(G.vec(w.port.store) + Vector3(0, 0.5, 0)) > 0.0, "мостовая известна и отсюда: %.0f м до города, живёт %s" % [G.flat(w.p).distance_to(G.flat(P.global_position)), G.folk._live.has(w.id)])
 		await _watch(m, mins * 60.0 / stay.size(), s.global_position + Vector3(0, 1.2, 0))
 		await T.shot("ft_ship%d" % int(t.id))
 	await _boats(m, w, mins * 0.5, f)

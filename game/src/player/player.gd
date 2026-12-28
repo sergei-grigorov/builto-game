@@ -247,6 +247,15 @@ func shake(k: float) -> void:
 
 
 func _process(dt: float) -> void:
+	if not Laps.on:
+		_each_frame(dt)
+		return
+	var since := Laps.open()
+	_each_frame(dt)
+	Laps.shut(&"игрок", since)
+
+
+func _each_frame(dt: float) -> void:
 	turn_rate = turn_rate.lerp(Vector2.ZERO, 1.0 - exp(-dt * 8.0))
 	_shake = move_toward(_shake, 0.0, dt * 1.6)
 	_yawn(dt)
@@ -297,6 +306,15 @@ func _process(dt: float) -> void:
 
 
 func _physics_process(dt: float) -> void:
+	if not Laps.on:
+		_each_step(dt)
+		return
+	var since := Laps.open()
+	_each_step(dt)
+	Laps.shut(&"шаг игрока", since)
+
+
+func _each_step(dt: float) -> void:
 	if not active or dead:
 		return
 	_slow -= dt

@@ -72,6 +72,15 @@ func warmth(p: Vector3) -> float:
 
 
 func _process(dt: float) -> void:
+	if not Laps.on:
+		_each_frame(dt)
+		return
+	var since := Laps.open()
+	_each_frame(dt)
+	Laps.shut(&"огни", since)
+
+
+func _each_frame(dt: float) -> void:
 	_age += dt
 	_tick -= dt
 	if _tick > 0.0:

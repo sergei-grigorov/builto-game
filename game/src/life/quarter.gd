@@ -1773,6 +1773,7 @@ static func _sketched(key: String, lot: int) -> bool:
 
 ## Разложить дом на детали.
 func _open(t: Town, i: int) -> void:
+	Laps.made(&"дом раскрыт")
 	var l: Array = t.v.lots[i]
 	if Publics.is_key(l[4]) and not Publics.ready(l[4]):
 		return
@@ -1789,9 +1790,15 @@ func _open(t: Town, i: int) -> void:
 		_plans[k] = list
 	var r := {"ids": [], "todo": [], "rest": [], "loft": [], "done": false, "r": s.length() * 0.5 + 1.0, "warm": [], "fires": []}
 	var whole: Array = list if not list.is_empty() else pieces(l[4], i)
+	# Соседей, от которых зависит крыльцо, отдаём копиями: дворы города тем временем живут своей жизнью.
+	var by := []
 	if not bare(l[4]):
-		foot.append_array(_front(l, whole, i, t.v.lots))
-	r.plan = [foot + whole, f, "%s:%d" % [t.v.id, i], float(l[1]) + 0.35, not Publics.is_key(l[4])]
+		var here := Vector2(l[0], l[2])
+		for k2 in (t.v.lots as Array).size():
+			var o: Array = t.v.lots[k2]
+			if k2 != i and int(o[6]) == 1 and here.distance_squared_to(Vector2(o[0], o[2])) < 3600.0:
+				by.append(o.duplicate())
+	r.plan = [foot, f, "%s:%d" % [t.v.id, i], float(l[1]) + 0.35, not Publics.is_key(l[4]), whole, l.duplicate(), i, by]
 	t.real[i] = r
 	t.dirty = true
 	var plan: Array = r.plan
@@ -1828,7 +1835,8 @@ static func _dressed(all: Array[Build.Piece], same: Array[Build.Piece]) -> void:
 static func _cut(plan: Array) -> Array:
 	var out := [[], [], [], []]
 	var f: Transform3D = plan[1]
-	for q: Array in plan[0]:
+	var all: Array = plan[0] + ([] if bare(plan[6][4]) else _front(plan[6], plan[5], plan[7], plan[8], -1)) + plan[5]
+	for q: Array in all:
 		var data: Dictionary = (q[3] as Dictionary).duplicate()
 		var at: Transform3D = f * (q[1] as Transform3D)
 		if data.has("fire"):
@@ -1870,7 +1878,8 @@ const RISE := 0.19  # выше ступень уже не шаг
 
 ## Что стоит на высоком цоколе перед домом: ступени от земли к каждой наружной двери (цоколь ровняют по высокой стороне участка, и с
 ## низкой к порогу было не взойти), а у отдельного дома ещё перила по краю и стол со стульями или лавка.
-static func _front(l: Array, plan: Array, no: int, lots: Array) -> Array:
+## me - какой из lots он сам, -1 - его там нет. no - номер участка: от него зависит узор перил.
+static func _front(l: Array, plan: Array, no: int, lots: Array, me := no) -> Array:
 	var out := []
 	var f := xf(l)
 	var b := _base(l)
@@ -1916,7 +1925,7 @@ static func _front(l: Array, plan: Array, no: int, lots: Array) -> Array:
 		return out
 	var back := f.affine_inverse()
 	for i in lots.size():
-		if i == no or int(lots[i][6]) != 1:
+		if i == me or int(lots[i][6]) != 1:
 			continue
 		var o := back * Vector3(lots[i][0], f.origin.y, lots[i][2])
 		if absf(o.z) < 6.0 and absf(o.x) < half.x + size_of(lots[i][4]).x * 0.5 + 1.2:
@@ -2129,6 +2138,7 @@ static func _cool(r: Dictionary) -> void:
 
 ## Свернуть дом обратно в модель, если его никто не трогал.
 func _fold(t: Town, i: int, quick := false) -> void:
+	Laps.made(&"дом свёрнут")
 	var r: Dictionary = t.real[i]
 	if r.done and not quick:
 		# Внутри или на стене чужие детали: дом остаётся настоящим.
@@ -2585,6 +2595,7 @@ func _draw(t: Town) -> void:
 	if not _welded(t, j):
 		return
 	t.sorting = {}
+	Laps.made(&"картинка города")
 	for i: int in shut:
 		if not t.cover.has(i) or (t.cover[i] as OccluderInstance3D).occluder != _cover(shut[i]):
 			if t.cover.has(i):

@@ -191,16 +191,33 @@ func cover(from: Vector3) -> void:
 
 
 func _process(dt: float) -> void:
+	if not Laps.on:
+		_each_frame(dt)
+		return
+	var since := Laps.open()
+	_each_frame(dt)
+	Laps.shut(&"игра", since)
+
+
+var _whose := 0
+
+
+func _each_frame(dt: float) -> void:
 	if G.player == null:
 		return
 	_upd -= dt
 	if _upd < 0.0:
-		_upd = 0.15
 		var p := G.player.global_position
-		G.terrain.update_around(p)
-		G.water.update_around(p)
-		G.flora.update_around(p)
 		Mill.look(p)
+		# Земля, вода и лес переходят на новые клетки в одних и тех же местах: по очереди, а не в одном кадре.
+		_whose = (_whose + 1) % 3
+		_upd = 0.05
+		if _load or not G.player.active or _whose == 0:
+			G.terrain.update_around(p)
+		if _load or not G.player.active or _whose == 1:
+			G.water.update_around(p)
+		if _load or not G.player.active or _whose == 2:
+			G.flora.update_around(p)
 	if _load:
 		var k := G.terrain.progress()
 		_bar.value = ART + _pull + (1.0 - ART - _pull) * (k * 0.75 + _warm.done() * 0.25 if _warm else k * 0.75)

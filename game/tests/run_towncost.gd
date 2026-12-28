@@ -114,6 +114,7 @@ func _c(where: String) -> void:
 		var own: Array[float] = q[0]
 		var step: Array[float] = q[1]
 		print("КАДР %s %s: работа %.2f, шаг %.2f, вместе %.2f; девять из десяти: %.2f и %.2f; за рабочих ещё %.2f, на телефоне это не здесь" % [where, "бег" if on else "стоя", _mean(own), _mean(step), _mean(own) + _mean(step), own[int(own.size() * 0.9)], step[int(step.size() * 0.9)], q[2]])
+		Laps.told("%s %s" % [where, "бег" if on else "стоя"], q[4])
 	_run_on(false)
 	_both(where, got)
 
@@ -129,8 +130,12 @@ func _time(n: int) -> Array:
 	var own: Array[float] = []
 	var step: Array[float] = []
 	var whole: Array[float] = []
+	var frames := []
 	await T.get_tree().process_frame
 	T.get_tree().physics_frame.connect(beat)
+	Laps.on = true
+	Laps.take()
+	var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	var was := BuiltoStructure.cpu_time()
 	var lone := Mill.lone
 	var first := lone
@@ -146,13 +151,17 @@ func _time(n: int) -> Array:
 		whole.append((now - was - others) / 1000.0)
 		if c.n > 0:
 			step.append(ph / int(c.n))
-		was = now
+		var nodes_ := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+		frames.append([whole[-1], Laps.take(), "; шагов %d за %.1f мс, узлов %+d" % [c.n, ph, nodes_ - nodes]])
+		nodes = nodes_
+		was = BuiltoStructure.cpu_time()  # сам отчёт в счёт не идёт
 		lone = Mill.lone
 	T.get_tree().physics_frame.disconnect(beat)
+	Laps.on = false
 	own.sort()
 	step.sort()
 	whole.sort()
-	return [own, step, (lone - first) / 1000.0 / n, whole]
+	return [own, step, (lone - first) / 1000.0 / n, whole, frames]
 
 
 ## Доля движка: в профиль скриптов она не попадает. Части игры останавливаем по одной, каждую сверяем с кадром до и после неё.

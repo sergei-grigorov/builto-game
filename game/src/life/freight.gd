@@ -411,7 +411,7 @@ static func _stands(v: Dictionary, s: Vehicle, level: float) -> Array:
 		return out
 	if v.get("shore") != null and "pier" in v.get("done", []):
 		var f := G.folk._shore_xf(v)
-		for i in Folk.PIER * 2:
+		for i in Folk.PIER * 2 - 2:  # с самого края настила нога сходней соскальзывала, и шли рядом с ними по воде
 			for e: float in [-0.55, 0.55]:
 				out.append([f * Vector3(e, 0.60, -0.5 - i * 0.5), [f * Vector3(0, 0.60, 0.4), f * Vector3(0, 0.60, -0.5 - i * 0.5)]])
 	if not G.terrain.loaded(c):
@@ -1037,13 +1037,17 @@ static func bank_at(o: Order, p: Vector3) -> Vector3:
 ## Чем деревня может возить: свободные лодки у причала, шлюпки судна, свои мелкие суда. Чужих и лодку игрока без спроса не берут.
 func crafts(o: Order) -> Array:
 	var out := []
+	var far := []
 	var D := G.folk.dockside
 	if D.craft.has(o.v.id):
 		var c: Dockside.Craft = D.craft[o.v.id]
 		if c._mm:
 			for i in c._idle.size():
 				if not c.lent.has(i) and not c._out.has(i) and not c._real.has(i):
-					out.append({"kind": "idle", "c": c, "i": i, "at": c._idle[i][0], "kg": BOAT_KG})
+					# К стоящей на якоре гребцам только вплавь: берут её, когда другой нет.
+					(out if Dockside.at_hand(o.v, c._idle[i][0]) else far).append({"kind": "idle", "c": c, "i": i, "at": c._idle[i][0], "kg": BOAT_KG})
+			if out.is_empty():
+				out = far
 	elif not Dockside.dead(o.v) and o.v.get("shore") != null:
 		for i in Dockside.boats_of(o.v).y:
 			out.append({"kind": "far", "at": gate(o.v), "kg": BOAT_KG})
@@ -2141,7 +2145,7 @@ static func ride(pts: Array, carry: String, undo := Callable()) -> Dictionary:
 		# По земле и настилу - по тому, что под ногами: прямая от берега к середине мостков шла сквозь доски.
 		var soil: bool = not e.has("on") and not (box.from as Dictionary).has("on") and G.flat(v).length() > 0.05
 		var pace := q._wade(PACE, dt) if soil else PACE
-		if soil and Boarding.sole(q.global_position, b.y) > q.global_position.y + 0.7:
+		if soil and Boarding.sole(q.global_position, b.y) > q.global_position.y + 0.3:
 			# Подплыл или подошёл к настилу сбоку: сперва лезет на него.
 			q.global_position.y += dt * Boarding.CLIMB * 2.0
 			me.pace = 0.0

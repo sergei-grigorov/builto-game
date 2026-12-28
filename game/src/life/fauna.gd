@@ -177,12 +177,32 @@ func fish_hit(a: Vector3, b: Vector3) -> Fish:
 
 
 func _process(dt: float) -> void:
+	if not Laps.on:
+		_each_frame(dt)
+		return
+	var since := Laps.open()
+	_each_frame(dt)
+	Laps.shut(&"звери", since)
+
+
+func _each_frame(dt: float) -> void:
 	if G.player == null or not G.player.active:
 		return
+	if not _herd.is_empty():
+		var q: Array = _herd.pop_front()
+		add(q[0], q[1])
 	_t -= dt
 	if _t > 0.0:
+		# Рыбы и птицы - в своих кадрах.
+		if _next == 2:
+			_next = 1
+			_fishes(G.player.global_position)
+		elif _next == 1:
+			_next = 0
+			_birds(G.player.global_position)
 		return
 	_t = 0.8
+	_next = 2
 	if not _stain_t.is_empty():
 		_dry(0.8)
 	var p := G.player.global_position
@@ -213,8 +233,9 @@ func _process(dt: float) -> void:
 	var q := clampi(G.opt.get("quality", 1), 0, 2)
 	if close < [8, 12, 15][q] and wild < [16, 24, 30][q] and G.player.deep < 6.0:
 		_spawn(p)
-	_fishes(p)
-	_birds(p)
+
+
+var _next := 0  # кто ещё не заглядывал в этот обход: 2 - рыбы, 1 - птицы
 
 
 ## Есть ли над этим местом или вплотную постройка. Спрашиваем расчёт прочности, а не тела столкновений:
@@ -271,7 +292,10 @@ func _spawn(p: Vector3) -> void:
 			continue
 		if built(w, 3.0):
 			continue
-		add(k, w)
+		_herd.append([k, w])
+
+
+var _herd: Array[Array] = []  # стадо выходит по одному за кадр: зверь - это скелет, тело и сетка
 
 
 func _fishes(p: Vector3) -> void:

@@ -1272,6 +1272,15 @@ func _exit_tree() -> void:
 
 
 func _process(dt: float) -> void:
+	if not Laps.on:
+		_each_frame(dt)
+		return
+	var since := Laps.open()
+	_each_frame(dt)
+	Laps.shut(&"суда", since)
+
+
+func _each_frame(dt: float) -> void:
 	var drawn := false
 	if rig.dirty and parts.size() > 600 and has_meta("raw") and _mm.is_empty():
 		rig.refresh()  # большое судно ещё не показано: снасти разбираем кадром раньше корпуса
@@ -1625,6 +1634,15 @@ func lead(to: Vector3, k: float, yaw := 0.0, yaw_k := 0.0) -> void:
 
 
 func _physics_process(dt: float) -> void:
+	if not Laps.on:
+		_each_step(dt)
+		return
+	var since := Laps.open()
+	_each_step(dt)
+	Laps.shut(&"шаг судов", since)
+
+
+func _each_step(dt: float) -> void:
 	if parts.is_empty():
 		return
 	if _hull_dirty:

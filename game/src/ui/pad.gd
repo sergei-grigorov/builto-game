@@ -387,6 +387,15 @@ func flash(k: float) -> void:
 
 
 func _process(dt: float) -> void:
+	if not Laps.on:
+		_each_frame(dt)
+		return
+	var since := Laps.open()
+	_each_frame(dt)
+	Laps.shut(&"экран", since)
+
+
+func _each_frame(dt: float) -> void:
 	var p := G.player
 	if p == null:
 		return

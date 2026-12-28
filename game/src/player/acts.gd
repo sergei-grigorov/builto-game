@@ -93,6 +93,15 @@ func hand_kind() -> String:
 
 
 func _process(dt: float) -> void:
+	if not Laps.on:
+		_each_frame(dt)
+		return
+	var since := Laps.open()
+	_each_frame(dt)
+	Laps.shut(&"дела", since)
+
+
+func _each_frame(dt: float) -> void:
 	var p := G.player
 	if not p.active or p.dead or p.asleep:
 		_ghost.visible = false

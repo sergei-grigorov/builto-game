@@ -327,6 +327,15 @@ var _dip_at := Vector3.ZERO
 
 
 func _physics_process(dt: float) -> void:
+	if not Laps.on:
+		_each_step(dt)
+		return
+	var since := Laps.open()
+	_each_step(dt)
+	Laps.shut(&"шаг вещей", since)
+
+
+func _each_step(dt: float) -> void:
 	if not _slip.is_empty():
 		_slide()
 	if towed and rolled:
