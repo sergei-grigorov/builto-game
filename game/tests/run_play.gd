@@ -598,6 +598,10 @@ func _camp() -> void:
 		await T.sec(3.0)
 		if not s.camp.is_empty() and s._camp_next().is_empty():
 			break
+		if i % 10 == 9:
+			print("      лагерь: чего нет %s, дождь %.2f, час %.1f, люди %s" % [s._camp_next().get("what", "-"), G.sky.rain, G.sky.hour(), s.mates.map(func(m: Dictionary) -> String:
+				var q: Person = s.person(m)
+				return "%s %s до лагеря %.0f м, шаг %s" % [m.job, q.state, G.flat(q.global_position - (s.camp.get("at", q.global_position) as Vector3)).length(), q._steps[0].do if not q._steps.is_empty() else "-"] if q else "нет")])
 	T.ok(not s.camp.is_empty() and s._camp_next().is_empty(), "лагерь стоит: шалашей %d, мест %d на %d" % [int(s.camp.get("huts", 0)), s.beds().size(), s.mates.size()])
 
 

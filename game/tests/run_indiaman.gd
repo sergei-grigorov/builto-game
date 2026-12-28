@@ -55,6 +55,8 @@ func _ready_ship(t: Node, n: String, only: String) -> void:
 	print("   собрано за ", Time.get_ticks_msec() - t0, " мс, деталей ", v.parts.size())
 	var all := v.parts.duplicate()
 	await t.sec(14.0)
+	# Второй и дальше спущены в ещё не улёгшийся шторм прошлого: скреплённый корпус он не разбирает.
+	t.ok(all.all(func(p: Build.Piece) -> bool: return p in v.parts), "%s: все детали на месте, волна %.2f" % [n, G.water.amp])
 	for p: Build.Piece in all:
 		if not p in v.parts:
 			print("      пропала деталь: %s %s, в осях судна %s, цела на %.0f, метки %s" % [p.item, p.data.get("form", ""), p.xf.origin.snappedf(0.01), p.hp, p.data.keys()])

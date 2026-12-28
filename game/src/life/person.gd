@@ -854,6 +854,14 @@ func _each_step(dt: float) -> void:
 		if not _afar and _gait >= 0.0:
 			_animate(dt, _gait, global_position.distance_to(G.player.global_position))
 		return
+	if brain and brain.done and boarding == null and not dead and brain == _spent:
+		# Отпустили со стороны, а свою волю он в этот шаг не спросит: сидит в лодке, где земля не построена, ждёт корпуса или опоры.
+		if _veiled:
+			veil(false)
+		_free_will()
+		if is_queued_for_deletion():
+			return
+	_spent = brain if brain and brain.done else null
 	if _waits_hull():
 		return
 	if _drop_v > 0.0:
@@ -2862,6 +2870,9 @@ func _will(dt: float) -> Array:
 
 
 ## Дело сделано: свой возвращается к распорядку, пришлый уходит, откуда пришёл.
+var _spent: Brain = null  # воля, что кончилась ещё в прошлый шаг: свой последний шаг ей дали
+
+
 func _free_will() -> void:
 	var b := brain
 	brain = null

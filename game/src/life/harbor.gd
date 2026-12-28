@@ -6,6 +6,7 @@ extends RefCounted
 
 const DRAFT: Dictionary = {"boat": 0.45, "dinghy": 0.55, "sailboat": 0.6, "sloop": 0.95, "cutter": 1.25, "ketch": 1.8, "brig": 2.3, "galleon": 3.6}
 const SHOW := 95.0
+const SPARE := 10.0  # на столько дальше отпускают: у самой границы команду меняли бы туда-сюда
 const EVERY := 1.1  # суток между рейсами одной деревни
 const FOUL := 0.5  # с такого обрастания тянут на стапель
 
@@ -537,7 +538,7 @@ func _sail(t: Dictionary, dt: float) -> void:
 		return
 	var gone := maxf(0.0, G.sky.time - float(t.last))
 	t.last = G.sky.time
-	var near := s.global_position.distance_to(G.player.global_position) < (SHOW if not t.get("tramp", false) else SHOW + 35.0) or G.folk.culprit.keeps(t)
+	var near := s.global_position.distance_to(G.player.global_position) < (SHOW if not t.get("tramp", false) else SHOW + 35.0) + (SPARE if _men.has(t.id) else 0.0) or G.folk.culprit.keeps(t)
 	if near != _men.has(t.id):
 		if near:
 			_crew_on(t, s, a)
@@ -957,10 +958,21 @@ func _headway(t: Dictionary, s: Vehicle, fw: Vector3, turn: float, sp: float) ->
 	return go if Seaway.depth(p + fw * (nose + 7.0)) > least else 0.0
 
 
+## Какая по счёту команда этой деревни сейчас в море: у двух рейсов сразу и люди разные, а не один и тот же человек в двух лодках.
+func _gang(v: Dictionary) -> int:
+	var used := trips.filter(func(o: Dictionary) -> bool: return o.from == v.id and o.has("gang")).map(func(o: Dictionary) -> int: return int(o.gang))
+	for i in 5:  # с 430-го номера - команды бродячих судов
+		if not i in used:
+			return i
+	return 0
+
+
 func _crew_on(t: Dictionary, s: Vehicle, v: Dictionary) -> void:
 	if t.get("tramp", false):
 		_men[t.id] = G.folk.dockside.crew(t, s, v)
 		return
+	if not t.has("gang"):
+		t.gang = _gang(v)
 	var men := []
 	for i in 1 if s._len < 5.0 else 2 if s._len < 9.0 else 4:
 		var b := Hand.new()
@@ -969,7 +981,7 @@ func _crew_on(t: Dictionary, s: Vehicle, v: Dictionary) -> void:
 		b.trip = t
 		b.at = Mate.on_deck(s, Vector3([0.0, 0.5, -0.5, 0.3][i] * s._wide * 0.4, 0, [0.34, -0.12, 0.08, -0.28][i] * s._len)) if s._len > 6.5 else Dinghy.post(s, i)[0]
 		var spot := s.global_transform * b.at
-		var q := Brain.spawn(v, 410 + i, "fisher" if i else "trader", s.global_position, b)
+		var q := Brain.spawn(v, 410 + int(t.gang) * 4 + i, "fisher" if i else "trader", s.global_position, b)
 		if q.inbound != Vector3.INF:
 			q.inbound = Vector3.INF
 			b.landed = true  # он ещё в деревне: на судно придёт сам

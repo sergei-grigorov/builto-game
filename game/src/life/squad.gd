@@ -1528,7 +1528,7 @@ func _advance(was: String, next: String) -> void:
 
 
 ## Чего ещё не хватает лагерю: костёр с вертелом, лежанки под крышей игрока, шалаши на троих. Считают и игрока. Пусто - готов.
-func _camp_next() -> Dictionary:
+func _camp_next(lit := false) -> Dictionary:
 	if camp.is_empty():
 		return {}
 	var at: Vector3 = camp.at
@@ -1536,7 +1536,7 @@ func _camp_next() -> Dictionary:
 		return {"what": "rise", "at": _hut.at}  # этот ещё ставят: его лежанок пока нет, и лагерь не готов
 	if camp.has("rest"):
 		return {"what": "rise", "at": at}  # не достроили до записи
-	if not camp.get("fire", false):
+	if not lit and not camp.get("fire", false):
 		return {"what": "fire", "at": at}
 	var need := mates.size() + 1
 	var have := beds().size()
@@ -1633,10 +1633,14 @@ func _camp_step(q: Person) -> Array:
 	var c := _camp_next()
 	# Взялся один. Дело у него перебили или он пропал с глаз - берётся следующий, а не стоит недостроенный лагерь до утра.
 	var taken: bool = is_instance_valid(_pitcher) and (_pitcher as Person)._steps.any(func(e: Dictionary) -> bool: return e.has("lair") and is_same(e.lair, camp.ids))
+	if taken and c.get("what", "") == "fire":
+		c = _camp_next(true)  # один разводит огонь, а остальные тем временем берутся за шалаш
+		taken = c.get("what", "") != "hut"
 	if c.is_empty() or taken:
 		return []
 	var own := camp  # пока несут, лагерь могли снять или разбить в другом месте
-	_pitcher = q
+	if c.what != "hut":
+		_pitcher = q
 	var p: Vector3 = c.at
 	p.y = G.world.top(p.x, p.z)
 	if c.what == "hut":
@@ -1653,6 +1657,8 @@ func _camp_step(q: Person) -> Array:
 		if not is_same(own, camp):
 			return
 		if c.what == "fire":
+			if camp.get("fire", false):
+				return
 			camp.fire = true
 			var f := G.fires.make(p + Vector3(0, 0.02, 0), "campfire")
 			f.camp = true

@@ -2463,7 +2463,8 @@ func _storm() -> void:
 		# В шторм ходят ходуном неприбитые доски.
 		for i in 2:
 			var p := parts[G.rng.randi() % parts.size()]
-			if p.fix == "" and not p.nailed and G.rng.randf() < 0.05 * rough:
+			# Обшивка и палуба на клиньях и всё, что стоит на остове, скреплено: их срывает разве что с плота из одних досок.
+			if p.fix == "" and not p.nailed and not p.data.has("pegs") and not p.data.has("keel") and not p.data.has("rid") and G.rng.randf() < 0.05 * rough:
 				p.hp -= 45.0
 				G.snd.at("creak%d" % (1 + randi() % 3), global_transform * p.xf.origin)
 				if p.hp <= 0.0:

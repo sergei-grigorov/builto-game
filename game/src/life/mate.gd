@@ -456,7 +456,7 @@ func _drive(q: Person, dt: float) -> Array:
 		if n != null:
 			s._free(q)
 			return _to_floor(q, n, "sit")
-		return [Vector3.ZERO, 0.0]
+		return _pitch_on(q, dt)
 	if q._steps.is_empty():
 		_wait -= dt
 		if _wait <= 0.0:
@@ -485,8 +485,27 @@ func _drive(q: Person, dt: float) -> Array:
 	return [d, (1.4 if q._load.visible else 2.1) if d != Vector3.ZERO else 0.0]
 
 
+## Гроза, а крыши нет: ставят шалаши и под дождём, а не мокнут стоя, пока она не кончится. Прочие дела ждут.
+func _pitch_on(q: Person, dt: float) -> Array:
+	if str(m.job) != "own" or s.sea or s.camp.is_empty() or s.camp.get("slung", false) or m.has("haul_away"):
+		return [Vector3.ZERO, 0.0]
+	if not q._steps.is_empty() and not (q._steps[-1].has("lair") or q._steps[-1].has("tent") or q._steps[-1].has("to_camp")):
+		s._free(q)
+	if q._steps.is_empty():
+		_wait -= dt
+		if _wait > 0.0:
+			return [Vector3.ZERO, 0.0]
+		_wait = 2.5
+		q._steps = _to_camp() if not s.over.holds(q) and G.flat(q.global_position - (s.camp.at as Vector3)).length() > 60.0 else s._camp_step(q)
+		q._on = false
+		q._left = 0.0
+		return [Vector3.ZERO, 0.0]
+	var d := q._follow(dt * Squad.zeal(m))
+	return [d, (1.4 if q._load.visible else 2.1) if d != Vector3.ZERO else 0.0]
+
+
 func _to_camp() -> Array[Dictionary]:
-	return [{"go": (s.camp.at as Vector3) + Vector3(2.6, 0, 2.2), "r": 3.0, "do": "wait", "t": 1.0, "carry": "", "wait": 240.0, "fn": Callable()}]
+	return [{"go": (s.camp.at as Vector3) + Vector3(2.6, 0, 2.2), "r": 3.0, "do": "wait", "t": 1.0, "carry": "", "wait": 240.0, "to_camp": true, "fn": Callable()}]
 
 
 ## Бежит на зов. Донёс начатое - и напрямик к игроку, в обход стен и судов; совсем застрял с глаз долой - выходит с другой стороны.
