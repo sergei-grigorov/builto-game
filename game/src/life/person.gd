@@ -942,7 +942,18 @@ func _each_step(dt: float) -> void:
 		if G.ray(global_position + Vector3(0, 0.5, 0), global_position - Vector3(0, 1.2, 0), G.LAYER_BUILD).is_empty() and G.ray(global_position + Vector3(0, 1.0, 0), global_position - Vector3(0, 7.0, 0), G.LAYER_VEHICLE).is_empty():
 			return
 		hover = 0.0
-	if not G.terrain.loaded(global_position):
+	var raw: bool = not G.terrain.loaded(global_position)
+	if raw and brain == null and _steps.is_empty() and not dead and alarm.is_empty() and boarding == null and _deck_of == null and global_position.distance_squared_to(G.player.global_position) < 2500.0:
+		if state != "sleep" and _next_load(dt):
+			return  # стройка на краю построенной земли: положил - и тут же за следующей, а не через костёр
+		if state != "sleep":
+			_t += dt  # своё время распорядок отсчитает сам
+		# Построенная земля кончается в 32 м от игрока, а дом бывает сразу за краем. Своим распорядком живёт и там, по высотам рельефа:
+		# иначе вставал на самом краю и стоял до утра в четырёх шагах от постели.
+		raw = false
+		off = true
+		_afar = true
+	if raw:
 		_reveal()
 		if not _way.is_empty():
 			# Дома, к чьей двери шёл, здесь ещё нет. Иначе на краю построенной земли его водило бы туда-сюда: дорожкой к двери, делом обратно.

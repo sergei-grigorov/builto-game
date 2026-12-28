@@ -666,7 +666,7 @@ func _b() -> void:
 		if q and (q.brain as Mate).task == "hew":
 			var o := ship.global_transform.affine_inverse() * q.global_position
 			var gap := absf(o.x) - Foray._skin(ship, signf(o.x), o.z)
-			T.ok(gap < 0.95 and q._tool.mesh != null, "%s у самого борта с топором: %.2f м, в руке «%s», виден %s, до игрока %.0f м, плывёт %s" % [m.name, gap, q._want_tool(), not Creature.unseen(q), q.global_position.distance_to(G.player.global_position), q._afloat])
+			T.ok(gap < 0.95 and (q._tool.mesh != null or q._covered), "%s у самого борта с топором: %.2f м, в руке «%s», виден %s, до игрока %.0f м, плывёт %s, закрыт бортом %s" % [m.name, gap, q._want_tool(), not Creature.unseen(q), q.global_position.distance_to(G.player.global_position), q._afloat, q._covered])
 	var hole: bool = await T.till(func() -> bool: return ship.has_meta("hacked") or not S.foray.on(), 120.0)
 	T.ok(hole and ship.has_meta("hacked"), "пробили, дыр %d" % int(ship.get_meta("holed", 0)))
 	await T.till(func() -> bool: return ship.water > wet + 0.05, 40.0)

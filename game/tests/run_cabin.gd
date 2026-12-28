@@ -309,7 +309,7 @@ func _night(t: Node, i: int) -> void:
 		slept = 0
 		for m: Dictionary in s.mates:
 			var q := s.person(m)
-			slept += int(q != null and q.state == "sleep")
+			slept += int(q != null and q.state == "sleep" and (q.lodging != null or s.cabins.beds().size() < s.mates.size()))  # прилёг у дверей переждать толпу - ещё не дошёл: через полминуты встанет и попробует снова
 		if slept == s.mates.size():
 			break
 	await t.sec(1.0)
@@ -326,7 +326,7 @@ func _night(t: Node, i: int) -> void:
 		else:
 			var inv := (h.t as Transform3D).affine_inverse()
 			var way := (q.brain as Mate).trip if q else null
-			print("      ", m.name, ": ", q.state if q else "нет", ", кровать ", (inv * b.xf.origin).snappedf(0.01) if b else "нет", ", сам ", (inv * q.global_position).snappedf(0.01) if q else Vector3.ZERO, ", дорожка ", Array(way.pts.slice(way._i)).map(func(v: Vector3) -> Vector3: return (inv * v).snappedf(0.01)) if way else "-")
+			print("      ", m.name, ": ", q.state if q else "нет", ", кровать ", (inv * b.xf.origin).snappedf(0.01) if b else "нет", ", сам ", (inv * q.global_position).snappedf(0.01) if q else Vector3.ZERO, ", толкался ", snappedf((q.brain as Mate)._toss, 0.1) if q else 0.0, " с, заходов ", (q.brain as Mate)._tries if q else 0, ", дорога ", (q.brain as Mate).road.size() if q else 0, ", дорожка ", Array(way.pts.slice(way._i)).map(func(v: Vector3) -> Vector3: return (inv * v).snappedf(0.01)) if way else "-")
 	Engine.time_scale = 1.0
 	t.ok(good == mini(s.mates.size(), s.cabins.beds().size()) and good + pads == s.mates.size(), "спят в кроватях %d из %d, на лежанках %d, без ничего %d" % [good, s.mates.size(), pads, s.mates.size() - good - pads])
 	await _shoot(t, i, "hs_night%d" % i, true)

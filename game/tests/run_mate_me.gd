@@ -675,6 +675,20 @@ func _l(t: Node) -> void:
 # --- шлюпка
 
 
+## Меряем раны от погони: акулу, что приплыла к пловцу, убираем. Кусает она по 24, и за полторы минуты в воде от человека ничего не остаётся.
+func _no_sharks() -> void:
+	for f: Fish in G.fauna.fishes.duplicate():
+		if is_instance_valid(f) and f.shark and not f.is_queued_for_deletion():
+			print("    акула в %.0f м от пловца - убрана" % f.global_position.distance_to(G.player.global_position))
+			G.fauna.fishes.erase(f)
+			f.queue_free()
+	for c: SeaBeast in G.folk.seas.beasts.duplicate():
+		if is_instance_valid(c) and c.kind == "shark" and not c.is_queued_for_deletion():
+			print("    большая акула в %.0f м от пловца - убрана" % c.global_position.distance_to(G.player.global_position))
+			G.folk.seas.beasts.erase(c)
+			c.queue_free()
+
+
 func _b(t: Node) -> void:
 	var tr := await ship(t)
 	var v: Vehicle = tr.ship
@@ -707,7 +721,9 @@ func _b(t: Node) -> void:
 	var hp := P.health
 	var hits := []
 	var last := [P.health]
+	print("    у выстрела: до шлюпки %.1f м, в воде %s, на её палубе %s" % [P.global_position.distance_to(b.boat.global_position) if is_instance_valid(b.boat) else -1.0, P.in_water, P.deck == b.boat])
 	var got: bool = await wait(t, func() -> bool:
+		_no_sharks()
 		if P.health < float(last[0]) - 1.0:
 			hits.append("-%.0f %s" % [float(last[0]) - P.health, "вплавь" if P.in_water else "в шлюпке" if is_instance_valid(b) and P.deck == b.boat else "на ходу"])
 		last[0] = P.health

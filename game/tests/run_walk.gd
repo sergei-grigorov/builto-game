@@ -364,6 +364,10 @@ func _site(t: Node, v: Dictionary) -> void:
 			var y := G.world.top(q.global_position.x, q.global_position.z)
 			if q.global_position.y - y > 0.75 and Route.gap(site, q.global_position) < 1.5:
 				air[k] = float(air.get(k, 0.0)) + 0.2
+				if float(air[k]) > 0.7 and float(air[k]) < 1.3:
+					var on := G.ray(q.global_position + Vector3(0, 0.4, 0), q.global_position - Vector3(0, 2.0, 0), G.SOLID, [q.get_rid()])
+					var under: Build.Piece = G.build.piece_at(on.collider, on.get("shape", 0)) if not on.is_empty() else null
+					print("    высоко: %s на %.2f, от стены %.2f, под ногами %s на %.2f, шаг %s, %s, ход %s, до игрока %.0f, через борт %s" % [q.pname, q.global_position.y - y, Route.gap(site, q.global_position), under.item if under else str(on.get("collider", "пусто")), q.global_position.y - (on.position as Vector3).y if not on.is_empty() else 99.0, str(q._steps[0].do) if not q._steps.is_empty() else "-", q.state, "дальний" if q._afar else "ближний", q.global_position.distance_to(G.player.global_position), q.boarding != null])
 			if not q._steps.is_empty() and not q._on and q.alarm.is_empty() and q._steps[0].go != Vector3.INF:
 				var w: Array = walk.get(k, [q.global_position, 0.0])
 				w[1] = float(w[1]) + 0.2
@@ -462,7 +466,7 @@ func _night(t: Node, v: Dictionary, bare: bool) -> void:
 	await t.shot("w_night%d" % int(bare))
 	for q: Person in _men(v):
 		if not q._lying:
-			print("    не лёг ", q.pname, " ", q.state, " до дома ", q.global_position.distance_to(q.home), " до цели ", G.flat(q._goal - q.global_position).length(), " цель=дом ", q._goal == q.home, " _t ", q._t, " путь ", q._path.size(), " дверь ", q._way.size(), " след ", Route.yards(v, q.global_position).map(func(r: Array) -> float: return snappedf(Route.gap(r, q.global_position), 0.1)).filter(func(x: float) -> bool: return x < 2.0), " упирался ", q._path_v, " скорость ", q.velocity.length(), " шаги ", q._steps.size(), " игрок ", q.global_position.distance_to(G.player.global_position), " крыша ", q._roofed(q.home), " разум ", str((q.brain.get_script() as Script).resource_path.get_file(), " ", q.brain.label(q).get_slice("\n", 0)) if q.brain else "-", " тревога ", q.alarm, " говорит ", q._talk, " сердит ", q._angry, " испуг ", q._scare, " ждёт дорогу ", q._queued, " ", q._halt, " вышел к ", q.inbound)
+			print("    не лёг ", q.pname, " ", q.state, " до дома ", q.global_position.distance_to(q.home), " до цели ", G.flat(q._goal - q.global_position).length(), " цель=дом ", q._goal == q.home, " _t ", q._t, " путь ", q._path.size(), " дверь ", q._way.size(), " след ", Route.yards(v, q.global_position).map(func(r: Array) -> float: return snappedf(Route.gap(r, q.global_position), 0.1)).filter(func(x: float) -> bool: return x < 2.0), " упирался ", q._path_v, " скорость ", q.velocity.length(), " шаги ", q._steps.size(), " игрок ", q.global_position.distance_to(G.player.global_position), " крыша ", q._roofed(q.home), " земля ", G.terrain.loaded(q.global_position), " разум ", str((q.brain.get_script() as Script).resource_path.get_file(), " ", q.brain.label(q).get_slice("\n", 0)) if q.brain else "-", " тревога ", q.alarm, " говорит ", q._talk, " сердит ", q._angry, " испуг ", q._scare, " ждёт дорогу ", q._queued, " ", q._halt, " вышел к ", q.inbound)
 	var out := []
 	var face := 1.0
 	var spots := []
