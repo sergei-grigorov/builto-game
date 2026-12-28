@@ -1780,6 +1780,8 @@ const WALL := 16.0  # до стены двенадцать метров: так�
 
 ## Есть ли у самой стены дом, который ещё не начали.
 func _pressing(t: Town, me: Vector3) -> bool:
+	if not t.v.has("lots"):
+		return false  # город заброшен, и участки у него уже сняли
 	for q: Array in t.near:
 		if not t.real.has(q[1]) and not t.going.has(q[1]) and int(q[1]) < (t.v.lots as Array).size() and int(t.v.lots[q[1]][6]) == 1 and _turn(t.v.lots[q[1]], me) < WALL and _sketched(t.v.lots[q[1]][4], q[1]):
 			return true
