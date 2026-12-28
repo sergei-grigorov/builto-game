@@ -1927,6 +1927,9 @@ func place_soon(v: Dictionary) -> bool:
 		v.pick = [_next_kind(v), i]
 		return false
 	var k: String = v.pick[0]
+	if k == "port" and not (v.get("port_site", {}) as Dictionary).is_empty() and not (v.port_site as Dictionary).has("spit"):
+		_port_ask(v)  # до места ещё далеко: косу успеют примерить
+		return false
 	if k in ["", "fire", "pier", "port", "wharf", "annex", "rebuild", "loft", "wall"] or FLEET.has(k) or _known(v, k, i) != Vector3.INF:
 		return true
 	if s.has("seat") and s.k == k and s.i == i and s.lots == (v.get("lots", []) as Array).size():
@@ -2549,6 +2552,8 @@ func _quay(v: Dictionary, t: Transform3D, grand := false) -> void:
 		v.erase("port_site")
 		if q.is_empty():
 			q = Port.scout(_port_job(v))
+		if not q.is_empty() and not q.has("spit"):
+			q.spit = Mouth.spit({"id": v.id}, q, Mouth.others(v), 1200)  # порт ставят сразу, за дощечкой загрузки: примерить косу раньше было некогда
 		if not q.is_empty():
 			var f: Transform3D = q.f
 			for w: Dictionary in [q] + (q.wings as Array):
@@ -2607,19 +2612,26 @@ func _port_known(v: Dictionary) -> bool:
 	if not _live.has(v.id):
 		v.port_site = Port.scout(_port_job(v))
 		return true
-	if not _scouting.has(v.id):
-		_scouting[v.id] = true
-		var job := _port_job(v)
-		var me := {"id": v.id}
-		var others := Mouth.others(v)
-		G.job(func() -> void:
-			var got := Port.scout(job)
-			if not got.is_empty():
-				got.spit = Mouth.spit(me, got, others)
-			(func() -> void:
-				_scouting.erase(v.id)
-				v.port_site = got).call_deferred(), true, Vector3.INF, false)
+	_port_ask(v)
 	return false
+
+
+## Найти место под порт и примерить косу - рабочему потоку. Место уже есть - только примерить.
+func _port_ask(v: Dictionary) -> void:
+	if _scouting.has(v.id):
+		return
+	_scouting[v.id] = true
+	var job := _port_job(v)
+	var had: Dictionary = (v.get("port_site", {}) as Dictionary).duplicate(true)
+	var me := {"id": v.id}
+	var others := Mouth.others(v)
+	G.job(func() -> void:
+		var got := had if not had.is_empty() else Port.scout(job)
+		if not got.is_empty():
+			got.spit = Mouth.spit(me, got, others)
+		(func() -> void:
+			_scouting.erase(v.id)
+			v.port_site = got).call_deferred(), true, Vector3.INF, false)
 
 
 ## Старые мостки на месте новой набережной разбирают.

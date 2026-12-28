@@ -488,7 +488,7 @@ func _at_pier(p: Dictionary, l: float, wide: float, need: float, used: Dictionar
 						return {"slot": "b%d" % i, "at": G.arr(o), "yaw": yaw, "road": false, "gate": G.arr(_gate(o, sea, l, need))}
 	for i in piers.size():
 		var half := _head(p, i)
-		if half == 0.0 or l < 12.0:
+		if half == 0.0 or l < 6.5:  # у короткого пирса сбоку площадка не даёт встать и шлюпу: он встаёт к ней самой
 			continue
 		var tip := G.vec(piers[i].tip)
 		var d := ((tip - G.vec(piers[i].root)) * Vector3(1, 0, 1)).normalized()

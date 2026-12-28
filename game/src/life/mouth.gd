@@ -73,12 +73,16 @@ const SPITS: Array[int] = [9, 7, 5, 3, 0]
 
 
 ## Какой длины класть косу, чтобы ко всем причалам осталась дорога: столько рядов глыб. 0 - маяк ставят на берегу. Считает рабочий поток,
-## пока порт ещё только замышляют. others - пирсы и косы соседних портов.
-static func spit(v: Dictionary, q: Dictionary, others: Array) -> int:
+## пока порт ещё только замышляют. others - пирсы и косы соседних портов. most - сколько мс можно думать, когда порт ставят прямо сейчас:
+## не хватило - косы не будет вовсе.
+static func spit(v: Dictionary, q: Dictionary, others: Array, most := 0) -> int:
+	var since := Time.get_ticks_msec()
 	var got := []
 	var least := SPITS[-1]
 	var few := 1 << 20
 	for n in SPITS:
+		if most > 0 and n != SPITS[0] and Time.get_ticks_msec() - since > most:
+			return SPITS[-1]
 		var me := {"id": v.id}
 		var job := q.duplicate()
 		job.spit = n

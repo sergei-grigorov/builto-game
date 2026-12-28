@@ -50,7 +50,17 @@ func run(t: Node, seed_v: int) -> void:
 ## Внутри ли человек: ниже планширя и глубоко за обводами.
 func _in(v: Vehicle) -> bool:
 	var o := v.global_transform.affine_inverse() * (G.player.global_position + Vector3(0, 0.9, 0))
-	return G.player._hull_k(v, o) < 0.55 and o.y > -v.draft() * 0.5
+	var feet := v.global_transform.affine_inverse() * G.player.global_position
+	return G.player._hull_k(v, o) < 0.55 and o.y > -v.draft() * 0.5 and feet.y < _gunwale(v)
+
+
+## Верх борта в осях лодки. Прижатая к отмели лодка кренится, и кто стоит на берегу выше её борта, тот не в ней.
+func _gunwale(v: Vehicle) -> float:
+	var y := 0.0
+	for p in v.parts:
+		if p.data.get("form", "") in ["cap", "skin"]:
+			y = maxf(y, p.xf.origin.y + 0.05)
+	return y
 
 
 func _go(t: Node, v: Vehicle, sea: Vector3, speed: float, ang: float) -> Array:

@@ -203,7 +203,10 @@ static func draught(kind: String) -> float:
 
 ## Наименьшая глубина, где такое судно ходит: киль и треть метра под ним. Длинное на волне клюёт носом и кормой ниже, ему запас больше.
 static func deep(kind: String) -> float:
-	return snappedf(draught(kind) + Shaped.KEEL.x + 0.35 + clampf((size(kind).x - 36.0) * 0.02, 0.0, 0.3), 0.05)
+	var l := size(kind).x
+	var d := draught(kind)
+	# Длинное и мелко сидящее волна качает сильнее, чем глубокое той же длины: у флейта киль уходил на треть метра ниже обычного.
+	return snappedf(d + Shaped.KEEL.x + 0.35 + maxf(clampf((l - 36.0) * 0.02, 0.0, 0.3), clampf((l / d - 9.4) * 0.12, 0.0, 0.14)), 0.05)
 
 
 ## Длина и ширина, м.
