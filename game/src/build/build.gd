@@ -31,6 +31,7 @@ class Piece:
 	var owner_id := -1
 	var body: StaticBody3D = null  # тело участка, в котором лежит её форма
 	var node: Node3D = null
+	var pre := 0  # что о ней уже сделано вместе со всем домом, см. Bulk
 	var hid := false  # вместо дома стоит модель: деталь есть, но её не рисуют, см. Swap
 	var nailed := false:
 		set(v):
@@ -151,10 +152,124 @@ static func _press(p: Piece) -> float:
 
 ## Отдать деталь расчёту прочности.
 func _weigh(p: Piece) -> void:
+	p.pre &= ~WEB  # в готовом куске она уже не та
 	var h: Array = p.known[2] if p.known.size() > 2 else Build._heft(p)
 	structure.add(p.id, h[0], h[1], _props(p), h[2] or _grounded(p), _press(p), h[3], h[4])
 	if int(h[5]) and structure.has_method("set_loose"):
 		structure.set_loose(p.id, h[5])
+
+
+# --- дом одним куском
+
+enum { WEB = 1, LUMP = 2, FIRM = 4 }  # прочность уже сосчитана; форма войдёт в тело дома; стоит на земле
+
+
+## Дом, приготовленный рабочим потоком: его прочность со всеми связями и списки форм по участкам. Детали ставят по-прежнему порциями, но соседей им
+## больше не ищут и форм по одной не заводят: и то и другое входит в мир в конце, см. raise.
+class Bulk:
+	var all: Array[Piece] = []  # по порядку номеров внутри куска
+	var web: RefCounted = null  # ещё ни с чем не связанная BuiltoStructure
+	var lumps: Dictionary = {}  # участок -> детали, чьи формы лягут в его тело
+	var body: StaticBody3D = null  # начатое тело, вне мира
+	var at := 0  # сколько деталей участка в нём уже есть
+
+
+## Мира не трогает. list - [деталь, не касается ли земли]. null - ядро старое, ставим по одной.
+static func kit(list: Array) -> Bulk:
+	if not ClassDB.class_has_method(&"BuiltoStructure", &"add_many"):
+		return null
+	var k := Bulk.new()
+	var ids := PackedInt32Array()
+	var rows := PackedFloat32Array()
+	var flags := PackedByteArray()
+	for q: Array in list:
+		var p: Piece = q[0]
+		if p.known.size() < 3 or Rig.soft(p):
+			continue
+		var h: Array = p.known[2]
+		var b := (h[0] as Transform3D).basis
+		var o := (h[0] as Transform3D).origin
+		var s: Vector3 = h[1]
+		var m := _props(p)
+		ids.append(k.all.size())
+		rows.append_array([b.x.x, b.x.y, b.x.z, b.y.x, b.y.y, b.y.z, b.z.x, b.z.y, b.z.z, o.x, o.y, o.z, s.x, s.y, s.z, m.x, m.y, m.z, m.w, _press(p)])
+		flags.append(int(h[2]) | int(h[3]) << 1 | int(h[4]) << 2 | int(h[5]) << 3)
+		k.all.append(p)
+		p.pre = WEB
+		if not p.data.has("poly") and not Shaped.of(p.data) and p.mesh != "p_trestle" and not p.fix in ["lamp", "lashed", "sling"] and not p.data.get("form", "") in ["mech", "oars", "boat"]:
+			p.pre |= LUMP
+			(k.lumps.get_or_add(region_of(p.xf.origin), []) as Array).append(p)
+	k.web = BuiltoStructure.new()
+	k.web.call(&"add_many", ids, rows, flags)
+	return k
+
+
+const LUMPS := 64  # форм за раз
+
+
+## Ввести дом в мир: сперва прочность, потом тела участков. Правда - всё на месте. whole - сразу, а не понемногу за кадр.
+func raise(k: Bulk, whole := false) -> bool:
+	if k.web:
+		var ids := PackedInt32Array()
+		var firm := PackedInt32Array()
+		for p in k.all:
+			var on: bool = p.pre & WEB != 0 and p.id > 0 and is_same(parts.get(p.id), p)
+			ids.append(p.id if on else -1)  # тронули, пока раскладывали: её считают отдельно или уже нет
+			if on and p.pre & FIRM:
+				firm.append(p.id)
+			p.pre &= LUMP
+		structure.call(&"join", k.web, ids)
+		for id in firm:
+			structure.set_grounded(id, true)
+		k.web = null
+		if not whole:
+			return false
+	while not k.lumps.is_empty():
+		var rk: Vector3i = k.lumps.keys()[0]
+		var r: Dictionary = _regions.get(rk, {})
+		var list: Array = k.lumps[rk]
+		if r.is_empty() or not r.live or r.has("waking") or k.body and not (r.bodies as Array).has(k.body):
+			# Участок спит или встаёт сам: он заведёт формы всех своих деталей, см. _wake_region.
+			_give_up(k, rk, r)
+			continue
+		if k.body == null:
+			k.body = _slab(r, rk)
+		var map: Dictionary = k.body.get_meta("map")
+		var until := list.size() if whole else mini(list.size(), k.at + LUMPS)
+		while k.at < until:
+			var p: Piece = list[k.at]
+			k.at += 1
+			p.pre = 0
+			if p.owner_id >= 0 or p.id <= 0 or not is_same(parts.get(p.id), p):
+				continue
+			p.body = k.body
+			p.owner_id = k.body.create_shape_owner(k.body)
+			k.body.shape_owner_set_transform(p.owner_id, p.xf)
+			k.body.shape_owner_add_shape(p.owner_id, _shape(p.size))
+			map[p.owner_id] = p.id
+		if k.at < list.size():
+			return false
+		if map.is_empty():
+			(r.bodies as Array).erase(k.body)
+			k.body.free()
+		else:
+			add_child(k.body)
+		k.body = null
+		k.at = 0
+		k.lumps.erase(rk)
+		if not whole:
+			return k.lumps.is_empty()
+	return true
+
+
+func _give_up(k: Bulk, rk: Vector3i, r: Dictionary) -> void:
+	k.body = null  # с участком ушло и тело
+	k.at = 0
+	for p: Piece in k.lumps[rk]:
+		p.pre = 0
+		if not r.is_empty() and r.live and not r.has("waking") and p.owner_id < 0 and p.id > 0 and is_same(parts.get(p.id), p):
+			_embody(p, r)
+	k.lumps.erase(rk)
 
 
 ## Какой её видит расчёт: [место, размер, держится ли сама, кровля ли, пришита ли, чем не держится]. Мира не трогает.
@@ -352,9 +467,16 @@ func place(p: Piece, calm := false) -> int:
 		p.known = []
 		rig.dirty = true
 		return p.id
-	_weigh(p)
+	if p.pre & WEB:
+		if _grounded(p):
+			p.pre |= FIRM
+	else:
+		_weigh(p)
 	p.known = []
-	if r.live:
+	if r.live and p.pre & LUMP:
+		if not p.hid:
+			_hush(r)
+	elif r.live:
 		var urgent: bool = r.dirty and not r.get("calm", false)
 		var had: bool = r.dirty
 		_embody(p, r)

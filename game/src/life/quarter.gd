@@ -1832,6 +1832,7 @@ func _open(t: Town, i: int) -> void:
 		var got := _cut(plan)
 		var mine := _pieces_of(got)  # пока список у нас: дальше его разбирает игра
 		Build.preview(mine, [2], [false, true])  # таким дом встаёт на место своей модели
+		got.append(Build.kit(got[0]))
 		_cut_done.call_deferred(r, got)
 		# А подойдут ближе - вид понадобится подробнее. Считаем на своих копиях: сами детали уже у игры.
 		G.job(func() -> void:
@@ -1891,6 +1892,8 @@ static func _cut_done(r: Dictionary, got: Array) -> void:
 		r.rest = got[1]
 		r.warm = got[2]
 		r.loft = got[3]
+		if got.size() > 4 and got[4] != null:
+			r.kit = got[4]
 
 
 ## Дом нужен целиком сейчас же, рабочего потока не ждём.
@@ -2068,10 +2071,21 @@ func _work(t: Town, me: Vector3) -> void:
 			r.ids.append(_put(r.todo.pop_front(), r))
 			if _quota <= 0 or Time.get_ticks_usec() > until:
 				return
+		if not _raised(r, false):
+			return
 		r.done = true
 		G.build.land(r.ids)
 		if r.has("keep") and (r.rest as Array).is_empty():
 			_kept(t, i)
+
+
+## Дом разложен весь: прочность и тела входят в мир.
+func _raised(r: Dictionary, whole: bool) -> bool:
+	if r.has("kit"):
+		if not G.build.raise(r.kit, whole):
+			return false
+		r.erase("kit")
+	return true
 
 
 func _ask_swap(t: Town, i: int, r: Dictionary) -> void:
@@ -2166,14 +2180,15 @@ func _furnish(t: Town, me: Vector3, busy: bool) -> void:
 			_kept(t, one)
 
 
-const PORTION := 24  # деталей за раз: около миллисекунды на машине прогонов, шесть - на телефоне. По времени меряли и прежде, но быстрая
+const PORTION := 48  # по две на деталь, за раз: около миллисекунды на машине прогонов, шесть - на телефоне. По времени меряли и прежде, но быстрая
 # машина успевала поставить сотню с лишним, и её кадр ничего не говорил о телефоне.
 static var _quota := 0
 
 
-## Окно и дверь - это свои узлы и тело, они стоят пяти досок.
+## Окно и дверь - это свои узлы и тело, они стоят пяти отдельных досок.
 static func _weight(q: Array) -> int:
-	return 5 if (q[0] as Build.Piece).data.has("poly") or (q[0] as Build.Piece).fix in ["lamp", "lashed", "sling"] else 1
+	var p: Build.Piece = q[0]
+	return 10 if p.data.has("poly") or p.fix in ["lamp", "lashed", "sling"] else 1 if p.pre else 2  # у приготовленной с домом ни веса, ни формы считать не надо
 
 
 ## Поставить одну деталь дома: [деталь, не касается ли земли], см. _cut.
@@ -2300,7 +2315,10 @@ func _keep(t: Town, i: int) -> void:
 		return
 	if r.has("plan") or (r.todo as Array).is_empty() and (r.rest as Array).is_empty() and (r.loft as Array).is_empty() or not G.player.active:
 		_now(r)
-		for q: Array in r.todo + r.rest + r.loft:
+		for q: Array in r.todo:
+			r.ids.append(_put(q, r))
+		_raised(r, true)
+		for q: Array in r.rest + r.loft:
 			r.ids.append(_put(q, r))
 		r.todo = []
 		r.rest = []
@@ -2387,6 +2405,7 @@ func strike(a: Vector3, b: Vector3) -> bool:
 				for q: Array in r.todo:
 					r.ids.append(_put(q, r))
 				r.todo = []
+				_raised(r, true)
 				r.done = true
 				G.build.land(r.ids)
 				_upset(t)
