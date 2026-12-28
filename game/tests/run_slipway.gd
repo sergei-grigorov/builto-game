@@ -237,6 +237,18 @@ func _only_shore(t: Node, land: Vector3) -> void:
 	s.site = {}
 	bad = s.lay_keel(8.0)
 	t.ok(bad == "" and s.site.has("keel") and Slip.look(s.site.at, 8.0, 24.0).bad == "", "приказ заложить малый киль: у берега %s" % bad)
+	if s.site.has("keel"):
+		# И оттуда готовое судно докатят до глубины: спуск ищет воду не дальше HAUL.
+		var c: Vector3 = s.site.at
+		var run_ := 1e9
+		for i in 48:
+			var d := Vector3(cos(i * TAU / 48.0), 0, sin(i * TAU / 48.0))
+			for k in 60:
+				var p := c + d * (k + 1) * 1.5
+				if G.world.water_level(p.x, p.z) - G.world.top(p.x, p.z) >= Fittings.deep_for(8.0) and G.world.water_level(p.x, p.z) > -900.0:
+					run_ = minf(run_, (k + 1) * 1.5)
+					break
+		t.ok(run_ < Vehicle.HAUL + 4.0, "от киля до глубины %.0f м, скатить можно с %.0f" % [run_, Vehicle.HAUL])
 	s.site = {}
 	G.player.global_position = was
 	# Прежний стапель вдали от воды остаётся годным.

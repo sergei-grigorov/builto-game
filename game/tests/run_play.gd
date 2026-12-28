@@ -64,6 +64,7 @@ func run(t: Node, seed_v: int) -> void:
 	OS.add_logger(log_)
 	dir = Saver.create("Проход", seed_v)
 	await t.begin(seed_v, dir)
+	Slip.anywhere = false  # здесь играют по-настоящему: киль закладывают только у берега
 	_fresh()
 	G.opt.tips = false
 	var a := OS.get_cmdline_user_args()
@@ -252,6 +253,7 @@ func _reload(name: String) -> void:
 	await T.game.dispose()
 	await T.sec(0.3)
 	await T.begin(sd, dir, rules)
+	Slip.anywhere = false
 	_fresh()
 	G.opt.tips = false
 	# Деревни сверяем поимённо: прогон при загрузке достраивает соседние, и они впервые попадают в счёт.

@@ -67,6 +67,9 @@ static func way(at: Vector3, d: Vector3, l: float, lim: float, draw := 0.0) -> D
 		if r > edge + 60.0 + l or r > edge + 3.0 and _deep(at + d * r) <= 0.0:
 			return {"bad": Lang.t("Здесь мелко для такого судна"), "rank": 1}
 		r += 1.5
+	# Малое судно спускают без полозьев, на руках, а так далеко по отмели его не докатить.
+	if l <= Vehicle.BOAT and r - edge > Vehicle.HAUL - 16.0:
+		return {"bad": Lang.t("Здесь мелко для такого судна"), "rank": 1}
 	# Дальше ему надо отойти от берега туда, где хватит глубины и под грузом, и развернуться.
 	var full := Fittings.full_for(l, draw)
 	var off := r

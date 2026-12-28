@@ -327,13 +327,24 @@ func _poop(t: Node, c: Vector3) -> void:
 						var by := v.parts.filter(func(q: Build.Piece) -> bool: return q.owner_id >= 0 and hit.collider == v and v.shape_find_owner(int(hit.shape)) == q.owner_id)
 						print("      на %.1f м упёрся в %s, в осях судна %s" % [h, "%s %s" % [by[0].item, by[0].data.get("form", "")] if not by.is_empty() else str(hit.collider), at.snappedf(0.01)])
 		t.ok(in_, "в башню на %s входят с палубы" % b[1])
+		# Пока ходит внутри, под ногами её пол. Вход открыт: вышел наружу и влез на перила - это уже не её пол.
+		var y := 0.0
+		var steps := 0
+		var out := ""
 		for k in 4:
 			P.yaw = k * PI * 0.5
 			P.stick = Vector2(0, -1)
-			await t.sec(0.5)
+			for n in 10:
+				await t.sec(0.05)
+				var o := (v.global_transform * (b[0].xf as Transform3D)).affine_inverse() * (P.global_position - _pt(v, b[0], 0.0, 0.0, 0.0) + v.global_transform * (b[0].xf as Transform3D).origin)
+				var h := (s.xf.affine_inverse() * P.global_position).y - 0.15 - float(b[0].data.y)
+				if Vector2(o.x, o.z).length() < float(b[0].data.r):
+					steps += 1
+					y = h if absf(h) > absf(y) else y
+				elif out == "":
+					out = "вышел на %s, выше пола на %.2f" % [Vector2(o.x, o.z).snappedf(0.01), h]
 		P.stick = Vector2.ZERO
-		var y := (s.xf.affine_inverse() * P.global_position).y - 0.15 - float(b[0].data.y)
-		t.ok(absf(y) < 0.2, "стоишь на её полу: %.2f" % y)
+		t.ok(steps > 5 and absf(y) < 0.2, "стоишь на её полу: %.2f, внутри %d раз, %s" % [y, steps, out if out != "" else "наружу не выходил"])
 	if m:
 		await Y._look(t, _pt(v, m, 0, 1.0, 0), s.xf.basis * Vector3(-4.0, 1.8, -5.0), "tu_mid")
 	if q:
