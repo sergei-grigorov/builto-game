@@ -45,6 +45,7 @@ func run(t: Node, seed_v: int) -> void:
 		var to := best - Vector3(cos(a), 0, sin(a)) * 13.0
 		await t.stand(t.ground(from.x, from.z) + Vector3(0, 0.3, 0))
 		await t.sec(1.0)
+		await t.till(func() -> bool: return F.settled() and F._stale.is_empty(), 60.0)  # это перенос, а не бег: пусть место обживётся
 		var was := Time.get_ticks_msec()
 		while G.flat(G.player.global_position - to).length() > 2.0 and Time.get_ticks_msec() - was < 14000:
 			var d: Vector3 = to - G.player.global_position
@@ -85,10 +86,9 @@ func _look() -> void:
 	var eye := G.game.get_viewport().get_camera_3d().global_position
 	var has := {}  # место -> ступени, где оно есть
 	for q: Array in F.sets():
-		var mm: MultiMesh = (q[2] as MultiMeshInstance3D).multimesh
 		if not (q[2] as Node3D).visible or (q[2] as Node).is_queued_for_deletion():
 			continue
-		for key: int in _keys(mm):
+		for key: int in _keys(q[2]):
 			has[key] = int(has.get(key, 0)) | 1 << int(q[0])
 	var spans := {}
 	for step: int in [0, 1, Flora.LOW, Flora.FADE]:
@@ -128,17 +128,16 @@ static func _key(x: float, z: float) -> int:
 	return roundi(x * 20.0) * 1000003 + roundi(z * 20.0)
 
 
-var _read := {}  # множество -> [сколько в нём было, места]: читать заново, только когда его собрали снова
+var _read := {}  # узел -> [его места, ключи]: разбирать заново, только когда множество собрали снова
 
-func _keys(mm: MultiMesh) -> PackedInt64Array:
-	var b := mm.buffer
-	var sum := hash(b)
-	var id := mm.get_instance_id()
-	if not _read.has(id) or _read[id][0] != sum:
+func _keys(n: Node) -> PackedInt64Array:
+	var b: PackedFloat32Array = n.get_meta(&"places", PackedFloat32Array())
+	var id := n.get_instance_id()
+	if not _read.has(id) or not is_same(_read[id][0], b):
 		var out := PackedInt64Array()
 		for i in range(0, b.size(), 12):
 			out.append(_key(b[i + 3], b[i + 11]))
-		_read[id] = [sum, out]
+		_read[id] = [b, out]
 	return _read[id][1]
 
 

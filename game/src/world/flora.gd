@@ -39,7 +39,7 @@ static func cell(p: Vector3) -> Vector2i:
 ## Что из них видно вблизи, а что вдали, решает само растение, см. reach.gdshaderinc.
 func update_around(p: Vector3) -> void:
 	var c := cell(p)
-	if c == _center and G.flat(p - _at).length_squared() < 4.0:
+	if c == _center and G.flat(p - _chose).length_squared() < 4.0:
 		if _groups.has(BY) and G.flat(p - _by_at).length_squared() > 1.5:
 			_at.x = p.x  # см. _closest: список ближних - вокруг нынешнего места
 			_at.z = p.z
@@ -49,6 +49,7 @@ func update_around(p: Vector3) -> void:
 				_ask_closest()
 		return
 	_at = p
+	_chose = p
 	var r := domain()
 	if r != _domain:
 		_domain = r
@@ -78,6 +79,7 @@ func update_around(p: Vector3) -> void:
 
 var _at := Vector3(1e6, 0, 1e6)  # где был игрок, когда смотрели в прошлый раз
 var _domain := 0.0
+var _chose := Vector3(1e6, 0, 1e6)  # где он был, когда выбирали клетки и ступени: _at уходит за ним чаще, и по нему их не выбирали бы до самой новой клетки
 
 
 ## До скольких метров растут настоящие растения; дальше деревья, кусты и скалы - картинками.
@@ -137,7 +139,7 @@ func _each_frame(dt: float) -> void:
 		(_steps.pop_back() as Callable).call()
 		quota = 0
 		did = true
-	elif ours and not _grown.is_empty():
+	elif not _grown.is_empty() and (ours or play and _gap(_grown[0].k, 1, G.player.global_position).x < domain()):
 		_sow()
 		did = true
 	while quota > 0 and not _queue.is_empty():
@@ -334,7 +336,7 @@ func _choose(p: Vector3) -> void:
 		for x in range(lo.x, hi.x + 1):
 			for z in range(lo.y, hi.y + 1):
 				var g := Vector3i(x, step, z)
-				var slack := 5.0 if _groups.has(g) else 2.5
+				var slack := 6.5 if _groups.has(g) else 4.5  # место игрока здесь отстаёт до двух метров, см. update_around
 				var d := _gap(Vector2i(x, z), t, p)
 				if d.y > from - slack and d.x < to + slack:
 					need[g] = true
@@ -345,6 +347,7 @@ func _choose(p: Vector3) -> void:
 				n.queue_free()
 			_groups.erase(g)
 			_stale.erase(g)
+			_blank.erase(g)
 			if _few.has(g):
 				var names: Array = _few[g].keys()
 				_rare(g, {})
@@ -353,23 +356,50 @@ func _choose(p: Vector3) -> void:
 		if not _groups.has(g):
 			_groups[g] = {}
 			_stale[g] = true
+			_blank[g] = [[Vector2i(g.x, g.z), _side(g.y)]]
 	_dim = true
 
 
-## В клетке что-то сменилось: пересобрать всё, во что она входит.
-func _touch(k: Vector2i) -> void:
+## В клетке что-то сменилось: пересобрать всё, во что она входит. fresh - прежде её не было вовсе, и её растений не рисует пока никто.
+func _touch(k: Vector2i, fresh := false) -> void:
 	for step: int in [1, LOW, FADE, SMALL]:
 		var t := _side(step)
 		var g := Vector3i(floori(float(k.x) / t), step, floori(float(k.y) / t))
 		if _groups.has(g):
 			_stale[g] = true
+			if fresh:
+				(_blank.get_or_add(g, []) as Array).append([k, 1])
 	if _groups.has(BY) and _gap(k, 1, _at).x < BODY + 5.0:
 		_stale[BY] = true
 	_dim = true
 
 
+var _blank: Dictionary = {}  # ступень на плитке -> [[клетка, сколько клеток в стороне]]: чего на ней ещё ни разу не рисовали
+
+
+## Пора ли рисовать то, чего на этой ступени ещё нет: игрок подошёл так, что прежняя ступень эти растения уже отпустила.
+func _due(g: Vector3i, p: Vector3) -> bool:
+	if g == BY:
+		return false  # у самых ближних своя очередь
+	var from: float = [0.0, BODY, FORM, FORM, 0.0][g.y]
+	var to: float = (FORM if g.y == 1 else _edge()) / (1.0 - OWN)
+	for q: Array in _blank[g]:
+		var d := _gap(q[0], q[1], p)
+		if d.y > from - 0.5 and d.x < to + 0.5:
+			return true
+	return false
+
+
 ## Очередные ступени: в игре по одной-две за кадр, ближние первыми.
 func _show(ours: bool) -> void:
+	if G.player != null and G.player.active and not _blank.is_empty():
+		# Обычно ступень собрана загодя. А если очередь не поспела, ждать её нельзя: дерево на бегу пропадало на секунду.
+		var p := G.player.global_position
+		var most := 2
+		for g: Vector3i in _blank.keys():
+			if most > 0 and _due(g, p):
+				_assemble(g)
+				most -= 1
 	var play := G.player != null and G.player.active
 	var quota := 999 if not play else 2 if _hot else 1 if ours else 0
 	if play and _stale.has(BY) and quota == 0:
@@ -397,6 +427,7 @@ func _show(ours: bool) -> void:
 func _assemble(g: Vector3i) -> void:
 	Laps.made(&"ступень леса")
 	_stale.erase(g)
+	_blank.erase(g)
 	var t := _side(g.y)
 	var all := {}
 	if g == BY:
@@ -575,6 +606,7 @@ static func _fill(n: MultiMeshInstance3D, f: PackedFloat32Array) -> void:
 	if n.multimesh.instance_count != f.size() / 12:
 		n.multimesh.instance_count = f.size() / 12
 	n.multimesh.buffer = f
+	n.set_meta(&"places", f)  # проверкам: спрашивать места у отрисовки - ждать её поток
 
 
 ## Тень рисует модель попроще: силуэт тот же, а граней втрое меньше. К краю карты теней она тает сама, см. caster.gdshader.
@@ -877,7 +909,8 @@ func _plant_cell(q: Dictionary) -> void:
 			cy.height = e[2]
 			_solid(body, cy, e[3])
 		(body.get_meta("ids") as Array).append(e[4])
-	if _near.has(k):
+	var fresh := not _near.has(k)
+	if not fresh:
 		_free_cell(k)
 	var nodes := []
 	for id: String in _stump_cells.get(k, []):
@@ -906,7 +939,7 @@ func _plant_cell(q: Dictionary) -> void:
 	if body:
 		add_child(body)  # только когда собраны все формы: иначе тело пересчитывается на каждой
 	_near[k] = {"items": q.keep, "sets": q.sets, "nodes": nodes, "body": body}
-	_touch(k)
+	_touch(k, fresh)
 
 
 static func _stand() -> StaticBody3D:
