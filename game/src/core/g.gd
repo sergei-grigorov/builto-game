@@ -757,11 +757,11 @@ static func people(name: String) -> Mesh:
 
 
 const PAINTS: Dictionary = {
-	"terrain": {"ground": "ground", "noise_map": "noise", "lumps": "lumps", "clods": "clods"},
-	"turf": {"ground": "ground", "noise_map": "noise", "lumps": "lumps"},
-	"bare": {"ground": "ground", "noise_map": "noise", "lumps": "lumps", "clods": "clods"},
-	"edge": {"ground": "ground", "noise_map": "noise", "lumps": "lumps", "clods": "clods"},
-	"rock": {"ground": "ground", "noise_map": "noise", "lumps": "lumps"},
+	"terrain": {"ground": "ground", "noise_map": "noise", "lumps": "lumps", "dents": "dents", "clods": "clods"},
+	"turf": {"ground": "ground", "noise_map": "noise", "dents": "dents"},
+	"bare": {"ground": "ground", "noise_map": "noise", "dents": "dents", "clods": "clods"},
+	"edge": {"ground": "ground", "noise_map": "noise", "dents": "dents", "clods": "clods"},
+	"rock": {"ground": "ground", "noise_map": "noise", "lumps": "lumps", "dents": "dents"},
 	"terrain_far": {"ground": "ground", "noise_map": "noise"},
 	"water": {"noise_map": "noise"},
 	"water_hull": {"noise_map": "noise"},
@@ -781,10 +781,11 @@ const PAINTS: Dictionary = {
 	"clean": {"ground": "ground"},
 	"lite": {"ground": "ground", "lumps": "lumps"},
 	"leaf": {"ground": "ground"},
+	"grass": {"ground": "ground"},
 	"leaf_near": {"ground": "ground"},
 }
 ## У каких материалов есть контур и какой.
-const INK: Dictionary = {"solid": "ink", "solid:skin": "ink:skin", "solid:flip": "ink", "multi": "ink", "person": "ink:skin", "person:hand": "ink:hand", "solid:hand": "ink:hand", "multi:built": "ink", "built": "ink", "clean": "ink", "lite": "ink", "house": "ink", "leaf": "ink", "leaf_near": "ink", "leaf:0": "ink:0", "leaf:1": "ink:1", "leaf:2": "ink:2", "leaf:3": "ink:3", "leaf:4": "ink:4", "multi:0": "ink:0", "multi:1": "ink:1", "multi:2": "ink:2", "multi:3": "ink:3", "multi:4": "ink:4"}
+const INK: Dictionary = {"solid": "ink", "solid:skin": "ink:skin", "solid:flip": "ink", "multi": "ink", "person": "ink:skin", "person:hand": "ink:hand", "solid:hand": "ink:hand", "multi:built": "ink", "built": "ink", "clean": "ink", "lite": "ink", "house": "ink", "leaf": "ink", "grass": "ink", "leaf_near": "ink", "leaf:0": "ink:0", "leaf:1": "ink:1", "leaf:2": "ink:2", "leaf:3": "ink:3", "leaf:4": "ink:4", "multi:0": "ink:0", "multi:1": "ink:1", "multi:2": "ink:2", "multi:3": "ink:3", "multi:4": "ink:4"}
 
 
 ## Материалы на весь мир одни и те же - меньше переключений у видеочипа. После двоеточия - разновидность:
@@ -863,6 +864,7 @@ static func snow(on: bool) -> void:
 	_snowy = on
 	mat("clean").shader = load("res://shaders/%s.gdshader" % ("built" if on else "clean"))
 	mat("lite").shader = load("res://shaders/%s.gdshader" % ("house" if on else "lite"))
+	mat("grass").shader = load("res://shaders/%s.gdshader" % ("leaf" if on else "grass"))
 
 
 ## Та же краска для стоящего поодаль: house и built сменяет lite, остальное годится как есть. far: 0 - рядом, 1 - дерево, камень и

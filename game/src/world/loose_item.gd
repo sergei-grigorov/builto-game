@@ -207,6 +207,7 @@ var _slip: Array = []  # выкатывается из стены: [откуда
 ## Выкатиться из стены: пока бревно не вышло на свою толщину, соседние венцы его не держат.
 func slip_out(thick: float) -> void:
 	_slip = [global_position, thick * 1.15, 60]
+	set_physics_process(true)
 	collision_mask &= ~G.LAYER_BUILD
 	gravity_scale = 0.1
 
@@ -350,6 +351,8 @@ func _each_step(dt: float) -> void:
 	if freeze:
 		if not _way.is_empty():
 			_step_out(dt)
+		elif _slip.is_empty() and not towed:
+			set_physics_process(false)  # лежит: шаги ему ни к чему, пока не разбудят. Вещей в деревне сотни, а шагов в кадре два-три
 		return
 	_was = linear_velocity
 	# Сперва поднимаем, потом смотрим, готова ли земля: сплошная порода куска сетки не имеет, и провалившееся застревало бы в ней навсегда.
@@ -548,6 +551,7 @@ func tend() -> void:
 		var to := Loose.clear_of(st, global_transform, global_position)
 		if not to.is_equal_approx(global_transform):
 			_way = [global_transform, to, 0.0]
+			set_physics_process(true)
 			return
 	if held() and not (absf(along().normalized().y) > 0.9 and _uneasy()):
 		_lain = global_position
@@ -747,6 +751,7 @@ func wake() -> void:
 		_smudge = null
 	freeze = false
 	sleeping = false
+	set_physics_process(true)
 	_calm = 0.0
 	_lay_t = 0.0
 	_fidgets = 0

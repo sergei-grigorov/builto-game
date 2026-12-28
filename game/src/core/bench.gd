@@ -13,7 +13,7 @@ var _same := ""  # «как есть»: повторяется в начале, 
 var _empty := ""
 const WALLS: Array[String] = ["house", "built", "clean", "lite", "multi:built"]
 const GOODS: Array[String] = ["solid", "solid:skin"]
-const PLANTS: Array[String] = ["multi", "multi:plain", "multi:grass", "leaf", "leaf:0", "leaf:1", "leaf:2", "leaf:3", "leaf:4", "multi:0", "multi:1", "multi:2", "multi:3", "multi:4"]
+const PLANTS: Array[String] = ["multi", "multi:plain", "multi:grass", "grass", "leaf", "leaf:0", "leaf:1", "leaf:2", "leaf:3", "leaf:4", "multi:0", "multi:1", "multi:2", "multi:3", "multi:4"]
 
 var _steps: Array = []
 var _i := -1
@@ -128,9 +128,20 @@ func _ready() -> void:
 			return func() -> void:
 				back.call()
 				soft.call()],
+		[_empty + Lang.t(", без окна мира"), func() -> Callable:
+			var back := _hide(_all())
+			var w := Lens.view() as SubViewport
+			if w == null:
+				return back
+			w.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			return func() -> void:
+				back.call()
+				w.render_target_update_mode = SubViewport.UPDATE_ALWAYS],
 		[Lang.t("со старым ожиданием экрана"), func() -> Callable: return _paced(DisplayServer.VSYNC_ENABLED)],
 		[Lang.t("как в игре, не больше 60"), func() -> Callable: return _paced(DisplayServer.VSYNC_MAILBOX)],
 		[Lang.t("без физики людей и зверей"), _still],
+		[Lang.t("без физики игрока"), func() -> Callable: return _numb([G.player])],
+		[Lang.t("без физики вещей"), func() -> Callable: return _numb(G.loose.get_children())],
 		[Lang.t("без расчётов игры"), func() -> Callable:
 			var list: Array = [G.folk, G.fauna, G.build, G.flora, G.terrain, G.water, G.fires, G.player, G.loose, G.hud, G.snd]
 			for n: Node in list:
@@ -251,6 +262,18 @@ func _still() -> Callable:
 			if n.is_physics_processing():
 				n.set_physics_process(false)
 				off.append(n)
+	return func() -> void:
+		for n: Variant in off:
+			if is_instance_valid(n):
+				n.set_physics_process(true)
+
+
+func _numb(list: Array) -> Callable:
+	var off: Array = []
+	for n: Node in list:
+		if n.is_physics_processing():
+			n.set_physics_process(false)
+			off.append(n)
 	return func() -> void:
 		for n: Variant in off:
 			if is_instance_valid(n):

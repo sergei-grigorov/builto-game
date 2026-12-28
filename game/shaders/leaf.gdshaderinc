@@ -19,6 +19,25 @@ uniform vec4 near_b = vec4(1e9);
 
 void vertex() {
 	kind = floor(UV.x + 0.5);
+	// Сперва - видна ли вещь вообще: соседнюю ступень того же дерева, облетевшее и растущее под корпусом вершина не считает.
+	float size = seen(MODEL_MATRIX[3].xz);
+#ifndef NEAR
+	vec4 here = MODEL_MATRIX[3].xzxz;
+	vec4 by_a = abs(near_a - here);
+	vec4 by_b = abs(near_b - here);
+	if (min(min(by_a.x + by_a.y, by_a.z + by_a.w), min(by_b.x + by_b.y, by_b.z + by_b.w)) < 0.02) size = 0.0;
+#endif
+	if (size <= 0.0) {
+		VERTEX = vec3(0.0);
+		spot = vec3(0.0);
+		dim = vec4(0.0);
+		beam = vec4(0.0);
+		gleam = vec4(0.0);
+		ready = vec4(0.0);
+#ifdef NEAR
+		veil = vec4(0.0);
+#endif
+	} else {
 	vec4 col = COLOR;
 	float show = sway(VERTEX, col, UV, MODEL_MATRIX, kind, TIME);
 	if (kind == 4.0) {
@@ -26,13 +45,6 @@ void vertex() {
 		VERTEX *= 1.0 - st(wide.y * 0.70, wide.y, distance(MODEL_MATRIX[3].xz, wide.xz));
 		col.rgb = mix(col.rgb, vec3(0.80, 0.62, 0.24) * (0.4 + dot(col.rgb, vec3(0.35))), season_a.w * 0.6);
 	}
-	float size = seen(MODEL_MATRIX[3].xz);
-#ifndef NEAR
-	vec4 here = MODEL_MATRIX[3].xzxz;
-	vec4 by_a = abs(near_a - here);
-	vec4 by_b = abs(near_b - here);
-	if (min(min(by_a.x + by_a.y, by_a.z + by_a.w), min(by_b.x + by_b.y, by_b.z + by_b.w)) < 0.02) show = 0.0;
-#endif
 	COLOR = col;
 	VERTEX *= step(0.001, show) * size;
 	spot = VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
@@ -62,6 +74,7 @@ void vertex() {
 	if (kind > 0.5 && kind < 3.5 || blade) gleam.rgb *= 0.45 * (0.35 + COLOR.rgb);
 	if (amb_light.w > 0.5) dim.rgb += fires_on(world, n, ao);
 	ready = vec4(shine_wet(COLOR.rgb, dim.rgb + beam.rgb, gleam.rgb, dim.w), season_b.x < 0.01 && !(kind > 9.5 && kind < 14.5) ? 1.0 : 0.0);
+	}
 }
 
 void fragment() {

@@ -587,6 +587,34 @@ def clods():
     return lumps(whose=True)
 
 
+def dents(rock, n=640, tile=16.5):
+    """Мягкие вмятины земли одним листом: крупные валуны карты lumps через 3,3 м и повёрнутые мелкие через 1,27 м (на лист их ложится ровно
+    5 и 13). Шейдер складывал их в каждой точке из двух проб с двумя уровнями каждая. Красный и зелёный - наклон, делённый на 1,6, синий -
+    насколько точка открыта: 0,5 + 0,6 синего. Уровней у листа нет: вдали вмятины сходят на нет раньше, чем они понадобились бы."""
+    mips = [rock[..., :3].astype(np.float64) / 255]
+    for _ in range(4):
+        m = mips[-1]
+        mips.append((m[::2, ::2] + m[1::2, ::2] + m[::2, 1::2] + m[1::2, 1::2]) / 4)
+
+    def tap(u, v, lod):
+        out = 0
+        for level, part in ((int(lod), 1 - lod % 1), (int(lod) + 1, lod % 1)):
+            m = mips[level]
+            k = len(m)
+            x, y = u * k - 0.5, v * k - 0.5
+            i, j = np.floor(x).astype(int), np.floor(y).astype(int)
+            fx, fy = (x - i)[..., None], (y - j)[..., None]
+            out = out + part * ((m[j % k, i % k] * (1 - fx) + m[j % k, (i + 1) % k] * fx) * (1 - fy) + (m[(j + 1) % k, i % k] * (1 - fx) + m[(j + 1) % k, (i + 1) % k] * fx) * fy)
+        return out
+
+    y, x = (np.mgrid[0:n, 0:n] + 0.5) / n
+    a = tap(x * 5, y * 5, 3.4)
+    b = tap(y * 13 + 0.31, x * 13 + 0.31, 3.6)
+    lean = (a[..., :2] * 2 - 1) + (b[..., 1::-1] * 2 - 1) * 0.55
+    open_ = 0.55 + 0.5 * a[..., 2] * (0.6 + 0.4 * b[..., 2])
+    return np.clip(np.dstack([lean / 3.2 + 0.5, (open_ - 0.5) / 0.6]) * 255 + 0.5, 0, 255).astype(np.uint8)
+
+
 def main(src, out):
     pic = {"grass": grass(), "rock": rock(), "sand": sand()}
     pic |= {"floor": floor(), "wall": wall(), "heap": heap()}
@@ -601,6 +629,7 @@ def main(src, out):
     cv2.imwrite(f"{out}/ground.png", np.concatenate(rows)[..., ::-1])
     cv2.imwrite(f"{out}/lumps.png", lumps()[..., [2, 1, 0, 3]])
     cv2.imwrite(f"{out}/clods.png", clods()[..., ::-1])
+    cv2.imwrite(f"{out}/dents.png", dents(lumps())[..., ::-1])
 
 
 if __name__ == "__main__":
