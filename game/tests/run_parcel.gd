@@ -51,6 +51,15 @@ func run(t: Node, seed_v: int) -> void:
 		await _road()
 
 
+## Сколько лежит на складе и на прилавках: вернуть могут на прилавок той лавки, где брали.
+func _on_sale(v: Dictionary, id: String) -> int:
+	var n := Market.have(v, id)
+	for q: Dictionary in v.get("shops", []):
+		if q.get("shelf") is Dictionary:
+			n += int((q.shelf as Dictionary).get(id, 0))
+	return n
+
+
 func _goods() -> Array:
 	return [{"id": "bread", "n": 6}, {"id": "rope", "n": 4}]
 
@@ -371,6 +380,7 @@ func _camp(only: String) -> void:
 		await T.put(v.p + Vector3(6, 1.0, 6))
 	if only.contains("k"):
 		v.stock = {}
+		var had := [_on_sale(v, "bread"), _on_sale(v, "rope")]
 		T.ok(Parcel.send(v, _shop(v), _goods(), {"camp": s}) == "", "заказ, а лагерь снимают")
 		await T.put(G.vec(K.list[0].shop) + Vector3(4.0, 1.0, 2.0))
 		await _watch(300, func() -> bool: return K.list[0].held)
@@ -378,7 +388,7 @@ func _camp(only: String) -> void:
 		s.strike_camp()
 		var seen := await _watch(500)
 		T.ok(K.list.is_empty() and seen.has("back"), "носильщик повернул назад")
-		T.ok(Market.have(v, "bread") == 6 and Market.have(v, "rope") == 4, "товар снова в лавке")
+		T.ok(_on_sale(v, "bread") - int(had[0]) == 6 and _on_sale(v, "rope") - int(had[1]) == 4, "товар снова в лавке: хлеба прибыло %d, верёвки %d" % [_on_sale(v, "bread") - int(had[0]), _on_sale(v, "rope") - int(had[1])])
 	if only.contains("j"):
 		v.stock = {}
 		T.ok(Parcel.send(v, _shop(v), _goods(), {"p": at}) == "", "заказ к дому")

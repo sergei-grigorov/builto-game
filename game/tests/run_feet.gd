@@ -190,22 +190,29 @@ class Meter extends Node:
 		var last := log.slice(-20)
 		if last.size() == 20:
 			var from: Vector3 = last[0][0]
+			# Разворот - когда повернул назад больше шести градусов от самого дальнего края. Дрожь в полградуса в конце поворота не в счёт, но и
+			# не прячет поворот, что за ней.
 			var flips := 0
-			var sum := 0.0
-			var way := 0.0
+			var cum := 0.0
+			var lo := 0.0
+			var hi := 0.0
+			var way := 0
 			for i in range(1, last.size()):
-				var d := angle_difference(float(last[i - 1][1]), float(last[i][1]))
-				if absf(d) < 0.004:
-					continue
-				if signf(d) != way:
-					flips += int(way != 0.0 and absf(sum) > 0.1)
-					way = signf(d)
-					sum = 0.0
-				sum += d
+				cum += angle_difference(float(last[i - 1][1]), float(last[i][1]))
+				lo = minf(lo, cum)
+				hi = maxf(hi, cum)
+				if way >= 0 and hi - cum > 0.1:
+					flips += int(way != 0)
+					way = -1
+					lo = cum
+				elif way <= 0 and cum - lo > 0.1:
+					flips += int(way != 0)
+					way = 1
+					hi = cum
 			if flips >= 3 and last.all(func(e: Array) -> bool: return (e[0] as Vector3).distance_to(from) < 0.4):
 				_fail("spin", q, m, flips)
 		# Четыре секунды шагает, а топчется на пятачке.
-		if log.size() == 80:
+		if log.size() == 80 and q.state != "sit":  # кто сидит в лодке, того качает волна, а ноги стоят
 			var path := 0.0
 			var from: Vector3 = log[0][0]
 			var far := 0.0

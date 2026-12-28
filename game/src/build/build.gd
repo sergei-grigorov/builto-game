@@ -1476,6 +1476,22 @@ func shown(p: Vector3) -> bool:
 	return r != null and r.live and r.get("seen", false)
 
 
+## Чего ждёт дом, который просили показать деталями: для проверок.
+func pending(ids: Array) -> String:
+	for s: Swap in _swaps:
+		if not is_same(s.ids, ids):
+			continue
+		if not s.begun:
+			return "очереди: " + ", ".join(s.rough.map(func(k: Vector3i) -> String: return "%s меняется %s, просыпается %s, открыт %s" % [k, _regions[k].has("swap"), _regions[k].has("waking"), _open_to(_regions[k])]))
+		return ", ".join(s.keys.map(func(k: Vector3i) -> String:
+			var j: Dictionary = _held.get(k, {})
+			if j.is_empty():
+				return "сборки: %s" % ("идёт" if _slow.get("k") == k else "в очереди из %d" % _todo.size())
+			var raw := (j.nodes as Array).filter(func(n: Variant) -> bool: return is_instance_valid(n) and n is Fitted and (n as Fitted).raw and not j.lean.get(n, false)).size()
+			return "вставки: готов %s, сложен %s, рам лепят %d, куч осталось %d, держат участков %d" % [j.has("set"), j.get("welding", {}).get("done", false), raw, (j.get("ask", []) as Array).size(), _held.size()]))
+	return "подмены нет"
+
+
 ## Стоят ли здесь постройки, которых ещё не видно: картинка дома постоит, пока они не готовы.
 func waits(p: Vector3) -> bool:
 	var r: Variant = _regions.get(region_of(p))
@@ -2051,7 +2067,7 @@ func _pile_up(j: Dictionary) -> bool:
 			j.sums = sums
 			j.cover.append_array(cover)
 			j.list = []
-			box.done = true).call_deferred())
+			box.done = true).call_deferred(), _plot_of(j.k).get_center())
 	return false
 
 
@@ -2870,7 +2886,7 @@ func _carve(j: Dictionary) -> bool:
 			if _carved.size() > 600:
 				_carved.clear()
 			_carved.merge(out)
-			box.done = true).call_deferred())
+			box.done = true).call_deferred(), _plot_of(j.k).get_center())
 	return false
 
 

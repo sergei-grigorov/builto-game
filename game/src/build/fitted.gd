@@ -214,7 +214,7 @@ func _dress(p: Build.Piece, poly: PackedVector2Array, door: bool, off: Vector3, 
 			for q: Array in _wait.get(key, []):
 				if is_instance_id_valid(q[0]):
 					(q[1] as Callable).call(got)
-			_wait.erase(key)).call_deferred())
+			_wait.erase(key)).call_deferred(), p.xf.origin if p.v == null else Vector3.INF)
 
 
 static var _made: Dictionary = {}  # одинаковых окон и дверей в городе сотни: лепим каждый вид один раз

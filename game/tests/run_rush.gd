@@ -133,6 +133,10 @@ func watch_homes() -> void:
 				h.rest = (r.rest as Array).size()
 			if h.has("open") and not h.has("cut") and not r.is_empty() and not r.has("plan"):
 				h.cut = ms - h.when
+			if not h.has("asked") and r.has("asked"):
+				h.asked = ms - h.when
+			if r.has("asked") and not r.get("seen", false) and h.has("asked") and ms - h.when - int(h.asked) > 250:
+				h.waits = "через %d мс после просьбы ждал %s" % [ms - h.when - int(h.asked), G.build.pending(r.ids)]
 			if not h.has("done") and r.get("done", false):
 				h.done = ms - h.when
 			if not h.has("full") and h.has("seen") and (r.get("rest", []) as Array).is_empty():
@@ -295,7 +299,7 @@ func tell_homes() -> void:
 		list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.best < b.best)
 		print("дома, %s: рядом %d, настоящими стали %d; мс середина/худший: чертёж %s, начали %s, разложен %s, нарисован %s; ближе %d м моделью %d" % [k, list.size(), got.size(), mid.call("plan"), mid.call("open"), mid.call("done"), mid.call("seen"), int(CLOSE), list.filter(func(h: Dictionary) -> bool: return h.best < CLOSE).size()])
 		for h: Dictionary in list.slice(0, 5):
-			print("    %s до стены %.1f м, кадров %d: чертёж %s, начали %s (деталей %s и %s внутри), скроен %s, разложен %s, нарисован %s%s" % [h.key, h.best, h.last, h.get("plan", "-"), h.get("open", "-"), h.get("many", "-"), h.get("rest", "-"), h.get("cut", "-"), h.get("done", "-"), h.get("seen", "-"), "; " + str(h.why) if h.has("why") else ""])
+			print("    %s до стены %.1f м, кадров %d: чертёж %s, начали %s (деталей %s и %s внутри), скроен %s, разложен %s, просили показать %s, нарисован %s%s%s" % [h.key, h.best, h.last, h.get("plan", "-"), h.get("open", "-"), h.get("many", "-"), h.get("rest", "-"), h.get("cut", "-"), h.get("done", "-"), h.get("asked", "-"), h.get("seen", "-"), "; " + str(h.waits) if h.has("waits") else "", "; " + str(h.why) if h.has("why") else ""])
 	print("у стены (2 м) без обстановки: домов %d, кадров %d" % [told.filter(func(h: Dictionary) -> bool: return h.has("empty")).size(), told.reduce(func(a: int, h: Dictionary) -> int: return a + int(h.get("empty", 0)), 0)])
 	var bad := told.filter(func(h: Dictionary) -> bool: return h.best < CLOSE and h.now != "прыжок")
 	T.ok(bad.is_empty(), "ближе %d м до стены на бегу упрощённых домов нет: %d" % [int(CLOSE), bad.size()])

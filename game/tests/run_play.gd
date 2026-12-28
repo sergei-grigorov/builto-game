@@ -1004,6 +1004,10 @@ func _raid() -> void:
 	print("    ", _toast(), " | ", s.foray.note())
 	if G.hud.screen:
 		G.hud.close()
+	if not s.foray.on() and s.foray._seek.has("kind"):
+		# Напрямик от людей вода: дорогу в обход ищут, и выходят, когда нашли.
+		await T.till(func() -> bool: return s.foray.on() or not s.foray._seek.has("kind"), 40.0)
+		print("    дорогу искали: ", _toast(), " | ", s.foray.note())
 	if not Exodus._dry(P.global_position, foe.fire):
 		T.ok(not s.foray.on(), "до %s только морем: пешком не пошли" % foe.name)
 		return

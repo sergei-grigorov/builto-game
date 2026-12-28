@@ -1912,7 +1912,7 @@ static func _sketched(key: String, lot: int) -> bool:
 		(func() -> void:
 			_plans[k] = list
 			_drafting -= 1
-			_drawings += 1).call_deferred())
+			_drawings += 1).call_deferred(), Vector3.INF, true)
 	return false
 
 
@@ -1969,7 +1969,7 @@ func _open(t: Town, i: int) -> void:
 		G.job(func() -> void:
 			var same := _pieces_of(_cut(plan))
 			Build.preview(same, [1, 0], [true])
-			_dressed.call_deferred(mine, same), false, (plan[1] as Transform3D).origin), f.origin)
+			_dressed.call_deferred(mine, same), false, (plan[1] as Transform3D).origin), f.origin, true)
 
 
 static func _pieces_of(got: Array) -> Array[Build.Piece]:

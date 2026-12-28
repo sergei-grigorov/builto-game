@@ -736,6 +736,19 @@ static func _dry(a: Vector3, b: Vector3) -> bool:
 	return true
 
 
+## Кто на пирсе, а идёт с него, тот сперва идёт к корню и на мостовую: напрямик он срезал бы угол через край настила. INF - идти и так.
+static func off_pier(b: Dictionary, from: Vector3, to: Vector3) -> Vector3:
+	var p := _port(b)
+	if p.is_empty() or absf(pave(from + Vector3(0, 0.3, 0)) - from.y) > 0.4:
+		return Vector3.INF
+	var i := _pier_of(p, from)
+	if i < 0 or _pier_of(p, to) == i:
+		return Vector3.INF
+	var root := G.vec(_piers(p)[i].root)
+	var o := root + ((root - G.vec(_piers(p)[i].tip)) * Vector3(1, 0, 1)).normalized() * 2.2
+	return o if G.flat(o - from).length() > 1.0 else Vector3.INF
+
+
 ## Направление к месту по дороге порта. memo помнит её между кадрами.
 static func toward(b: Dictionary, q: Person, to: Vector3, memo: Dictionary) -> Vector3:
 	if not memo.has("to") or (memo.to as Vector3).distance_to(to) > 1.0:

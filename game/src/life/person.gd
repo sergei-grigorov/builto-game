@@ -1082,6 +1082,14 @@ func _each_step(dt: float) -> void:
 		_yaw = Creature.glide(self, dir.normalized(), sp, _yaw, dt, DRAFT * scale.y)
 		if up:
 			global_position.y = y + lift  # под ногами пол, а не земля под домом
+			_thing_t -= dt
+			if d < 48.0 and _thing_t <= 0.0:
+				# И дома издали не ходят сквозь стол и лавку: боком мимо.
+				var at_ := global_position
+				var h := G.ray(at_ + Vector3(0, 1.1, 0), at_ + Vector3(0, 0.12, 0), G.LAYER_BUILD)
+				_thing_t = 0.0 if not is_nan(lofty(h)) else 0.15
+				if _thing_t == 0.0 and not state in ["sit", "sleep"]:
+					_shed(at_, h, dt)
 		else:
 			_stand_up(dt, d, lift)
 		_animate(dt, sp, d)
@@ -1214,7 +1222,7 @@ func _stand_up(dt: float, d: float, was: float) -> void:
 		if state == "walk" and _way.is_empty():
 			var over := G.ray(p + Vector3(0, 1.9, 0), p + Vector3(0, 0.75, 0), G.LAYER_BUILD)
 			var slab: Build.Piece = G.build.piece_at(over.collider, over.shape) if not over.is_empty() else null
-			if slab and slab.item in ["block", "ashlar"] and AABB(-slab.size * 0.5, slab.size).has_point(slab.xf.affine_inverse() * (p + Vector3(0, 0.4, 0))):
+			if slab and slab.item in ["block", "ashlar", "log"] and AABB(-slab.size * 0.5, slab.size).has_point(slab.xf.affine_inverse() * (p + Vector3(0, 0.4, 0))):
 				_shed(p, over, dt)
 			elif not over.is_empty() and not is_nan(lofty(over)) and lofty(over) < p.y + maxf(_rise_to, 0.0) + 0.3:
 				_shed(p, over, dt)  # бочка или стол на полу выше рельефа: с рельефа луч их не доставал
@@ -1238,6 +1246,7 @@ func _stand_up(dt: float, d: float, was: float) -> void:
 	_rose_at = global_position
 
 
+var _thing_t := 0.0
 var _void := false  # стоит издали, а под ногами пусто
 var _sink := 0.0  # падает, м/с
 
@@ -1285,10 +1294,13 @@ func _shed(p: Vector3, h: Dictionary, dt: float) -> void:
 
 ## Уступ набережной выше шага, а идти именно на неё: забирается руками и ногами, а не толчётся у стенки. true - полез.
 func _scale_up() -> bool:
-	if boarding != null or _steps.is_empty() or not _steps[0].has("ramp") or not is_on_wall() or not is_on_floor():
+	if boarding != null or not is_on_wall() or not is_on_floor():
 		return false
 	var p := global_position
-	var f := (((_steps[0].go as Vector3) - p) * Vector3(1, 0, 1)).normalized()
+	var ramp: bool = not _steps.is_empty() and _steps[0].has("ramp")
+	var f := (((_steps[0].go as Vector3) - p) * Vector3(1, 0, 1)).normalized() if ramp else Vector3(-sin(_yaw), 0, -cos(_yaw))
+	if not ramp and not Dockside.pave(p + f * 0.8) > p.y + STEP:
+		return false  # без дела лезут только на набережную: домой по ней идут и те, кому шага к всходу никто не назначал
 	for r: float in [0.55, 0.8]:
 		var a := p + f * r
 		var h := G.ray(a + Vector3(0, 1.35, 0), a + Vector3(0, 0.4, 0), G.LAYER_BUILD)
@@ -1868,6 +1880,10 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 	return out
 
 
+var _root := Vector3.INF  # корень пирса, с которого уходит
+var _root_t := 0.0
+
+
 func _find_way(dir: Vector3, dt: float) -> Vector3:
 	if _angry > 0.0 or _scare > 0.0 or dir.length() < 0.8 or village.is_empty():
 		_path.clear()
@@ -1877,6 +1893,12 @@ func _find_way(dir: Vector3, dt: float) -> Vector3:
 		to = _over_land(to, dt)
 	if to == global_position:
 		return Vector3.ZERO  # у воды с ношей: дорога ещё ищется
+	_root_t -= dt
+	if _root_t <= 0.0:
+		_root_t = 0.4
+		_root = Dockside.off_pier(village, global_position, to) if village.has("port") else Vector3.INF
+	if _root != Vector3.INF:
+		to = _root
 	_path_t -= dt
 	# За движущейся целью путь пересчитывают не каждый кадр.
 	if _path.is_empty() or G.flat(to - _path_to).length() > 0.6 and _path_t < _path_long - 0.35 or _path_t <= 0.0:
@@ -2596,6 +2618,9 @@ func _feel(dir: Vector3, dt: float) -> Vector3:
 	if left < 0.3:
 		_veer = 0.0
 		return dir  # у самого места: к штабелю и к стене подходят вплотную
+	if not _steps.is_empty() and _steps[0].get("go", Vector3.INF) != Vector3.INF and G.flat((_steps[0].go as Vector3) - global_position).length() < float(_steps[0].get("r", 1.0)) + 0.5:
+		_veer = 0.0
+		return dir  # вещь, к которой пришёл, - не преграда
 	var c := global_position + Vector3(0, STEP + 0.12, 0)
 	var way := (dir * Vector3(1, 0, 1)).normalized()
 	if Dockside.pave(global_position + way * 1.2) > global_position.y + 0.3:
@@ -2606,7 +2631,7 @@ func _feel(dir: Vector3, dt: float) -> Vector3:
 		for a: float in [0.0, 0.5, 1.0, 1.5, 2.1, -0.5, -1.0, -1.5, -2.1]:
 			a *= signf(_hand)
 			var far := minf(left, 2.0 if a == 0.0 and _veer != 0.0 and near > 1.0 else near)
-			if G.ray(c, c + way.rotated(Vector3.UP, a) * far, mask, [get_rid()]).is_empty() and (_afloat or not _ridge(way.rotated(Vector3.UP, a), far)):
+			if G.ray(c, c + way.rotated(Vector3.UP, a) * far, mask, [get_rid()]).is_empty() and (_afloat or not _ridge(way.rotated(Vector3.UP, a), far) and not _hole(way.rotated(Vector3.UP, a) * minf(far, 0.9))):
 				_veer = a
 				if a != 0.0:
 					_hand = signf(a)
@@ -2614,6 +2639,13 @@ func _feel(dir: Vector3, dt: float) -> Vector3:
 				return dir.rotated(Vector3.UP, a)
 	_veer = 0.0
 	return dir
+
+
+## Впереди яма глубже, чем спрыгивают: котлован, погреб, чужой раскоп. Издали её не видят телом и съезжали бы на дно.
+func _hole(on: Vector3) -> bool:
+	var p := global_position + on
+	return G.world.surface(p.x, p.z, global_position.y + 0.6) < global_position.y - 1.3 and G.water.level(p) < -900.0 and Dockside.pave(p) == -INF \
+			and G.ray(p + Vector3(0, 0.6, 0), p - Vector3(0, 1.3, 0), G.LAYER_BUILD | G.LAYER_TERRAIN).is_empty()
 
 
 ## Впереди стенка выше шага, но ниже луча, а за ней снова низко: два ряда кладки (0.54) луч на 0.59 не видел, и шли сквозь неё. Пол и крыльцо не
