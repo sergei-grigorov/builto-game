@@ -183,36 +183,6 @@ func _line() -> Array:
 	return [e[0]] + via + [e[1]]
 
 
-## Сколько дороги у него позади.
-func _along(p: Vector3) -> float:
-	var line := _line()
-	var best := 0.0
-	var near := 1e9
-	var sum := 0.0
-	for i in line.size() - 1:
-		var a := G.flat(line[i])
-		var b := G.flat(line[i + 1])
-		var c := Geometry2D.get_closest_point_to_segment(G.flat(p), a, b)
-		if c.distance_to(G.flat(p)) < near:
-			near = c.distance_to(G.flat(p))
-			best = sum + a.distance_to(c)
-		sum += a.distance_to(b)
-	return best
-
-
-## Куда идти сейчас: ближний поворот впереди или самый конец.
-func _next(p: Vector3) -> Vector3:
-	var line := _line()
-	if line.size() > 2:
-		var k := _along(p) + 4.0
-		var sum := 0.0
-		for i in line.size() - 1:
-			sum += G.flat(line[i + 1] - line[i]).length()
-			if sum > k:
-				return line[i + 1]
-	return line[-1]
-
-
 ## Отозвать: идут назад с тем, что есть.
 func recall() -> void:
 	if on() and now.stage != "back" and _men.is_empty():
@@ -251,24 +221,13 @@ func _ends() -> Array:
 
 
 func _way() -> float:
-	var line := _line()
-	var sum := 0.0
-	for i in line.size() - 1:
-		sum += G.flat(line[i + 1] - line[i]).length()
-	return sum
+	return Ford.length(_line())
 
 
 func where() -> Vector3:
 	if now.stage in ["wait", "do"]:
 		return G.vec(now.at)
-	var line := _line()
-	var left := maxf(0.0, float(now.k))
-	for i in line.size() - 1:
-		var far := G.flat(line[i + 1] - line[i]).length()
-		if left < far:
-			return _ground((line[i] as Vector3).lerp(line[i + 1], left / far))
-		left -= far
-	return _ground(line[-1])
+	return _ground(Ford.spot(_line(), float(now.k)))
 
 
 func note() -> String:
@@ -325,7 +284,7 @@ func tick() -> void:
 		var q := s.person(m)
 		if q.global_position.distance_to(me) > Rim.MAN and Rim.unseen(q.global_position):
 			if now.stage in ["out", "back"]:
-				now.k = maxf(float(now.k), minf(_way(), _along(q.global_position)))
+				now.k = maxf(float(now.k), minf(_way(), Ford.passed(_line(), q.global_position)))
 			s._free(q)
 			G.folk.people.erase(q)
 			q.queue_free()
@@ -442,7 +401,7 @@ func _live(here: Array) -> void:
 	var v := town(now)
 	var lead := s.person(here[0])
 	if now.stage in ["out", "back"] and not (now.get("via", []) as Array).is_empty():
-		now.k = maxf(float(now.k), _along(lead.global_position))
+		now.k = maxf(float(now.k), Ford.passed(_line(), lead.global_position))
 	match str(now.stage):
 		"out":
 			if G.flat(lead.global_position - G.vec(now.at)).length() < 7.0:
@@ -498,7 +457,7 @@ func drive(b: Mate, q: Person, _dt: float) -> Array:
 	var off := Vector3(cos(i * 2.0), 0, sin(i * 2.0)) * (1.2 + i * 0.35)
 	match str(now.stage):
 		"out":
-			return _to(b, q, _next(q.global_position) + off, 2.4)
+			return _to(b, q, Ford.ahead(_line(), q.global_position) + off, 2.4)
 		"wait":
 			var r := _to(b, q, G.vec(now.at) + off, 1.6)
 			q.state = "sit" if r[1] == 0.0 else "walk"
@@ -508,7 +467,7 @@ func drive(b: Mate, q: Person, _dt: float) -> Array:
 	var laden := not (now.got as Dictionary).is_empty()
 	if laden:
 		q._carry("sack")
-	return _to(b, q, _next(q.global_position) + off, 2.0 if laden else 2.8)
+	return _to(b, q, Ford.ahead(_line(), q.global_position) + off, 2.0 if laden else 2.8)
 
 
 static func _to(b: Mate, q: Person, p: Vector3, sp: float) -> Array:

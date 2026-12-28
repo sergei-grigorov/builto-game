@@ -46,6 +46,15 @@ func _flat(p: Vector3) -> Vector3:
 	return best
 
 
+## Треугольники всей модели: у крупной несколько поверхностей и общие вершины, по вершинам первой их не сосчитать.
+static func _tris(m: Mesh) -> int:
+	var sum := 0
+	for i in m.get_surface_count():
+		var a := m.surface_get_arrays(i)
+		sum += ((a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() if a[Mesh.ARRAY_INDEX] != null else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
+	return sum
+
+
 func _one(t: Node, k: String, style: String, at: Vector3) -> void:
 	var f := Transform3D(Basis.IDENTITY, at)
 	var key := Publics.key_of(k, style)
@@ -80,8 +89,8 @@ func _one(t: Node, k: String, style: String, at: Vector3) -> void:
 		await t.sec(0.05)
 	var far := Publics.shell(list)
 	var bare := Publics.shell(list, true)
-	var n: int = (far.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
-	var m: int = (bare.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	var n := _tris(far)
+	var m := _tris(bare)
 	t.ok(n < 12000 and m < 6000 and m < n, "%s: издали треугольников %d, совсем вдали %d" % [key, n, m])
 	G.build.lifting = true
 	for i: int in ids:

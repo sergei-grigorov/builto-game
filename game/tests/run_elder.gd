@@ -327,7 +327,15 @@ func _pal(far := 900.0) -> Dictionary:
 
 
 func _sum(w: Dictionary, id: String) -> int:
-	return int(v.stock.get(id, 0)) + int(w.stock.get(id, 0))
+	return _have(v, id) + _have(w, id)
+
+
+## Сколько этого в деревне: на складе и в лавках, куда со склада носят товар и сырьё.
+func _have(w: Dictionary, id: String) -> int:
+	var n := int(w.stock.get(id, 0))
+	for shop: Dictionary in w.get("shops", []):
+		n += int(shop.get("shelf", {}).get(id, 0)) + int(shop.get("raw", {}).get(id, 0))
+	return n
 
 
 ## Промотать дорогу: путников ведёт запись, а не ходьба. Прилавки за это время не обновляются, иначе монеты не сойдутся.
@@ -357,20 +365,22 @@ func _trade() -> void:
 	for s: Vehicle in Harbor.ships_of(v):
 		s.set_meta("kept", true)
 	v.stock = {"rope": 40, "honey": 6}
-	w.stock = {"salt": 30}
+	w.stock = {"beads": 30}  # не соль: её съестная лавка тем временем пускает на солонину, и счёт не сходился
 	v.stock_day = G.sky.day()
 	w.stock_day = G.sky.day()
 	v.coins = 100
 	w.coins = 200
 	var rope := _sum(w, "rope")
-	var salt := _sum(w, "salt")
+	var beads := _sum(w, "beads")
+	var sold := _have(w, "rope")
+	var own := _have(v, "beads")
 	T.ok(E.ties.trade(v, w, {"rope": 4000}, {}) != "", "сверх сил не нагрузишь: %s" % E.ties.trade(v, w, {"rope": 4000}, {}))
-	var no := E.ties.trade(v, w, {"rope": 10}, {"salt": 6})
+	var no := E.ties.trade(v, w, {"rope": 10}, {"beads": 6})
 	T.ok(no == "", "рейс пешком: %s" % no)
 	T.ok(E.ties.why_not(v, w) != "", "второй раз не посылают: %s" % E.ties.why_not(v, w))
 	await _hasten(120, func() -> bool: return E.ties.wait.is_empty() and not G.folk.trek.list.any(func(t: Dictionary) -> bool: return t.has("deal")))
-	T.ok(int(w.stock.get("rope", 0)) > 0 and int(v.stock.get("salt", 0)) == 6, "продали верёвок %d, привезли соли %d" % [int(w.stock.get("rope", 0)), int(v.stock.get("salt", 0))])
-	T.ok(_sum(w, "rope") == rope and _sum(w, "salt") == salt and int(v.coins) + int(w.coins) == 300, "товар и монеты сходятся: %d, %d, монет %d + %d" % [_sum(w, "rope"), _sum(w, "salt"), int(v.coins), int(w.coins)])
+	T.ok(_have(w, "rope") > sold and _have(v, "beads") == own + 6, "продали верёвок %d, привезли ожерелий %d" % [_have(w, "rope") - sold, _have(v, "beads") - own])
+	T.ok(_sum(w, "rope") == rope and _sum(w, "beads") == beads and int(v.coins) + int(w.coins) == 300, "товар и монеты сходятся: %d, %d, монет %d + %d" % [_sum(w, "rope"), _sum(w, "beads"), int(v.coins), int(w.coins)])
 	T.ok(E.reasons().any(func(f: Array) -> bool: return f[0] == Lang.t("торговля идёт")), "люди довольны торговлей")
 
 

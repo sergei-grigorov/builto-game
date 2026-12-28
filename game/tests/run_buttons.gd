@@ -815,6 +815,14 @@ func _village() -> void:
 
 ## Прицел дрожит на границе двух целей: подпись главной кнопки не должна мелькать. Повёл взгляд уверенно - меняется сразу.
 func _shake(o: Vector3) -> void:
+	# После деревни ровное место нашлось прямо в избе: под прицелом была кровать, а не ведро. Нужен голый луг.
+	for i in 400:
+		var c := o + Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * sqrt(i) * 3.0
+		c.y = G.world.top(c.x, c.z)
+		if G.world.water_level(c.x, c.z) < -900.0 and G.build.structure.near(c + Vector3(0, 1.0, 0), 7.0).is_empty() and absf(G.world.top(c.x, c.z - 1.7) - c.y) < 0.12 and G.ray(c + Vector3(0, 1.5, 0), c + Vector3(0, 0.3, -1.7), G.SOLID | G.LAYER_TREE).is_empty():
+			o = c
+			break
+	await T.stand(o + Vector3(0, 0.1, 0))
 	await T.put(o + Vector3(0, 0.1, 0))
 	P.set_physics_process(false)
 	var b := thing({"id": "bucket", "n": 1}, o + Vector3(0, 0, -1.7))

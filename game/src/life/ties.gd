@@ -301,6 +301,20 @@ func _walk(a: Dictionary, b: Dictionary, deal: Dictionary) -> void:
 			_E().note(Lang.t("В деревню %s не пройти, вернулись с полдороги") % b.name, "bad")
 
 
+## По приказу собрались, а дороги по земле нет и в обход: см. Trek._sought. Груз - на склад, мир - с воды, сразу.
+func no_road(deal: Dictionary, a: Dictionary, b: Dictionary) -> void:
+	match str(deal.what):
+		"peace":
+			_parley(deal, a, b)
+			home(deal, a, {}, false)
+		"war":
+			G.say(Lang.t("Посуху к ним не пройти"), "bad")
+		_:
+			_return(deal, a)
+			if deal.what != "order":
+				_E().note(Lang.t("В деревню %s не пройти, вернулись с полдороги") % b.name, "bad")
+
+
 ## Груз остался дома или вернулся ни с чем.
 func _return(deal: Dictionary, a: Dictionary) -> void:
 	if a.is_empty():

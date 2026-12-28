@@ -1324,6 +1324,10 @@ class Kit_:
 	## Столб, на котором поворачивается вся мельница, балки под полом и вал крыльев.
 	func trunk(at: Vector3, h: float) -> void:
 		post(at + Vector3(0, 0.38, 0), h - 0.12, 0.62, "log", {"nail": true})  # от цоколя до самого пола
+		# Крестовина с подкосами: одним торцом толстый столб не устоит.
+		for a in 4:
+			var d := Vector3(cos(a * PI * 0.5), 0, sin(a * PI * 0.5))
+			bar(at + d * 1.25 + Vector3(0, 0.50, 0), at + d * 0.24 + Vector3(0, 1.75, 0), 0.24, {"nail": true})
 		for s: float in [-1.0, 1.0]:
 			put("beam", at + Vector3(s * 1.5, 3.10, 0), Vector3(3.8, 0.30, 0.28), PI * 0.5, {"nail": true})
 			put("beam", at + Vector3(0, 3.0, s * 1.2), Vector3(3.5, 0.26, 0.26), 0.0, {"nail": true})

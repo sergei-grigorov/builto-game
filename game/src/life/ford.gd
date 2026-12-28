@@ -132,6 +132,55 @@ static func overland(a: Vector3, b: Vector3) -> Array:
 	return []
 
 
+# --- идти по дороге с поворотами: точки от начала до конца
+
+
+static func length(line: Array) -> float:
+	var sum := 0.0
+	for i in line.size() - 1:
+		sum += G.flat(line[i + 1] - line[i]).length()
+	return sum
+
+
+## Место в left метрах от начала. Высоту считает тот, кто спросил.
+static func spot(line: Array, left: float) -> Vector3:
+	left = maxf(0.0, left)
+	for i in line.size() - 1:
+		var far := G.flat(line[i + 1] - line[i]).length()
+		if left < far:
+			return (line[i] as Vector3).lerp(line[i + 1], left / far)
+		left -= far
+	return line[-1]
+
+
+## Сколько дороги позади у того, кто стоит здесь.
+static func passed(line: Array, p: Vector3) -> float:
+	var best := 0.0
+	var near := 1e9
+	var sum := 0.0
+	for i in line.size() - 1:
+		var a := G.flat(line[i])
+		var b := G.flat(line[i + 1])
+		var c := Geometry2D.get_closest_point_to_segment(G.flat(p), a, b)
+		if c.distance_to(G.flat(p)) < near:
+			near = c.distance_to(G.flat(p))
+			best = sum + a.distance_to(c)
+		sum += a.distance_to(b)
+	return best
+
+
+## Куда идти отсюда: ближний поворот впереди или самый конец.
+static func ahead(line: Array, p: Vector3) -> Vector3:
+	if line.size() > 2:
+		var k := passed(line, p) + 4.0
+		var sum := 0.0
+		for i in line.size() - 1:
+			sum += G.flat(line[i + 1] - line[i]).length()
+			if sum > k:
+				return line[i + 1]
+	return line[-1]
+
+
 ## Пройти ли по прямой: ни глубины, ни кручи. Смотрим через два с половиной метра, чтобы не перешагнуть ручей.
 static func _walks(a: Vector3, b: Vector3) -> bool:
 	var n := maxi(1, ceili(G.flat(b - a).length() / 2.5))

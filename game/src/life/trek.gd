@@ -82,12 +82,14 @@ func start(a: Dictionary, b: Dictionary, men := 0, deal := {}) -> Dictionary:
 		var p: Vector3 = (a.p as Vector3).lerp(b.p, i / 39.0)
 		wet += 1 if G.world.water_level(p.x, p.z) > -900.0 else 0
 	var by := Rafting.route(a.p, b.p) if wet > 3 else {}
-	if wet > 3 and by.is_empty():
+	if wet > 3 and by.is_empty() and deal.is_empty():
 		return {}
 	var t := {"id": randi() & 0xffffff, "from": a.id, "to": b.id, "n": 1 + G.rng.randi() % 3, "way": len, "at": 14.0, "back": false, "stay": 0.0, "camp": false}
 	if not by.is_empty():
 		t.a = G.arr(by.a)
 		t.b = G.arr(by.b)
+	if wet > 3 and by.is_empty():
+		t.seek = true  # по приказу идут и в обход воды: дорогу ищет рабочий поток, см. _sought
 	if not deal.is_empty():
 		t.n = men
 		t.deal = deal
@@ -103,11 +105,43 @@ func start(a: Dictionary, b: Dictionary, men := 0, deal := {}) -> Dictionary:
 	return t
 
 
+var _asks: Dictionary = {}  # номер похода -> {way}: дорогу в обход ещё ищут
+
+
+## Дорога в обход нашлась - пошли, а нет её - с приказом остались дома. true - ещё ждут.
+func _sought(t: Dictionary, a: Dictionary, b: Dictionary) -> bool:
+	if not _asks.has(t.id):
+		var q := {"way": null}
+		_asks[t.id] = q
+		var from: Vector3 = a.p
+		var to: Vector3 = b.p
+		G.ask(q, "way", func() -> Array: return Ford.overland(from, to))
+		return true
+	if _asks[t.id].way == null:
+		return true
+	var way: Array = _asks[t.id].way
+	_asks.erase(t.id)
+	if way.is_empty():
+		_drop(t)
+		G.folk.elder.ties.no_road(t.deal, a, b)
+		return true
+	t.erase("seek")
+	t.via = way.slice(0, -1).map(func(p: Vector3) -> Array: return G.arr(p))
+	t.way = Ford.length(line(t))
+	t.last = G.sky.time
+	return false
+
+
+## Дорога от начала до конца этой половины пути.
+static func line(t: Dictionary) -> Array:
+	var out: Array = [G.folk.villages[t.from].p] + (t.get("via", []) as Array).map(func(p: Array) -> Vector3: return G.vec(p)) + [G.folk.villages[t.to].p]
+	if t.back:
+		out.reverse()
+	return out
+
+
 func place(t: Dictionary) -> Vector3:
-	var a: Vector3 = G.folk.villages[t.from].p
-	var b: Vector3 = G.folk.villages[t.to].p
-	var k := clampf(float(t.at) / float(t.way), 0.0, 1.0)
-	var p := b.lerp(a, k) if t.back else a.lerp(b, k)
+	var p := Ford.spot(line(t), float(t.at))
 	p.y = G.world.top(p.x, p.z)
 	return p
 
@@ -117,6 +151,8 @@ func _step(t: Dictionary, dt: float) -> void:
 	var b: Dictionary = G.folk.villages.get(t.to, {})
 	if a.is_empty() or b.is_empty():
 		_drop(t)
+		return
+	if t.has("seek") and _sought(t, a, b):
 		return
 	var h := G.sky.hour()
 	var night := h > 19.0 or h < 6.0
@@ -438,9 +474,16 @@ class Walker extends Brain:
 		q.state = "walk"
 		var end: Vector3 = G.folk.villages[trek.from if trek.back else trek.to].p
 		var v := Brain.to(q, end)
-		if i == 0:
+		if trek.has("via"):
+			# В обход воды: от поворота к повороту.
+			var road := Trek.line(trek)
+			end = Ford.ahead(road, q.global_position)
+			v = Brain.to(q, end)
+			if i == 0:
+				trek.at = Ford.passed(road, q.global_position)
+		elif i == 0:
 			trek.at = float(trek.way) - v.length()
-		elif host._men.has(trek.id) and is_instance_valid(host._men[trek.id][0]):
+		if i > 0 and host._men.has(trek.id) and is_instance_valid(host._men[trek.id][0]):
 			var lead: Person = host._men[trek.id][0]
 			v = Brain.to(q, lead.global_position + lead.global_basis.z * 1.3 * i + lead.global_basis.x * (0.8 if i % 2 else -0.8))
 			return [v.normalized(), 1.35 if v.length() < 3.0 else 2.6] if v.length() > 0.5 else [Vector3.ZERO, 0.0]

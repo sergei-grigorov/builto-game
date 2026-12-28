@@ -361,9 +361,13 @@ func _c() -> void:
 	P.reset_physics_interpolation()
 	var p: Build.Piece = c.p
 	var side := 1 if (p.xf.affine_inverse() * (c.at as Vector3)).x > 0.0 else -1
-	Knock.swing(p, v, 0, false)
-	Knock.lock(v.parts[-1], v, 0, side)
 	var g := {"x": float(p.data.x), "y0": float(p.data.y0), "i": 0}
+	# В переборке бывает две двери: заперся - значит, на обе, иначе войдут через соседнюю и ломать им нечего.
+	var doors := Shaped.doors_of(p.data).size()
+	for i in doors:
+		Knock.swing(Knock.leaf(v, g), v, i, false)
+		Knock.lock(Knock.leaf(v, g), v, i, side)
+	Knock.opened.clear()
 	await T.sec(1.0)
 	T.ok(Knock.shut(v, g) and Breaker.rides(v), "игрок заперся в каюте")
 	_holed(v)
@@ -371,10 +375,11 @@ func _c() -> void:
 	var ok: bool = await _wait(func() -> bool:
 		saw[B.cap] = true
 		_keep(v)
-		if B.cap in ["ask", "fetch"] and not saw.has("broke"):
-			saw.broke = Knock.broke(Knock.leaf(v, g).data, 0)
+		if B.cap in ["ask", "fetch"] and range(doors).any(func(i: int) -> bool: return Knock.broke(Knock.leaf(v, g).data, i)):
+			saw.broke = true
 		return B.cap == "in", 400.0, 2.0)
 	T.ok(saw.has("knock"), "стучали")
+	print("    дверей в переборке %d, открывали: %s" % [doors, Knock.opened])
 	T.ok(saw.get("broke", false), "дверь выбита")
 	T.ok(ok and saw.has("led"), "увели из каюты: %s" % str(saw.keys()))
 
