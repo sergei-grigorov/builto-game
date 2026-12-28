@@ -436,7 +436,7 @@ func _free_part(p: Build.Piece, keep := false) -> void:
 		p.node.queue_free()
 	if not p.fix in UNDRAWN:
 		_dirty = true
-		_heaps = {}
+		_drop_heaps()
 	if p.fix == "lashed":
 		_load_dirty = true
 	else:
@@ -494,7 +494,7 @@ func _join(item: String, xf: Transform3D, size: Vector3, data: Dictionary) -> Bu
 			_hull_dirty = true
 		if not p.fix in UNDRAWN and not (light and _draw_light(p)):
 			_dirty = true
-			_heaps = {}
+			_drop_heaps()
 		rev += 1
 		if not _homely(p):
 			deck_rev += 1
@@ -590,7 +590,17 @@ var boxes := {}  # множество пушек или утвари кают ->
 
 func _batch(m: String, xfs: Array, tints: PackedColorArray, shadow: bool) -> void:
 	_laid[m] = [xfs, tints]
+	var got := _pile(m, xfs, tints, shadow)
+	_mm[m] = got[0]
+	if got.size() > 1:
+		boxes[m] = got[1]
+
+
+## Множество узлом: [узел, короб - у пушек и утвари кают].
+func _pile(m: String, xfs: Array, tints: PackedColorArray, shadow: bool) -> Array:
+	var out := []
 	var n := G.many()
+	out.append(n)
 	n.material_override = G.mat("multi")
 	Shade.cast(n, shadow)
 	var mm := MultiMesh.new()
@@ -608,11 +618,11 @@ func _batch(m: String, xfs: Array, tints: PackedColorArray, shadow: bool) -> voi
 		var box: AABB = (xfs[0] as Transform3D) * one
 		for t: Transform3D in xfs:
 			box = box.merge(t * one)
-		boxes[m] = box
-	if m.contains("#"):
-		n.visibility_range_end = maxf(18.0, (boxes[m] as AABB).get_longest_axis_size() * 0.5 + 10.0)  # меряют от середины сетки
+		out.append(box)
+		if m.contains("#"):
+			n.visibility_range_end = maxf(18.0, box.get_longest_axis_size() * 0.5 + 10.0)  # меряют от середины сетки
 	add_child(n)
-	_mm[m] = n
+	return out
 
 
 var _grain := 1.1  # клетка дерева
@@ -1290,7 +1300,14 @@ func _process(dt: float) -> void:
 func _each_frame(dt: float) -> void:
 	var drawn := false
 	if rig.dirty and parts.size() > 600 and has_meta("raw") and _mm.is_empty():
-		rig.refresh()  # большое судно ещё не показано: снасти разбираем кадром раньше корпуса
+		var c := Laps.open()
+		rig.refresh(true)  # большое судно ещё не показано: снасти разбираем кадром раньше корпуса
+		Laps.shut(&"суда: снасти", c)
+		return
+	if not rig.unveiled():
+		var c := Laps.open()
+		rig.unveil()
+		Laps.shut(&"суда: снасти", c)
 		return
 	if _dirty:
 		# Обмер и перерисовка большого судна в одном кадре складывались в рывок: рисуем кадром позже.
@@ -1338,23 +1355,36 @@ var _counted := 0  # сколько раз корпус обмерен
 
 
 const HEAP := 120  # деталей за кадр у далёкого судна
+const SLICE := 5000  # мкс телефона на кадр: столько раскладывают и ставят далёкое судно
 var _heaps := {}  # недоложенные кучи: {at, of, g, ...}
 
 
+## Судно изменилось: начатое новое убирают, раскладывают заново.
+func _drop_heaps() -> void:
+	for m: String in _heaps.get("new", {}):
+		(_heaps.new[m][0] as Node).queue_free()
+	_heaps = {}
+
+
 ## Правда - нарисовано. Большое далёкое судно раскладывается по кучам за несколько кадров, а прежний вид тем временем стоит: у трёхпалубного
-## полторы тысячи деталей. Рядом с игроком - сразу: свою работу видят в тот же миг.
+## полторы тысячи деталей. Рядом с игроком - сразу: свою работу видят в тот же миг. Новые сетки ставят скрытыми, по скольку успеют, и меняют
+## на них прежние разом.
 func _redraw() -> bool:
-	var far: bool = parts.size() > HEAP * 2 and G.player != null and G.player.active and G.player.deck != self and global_position.distance_to(G.player.global_position) > _len * 0.5 + 25.0
+	var far: bool = parts.size() > HEAP * 2 and G.player != null and G.player.active and G.player.deck != self and (_mm.is_empty() and has_meta("raw") or global_position.distance_to(G.player.global_position) > _len * 0.5 + 25.0)
+	var until := Time.get_ticks_usec() + G.us(SLICE)
 	if _heaps.is_empty() or int(_heaps.rev) != rev or int(_heaps.n) != parts.size():
-		_heaps = {"at": 0, "rev": rev, "n": parts.size(), "g": {}, "tints": {}, "hewn": {}, "forms": {}, "guns": []}
+		_drop_heaps()
+		_heaps = {"at": 0, "rev": rev, "n": parts.size(), "g": {}, "tints": {}, "hewn": {}, "forms": {}, "guns": [], "new": {}}
 	var g: Dictionary = _heaps.g
 	var tints: Dictionary = _heaps.tints
 	var hewn: Dictionary = _heaps.hewn
 	var forms: Dictionary = _heaps.forms
 	var from: int = _heaps.at
 	var to := mini(parts.size(), from + HEAP) if far else parts.size()
-	_heaps.at = to
 	for i in range(from, to):
+		if far and i & 15 == 15 and Time.get_ticks_usec() > until:
+			to = i
+			break
 		var p: Build.Piece = parts[i]
 		if Rig.soft(p) or p.fix in ["lashed", "sling"] or p.fix == "lamp" and p.data.has("how"):
 			continue
@@ -1381,15 +1411,56 @@ func _redraw() -> bool:
 			_heaps.guns.append([p, key, (g[key] as Array).size()])
 		g[key].append(Build.visual_xf(p))
 		tints[key].append(Paint.tint(p, p.mesh))
+	_heaps.at = to
 	if to < parts.size():
 		return false
+	if not _heaps.has("todo"):
+		_heaps.todo = _steps_of(g, tints, hewn, forms)
+	var todo: Array[Callable] = _heaps.todo
+	while not todo.is_empty():
+		if far and Time.get_ticks_usec() > until:
+			return false
+		(todo.pop_front() as Callable).call()
+	_heaps = {}
+	return true
+
+
+func _steps_of(g: Dictionary, tints: Dictionary, hewn: Dictionary, forms: Dictionary) -> Array[Callable]:
+	var out: Array[Callable] = []
+	var high := -INF  # где верхний ряд пушек: только он под открытым небом и отбрасывает тень
+	for m: String in g:
+		if m.contains("@"):
+			high = maxf(high, (g[m][0] as Transform3D).origin.y)
+	for m: String in g:
+		out.append(func() -> void:
+			var got := _pile(m, g[m], tints[m], not m.contains("#") and (not m.contains("@") or (g[m][0] as Transform3D).origin.y > high - 1.0))
+			(got[0] as Node3D).visible = false
+			_heaps.new[m] = got)
+	for k: int in forms:
+		out.append(func() -> void:
+			_forms.merge(Shaped.show(self, {k: _forms[k]} if _forms.has(k) else {}, {k: forms[k]}, true), true))
+	out.append(func() -> void: _hewn = Build.show_hewn(self, _hewn, hewn))
+	out.append(_swap.bind(g, tints))
+	out.append(func() -> void: battery.dress())
+	out.append(func() -> void:
+		var was := {}  # чего в судне больше нет
+		for k: int in _forms:
+			if not forms.has(k):
+				was[k] = _forms[k]
+		Shaped.show(self, was, {}, true)
+		for k: int in was:
+			_forms.erase(k)
+		_moulding = forms.keys().any(func(k: int) -> bool: return not _forms.has(k))
+		if not _moulding:
+			Shaped.unveil(self))
+	return out
+
+
+## Новые сетки готовы: показать их вместо прежних.
+func _swap(g: Dictionary, tints: Dictionary) -> void:
 	battery.place.clear()
 	for q: Array in _heaps.guns:
 		battery.place[q[0]] = [q[1], q[2]]
-	_heaps = {}
-	_hewn = Build.show_hewn(self, _hewn, hewn)
-	_forms = Shaped.show(self, _forms, forms)
-	_moulding = forms.keys().any(func(k: int) -> bool: return not _forms.has(k))
 	if _tie:
 		_tie.queue_free()
 		_tie = null
@@ -1405,19 +1476,19 @@ func _redraw() -> bool:
 	_laid.clear()
 	boxes.clear()
 	_guns = AABB()
-	var high := -INF  # где верхний ряд пушек: только он под открытым небом и отбрасывает тень
-	for m: String in g:
-		if m.contains("@"):
-			high = maxf(high, (g[m][0] as Transform3D).origin.y)
-	for m: String in g:
-		_batch(m, g[m], tints[m], not m.contains("#") and (not m.contains("@") or (g[m][0] as Transform3D).origin.y > high - 1.0))
+	for m: String in _heaps.new:
+		var got: Array = _heaps.new[m]
+		_laid[m] = [g[m], tints[m]]
+		_mm[m] = got[0]
+		(got[0] as Node3D).visible = true
+		if got.size() > 1:
+			boxes[m] = got[1]
 		if m.contains("@"):
 			var box: AABB = boxes[m]
 			_guns = box if _guns.size == Vector3.ZERO else _guns.merge(box)
-	battery.dress()
+	_heaps.new = {}
 	if abode:
 		abode._state = -1  # сетки новые: погасить те, что не видны
-	return true
 
 
 ## Перо руля рисуется само по себе: за штурвалом видно, как оно поворачивается.

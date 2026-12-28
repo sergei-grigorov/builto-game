@@ -169,10 +169,15 @@ static func found(v: Dictionary, most := 100000) -> void:
 	if not v.has("full"):
 		v.full = size_now(v)
 		F.war.apart(v)
+		if most < 1000:
+			return  # счёт прошлым войнам - сам по себе работа на кадр
 	var n := (v.done as Array).size()
 	clock = G.sky.time * (n + 1.0) / float(v.full)
 	adopt(v)
 	if n < int(v.full):
+		if most < 1000 and not F.place_soon(v):
+			clock = -1.0
+			return
 		F._start_next(v)
 	clock = -1.0
 	# Место, которому выпала стройка, застают на последнем доме. Позже ждать нечего: хутор уже в своём потолке, новому дому не бывать.
@@ -190,29 +195,54 @@ static func found(v: Dictionary, most := 100000) -> void:
 		_hold(v)
 		return
 	v.laying = "found"
-	_lay(v, most)
+	if most >= 1000:
+		_lay(v, most)
 
 
-## Детали очередной постройки ставим понемногу, чтобы кадр не вставал.
+const SLICE := 4000  # мкс телефона на кадр: детали бывают разные, и десять штук занимали то миллисекунду, то десять
+
+
+## Детали очередной постройки ставим понемногу, чтобы кадр не вставал. laying: found - место новое, step - дом из тех, что прибавились без
+## игрока, part - начатая при игроке, end - брошенная, которую достраивают, пока не видно, next - следующую ещё выбирают.
 static func _lay(v: Dictionary, most: int) -> void:
 	var F := G.folk
-	if most < 1000 and F.keel_waits(v):
+	var soon := most < 1000
+	if v.laying == "next":
+		if soon and not (Houses.soon(v) and F.place_soon(v)):
+			return
+		v.erase("laying")
+		if soon:
+			_begin(v, int(v.get("parts", 0)))
 		return
-	if v.laying == "part":
-		# Очередную постройку застанут начатой: остальное доделает артель при игроке.
-		for i in most:
-			if (v.queue as Array).size() <= int(v.keep):
-				v.erase("laying")
-				v.erase("keep")
+	if soon and F.keel_waits(v):
+		return
+	if soon and v.laying == "end" and not Rim.unseen(v.get("site", v.p)):
+		v.erase("laying")  # уже на виду: доделают руками
+		return
+	var part: bool = v.laying == "part"  # очередную постройку застанут начатой: остальное доделает артель при игроке
+	var at := Time.get_ticks_usec()
+	if part or soon:
+		var keep := int(v.keep) if part else 1
+		while (v.queue as Array).size() > keep:
+			if most <= 0 or soon and Time.get_ticks_usec() - at > G.us(SLICE):
 				return
+			most -= 1
 			F._put(v, v.queue.pop_front())
+	if part:
+		v.erase("laying")
+		v.erase("keep")
 		return
-	if (v.queue as Array).size() > most:
-		for i in most:
-			F._put(v, v.queue.pop_front())
-		return
+	if soon:
+		if Time.get_ticks_usec() - at > G.us(SLICE / 2):
+			return
+		if not (v.get("pit", []) as Array).is_empty():
+			F.dig_out(v, 1)
+			return
+		if v.has("tear"):
+			F._tear(v, true)
+			return
 	F._finish(v)
-	if v.laying == "step":
+	if v.laying != "found":
 		F.built(v)
 	v.erase("laying")
 
@@ -246,31 +276,50 @@ static func step(v: Dictionary, most := 100000) -> void:
 	if not (v.queue as Array).is_empty():
 		Gifts.spend(v, v.queue)
 		v.laying = "step"  # бросили недостроенным, когда игрок ушёл
-		_lay(v, most)
+		if most >= 1000:
+			_lay(v, most)
 		return
+	var soon := most < 1000
 	var o: Dictionary = v.owed
-	var n := maxi(1, int(o.n))
-	var part := (G.sky.time - float(o.t)) / n
-	clock = float(o.t) + part * (int(o.k) + 1)
-	adopt(v)
-	# Дни проходят по порядку: ребёнок, родившийся в первый день разлуки, к последнему уже взрослый.
-	var end := clock
+	if not o.has("day"):
+		o.part = (G.sky.time - float(o.t)) / maxi(1, int(o.n))
+		o.till = float(o.t) + float(o.part) * (int(o.k) + 1)
+		o.day = 0
+		clock = float(o.till)
+		adopt(v)
+	# Дни проходят по порядку: ребёнок, родившийся в первый день разлуки, к последнему уже взрослый. Долгая разлука - сотни таких шагов, за
+	# кадр их проходят сколько успеют.
+	var part := float(o.part)
+	var end := float(o.till)
 	var turns := clampi(int(part * 3.0), 1, 240)
-	for i in turns:
-		clock = end - part * (1.0 - (i + 1.0) / turns)
+	var at := Time.get_ticks_usec()
+	while int(o.day) < turns:
+		clock = end - part * (1.0 - (int(o.day) + 1.0) / turns)
 		F._kin(v, part / turns)
+		o.day = int(o.day) + 1
+		if soon and Time.get_ticks_usec() - at > G.us(SLICE):
+			clock = -1.0
+			return
 	clock = end
 	if int(o.k) < int(o.n):
+		if not o.has("new"):
+			o.new = not Fate.mend(v, true) or F._lost(v) >= 0
+		if o.new and soon and not (Houses.soon(v) and F.place_soon(v)):
+			clock = -1.0
+			return
 		var was := (v.done as Array).size()
-		if not Fate.mend(v, true) or F._lost(v) >= 0:
+		if o.new:
 			F._start_next(v)
 		if (v.done as Array).size() > was:
 			Gifts.spend(v, v.queue)
 			v.laying = "step"
-			_lay(v, most)
+			if not soon:
+				_lay(v, most)
 		else:
 			o.k = o.n  # строить больше нечего
 	clock = -1.0
+	for k: String in ["day", "part", "till", "new"]:
+		o.erase(k)
 	o.k = int(o.k) + 1
 	if int(o.k) >= int(o.n):
 		v.erase("owed")
@@ -287,8 +336,9 @@ static func work(v: Dictionary, most := 100000) -> void:
 		v.erase("owed")
 		Fate.rot(v, most * 2)
 		return
+	var end: bool = v.get("laying", "") == "end"
 	_work(v, most)
-	if most < 1000 and not pending(v) and not v.get("parted", false):
+	if most < 1000 and not end and not pending(v) and not v.get("parted", false):
 		_part(v)
 
 
@@ -302,6 +352,17 @@ static func _part(v: Dictionary) -> void:
 	v.erase("parts")
 	if v.get("wild", false) or not room(v) or not (v.queue as Array).is_empty() or turn == 0 and not _chosen(v):
 		return
+	if Houses.soon(v) and G.folk.place_soon(v):
+		_begin(v, turn)
+		return
+	v.erase("parted")
+	v.parts = turn
+	v.laying = "next"
+
+
+static func _begin(v: Dictionary, turn: int) -> void:
+	v.parted = true
+	v.erase("parts")
 	var F := G.folk
 	var was := (v.done as Array).size()
 	F._start_next(v)

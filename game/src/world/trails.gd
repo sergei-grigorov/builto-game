@@ -92,7 +92,8 @@ static func redraw(box: AABB) -> void:
 	if G.terrain == null:
 		return
 	var area := box.grow(2.0)
-	for k: Vector3i in G.terrain._chunks.keys():
+	# Кусок, который впервые лепят прямо сейчас, ещё без новой дороги: пропустишь его - земля под срезанным дёрном так и останется светлой.
+	for k: Vector3i in G.terrain._chunks.keys() + G.terrain._flying.keys():
 		var c := AABB(Vector3(k) * 16.0, Vector3.ONE * 16.0)
 		if c.position.x < area.end.x and c.end.x > area.position.x and c.position.z < area.end.z and c.end.z > area.position.z:
 			G.terrain.again(k)

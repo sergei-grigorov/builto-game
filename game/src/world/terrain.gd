@@ -348,7 +348,7 @@ func _each_frame(dt: float) -> void:
 				k = i
 		if _chunks.has(k):
 			_start(k)
-		else:
+		elif not _flying.has(k):  # кусок ещё лепят впервые: перекрасим, когда встанет
 			_again.erase(k)
 	if _running == 0 and _want.is_empty() and not _shielding and not _bare.is_empty():
 		_shield(_bare.pop_back())

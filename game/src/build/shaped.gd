@@ -1472,7 +1472,8 @@ const AWAY := 55.0  # с какого расстояния судно рисуе
 ## Свои части судна рисуются сетками покрупнее: сотня досок - один вызов. Рядом подробная, издали простая.
 ## Палубы большого судна лежат отдельно, см. focus, борт поделён вдоль киля. was: номер киля -> {sign, reach, n: {ярус: [ближний узел,
 ## дальний, метка, средний]}}.
-static func show(parent: Node3D, was: Dictionary, groups: Dictionary) -> Dictionary:
+## part - зовут по одному килю за раз: готово ли судно целиком, скажут отдельно, см. unveil.
+static func show(parent: Node3D, was: Dictionary, groups: Dictionary, part := false) -> Dictionary:
 	var out := {}
 	var wait := false
 	for k: int in groups:
@@ -1554,10 +1555,16 @@ static func show(parent: Node3D, was: Dictionary, groups: Dictionary) -> Diction
 		var cam := parent.get_viewport().get_camera_3d()
 		if cam:
 			focus(out, parent.global_transform.affine_inverse() * cam.global_position)
-	if parent.has_meta("raw") and not wait:
-		parent.remove_meta("raw")  # всё слеплено и стоит: теперь судно можно показать
-		parent.visible = true
+	if not wait and not part:
+		unveil(parent)
 	return out
+
+
+## Всё слеплено и стоит: теперь судно можно показать.
+static func unveil(parent: Node3D) -> void:
+	if parent.has_meta("raw"):
+		parent.remove_meta("raw")
+		parent.visible = true
 
 
 ## От скольких до скольких метров видна сетка, 0 - без предела. Туда и обратно ступени сменяются на разных расстояниях: у самой границы,

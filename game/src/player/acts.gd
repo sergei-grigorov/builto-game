@@ -149,11 +149,17 @@ func _look(now: bool) -> void:
 	var was := {} if now or list.is_empty() or _had != is_instance_valid(target) else {"list": list.duplicate(), "face": face.duplicate(), "label": label, "bar": bar, "target": target, "had": is_instance_valid(target), "hit": hit, "plan": _plan, "bad": _plan_bad,
 		"ghost": [_ghost.visible, _ghost.mesh, _ghost.global_transform, _ghost_mat.albedo_color]}
 	dirty = false
+	var c := Laps.open()
 	_scan()
+	Laps.shut(&"дела: взгляд: цель", c)
+	c = Laps.open()
 	if not HouseGhost.now and not angler.busy() and G.player.deck and G.player.vehicle == null and not G.player.climbing:
 		SideLadder.acts(self)
 	_grips()
+	Laps.shut(&"дела: взгляд: трап и хватка", c)
+	c = Laps.open()
 	Rank.order(self)
+	Laps.shut(&"дела: взгляд: порядок кнопок", c)
 	_had = is_instance_valid(target)
 	var here := [p.bag.sel, hand_id(), p.rest, p.deck, p.vehicle, p.mount, p.in_water, tug.busy(), Haul.busy()]
 	var on := [hit.get("collider"), hit.get("shape", 0)]
@@ -358,7 +364,9 @@ func _scan() -> void:
 		return
 	var from := p.eye()
 	var dir := p.look()
+	var c0 := Laps.open()
 	hit = see(from, dir)
+	Laps.shut(&"дела: взгляд: луч", c0)
 	var it: Dictionary = hit.get("plant", {})
 	var leaf: Vector3 = hit.position if not it.is_empty() else Vector3.INF
 	if not it.is_empty():
@@ -406,7 +414,7 @@ func _scan() -> void:
 		_o_fit(def)
 	var at: Vector3 = hit.get("position", from + dir * 2.0)
 	if it.is_empty() and (hit.is_empty() or hit.collider.collision_layer & (G.LAYER_TERRAIN | G.LAYER_TREE)):
-		it = G.flora.pick_near(at, 0.42)
+		it = Sight.pick(at, 0.42)
 	if not G.folk.seas.ships.is_empty() or not G.folk.seas.beasts.is_empty():
 		_o_sea()
 	if wet != Vector3.INF:
@@ -482,7 +490,9 @@ func _scan() -> void:
 	var afar: bool = wet != Vector3.INF and not (hit.get("collider") is Vehicle) and (p.deck != null or p.in_water and id in ["stick", "stone"])
 	var put: bool = (def.has("part") or def.has("fire") or def.has("onfire")) and not hit.is_empty() and not (target is LooseItem or target is Creature or target is Person or target is Fire and not def.has("onfire")) and not afar
 	if put:
+		var c1 := Laps.open()
 		_o_place(h, def)
+		Laps.shut(&"дела: взгляд: место детали", c1)
 	if built and not (put and _ghost.visible and _plan_bad == ""):
 		# Места детали тут нет: тогда главная - снасть перед глазами.
 		var place := [list.duplicate(), label, _ghost.visible]
@@ -714,7 +724,9 @@ func _o_rest() -> void:
 ## Снасти: за канат тянем, на рею шнуруем парус. С верёвкой в руке - натягиваем новый канат.
 func _o_rig(from: Vector3, dir: Vector3, id: String) -> bool:
 	var near: float = REACH if hit.is_empty() else (hit.position as Vector3).distance_to(from) + 0.12
+	var c := Laps.open()
 	var r := Rig.look_at_rig(from, dir, minf(near, REACH))
+	Laps.shut(&"дела: взгляд: снасти", c)
 	if id == "pulley" and Hoist.hang(self, from, r):
 		return true
 	if id == "rope":
@@ -1500,7 +1512,7 @@ func _o_ground(at: Vector3, n: Vector3) -> void:
 	var m := G.world.material(at - n * 0.18)
 	label = MAT_NAME[clampi(m, 0, 22)]
 	G.folk.graves.options(self, at)
-	var crop := G.flora.crop_near(at, 0.55)
+	var crop := Sight.crop(at, 0.55)
 	if crop != "":
 		_o_crop(crop, at)
 	if d.has("plant") and m == 18:

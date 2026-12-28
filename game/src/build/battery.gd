@@ -62,6 +62,9 @@ static func is_out(p: Build.Piece) -> bool:
 	return p.data.get("run", true)
 
 
+const BAY := 2.5  # шире, чем пушка отстоит от своего порта
+
+
 ## Разобраться, какая пушка у какого люка. Зовётся, когда судно перерисовано.
 func survey() -> void:
 	var was := {}
@@ -72,17 +75,25 @@ func survey() -> void:
 	for p in v.parts:
 		if p.item == "cannon" and p.owner_id >= 0:
 			guns.append(p)
+	# Сто портов на сто пушек - десять тысяч примерок. Пушка стоит у своего порта не дальше двух с половиной метров: ищем среди соседних.
+	var near := {}  # клетка вдоль борта -> [[пушка, где стояла бы, куда смотрит]...]
+	for g in guns:
+		var at_ := _rest(g)
+		(near.get_or_add(floori(at_.z / BAY), []) as Array).append([g, at_, -g.xf.basis.z])
 	for p in ports(v):
 		var c := p.xf * centre(p)
 		var n := (p.xf.basis.y * Vector3(1, 0, 1)).normalized()
 		var q := {"port": p, "gun": null, "at": c, "out": n, "row": int(p.data.row), "side": int(p.data.side), "todo": "", "hands": [], "fire": false}
 		var bd := 0.45
-		for g in guns:
-			var d := c - _rest(g)
-			var side := absf(d.dot(n.cross(Vector3.UP)))
-			if side < bd and d.dot(n) > 0.2 and d.dot(n) < 2.3 and absf(d.y - 0.17) < 0.55 and (-g.xf.basis.z).dot(n) > 0.7:
-				bd = side
-				q.gun = g
+		var bay := floori(c.z / BAY)
+		var along := n.cross(Vector3.UP)
+		for b in range(bay - 1, bay + 2):
+			for e: Array in near.get(b, []):
+				var d: Vector3 = c - e[1]
+				var side := absf(d.dot(along))
+				if side < bd and d.dot(n) > 0.2 and d.dot(n) < 2.3 and absf(d.y - 0.17) < 0.55 and (e[2] as Vector3).dot(n) > 0.7:
+					bd = side
+					q.gun = e[0]
 		if was.has(p):
 			for k: String in ["todo", "hands", "fire", "then"]:
 				if was[p].has(k):

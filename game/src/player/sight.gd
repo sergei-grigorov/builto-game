@@ -37,7 +37,10 @@ static func first(a: Vector3, b: Vector3) -> Dictionary:
 			best = _nearer(best, a, b, faces(q._mi.mesh), q._mi.global_transform, "thing", q)
 	for k: Vector2i in _cells(mid, r + 1.5):
 		for it: Dictionary in G.flora._near.get(k, {}).get("items", []):
-			if G.flat(it.p - mid).length() > r + 1.6 * float(it.s) or G.flora.chops.has(it.id):
+			var dx: float = it.p.x - mid.x
+			var dz: float = it.p.z - mid.z
+			var wide: float = r + 1.6 * float(it.s)
+			if dx * dx + dz * dz > wide * wide or G.flora.chops.has(it.id):
 				continue
 			var d: Dictionary = FloraDefs.LIST[it.k]
 			if d.t in ["bush", "berry", "pick"] or d.t == "rock" and not d.has("h"):
@@ -48,6 +51,46 @@ static func first(a: Vector3, b: Vector3) -> Dictionary:
 ## Вид этой вещи не совпадает с её бруском: у мебели, ворота, козел и прочего, что нарисовано своей моделью.
 static func solid_lies(p: Build.Piece) -> bool:
 	return p.fix != "" and not p.data.has("poly") and not p.data.has("form") and Items.get_def(p.item).part.get("real", false)
+
+
+## То же, что Flora.pick_near и crop_near, но смотрит только там, где это растение может быть, а не всю округу и не все грядки мира.
+static func pick(p: Vector3, r: float) -> Dictionary:
+	var best := {}
+	var bd := r
+	var far := (r + 0.55) * (r + 0.55)
+	for k: Vector2i in _cells(p, r + 0.6):
+		for it: Dictionary in G.flora._near.get(k, {}).get("items", []):
+			var at: Vector3 = it.p
+			var dx := at.x - p.x
+			var dz := at.z - p.z
+			if dx * dx + dz * dz > far:
+				continue
+			var d: Dictionary = FloraDefs.LIST[it.k]
+			if not d.t in ["pick", "bush", "berry"]:
+				continue
+			var dist := p.distance_to(at + Vector3(0, 0.12 if d.t == "pick" else 0.45, 0)) - (0.0 if d.t == "pick" else 0.55)
+			if d.t == "berry" and G.flora.gone.has("b" + str(it.id)):
+				dist += 0.15
+			if dist < bd:
+				bd = dist
+				best = it
+	return best
+
+
+static func crop(p: Vector3, r: float) -> String:
+	var best := ""
+	var bd := r
+	if G.flora.crops.is_empty():
+		return best
+	for x in range(-2, 3):
+		for z in range(-2, 3):
+			var k := Flora.crop_key(p + Vector3(x * 0.8, 0, z * 0.8))
+			if G.flora.crops.has(k):
+				var d := (G.flora.crops[k].p as Vector3).distance_to(p)
+				if d < bd:
+					bd = d
+					best = k
+	return best
 
 
 static func _cells(p: Vector3, r: float) -> Dictionary:

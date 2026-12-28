@@ -57,8 +57,10 @@ func _pieces() -> Array:
 	return (h as Vehicle).parts if h is Vehicle else (h as Build).parts.values()
 
 
-func refresh() -> void:
+## slow - судна ещё не видно: паруса и рангоут ставят не разом, а unveil() по кадрам.
+func refresh(slow := false) -> void:
 	_ball = -1.0
+	_spans.clear()
 	dirty = false
 	_tall_of = -1
 	_by.clear()
@@ -113,16 +115,33 @@ func refresh() -> void:
 			for n: Node in _views[p]:
 				n.queue_free()
 			_views.erase(p)
+	_todo.clear()
 	for p in spars:
 		if p.fix == "boom":
 			_reach[p] = _room(p)
-		_view_spar(p)
+		_todo.append(_view_spar.bind(p))
 	for p in lines:
-		_view_line(p)
-	_timber()
+		_todo.append(_view_line.bind(p))
+	_todo.append(_timber)
 	_laid = false
+	if slow:
+		return
+	unveil(true)
 	if not _ropes.is_empty() or G.player == null or not is_inside_tree():
 		_strings()  # у только что появившегося судна канаты ложатся в следующем кадре: вместе с парусами это рывок
+
+
+var _todo: Array[Callable] = []
+
+
+func unveiled() -> bool:
+	return _todo.is_empty()
+
+
+func unveil(all := false) -> void:
+	var until := Time.get_ticks_usec() + G.us(5000)
+	while not _todo.is_empty() and (all or Time.get_ticks_usec() < until):
+		(_todo.pop_front() as Callable).call()
 
 
 func _drop(p: Build.Piece) -> void:
@@ -1183,6 +1202,8 @@ func _wind() -> Vector3:
 
 
 func _process(dt: float) -> void:
+	if not unveiled():
+		return
 	if dirty:
 		var fresh := _ropes.is_empty()
 		refresh()
@@ -1361,6 +1382,40 @@ func _girth() -> float:
 	return _ball
 
 
+var _spans := {}  # канат -> [конец, конец, середина, полдлины, реи и гики на концах, как те стояли]
+
+
+## Где идёт канат. Концы двигает только рея или гик: пока они стоят, считать заново нечего, а канатов на судне сотни.
+func _span(p: Build.Piece) -> Array:
+	var had: Array = _spans.get(p, [])
+	if not had.is_empty():
+		var i := 0
+		for q: Build.Piece in had[4]:
+			if had[5][i] != float(q.data.get("turn", 0.0)) or had[5][i + 1] != float(q.data.get("up", 0.0)) or had[5][i + 2] != float(q.data.get("rise", 0.0)):
+				i = -1
+				break
+			i += 3
+		if i >= 0:
+			return had
+	var a := end(p, "a")
+	var b := end(p, "b")
+	var on: Array[Build.Piece] = []
+	var how := PackedFloat64Array()
+	for k: String in ["a", "b"]:
+		var q: Build.Piece = _by.get(int(p.data[k][0]))
+		if q and soft(q):
+			on.append(q)
+			how.append_array([float(q.data.get("turn", 0.0)), float(q.data.get("up", 0.0)), float(q.data.get("rise", 0.0))])
+	if p.data.role == "halyard":
+		# Браться за фал удобно у мачты, внизу.
+		a = a if a.y < b.y else b
+		var o := pivot(spar_of(p))
+		b = Vector3(o.x, _top(spar_of(p)), o.z)
+	var out := [a, b, (a + b) * 0.5, a.distance_to(b) * 0.5, on, how]
+	_spans[p] = out
+	return out
+
+
 ## Ближайшая снасть под взглядом: {rig, p, at, d}.
 static func look_at_rig(from: Vector3, dir: Vector3, reach: float) -> Dictionary:
 	var best := {}
@@ -1373,17 +1428,17 @@ static func look_at_rig(from: Vector3, dir: Vector3, reach: float) -> Dictionary
 		if o.length() > r._girth() + reach:
 			continue  # чужое судно на рейде: рукой не достать ни до одной снасти
 		var v := inv.basis * dir
+		var mid := o + v * reach * 0.5
+		var near := reach * 0.5 + 0.5  # половина взгляда и промах, который ещё считается
 		for p: Build.Piece in r.lines + r.spars + r.crane.pulleys:
 			var a: Vector3
 			var b: Vector3
 			if p.fix == "line":
-				a = r.end(p, "a")
-				b = r.end(p, "b")
-				if p.data.role == "halyard":
-					# Браться за фал удобно у мачты, внизу.
-					a = r.foot(p)
-					var o2 := pivot(r.spar_of(p))
-					b = Vector3(o2.x, r._top(r.spar_of(p)), o2.z)
+				var s := r._span(p)
+				if mid.distance_to(s[2]) > near + float(s[3]):
+					continue
+				a = s[0]
+				b = s[1]
 			elif p.fix == "pulley":
 				a = p.xf.origin
 				b = inv * (r.crane.state[p].at as Vector3) if p.data.has("len") else a - Vector3(0, 0.1, 0)

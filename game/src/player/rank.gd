@@ -48,16 +48,22 @@ const PIC: Dictionary = {
 static var _pics: Array = ["-", {}, []]  # [язык, подпись -> значок, [[начало подписи, значок]]]
 
 
+static var _heads := {}  # ключ подписи -> значок по её началу: искать его среди всех подписей каждый взгляд незачем
+
+
 static func pic(a: Dictionary) -> String:
 	# Значок привязан к самому действию, а не к его названию на нынешнем языке. По названию - только если ключ неизвестен.
 	var key: String = a.get("key", "")
 	if key != "":
 		if PIC.has(key):
 			return _own(PIC[key], a)
-		for ru: String in PIC:
-			if ru.ends_with("*") and key.begins_with(ru.trim_suffix("*")):
-				return PIC[ru]
-		return a.ic
+		if not _heads.has(key):
+			_heads[key] = ""
+			for ru: String in PIC:
+				if ru.ends_with("*") and key.begins_with(ru.trim_suffix("*")):
+					_heads[key] = PIC[ru]
+					break
+		return _heads[key] if _heads[key] != "" else a.ic
 	if _pics[0] != Lang.code:
 		_pics = [Lang.code, {}, []]
 		for ru: String in PIC:
