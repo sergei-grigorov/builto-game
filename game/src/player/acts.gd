@@ -2379,6 +2379,11 @@ func _o_ship_part(q: Build.Piece) -> void:
 					row.size = p.size
 					row.xf = q.v.global_transform * p.xf
 			list.append(act(Lang.t("За вёсла"), "oars", "", 0.0, func() -> void: q.v.board(row)))
+	if q.v and G.player.deck == q.v and form != "rudder":
+		# И в румпель не целятся: он тонкий, а лодка качается. Смотришь на него или рядом - берись.
+		var fin := _tiller_near(q.v)
+		if fin:
+			list.push_front(act(Lang.t("За румпель"), "rudder", "", 0.0, func() -> void: q.v.board(fin)))
 	if form in ["thwart", "oars", "lock"]:
 		label = {"thwart": Lang.t("Банка"), "oars": Lang.t("Вёсла"), "lock": Lang.t("Уключины")}[form]
 		if q.v and form != "lock":
@@ -2588,6 +2593,29 @@ func _prised(q: Build.Piece, power: float) -> bool:
 	q.set_meta("pry", k)
 	bar = maxf(0.0, 1.0 - k)
 	return k >= 1.0
+
+
+## Руль, румпель которого рядом со взглядом: копия в осях мира, как у детали под прицелом. null - смотрят не на него.
+func _tiller_near(v: Vehicle) -> Build.Piece:
+	var eye := G.player.camera.global_position
+	var far := eye + G.player.look() * 2.6
+	for p in v.sort("form:rudder"):
+		if not p.data.get("tiller", false):
+			continue
+		var t := v.global_transform * p.xf
+		var y := Shaped.tiller_at(p.size, p.data)
+		var got := Geometry3D.get_closest_points_between_segments(eye, far, t * Vector3(0, y, 0), t * Vector3(float(p.data.get("arm", 0.95)), y, 0))
+		if got[0].distance_to(got[1]) > 0.28:
+			continue
+		var out := Build.Piece.new()
+		out.v = v
+		out.item = p.item
+		out.data = p.data
+		out.size = p.size
+		out.fix = p.fix
+		out.xf = t
+		return out
+	return null
 
 
 func _dismantle(q: Build.Piece) -> void:

@@ -249,6 +249,25 @@ func _cloth() -> void:
 				if f.dot(n[ix[i]] + n[ix[i + 1]] + n[ix[i + 2]]) < 0.0:
 					big = maxf(big, f.length())
 		T.ok(sets.size() > 1 and big < 0.002, "парус %s: ступеней %d, вывернутых граней нет (%.4f)" % [k, sets.size(), big])
+	# Блоки, поручни с нагелями, утки: грубые ступени не вывернуты, сквозь вещь не видно.
+	for k: String in Rig.MOUNTS + ["block"]:
+		var m := Rig._mount(k)
+		var a := m.surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var most := 0.0
+		var lods: Array = RenderingServer.mesh_get_surface(m.get_rid(), 0).get("lods", [])
+		for l: Dictionary in lods:
+			var raw: PackedByteArray = l.index_data
+			var bad := 0.0
+			var all := 0.0
+			for i in range(0, raw.size(), 6):
+				var q := [raw.decode_u16(i), raw.decode_u16(i + 2), raw.decode_u16(i + 4)]
+				var f := (v[q[2]] - v[q[0]]).cross(v[q[1]] - v[q[0]])
+				all += f.length()
+				bad += f.length() if f.dot(n[q[0]] + n[q[1]] + n[q[2]]) < 0.0 else 0.0
+			most = maxf(most, bad / maxf(all, 1e-9))
+		T.ok(not lods.is_empty() and most < 0.03, "%s: ступеней %d, вывернуто не больше %.3f поверхности" % [k, lods.size(), most])
 
 
 func _grate(k: String, list: Array, s: Yard.Ship) -> void:

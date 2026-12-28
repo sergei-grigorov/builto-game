@@ -613,8 +613,7 @@ static func _done(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorAr
 	st.index()
 	var im := ImporterMesh.new()
 	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
-	im.generate_lods(60.0, -1.0, [])
-	return im.get_mesh()
+	return Shaped.steps(im)
 
 
 static func _parted(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array) -> ArrayMesh:
@@ -649,8 +648,7 @@ static func _parted(v: PackedVector3Array, n: PackedVector3Array, c: PackedColor
 		st.index()
 		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
 		plain.append(simple)
-	im.generate_lods(60.0, -1.0, [])
-	var m := im.get_mesh()
+	var m := Shaped.steps(im)
 	G.note(m, "plain", plain)
 	return m
 
@@ -781,8 +779,7 @@ static func _husk(m: Mesh) -> ArrayMesh:
 	st.index()
 	var im := ImporterMesh.new()
 	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
-	im.generate_lods(60.0, -1.0, [])
-	return im.get_mesh()
+	return Shaped.steps(im)
 
 
 ## [подробная, простая, окна, дальняя, тень]. Развалины и стройки: огней в окнах нет, издалека - те же детали коробками.

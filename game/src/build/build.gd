@@ -1638,13 +1638,18 @@ func _towns_only(r: Dictionary) -> bool:
 	return true
 
 
+const PATIENT := 300  # столько кадров участок ждёт соседей
+
+
 ## Дом часто стоит на двух-трёх участках: ещё не виденные соседи показываются вместе, когда готовы все.
 ## Дома города ждать соседей не должны: до готовности там стоит модель (solo).
 func _reveal(k: Vector3i) -> void:
 	var mine: Dictionary = _regions[k]
+	# Терпение считаем кадрами, а не часами: на слабой машине сосед за четыре секунды не успевал, и дом вставал куском - окно и труба
+	# без стен.
 	if not mine.has("since"):
-		mine.since = Time.get_ticks_msec()
-	var patient := Time.get_ticks_msec() - int(mine.since) < 4000
+		mine.since = Engine.get_process_frames()
+	var patient := Engine.get_process_frames() - int(mine.since) < PATIENT
 	var group: Array[Vector3i] = [k]
 	var been := {k: true}
 	var i := 0

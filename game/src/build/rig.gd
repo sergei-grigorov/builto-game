@@ -1145,10 +1145,14 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 					var s0 := i / 7.0
 					var s1 := (i + 1) / 7.0
 					strip.call(at.call(s0, t0), at.call(s1, t0), at.call(s1, t0 + 0.018), at.call(s0, t0 + 0.018), Color(0.83, 0.79, 0.70, 0.6))
+				# Сезень висит по полотну: прямая полоска тонула в выгнутом парусе, и наружу торчал один бурый обрывок.
 				for i in 9:
-					var o: Vector3 = at.call((i + 0.75) / 9.5, t0 + (0.018 if skew == 0.0 else 0.0))
-					var down := Vector3(0.012, -0.075 if skew == 0.0 else -0.06, 0.012)
-					strip.call(o + Vector3(-0.0032, 0, 0), o + Vector3(0.0032, 0, 0), o + down + Vector3(0.0024, 0, 0), o + down - Vector3(0.0024, 0, 0), Color(0.70, 0.62, 0.48, 0.55))
+					var s2 := (i + 0.75) / 9.5
+					var from_ := t0 + (0.018 if skew == 0.0 else 0.0)
+					for e in 2:
+						var p0: Vector3 = at.call(s2, from_ + (0.0375 * e if skew == 0.0 else -0.030 * e))
+						var p1: Vector3 = at.call(s2, from_ + (0.0375 * (e + 1) if skew == 0.0 else -0.030 * (e + 1)))
+						strip.call(p0 - Vector3(0.0032, 0, 0), p0 + Vector3(0.0032, 0, 0), p1 + Vector3(0.0030, 0, 0), p1 - Vector3(0.0030, 0, 0), Color(0.70, 0.62, 0.48, 0.55))
 		for i in hem.size() - 1:
 			for g in 5:
 				var a := from + i * 6 + g

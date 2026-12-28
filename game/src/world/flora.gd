@@ -1141,8 +1141,7 @@ static func _cobble() -> ArrayMesh:
 	a[Mesh.ARRAY_INDEX] = idx
 	var im := ImporterMesh.new()
 	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a)
-	im.generate_lods(60.0, -1.0, [])
-	_pebble = im.get_mesh()
+	_pebble = Shaped.steps(im)
 	return _pebble
 
 

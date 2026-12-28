@@ -156,8 +156,7 @@ class Ink:
 		st.index()
 		var im := ImporterMesh.new()
 		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays(), [], {}, null, "", Bumps.NEW)
-		im.generate_lods(60.0, -1.0, [])
-		var m := im.get_mesh()
+		var m := Shaped.steps(im)
 		G.note(m, "soil", true)
 		return m
 
