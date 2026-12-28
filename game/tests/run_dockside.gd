@@ -415,7 +415,7 @@ func _roadstead(w: Dictionary) -> void:
 		await T.sec(0.5)
 		_rush()
 	var got := [{}]
-	D._lay("brig", Dockside._pose(spot, "brig"), func(s: Vehicle) -> void:
+	D._lay("brig", str(w.id), Dockside._pose(spot, "brig"), func(s: Vehicle) -> void:
 		var q := D._trip(D._owner(w), w, s, "brig", spot)
 		q.load = {"plank": 14, "salt": 8, "cloth": 8}
 		G.folk.harbor._cargo(s, q.load)
@@ -1109,19 +1109,24 @@ func _once(w: Dictionary) -> void:
 	t.busy = true
 	var bad := []
 	var seen := {}
-	D._lay("ketch", Transform3D(Basis(Vector3.UP, float(t.yaw)), Dockside._on_water(p, "ketch")), D._enter.bind(t))
+	D._lay("ketch", str(t.from), Transform3D(Basis(Vector3.UP, float(t.yaw)), Dockside._on_water(p, "ketch")), D._enter.bind(t))
 	var till := Time.get_ticks_msec() + 60000
 	var over := 0
+	var stray := {}  # этап постройки -> сколько кадров проходящее судно было ничьим
 	while over < 10 and Time.get_ticks_msec() < till:
 		var n := _written(p, id)
 		seen[n] = true
 		if n[0] + n[1] + n[2] != 1:
 			bad.append([Engine.get_process_frames(), D._laying.get("fit", "-"), n])
+		for o: Node in G.game.vehicles.get_children():
+			if o is Vehicle and o.has_meta("tramp") and not o.lost and o.folk == "":
+				stray[D._laying.get("fit", "-")] = int(stray.get(D._laying.get("fit", "-"), 0)) + 1
 		if t in H.trips:
 			over += 1
 		await T.get_tree().process_frame
 	T.ok(over == 10 and bad.is_empty() and seen.has([0, 0, 1]) and seen.has([0, 1, 0]), "судно строил рабочий поток, писали каждый кадр: виды записи %s, не по одному %s" % [seen.keys(), bad.slice(0, 4)])
 	T.ok(_at(p, 4.0) == 1, "корпусов на месте %d" % _at(p, 4.0))
+	T.ok(stray.is_empty(), "проходящее судно ни кадра не ничейное: %s" % stray)
 	if not is_instance_valid(t.get("ship")):
 		return
 	# Подмена корпуса после починки.

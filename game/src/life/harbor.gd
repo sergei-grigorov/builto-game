@@ -154,7 +154,7 @@ static func ships_of(v: Dictionary) -> Array:
 
 
 func _idle(s: Vehicle) -> bool:
-	return s.moored and not s.has_meta("craft") and not s.sunk and not s.hauling and s.berth == Vector3.INF and not trips.any(func(t: Dictionary) -> bool: return is_same(t.ship, s)) and not jobs.any(func(j: Dictionary) -> bool: return is_same(j.ship, s))
+	return s.moored and not s.has_meta("craft") and not s.has_meta("tramp") and not s.sunk and not s.hauling and s.berth == Vector3.INF and not trips.any(func(t: Dictionary) -> bool: return is_same(t.ship, s)) and not jobs.any(func(j: Dictionary) -> bool: return is_same(j.ship, s))
 
 
 # --- рейсы

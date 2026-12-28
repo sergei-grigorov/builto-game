@@ -18,7 +18,7 @@ const SPOIL := 12  # столько снимают с развалин за од
 ## Сколько воды нужно судну и где начало координат стоящего на воде судна над водой: замерено прогоном. Только для чертежей прежних
 ## версий, у видов каталога это считает Traders.
 const DEEP: Dictionary = {"sloop": 1.2, "cutter": 1.5, "ketch": 1.6, "brig": 2.0, "fluyt": 2.4, "galleon": 3.0, "indiaman": 3.6}
-const LINE: Dictionary = {"sloop": -0.48, "cutter": -0.62, "ketch": -0.80, "brig": -1.34, "fluyt": -1.45, "galleon": -2.04, "indiaman": -2.30}
+const LINE: Dictionary = {"sloop": -0.50, "cutter": -0.62, "ketch": -1.03, "brig": -1.15, "fluyt": -1.20, "galleon": -1.94, "indiaman": -2.13}
 static var KIND: Dictionary = Lang.deep({"sloop": "шлюп", "cutter": "тендер", "ketch": "кеч", "brig": "бриг", "fluyt": "флейт", "galleon": "галеон", "indiaman": "ост-индский корабль"})
 
 var tenders: Array[Tender] = []
@@ -968,7 +968,7 @@ func _populate(v: Dictionary) -> void:
 		return
 	if hidden(G.vec(spot.at)) and float(_next[v.id]) == -1.0:
 		# Город издали: здесь уже кто-то стоит и грузится.
-		_lay(plan, _pose(spot, plan), func(s: Vehicle) -> void:
+		_lay(plan, str(_owner(v).id), _pose(spot, plan), func(s: Vehicle) -> void:
 			var t := _trip(_owner(v), v, s, plan, spot)
 			t.t = G.rng.randf_range(0.15, STAY)
 			_stock(t, s)
@@ -1225,7 +1225,7 @@ func _found() -> void:
 		t.load = {["plank", "cloth", "salt", "rope"][G.rng.randi() % 4]: 10, "stone": 4}
 		_remember(t)
 		return
-	_lay(q.plan, Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z)), _on_water(p, q.plan)), func(s: Vehicle) -> void:
+	_lay(q.plan, str(q.a.id), Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z)), _on_water(p, q.plan)), func(s: Vehicle) -> void:
 		var t := _trip(q.a, q.b, s, q.plan, spot)
 		t.way = way.map(func(o: Vector3) -> Array: return G.arr(o))
 		t.leg = "out"
@@ -1254,13 +1254,15 @@ static func _pose(spot: Dictionary, plan: String) -> Transform3D:
 
 
 ## Большое судно - сотни деталей: чертёж, корпус и обмер готовит рабочий поток, а в мир оно встаёт уже целым.
+## owner - чьё оно: хозяин известен с первого кадра, иначе, пока считают палубы и трюм, оно ничейное, то есть игрока.
 ## veil - встаёт в мир, только когда игрок этого не видит. drop - что сделать, если так и не дождались.
-func _lay(plan: String, at: Transform3D, fn: Callable, veil := false, drop := Callable()) -> void:
+func _lay(plan: String, owner_: String, at: Transform3D, fn: Callable, veil := false, drop := Callable()) -> void:
 	var v := Vehicle.new()
 	v.lost = true  # пока не готово, для мира его нет
 	v.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	v.freeze = true
 	v.transform = at
+	v.folk = owner_
 	var q := {"v": v, "later": null, "fn": fn, "plan": plan, "veil": veil, "drop": drop, "since": Time.get_ticks_msec()}
 	_laying = q
 	G.job(func() -> void:
@@ -1679,7 +1681,7 @@ func _back() -> void:
 				t.yaw = float(spot.yaw)
 			continue
 		t.busy = true
-		_lay(t.plan, Transform3D(Basis(Vector3.UP, float(t.yaw)), _on_water(p, t.plan)), _enter.bind(t), not t.has("view"), func() -> void: t.erase("busy"))
+		_lay(t.plan, str(t.from), Transform3D(Basis(Vector3.UP, float(t.yaw)), _on_water(p, t.plan)), _enter.bind(t), not t.has("view"), func() -> void: t.erase("busy"))
 		return
 
 
@@ -3618,7 +3620,7 @@ class Craft:
 			elif far < REAL and host._laying.is_empty():
 				var n := i
 				_real[i] = null
-				host._lay("dinghy", _pose(i), func(s: Vehicle) -> void:
+				host._lay("dinghy", str(v.id), _pose(i), func(s: Vehicle) -> void:
 					host.wake(s)
 					s.remove_meta("plan")
 					s.set_meta("craft", true)
@@ -3736,6 +3738,7 @@ func reunite() -> void:
 		s.set_meta("plan", t.plan)
 		still(s)
 		t.ship = s
+		t.line = Traders.line(t.plan)  # в прежних записях - старая осадка
 		G.folk.harbor.trips.append(t)
 		G.folk.harbor._cargo(s, t.load)
 	_lost = []
