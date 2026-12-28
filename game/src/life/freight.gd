@@ -1769,7 +1769,10 @@ func _muster() -> void:
 		var near: Person = null
 		if busy >= most:
 			continue
+		var yard: Variant = o.v.get("crew")
 		for q: Person in idlers(o.v):
+			if o.idle <= 20 and is_instance_valid(yard) and (yard as Crew).lays(q):
+				continue  # он строит: на груз зовут других, а его - только если долго никого больше нет
 			if near == null or q.global_position.distance_to(o.pile.origin) < near.global_position.distance_to(o.pile.origin):
 				near = q
 		o.idle = o.idle + 1 if near == null and busy == 0 else 0

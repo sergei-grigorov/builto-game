@@ -78,7 +78,9 @@ func run(t: Node, seed_v: int) -> void:
 		cr.pile = maxf(cr.pile, 12.0)
 		if v.stage != "clear":
 			break
-	print("    стадия ", v.stage, " осталось ", v.queue.size(), " обломков ", G.loose.get_children().filter(func(b: Node) -> bool: return b.has_meta("rubble")).size())
+		if i % 20 == 0:
+			print("    расчистка, %d с: обломков %d, заказов на груз %d, люди %s" % [i, cr._rubble(v.site, 9.0).size(), G.folk.freight.orders.filter(func(o: Variant) -> bool: return is_same(o.v, v)).size(), G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and is_same(q.village, v) and not q.kid).map(func(q: Person) -> String: return "%s %s%s" % [q.role, "груз " if G.folk.freight._jobs.has(q.get_instance_id()) else "", q._steps[0].do if not q._steps.is_empty() else q.state])])
+	print("    стадия ", v.stage, " осталось ", v.queue.size(), " обломков ", cr._rubble(v.site, 9.0).size())
 	if v.stage == "clear":
 		print("    час %.1f, гроза %s, яма %s, прежний дом %s" % [G.sky.hour(), Folk.storm(), v.has("pit"), v.has("tear")])
 		for b: LooseItem in cr._rubble(v.site, 9.0):

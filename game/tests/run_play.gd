@@ -140,6 +140,10 @@ func _things() -> Dictionary:
 	for s: Squad in _crews():
 		for id: String in s.store:
 			things[id] = int(things.get(id, 0)) + int(s.store[id])
+		# Взятое в работу и в руках - тоже запас: в записи оно лежит на складе, см. Squad.save.
+		var held := s.in_hand()
+		for id: String in held:
+			things[id] = int(things.get(id, 0)) + int(held[id])
 	for v: Vehicle in _mine():
 		for st: Dictionary in Hold.boxes(v):
 			for q: Dictionary in st.get("load", []):
@@ -166,7 +170,7 @@ func _look_round(name: String) -> void:
 			ill.append("%s под землёй на %.1f м" % [who.pname, top - p.y])
 		var h := G.ray(p + Vector3(0, 0.6, 0), p - Vector3(0, 3.5, 0), G.SOLID, [who.get_rid()] as Array[RID])
 		if h.is_empty() and p.y > top + 1.6 and p.y > wet + 1.0:
-			ill.append("%s висит на %.1f м у %s, под ним деталей %d (%s, %s)" % [who.pname, p.y - top, p.snappedf(0.1), G.build.structure.near(p, 1.6).size(), who.state, who._steps.map(func(x: Dictionary) -> String: return str(x.get("do", "")))])
+			ill.append("%s висит на %.1f м у %s, настил порта на %.1f, до игрока %.0f м, под ним деталей %d (%s, %s)" % [who.pname, p.y - top, p.snappedf(0.1), Dockside.pave(p), P.global_position.distance_to(p), G.build.structure.near(p, 1.6).size(), who.state, who._steps.map(func(x: Dictionary) -> String: return str(x.get("do", "")))])
 	for n: Node in G.loose.get_children():
 		if n is LooseItem and (n as LooseItem).global_position.distance_to(P.global_position) < 80.0:
 			var p := (n as LooseItem).global_position
@@ -764,6 +768,9 @@ func _shop() -> void:
 		if F.parcel.list.is_empty():
 			break
 	Engine.time_scale = 1.0
+	if not F.parcel.list.is_empty():
+		var c := F.fleet.of(s)
+		print("    команда судна: %s" % ["нет" if c == null else "%d чел., на берегу %s, шлюпок %d, %s" % [c.mates.size(), c.ashore, c.boats.size(), c.mates.map(func(m: Dictionary) -> String: return "%s %s%s%s" % [m.name, m.job, " отпущен" if m.get("out", false) else "", " ушёл" if m.get("away", false) else ""])]])
 	T.ok(F.parcel.list.is_empty(), "довезли: %s" % [F.parcel.list.map(func(q: Dictionary) -> String: return "%s %s" % [q.st, q.why])])
 	T.ok(s.parts.any(func(p: Build.Piece) -> bool: return p.fix == "lashed" and p.data.has("st") and Ration.his(p.data.st)), "покупка на палубе")
 
@@ -949,7 +956,11 @@ func _raid() -> void:
 	G.folk.elder.join(vil)
 	T.ok(G.folk.elder.lives(vil), "житель деревни %s" % vil.name)
 	var foe: Dictionary = {}
-	for v: Dictionary in G.folk.around(vil.p, 6):
+	# Идут посуху: за проливом соседа не достать, и отказ там верный. Берём ближнего, до кого есть земля.
+	var near: Array = G.folk.around(vil.p, 6)
+	var land := near.filter(func(v: Dictionary) -> bool: return Exodus._dry(P.global_position, v.fire))
+	print("    соседей %d, посуху %d" % [near.size(), land.size()])
+	for v: Dictionary in land + near:
 		if foe.is_empty() and v.id != vil.id and not v.has("empty") and not v.get("wild", false):
 			Ages.hurry(v)
 			foe = v
@@ -971,6 +982,9 @@ func _raid() -> void:
 	print("    ", _toast(), " | ", s.foray.note())
 	if G.hud.screen:
 		G.hud.close()
+	if not Exodus._dry(P.global_position, foe.fire):
+		T.ok(not s.foray.on(), "до %s только морем: пешком не пошли" % foe.name)
+		return
 	T.ok(s.foray.on(), "пошли на %s, до неё %.0f м" % [foe.name, G.flat(foe.p - vil.p).length()])
 	Engine.time_scale = 6.0
 	var from := G.sky.time

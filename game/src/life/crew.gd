@@ -143,7 +143,7 @@ func _call(dt: float) -> void:
 		done()
 		return
 	var h := G.sky.hour()
-	if (v.queue as Array).is_empty() or not v.has("site") or v.get("stage", "") != "build" or h < 6.0 or h > 18.4 or Folk.storm():
+	if (v.queue as Array).is_empty() or not v.has("site") or not v.get("stage", "") in ["build", "clear"] or h < 6.0 or h > 18.4 or Folk.storm():
 		return
 	var now := Time.get_ticks_msec()
 	if _called.size() > 60:
@@ -220,6 +220,9 @@ func next(q: Person) -> Array:
 	if v.has("pit") and not _curb():
 		return [] if _curbing() else _digging()
 	var stage: String = v.get("stage", "")
+	if stage == "crash" and lays(q):
+		# Крыша валится: стоят и ждут, пока осядет пыль, а не уходят на полдня носить чужой груз к берегу.
+		return [{"go": Vector3.INF, "r": 1.0, "do": "wait", "t": 2.0, "face": v.site, "carry": "", "fn": Callable()}]
 	if stage in ["crash", "launch"]:
 		return []
 	if stage == "clear":
@@ -277,12 +280,31 @@ const HANDS := {"farmer": 0, "weaver": 1, "fisher": 2, "trader": 3, "hunter": 4}
 ## Его ли дело сейчас класть. Дом заложен, материал в куче есть - плотник и кузнец строят, а брёвна, подарки и берег на остальных.
 ## Мастеров дома меньше двух - недостающих заменяют те, кто остался.
 func lays(q: Person) -> bool:
-	if not able():
+	if not able() and not _litter():
 		return false
 	if q.role in MASTERS:
 		return true
 	_at_home()
 	return _subs.has(q.get_instance_id())
+
+
+var _litter_on := false
+var _litter_till := 0
+
+
+## Рухнуло, и обломки ещё лежат: пока их не вынесут, строить негде. Это дело тех же, кто кладёт.
+func _litter() -> bool:
+	var stage: String = v.get("stage", "")
+	if stage == "crash":
+		return true
+	if stage != "clear":
+		return false
+	var now := Time.get_ticks_msec()
+	if now >= _litter_till:
+		_litter_till = now + LOOK
+		var left := _rubble(v.site, 9.0)
+		_litter_on = left.is_empty() or left.any(func(b: LooseItem) -> bool: return not _taken.has(b.get_instance_id()))
+	return _litter_on
 
 
 ## Дом заложен, а класть не из чего: за брёвнами идут все, кто свободен, а не только плотник с крестьянином. Охотник кормит деревню.
