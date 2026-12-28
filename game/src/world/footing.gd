@@ -22,7 +22,7 @@ func tick(eye: Vector3) -> void:
 			var r: Dictionary = G.build._regions[k]
 			if not r.live or not r.get("seen", false):
 				continue  # дома ещё не видно: валик вокруг пустого места торчал бы тёмным рваным краем
-			var ids: Array = r.ids
+			var ids: Array = (r.roots as Dictionary).keys()  # не весь участок: в городе на нём тысячи деталей, а в земле стоят единицы
 			var was: Array = _built.get(k, [0, []])
 			if was[0] != hash(ids):
 				was = [hash(ids), _pieces(ids)]
@@ -55,6 +55,11 @@ func tick(eye: Vector3) -> void:
 func forget(p: Vector3) -> void:
 	list = list.filter(func(q: Array) -> bool: return q[1][8] <= 0.0 or absf(q[1][0] - p.x) > 0.02 or absf(q[1][1] - p.z) > 0.02)
 	_grown.erase(Flora.cell(p))
+
+
+## Может ли деталь стоять в земле: цоколь, колодец, столб. Остальных незачем и перебирать, см. Build.place.
+static func counts(p: Build.Piece) -> bool:
+	return p.item in ["block", "ashlar", "well"] or p.size.x > 0.8 and absf(p.xf.basis.x.y) > 0.94 and maxf(p.size.y, p.size.z) < 0.6
 
 
 static func _pieces(ids: Array) -> Array:

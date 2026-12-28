@@ -676,7 +676,7 @@ static func _past(v: Vehicle, a: Vector3, path: Array) -> Array:
 		if absf(b.y - from.y) < 0.3 and l > 0.9:
 			var d := way / l
 			var n := d.cross(Vector3.UP)
-			var s := 0.3
+			var s := 0.3 if not _swept(v, from + d * 0.3, d * maxf(0.0, l - 0.6)) else l
 			while s < l - 0.3:
 				if not _shut(v, from + d * s):
 					s += 0.2
@@ -697,6 +697,21 @@ static func _past(v: Vehicle, a: Vector3, path: Array) -> Array:
 		out.append(b)
 		from = b
 	return out
+
+
+## Пройдёт ли человек этот отрезок насквозь, никого не задев: один запрос вместо пробы каждой пяди.
+static func _swept(v: Vehicle, a: Vector3, go: Vector3) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	if _man == null:
+		_man = CapsuleShape3D.new()
+		_man.radius = 0.17
+		_man.height = 1.1
+	q.shape = _man
+	q.transform = v.global_transform * Transform3D(Basis.IDENTITY, a + Vector3(0, 0.95, 0))
+	q.motion = v.global_basis * go
+	q.collision_mask = G.LAYER_VEHICLE
+	var space := v.get_world_3d().direct_space_state
+	return space.intersect_shape(q, 1).is_empty() and space.cast_motion(q)[0] >= 1.0
 
 
 ## Свободна ли палуба на этом отрезке: есть доски и ничего не стоит.

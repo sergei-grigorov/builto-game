@@ -26,7 +26,7 @@ static func yards(v: Dictionary, at: Vector3) -> Array:
 	var plots: Array = v.get("plots", [])
 	var memo: Dictionary = _memo.get_or_add(v.id, {})
 	var t := _now()
-	var fresh := 2  # за один вызов пересчитываем не больше двух домов
+	var fresh := 1  # новый дом за один вызов - один
 	for i in mini(done.size(), plots.size()):
 		if done[i] in OPEN or Folk.FLEET.has(done[i]):
 			continue
@@ -34,7 +34,10 @@ static func yards(v: Dictionary, at: Vector3) -> Array:
 		if G.flat(o - at).length() > LOOK or not site.is_empty() and G.flat(o - (site[3] as Transform3D).origin).length() < 1.5:
 			continue
 		var m: Array = memo.get(i, [])
-		if (m.is_empty() or m[0] < t) and fresh > 0:
+		if not m.is_empty() and m[0] < t:
+			m[0] = t + 2.0  # прежний след служит, пока новый собирают, см. tick
+			_gather("%s:%d" % [v.id, i], {"ids": G.build.structure.near(o + Vector3(0, 0.9, 0), 5.2), "at": o, "yaw": atan2(o.x - v.p.x, o.z - v.p.z), "memo": memo, "no": i})
+		elif m.is_empty() and fresh > 0:
 			fresh -= 1
 			m = [t + FRESH + randf(), _stands(o, atan2(o.x - v.p.x, o.z - v.p.z))]
 			memo[i] = m
@@ -131,6 +134,76 @@ static func stacks(v: Dictionary) -> Array:
 	return out
 
 
+static var _work := {}  # что собирают: ключ -> {ids, i, list, ...}
+static var _sent := {}  # что лепит рабочий поток: ключ -> до каких пор ждём ответа
+static var short := false  # следов у цели ещё нет: дорогу скоро прикинут снова
+
+
+static func _gather(key: Variant, j: Dictionary) -> void:
+	if _work.has(key) or float(_sent.get(key, 0.0)) > _now():
+		return
+	j.i = 0
+	j.list = []
+	_work[key] = j
+
+
+## Раз в кадр: детали, из которых сложатся следы, отбираем понемногу, а складывает их рабочий поток. Разом, в шаге того, кто спросил, две
+## сотни деталей дома были рывком в двадцать миллисекунд.
+static func tick(us: int) -> void:
+	var t0 := Time.get_ticks_usec()
+	while not _work.is_empty() and Time.get_ticks_usec() - t0 < us:
+		var key: Variant = _work.keys()[0]
+		var j: Dictionary = _work[key]
+		var ids: PackedInt32Array = j.ids
+		var list: Array = j.list
+		var i: int = j.i
+		while i < ids.size() and (i % 8 != 0 or Time.get_ticks_usec() - t0 < us):
+			var p: Build.Piece = G.build.parts.get(ids[i])
+			i += 1
+			if p == null or p.folk <= 0 or p.v != null:
+				continue
+			if j.has("to"):
+				_post(list, p, j.to)
+			else:
+				_wall_of(list, p, j.at)
+		j.i = i
+		if i < ids.size():
+			return
+		_work.erase(key)
+		_sent[key] = _now() + 5.0
+		if j.has("to"):
+			var to: Vector3 = j.to
+			Mill.add(func() -> void:
+				var out := _fuse(list).filter(func(r: Array) -> bool: return gap(r, to) > 0.05)
+				(func() -> void:
+					_sent.erase(key)
+					if _posts.size() > 60:
+						_posts.clear()
+					_posts[key] = [_now() + FRESH, out]).call_deferred(), Mill.QUICK, Vector3.INF, false)
+		else:
+			var xf := Transform3D(Basis(Vector3.UP, j.yaw), j.at)
+			var memo: Dictionary = j.memo
+			var no: int = j.no
+			Mill.add(func() -> void:
+				var b: Array = _box(xf, list) if list.size() >= 4 else []
+				(func() -> void:
+					_sent.erase(key)
+					memo[no] = [_now() + FRESH + randf(), null if b.is_empty() else b]).call_deferred(), Mill.QUICK, Vector3.INF, false)
+
+
+static func _post(list: Array, p: Build.Piece, to: Vector3) -> void:
+	if p.item == "door" or p.data.has("gate"):
+		return
+	var e := Detour._foot(p)
+	if not e.is_empty() and gap(e, to) > 0.05:
+		list.append(e)
+
+
+static func _wall_of(list: Array, p: Build.Piece, o: Vector3) -> void:
+	if G.flat(p.xf.origin - o).length() < 5.0 and not p.item in ["rug", "hammock", "bough_fir"]:
+		list.append([p.xf, p.size, o.y])
+
+
 static var _posts := {}  # место -> [до каких пор верно, следы]
 
 
@@ -139,20 +212,10 @@ static var _posts := {}  # место -> [до каких пор верно, с�
 static func posts(to: Vector3) -> Array:
 	var key := Vector3i((to * 2.0).round())
 	var m: Array = _posts.get(key, [])
-	if not m.is_empty() and float(m[0]) > _now():
-		return m[1]
-	var foot := []
-	for id in G.build.structure.near(to + Vector3(0, 0.9, 0), 4.0):
-		var p: Build.Piece = G.build.parts.get(id)
-		if p and p.folk > 0 and p.v == null and p.item != "door" and not p.data.has("gate"):
-			var e := Detour._foot(p)
-			if not e.is_empty() and gap(e, to) > 0.05:
-				foot.append(e)
-	if _posts.size() > 60:
-		_posts.clear()
-	var out: Array = _fuse(foot).filter(func(r: Array) -> bool: return gap(r, to) > 0.05)
-	_posts[key] = [_now() + FRESH, out]
-	return out
+	short = m.is_empty()
+	if short or float(m[0]) <= _now():
+		_gather(key, {"ids": G.build.structure.near(to + Vector3(0, 0.9, 0), 4.0), "to": to})
+	return [] if short else m[1]
 
 
 ## Детали встык - одна преграда, а два столба по краям прохода - две: слей их вместе, и проход закрылся бы, а с ним пропали бы и столбы.
@@ -243,8 +306,8 @@ static func _stands(o: Vector3, yaw: float) -> Variant:
 	var list := []
 	for id in G.build.structure.near(o + Vector3(0, 0.9, 0), 5.2):
 		var q: Build.Piece = G.build.parts.get(id)
-		if q and q.folk > 0 and q.v == null and G.flat(q.xf.origin - o).length() < 5.0 and not q.item in ["rug", "hammock", "bough_fir"]:
-			list.append([q.xf, q.size, o.y])
+		if q and q.folk > 0 and q.v == null:
+			_wall_of(list, q, o)
 	if list.size() < 4:
 		return null
 	var b := _box(Transform3D(Basis(Vector3.UP, yaw), o), list)

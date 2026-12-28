@@ -126,6 +126,7 @@ const SLICE := 450  # мкс на кадр
 ## поэтому отбираем их понемногу, а в стенки собирает рабочий поток.
 static func tick() -> void:
 	Pits.tick()
+	Route.tick(SLICE)
 	var t0 := Time.get_ticks_usec()
 	while not _want.is_empty() and Time.get_ticks_usec() - t0 < SLICE:
 		var key: Vector4i = (_hot if not _hot.is_empty() else _want).keys()[0]
@@ -247,7 +248,10 @@ static func heaps() -> Array:
 		var hx := absf(xf.basis.x.dot(x)) * s.x + absf(xf.basis.y.dot(x)) * s.y + absf(xf.basis.z.dot(x)) * s.z
 		var hz := absf(xf.basis.x.dot(z)) * s.x + absf(xf.basis.y.dot(z)) * s.y + absf(xf.basis.z.dot(z)) * s.z
 		all.append(_slab(Transform3D(Basis(x, Vector3.UP, z), Vector3(xf.origin.x, g, xf.origin.z)), hx, hz, ""))
-	_heap = _lump(all)
+	# Складывает их рабочий поток, до ответа служат прежние.
+	Mill.add(func() -> void:
+		var got := _lump(all)
+		(func() -> void: _heap = got).call_deferred(), Mill.QUICK, Vector3.INF, false)
 	return _heap
 
 

@@ -453,6 +453,8 @@ func place(p: Piece, calm := false) -> int:
 	p.rk = region_of(p.xf.origin)
 	var r := _region(p.rk)
 	r.ids.append(p.id)
+	if Footing.counts(p):
+		r.roots[p.id] = true
 	if p.folk == 0 or data.has("trek") or data.has("tent"):
 		r.free.append(p.id)  # не деревенское: такое люди обходят, см. Detour
 		r.rev += 1
@@ -910,7 +912,7 @@ func waits(p: Vector3) -> bool:
 
 func _region(k: Vector3i) -> Dictionary:
 	if not _regions.has(k):
-		_regions[k] = {"k": k, "ids": [], "live": false, "body": null, "bodies": [], "mm": {}, "sums": {}, "dirty": false, "lod": 0, "free": [], "low": {}, "rev": 0, "walls": 0}
+		_regions[k] = {"k": k, "ids": [], "live": false, "body": null, "bodies": [], "mm": {}, "sums": {}, "dirty": false, "lod": 0, "free": [], "low": {}, "roots": {}, "rev": 0, "walls": 0}
 		if G.player and _region_dist(k) < 5.0 * REGION:
 			_wake_region(k)
 	return _regions[k]
@@ -2344,6 +2346,7 @@ func remove(id: int, burnt := false) -> void:
 		_shaken.append([p.xf.origin, p.size.length() * 0.5 + 1.8, Engine.get_physics_frames() + 2])
 	var r: Dictionary = _regions[p.rk]
 	r.ids.erase(id)
+	r.roots.erase(id)
 	if r.low.erase(id):
 		r.erase("rows")
 	keels.erase(id)

@@ -509,7 +509,7 @@ func _physics_process(dt: float) -> void:
 	_each_step(dt)
 	Laps.shut(&"шаг людей", since)
 	if Laps.open() - since > 1500:
-		Laps.made(StringName("долгий шаг: %s, %s, путь %d" % [(brain.get_script() as Script).get_global_name() if brain else "сам", state, _way.size()]))
+		Laps.made(StringName("долгий шаг: %s, %s, %s, путь %d из %d" % [(brain.get_script() as Script).resource_path.get_file() + " " + str(brain.task) if brain else "сам", state, str(_steps[0].do) if not _steps.is_empty() else "без дела", _path.size(), _asked]))
 
 
 func _each_step(dt: float) -> void:
@@ -1545,6 +1545,15 @@ func _whither(dir: Vector3) -> Vector3:
 
 ## Куда идти сейчас: к цели или к углу дома, стройки, штабеля, который надо обогнуть.
 func _bypass(dir: Vector3, dt: float) -> Vector3:
+	if not Laps.on:
+		return _find_way(dir, dt)
+	var since := Laps.open()
+	var out := _find_way(dir, dt)
+	Laps.shut(&"шаг людей: дорога", since)
+	return out
+
+
+func _find_way(dir: Vector3, dt: float) -> Vector3:
 	if _angry > 0.0 or _scare > 0.0 or dir.length() < 0.8 or village.is_empty():
 		_path.clear()
 		return dir
@@ -1659,6 +1668,9 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 					_path_long = _path_t
 		if G.flat(to - global_position).length() < 30.0 and all.any(func(r: Array) -> bool: return r.size() == 4 and Route.gap(r, to) < -0.02 and (Route.gap(r, global_position) >= -0.02 or _at_stall(home_v, to))):
 			all.append_array(Route.posts(to))
+			if Route.short:
+				_path_t = 0.4  # столбы у цели ещё собирают: до них он дойти не успеет
+				_path_long = _path_t
 		_high = _high.filter(func(h: Array) -> bool: return float(h[1]) > Route._now())
 		for h: Array in _high:
 			all.append(h[0])
@@ -1668,6 +1680,7 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 			else:
 				_block.clear()
 		_queued = waits
+		_line = waits
 		if lane:
 			_path_t = 0.4 if waits else 0.9
 			_path_long = _path_t
@@ -1680,12 +1693,9 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 			_told = _asked
 			_path = PackedVector3Array([to]) + tail
 		else:
-			# Преграда у самых ног: простую дорогу ищет сразу, а не нашлась - ждёт ответа потока, тот ищет дольше.
+			# Преграда у самых ног, а прежней дороги нет: не ломится в неё, а стоит, пока поток не ответит. Это кадр-другой.
 			if _path.is_empty() and Route.tight(global_position, to, all):
-				_path = Route.around(global_position, to, all, false)
-				if Route.fair(global_position, _path, all):
-					_told = _asked
-				_path += tail
+				_halt = 1.0
 		if _told != _asked:
 			# Дорогу ищет рабочий поток, а человек пока идёт прежней. Следы домов в списке больше никто не меняет.
 			if _path.is_empty():
@@ -1698,6 +1708,13 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 	elif _path.size() == 1 and brain != null:
 		if _path_free:
 			_path[0] = to  # путь свободен, а цель идёт: смотрит на неё саму
+	if _halt > 0.0:
+		_halt -= dt
+		if _told != _asked and _halt > 0.0:
+			_queued = true
+			return Vector3.ZERO
+		_halt = 0.0
+		_queued = _line
 	while _path.size() > 1 and (G.flat(_path[0] - global_position).length() < 0.55 or _rounded()):
 		_path.remove_at(0)
 		_aimed = Vector3.INF
@@ -1706,6 +1723,8 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 
 
 var _asked := 0  # какую по счёту дорогу ищут
+var _halt := 0.0  # сколько ещё стоит, пока ищут дорогу от стены, в которую он упёрся
+var _line := false  # стоит ли в очереди у входа
 var _told := 0  # какая уже известна: ответ на более старую не нужен
 
 

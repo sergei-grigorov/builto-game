@@ -133,7 +133,9 @@ func tick(eye: Vector3) -> void:
 	_wait -= 0.25
 	if _wait < 0.0 and on():
 		_wait = 1.0
+		var since := Laps.open()
 		foot.tick(eye)
+		Laps.shut(&"земля: опоры", since)
 	_lock.lock()
 	var got := _done
 	_done = []
