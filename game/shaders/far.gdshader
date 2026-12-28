@@ -11,9 +11,9 @@ uniform vec4 hole = vec4(0.0); // где уже стоят настоящие
 uniform float haze = 0.86; // даль не тонет в дымке целиком
 uniform vec2 melt = vec2(0.0); // на каком расстоянии картинка дерева начинает и кончает проступать поверх модели; 0 - стоит всегда
 
-varying vec3 tint;
-varying vec3 rust; // во что осенью перекрашивается листва
-varying float mist;
+varying mediump vec3 tint;
+varying mediump vec3 rust; // во что осенью перекрашивается листва
+varying mediump float mist;
 varying flat float ripe; // насколько картинка проступила: 0 - нет, 1 - стоит вместо модели
 varying flat float leaf;
 
@@ -68,16 +68,15 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 c = texture(sheet, UV);
+	mediump vec4 c = texture(sheet, UV);
 	// Проступает мелкой рябью: у каждой точки экрана свой порог.
 	if (c.a < 0.40 || ripe < fract(52.9829 * fract(dot(FRAGCOORD.xy, vec2(0.0671106, 0.0058372))))) discard;
-	// Желтеет только листва: у стволов красного больше зелёного, у хвои синего больше красного.
-	float yellow = st(0.0, 0.05, c.g - c.r) * st(0.0, 0.05, c.r - c.b);
+	mediump vec3 dye = tint;
+	mediump float white = season_b.x > 0.01 && leaf < 2.5 ? st(0.80, 0.94, c.a) * season_b.x : 0.0;
+	// Желтеет только листва: у стволов красного больше зелёного, у хвои синего больше красного. До осени краска ровно та же, и считать нечего.
+	if (season_a.w > 0.0) dye *= mix(vec3(1.0), rust, st(0.0, 0.05, c.g - c.r) * st(0.0, 0.05, c.r - c.b) * (1.0 - white));
 	// Снег лежит там же, где на настоящем дереве: это место помечено на листе прозрачностью.
-	if (season_b.x > 0.01 && leaf < 2.5) {
-		float white = st(0.80, 0.94, c.a) * season_b.x;
-		c.rgb = mix(c.rgb, vec3(0.92, 0.95, 1.0), white);
-		yellow *= 1.0 - white;
-	}
-	ALBEDO = mix(lin(c.rgb) * tint * mix(vec3(1.0), rust, yellow), fog_tint.rgb, mist);
+	if (white > 0.0) c.rgb = mix(c.rgb, vec3(0.92, 0.95, 1.0), white);
+	mediump vec3 dim = fog_tint.rgb;
+	ALBEDO = mix(lin(c.rgb) * dye, dim, mist);
 }

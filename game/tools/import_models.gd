@@ -45,7 +45,7 @@ func _models(path: String) -> void:
 		if not name in FACETED:
 			_soften(a)
 		var m := ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], _steps(a, name), Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if nv > 8 else 0)
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], _rowed(a, _steps(a, name)), Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if nv > 8 else 0)
 		m.resource_name = name
 		lib.create_item(i)
 		lib.set_item_name(i, name)
@@ -139,6 +139,26 @@ func _steps(a: Array, name: String) -> Dictionary:
 var _kept := 0
 
 
+## Те же треугольники, но соседние - подряд: видеочип помнит полтора-два десятка последних вершин, и общую считает один раз, а не заново
+## на каждый треугольник. Сами вершины, ступени и рисунок те же. Правит a на месте, отдаёт ступени.
+static func _rowed(a: Array, steps: Dictionary) -> Dictionary:
+	a[Mesh.ARRAY_INDEX] = _row(a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX])
+	for k: float in steps:
+		steps[k] = _row(a[Mesh.ARRAY_VERTEX], steps[k])
+	return steps
+
+
+static func _row(v: PackedVector3Array, ix: PackedInt32Array) -> PackedInt32Array:
+	var q := []
+	q.resize(Mesh.ARRAY_MAX)
+	q[Mesh.ARRAY_VERTEX] = v
+	q[Mesh.ARRAY_INDEX] = ix
+	var s := SurfaceTool.new()
+	s.create_from_arrays(q)
+	s.optimize_indices_for_cache()
+	return s.commit_to_arrays()[Mesh.ARRAY_INDEX]
+
+
 ## Люди и звери: сетка с костями, места суставов - в пометке "joints".
 func _rigs(path: String) -> void:
 	var parts := {}
@@ -174,10 +194,10 @@ func _rigs(path: String) -> void:
 		var joints := b.slice(o, o + nj * 12).to_vector3_array()
 		o += nj * 12
 		if name.begins_with("w_"):
-			parts[name.substr(2)] = {"a": a, "steps": _steps(a, name)}  # часть наряда: в сетку её сложит Dress
+			parts[name.substr(2)] = {"a": a, "steps": _rowed(a, _steps(a, name))}  # часть наряда: в сетку её сложит Dress
 			continue
 		var m := ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], _steps(a, name))
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], _rowed(a, _steps(a, name)))
 		m.resource_name = name
 		m.set_meta("joints", joints)
 		lib.create_item(i)

@@ -20,8 +20,8 @@ uniform vec3 fog_col : source_color;
 
 // Плавное считается в вершинах купола (кольца гуще к горизонту - Sky3D._ball), в точке - только то, у чего есть край.
 varying vec3 dir;
-varying vec3 base; // цвет неба
-varying vec4 part; // x - запас, y - сила облаков, z - дымка на облаках, w - звёзды
+varying mediump vec3 base; // цвет неба
+varying mediump vec4 part; // x - запас, y - сила облаков, z - дымка на облаках, w - звёзды
 varying float turn; // доля круга по горизонту: шар уже знает её, арктангенс не нужен
 
 float h(vec2 p) { return fract(sin(dot(p, vec2(12.71, 31.17))) * 4375.85); }
@@ -37,11 +37,14 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = base;
+	// Цвет - с половинной точностью, места звёзд, диска и облаков - с полной, см. toon.
+	mediump vec3 c = base;
 	float ang = length(dir - disc_dir);
-	float g = max(1.0 - ang * 0.80, 0.0);
+	mediump float g = max(1.0 - ang * 0.80, 0.0);
 	g *= g;
-	c += sun_col * (g * g * g * mix(0.30, 0.10, moon));
+	mediump vec3 warm = sun_col;
+	mediump float night = moon;
+	c += warm * (g * g * g * mix(0.30, 0.10, night));
 	if (part.w > 0.01) {
 		vec2 sg = vec2(turn * 163.0, dir.y * 34.0);
 		vec2 i = floor(sg);
@@ -66,9 +69,14 @@ void fragment() {
 	}
 	// Облака: чем пасмурнее, тем больше их проступает.
 	if (part.y > 0.0) {
-		vec4 k = textureLod(clouds, vec2(turn * 2.0 + drift, 1.0 - dir.y / 0.86), 0.0);
-		float show = clamp((cover - k.g) * 12.5 + 0.75, 0.0, 1.0) * k.a * part.y;
-		c = mix(c, mix(mix(cl_dark, cl_lit, k.r), hor, part.z), show);
+		mediump vec4 k = textureLod(clouds, vec2(turn * 2.0 + drift, 1.0 - dir.y / 0.86), 0.0);
+		mediump float thick = cover;
+		mediump float show = clamp((thick - k.g) * 12.5 + 0.75, 0.0, 1.0) * k.a * part.y;
+		mediump vec3 dark = cl_dark;
+		mediump vec3 lit = cl_lit;
+		mediump vec3 low = hor;
+		c = mix(c, mix(mix(dark, lit, k.r), low, part.z), show);
 	}
-	ALBEDO = mix(c, fog_col, hide);
+	mediump vec3 dim = fog_col;
+	ALBEDO = mix(c, dim, hide);
 }
