@@ -892,6 +892,17 @@ static func _wing(f: Transform3D, l: float, side: float, no: int, last: bool, to
 	return _move(out, f)
 
 
+## Камни косы и маяка, о которые заденет судно: [x, z, поворот, длина вдоль -z, ширина]. list - [предмет, кадр, размер].
+static func mole(list: Array, sea: float) -> Array:
+	var out := []
+	for q: Array in list:
+		var x: Transform3D = q[1]
+		var z: Vector3 = q[2]
+		if x.origin.y + z.y * 0.5 > sea - 3.0 and x.origin.y - z.y * 0.5 < sea + 2.0:
+			out.append([snappedf(x.origin.x, 0.01), snappedf(x.origin.z, 0.01), snappedf(x.basis.get_euler().y, 0.001), snappedf(z.z, 0.01), snappedf(z.x, 0.01)])
+	return out
+
+
 ## Весь порт списком деталей в мире и v.port - где что стоит.
 static func plan(v: Dictionary, q: Dictionary) -> Array:
 	var f: Transform3D = q.f
@@ -992,6 +1003,7 @@ static func plan(v: Dictionary, q: Dictionary) -> Array:
 		far.append_array(_move(beacon(), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(tip.x, -0.3, tip.z))))
 	_move(out, f)
 	out.append_array(_move(far, g))
+	var stones := far.filter(func(o: Array) -> bool: return o[0] in ["block", "ashlar"] and (g.affine_inverse() * (o[1] as Transform3D).origin).z < 1.0)
 	# Где что: для судов, шлюпок и грузчиков.
 	var w3 := func(x: float, y: float, z: float) -> Array: return G.arr(f * Vector3(x, y, z))
 	var sea := -TOP + 0.1
@@ -1019,5 +1031,5 @@ static func plan(v: Dictionary, q: Dictionary) -> Array:
 			for x: float in [0.0, -0.7, 0.7, -1.6, 1.6]:
 				if _deep(f, x * l, -z) > low and roads.size() < (2 if low > 5.0 else 3) and not roads.any(func(o: Array) -> bool: return G.vec(o).distance_to(f * Vector3(x * l, sea, -z)) < 60.0):
 					roads.append(w3.call(x * l, sea, -z))
-	v.port = {"xf": G.xf_arr(f), "len": l, "y": f.origin.y - TOP, "top": f.origin.y, "root": w3.call(px, -0.2, 0.0), "tip": w3.call(px, -0.2, -long - 2.0), "wide": 3.4, "berths": berths, "piers": into.piers, "slips": into.slips, "stores": into.stores, "wings": wings.map(func(o: Dictionary) -> Array: return [G.xf_arr(o.f), o.len]), "roads": roads, "boats": [w3.call(bx, sea, -3.6), f.basis.get_euler().y + PI * 0.5], "store": w3.call(wx, 0.05, 0.6), "crane": w3.call(px - side * 3.9, -0.2, -long - 2.5), "side": side}
+	v.port = {"xf": G.xf_arr(f), "len": l, "y": f.origin.y - TOP, "top": f.origin.y, "root": w3.call(px, -0.2, 0.0), "tip": w3.call(px, -0.2, -long - 2.0), "wide": 3.4, "berths": berths, "piers": into.piers, "slips": into.slips, "stores": into.stores, "wings": wings.map(func(o: Dictionary) -> Array: return [G.xf_arr(o.f), o.len]), "roads": roads, "boats": [w3.call(bx, sea, -3.6), f.basis.get_euler().y + PI * 0.5], "store": w3.call(wx, 0.05, 0.6), "crane": w3.call(px - side * 3.9, -0.2, -long - 2.5), "side": side, "mole": mole(stones, f.origin.y - TOP)}
 	return out

@@ -288,34 +288,39 @@ const QUAY := 24.0  # ближе к причалу глубину не спра�
 
 
 ## Путь по воде клетками по 12 м, до полутора километров. Берега обходит, глубину берёт с запасом need. Годится для потока.
-static func fairway(a: Vector3, b: Vector3, need: float) -> Array:
+static func fairway(a: Vector3, b: Vector3, need: float, walls := [], wide := 0.0) -> Array:
 	if OS.get_thread_caller_id() != OS.get_main_thread_id():
 		# Есть время - смотрят и между клетками: там прячется камень или коса.
-		var clean := _lane(a, b, need, 12.0, true)
+		var clean := _lane(a, b, need, 12.0, true, false, walls, wide)
 		if not clean.is_empty():
 			return clean
-	var way := _lane(a, b, need, 12.0)
+	var way := _lane(a, b, need, 12.0, false, false, walls, wide)
 	# Лодка пройдёт и узкой протокой, которую крупные клетки перешагнули: ищем ещё раз помельче.
 	if way.is_empty() and need <= 0.7 and G.flat(a).distance_to(G.flat(b)) < 260.0:
-		way = _lane(a, b, need, 5.0)
+		way = _lane(a, b, need, 5.0, false, false, walls, wide)
 	# Клетки кладут от самого судна: стоит оно на пару метров иначе - и проход, по которому пришли, попадает между ними. Прежде чем сказать
 	# «туда не подойти», смотрят внимательнее. Дело долгое: только в рабочем потоке.
 	if way.is_empty() and OS.get_thread_caller_id() != OS.get_main_thread_id() and G.flat(a).distance_to(G.flat(b)) < 700.0:
-		way = _lane(a, b, need, 7.0)
+		way = _lane(a, b, need, 7.0, false, false, walls, wide)
 		if way.is_empty():
 			# И от того берега к судну: там клетки лягут иначе.
-			way = _lane(b, a, need, 12.0)
+			way = _lane(b, a, need, 12.0, false, false, walls, wide)
 			way.reverse()
+		if way.is_empty() and not walls.is_empty():
+			# Мимо чужого причала в узкой протоке: щель меньше клетки, смотрят совсем мелко.
+			way = _lane(a, b, need, 4.0, false, false, walls, wide)
 	return way
 
 
+## walls - причалы и суда, которые обходят, wide - сколько места судну нужно в каждую сторону от его пути.
 ## strict - смотреть и между клетками, open - начинают не от причала: и рядом с судном должно быть глубоко.
-static func _lane(a: Vector3, b: Vector3, need: float, S: float, strict := false, open := false) -> Array:
-	var most := 9000 if S >= 12.0 else 20000  # мелких клеток на ту же воду втрое больше
+static func _lane(a: Vector3, b: Vector3, need: float, S: float, strict := false, open := false, walls := [], wide := 0.0) -> Array:
+	var most := 9000 if S >= 12.0 else 20000 if S > 4.5 else 40000  # мелких клеток на ту же воду втрое больше
 	var w := G.world
 	var goal := Vector2i(roundi((b.x - a.x) / S), roundi((b.z - a.z) / S))
 	if goal.length() > 130.0:
 		return []
+	var bars := Warp.grid(a, S, walls, wide) if not walls.is_empty() else {}
 	var from := {Vector2i.ZERO: Vector2i.ZERO}
 	var cost := {Vector2i.ZERO: 0.0}
 	# Очередь корзинами по длине пути: быстрее сортировки.
@@ -359,6 +364,10 @@ static func _lane(a: Vector3, b: Vector3, need: float, S: float, strict := false
 				var mz := z - d.y * S * 0.5
 				var ml := w.water_level(mx, mz)
 				if ml < -900.0 or ml - w.height(mx, mz) < need:
+					continue
+			if not bars.is_empty() and (bars.has(q) or bars.has(c)):
+				var x1 := Vector2(b.x, b.z) if q == goal else Vector2(x, z)
+				if Warp.barred(Vector2(a.x + c.x * S, a.z + c.y * S), x1, (bars.get(q, []) as Array) + (bars.get(c, []) as Array), wide):
 					continue
 			cost[q] = g
 			from[q] = c

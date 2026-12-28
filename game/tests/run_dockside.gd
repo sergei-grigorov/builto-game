@@ -2,6 +2,7 @@ extends RefCounted
 ## Жизнь порта. Арг: m - осадка и посадка судов по чертежам, p - кто стоит в порту, w - разгрузка и отход, l - малые лодки,
 ## r - развалины вместо города, s - сохранение, o - за краем видимости: ушли, вернулись, груз тот же,
 ## h - трюмы: сколько груза входит в прежние чертежи и в торговые виды; k - виды каталога: как сидят в воде, все; v - порт: какие виды встают у причалов и на рейде, не пересекаются ли, хватает ли воды.
+## c - отход и подход: корпус с бушпритом и рулём не заходит в пирс, набережную и чужие суда ни на одном шаге, все виды;
 
 var T: Node
 var Y: RefCounted
@@ -34,6 +35,8 @@ func run(t: Node, seed_v: int) -> void:
 			await _routes(w)
 		if only.contains("p"):
 			await _who(w)
+		if only.contains("c"):
+			await _clear(w)
 		if only.contains("w"):
 			await _work(w)
 		if only.contains("t"):
@@ -735,6 +738,242 @@ func _written(p: Vector3, id: int) -> Array:
 	var d := G.folk.dockside.save()
 	var near := func(a: Array) -> bool: return G.flat(G.arr_xf(a).origin).distance_to(G.flat(p)) < 4.0
 	return [G.game.hulls().filter(func(s: Vehicle) -> bool: return near.call(G.xf_arr(s.global_transform))).size(), (d.trips as Array).filter(func(t: Dictionary) -> bool: return int(t.id) == id).size(), (d.far as Array).filter(func(t: Dictionary) -> bool: return int(t.id) == id).size()]
+
+
+## Отход и подход: корпус с бушпритом, рулём и гиком не заходит в пирс, набережную и чужие суда ни на одном шаге. Все виды судов - счётом,
+## по обводу из настоящих деталей, двое - вживую, как их ведёт игра.
+func _clear(w: Dictionary) -> void:
+	var D := G.folk.dockside
+	var f := G.arr_xf(w.port.xf)
+	for t: Dictionary in D.ships_at(w.id):
+		G.folk.harbor.trips.erase(t)
+		(t.ship as Vehicle).lost = true
+		(t.ship as Vehicle).queue_free()
+	D.far.clear()
+	D._next[w.id] = G.sky.time + 9.0
+	await T.put(f * Vector3(0, 1.5, 4.0))
+	await T.sec(3.0)
+	var walls := _walls(w)
+	print("      деталей порта у воды: ", walls.size())
+	T.ok(walls.size() > 60, "пирсы и набережная на месте")
+	var ran := 0
+	var bad := []
+	var shut := []
+	for k: String in ["sloop", "ketch", "brig"] + Kinds.LIST.keys().filter(func(id: String) -> bool: return Kinds.size(id).x > 6.5).map(func(id: String) -> String: return Traders.MARK + id):
+		var c := Traders.of(k)
+		var hull := _outline(k)
+		for only: String in ["b", "r"]:
+			var spot := D.place(w, c.l, c.wide, c.deep, only)
+			if spot.is_empty():
+				continue
+			var s := _dummy(k, spot)
+			# Рядом у стенки стоит ещё одно судно.
+			var near := D.place(w, Traders.of("k/caravel").l, Traders.of("k/caravel").wide, Traders.of("k/caravel").deep, "b")
+			var mate := _dummy("k/caravel", near) if not near.is_empty() else null
+			var all := walls.duplicate()
+			if mate:
+				for q: Array in Warp.rects(_outline("k/caravel"), mate.global_position, mate.global_rotation.y):
+					all.append(q)
+			var out: Array = Dockside._way_out(G.vec(spot.gate), Dockside._built(w))
+			var t := {"id": 1, "plan": k, "leg": "wait", "to": w.id, "from": w.id, "spot": spot, "need": c.deep, "line": Traders.line(k), "v": 0.0, "way": [], "skip": [], "tries": 0}
+			var q := {"way": null, "t": t}
+			var sea := {"at": G.arr(out[1]), "gate": G.arr(out[1]), "yaw": 0.0, "sea": true}
+			D._survey(q, k, {"at": spot.at, "yaw": spot.yaw, "gate": spot.gate}, sea, s)
+			while q.way == null:
+				await T.sec(0.05)
+			if (q.way as Array).is_empty() or float(out[0]) < float(c.deep):
+				if float(out[0]) >= float(c.deep):
+					shut.append("%s %s" % [k, spot.slot])
+			else:
+				var line: Array = (q.way as Array).map(func(p: Vector3) -> Array: return G.arr(p))
+				t.way = line.duplicate(true)
+				t.cast = G.arr(q.ends[0][-1])
+				t.path = D._off_wall(t, s, q.ends[0])
+				t.k = 0.0
+				t.leg = "out" if (t.path as Array).is_empty() else "cast"
+				var hit := await _sail(t, s, hull, all, G.vec(spot.at), false)
+				line.reverse()
+				var a := G.vec(line.pop_front())
+				var b := G.vec(line[0])
+				while a.distance_to(G.vec(spot.at)) > 170.0 and line.size() > 1:
+					a = G.vec(line.pop_front())
+					b = G.vec(line[0])
+				s.global_transform = Transform3D(Basis(Vector3.UP, atan2(a.x - b.x, a.z - b.z)), a)
+				t.way = line
+				t.leg = "out"
+				t.v = 2.0
+				t.erase("path")
+				var back := await _sail(t, s, hull, all, G.vec(spot.at), true)
+				ran += 1
+				if hit[0] + back[0] > 0 or not hit[1] or not back[1]:
+					bad.append("%s %s: на отходе %d%s, на подходе %d%s" % [k, spot.slot, hit[0], "" if hit[1] else " не ушло", back[0], "" if back[1] else " не подошло"])
+			s.free()
+			if mate:
+				mate.free()
+	print("      проходов ", ran, ", воды нет: ", shut)
+	T.ok(ran > 5 and bad.is_empty(), "отход и подход, заходов корпуса в причал и чужие суда: %d из %d %s" % [bad.size(), ran, bad.slice(0, 8)])
+	for k: String in ["ketch", "k/carrack"]:
+		await _live(w, k, walls)
+
+
+## Прямоугольники деталей порта, о которые может задеть корпус: от воды и на рост человека над настилом.
+func _walls(w: Dictionary) -> Array:
+	var out := []
+	var y := float(w.port.y)
+	for e: Array in Dockside._quays(w.port):
+		var f: Transform3D = e[0]
+		for id in G.build.structure.near(f.origin - f.basis.z * 20.0, 60.0 + float(e[1]) * 0.5):
+			var p: Build.Piece = G.build.parts.get(id)
+			if p == null or p.v != null or p.folk <= 0 or not p.item in ["plank", "log", "beam", "ashlar", "block", "barrel", "crate", "chest"]:
+				continue
+			var up := Vector3(absf(p.xf.basis.x.y) * p.size.x, absf(p.xf.basis.y.y) * p.size.y, absf(p.xf.basis.z.y) * p.size.z)
+			var h := (up.x + up.y + up.z) * 0.5
+			if p.xf.origin.y + h < y - 0.3 or p.xf.origin.y - h > y + 3.0:
+				continue
+			# Наклонная и стоячая деталь - малым квадратом: у неё нет курса.
+			out.append(Dockside._box(p.xf.origin, p.xf.basis.get_euler().y, p.size.z, p.size.x) if p.xf.basis.y.normalized().y > 0.95 else Dockside._box(p.xf.origin, 0.0, 0.4, 0.4))
+	return out
+
+
+var _lines := {}
+
+## Обвод судна по его деталям, метр за метром: [от, до, полуширина]. Реи, ванты и шлюпка на балках выше настила не в счёт.
+func _outline(k: String) -> Array:
+	if _lines.has(k):
+		return _lines[k]
+	var v := Vehicle.new()
+	Traders._fit(v, k, 3)
+	var got := {}
+	for p in v.parts:
+		if Rig.soft(p) or p.item in ["line", "yard", "lamp_deck"] or p.data.get("form", "") in ["flag", "cap"] or p.item == "mast" and absf(p.xf.basis.z.normalized().y) < 0.2 and absf(p.xf.basis.x.normalized().y) < 0.2:
+			continue
+		var lo := Vector3.INF
+		var hi := -Vector3.INF
+		for i in 8:
+			var q := p.xf * (p.size * 0.5 * Vector3(1 if i & 1 else -1, 1 if i & 2 else -1, 1 if i & 4 else -1))
+			lo = lo.min(q)
+			hi = hi.max(q)
+		if lo.y + Traders.line(k) > 3.0:
+			continue
+		for i in range(floori(lo.z), floori(hi.z) + 1):
+			got[i] = maxf(float(got.get(i, 0.0)), maxf(absf(lo.x), absf(hi.x)))
+	v.free()
+	var out := []
+	for i: int in got:
+		out.append([-float(i) - 1.0, -float(i), got[i]])
+	_lines[k] = out
+	return out
+
+
+## Судно без деталей: ходит как настоящее, а стоит дёшево.
+func _dummy(k: String, spot: Dictionary) -> Vehicle:
+	var c := Traders.of(k)
+	var v := Vehicle.new()
+	v.freeze = true
+	v._len = float(c.l) * 1.18
+	v._wide = float(c.wide)
+	v._lo = Vector3(-float(c.wide) * 0.5, 0, -float(c.l) * 0.62)
+	v._hi = Vector3(float(c.wide) * 0.5, 4, float(c.l) * 0.55)
+	v._load_dirty = false
+	v.moored = true
+	v.set_meta("stance", [0.0, 0.0, 0.0])
+	v.set_meta("stance_kg", v.mass)
+	v.process_mode = Node.PROCESS_MODE_DISABLED
+	G.game.vehicles.add_child(v)
+	v.global_transform = Dockside._pose(spot, k)
+	return v
+
+
+## Провести судно счётом. Отдаёт [сколько шагов корпус в чужом, дошло ли].
+func _sail(t: Dictionary, s: Vehicle, hull: Array, walls: Array, home: Vector3, dock: bool) -> Array:
+	var D := G.folk.dockside
+	var hit := 0
+	for i in 4000:
+		if t.leg == "out":
+			if not D.glide(t, s, 0.2):
+				if not dock:
+					return [hit, true]
+				D._moor(t)
+			if not dock and s.global_position.distance_to(home) > 200.0:
+				return [hit, true]
+		elif dock and t.has("path") and (t.path as Array).size() < 2:
+			return [hit, s.global_position.distance_to(home) < 1.0]
+		else:
+			D._slide(t, s, 0.2)
+			if t.leg == "dock" and not t.has("path"):
+				t.erase("again")
+				await T.sec(0.05)
+		hit += 1 if Warp.hits(hull, s.global_position, s.global_rotation.y, walls) else 0
+	return [hit, false]
+
+
+## То же самое судно в игре: рейс ведёт она сама, а мы смотрим каждый шаг физики.
+func _live(w: Dictionary, k: String, walls: Array) -> void:
+	var D := G.folk.dockside
+	var c := Traders.of(k)
+	var spot := D.place(w, c.l, c.wide, c.deep, "b")
+	if spot.is_empty():
+		print("      ", k, ": у стенки места нет")
+		return
+	var s := Traders.spawn(k, Dockside._pose(spot, k))
+	Dockside.still(s)
+	var t := D._trip(D._owner(w), w, s, k, spot)
+	t.load = {"salt": 4}
+	var hull := _outline(k)
+	var home := G.vec(spot.at)
+	G.sky.time = floorf(G.sky.time) + 0.4
+	D._off(t)
+	Engine.time_scale = 3.0
+	var hit := 0
+	var shots := 0
+	var way := []
+	for i in 60 * 400:
+		await T.get_tree().physics_frame
+		if not is_instance_valid(s) or not t in G.folk.harbor.trips:
+			break
+		hit += 1 if Warp.hits(hull, s.global_position, s.global_rotation.y, walls) else 0
+		if t.leg == "out" and way.is_empty():
+			way = (t.way as Array).duplicate(true)
+		var d := s.global_position.distance_to(home)
+		if shots < 3 and d > [2.5, 14.0, 34.0][shots]:
+			shots += 1
+			Engine.time_scale = 1.0
+			await Y._look(T, home + Vector3(0, 2, 0), f_side(w) * 34.0 + Vector3(0, 17, 0), "do_cast_%s_%d" % [k.replace("/", "_"), shots])
+			Engine.time_scale = 3.0
+		if d > 110.0:
+			break
+	var gone := is_instance_valid(s) and s.global_position.distance_to(home) > 100.0
+	T.ok(gone and hit == 0, "%s: игра увела судно от стенки, шагов корпуса в причале %d%s" % [k, hit, "" if gone else ", не ушло: нога %s" % t.leg])
+	if gone:
+		# И обратно тем же фарватером.
+		t.to = w.id
+		t.spot = spot
+		t.slot = spot.slot
+		t.erase("path")
+		way.reverse()
+		var here := s.global_position
+		while way.size() > 1 and G.vec(way[0]).distance_to(home) > here.distance_to(home):
+			way.pop_front()
+		t.way = way
+		t.leg = "out"
+		hit = 0
+		for i in 60 * 400:
+			await T.get_tree().physics_frame
+			hit += 1 if Warp.hits(hull, s.global_position, s.global_rotation.y, walls) else 0
+			if not t.leg in ["out", "dock"]:
+				break
+		T.ok(t.leg == "stay" and s.global_position.distance_to(home) < 1.5 and hit == 0, "%s: игра подвела судно к стенке, шагов корпуса в причале %d, до места %.1f, нога %s" % [k, hit, s.global_position.distance_to(home), t.leg])
+	Engine.time_scale = 1.0
+	G.folk.harbor.trips.erase(t)
+	G.folk.harbor._crew_off(t)
+	s.lost = true
+	s.queue_free()
+	await T.sec(1.0)
+
+
+func f_side(w: Dictionary) -> Vector3:
+	var b := G.arr_xf(w.port.xf).basis
+	return (b.x * 0.8 - b.z).normalized()
 
 
 ## Запись ложится в самый неудобный миг: судно только что взяли в руки, рейс снят, судно строит рабочий поток, на стапеле меняют корпус.
