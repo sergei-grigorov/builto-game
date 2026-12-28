@@ -1701,6 +1701,26 @@ static var _drafting := 0
 static var _drawings := 0  # сколько чертежей уже готово
 
 
+const WALL := 16.0  # до стены двенадцать метров: такой дом раскрываем сразу, без очереди и сверх предела
+
+
+## Есть ли у самой стены дом, который ещё не начали.
+func _pressing(t: Town, me: Vector3) -> bool:
+	for q: Array in t.near:
+		if not t.real.has(q[1]) and not t.going.has(q[1]) and int(q[1]) < (t.v.lots as Array).size() and int(t.v.lots[q[1]][6]) == 1 and _turn(t.v.lots[q[1]], me) < WALL and _sketched(t.v.lots[q[1]][4], q[1]):
+			return true
+	return false
+
+
+## Почему дом рядом ещё не начали: для проверок.
+func why(t: Town, i: int) -> String:
+	var at := -1
+	for n in t.near.size():
+		if int(t.near[n][1]) == i:
+			at = n
+	return "в очереди %d из %d, раскрыто %d, из них тронутых %d, чертёж %s, сворачивается %s" % [at, t.near.size(), t.real.size(), t.real.values().filter(func(r: Dictionary) -> bool: return r.has("keep")).size(), not (_plans.get(_plan_key(t.v.lots[i][4], i), []) as Array).is_empty(), t.going.has(i)]
+
+
 ## Ближним домам, чей чертёж готов, стать настоящими. Чертёж ещё не готов - дом не держит остальных, до него дойдёт очередь, как поспеет.
 func _unfold(t: Town, me: Vector3) -> void:
 	t.drafts = _drawings
@@ -1709,12 +1729,14 @@ func _unfold(t: Town, me: Vector3) -> void:
 	# Дом, который разбирают под новый, раскрыт для артели, а не для игрока: места не занимает и не уступает. Иначе его сворачивали раньше, чем
 	# он успевал разложиться, каждую секунду раскрывали снова, и деревня не строила ничего.
 	var cast := int(t.v.get("cast", -1))
-	var held := t.real.size() - int(t.real.has(cast))
+	# Тронутый дом свернуть нельзя: выберешь его, и место не освободится, а остальные будут ждать.
+	var fixed := func(i: int) -> bool: return i == cast or t.real[i].has("keep") or not cooked(lots[i][4])
+	var held := t.real.keys().filter(func(i: int) -> bool: return not fixed.call(i)).size()
 	if held > most:
 		var last := -1
 		var ld := CLOSE + 6.0
 		for i: int in t.real:
-			if i == cast:
+			if fixed.call(i):
 				continue
 			var e := _turn(lots[i], me)
 			if e > ld:
@@ -1723,7 +1745,13 @@ func _unfold(t: Town, me: Vector3) -> void:
 		if last >= 0:
 			_fold(t, last)  # раскрывали сверх предела, а мы уже мимо
 			t.drafts = -1
-			return
+			if not _pressing(t, me):
+				return
+	# Очередь составлена при обходе, а на бегу ближним за это время стал другой.
+	for q: Array in t.near:
+		if int(q[1]) < lots.size():
+			q[0] = _turn(lots[q[1]], me)
+	t.near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for q: Array in t.near:
 		if int(q[1]) >= lots.size():
 			continue
@@ -1735,17 +1763,20 @@ func _unfold(t: Town, me: Vector3) -> void:
 			var far := -1
 			var fd := float(q[0]) + (2.0 if float(q[0]) < CLOSE + 4.0 else 5.0)
 			for i: int in t.real:
-				if i == cast:
+				if fixed.call(i):
 					continue
 				var e := _turn(lots[i], me)
 				if e > fd:
 					fd = e
 					far = i
-			if far < 0:
+			if far >= 0:
+				_fold(t, far)
+			elif float(q[0]) >= WALL:
 				break
-			_fold(t, far)
 		_open(t, q[1])
 		t.drafts = -1  # следующий - в другом кадре
+		if not t.real.has(q[1]):
+			continue  # этому открыться нечем: остальные из-за него не ждут
 		return
 
 
@@ -1811,7 +1842,7 @@ func _open(t: Town, i: int) -> void:
 	var l: Array = t.v.lots[i]
 	if t.going.has(i):
 		return  # ещё сворачивается
-	if Publics.is_key(l[4]) and not Publics.ready(l[4]):
+	if (_plans.get(_plan_key(l[4], i), []) as Array).is_empty() and Publics.is_key(l[4]) and not Publics.ready(l[4]):
 		return
 	var f := xf(l)
 	var s := size_of(l[4])
@@ -2052,7 +2083,7 @@ func _work(t: Town, me: Vector3) -> void:
 			_stoke(t, i, me)
 		if r.done:
 			_ask_swap(t, i, r)
-	if t.drafts != _drawings and not t.near.is_empty() and G.room(&"дом", _began):
+	if t.drafts != _drawings and not t.near.is_empty() and (_pressing(t, me) or G.room(&"дом", _began)):
 		var u := Time.get_ticks_usec()
 		_unfold(t, me)
 		G.cost(&"дом", u)

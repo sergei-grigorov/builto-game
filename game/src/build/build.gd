@@ -555,6 +555,7 @@ class Swap:
 	var on: bool
 	var then: Callable  # тут же, в этом же кадре, убрать или поставить модель
 	var keys: Array = []  # участки дома; пусто - ещё не начали
+	var rough: Array = []  # они же, пока ждёт: перебирать сотни деталей каждого ждущего дома каждый кадр нельзя
 	var begun := false
 
 
@@ -566,6 +567,7 @@ func stage(ids: Array, on: bool, then: Callable) -> void:
 	s.ids = ids
 	s.on = on
 	s.then = then
+	s.rough = _last(ids).keys()
 	_swaps.append(s)
 
 
@@ -619,18 +621,21 @@ func _swap_step() -> void:
 	var wait: Array = []
 	for s in _swaps:
 		if not s.begun:
-			var keys := _last(s.ids).keys()
 			var gap := INF
-			for k: Vector3i in keys:
+			for k: Vector3i in s.rough:
 				gap = minf(gap, _flat_gap(k))
-			wait.append([gap, s, keys])
+			wait.append([gap, s])
 	wait.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for q: Array in wait:
 		var s: Swap = q[1]
-		if (q[2] as Array).any(func(k: Vector3i) -> bool: return _regions[k].has("swap") or s.on and not _open_to(_regions[k])):
+		var shut := func(k: Vector3i) -> bool: return _regions[k].has("swap") or s.on and not _open_to(_regions[k])
+		if s.rough.any(shut):
 			continue  # на его участке меняется сосед, участок спит или сам ещё не показан
+		s.rough = _last(s.ids).keys()  # пока ждал, детали могли прибавиться или пропасть
+		if s.rough.any(shut):
+			continue
 		s.begun = true
-		s.keys = q[2]
+		s.keys = s.rough
 		_hide(s.ids, not s.on)
 		for k: Vector3i in s.keys:
 			var r: Dictionary = _regions[k]
@@ -1526,7 +1531,7 @@ func _begin(k: Vector3i) -> Dictionary:
 		if (parts[id] as Piece).data.has("paint") or (parts[id] as Piece).data.has("back"):
 			painted = true
 			break
-	return {"k": k, "ids": (r.ids as Array).duplicate(), "i": 0, "groups": {}, "hewn": {}, "forms": {}, "rooms": [], "cover": PackedFloat32Array(), "nodes": [], "shut": {}, "painted": painted, "lod": r.lod, "clad": r.get("clad", true), "puff": r.get("puff", true), "want": want}
+	return {"k": k, "ids": (r.ids as Array).duplicate(), "i": 0, "groups": {}, "hewn": {}, "forms": {}, "rooms": [], "cover": PackedFloat32Array(), "nodes": [], "lean": {}, "shut": {}, "painted": painted, "lod": r.lod, "clad": r.get("clad", true), "puff": r.get("puff", true), "want": want}
 
 
 ## Собрать детали в кучи по моделям, пока не вышло время. Правда - собраны все.
@@ -1558,7 +1563,7 @@ func _gather(j: Dictionary, until: float) -> bool:
 			if p.node is Fitted:
 				# Окна и двери поодаль - простыми моделями, все одинаковые на участке разом: у города это сотни вызовов.
 				var far: Array = (p.node as Fitted).afar() if j.lod > 1 else []
-				(p.node as Fitted).lean = not far.is_empty()
+				j.lean[p.node] = not far.is_empty()  # узел переменится вместе с картинкой, а не раньше неё, см. _finish
 				if far.is_empty():
 					(p.node as Fitted).look()
 				else:
@@ -1810,6 +1815,9 @@ func _finish(j: Dictionary, hard := false) -> void:
 	j.no = _times
 	r.upto = (j.ids as Array).max() if not (j.ids as Array).is_empty() else -1
 	r.shut = j.shut
+	for n: Variant in j.lean:
+		if is_instance_valid(n):
+			(n as Fitted).lean = j.lean[n]
 	var groups: Dictionary = j.groups
 	var logs: Dictionary = r.get("hewn", {})
 	if j.has("logs"):
@@ -2967,7 +2975,9 @@ func _each_frame(dt: float) -> void:
 	for i in mini(maxi(4, _waste.size() / 20), _waste.size()):
 		(_waste.pop_back() as Node).queue_free()
 	G.spent(began)
+	var part := Laps.open()
 	_swap_step()
+	Laps.shut(&"постройки: подмена", part)
 	# Смену подробности разносим по кадрам: у деревни разом меняется десяток участков, и кадр вставал колом.
 	var next: Variant = null
 	var best := INF

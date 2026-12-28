@@ -272,10 +272,13 @@ func _ladders(t: Node, s: Vector3) -> void:
 
 func _moods(t: Node, v: Vehicle, home: Dictionary, hung: Callable) -> void:
 	v.moored = false
-	for i in 25:
+	# Ход судна считают в среднем за три секунды, и на волне порог переходят то на второй, то на пятой.
+	for i in 70:
 		v.linear_velocity = -v.global_basis.z * 2.4
 		_off(v)
 		await t.sec(0.1)
+		if v.side_ladder._job == "up":
+			break
 	t.ok(v.side_ladder._job == "up", "на ходу трап велено поднять: людей на борту нет, поднять некому")
 	v.linear_velocity = Vector3.ZERO
 	v.moored = true

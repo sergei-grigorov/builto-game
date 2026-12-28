@@ -468,9 +468,12 @@ func _move(dt: float) -> void:
 		# С земли или палубы - только если идём к опоре, иначе мимо неё не пройти.
 		if not grip.is_empty() and is_on_floor() and (dir.dot(-(grip.n as Vector3)) < 0.3 or grip.has("along")):
 			grip = {}
+		# Перевалился через борт и ещё в воздухе: тот же трап, теперь за спиной, снова не хватают - иначе бросало бы назад за борт.
+		if not grip.is_empty() and not is_on_floor() and _held.is_empty() and _ashore > 0.7 and deck != null and grip.get("v") == deck and not grip.has("along"):
+			grip = {}
 		# Со сходни на палубу идут мимо вант, а не на них.
-		if is_on_floor() and _held.is_empty() and _on_plank():
-			_ashore = 0.7
+		if is_on_floor():
+			_ashore = 0.7 if _held.is_empty() and _on_plank() else minf(_ashore, 0.7)
 		_ashore -= dt
 		if grip.get("net", false) and _held.is_empty() and _ashore > 0.0:
 			grip = {}
@@ -479,6 +482,7 @@ func _move(dt: float) -> void:
 			grip = {}
 	if grip.is_empty() and not _held.is_empty() and not _held.get("net", false) and not _held.has("along") and stick.y < -0.2:
 		_let_go = maxf(_let_go, 0.35)  # сошёл с лестницы: за снасти рядом сразу не хватается
+		_ashore = 2.0  # а за ванты - пока не встанет на палубу
 	_held = grip
 	if not grip.is_empty():
 		climbing = true
@@ -533,7 +537,7 @@ func _move(dt: float) -> void:
 		global_position.y = G.world.top(global_position.x, global_position.z) + 1.0
 
 
-var _ashore := 0.0  # столько секунд после сходни руки за ванты не хватаются
+var _ashore := 0.0  # столько секунд после сходни или трапа руки за ванты не хватаются
 
 
 ## Под ногами сходня или трап к ней, см. Wares.footing.
