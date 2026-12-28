@@ -246,3 +246,45 @@ TEST_CASE("Балка, врубленная торцом в поперечину
     s.remove(2);
     CHECK(!s.solve({3}).crack.empty() + !s.solve({3}).fall.empty() > 0);
 }
+
+TEST_CASE("Дом, влитый в улицу, связан с соседями так же, как поставленный по детали") {
+    const auto house = [](float x) {
+        std::vector<Part> out;
+        for (int y = 0; y < 6; ++y)
+            for (int i = 0; i < 6; ++i)
+                out.push_back(box(x + static_cast<float>(i), 0.25F + static_cast<float>(y) * 0.5F,
+                                  0, 0.5F, 0.25F, 0.2F, 20, y == 0));
+        return out;
+    };
+    Structure whole, apart;
+    int id = 0;
+    for (const float x : {-6.0F, 6.0F, 40.0F})
+        for (const Part& p : house(x)) {
+            whole.add(id, p);
+            apart.add(id++, p);
+        }
+    Structure one;
+    std::vector<std::int32_t> ids;
+    for (const Part& p : house(0)) {
+        one.add(static_cast<std::int32_t>(ids.size()), p);
+        apart.add(id, p);
+        ids.push_back(id++);
+    }
+    whole.join(std::move(one), ids);
+    for (int i = 0; i < id; ++i) {
+        auto a = whole.neighbors(i), b = apart.neighbors(i);
+        std::sort(a.begin(), a.end());
+        std::sort(b.begin(), b.end());
+        CHECK(a == b);
+    }
+    CHECK(whole.list().size() == static_cast<std::size_t>(id));
+}
+
+TEST_CASE("Расчёт накоротке видит то, что сломалось рядом") {
+    Structure s;
+    for (int i = 0; i < 40; ++i)
+        s.add(i, box(0, 0.5F + static_cast<float>(i), 0, 0.5F, 0.5F, 0.5F, 1, i == 0));
+    s.add(100, box(0.95F, 39.5F, 0, 0.5F, 0.4F, 0.4F, 50));
+    CHECK(s.solve({100}, 5).fall == s.solve({100}).fall);
+    CHECK(s.solve({100}, 5).fall.size() == 1);
+}

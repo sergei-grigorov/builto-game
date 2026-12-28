@@ -1215,7 +1215,7 @@ func _grass_done(k: Vector2i, b: PackedFloat32Array) -> void:
 	mm.buffer = b
 	var n := G.many()
 	n.multimesh = mm
-	n.material_override = G.mat("grass")
+	n.material_override = G.mat("leaf")
 	Shade.cast(n, false)
 	add_child(n)
 	_grass[k] = n
@@ -1317,12 +1317,6 @@ func _tuft(k: Vector2i) -> String:
 
 ## Одна плитка за раз: идём - дальние пучки постепенно становятся подробнее.
 func _regrass() -> void:
-	# Плитка целиком за кругом травы: все её пучки шейдер всё равно сжал бы в точку.
-	var p := G.player.global_position if G.player else Vector3.ZERO
-	var r: float = G.sky._wide.x + 1.5 if G.sky else INF
-	for k: Vector2i in _grass:
-		var o := Vector2(maxf(absf(p.x - (k.x + 0.5) * CELL) - CELL * 0.5, 0.0), maxf(absf(p.z - (k.y + 0.5) * CELL) - CELL * 0.5, 0.0))
-		_grass[k].layers = 1 if o.length() < r else 0  # не visible: его выключает замер, см. Bench
 	for k: Vector2i in _grass:
 		var mm: MultiMesh = _grass[k].multimesh
 		var m := G.mesh(_tuft(k))

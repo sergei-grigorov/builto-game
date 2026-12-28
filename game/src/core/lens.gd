@@ -96,9 +96,6 @@ func _ready() -> void:
 	_sheet.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_sheet.stretch_mode = TextureRect.STRETCH_SCALE
 	_sheet.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	var over := ShaderMaterial.new()
-	over.shader = load("res://shaders/sheet.gdshader")
-	_sheet.material = over
 	_back.add_child(_soft)  # соседние окна движок рисует по порядку в дереве: сперва мир, потом это
 	_back.add_child(_sheet)
 	add_sibling.call_deferred(_back)

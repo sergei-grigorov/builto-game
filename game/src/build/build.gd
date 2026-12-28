@@ -101,6 +101,8 @@ var _loosed := PackedInt32Array()  # соседи выбитых подпоро�
 
 func _ready() -> void:
 	add_child(rig)
+	if structure.has_method(&"twin"):
+		structure.call(&"twin")
 
 
 static func region_of(p: Vector3) -> Vector3i:
@@ -155,6 +157,8 @@ static func _press(p: Piece) -> float:
 
 ## Отдать деталь расчёту прочности.
 func _weigh(p: Piece) -> void:
+	if p.pre & WEB:
+		_culled += 1
 	p.pre &= ~WEB  # в готовом куске она уже не та
 	var h: Array = p.known[2] if p.known.size() > 2 else Build._heft(p)
 	structure.add(p.id, h[0], h[1], _props(p), h[2] or _grounded(p), _press(p), h[3], h[4])
@@ -173,8 +177,11 @@ class Bulk:
 	var all: Array[Piece] = []  # по порядку номеров внутри куска
 	var web: RefCounted = null  # ещё ни с чем не связанная BuiltoStructure
 	var lumps: Dictionary = {}  # [участок, окна ли это] -> детали, чьи формы лягут в одно тело. Окна отдельно: им потом заводят узлы
-	var body: StaticBody3D = null  # начатое тело, вне мира
-	var at := 0  # сколько деталей участка в нём уже есть
+	var at := 0  # сколько деталей участка уже в телах
+	var ids := PackedInt32Array()  # под какими номерами детали встали, и какие из них на земле: собирается частями
+	var firm := PackedInt32Array()
+	var culled := -1  # при каком _culled собирали: с тех пор кого-то убрали - собираем заново
+	var loose := false  # поставлен, но с соседями ещё не связан
 
 
 ## Мира не трогает. list - [деталь, не касается ли земли]. null - ядро старое, ставим по одной.
@@ -210,68 +217,97 @@ static func kit(list: Array) -> Bulk:
 	return k
 
 
-const LUMPS := 64  # форм за раз
+const BODY := 24  # форм в одном теле дома
+const LISTED := 100  # деталей в списке за раз
+const KNIT := 32  # деталей, которым за раз ищут соседей
+var _culled := 0  # сколько раз трогали деталь, чью прочность ещё не ввели
 
 
 ## Ввести дом в мир: сперва прочность, потом тела участков. Правда - всё на месте. whole - сразу, а не понемногу за кадр.
+## Каждый приём короток: список и связи - частями, тела - не больше BODY форм. Физика при каждой новой форме пересчитывает тело целиком, и
+## две сотни форм в одном теле стоили кадру до двадцати миллисекунд.
 func raise(k: Bulk, whole := false) -> bool:
 	if k.web:
-		var ids := PackedInt32Array()
-		var firm := PackedInt32Array()
-		for p in k.all:
+		var lap := Laps.open()
+		if k.culled != _culled or whole:
+			k.culled = _culled
+			k.ids = PackedInt32Array()
+			k.firm = PackedInt32Array()
+		var most := k.all.size() if whole else mini(k.all.size(), k.ids.size() + LISTED)
+		for i in range(k.ids.size(), most):
+			var p := k.all[i]
 			var on: bool = p.pre & WEB != 0 and p.id > 0 and is_same(parts.get(p.id), p)
-			ids.append(p.id if on else -1)  # тронули, пока раскладывали: её считают отдельно или уже нет
+			k.ids.append(p.id if on else -1)  # тронули, пока раскладывали: её считают отдельно или уже нет
 			if on and p.pre & FIRM:
-				firm.append(p.id)
+				k.firm.append(p.id)
+		Laps.shut(&"люди: quarter, тела: список", lap)
+		if k.ids.size() < k.all.size():
+			return false
+		lap = Laps.open()
+		for p in k.all:
 			p.pre &= LUMP
-		structure.call(&"join", k.web, ids)
-		for id in firm:
-			structure.set_grounded(id, true)
+		if structure.has_method(&"lay"):
+			structure.call(&"lay", k.web, k.ids)
+			structure.call(&"ground_all", k.firm)
+			k.loose = true
+		else:
+			structure.call(&"join", k.web, k.ids)
+			for id in k.firm:
+				structure.set_grounded(id, true)
 		k.web = null
+		Laps.shut(&"люди: quarter, тела: прочность", lap)
 		if not whole:
 			return false
+	if k.loose:
+		var lap := Laps.open()
+		while not structure.call(&"knit", KNIT):
+			if not whole:
+				Laps.shut(&"люди: quarter, тела: связи", lap)
+				return false
+		k.loose = false
+		Laps.shut(&"люди: quarter, тела: связи", lap)
+	var until := Time.get_ticks_usec() + G.us(3000)
 	while not k.lumps.is_empty():
 		var key: Array = k.lumps.keys()[0]
 		var rk: Vector3i = key[0]
 		var r: Dictionary = _regions.get(rk, {})
 		var list: Array = k.lumps[key]
-		if r.is_empty() or not r.live or r.has("waking") or k.body and not (r.bodies as Array).has(k.body):
+		if r.is_empty() or not r.live or r.has("waking"):
 			# Участок спит или встаёт сам: он заведёт формы всех своих деталей, см. _wake_region.
 			_give_up(k, key, r)
 			continue
-		if k.body == null:
-			k.body = _slab(r, rk)
-		var map: Dictionary = k.body.get_meta("map")
-		var until := list.size() if whole else mini(list.size(), k.at + LUMPS)
-		while k.at < until:
+		var lap := Laps.open()
+		var body := _slab(r, rk)
+		var map: Dictionary = body.get_meta("map")
+		while k.at < list.size() and map.size() < BODY:
 			var p: Piece = list[k.at]
 			k.at += 1
 			p.pre = 0
 			if p.owner_id >= 0 or p.node != null or p.id <= 0 or not is_same(parts.get(p.id), p):
 				continue
-			p.body = k.body
-			p.owner_id = k.body.create_shape_owner(k.body)
+			p.body = body
+			p.owner_id = body.create_shape_owner(body)
 			var pane: Array = Fitted.pane(p) if key[1] else [p.xf, p.size]
-			k.body.shape_owner_set_transform(p.owner_id, pane[0])
-			k.body.shape_owner_add_shape(p.owner_id, _shape(pane[1]))
+			body.shape_owner_set_transform(p.owner_id, pane[0])
+			body.shape_owner_add_shape(p.owner_id, _shape(pane[1]))
 			map[p.owner_id] = p.id
-		if k.at < list.size():
-			return false
+		Laps.shut(&"люди: quarter, тела: формы", lap)
+		lap = Laps.open()
 		if map.is_empty():
-			(r.bodies as Array).erase(k.body)
-			k.body.free()
+			(r.bodies as Array).erase(body)
+			body.free()
 		else:
-			add_child(k.body)
-		k.body = null
-		k.at = 0
-		k.lumps.erase(key)
-		if not whole:
-			return k.lumps.is_empty()
+			add_child(body)
+		Laps.shut(&"люди: quarter, тела: ввод тела", lap)
+		if k.at >= list.size():
+			k.at = 0
+			k.lumps.erase(key)
+		if not whole and Time.get_ticks_usec() > until and not k.lumps.is_empty():
+			return false
 	return true
 
 
 func _give_up(k: Bulk, key: Array, r: Dictionary) -> void:
-	k.body = null  # с участком ушло и тело
 	k.at = 0
 	for p: Piece in k.lumps[key]:
 		p.pre = 0
@@ -755,6 +791,8 @@ func _ready_made(k: Vector3i) -> void:
 	for q: Array in f.knots:
 		if q[1]:
 			j.panes[(q[0] as Piece).id] = true
+		elif (q[0] as Piece).node == null and (q[0] as Piece).data.has("poly"):
+			open_eye(q[0], true)  # крашеное, кривое или открытое простой моделью не показать: узел ему нужен сразу
 		var n: Node3D = (q[0] as Piece).node
 		if n != null:
 			j.nodes.append(n)
@@ -826,7 +864,7 @@ var _panes: Array[Piece] = []  # кому завести узел, ближни�
 
 ## Поодаль закрытое окно - часть картинки дома, а форма его лежит в общем теле. Подошли или тронули - оно получает свой узел. На экране при
 ## этом остаётся простая модель, пока картинка не сменится на подробную.
-func open_eye(p: Piece) -> void:
+func open_eye(p: Piece, calm := false) -> void:
 	if p.node != null or not p.data.has("poly") or not is_same(parts.get(p.id), p) or not _regions[p.rk].live:
 		return
 	if p.owner_id >= 0 and is_instance_valid(p.body):
@@ -841,7 +879,7 @@ func open_eye(p: Piece) -> void:
 	(p.node as Fitted).setup(p)
 	(p.node as Fitted).lean = true
 	var d: Dictionary = _regions[p.den]
-	if d.live and not p.hid and int(d.lod) < 2:
+	if not calm and d.live and not p.hid and (int(d.lod) < 2 or Fitted.simple(p).is_empty()):
 		_hush(d)
 
 
@@ -2767,6 +2805,8 @@ func remove(id: int, burnt := false) -> void:
 				while not left.is_empty():
 					Flooring.split(parts[left.pop_back()])
 					left.append_array(Flooring.rest)
+	if p.pre & WEB:
+		_culled += 1
 	var near := structure.neighbors(id)
 	# Свёрнутый дом уходит целиком: считать, держится ли его половина, незачем, да и рухнула бы она на глазах.
 	if not stream:
@@ -2802,7 +2842,7 @@ func remove(id: int, burnt := false) -> void:
 			p.owner_id = -1
 			if p.hid:
 				pass  # его и так не видно
-			elif stream and (d.get("calm", false) or not d.dirty):
+			elif (stream or burnt) and (d.get("calm", false) or not d.dirty):
 				_hush(d)
 			else:
 				_soil(d)
@@ -3416,6 +3456,8 @@ func _each_frame(dt: float) -> void:
 	if _tick < 0.0 and not (_dirty.is_empty() and _shaken.is_empty()):
 		_tick = 0.12
 		_solve()
+	elif not _thinking and Engine.get_process_frames() % 32 == 0 and G.player.active and structure.has_method(&"behind") and int(structure.call(&"behind")) > 2000:
+		_think(PackedInt32Array())
 	var mark := Laps.open()
 	_patrol()
 	if not _rising.is_empty():
@@ -3436,6 +3478,12 @@ func _each_frame(dt: float) -> void:
 	# Смену подробности разносим по кадрам: у деревни разом меняется десяток участков, и кадр вставал колом.
 	var next: Variant = null
 	var best := INF
+	if not _slow.is_empty() and not _slow.want and _todo.keys().any(func(k: Vector3i) -> bool: return _regions.has(k) and _regions[k].live and _regions[k].get("want", false) and not _held.has(k) and _flat_gap(k) < CLOSE * 2.0):
+		# У стены дом стоит моделью: чужая перерисовка уступает и начнётся заново.
+		var late_: Vector3i = _slow.k
+		_slow = {}
+		if _regions.has(late_) and _regions[late_].live:
+			_hush(_regions[late_])
 	for k: Vector3i in _todo.keys():
 		if not _regions.has(k):
 			_todo.erase(k)
@@ -3593,6 +3641,8 @@ func _rests(p: Piece, at: Transform3D, size: Vector3) -> bool:
 func _solve() -> void:
 	if not _shaken.is_empty():
 		_topple()
+	if _thinking:
+		return  # прошлый расчёт ещё идёт: тронутое подождёт следующего
 	var seeds := PackedInt32Array()
 	for id: int in _dirty:
 		if parts.has(id):
@@ -3600,11 +3650,40 @@ func _solve() -> void:
 	_dirty.clear()
 	if seeds.is_empty():
 		return
+	if G.player.active and structure.has_method(&"solve_aside"):
+		_think(seeds)
+		return
 	var since := Laps.open()
 	var from := Time.get_ticks_usec()
 	var v: Dictionary = structure.solve(seeds)
 	_tick = maxf(_tick, (Time.get_ticks_usec() - from) * 1e-5)  # долгий счёт - реже: в пожар его просят без конца
 	Laps.shut(&"постройки: прочность", since)
+	_solved(v)
+
+
+var _thinking := false  # рабочий поток считает прочность на двойнике, см. BuiltoStructure.solve_aside
+
+
+## Расчёт идёт в рабочем потоке на копии всех деталей: в пожар просят его без конца, а связан в городе целый квартал. Пустой список - только
+## передать копии накопившиеся перемены.
+func _think(seeds: PackedInt32Array) -> void:
+	_thinking = true
+	var s := structure
+	var me := get_instance_id()  # делу - номер, а не узел: см. G.rush
+	G.job(func() -> void:
+		var v: Dictionary = s.call(&"solve_aside", seeds)
+		(func() -> void:
+			var b := instance_from_id(me) as Build
+			if b != null:
+				b._thinking = false
+				if not seeds.is_empty():
+					b._solved(v)).call_deferred(), false, Vector3.INF, false)
+
+
+## Что расчёт нашёл: кому трещать, кому падать. Пока он шёл, деталь могли и убрать.
+func _solved(v: Dictionary) -> void:
+	for k: String in ["crack", "fall"]:
+		v[k] = Array(v[k]).filter(func(id: int) -> bool: return parts.has(id))
 	Laps.made(&"деталей в расчёте", (v.stress as Dictionary).size())
 	var loud := false
 	for id: int in v.crack:
@@ -3617,7 +3696,7 @@ func _solve() -> void:
 			loud = true
 	if loud and _creak < 0.0:
 		_creak = 0.8
-		var id0: int = v.crack[0] if not (v.crack as PackedInt32Array).is_empty() else v.fall[0]
+		var id0: int = v.crack[0] if not (v.crack as Array).is_empty() else v.fall[0]
 		var at: Vector3 = parts[id0].xf.origin
 		G.snd.any("creak", 3, at, 3.0)
 		Fx.dust(at, 0.7)

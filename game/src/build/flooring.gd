@@ -152,7 +152,9 @@ static func _rows(p: Build.Piece, size: Vector3) -> int:
 
 ## Сколько деталей не держится или трещит.
 static func _harm(ids: PackedInt32Array) -> int:
-	var v: Dictionary = G.build.structure.solve(ids)
+	# Сравниваем два расклада одного листа: смотреть дальше ближних трёх сотен деталей незачем, а в городе связан весь квартал.
+	var s := G.build.structure
+	var v: Dictionary = s.call(&"solve_near", ids, 300) if s.has_method(&"solve_near") else s.solve(ids)
 	return (v.fall as PackedInt32Array).size() + (v.crack as PackedInt32Array).size()
 
 

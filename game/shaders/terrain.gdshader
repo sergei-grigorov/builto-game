@@ -37,7 +37,7 @@ void fragment() {
 	mediump vec3 firm = normalize(face + vec3(0.0, 0.002, 0.0)); // меньше нельзя: квадрат такой добавки половинная точность уже теряет
 	// Края пород и пятна - плавные волны, без зазубрин: всё будто вылеплено.
 	vec2 nz = textureLod(noise_map, place.xz * 0.055 + place.y * 0.035, 3.0).rg - 0.5;
-	float lod = max(near.x, SOFT); // от рисунка берём только мягкие пятна
+	float lod = max(near.x, 5.2); // от рисунка берём только мягкие пятна
 	// Снег рядом с травой: в сумме их больше единицы, у песка такого не бывает. Край снега рваный, а не по сетке.
 	bool melt = UV.x + UV2.x > 1.06;
 	float g = UV.x + nz.x * (melt ? 0.95 : 0.12);
@@ -151,7 +151,7 @@ void fragment() {
 		c = mix(q, c, grass);
 	}
 	if (place.y < -0.15 && COLOR.a < 0.02) c += veins(place, TIME);
-	float sun = near.x > SMOOTH ? sun_far(shade.xy, place.y) : sun_on(shade.xy, place.y);
+	float sun = sun_on(shade.xy, place.y);
 	// Свет считаем один раз, для того, что в этой точке видно: валуны и комья, круглый край дёрна, трава, утоптанная земля, стенка.
 	mediump vec3 light;
 	mediump vec3 lit;
@@ -167,12 +167,12 @@ void fragment() {
 		lit = beam_at(out_n) * mix(0.6, 1.0, ao);
 		wet = gleam_at(out_n, normalize(CAMERA_POSITION_WORLD - place), ao, 0.30) * sun * puff;
 	} else if (grass > 0.5) {
-		mediump vec4 clay = dented(dents, place.xz, firm, near.x - 8.45, mix(0.55, 0.75, clamp(max(season_b.x, -UV2.y), 0.0, 1.0)));
+		mediump vec4 clay = dented(lumps, place.xz, firm, near.x - 8.45, mix(0.55, 0.75, clamp(max(season_b.x, -UV2.y), 0.0, 1.0)));
 		light = fill_at(clay.xyz, clay.w);
 		lit = beam_at(clay.xyz);
 	} else if (face.y > 0.45) {
 		// Утоптанная земля и песок тоже не плита: пологие бугры и вмятины.
-		mediump vec4 clay = dented(dents, place.xz * 1.15 + 3.7, firm, near.x - 8.45, UV2.x > 0.5 ? 0.60 : 0.85);
+		mediump vec4 clay = dented(lumps, place.xz * 1.15 + 3.7, firm, near.x - 8.45, UV2.x > 0.5 ? 0.60 : 0.85);
 		light = fill_at(clay.xyz, clay.w);
 		lit = beam_at(clay.xyz) * mix(0.75, 1.0, clay.w);
 	} else {

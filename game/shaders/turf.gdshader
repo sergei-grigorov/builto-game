@@ -34,7 +34,7 @@ void vertex() {
 }
 
 void fragment() {
-	mediump vec3 c = textureLod(ground, vec3(place.xz * TILE, 0.0), max(shade.w, SOFT)).rgb;
+	mediump vec3 c = textureLod(ground, vec3(place.xz * TILE, 0.0), max(shade.w, 5.2)).rgb;
 	c *= dye;
 	mediump float autumn = season_a.w;
 	if (autumn > 0.01) c = mix(c, vec3(1.10, 0.88, 0.42) * dot(c, vec3(0.38, 0.55, 0.17)), autumn * 0.70);
@@ -44,12 +44,12 @@ void fragment() {
 		if (lies > 0.0) c = mix(c, snow_look(ground, place.xz * TILE, shade.w, snow.z, snow.w), lies);
 	}
 	c = tucked(c, open.z);
-	mediump float sun = shade.w > SMOOTH ? sun_far(shade.xy, place.y) : sun_on(shade.xy, place.y);
+	mediump float sun = sun_on(shade.xy, place.y);
 	mediump vec3 light;
 	if (shade.w > SMOOTH) {
 		light = calm + warm * sun + glow * (0.35 + 0.75 * open.x);
 	} else {
-		mediump vec4 clay = dented(dents, place.xz, up_n, shade.w - 8.45, mix(0.55, 0.75, min(snow.x, 1.0)));
+		mediump vec4 clay = dented(lumps, place.xz, normalize(up_n), shade.w - 8.45, mix(0.55, 0.75, min(snow.x, 1.0)));
 		mediump float ao = clay.w * open.x;
 		light = fill_at(clay.xyz, ao) + beam_at(clay.xyz) * (mix(0.5, 1.0, open.x) * sun) + glow * (0.35 + 0.75 * ao);
 	}

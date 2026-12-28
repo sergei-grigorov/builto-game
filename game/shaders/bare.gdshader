@@ -36,19 +36,19 @@ void vertex() {
 
 void fragment() {
 	mediump float lies = gritty(kind.x, place.xz, shade.w - 1.0, kind.w);
-	mediump vec3 c = textureLod(ground, vec3(place.xz * TILE, lies > 0.5 ? 5.0 : 1.0), max(shade.w, SOFT)).rgb;
+	mediump vec3 c = textureLod(ground, vec3(place.xz * TILE, lies > 0.5 ? 5.0 : 1.0), max(shade.w, 5.2)).rgb;
 	mediump float spots = kind.z;
 	c *= dye * mix(LOAM * (1.0 + spots * 0.4), vec3(1.0), lies);
 	if (place.y < -0.15 && murk < 1.0) c += veins(place, TIME) * (1.0 - murk);
 	c = tucked(c, kind.y);
 	mediump float white = season_b.x;
 	if (white > 0.01) c = mix(c, vec3(0.93, 0.96, 1.0), snow_lies(white, (textureLod(noise_map, place.xz * 0.055, 3.0).g - 0.5) * 0.7, 0.06));
-	mediump float sun = shade.w > SMOOTH ? sun_far(shade.xy, place.y) : sun_on(shade.xy, place.y);
+	mediump float sun = sun_on(shade.xy, place.y);
 	mediump vec3 light;
 	if (shade.w > SMOOTH) {
 		light = calm + warm * sun + glow * 1.1;
 	} else {
-		mediump vec4 clay = dented(dents, place.xz * 1.15 + 3.7, face, shade.w - 8.45, mix(0.85, 0.60, lies));
+		mediump vec4 clay = dented(lumps, place.xz * 1.15 + 3.7, normalize(face), shade.w - 8.45, mix(0.85, 0.60, lies));
 		light = fill_at(clay.xyz, clay.w) + beam_at(clay.xyz) * (mix(0.75, 1.0, clay.w) * sun) + glow * (0.35 + 0.75 * clay.w);
 	}
 	ALBEDO = firmly(shine(c, light, shade.z), spare);

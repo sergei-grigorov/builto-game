@@ -49,6 +49,11 @@ public:
     /// i-я встанет здесь, меньше нуля - её уже нет. Сам кусок пустеет. Собирать его можно в другом
     /// потоке: пока он не влит, он ни с чем не связан.
     void join(Structure&& other, const std::vector<std::int32_t>& ids);
+    /// То же в два приёма: lay ставит кусок на место сразу, а связывает его с теми, кто стоял
+    /// рядом, knit - по most деталей за раз. Правда - связано всё. До этого дом держится сам за
+    /// себя.
+    void lay(Structure&& other, const std::vector<std::int32_t>& ids);
+    bool knit(std::size_t most);
     void remove(std::int32_t id);
     void set_grounded(std::int32_t id, bool v);
     void set_extra(std::int32_t id, float v);
@@ -56,7 +61,12 @@ public:
     [[nodiscard]] bool has(std::int32_t id) const { return parts_.contains(id); }
     [[nodiscard]] std::vector<std::int32_t> neighbors(std::int32_t id) const;
     [[nodiscard]] std::vector<std::int32_t> cluster(std::int32_t id, std::size_t limit) const;
-    [[nodiscard]] Verdict solve(const std::vector<std::int32_t>& seeds) const;
+    /// most - сколько деталей смотреть вокруг, самое большее. Дальше постройка считается опорой.
+    [[nodiscard]] Verdict solve(const std::vector<std::int32_t>& seeds,
+                                std::size_t most = 6000) const;
+    /// Все детали с их номерами: для копии, которую считает другой поток.
+    [[nodiscard]] std::vector<std::pair<std::int32_t, Part>> list() const;
+    [[nodiscard]] std::size_t size() const { return parts_.size(); }
     [[nodiscard]] std::vector<std::int32_t> near(Vec3 p, float r) const;
     void clear();
 
@@ -85,6 +95,7 @@ private:
     std::unordered_map<std::int32_t, Node> parts_;
     mutable std::uint32_t round_ = 0;
     std::unordered_map<ChunkKey, std::vector<std::int32_t>, KeyHash> grid_;
+    std::vector<std::int32_t> fresh_; // ещё не связаны с соседями, см. knit
     float span_ = 4.0F; // полуразмер самой длинной детали: дальше него соседей не бывает
 };
 

@@ -143,7 +143,10 @@ static func scorch(p: Build.Piece) -> void:
 		p.data.erase(k)
 	p.data.soot = true
 	p.data.paint = SOOT
-	_fresh(p, p)
+	if p.node == null and not Shaped.of(p.data):
+		G.build.fresh(p)  # чернеет дом не от руки игрока: перерисуем его со всеми, по порциям, а не целиком в этом же кадре
+	else:
+		_fresh(p, p)
 
 
 static func _side(q: Build.Piece, p: Build.Piece, c: String, f: int) -> bool:

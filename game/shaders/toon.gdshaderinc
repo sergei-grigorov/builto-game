@@ -213,10 +213,10 @@ vec4 dented(sampler2D pics, vec2 at, vec3 n_in, float step_l, float deep_in) {
 	mediump float deep = deep_in;
 	mediump float fade = clamp(-0.55 * step_l - 2.4, 0.0, 1.0) * deep;
 	if (fade < 0.02) return vec4(n, 1.0);
-	// Крупные и мелкие бугры уже сложены на одном листе (dents, см. tools/art/ground.py): вместо двух проб по два уровня - одна.
-	mediump vec3 a = textureLod(pics, at / 16.5, 0.0).rgb;
-	mediump vec2 k = (a.xy * 3.2 - 1.6) * fade;
-	return vec4(normalize(n + vec3(k.x, 0.0, k.y)), mix(1.0, 0.5 + 0.6 * a.z, min(fade, 1.0)));
+	mediump vec3 a = textureLod(pics, at / 3.3, max(step_l + 7.6, 3.4)).rgb;
+	mediump vec3 b = textureLod(pics, at.yx / 1.27 + 0.31, max(step_l + 9.0, 3.6)).rgb;
+	mediump vec2 k = (a.xy * 2.0 - 1.0) + (b.yx * 2.0 - 1.0) * 0.55;
+	return vec4(normalize(n + vec3(k.x, 0.0, k.y) * fade), mix(1.0, 0.55 + 0.5 * a.z * (0.6 + 0.4 * b.z), min(fade, 1.0)));
 }
 
 const vec3 FINER = vec3(2.5, 3.5, 2.5); // во сколько раз кирпич мельче тёсаного камня; на 4,8 м ложится целое число листов

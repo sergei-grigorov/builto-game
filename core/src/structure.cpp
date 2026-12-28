@@ -119,36 +119,17 @@ void Structure::add(std::int32_t id, const Part& p) {
     grid_[bucket(p.pos)].push_back(id);
 }
 
-void Structure::join(Structure&& other, const std::vector<std::int32_t>& ids) {
+void Structure::lay(Structure&& other, const std::vector<std::int32_t>& ids) {
     for (std::size_t i = 0; i < ids.size(); ++i) {
         if (ids[i] < 0)
             other.remove(static_cast<std::int32_t>(i));
         else
             remove(ids[i]);
     }
-    if (other.parts_.empty())
-        return;
-    Vec3 lo{1e9F, 1e9F, 1e9F}, hi{-1e9F, -1e9F, -1e9F};
     for (auto& [key, n] : other.parts_) {
         n.id = ids.at(static_cast<std::size_t>(key));
         for (Link& l : n.links)
             l.to = ids.at(static_cast<std::size_t>(l.to));
-        const float r = radius(n.p);
-        const Vec3 p = n.p.pos;
-        lo = {std::min(lo.x, p.x - r), std::min(lo.y, p.y - r), std::min(lo.z, p.z - r)};
-        hi = {std::max(hi.x, p.x + r), std::max(hi.y, p.y + r), std::max(hi.z, p.z + r)};
-    }
-    // Внутри куска все связи уже есть. Остались те, кто стоял здесь раньше и его касается.
-    const Vec3 mid{(lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2}, d = sub(hi, mid);
-    for (const auto oid : near(mid, std::sqrt(dot(d, d)) + 0.1F)) {
-        Node& o = parts_.at(oid);
-        for (const auto key : other.near(o.p.pos, radius(o.p) + 0.1F)) {
-            Node& n = other.parts_.at(key);
-            if (!touch_boxes(n.p, o.p, 0.045F))
-                continue;
-            n.links.push_back(link(n, o));
-            o.links.push_back(link(o, n));
-        }
     }
     span_ = std::max(span_, other.span_);
     while (!other.parts_.empty()) {
@@ -157,10 +138,38 @@ void Structure::join(Structure&& other, const std::vector<std::int32_t>& ids) {
         const Node& n = h.mapped();
         n.mark = 0;
         grid_[bucket(n.p.pos)].push_back(n.id);
+        fresh_.push_back(n.id);
         h.key() = n.id;
         parts_.insert(std::move(h));
     }
     other.clear();
+}
+
+bool Structure::knit(std::size_t most) {
+    // Внутри куска все связи уже есть. Остались те, кто стоял здесь раньше и его касается.
+    for (; most > 0 && !fresh_.empty(); --most) {
+        const auto it = parts_.find(fresh_.back());
+        fresh_.pop_back();
+        if (it == parts_.end())
+            continue; // убрали, пока ждала
+        Node& n = it->second;
+        for (const auto oid : near(n.p.pos, radius(n.p) + 0.1F)) {
+            if (oid == n.id || std::any_of(n.links.begin(), n.links.end(),
+                                           [&](const Link& l) { return l.to == oid; }))
+                continue;
+            Node& o = parts_.at(oid);
+            if (!touch_boxes(n.p, o.p, 0.045F))
+                continue;
+            n.links.push_back(link(n, o));
+            o.links.push_back(link(o, n));
+        }
+    }
+    return fresh_.empty();
+}
+
+void Structure::join(Structure&& other, const std::vector<std::int32_t>& ids) {
+    lay(std::move(other), ids);
+    knit(fresh_.size());
 }
 
 void Structure::remove(std::int32_t id) {
@@ -179,6 +188,7 @@ void Structure::remove(std::int32_t id) {
 void Structure::clear() {
     parts_.clear();
     grid_.clear();
+    fresh_.clear();
     span_ = 4.0F;
 }
 void Structure::set_grounded(std::int32_t id, bool v) {
@@ -340,8 +350,15 @@ void Structure::topple(const std::vector<const Node*>& group, std::vector<char>&
     }
 }
 
-Verdict Structure::solve(const std::vector<std::int32_t>& seeds) const {
-    constexpr std::size_t MOST = 6000;
+std::vector<std::pair<std::int32_t, Part>> Structure::list() const {
+    std::vector<std::pair<std::int32_t, Part>> out;
+    out.reserve(parts_.size());
+    for (const auto& [id, n] : parts_)
+        out.emplace_back(id, n.p);
+    return out;
+}
+
+Verdict Structure::solve(const std::vector<std::int32_t>& seeds, std::size_t most) const {
     Verdict v;
     ++round_;
     std::vector<const Node*> group;
@@ -356,7 +373,7 @@ Verdict Structure::solve(const std::vector<std::int32_t>& seeds) const {
         if (const auto it = parts_.find(s); it != parts_.end())
             take(it->second);
     std::size_t whole = 0; // у скольких деталей в расчёте все соседи
-    for (; whole < group.size() && group.size() < MOST; ++whole)
+    for (; whole < group.size() && group.size() < most; ++whole)
         for (const Link& l : group[whole]->links)
             take(*l.node);
     // Что вообще держится: расходимся от земли. Край слишком большой постройки считаем опорой: что

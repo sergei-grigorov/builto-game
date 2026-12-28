@@ -14,21 +14,6 @@ varying vec3 sun; // x - сколько солнца дошло, yz - место
 
 void vertex() {
 	kind = sort_of(UV.x);
-	float size = seen(MODEL_MATRIX[3].xz);
-	if (size <= 0.0) {
-		// Эту вещь рисует соседняя ступень: считать её вершины незачем.
-		VERTEX = vec3(0.0);
-		face = NORMAL;
-		tick = 0.0;
-		spot = vec3(0.0);
-		tone = vec4(0.0);
-		lit = vec4(0.0);
-		dim = vec3(0.0);
-		beam = vec3(0.0);
-		gleam = vec3(0.0);
-		ready = vec4(0.0);
-		sun = vec3(0.0);
-	} else {
 	vec4 col = COLOR;
 	float show = sway(VERTEX, col, UV, MODEL_MATRIX, kind, TIME);
 	vec3 base = MODEL_MATRIX[3].xyz;
@@ -37,6 +22,7 @@ void vertex() {
 		VERTEX *= 1.0 - st(wide.y * 0.70, wide.y, distance(base.xz, wide.xz));
 		col.rgb = mix(col.rgb, vec3(0.80, 0.62, 0.24) * (0.4 + dot(col.rgb, vec3(0.35))), season_a.w * 0.6);
 	}
+	float size = seen(base.xz);
 	COLOR = col;
 	VERTEX *= step(0.001, show) * size;
 	spot = VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
@@ -49,7 +35,6 @@ void vertex() {
 			SUNNY
 		}
 		if (!drawn) ready = vec4(shine_wet(COLOR.rgb, dim + beam * sun.x, gleam * sun.x, lit.w), 1.0);
-	}
 	}
 }
 

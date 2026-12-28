@@ -55,7 +55,7 @@ void fragment() {
 	}
 	bool lawn = grass > 0.5;
 	mediump float lies = lawn ? 0.0 : gritty(kind.x, place.xz, shade.w - 1.0, kind.z);
-	mediump vec3 c = textureLod(ground, vec3(top_at * TILE, lawn ? 0.0 : lies > 0.5 ? 5.0 : 1.0), max(shade.w, SOFT)).rgb;
+	mediump vec3 c = textureLod(ground, vec3(top_at * TILE, lawn ? 0.0 : lies > 0.5 ? 5.0 : 1.0), max(shade.w, 5.2)).rgb;
 	if (lawn) {
 		c *= grassy;
 		mediump float autumn = season_a.w;
@@ -67,7 +67,7 @@ void fragment() {
 	c = tucked(c, kind.y);
 	mediump float white = season_b.x;
 	if (white > 0.01) c = mix(c, vec3(0.93, 0.96, 1.0), snow_lies(white, (textureLod(noise_map, place.xz * 0.055, 3.0).g - 0.5) * 0.7, 0.06));
-	mediump float sun = shade.w > SMOOTH ? sun_far(shade.xy, place.y) : sun_on(shade.xy, place.y);
+	mediump float sun = sun_on(shade.xy, place.y);
 	mediump vec3 light;
 	mediump vec3 wet = vec3(0.0);
 	if (bend.z > 0.0) {
@@ -85,7 +85,7 @@ void fragment() {
 	} else if (shade.w > SMOOTH) {
 		light = calm + warm * sun + glow * 1.1;
 	} else {
-		mediump vec4 clay = dented(dents, lawn ? place.xz : place.xz * 1.15 + 3.7, face, shade.w - 8.45, lawn ? 0.55 : mix(0.85, 0.60, lies));
+		mediump vec4 clay = dented(lumps, lawn ? place.xz : place.xz * 1.15 + 3.7, normalize(face), shade.w - 8.45, lawn ? 0.55 : mix(0.85, 0.60, lies));
 		light = fill_at(clay.xyz, clay.w) + beam_at(clay.xyz) * (mix(0.72, 1.0, clay.w) * sun) + glow * (0.35 + 0.75 * clay.w);
 	}
 	ALBEDO = firmly(shine_wet(c, light, wet, shade.z), spare);
