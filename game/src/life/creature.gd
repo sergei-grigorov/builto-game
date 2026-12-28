@@ -302,6 +302,38 @@ static func slide(n: CharacterBody3D, dt: float) -> bool:
 	return false
 
 
+static var _probe: PhysicsTestMotionParameters3D = null
+
+
+## Ход по ровному полу вместо slide. Тот каждый раз роняет тело на пол и делением пополам ищет, где оно коснулось, а на ровном это известно
+## и так. Здесь одна проба всем телом вдоль пола, чуть выше него, и луч вниз. tilt - наклон пола под ногами. Отдаёт наклон там, куда
+## пришёл. Задел хоть что-то, пол ушёл, поднялся на ступень или едет сам - ZERO: ничего не сдвинуто, и ход делает тело, как всегда.
+static func level(n: CharacterBody3D, tilt: Vector3, dt: float) -> Vector3:
+	if tilt.y <= 0.985:
+		return Vector3.ZERO
+	var v := n.velocity
+	var by := Vector3(v.x, -(tilt.x * v.x + tilt.z * v.z) / tilt.y, v.z) * dt
+	if _probe == null:
+		_probe = PhysicsTestMotionParameters3D.new()
+		_probe.recovery_as_collision = true
+		_probe.max_collisions = 1
+	var from := n.global_transform
+	from.origin.y += 0.03
+	_probe.from = from
+	_probe.motion = by
+	_probe.margin = n.safe_margin
+	if PhysicsServer3D.body_test_motion(n.get_rid(), _probe):
+		return Vector3.ZERO
+	var p := n.global_position + by
+	var h := G.ray(p + Vector3(0, 0.5, 0), p - Vector3(0, 0.25, 0), n.collision_mask)
+	if h.is_empty() or (h.normal as Vector3).y <= 0.985 or absf((h.position as Vector3).y - p.y) > 0.04 or _mobile(h.collider):
+		return Vector3.ZERO
+	n.velocity.y = 0.0
+	p.y = (h.position as Vector3).y + clampf(p.y - (h.position as Vector3).y, 0.0, 0.01)
+	n.global_position = p
+	return h.normal
+
+
 ## Может ли это двигаться само: судно, телега, катящееся бревно, механизм, дверь и ворота. Люди друг друга не толкают, см. Person._elbow.
 static func _mobile(o: Object) -> bool:
 	return o != null and (o is RigidBody3D or o is AnimatableBody3D or o is StaticBody3D and (o as Node).get_parent() is Fitted)
@@ -612,6 +644,8 @@ func _nose() -> bool:
 
 
 var _nose_t := 0.0
+var _tilt := Vector3.ZERO  # наклон ровного пола под ногами; ZERO - ход телом был не чистым, см. level
+var _levels := 0  # сколько раз подряд обошёлся без хода телом
 
 
 func _step(dir: Vector3, sp: float, dt: float) -> void:
@@ -638,6 +672,7 @@ func _step(dir: Vector3, sp: float, dt: float) -> void:
 		dir = dir.rotated(Vector3.UP, _way_off)
 		_yaw = lerp_angle(_yaw, atan2(-dir.x, -dir.z), 1.0 - exp(-dt * 6.0))
 	var f := Vector3(-sin(_yaw), 0, -cos(_yaw)) * sp
+	var firm := _tilt != Vector3.ZERO and _levels < 12 and sp <= 2.0 and state in ["idle", "walk"] and not _afloat and absf(velocity.y) < 0.1
 	var v := Vector3(velocity.x, 0, velocity.z).lerp(f, 1.0 - exp(-dt * (18.0 if _bar and state == "hunt" else 7.0)))  # у воды упирается всеми лапами
 	velocity = Vector3(v.x, velocity.y - 13.0 * dt, v.z)
 	if _afloat:
@@ -646,10 +681,24 @@ func _step(dir: Vector3, sp: float, dt: float) -> void:
 		velocity.y = 2.6
 	_rest = 0.2
 	var was := global_position
-	var led := slide(self, _span)
+	var led := false
+	var since := Laps.open()
+	if firm and sp <= 0.0 and v.length_squared() < 0.01:
+		velocity.x = 0.0
+		velocity.z = 0.0
+	var floor_ := level(self, _tilt, _span) if firm else Vector3.ZERO
+	if floor_ != Vector3.ZERO:
+		_tilt = floor_
+		_levels += 1  # раз в дюжину решений всё равно идёт телом
+	else:
+		led = slide(self, _span)
+		# Проба была и не прошла - место неровное или тесное: четыре хода её не повторяет, см. Person.
+		_levels = 12 + 4 if firm else 0 if _levels <= 12 else _levels - 1
+		_tilt = get_floor_normal() if not led and is_on_floor() and not is_on_wall() and get_floor_normal().y > 0.985 else Vector3.ZERO
+	Laps.shut(&"шаг зверей: ход", since)
 	var gone := was.distance_to(global_position) + _ran
 	if is_on_floor() and not is_on_wall() and sp > 0.0:
-		_coast = coast(self, global_position - was, _span, INF if led else maxf(sp, G.flat(velocity).length()))
+		_coast = coast(self, global_position - was, _span, INF if led else maxf(sp, G.flat(velocity).length()), _tilt)
 	_face()
 	if is_on_wall() and sp > 0.0 and gone < sp * dt * 0.5 and (is_on_floor() or _afloat):  # задел боком, но идёт - прыгать незачем
 		# Перескочить порог или выбраться на берег, а камень под водой проплыть поверху.

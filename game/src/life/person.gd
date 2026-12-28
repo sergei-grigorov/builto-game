@@ -358,6 +358,14 @@ func _free_now() -> bool:
 	return brain == null and state in ["idle", "sit", "sleep"] and _steps.is_empty() and _way.is_empty() and alarm.is_empty() and not dead and not _afloat and _angry <= 0.0 and _scare <= 0.0 and _talk <= 0.0 and _leap <= 0.0
 
 
+## Стоит за делом, где только идёт время: варит, вяжет, кладёт. Рубка, стройка и верёвка на двоих сюда не входят: там бьют и тянут в такт.
+func _tied() -> bool:
+	if not _on or brain != null or state != "work" or _steps.is_empty() or not _way.is_empty() or not alarm.is_empty() or dead or _afloat or _angry > 0.0 or _scare > 0.0 or _talk > 0.0 or _leap > 0.0:
+		return false
+	var s: Dictionary = _steps[0]
+	return not s.do in Toil.HARD and not s.has("ride") and not s.has("track")
+
+
 ## Через сколько шагов физики решать, что делать. Глазу видны ход и руки, а они и между решениями ровные. В драке и бегстве медлить нельзя.
 func _often() -> int:
 	if _leap > 0.0 or _angry > 0.0 or _scare > 0.0 or not alarm.is_empty():
@@ -365,8 +373,8 @@ func _often() -> int:
 	if _coast == Vector3.ZERO and velocity.length_squared() > 0.04:
 		return 1  # падает, плывёт или скользит вдоль стены: прямо по инерции такой ход не продолжить
 	var far := global_position.distance_squared_to(G.player.global_position)
-	if far > 16.0 and _free_now() and is_on_floor() and velocity.length_squared() < 0.01:
-		return 6  # десять раз в секунду: стоит или сидит, а дышит и смотрит по сторонам он в позе
+	if far > 16.0 and velocity.length_squared() < 0.01 and is_on_floor() and (_free_now() or _tied()):
+		return 6  # десять раз в секунду: стоит или сидит, а дышит, смотрит по сторонам и работает руками он в позе
 	return 2 if far < 64.0 and not Creature.unseen(self) else 3
 
 
@@ -384,7 +392,7 @@ func _hush(every: int) -> void:
 func _still_quiet() -> bool:
 	if _placed or boarding != null or _veiled or _thin > 0.0 or _hid_on != null or _drop_v > 0.0 or _coast == Vector3.ZERO and velocity.length_squared() > 0.04:
 		return false
-	return _free_now() if _idling else _leap <= 0.0 and _angry <= 0.0 and _scare <= 0.0 and alarm.is_empty()
+	return _free_now() or _tied() if _idling else _leap <= 0.0 and _angry <= 0.0 and _scare <= 0.0 and alarm.is_empty()
 
 
 var _hop_t := 0.0  # когда снова попробует запрыгнуть
@@ -406,7 +414,6 @@ func _face() -> void:
 var _open := false  # луч прямо вперёд ничего не встретил. Где закрыто со всех сторон - в яме, в углу, - обхода нет, но и прямо не чисто
 var _tilt := Vector3.ZERO  # наклон ровного пола под ногами; ZERO - ход телом был не чистым, см. _walk_level
 var _levels := 0  # сколько раз подряд обошлись без хода телом
-static var _probe: PhysicsTestMotionParameters3D = null
 var _plain := false  # прошлый ход телом прошёл чисто: по ровному, без стен и без того, что само движется
 
 
@@ -416,32 +423,12 @@ func _clear_ahead(f: Vector3, sp: float, d: float) -> bool:
 	return sp > 0.0 and sp <= 2.0 and d > 2.5 and _open and _dodge == 0.0 and _hop <= _skin + 0.001 and _low.is_empty() and _wet <= 0.0 and not _afloat and collision_mask == G.SOLID and absf(velocity.y) < 0.8 and Vector2(velocity.x - f.x, velocity.z - f.z).length_squared() < 0.06
 
 
-## Ход по ровному полу вместо move_and_slide. Тот каждый раз роняет тело на пол и делением пополам ищет, где оно коснулось, а на ровном это
-## известно и так. Здесь одна проба всем телом вдоль пола, чуть выше него, и луч вниз. Задел хоть что-то, пол ушёл, поднялся на ступень или
-## едет сам - false: ничего не сдвинуто, и ход делает тело, как всегда.
+## Ход по ровному полу одной пробой, см. Creature.level. false - ничего не сдвинуто, и ход делает тело, как всегда.
 func _walk_level(dt: float) -> bool:
-	if _tilt.y <= 0.985:
+	var floor_ := Creature.level(self, _tilt, dt)
+	if floor_ == Vector3.ZERO:
 		return false
-	var by := Vector3(velocity.x, -(_tilt.x * velocity.x + _tilt.z * velocity.z) / _tilt.y, velocity.z) * dt
-	if _probe == null:
-		_probe = PhysicsTestMotionParameters3D.new()
-		_probe.recovery_as_collision = true
-		_probe.max_collisions = 1
-	var from := global_transform
-	from.origin.y += 0.03
-	_probe.from = from
-	_probe.motion = by
-	_probe.margin = safe_margin
-	if PhysicsServer3D.body_test_motion(get_rid(), _probe):
-		return false
-	var p := global_position + by
-	var h := G.ray(p + Vector3(0, 0.5, 0), p - Vector3(0, 0.25, 0), collision_mask)
-	if h.is_empty() or (h.normal as Vector3).y <= 0.985 or absf((h.position as Vector3).y - p.y) > 0.04 or Creature._mobile(h.collider):
-		return false
-	_tilt = h.normal
-	velocity.y = 0.0
-	p.y = (h.position as Vector3).y + clampf(p.y - (h.position as Vector3).y, 0.0, 0.01)
-	global_position = p
+	_tilt = floor_
 	return true
 
 
