@@ -16,6 +16,7 @@ float sway(inout vec3 v, inout vec4 col, vec2 uv, mat4 mm, float k, float time) 
 	}
 	if (k == 1.0) {
 		// Осенью желтеет каждое дерево в свой срок, потом так же по одному облетают.
+		if (season_a.w < 0.001 && season_b.y < 0.02) return 1.0; // весной и летом крона как нарисована
 		float own = fract(base.x * 0.137 + base.z * 0.093);
 		float a = st(own * 0.5, own * 0.5 + 0.5, season_a.w);
 		vec3 c = mix(vec3(0.90, 0.52, 0.16), vec3(0.95, 0.76, 0.20), fract(own * 7.3));

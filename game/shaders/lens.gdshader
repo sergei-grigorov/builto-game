@@ -11,6 +11,15 @@ void fragment() {
 	vec2 px = TEXTURE_PIXEL_SIZE;
 	mediump vec3 c = textureLod(TEXTURE, UV, 0.0).rgb;
 	mediump float m = dot(c, vec3(0.299, 0.587, 0.114));
+	bool edge = true;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	// Почти везде края нет. Это видно и по одному зелёному, а соседей он отдаёт по четыре за пробу: две пробы вместо четырёх.
+	mediump vec4 a4 = textureGather(TEXTURE, UV + px * 0.5, 1);
+	mediump vec4 b4 = textureGather(TEXTURE, UV - px * 0.5, 1);
+	mediump float top = max(max(c.g, max(a4.x, a4.z)), max(b4.x, b4.z));
+	edge = top - min(min(c.g, min(a4.x, a4.z)), min(b4.x, b4.z)) >= max(0.025, top * 0.10);
+#endif
+	if (edge) {
 	mediump float u = bright(UV + vec2(0.0, px.y));
 	mediump float d = bright(UV - vec2(0.0, px.y));
 	mediump float l = bright(UV - vec2(px.x, 0.0));
@@ -60,6 +69,7 @@ void fragment() {
 		mediump float lone = clamp(abs((2.0 * (du + lr) + dl + ul + dr + ur) / 12.0 - m) / span, 0.0, 1.0);
 		lone = (3.0 - 2.0 * lone) * lone * lone;
 		c = textureLod(TEXTURE, UV + side * max(move, lone * lone * 0.75), 0.0).rgb;
+	}
 	}
 	COLOR = vec4(c, 1.0);
 }

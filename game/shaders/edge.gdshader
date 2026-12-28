@@ -9,8 +9,12 @@ varying mediump vec3 face;
 varying mediump vec3 grassy; // оттенок травы вместе с большими пятнами
 varying mediump vec3 earthy; // то же для голой земли
 varying vec4 shade; // xy - место на картинке теней, z - туман, w - уровень картинки
-varying mediump vec3 calm; // свет неба на ровной земле, без вмятин
-varying mediump vec3 warm; // солнце на ней же
+varying mediump vec3 bright; // готовый цвет ровной травы на солнце, вместе с туманом, см. turf
+varying mediump vec3 dusk; // он же в тени
+varying mediump vec3 dry_bright; // то же у голой земли или песка
+varying mediump vec3 dry_dusk;
+varying mediump vec3 icy_bright; // и под снегом
+varying mediump vec3 icy_dusk;
 varying mediump vec3 glow; // свет огней
 varying mediump float spot; // пятна на земле
 varying vec4 kind; // x - сколько здесь песка, y - складка у стены, z - верить ли карте дёрна, w - сколько здесь травы
@@ -28,9 +32,19 @@ void vertex() {
 	earthy = COLOR.rgb * 2.0;
 	grassy = CUSTOM0.rgb * vec3(1.84, 2.16, 1.90) * (1.0 + (textureLod(noise_map, place.xz * 0.013, 0.0).r - 0.5) * vec3(0.62, 0.45, 0.10) + spots * vec3(0.36, 0.26, 0.05));
 	shade = vec4(dot(place, shade_x.xyz) + shade_x.w, dot(place, shade_y.xyz) + shade_y.w, fog_at(dist), level_at(look, dist, NORMAL, PROJECTION_MATRIX[1][1], VIEWPORT_SIZE.y));
-	calm = fill_at(NORMAL, 1.0);
-	warm = beam_at(NORMAL);
 	glow = amb_light.w > 0.5 ? fires_on(place, NORMAL, 1.0) : vec3(0.0);
+	grassy = faded(grassy);
+	vec3 calm = fill_at(NORMAL, 1.0) + glow * 1.1;
+	vec3 warm = beam_at(NORMAL);
+	vec3 fold = mix(vec3(1.0), NOOK, max(kind.y, 0.0));
+	vec3 dry = (kind.x > 0.5 ? DUNE : SOIL * LOAM * (1.0 + spots * 0.4)) * earthy * fold;
+	bright = shine(MEADOW * grassy * fold, calm + warm, shade.z);
+	dusk = shine(MEADOW * grassy * fold, calm + warm * 0.14, shade.z);
+	dry_bright = shine(dry, calm + warm, shade.z);
+	dry_dusk = shine(dry, calm + warm * 0.14, shade.z);
+	bool winter = season_b.x > 0.01;
+	icy_bright = winter ? shine(vec3(0.93, 0.96, 1.0) * fold, calm + warm, shade.z) : vec3(0.0);
+	icy_dusk = winter ? shine(vec3(0.93, 0.96, 1.0) * fold, calm + warm * 0.14, shade.z) : vec3(0.0);
 	VERTEX += NORMAL * bump(UV, NORMAL, CUSTOM0.a, COLOR.a, CUSTOM1.xy, dist);
 	spare = plainly(mix(vec3(0.88, 0.60, 0.39) * COLOR.rgb * 2.0, CUSTOM0.rgb * vec3(0.98, 1.38, 0.60), step(0.5, UV.x)), NORMAL, shade.z);
 }
@@ -54,12 +68,20 @@ void fragment() {
 		}
 	}
 	bool lawn = grass > 0.5;
+	if (shade.w > SMOOTH && bend.z <= 0.0 && (lawn || abs(kind.x - 0.5) > 0.48 && dark > 0.99 && place.y >= -0.15)) {
+		// Ровное место, а вмятин отсюда не видно: свет, туман и оттенок готовы в вершинах.
+		bool sand = kind.x > 0.5;
+		mediump float open_ = open_far(shade.xy, place.y);
+		mediump vec3 pic = textureLod(ground, vec3(top_at * TILE, lawn ? 0.0 : sand ? 5.0 : 1.0), max(shade.w, SOFT)).rgb;
+		mediump vec3 c = over(lawn ? mix(dusk, bright, open_) : mix(dry_dusk, dry_bright, open_), pic, lawn ? MEADOW : sand ? DUNE : SOIL);
+		mediump float white = season_b.x;
+		if (white > 0.01) c = mix(c, mix(icy_dusk, icy_bright, open_), snow_lies(white, (textureLod(noise_map, place.xz * 0.055, 3.0).g - 0.5) * 0.7, 0.06));
+		ALBEDO = firmly(c, spare);
+	} else {
 	mediump float lies = lawn ? 0.0 : gritty(kind.x, place.xz, shade.w - 1.0, kind.z);
-	mediump vec3 c = textureLod(ground, vec3(top_at * TILE, lawn ? 0.0 : lies > 0.5 ? 5.0 : 1.0), max(shade.w, 5.2)).rgb;
+	mediump vec3 c = textureLod(ground, vec3(top_at * TILE, lawn ? 0.0 : lies > 0.5 ? 5.0 : 1.0), max(shade.w, SOFT)).rgb;
 	if (lawn) {
 		c *= grassy;
-		mediump float autumn = season_a.w;
-		if (autumn > 0.01) c = mix(c, vec3(1.10, 0.88, 0.42) * dot(c, vec3(0.38, 0.55, 0.17)), autumn * 0.70);
 	} else {
 		c *= earthy * mix(LOAM * (1.0 + spot * 0.4), vec3(1.0), lies) * mix(vec3(0.42, 0.22, 0.24), vec3(1.0), dark);
 		if (place.y < -0.15) c += veins(place, TIME);
@@ -67,7 +89,7 @@ void fragment() {
 	c = tucked(c, kind.y);
 	mediump float white = season_b.x;
 	if (white > 0.01) c = mix(c, vec3(0.93, 0.96, 1.0), snow_lies(white, (textureLod(noise_map, place.xz * 0.055, 3.0).g - 0.5) * 0.7, 0.06));
-	mediump float sun = sun_on(shade.xy, place.y);
+	mediump float sun = shade.w > SMOOTH ? sun_far(shade.xy, place.y) : sun_on(shade.xy, place.y);
 	mediump vec3 light;
 	mediump vec3 wet = vec3(0.0);
 	if (bend.z > 0.0) {
@@ -82,11 +104,10 @@ void fragment() {
 		h *= h * h;
 		h *= h;
 		wet = key * KEY * (h * h * 0.126 * bend.z);
-	} else if (shade.w > SMOOTH) {
-		light = calm + warm * sun + glow * 1.1;
 	} else {
-		mediump vec4 clay = dented(lumps, lawn ? place.xz : place.xz * 1.15 + 3.7, normalize(face), shade.w - 8.45, lawn ? 0.55 : mix(0.85, 0.60, lies));
+		mediump vec4 clay = dented(dents, lawn ? place.xz : place.xz * 1.15 + 3.7, face, shade.w - 8.45, lawn ? 0.55 : mix(0.85, 0.60, lies));
 		light = fill_at(clay.xyz, clay.w) + beam_at(clay.xyz) * (mix(0.72, 1.0, clay.w) * sun) + glow * (0.35 + 0.75 * clay.w);
 	}
 	ALBEDO = firmly(shine_wet(c, light, wet, shade.z), spare);
+	}
 }

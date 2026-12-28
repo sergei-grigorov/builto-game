@@ -1,5 +1,6 @@
 extends SceneTree
 ## Стенд для замера шейдеров на виртуальном Adreno: каждый материал игры по очереди, без света огня и с ним.
+## Какие - после «--», без них - все.
 ## Нужен Mesa с драйвером turnip и drm-shim: IR3_SHADER_DEBUG=fs печатает команды каждого шейдера.
 
 
@@ -43,7 +44,7 @@ func _go() -> void:
 			root.add_child(q)
 		printerr("== ", n)
 		await _wait(12)
-	for n: String in ["terrain", "turf", "terrain_far:mid", "solid", "multi", "multi:built", "multi:grass", "person", "water", "sky", "lava"]:
+	for n: String in OS.get_cmdline_user_args() if not OS.get_cmdline_user_args().is_empty() else PackedStringArray(["terrain", "turf", "bare", "edge", "rock", "terrain_far:mid", "solid", "multi", "multi:built", "multi:grass", "leaf", "leaf_near", "house", "built", "clean", "lite", "person", "water", "sky", "lava"]):
 		q.material_override = G.mat(n)
 		if q.get_parent() == null:
 			root.add_child(q)

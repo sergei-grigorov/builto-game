@@ -9,6 +9,7 @@
 uniform sampler2DArray ground : repeat_enable, filter_linear_mipmap; // слои - tools/art/ground.py
 uniform sampler2D noise_map : repeat_enable, filter_linear_mipmap;
 uniform sampler2D lumps : repeat_enable, filter_linear_mipmap; // пухлые валуны: x, y - наклон, z - насколько точка открыта
+uniform sampler2D dents : repeat_enable, filter_linear; // мягкие вмятины дёрна, песка и утоптанной земли, см. dented
 uniform sampler2D shade_map : repeat_disable, filter_linear; // тени: вид на всё, что её бросает, со стороны солнца
 uniform float fine = 0.0; // 1 - мелкая сетка земли у ног (Bumps), 0 - сама земля
 global uniform float rock_near; // до скольких метров земля поднята; 0 - нигде
@@ -16,6 +17,7 @@ global uniform vec4 shade_x; // место в мире -> место на кар
 global uniform vec4 shade_y;
 
 const float TILE = 0.34; // картинок на метр
+const float SOFT = 5.0; // от рисунка берём только мягкие пятна. Уровень ровный: проба под ногами читает один, а не два
 const float STONE = 2.6; // метров в карте валунов
 const float SINK = 0.165; // насколько сама скала опускается под мелкой сеткой
 const float LOOSE = 0.12; // то же для дороги и песка
@@ -49,6 +51,45 @@ float sun_on(vec2 at, float y) {
 	vec2 q = textureLod(shade_map, at + d, 0.0).rg + textureLod(shade_map, at - d, 0.0).rg;
 	float over = (q.y / max(q.x, 0.04) - 0.5) * 64.0 + shade_y0 - y - 0.1;
 	return 1.0 - 0.86 * st(0.04, 1.96, q.x) * clamp(over * 2.0, 0.0, 1.0);
+}
+
+/// Средний цвет слоёв листа ground: травы, земли, скалы, песка и снега. По нему вершина красит землю сама, а точка кладёт рисунок сверху.
+const mediump vec3 MEADOW = vec3(0.5309, 0.6364, 0.3103);
+const mediump vec3 SOIL = vec3(0.6640, 0.4822, 0.3260);
+const mediump vec3 CRAG = vec3(0.6567, 0.6331, 0.6019);
+const mediump vec3 DUNE = vec3(0.9062, 0.8086, 0.5782);
+const mediump vec3 SNOW = vec3(0.8959, 0.9276, 0.9716);
+const mediump vec3 NOOK = vec3(0.42, 0.30, 0.34); // тень в складке у стены дома, см. tucked
+
+/// Рисунок поверх готового цвета: кривая света его чуть усиливает, см. lite. pic - проба, mean - средний цвет слоя.
+vec3 over(vec3 done_in, vec3 pic_in, vec3 mean) {
+	mediump vec3 done = done_in;
+	mediump vec3 p = pic_in / mean;
+	return done * (p * (0.75 + 0.25 * p));
+}
+
+/// Осень на траве: оттенок, который вместе с рисунком даст пожухлую.
+vec3 faded(vec3 dye) {
+	return season_a.w > 0.01 ? mix(dye, vec3(1.10, 0.88, 0.42) * dot(dye * MEADOW, vec3(0.38, 0.55, 0.17)) / MEADOW, season_a.w * 0.70) : dye;
+}
+
+/// Тень поодаль: 0 - солнца нет, 1 - всё. Мягкий край там уже тоньше точки: одна проба, а за краем карты - ни одной.
+float open_far(vec2 at, float y) {
+	vec2 off = abs(at - 0.5);
+	if (max(off.x, off.y) > 0.45) return 1.0;
+	vec2 q = textureLod(shade_map, at, 0.0).rg;
+	float over_ = (q.y / max(q.x, 0.02) - 0.5) * 64.0 + shade_y0 - y - 0.1;
+	return 1.0 - st(0.02, 0.98, q.x) * clamp(over_ * 2.0, 0.0, 1.0);
+}
+
+/// То же поодаль, где мягкий край уже тоньше точки: одна проба, а за краем карты - ни одной.
+float sun_far(vec2 at, float y) {
+	vec2 off = abs(at - 0.5);
+	if (sun_light.g < 0.0005) return 0.0;
+	if (max(off.x, off.y) > 0.45) return 1.0;
+	vec2 q = textureLod(shade_map, at, 0.0).rg;
+	float over = (q.y / max(q.x, 0.02) - 0.5) * 64.0 + shade_y0 - y - 0.1;
+	return 1.0 - 0.86 * st(0.02, 0.98, q.x) * clamp(over * 2.0, 0.0, 1.0);
 }
 
 /// Под водой по дну бегут светлые прожилки.
