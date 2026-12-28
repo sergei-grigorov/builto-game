@@ -2495,7 +2495,7 @@ class Stower extends RefCounted:
 			task = "climb"
 			pace = 0.0
 		else:
-			q.step_over(dt)
+			q.step_over(dt, o.ship)
 
 	## Отходил по другому делу, на обед или по тревоге: продолжает оттуда, где стоит сейчас.
 	func resume(from: Vector3) -> void:

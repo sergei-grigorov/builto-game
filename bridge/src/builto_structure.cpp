@@ -49,6 +49,35 @@ void BuiltoStructure::add(int id, const Transform3D& xf, Vector3 size, Vector4 p
     p.pinned = pinned;
     s_.add(id, p);
 }
+void BuiltoStructure::add_many(const PackedInt32Array& ids, const PackedFloat32Array& rows,
+                               const PackedByteArray& flags) {
+    home();
+    constexpr int64_t row = 20;
+    ERR_FAIL_COND(rows.size() != ids.size() * row || flags.size() != ids.size());
+    for (int64_t i = 0; i < ids.size(); ++i) {
+        const float* f = rows.ptr() + i * row;
+        Part p = make(Transform3D(Basis(Vector3(f[0], f[1], f[2]), Vector3(f[3], f[4], f[5]),
+                                        Vector3(f[6], f[7], f[8])),
+                                  Vector3(f[9], f[10], f[11])),
+                      Vector3(f[12], f[13], f[14]));
+        p.mass = f[15];
+        p.bend = f[16];
+        p.crush = f[17];
+        p.joint = f[18];
+        p.press = f[19];
+        const std::uint8_t g = flags[i];
+        p.grounded = (g & 1U) != 0;
+        p.roof = (g & 2U) != 0;
+        p.pinned = (g & 4U) != 0;
+        p.loose = static_cast<std::uint8_t>(g >> 3U);
+        s_.add(ids[i], p);
+    }
+}
+void BuiltoStructure::join(const Ref<BuiltoStructure>& other, const PackedInt32Array& ids) {
+    home();
+    ERR_FAIL_COND(other.is_null() || other.ptr() == this);
+    s_.join(std::move(other->s_), {ids.ptr(), ids.ptr() + ids.size()});
+}
 PackedInt32Array BuiltoStructure::neighbors(int id) const {
     home();
     return ints(s_.neighbors(id));
@@ -105,6 +134,8 @@ void BuiltoStructure::_bind_methods() {
     ClassDB::bind_method(
         D_METHOD("add", "id", "xf", "size", "props", "grounded", "press", "roof", "pinned"),
         &BuiltoStructure::add);
+    ClassDB::bind_method(D_METHOD("add_many", "ids", "rows", "flags"), &BuiltoStructure::add_many);
+    ClassDB::bind_method(D_METHOD("join", "other", "ids"), &BuiltoStructure::join);
     ClassDB::bind_method(D_METHOD("remove", "id"), &BuiltoStructure::remove);
     ClassDB::bind_method(D_METHOD("set_grounded", "id", "v"), &BuiltoStructure::set_grounded);
     ClassDB::bind_method(D_METHOD("set_extra", "id", "v"), &BuiltoStructure::set_extra);

@@ -169,9 +169,11 @@ static func _fixed(v: Vehicle) -> Dictionary:
 	var was: Array = _fix.get(id, [])
 	if not was.is_empty() and int(was[0]) == v.deck_rev:
 		return was[1]
-	var out := {"beds": [], "ladders": [], "ways": []}
+	var out := {"beds": [], "ladders": [], "ways": [], "benches": []}
 	for p in v.parts:
-		if p.item == "bed":
+		if p.data.get("form", "") == "thwart":
+			out.benches.append(p)
+		elif p.item == "bed":
 			out.beds.append(p)
 		elif p.item == "ladder":
 			out.ladders.append(p)
@@ -621,6 +623,21 @@ static func way(v: Vehicle, a: Vector3, b: Vector3) -> Array:
 	return _past(v, a, clear(v, a, _way(v, a, b)))
 
 
+## Насколько поднята нога у банки открытой лодки: над доской - на всю высоту, за полшага от неё - ничего. p - подошвы, в мире.
+static func bench(v: Vehicle, p: Vector3) -> float:
+	var out := 0.0
+	var at := v.global_transform.affine_inverse() * p
+	for q: Build.Piece in _fixed(v).benches:
+		var top := q.xf.origin.y + q.size.y * 0.5 - at.y
+		if top < 0.05 or top > 0.95:
+			continue
+		var o := q.xf.affine_inverse() * at
+		if absf(o.z) > q.size.z * 0.5 + 0.1 or q.data.has("leg") and absf(o.z) < float(q.data.get("aisle", Rowing.AISLE)) - 0.12:
+			continue
+		out = maxf(out, top * (1.0 - smoothstep(0.06, 0.42, absf(o.x) - q.size.x * 0.5)))
+	return out
+
+
 static var _hard := {}  # клетка палубы -> [до каких пор верно, занята ли]
 static var _man: CapsuleShape3D = null
 
@@ -751,6 +768,8 @@ static func _way(v: Vehicle, a: Vector3, b: Vector3) -> Array:
 	if la.is_empty() or is_same(la, lb) and Vector2(a.x - b.x, a.z - b.z).length() < 1.6:
 		return [b]
 	var lane := 0.42 if a.x + b.x >= 0.0 else -0.42
+	if (_fixed(v).benches as Array).any(func(p: Build.Piece) -> bool: return p.data.has("leg") and absf(p.xf.origin.y - a.y - 0.6) < 0.6):
+		lane = 0.0  # между бортовыми банками лодки есть проход
 	var out := [Vector3(lane, a.y, a.z)]
 	var at := a.z
 	var y := a.y

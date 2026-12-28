@@ -81,6 +81,8 @@ class Meter extends Node:
 			for c: Dockside.Craft in G.folk.dockside.craft.values():
 				# Отвезли и вышли: лодка снова из тех, что стоят у берега рядом и нарисованы все разом, узла у неё нет.
 				near = near or c._idle.any(func(e: Array) -> bool: return G.flat(e[0]).distance_to(G.flat(p)) < 3.4)
+			for n: Node in G.folk.get_children():
+				near = near or (n is Tender or n is Skiff) and _by(n as Node3D, p)
 			for g: Node in G.tree.get_nodes_in_group("gangway"):
 				var plank := g as Wares.Gangway
 				if is_instance_valid(plank.ship):  # по доске: только если она нарисована
@@ -208,6 +210,11 @@ class Meter extends Node:
 			if path > 2.5 and far < 0.5:
 				_fail("vain", q, m, path)
 
+	## Чей это разум: у вложенных классов имени нет, поэтому называем файл и поля.
+	func T_name(b: Brain) -> String:
+		var s := b.get_script() as Script
+		return s.resource_path.get_file() if s.resource_path != "" else ", ".join(s.get_script_property_list().slice(1, 6).map(func(e: Dictionary) -> String: return str(e.name)))
+
 	## Что под ногами по мнению проверки и откуда высота у самого человека.
 	func _why(q: Person) -> String:
 		var p := q.global_position
@@ -228,7 +235,7 @@ class Meter extends Node:
 	func _fail(kind: String, q: Person, m: Dictionary, how: float) -> void:
 		if how > float(worst.get(kind, 0.0)):
 			worst[kind] = how
-			who[kind] = "%s, %s, у %s; %s" % [q.brain.label(q).replace("\n", " ") if q.brain else q.pname, q.state, q.global_position.snapped(Vector3.ONE * 0.01), _why(q)]
+			who[kind] = "%s, %s, у %s; %s" % ["%s %s [%s]" % [q.pname, q.brain.label(q).replace("\n", " "), T_name(q.brain)] if q.brain else q.pname, q.state, q.global_position.snapped(Vector3.ONE * 0.01), _why(q)]
 		if steps < int(m.mute.get(kind, 0)):
 			return
 		m.mute[kind] = steps + 300  # тот же человек с тем же - раз в пять секунд

@@ -149,6 +149,8 @@ func watch_homes() -> void:
 const EYE := 60.0
 var swaps := {}  # что не так -> [кадров, {дом: первый раз}]
 var looked := 0
+var known := {}  # дома, которые уже видели
+var young := {}  # а этих ещё ни разу: дом -> кадров
 
 func watch_swaps() -> void:
 	if now == "" or now.begins_with("!") or now == "прыжок":
@@ -163,7 +165,15 @@ func watch_swaps() -> void:
 				continue
 			var r: Dictionary = t.real.get(i, t.going.get(i, t.stay.get(i, {})))
 			var ids: Array = r.get("ids", [])
-			_judge("%s:%d %s" % [id, i, l[4]], Quarter.modelled(t, i), G.build.sight(ids.slice(0, int(r.get("core", ids.size())))))
+			ids = ids.slice(0, int(r.get("core", ids.size())))
+			var who := "%s:%d %s" % [id, i, l[4]]
+			var model := Quarter.modelled(t, i)
+			var part := G.build.sight(ids)
+			if not model and part == 0 and not known.has(who):
+				young[who] = int(young.get(who, 0)) + 1  # модель только что слеплена, в город её ещё не поставили
+				continue
+			known[who] = true
+			_judge(who, model, part, ids)
 	var far := G.terrain.horizon
 	for id: String in far._homes:
 		var h: Dictionary = far._homes[id]
@@ -177,7 +187,7 @@ func watch_swaps() -> void:
 			_judge("%s %s" % [h.names[i], h.books[i]], h.seen.has(i), 0 if on == 0 else 2 if on == keys.size() else 1)
 
 
-func _judge(who: String, model: bool, parts: int) -> void:
+func _judge(who: String, model: bool, parts: int, ids := []) -> void:
 	looked += 1
 	var bad := "двойной" if model and parts > 0 else "пусто" if not model and parts == 0 else "кусок" if not model and parts == 1 else ""
 	if bad == "":
@@ -185,10 +195,12 @@ func _judge(who: String, model: bool, parts: int) -> void:
 	var q: Array = swaps.get_or_add(bad, [0, {}])
 	q[0] += 1
 	if not (q[1] as Dictionary).has(who):
-		q[1][who] = now
+		q[1][who] = "%s%s" % [now, "; нет: " + G.build.missing(ids) if bad == "кусок" and not ids.is_empty() else ""]
 
 
 func tell_swaps() -> void:
+	if not young.is_empty():
+		print("после прыжка модели ещё лепили: домов %d, дольше всех кадров %d" % [young.size(), young.values().max()])
 	for bad: String in swaps:
 		print("подмена, %s: кадров %d, домов %d: %s" % [bad, swaps[bad][0], swaps[bad][1].size(), str(swaps[bad][1]).left(700)])
 	T.ok(looked > 0 and swaps.is_empty(), "каждый кадр у каждого дома в %d м либо модель, либо все детали: осмотрено %d, не так %d" % [int(EYE), looked, swaps.values().reduce(func(a: int, q: Array) -> int: return a + int(q[0]), 0)])

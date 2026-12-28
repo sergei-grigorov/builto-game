@@ -2030,6 +2030,7 @@ func crew(t: Dictionary, s: Vehicle, v: Dictionary) -> Array:
 	var out := []
 	var n := hands_of(s)
 	_dolls(t, s, n)
+	var benches := _benches(s)
 	for i in n:
 		var b := Sailor.new()
 		b.ship = s
@@ -2041,6 +2042,15 @@ func crew(t: Dictionary, s: Vehicle, v: Dictionary) -> Array:
 		for k in 3:
 			var x: float = [0.0, 0.22, -0.22][(k + i) % 3] * s._wide * (0.7 if absf(z[k]) > 0.3 else 1.0)
 			b.spots.append(_bare(s, x, float(z[k]) * s._len))
+		if i == 0:
+			for p in s.parts:
+				if p.item == "helm":
+					b.spots[0] = Mate.on_deck(s, p.xf.origin + Vector3(0, 0, 0.75))  # за штурвалом, а не в нём
+		if i < benches.size():
+			# В открытой лодке сидят по своим банкам, а встают и ходят только по делу.
+			b.seat = benches[i]
+			var o: Vector3 = b.seat[0]
+			b.spots.assign([_bare(s, o.x * 0.5, o.z - 0.45)])
 		b.at = b.spots[0]
 		_hire.append([self, func() -> void:
 			# Пока очередь дошла, судно могло и уйти из виду.
@@ -2050,13 +2060,30 @@ func crew(t: Dictionary, s: Vehicle, v: Dictionary) -> Array:
 	return out
 
 
+## Сиденья открытой лодки: [место, поворот], первое - у руля. Пусто - у судна палуба.
+static func _benches(s: Vehicle) -> Array:
+	if s._len > 13.0 or not s.parts.any(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "thwart"):
+		return []
+	var all := Rowing.seats(s.parts, Transform3D.IDENTITY)
+	if all.size() < 2:
+		return []
+	var low := Vector3(0, 0.10, 0)
+	var h := Rowing.helm(all)
+	var out := [[(h[0] as Vector3) - low, float(h[1])]]
+	for a: Array in all:
+		if out.all(func(q: Array) -> bool: return ((a[0] as Vector3) - low).distance_to(q[0]) > 0.6):
+			out.append([(a[0] as Vector3) - low, float(a[2])])
+	return out
+
+
 ## Место на палубе, где под ногами доски, а не банка, люк или бухта: иначе капитан малого судна стоял в кормовой скамье по колено.
 ## Смотрят по списку деталей: у судна, что только что вошло в мир, тела ещё нет, и лучом там пусто везде.
 static func _bare(s: Vehicle, x: float, z: float) -> Vector3:
-	for dz: float in [0.0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4]:
-		var at := Mate.on_deck(s, Vector3(x, 0, z + dz))
-		if not s.parts.any(func(p: Build.Piece) -> bool: return _juts(p, at)):
-			return at
+	for dx: float in [0.0, 0.45, -0.45]:
+		for dz: float in [0.0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4]:
+			var at := Mate.on_deck(s, Vector3(x + dx, 0, z + dz))
+			if not s.parts.any(func(p: Build.Piece) -> bool: return _juts(p, at)):
+				return at
 	return Mate.on_deck(s, Vector3(x, 0, z))
 
 
@@ -2105,6 +2132,8 @@ class Sailor extends Harbor.Hand:
 	var role := "sail"
 	var i := 0
 	var spots: Array[Vector3] = []
+	var seat: Array = []  # своя банка в открытой лодке: [место, поворот]
+	var _sat := 0.0  # насколько уже сел
 	var _go := 0
 	var _t := 3.0
 	var _what := ""
@@ -2147,6 +2176,9 @@ class Sailor extends Harbor.Hand:
 			var o := G.folk.freight.of_trip(trip)
 			if o and o.sea and not G.folk.freight.deck_job(o).is_empty():
 				_stow = Freight.Stower.new(o, at)
+		if _stow and _sat > 0.0:
+			_settle(q, dt, -2.0)  # сперва встаёт
+			return _held(q)
 		if _stow:
 			var on := _stow.step(q, dt)
 			at = _stow.at
@@ -2155,6 +2187,18 @@ class Sailor extends Harbor.Hand:
 			if on:
 				return [Vector3.INF, _stow.pace]
 			_stow = null
+		if not seat.is_empty():
+			task = ""
+			tool = ""
+			if ((spots[0] - at) * Vector3(1, 0, 1)).length() > 0.15:
+				_sat = 0.0
+				if not go(q, {"at": spots[0], "yaw": 0.0}, dt, 1.1):
+					return [Vector3.INF, 1.1 if q.state == "walk" else 0.0]
+			at = spots[0]
+			_settle(q, dt, 1.6)
+			if role == "cap" and not quiet and q.state == "sit":
+				task = "helm"
+			return _held(q)
 		var post := not quiet and role != "sail"
 		_t -= dt
 		if _t < 0.0:
@@ -2190,12 +2234,21 @@ class Sailor extends Harbor.Hand:
 		q.state = "work" if task != "" else "idle"
 		return _held(q)
 
+	## Садится на свою банку или встаёт с неё, см. seat.
+	func _settle(q: Person, dt: float, sp: float) -> void:
+		_sat = clampf(_sat + dt * sp, 0.0, 1.0)
+		q.global_position = ship.global_transform * at.lerp(seat[0], smoothstep(0.0, 1.0, _sat))
+		q._yaw = lerp_angle(q._yaw, ship.global_rotation.y + float(seat[1]), 1.0 - exp(-dt * 5.0))
+		q.velocity = Vector3.ZERO
+		q.step_down(dt)
+		q.state = "sit" if _sat > 0.45 else "idle"
+
 	## Куда перейти: место, где не стоит и куда не идёт другой. Все заняты - остаётся на своём.
 	func _vacant() -> int:
 		var k := G.rng.randi() % spots.size()
 		for n in spots.size():
 			var c := (k + n) % spots.size()
-			var free := true
+			var free := not Berth._shut(ship, spots[c])  # с тех пор там могли поставить бочку
 			for o: Variant in G.folk.harbor._men.get(trip.id, []):
 				if is_instance_valid(o) and (o as Person).brain is Sailor and (o as Person).brain != self:
 					var b := (o as Person).brain as Sailor

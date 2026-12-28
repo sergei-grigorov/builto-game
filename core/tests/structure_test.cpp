@@ -182,6 +182,55 @@ TEST_CASE("Обрубок балки держится на одном конце
     CHECK(stub(0.9F) == 1);
 }
 
+TEST_CASE("Дом, влитый целиком, держится так же, как поставленный по детали") {
+    std::vector<Part> house;
+    for (int y = 0; y < 6; ++y)
+        for (int x = 0; x < 9; ++x)
+            house.push_back(box(static_cast<float>(x) * 0.5F + (y % 2 != 0 ? 0.25F : 0.0F),
+                                0.15F + static_cast<float>(y) * 0.3F, 0, 0.25F, 0.15F, 0.15F, 20,
+                                y == 0));
+    house.push_back(box(2, 1.9F, 1.5F, 0.1F, 0.1F, 1.6F, 30));
+    // Чужое по соседству: столб под концом балки и доска поверх стены.
+    const Part post = box(2, 0.9F, 3.0F, 0.1F, 0.9F, 0.1F, 40, true);
+    const Part lid = box(1, 1.9F, 0, 0.4F, 0.1F, 0.2F, 8);
+    Structure one, two, kit;
+    std::vector<std::int32_t> ids;
+    for (Structure* s : {&one, &two}) {
+        s->add(1, post);
+        s->add(2, lid);
+    }
+    for (std::size_t i = 0; i < house.size(); ++i) {
+        kit.add(static_cast<std::int32_t>(i), house[i]);
+        // Одну деталь успели выбить, пока дом раскладывали.
+        ids.push_back(i == 13 ? -1 : 100 + static_cast<std::int32_t>(i) * 3);
+        if (i != 13)
+            one.add(ids.back(), house[i]);
+    }
+    two.join(std::move(kit), ids);
+    const auto sorted = [](std::vector<std::int32_t> v) {
+        std::sort(v.begin(), v.end());
+        return v;
+    };
+    const auto same = [&] {
+        CHECK(sorted(one.near({2, 1, 1}, 20)) == sorted(two.near({2, 1, 1}, 20)));
+        for (const auto id : one.near({2, 1, 1}, 20))
+            CHECK(sorted(one.neighbors(id)) == sorted(two.neighbors(id)));
+        const std::vector<std::int32_t> seeds{2, ids[20], ids.back()};
+        const Verdict a = one.solve(seeds), b = two.solve(seeds);
+        CHECK(sorted(a.fall) == sorted(b.fall));
+        CHECK(sorted(a.crack) == sorted(b.crack));
+    };
+    same();
+    CHECK(two.neighbors(1) == std::vector<std::int32_t>{ids.back()});
+    CHECK(!two.neighbors(2).empty());
+    // Потом его ломают, как любой другой.
+    for (const std::size_t i : {0U, 1U, 2U, 3U, 30U}) {
+        one.remove(ids[i]);
+        two.remove(ids[i]);
+        same();
+    }
+}
+
 TEST_CASE("Балка, врубленная торцом в поперечину, пролётом считается до неё") {
     Structure s;
     s.add(1, box(-3, 1, 0, 0.1F, 1, 0.5F, 300, true));

@@ -16,6 +16,12 @@ public:
     /// props: масса, изгиб, сжатие, связь
     void add(int id, const godot::Transform3D& xf, godot::Vector3 size, godot::Vector4 props,
              bool grounded, double press, bool roof, bool pinned);
+    /// Много деталей одним вызовом, на каждую 20 чисел: три оси, место, размер, props, press.
+    /// flags: 1 - стоит на земле, 2 - кровля, 4 - пришита, остальное - loose, сдвинутое на три.
+    void add_many(const godot::PackedInt32Array& ids, const godot::PackedFloat32Array& rows,
+                  const godot::PackedByteArray& flags);
+    /// Влить кусок, собранный другим потоком, см. Structure::join. Тот поток его уже не трогает.
+    void join(const godot::Ref<BuiltoStructure>& other, const godot::PackedInt32Array& ids);
     void remove(int id) {
         home();
         s_.remove(id);

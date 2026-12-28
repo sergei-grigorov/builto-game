@@ -21,6 +21,7 @@ var _down_at := 0
 var _mates: Array = []  # люди из команды игрока, записями
 var _need := 2
 var _dress_y := 0.0
+var _left_us := false  # дело кончено, ждёт, пока выйдут люди
 
 
 ## Вывести лодку. null - грести некому.
@@ -588,7 +589,7 @@ func recall() -> void:
 
 
 func drop() -> void:
-	if is_queued_for_deletion():
+	if is_queued_for_deletion() or _left_us:
 		return
 	if me:
 		_free_me(bank() + Vector3(0, 0.4, 0) if _step in ["load", "unload", "park", "crew", "row"] else global_position + Vector3(0, 0.8, 0))
@@ -628,8 +629,15 @@ func drop() -> void:
 			Boarding.quit_boat(q)  # у берега: на берег и выходят
 		else:
 			(q as Person).depart()
+	var busy: bool = not men.is_empty() and craft.kind == "ship" and not Rim.hidden(global_position) and is_inside_tree() and not Dockside.hull_at(global_position, 2.0) == ship
 	men.clear()
-	queue_free()
+	if busy:
+		# Сперва из неё выходят, а уж потом её нет.
+		_left_us = true
+		set_physics_process(false)
+		get_tree().create_timer(2.5).timeout.connect(queue_free)
+	else:
+		queue_free()
 
 
 ## Житель, которого позвали на вёсла: дошёл до лодки, сел, а отвёз - вернулся к своим делам.

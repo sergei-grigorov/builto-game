@@ -395,6 +395,8 @@ static func _take(q: Quarter, t: Quarter.Town, i: int) -> bool:
 	if t.real.has(i):
 		if not t.real[i].get("seen", false):
 			G.build.bare(t.real[i].ids)
+		q.fill(t.real[i])  # обстановку могли ещё не внести, а дальше кладут с середины списка
+		G.build.unpin(t.real[i].ids)
 		for id: int in t.real[i].ids:
 			if G.build.parts.has(id):
 				(G.build.parts[id] as Build.Piece).data.erase("lot")

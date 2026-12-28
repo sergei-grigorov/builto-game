@@ -45,6 +45,10 @@ struct Verdict {
 class Structure {
 public:
     void add(std::int32_t id, const Part& p);
+    /// Влить готовый кусок. В нём детали стоят под номерами 0, 1, 2...; ids[i] - под каким номером
+    /// i-я встанет здесь, меньше нуля - её уже нет. Сам кусок пустеет. Собирать его можно в другом
+    /// потоке: пока он не влит, он ни с чем не связан.
+    void join(Structure&& other, const std::vector<std::int32_t>& ids);
     void remove(std::int32_t id);
     void set_grounded(std::int32_t id, bool v);
     void set_extra(std::int32_t id, float v);
@@ -75,6 +79,7 @@ private:
         mutable std::uint32_t mark = 0; // в каком расчёте деталь участвует
         mutable std::int32_t slot = 0; // её номер в этом расчёте
     };
+    static Link link(const Node& me, const Node& it);
     void topple(const std::vector<const Node*>& group, std::vector<char>& held) const;
     static ChunkKey bucket(Vec3 p);
     std::unordered_map<std::int32_t, Node> parts_;

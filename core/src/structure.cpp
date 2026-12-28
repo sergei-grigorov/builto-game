@@ -72,6 +72,36 @@ std::vector<std::int32_t> Structure::near(Vec3 p, float r) const {
     return out;
 }
 
+/// Как me касается it: лежит на нём или стоит сбоку и на каком отрезке.
+Structure::Link Structure::link(const Node& me, const Node& it) {
+    const Vec3 up{0, 1, 0};
+    const Vec3 d = sub(it.p.pos, me.p.pos);
+    const Vec3 ax = me.p.ax[me.axis];
+    const float hl = me.axis == 0 ? me.p.half.x : me.axis == 1 ? me.p.half.y : me.p.half.z;
+    const float c = dot(d, ax), w = reach(it.p, ax);
+    const float ey = reach(me.p, up) + reach(it.p, up);
+    bool under = -d.y > 0.35F * ey;
+    if (me.p.roof) {
+        // Скат наклонён: конёк выше его середины, но всё равно под ним. Смотрим поперёк ската.
+        Vec3 n = me.p.ax[me.p.half.y <= me.p.half.x && me.p.half.y <= me.p.half.z ? 1
+                         : me.p.half.z <= me.p.half.x                             ? 2
+                                                                                  : 0];
+        if (n.y < 0)
+            n = {-n.x, -n.y, -n.z};
+        under = dot(d, n) < 0;
+    }
+    // Брус вдоль бруса. Стена и настил шире: на них лежат, а не катаются.
+    const auto thick = [](const Node& q) {
+        return q.axis == 0   ? std::max(q.p.half.y, q.p.half.z)
+               : q.axis == 1 ? std::max(q.p.half.x, q.p.half.z)
+                             : std::max(q.p.half.x, q.p.half.y);
+    };
+    const bool along = std::fabs(dot(ax, it.p.ax[it.axis])) > 0.92F && thick(it) < thick(me) * 2.2F;
+    return Link{
+        it.id, under, std::max(-hl, c - w), std::min(hl, c + w), std::min(me.p.joint, it.p.joint),
+        &it,   along, d.y > 0.35F * ey};
+}
+
 void Structure::add(std::int32_t id, const Part& p) {
     remove(id);
     span_ = std::max(span_, radius(p));
@@ -79,40 +109,6 @@ void Structure::add(std::int32_t id, const Part& p) {
                      : p.half.y >= p.half.z                       ? 1
                                                                   : 2;
     Node& n = parts_.emplace(id, Node{p, axis, {}, id}).first->second;
-    const Vec3 up{0, 1, 0};
-    auto link = [&](const Node& me, const Node& it) {
-        const Vec3 d = sub(it.p.pos, me.p.pos);
-        const Vec3 ax = me.p.ax[me.axis];
-        const float hl = me.axis == 0 ? me.p.half.x : me.axis == 1 ? me.p.half.y : me.p.half.z;
-        const float c = dot(d, ax), w = reach(it.p, ax);
-        const float ey = reach(me.p, up) + reach(it.p, up);
-        bool under = -d.y > 0.35F * ey;
-        if (me.p.roof) {
-            // Скат наклонён: конёк выше его середины, но всё равно под ним. Смотрим поперёк ската.
-            Vec3 n = me.p.ax[me.p.half.y <= me.p.half.x && me.p.half.y <= me.p.half.z ? 1
-                             : me.p.half.z <= me.p.half.x                             ? 2
-                                                                                      : 0];
-            if (n.y < 0)
-                n = {-n.x, -n.y, -n.z};
-            under = dot(d, n) < 0;
-        }
-        // Брус вдоль бруса. Стена и настил шире: на них лежат, а не катаются.
-        const auto thick = [](const Node& q) {
-            return q.axis == 0   ? std::max(q.p.half.y, q.p.half.z)
-                   : q.axis == 1 ? std::max(q.p.half.x, q.p.half.z)
-                                 : std::max(q.p.half.x, q.p.half.y);
-        };
-        const bool along =
-            std::fabs(dot(ax, it.p.ax[it.axis])) > 0.92F && thick(it) < thick(me) * 2.2F;
-        return Link{it.id,
-                    under,
-                    std::max(-hl, c - w),
-                    std::min(hl, c + w),
-                    std::min(me.p.joint, it.p.joint),
-                    &it,
-                    along,
-                    d.y > 0.35F * ey};
-    };
     for (const auto oid : near(p.pos, radius(p) + 0.1F)) {
         Node& o = parts_.at(oid);
         if (!touch_boxes(p, o.p, 0.045F))
@@ -121,6 +117,50 @@ void Structure::add(std::int32_t id, const Part& p) {
         o.links.push_back(link(o, n));
     }
     grid_[bucket(p.pos)].push_back(id);
+}
+
+void Structure::join(Structure&& other, const std::vector<std::int32_t>& ids) {
+    for (std::size_t i = 0; i < ids.size(); ++i) {
+        if (ids[i] < 0)
+            other.remove(static_cast<std::int32_t>(i));
+        else
+            remove(ids[i]);
+    }
+    if (other.parts_.empty())
+        return;
+    Vec3 lo{1e9F, 1e9F, 1e9F}, hi{-1e9F, -1e9F, -1e9F};
+    for (auto& [key, n] : other.parts_) {
+        n.id = ids.at(static_cast<std::size_t>(key));
+        for (Link& l : n.links)
+            l.to = ids.at(static_cast<std::size_t>(l.to));
+        const float r = radius(n.p);
+        const Vec3 p = n.p.pos;
+        lo = {std::min(lo.x, p.x - r), std::min(lo.y, p.y - r), std::min(lo.z, p.z - r)};
+        hi = {std::max(hi.x, p.x + r), std::max(hi.y, p.y + r), std::max(hi.z, p.z + r)};
+    }
+    // Внутри куска все связи уже есть. Остались те, кто стоял здесь раньше и его касается.
+    const Vec3 mid{(lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2}, d = sub(hi, mid);
+    for (const auto oid : near(mid, std::sqrt(dot(d, d)) + 0.1F)) {
+        Node& o = parts_.at(oid);
+        for (const auto key : other.near(o.p.pos, radius(o.p) + 0.1F)) {
+            Node& n = other.parts_.at(key);
+            if (!touch_boxes(n.p, o.p, 0.045F))
+                continue;
+            n.links.push_back(link(n, o));
+            o.links.push_back(link(o, n));
+        }
+    }
+    span_ = std::max(span_, other.span_);
+    while (!other.parts_.empty()) {
+        // Узел переезжает, не меняя места в памяти: связи смотрят прямо на него.
+        auto h = other.parts_.extract(other.parts_.begin());
+        const Node& n = h.mapped();
+        n.mark = 0;
+        grid_[bucket(n.p.pos)].push_back(n.id);
+        h.key() = n.id;
+        parts_.insert(std::move(h));
+    }
+    other.clear();
 }
 
 void Structure::remove(std::int32_t id) {

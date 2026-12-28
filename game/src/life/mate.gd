@@ -1326,7 +1326,7 @@ func _walk(q: Person, to: Dictionary, dt: float, sp := 1.7) -> bool:
 		tool = ""
 		stride = 0.0
 	else:
-		q.step_over(dt)
+		q.step_over(dt, ship)
 	return false
 
 

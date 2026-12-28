@@ -54,6 +54,8 @@ static func near(at: Vector3, to: Vector3) -> Array:
 			if G.world.water_level(v.global_position.x, v.global_position.z) - y < 1.0 and v.global_position.y - y < 3.5:
 				var f := (v.global_basis.z * Vector3(1, 0, 1)).normalized()
 				_sift(out, [_slab(Transform3D(Basis(Vector3.UP.cross(f), Vector3.UP, f), Vector3(v.global_position.x, y, v.global_position.z)), v._wide * 0.5, v._len * 0.5, "")], mid, end, at.y)
+	for b: Vector3 in _boats(at):
+		_sift(out, [_slab(Transform3D(Basis(Vector3.UP, _boat_yaw[b]), b), 0.85, 2.15, "")], mid, end, at.y)
 	for n: Node in G.tree.get_nodes_in_group("hurdle"):
 		_sift(out, [n.call("hurdle")], mid, end, at.y)
 	for f in G.fires.list:
@@ -289,6 +291,28 @@ static func _sift(out: Array, all: Array, a: Vector2, b: Vector2, y: float) -> v
 
 
 # --- постройки
+
+
+static var _boat_yaw := {}
+
+
+## Лодки у берега, мимо которых бредут по мелководью: их обходят, а не толкутся у борта. С мостков и с причала они не мешают.
+static func _boats(at: Vector3) -> Array:
+	_boat_yaw.clear()
+	var D := G.folk.dockside
+	if D == null:
+		return []
+	for t: Variant in D.tenders:
+		if is_instance_valid(t):
+			_boat_yaw[(t as Node3D).global_position] = (t as Node3D).global_rotation.y
+	for c: Dockside.Craft in D.craft.values():
+		for o: Variant in c.boats:
+			if is_instance_valid(o):
+				_boat_yaw[(o as Node3D).global_position] = (o as Node3D).global_rotation.y
+		for i in c._idle.size():
+			if not c._hid.has(i):
+				_boat_yaw[c._idle[i][0]] = float(c._idle[i][1])
+	return _boat_yaw.keys().filter(func(p: Vector3) -> bool: return G.flat(p).distance_to(G.flat(at)) < FAR and at.y < p.y + 0.6)
 
 
 ## Следы одного участка.

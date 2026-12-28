@@ -102,19 +102,29 @@ func _villages(p: Vector3) -> void:
 	for id: String in near:
 		var v: Dictionary = near[id]
 		if not _homes.has(id) or _homes[id].n != _known(v):
-			if _homes.has(id):
-				_homes[id].node.queue_free()
+			var had: Dictionary = _homes.get(id, {})
 			_homes[id] = _settle(v)
+			if not had.is_empty():
+				had.node.queue_free()
+				for i in (had.names as Array).size():
+					var j: int = _homes[id].names.find(had.names[i])
+					if j < 0:
+						G.build.unguard(had.names[i])
+						_whose.erase(had.names[i])
+					else:
+						_homes[id].casts[j] = had.casts[i]  # вырос соседний двор, а не этот
 		_heed(id, p)
 		_match(id, p)
 
 
-const HEED := 150.0  # ближе следим, на каких участках стоят детали дома: просыпаются они метрах в восьмидесяти
+const HEED := SHAPE  # ближе следим, на каких участках стоят детали дома: просыпаются они метрах в восьмидесяти
+const STILL := 40.0  # дом, который ломают или чинят у нас на глазах, лепим заново, когда отойдём
 
 
 ## Какие участки занимает каждый дом: по ним Build меняет его с моделью целиком.
 func _heed(id: String, p: Vector3) -> void:
 	var h: Dictionary = _homes[id]
+	var one := false
 	for i in (h.spots as Array).size():
 		var d := G.flat(h.spots[i]).distance_to(G.flat(p))
 		if d > HEED:
@@ -129,6 +139,38 @@ func _heed(id: String, p: Vector3) -> void:
 		if n != h.walls[i]:
 			h.walls[i] = n
 			G.build.guard(h.names[i], G.build.holds(f, s, tall))
+		var cast: Dictionary = h.casts[i]
+		if int(cast.get("n", -1)) != n and (d > STILL or cast.is_empty()) and G.build.opened(h.names[i]) >= 0 and not one and not _rising(h.v, h.spots[i]):
+			_cast(id, h, i, n, f, s, tall)
+			one = true  # перебор деталей: по дому за обход
+
+
+## Этот дом сейчас и кладут.
+static func _rising(v: Dictionary, at: Vector3) -> bool:
+	return not (v.get("queue", []) as Array).is_empty() and v.get("site") is Vector3 and G.flat(v.site).distance_to(G.flat(at)) < 4.0
+
+
+## Издали дом - тот самый, что стоит на этом месте: слеплен из его же деталей, с цоколем, сваями и навесом. По роду постройки его не угадать:
+## кузница выходила срубом, а изба на склоне висела в воздухе. Лепит рабочий поток, по одному за раз.
+func _cast(id: String, h: Dictionary, i: int, n: int, f: Transform3D, s: Vector2, tall: float) -> void:
+	if Quarter._cooking != "":
+		return
+	var list := G.build.likeness(f, s, tall)
+	var sum := hash(list)
+	if not list.is_empty() and int(h.casts[i].get("sum", 0)) == sum:
+		h.casts[i].n = n  # менялось у соседей
+		return
+	if list.is_empty() or not Quarter._ready_for(list):
+		return
+	Quarter._cooking = "yard"
+	G.job(func() -> void:
+		var m := Quarter.bake(list, false, Vector2.ZERO, false, true)
+		(func() -> void:
+			Quarter._cooking = ""
+			h.casts[i] = {"n": n, "sum": sum, "mesh": Quarter._painted(m), "at": f}
+			h.key = -1
+			if _homes.has(id) and is_same(_homes[id], h):
+				_match(id, G.player.global_position)).call_deferred(), false, f.origin)
 
 
 static func _stand(v: Dictionary, at: Vector3) -> Transform3D:
@@ -144,9 +186,11 @@ func _match(id: String, p: Vector3) -> void:
 		var d := G.flat(h.spots[i]).distance_to(G.flat(p))
 		var open := G.build.opened(h.names[i])
 		if open == 0 or open < 0 and d > FLAT:
+			if open == 0 and d < FLAT and h.books[i] == "" and (h.casts[i] as Dictionary).is_empty():
+				continue  # картинка чужого дома вблизи хуже, чем миг без него
 			seen.append(i)
 			# Дом не должен меняться на другой: что стоит там на самом деле, то и видно издали.
-			if d < SHAPE and h.books[i] != "" and Quarter.cook(h.books[i]):
+			if d < SHAPE and (not (h.casts[i] as Dictionary).is_empty() or h.books[i] != "" and Quarter.cook(h.books[i])):
 				solid[i] = true
 	var key := hash([seen, solid.keys(), G.sky.night > 0.45])
 	if key != h.key:
@@ -168,13 +212,17 @@ func _draw(v: Dictionary, h: Dictionary, seen: PackedFloat32Array, solid: Dictio
 		var at: Vector3 = h.spots[i]
 		if solid.has(i):
 			var m := MeshInstance3D.new()
-			m.mesh = Quarter.model(h.books[i])[1]
+			var cast: Dictionary = h.casts[i]
+			m.mesh = Quarter.model(h.books[i])[1] if cast.is_empty() else cast.mesh
 			m.material_override = Quarter._coat(m.mesh)
 			m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			Shade.cast(m, false)
 			h.node.add_child(m)
-			var s: Vector2 = G.folk._slope(at, 3.4)
-			m.global_transform = Transform3D(_stand(v, at).basis, Vector3(at.x, (s.x + s.y) * 0.5 if Quarter.bare(h.books[i]) else s.y + 0.16, at.z))
+			if cast.is_empty():
+				var s: Vector2 = G.folk._slope(at, 3.4)
+				m.global_transform = Transform3D(_stand(v, at).basis, Vector3(at.x, (s.x + s.y) * 0.5 if Quarter.bare(h.books[i]) else s.y + 0.16, at.z))
+			else:
+				m.global_transform = cast.at
 		else:
 			Scape.push(b, pic, at - Vector3(0, 0.3, 0), 0.8 if v.style == "tent" else 1.0, fmod(i * 0.37, 1.0), Scape.HOME)
 		if i % 2 == 0 and v.style != "adobe" and not v.has("empty"):
@@ -232,8 +280,10 @@ func _settle(v: Dictionary) -> Dictionary:
 	add_child(root)
 	var names: Array[String] = []
 	var walls: Array[int] = []
+	var casts: Array[Dictionary] = []  # дом из своих же деталей: {n, mesh, at}, см. _cast
 	for at: Vector3 in spots:
 		names.append("%s:%d,%d" % [v.id, roundi(at.x), roundi(at.z)])
 		walls.append(-1)
+		casts.append({})
 		_whose[names[-1]] = v.id
-	return {"v": v, "node": root, "spots": spots, "books": books, "names": names, "walls": walls, "seen": PackedFloat32Array(), "key": -1, "n": _known(v)}
+	return {"v": v, "node": root, "spots": spots, "books": books, "names": names, "walls": walls, "casts": casts, "seen": PackedFloat32Array(), "key": -1, "n": _known(v)}

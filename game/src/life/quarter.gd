@@ -1608,6 +1608,7 @@ func _watch(id: String, me: Vector3) -> void:
 			_fold(t, i, true)
 		for i: int in t.going:
 			G.build.unstage(t.going[i].ids)
+			G.build.unpin(t.going[i].ids)
 			t.shed.append(t.going[i].ids)
 		t.going.clear()
 		_clear(t, 1e9)
@@ -2084,7 +2085,8 @@ func _ask_swap(t: Town, i: int, r: Dictionary) -> void:
 ## Детали дома только что показались все: в этом же кадре уходит модель.
 func _real_now(t: Town, i: int, r: Dictionary) -> void:
 	r.seen = true
-	t.stay.erase(i)
+	if t.stay.erase(i):
+		G.build.unpin(r.ids)
 	if is_same(towns.get(t.v.id), t):
 		_unmodel(t, i)
 		_upset(t)
@@ -2258,6 +2260,7 @@ func _fold(t: Town, i: int, quick := false, gone := false) -> void:
 		return
 	_cool(r)
 	G.build.unstage(r.ids)
+	G.build.unpin(r.ids)
 	t.shed.append(r.ids)
 	if quick:
 		_clear(t, 1e9)
@@ -2322,6 +2325,8 @@ func _kept(t: Town, i: int) -> void:
 		if G.build.parts.has(id):
 			(G.build.parts[id] as Build.Piece).data.erase("lot")
 	G.build.handed(r.ids)
+	if r.get("seen", false):
+		G.build.unpin(r.ids)  # модели у него больше нет: спит, как все постройки
 	for q: Array in r.get("warm", []):
 		(Rooms.kindle(q[0], q[1], {"fire": q[2].fire, "folk": 1}) as Fire).lot = false
 	t.v.lots[i][6] = 2
@@ -2331,10 +2336,30 @@ func _kept(t: Town, i: int) -> void:
 	_upset(t)
 
 
+## Дом сворачивали, а его тронули: детали ещё на месте и на экране, он остаётся.
+func _revive(t: Town, i: int) -> void:
+	var r: Dictionary = t.going[i]
+	t.going.erase(i)
+	t.real[i] = r
+	G.build.bare(r.ids)
+	_upset(t)
+
+
+## Внести всё, что ещё не внесли: дальше дом живёт без чертежа.
+func fill(r: Dictionary) -> void:
+	r.seen = true  # подмены уже не будет: ставим видимым
+	for q: Array in r.rest + r.loft:
+		r.ids.append(_put(q, r))
+	r.rest = []
+	r.loft = []
+
+
 ## Дом тронули: сломали деталь, покрасили.
 func hurt(lot: String) -> void:
 	var t: Town = towns.get(lot.get_slice(":", 0))
 	var i := int(lot.get_slice(":", 1))
+	if t and t.going.has(i):
+		_revive(t, i)
 	if t and t.real.has(i):
 		_keep(t, i)
 
@@ -2812,6 +2837,7 @@ func finished(v: Dictionary) -> void:
 				p.data.lot = "%s:%d" % [v.id, i]
 				ids.append(id)
 	G.build.handed(ids)
+	G.build.pin(ids)
 	t.real[i] = {"ids": ids, "todo": [], "rest": [], "loft": [], "done": true, "seen": true, "core": ids.size(), "r": s.length() + 1.0, "warm": [], "fires": []}
 	_upset(t)
 	v.moved = float(v.get("moved", 0.0)) + 0.3  # в новый дом переедет семья: своя или от соседей

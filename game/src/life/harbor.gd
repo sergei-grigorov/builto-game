@@ -1873,7 +1873,7 @@ class Hand extends Brain:
 			q.state = "work"  # по трапу лезут, а не шагают в воздухе
 			task = "climb"
 		else:
-			q.step_over(dt)
+			q.step_over(dt, ship)
 		return false
 
 	var gift := {}  # хлеб для игрока: {n, say, t}

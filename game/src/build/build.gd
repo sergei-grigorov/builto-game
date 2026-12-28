@@ -555,8 +555,31 @@ func _hasten(s: Swap) -> void:
 	_swapped(s)
 
 
+## Дом города показан деталями: участкам под ним спать нельзя, пока его не сменила модель, иначе на его месте пусто.
+func pin(ids: Array) -> void:
+	for k: Vector3i in _last(ids):
+		(_pins.get_or_add(k, []) as Array).append(ids)
+
+
+func unpin(ids: Array) -> void:
+	for k: Vector3i in _pins.keys():
+		var list: Array = _pins[k]
+		for i in range(list.size() - 1, -1, -1):
+			if is_same(list[i], ids):
+				list.remove_at(i)
+		if list.is_empty():
+			_pins.erase(k)
+
+
+var _pins: Dictionary = {}  # участок -> [детали домов]
+
+
 func _swapped(s: Swap) -> void:
 	_swaps.erase(s)
+	if s.on:
+		pin(s.ids)
+	else:
+		unpin(s.ids)
 	for k: Vector3i in s.keys:
 		_regions[k].erase("swap")
 	for id: int in s.ids:
@@ -570,6 +593,16 @@ func _swapped(s: Swap) -> void:
 			p.hid = false  # поставили, пока меняли
 			_hush(_regions[p.rk])
 	s.then.call()
+
+
+## Чего не видно у дома, показанного деталями: для проверок.
+func missing(ids: Array) -> String:
+	for id: int in ids:
+		if parts.has(id) and sight([id]) == 0:
+			var p: Piece = parts[id]
+			var r: Dictionary = _regions[p.rk]
+			return "%s, участок %s: %s, показан %s, нарисовано до %d из %d, скрыта %s, подмена %s" % [p.item, p.rk, "живой" if r.live else "спит", r.get("seen", false), int(r.get("upto", -1)), id, (r.get("shut", {}) as Dictionary).has(id), r.has("swap")]
+	return ""
 
 
 ## Что из этих деталей на экране: 0 - ничего, 1 - часть, 2 - все. Судим по самой картинке участков, а не по намерениям.
@@ -607,11 +640,26 @@ func holds(f: Transform3D, s: Vector2, tall: float) -> Array[Vector3i]:
 	for k in _around(f, s, tall):
 		for id: int in _regions[k].ids:
 			var p: Piece = parts[id]
-			var o := back * p.xf.origin
-			if p.folk > 0 and absf(o.x) < s.x * 0.5 + 1.2 and absf(o.z) < s.y * 0.5 + 2.0 and o.y > -3.0 and o.y < tall + 4.0 and not p.data.has("lot"):
+			if _inside(p, back * p.xf.origin, s, tall):
 				out.append(k)
 				break
 	return out
+
+
+## Те же детали списком для Quarter.bake: место - от середины пола.
+func likeness(f: Transform3D, s: Vector2, tall: float) -> Array:
+	var out := []
+	var back := f.affine_inverse()
+	for k in _around(f, s, tall):
+		for id: int in _regions[k].ids:
+			var p: Piece = parts[id]
+			if _inside(p, back * p.xf.origin, s, tall):
+				out.append([p.item, back * p.xf, p.size, p.data.duplicate()])
+	return out
+
+
+static func _inside(p: Piece, o: Vector3, s: Vector2, tall: float) -> bool:
+	return p.folk > 0 and absf(o.x) < s.x * 0.5 + 1.2 and absf(o.z) < s.y * 0.5 + 2.0 and o.y > -3.0 and o.y < tall + 4.0 and not p.data.has("lot")
 
 
 ## По этому числу видно, что постройки у дома уже другие.
@@ -698,6 +746,8 @@ func _greet(keys: Array) -> void:
 
 ## Можно ли усыпить участок. Дома, что на нём стоят, уступают место моделям целиком и в одном кадре, а до тех пор не спит никто из них.
 func _part(k: Vector3i) -> bool:
+	if _pins.has(k):
+		return false  # дом города ещё не свернули
 	if not _guarded.has(k) or not _regions[k].get("seen", false):
 		return true
 	var all: Array[Vector3i] = [k]

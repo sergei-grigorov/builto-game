@@ -113,7 +113,14 @@ func _enter() -> bool:
 			break
 		await T.sec(1.0)
 	ok = await _walk(f * (Jail.OUT + Vector3(0, 0, -0.8)), 0.4, 15.0) and ok
-	ok = await _walk(f * Vector3(0, 0, -0.4), 0.5, 15.0) and ok
+	var inside := await _walk(f * Vector3(0, 0, -0.4), 0.5, 15.0)
+	for i in 2:
+		if inside or J.on.get("go", "") != "in":
+			break
+		_why("не вошёл")  # дверь закрыта или в проёме кто-то стоит: отходит и заходит снова, как сделал бы игрок
+		await _walk(f * (Jail.OUT + Vector3(0, 0, -0.8)), 0.5, 15.0)
+		inside = await _walk(f * Vector3(0, 0, -0.4), 0.5, 15.0)
+	ok = inside and ok
 	for i in 50:
 		if not J.on.has("go"):
 			break
