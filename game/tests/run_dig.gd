@@ -23,6 +23,7 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(P.bag.count("dirt") > 0, "руками набрал земли: %d" % P.bag.count("dirt"))
 	await t.shot("d_hand")
 	await _edges(t)
+	await _well(t)
 	await t.put(c + Vector3(0, 0.3, 0))
 	t.hold("shovel_iron")
 	for i in 14:
@@ -162,3 +163,27 @@ func _edges(t: Node) -> void:
 		var a := i * TAU / 3.0
 		await t.aim(P.global_position + Vector3(cos(a) * 1.2, P._eye - 0.1, sin(a) * 1.2))
 		await t.shot("d_edge_in%d" % i)
+
+
+## Копают быстро и вглубь, 77 ударов за секунду с небольшим: земля на экране и под ногами не отстаёт от настоящей, и под ямой ни в одном
+## кадре нет пустоты.
+func _well(t: Node) -> void:
+	var c: Vector3 = t.ground(G.player.global_position.x + 7, G.player.global_position.z + 3)
+	await t.till(func() -> bool: return G.terrain._running == 0 and G.terrain._want.is_empty(), 60.0)
+	var holes := 0
+	var late := 0
+	for f in 160:
+		if f < 44 and f % 4 == 0:
+			for i in 7:
+				var a := i * TAU / 6.0
+				G.terrain.dig(c + (Vector3(cos(a), 0, sin(a)) * 1.6 if i < 6 else Vector3.ZERO) - Vector3(0, 0.125 * f, 0), 1.1, 0.98)
+		await t.get_tree().physics_frame
+		await t.get_tree().process_frame
+		var hit := G.ray(c + Vector3(0, 4, 0), c - Vector3(0, 40, 0), G.LAYER_TERRAIN)
+		if hit.is_empty():
+			holes += 1
+		elif absf((hit.position as Vector3).y - G.world.surface(c.x, c.z, c.y + 4.0)) > 0.6:
+			late = f
+	t.ok(holes == 0, "быстрая копка: кадров с пустотой под ямой %d" % holes)
+	t.ok(late < 100, "быстрая копка: земля догнала лопату на кадре %d, копали до 40" % late)
+	await t.shot("d_fast")

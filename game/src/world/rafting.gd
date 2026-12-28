@@ -364,10 +364,12 @@ static func _bank(p: Vector3, to: Vector3, far: float) -> Vector3:
 
 ## Перегон: житель стоит на корме связки и правит рулевым веслом. Возвращает шаг для Person.
 static func ride(a: Vector3, b: Vector3, n := 3) -> Dictionary:
-	var box := {"n": null, "k": 0.0, "a": a, "b": b}
+	var box := {"n": null, "k": 0.0, "a": a, "b": b, "q": null, "on": false}
 	return {"go": Vector3.INF, "r": 1.0, "do": "helm" if n > 0 else "row", "t": 999.0, "carry": "", "fn": Callable(), "undo": func() -> void:
 			if is_instance_valid(box.n):
-				(box.n as Node).queue_free(),
+				if is_instance_valid(box.q):
+					ashore(box.q, _hull(box.n), box.a if float(box.k) < 0.5 else box.b)
+				let_go(box.n),
 		"ride": func(q: Person, dt: float) -> bool:
 			if not is_instance_valid(box.n):
 				if n > 0:
@@ -387,7 +389,9 @@ static func ride(a: Vector3, b: Vector3, n := 3) -> Dictionary:
 					(box.n as Node3D).add_child(m)
 				G.loose.get_parent().add_child(box.n)
 				G.snd.any("splash", 3, a, -4.0)
-			box.k = float(box.k) + dt * 1.9 / a.distance_to(b)
+			box.q = q
+			if box.on:
+				box.k = float(box.k) + dt * 1.9 / a.distance_to(b)
 			var p: Vector3 = (box.a as Vector3).lerp(box.b, minf(1.0, box.k))
 			var l := G.water.level(p)
 			p.y = (l if l > -900.0 else a.y) + 0.06
@@ -395,17 +399,57 @@ static func ride(a: Vector3, b: Vector3, n := 3) -> Dictionary:
 			x = x.normalized()
 			if n > 0:
 				(box.n as LogRaft).put(p, atan2(-x.x, -x.z), float(box.k) < 0.02)
+				if not box.on:
+					box.on = true
+					Boarding.join(q, (box.n as LogRaft).global_transform * (LogRaft.seat(0)[0] as Vector3), box.n)  # с берега на плот ступают
+					if q.boarding:
+						return false
 				LogRaft.stand(q, (box.n as LogRaft).global_transform, 0)
 			else:
 				(box.n as Node3D).global_transform = Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), p)
+				box.on = true
+				q.set_meta("dory", box.n)
 				q.global_position = p + Vector3(0, 0.30, 0) - x * 0.3
 				q._yaw = atan2(-x.x, -x.z)
 			q.velocity = Vector3.ZERO
 			if float(box.k) >= 1.0:
-				(box.n as Node).queue_free()
-				q.global_position = b + Vector3(0, 0.6, 0)
+				# Доплыл: сходит через борт на берег, а плот под ним не исчезает. В шлюпке у борта судна остаётся сидеть.
+				if n > 0 or Boarding.landing(p) != Vector3.INF:
+					ashore(q, _hull(box.n), b)
+				let_go(box.n, 0.0 if n > 0 else 2.5)
 				return true
 			return false}
+
+
+## Чьим корпусом мерить: у шлюпки он повёрнут внутри своего узла.
+static func _hull(n: Node3D) -> Node3D:
+	return n if n is LogRaft else n.get_child(0) as Node3D
+
+
+## С плота или шлюпки на ближний берег: через борт, а дальше вброд или вплавь. near - куда, если вброд не выйти.
+static func ashore(q: Person, hull: Node3D, near: Vector3) -> void:
+	if q.dead or q._drop_v > 0.0 or not q.is_inside_tree() or q.is_queued_for_deletion() or not is_instance_valid(hull) or not hull.is_inside_tree():
+		return
+	if not Boarding.holds(hull, q.global_position):
+		if q.boarding and is_same(q.boarding.base, hull):
+			q.boarding = null  # ещё не ступил: остаётся на берегу
+			q.collision_layer = G.LAYER_BODY
+		return
+	var to := Boarding.landing(hull.global_position, 14.0, 1.8)
+	if to == Vector3.INF:
+		to = Vector3(near.x, Boarding.sole(near), near.z)
+	Boarding.send(q, to + Vector3(0, 0.05, 0), null, null, Callable(), hull)
+
+
+## Плот больше не нужен: пропадает, когда с него сошли.
+static func let_go(n: Node3D, least := 0.0) -> void:
+	var left := 20.0
+	await G.tree.create_timer(least + 0.1).timeout
+	while is_instance_valid(n) and n.is_inside_tree() and left > 0.0 and G.folk.people.any(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).boarding != null and not (q as Person).boarding.soil and (q as Person).global_position.distance_to(n.global_position) < 4.0):
+		left -= 0.3
+		await G.tree.create_timer(0.3).timeout
+	if is_instance_valid(n):
+		n.queue_free()
 
 
 ## Посадить новое на месте срубленного. it - срубленное дерево.

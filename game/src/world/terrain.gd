@@ -11,6 +11,7 @@ var radius := 2
 var _chunks: Dictionary = {}  # Vector3i -> {mi, body, parts}, части - {mi, body} по номеру 8-метровой клетки
 var _flying: Dictionary = {}  # Vector3i -> сколько сборок куска целиком в работе
 var _part_ver: Dictionary = {}
+var _part_shown: Dictionary = {}  # часть -> какая её правка уже стоит на месте
 var _grass_dirty: Dictionary = {}
 var _grass_wait := 0.0
 var _want: Dictionary = {}  # Vector3i -> версия, которую ждём
@@ -160,24 +161,68 @@ func progress() -> float:
 
 ## Земля изменилась: перестроить задетые части вне очереди. d - ответ ядра на правку.
 func refresh(d: Dictionary) -> void:
-	var items: Array = []
-	var whole := {}
 	for p: Vector3i in d.parts:
 		var c := Vector3i(p.x >> 1, p.y >> 1, p.z >> 1)
 		if _chunks.has(c):
-			_part_ver[p] = int(_part_ver.get(p, 0)) + 1
-			items.append([p, true, _part_ver[p]])
+			_due[p] = true
+			_due_cols[Vector2i(c.x, c.z)] = true
 		elif _flying.has(c):
-			whole[c] = true
-	if not items.is_empty():
-		_build(items)
-	for c: Vector3i in whole:
-		_start(c)
+			_due_whole[c] = true
+		elif maxi(absi(c.x - _center.x), absi(c.z - _center.z)) <= radius and absi(c.y - _center.y) <= 3:
+			_dug_new[c] = true
+			_start(c)  # докопались до куска, которого под землёй ещё не было: без него в дне ямы зияла бы пустота
+	_dig_on()
 	for k: Vector3i in d.chunks:
 		_grass_dirty[k] = true
 	if G.flora != null:
 		G.flora.dug(d.chunks)
 	_grass_wait = 0.4
+
+
+var _due: Dictionary = {}  # части, которые копнули, а строить ещё не начали
+var _due_cols: Dictionary = {}  # столбы кусков, в которых они лежат
+var _due_whole: Dictionary = {}  # куски, которые копнули, пока их лепят впервые
+var _dug_new: Dictionary = {}  # куски, до которых докопались, а их ещё ни разу не было
+var _dig_runs := 0
+const DIG_RUNS := 2  # столько правок земли строятся разом
+
+
+## Начать строить накопанное. Удары чаще, чем строится земля, складываются в одну правку: раньше каждая новая отменяла все прежние, и пока
+## копают, на экране и под ногами стояла старая земля, а рядом с ней кое-где новая - со щелью в пустоту.
+func _dig_on() -> void:
+	for c: Vector3i in _due_whole.keys():
+		if not _flying.has(c):
+			_due_whole.erase(c)
+			if _chunks.has(c):
+				_start(c)
+	if _due.is_empty() or _dig_runs >= DIG_RUNS:
+		return
+	var items: Array = []
+	for p: Vector3i in _due:
+		if _chunks.has(Vector3i(p.x >> 1, p.y >> 1, p.z >> 1)):
+			_part_ver[p] = int(_part_ver.get(p, 0)) + 1
+			items.append([p, true, _part_ver[p]])
+	_due.clear()
+	_due_cols.clear()
+	if not items.is_empty():
+		_dig_runs += 1
+		_build(items)
+
+
+## Не ждёт ли правка соседа снизу, которого ещё ни разу не было: встают они в одном кадре.
+func _alone(batch: Dictionary) -> bool:
+	if batch.chunk != null:
+		return false
+	for g: Array in batch.got:
+		for d: Vector3i in [Vector3i.DOWN, Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK]:
+			var n: Vector3i = g[0] + d
+			var c := Vector3i(n.x >> 1, n.y >> 1, n.z >> 1)
+			if _dug_new.has(c):
+				if _chunks.has(c) or not _flying.has(c):
+					_dug_new.erase(c)
+				else:
+					return true
+	return false
 
 
 ## Земля та же, а рисунок на ней другой (протоптали дорогу): перестроим кусок, как только разойдёмся со срочным.
@@ -207,11 +252,11 @@ var _digs: Dictionary = {}  # столб кусков -> сколько прав
 
 ## Копают ли сейчас в этой плитке или рядом: старая земля ещё не сменилась новой.
 func digging(k: Vector2i) -> bool:
-	if _digs.is_empty():
+	if _digs.is_empty() and _due_cols.is_empty():
 		return false
 	for dx in range(-1, 2):
 		for dz in range(-1, 2):
-			if _digs.has(k + Vector2i(dx, dz)):
+			if _digs.has(k + Vector2i(dx, dz)) or _due_cols.has(k + Vector2i(dx, dz)):
 				return true
 	return false
 
@@ -377,9 +422,9 @@ func _each_frame(dt: float) -> void:
 	var most := G.us(1500 if got.size() + _want.size() < 7 else 3000)  # отстаём - берём больше
 	var ours: bool = not play or not got.any(func(b: Dictionary) -> bool: return b.chunk != null) or G.turn(&"земля", 2.0 if got.size() + _want.size() < 7 else 4.0)
 	for i in got.size():
-		if not ours and got[i].chunk != null:
+		if not ours and got[i].chunk != null or _alone(got[i]):
 			_lock.lock()
-			_ripe.append(got[i])  # не наш кадр; копка не ждёт никого
+			_ripe.append(got[i])  # не наш кадр; копка не ждёт никого, кроме нового куска под собой
 			_lock.unlock()
 			continue
 		var full := n > 0 and Time.get_ticks_usec() - began > most
@@ -391,8 +436,11 @@ func _each_frame(dt: float) -> void:
 			_lock.unlock()
 			break
 		_running -= 1
+		if got[i].chunk == null:
+			_dig_runs -= 1
 		n += 1 if _apply(got[i]) else 0
 		Laps.made(&"кусок земли")
+	_dig_on()
 	G.spent(began)
 	if not _grass_dirty.is_empty():
 		_grass_wait -= dt
@@ -494,10 +542,12 @@ func _apply(batch: Dictionary) -> bool:
 		var part: bool = g[1]
 		var k: Vector3i = g[0]
 		var c := Vector3i(k.x >> 1, k.y >> 1, k.z >> 1) if part else k
-		if not _chunks.has(c) or part and _part_ver.get(k, 0) != g[2]:
+		if not _chunks.has(c) or part and int(_part_shown.get(k, 0)) > int(g[2]):
 			if g.size() > 8:
 				_free_piece(g[8])
 			continue
+		if part:
+			_part_shown[k] = g[2]
 		if g.size() > 8:
 			var made: Dictionary = g[8]
 			var was: Dictionary = _chunks[c].parts.get(k, {}) if part else _chunks[c]

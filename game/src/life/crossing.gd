@@ -327,7 +327,17 @@ func _board(q: Person, m: Dictionary, side: int) -> Array:
 	var at := shore(r, side)
 	var id := q.get_instance_id()
 	return [{"go": at, "r": 2.0, "do": "wait", "t": 0.3, "wait": 60.0, "carry": "", "fn": Callable()},
-		{"go": Vector3.INF, "r": 1.0, "do": LogRaft.seat(m.seat)[1], "t": 999.0, "carry": "", "fn": Callable(), "undo": func() -> void: m.on = false, "ride": func(p: Person, _dt: float) -> bool: return _sail(p, id, 1 - side)}]
+		{"go": Vector3.INF, "r": 1.0, "do": LogRaft.seat(m.seat)[1], "t": 999.0, "carry": "", "fn": Callable(), "undo": func() -> void:
+			if m.on:
+				m.on = false
+				_quit(m, r), "ride": func(p: Person, _dt: float) -> bool: return _sail(p, id, 1 - side)}]
+
+
+## Отозвали посреди переправы: сходит с плота и добирается до ближнего берега сам, а не остаётся в воздухе там, где был плот.
+func _quit(m: Dictionary, r: Dictionary) -> void:
+	var n: Variant = _nodes.get(int(r.id))
+	if is_instance_valid(m.q) and is_instance_valid(n):
+		Rafting.ashore(m.q, n, shore(r, int(r.side) if float(r.k) < 0.5 else 1 - int(r.side)))
 
 
 func _sail(q: Person, id: int, to: int) -> bool:
@@ -537,9 +547,16 @@ func _run(dt: float) -> void:
 		elif float(m.seen) > 25.0:
 			_men.erase(id)  # отозвали на другое дело
 	var all := used()
-	if all.is_empty() or _men.is_empty() and float(trip.t) > 30.0 or G.sky.hour() > 19.5 or G.sky.hour() < 5.0:
+	if all.is_empty() or _men.is_empty() and float(trip.t) > 30.0:
 		settle()
 		return
+	if (G.sky.hour() > 19.5 or G.sky.hour() < 5.0) and all.all(func(r: Dictionary) -> bool: return float(r.k) <= 0.0):
+		# Стемнело. Кто на воде, тот доплывает; с того берега сперва возвращаются.
+		if all.all(func(r: Dictionary) -> bool: return int(r.side) == 0) or trip.stage == "back" and float(trip.t) > 120.0:
+			settle()
+			return
+		if trip.stage != "back":
+			_stage("back")
 	match str(trip.stage):
 		"build":
 			if all.all(func(r: Dictionary) -> bool: return int(r.tie) >= 2):
@@ -620,15 +637,11 @@ func settle() -> void:
 	close()
 	for m: Dictionary in men:
 		if is_instance_valid(m.q) and m.on:
-			var q: Person = m.q
-			var r := raft(m.raft)
-			q._drop_steps()
-			var to := shore(r, int(r.side)) + Vector3(0, 0.4, 0)
-			if Rim.leap(q.global_position, to):
-				q.global_position = to
-			else:
-				Boarding.send(q, to)  # на виду сходит сам
+			(m.q as Person)._drop_steps()  # сходит сам, см. _quit
 	for r: Dictionary in rafts:
+		if (int(r.side) != 0 or float(r.k) > 0.0) and is_instance_valid(_nodes.get(int(r.id))):
+			Rafting.let_go(_nodes[int(r.id)])  # с этого ещё сходят, а свой стоит у берега
+			_nodes.erase(int(r.id))
 		r.side = 0
 		r.k = 0.0
 		for what: String in r.load:
@@ -642,7 +655,7 @@ func drop() -> void:
 	settle()
 	for id: int in _nodes:
 		if is_instance_valid(_nodes[id]):
-			(_nodes[id] as Node).queue_free()
+			Rafting.let_go(_nodes[id])
 	_nodes.clear()
 
 

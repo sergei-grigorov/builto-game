@@ -1820,6 +1820,11 @@ func _steer(t: Dictionary, s: Vehicle, want: float, rate: float, pace: float) ->
 		for h: float in [want, want * 0.4, 0.0, 1.0, -1.0]:
 			var n := _free_for(t, o, near, p, yaw, h, rate, pace * k)
 			if n >= AHEAD:
+				# Дорога сзади или сбоку, а повернуть туда не дают стенки: дальше от неё не уходят. Чуть проходят вперёд, а не вышло -
+				# встают, и новый путь начинается с разворота на месте, см. _anew.
+				t.astray = float(t.get("astray", 0.0)) + 0.5 if absf(want) > 0.6 and h * want < 0.5 * want * want else 0.0
+				if float(t.astray) > 4.0:
+					return [0.0, 0.0]
 				return [INF if h == want and k == 1.0 else h, k]
 			if n > most:
 				most = n
@@ -1852,6 +1857,8 @@ func _anew(t: Dictionary, s: Vehicle, dt: float) -> bool:
 		if q.way == null:
 			return false
 		_leads.erase(id)
+		if s.global_position.distance_to(q.here) > 0.7 or absf(angle_difference(s.global_rotation.y, float(q.yaw))) > 0.03:
+			return false  # пока считали, нашёлся свободный руль, и судно ушло: дорога от прежнего места повела бы сквозь причал
 		if (q.way as Array).is_empty():
 			t.shut = int(t.get("shut", 0)) + 1
 			if int(t.shut) > 4:
@@ -1862,9 +1869,15 @@ func _anew(t: Dictionary, s: Vehicle, dt: float) -> bool:
 			return false
 		t.erase("shut")
 		t.erase("helm")
+		t.erase("astray")
 		t.way = (q.way as Array).map(func(p: Vector3) -> Array: return G.arr(p))
 		t.cast = G.arr(q.ends[0][-1])
-		t.path = _off_wall(t, s, q.ends[0])
+		if (q.ends[0] as Array).size() < 2:
+			var o := Warp.by_hull(s, str(t.plan))
+			var near: Array = (_fences.get(id, [0, []]) as Array)[1]
+			t.path = _off_wall(t, s, q.ends[0]) if Warp.open(o, s.global_position, minf(float(t.need), _deep(s.global_position)), near) else _swing(t, s, o, near)
+		else:
+			t.path = _off_wall(t, s, q.ends[0])
 		t.k = 0.0
 		t.v = 0.0
 		t.r = 0.0
@@ -1872,13 +1885,44 @@ func _anew(t: Dictionary, s: Vehicle, dt: float) -> bool:
 			t.leg = "cast"
 		return true
 	t.idle = float(t.get("idle", 0.0)) + dt
-	if float(t.idle) < 5.0 or absf(float(t.v)) > 0.1:
+	if float(t.idle) < 2.0 or absf(float(t.v)) > 0.1:
 		return false
 	t.idle = 0.0
-	q = {"way": null, "t": t}
+	q = {"way": null, "t": t, "here": s.global_position, "yaw": s.global_rotation.y}
 	_leads[id] = q
 	_survey(q, str(t.plan), {"at": G.arr(s.global_position), "yaw": s.global_rotation.y, "gate": G.arr(s.global_position), "afloat": true}, t.spot, s)
 	return false
+
+
+## Круга чистой воды рядом нет: ищут место вдоль своего курса, где корпус повернётся на фарватер, никого не задев. Нет и такого -
+## трогаются как есть и доворачивают на малом ходу.
+func _swing(t: Dictionary, s: Vehicle, o: Array, walls: Array) -> Array:
+	var p := s.global_position
+	var yaw := s.global_rotation.y
+	var f := Vector3(-sin(yaw), 0, -cos(yaw))
+	var side := Vector3(-f.z, 0, f.x)
+	var l := float(o[0][1])
+	var near := walls.filter(func(w: Array) -> bool: return Warp.gap(G.flat(p), w) < Warp.reach(o) + 40.0)
+	# На развороте корма и нос проходят и над отмелью, лишь бы не легли на неё.
+	var least := minf(float(t.need), _deep(p)) * 0.5
+	var clear := func(at: Vector3, to: float) -> bool: return not Warp.hits(o, at, to, near, 0.3) and _deep(at + Vector3(-sin(to), 0, -cos(to)) * l * 0.8) >= least and _deep(at - Vector3(-sin(to), 0, -cos(to)) * l * 0.8) >= least
+	var had: Array = t.cast
+	for far: float in [0.0, 4.0, 8.0, 12.0, 18.0, 24.0, 32.0]:
+		for d: Vector3 in [f, -f, side, -side, f + side, f - side, side - f, -f - side]:
+			var at := p + d * far
+			t.cast = G.arr(at)
+			var end := _facing(t, s)
+			var ok := true
+			for i in range(1, ceili(far) + 1):
+				ok = ok and clear.call(p + d * far * i / ceilf(far), yaw)
+			for i in range(1, 13):
+				ok = ok and clear.call(at, lerp_angle(yaw, end, i / 12.0))
+			if ok:
+				return _off_wall(t, s, [p, at] if far > 0.0 else [p])
+			if far == 0.0:
+				break
+	t.cast = had
+	return []
 
 
 ## Впереди чужое судно на ходу или в дрейфе - обходят, сперва вправо, а нет там воды - гасят ход и ждут. Стоящих на якоре и у причала

@@ -85,7 +85,9 @@ class Meter extends Node:
 					var o := (p - (e[0] as Vector3)).rotated(Vector3.UP, -float(e[1]))
 					return absf(o.x) < 2.0 and absf(o.z) < 4.2)
 			for n: Node in G.folk.get_children():
-				near = near or (n is Tender or n is Skiff) and _by(n as Node3D, p)
+				near = near or (n is Tender or n is Skiff or n is LogRaft) and _by(n as Node3D, p)
+			for n: Node in G.loose.get_parent().get_children():
+				near = near or n is LogRaft and _by(n as Node3D, p)  # связка брёвен, пока она под ним
 			for g: Node in G.tree.get_nodes_in_group("gangway"):
 				var plank := g as Wares.Gangway
 				if is_instance_valid(plank.ship):  # по доске: только если она нарисована

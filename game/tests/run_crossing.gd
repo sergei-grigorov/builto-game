@@ -1,5 +1,5 @@
 extends RefCounted
-## Переправа за добычей: прикидка ходок (e), артель деревни за лесом (c), отряд за камнем (s), запись (p).
+## Переправа за добычей: прикидка ходок (e), артель деревни за лесом (c), отряд за камнем (s), запись (p), связка в одиночку (o).
 
 var T: Node
 
@@ -7,7 +7,7 @@ var T: Node
 func run(t: Node, seed_v: int) -> void:
 	T = t
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "ecsp"
+	var only: String = a[3] if a.size() > 3 else "ecspo"
 	if only.contains("e"):
 		_reckon()
 	await t.begin(seed_v)
@@ -20,6 +20,52 @@ func run(t: Node, seed_v: int) -> void:
 		await _squad()
 	if only.contains("p"):
 		await _saved()
+	if only.contains("o"):
+		await _solo()
+
+
+## Один на связке: доплыл или отозвали посреди реки - сходит через борт, а не висит там, где была связка.
+func _solo() -> void:
+	var r: Array = await _river(G.player.global_position, 16.0)
+	T.ok(not r.is_empty(), "река для связки нашлась")
+	if r.is_empty():
+		return
+	var a := G.vec(r[2].a)
+	var b := G.vec(r[2].b)
+	G.player.set_physics_process(false)
+	G.player.global_position = G.vec(r[2].la) + Vector3(0, 9, 0)
+	await T.sec(6.0)
+	var v: Dictionary = G.folk.around(G.player.global_position, 3)[0]
+	for how: String in ["доплыл", "отозвали посреди реки"]:
+		var cut := how != "доплыл"
+		var q := Brain.spawn(v, 71, "hunter", G.vec(r[2].la) + Vector3(0, 0.2, 0), Brain.new(), true)
+		q.global_position = G.vec(r[2].la) + Vector3(0, 0.2, 0)
+		await T.sec(0.5)
+		q._drop_steps()
+		q.brain = null
+		q._steps = [Rafting.ride(a, b)]
+		q._on = false
+		var fell := 0
+		var rode := false
+		var last := 0.0
+		for i in 1200:
+			await T.get_tree().physics_frame
+			if not is_instance_valid(q) or q.dead:
+				break
+			fell += int(q._drop_v > 0.0)
+			var at_sea: bool = not q._steps.is_empty() and q._steps[0].has("ride") and q.boarding == null and q._placed
+			rode = rode or at_sea
+			if cut and at_sea and G.flat(q.global_position - a).length() > a.distance_to(b) * 0.4:
+				q._drop_steps()
+				cut = false
+			if rode and q._steps.is_empty():
+				last += 1.0 / 60.0
+				if last > 6.0:
+					break
+		var bed := Boarding.sole(q.global_position)
+		T.ok(rode and last > 0.0 and fell == 0 and absf(q.global_position.y - bed) < 0.6, "%s: сошёл сам, падал шагов %d, над опорой %.2f м" % [how, fell, q.global_position.y - bed])
+		G.folk.people.erase(q)
+		q.queue_free()
 
 
 ## Возят имеющимися, пока ходок в меру; вяжут ровно столько, чтобы уложиться.

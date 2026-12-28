@@ -983,7 +983,7 @@ func _live(w: Dictionary, k: String, walls: Array) -> void:
 		for i in 60 * 400:
 			await T.get_tree().physics_frame
 			hit += 1 if Warp.hits(hull, s.global_position, s.global_rotation.y, walls) else 0
-			if not t.leg in ["out", "dock"]:
+			if not t.leg in ["out", "dock", "cast"]:  # cast посреди пути - разворот на месте по новой дороге, а не конец рейса
 				break
 		T.ok(t.leg == "stay" and s.global_position.distance_to(home) < 1.5 and hit == 0, "%s: игра подвела судно к стенке, шагов корпуса в причале %d, до места %.1f, нога %s" % [k, hit, s.global_position.distance_to(home), t.leg])
 	Engine.time_scale = 1.0
