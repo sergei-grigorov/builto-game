@@ -1318,8 +1318,8 @@ func _stand_up(dt: float, d: float, was: float) -> void:
 		if state == "walk" and _way.is_empty():
 			var over := G.ray(p + Vector3(0, 1.9, 0), p + Vector3(0, 0.75, 0), G.LAYER_BUILD)
 			var slab: Build.Piece = G.build.piece_at(over.collider, over.shape) if not over.is_empty() else null
-			if slab and slab.item in ["block", "ashlar", "log"] and AABB(-slab.size * 0.5, slab.size).has_point(slab.xf.affine_inverse() * (p + Vector3(0, 0.4, 0))):
-				_shed(p, over, dt)
+			if slab and slab.item in ["block", "ashlar", "log"] and AABB(-slab.size * 0.5, slab.size).has_point(slab.xf.affine_inverse() * (p + Vector3(0, maxf(_rise_to, 0.0) + 0.4, 0))):
+				_shed(p, over, dt)  # считая от того, на чём стоит: с нижнего бревна верхнее - уже стена
 			elif not over.is_empty() and not is_nan(lofty(over)) and lofty(over) < p.y + maxf(_rise_to, 0.0) + 0.3:
 				_shed(p, over, dt)  # бочка или стол на полу выше рельефа: с рельефа луч их не доставал
 		if _rise_to > 0.1 and _rise_to <= STEP:
@@ -1400,7 +1400,7 @@ static func clear_out(xf: Transform3D, half: Vector3) -> void:
 		if not is_instance_valid(v):
 			continue
 		var q := v as Person
-		if q.dead or q.boarding != null or q._afloat or not q._way.is_empty() or not q.is_inside_tree() or q.global_position.distance_squared_to(xf.origin) > 100.0:
+		if q.dead or q.boarding != null or q._afloat or q._placed or q.state in ["sit", "sleep"] or not q._way.is_empty() or not q.is_inside_tree() or q.global_position.distance_squared_to(xf.origin) > 100.0:
 			continue
 		var p := q.global_position
 		var o := xf.affine_inverse() * (p + Vector3(0, 0.2, 0))
@@ -1775,6 +1775,20 @@ func _stoop(dt: float) -> void:
 ## когда он идёт на них. Отдаёт [куда идти, как быстро, шаг в сторону лицом к игроку].
 const ELBOW := 1.7
 
+## Можно ли туда свернуть: впереди не стена и не край, за которым вода.
+func _passable(w: Vector3) -> bool:
+	var p := global_position
+	var c := p + Vector3(0, 0.6, 0)
+	if not G.ray(c, c + w * 1.6, collision_mask, [get_rid()]).is_empty():
+		return false
+	for k: float in [0.7, 1.5]:
+		var at := p + w * k
+		var l := G.water.level(at)
+		if l > -900.0 and p.y > l - 0.3 and not _footed(at, p.y, l):
+			return false
+	return true
+
+
 const ROUND_FROM := 7.0  # м: отсюда уже берут стороной, а не сворачивают под ногами
 
 var _aside := false
@@ -1805,7 +1819,7 @@ func _give_way(dir: Vector3, sp: float) -> Array:
 		var side := signf(u.dot(Vector3.UP.cross(out)))
 		var past := Vector3.UP.cross(out) * (side if side != 0.0 else 1.0)
 		if r < room:
-			return [(past + out * 0.8) if u.dot(out) < 0.4 else dir, sp, Vector3.ZERO]
+			return [(past + out * 0.8) if u.dot(out) < 0.4 and _passable((past + out * 0.8).normalized()) else dir, sp, Vector3.ZERO]
 		var on := -me.dot(u)  # сколько до самого близкого места на пути
 		if on <= 0.0:
 			_round = 0.0
@@ -1829,12 +1843,15 @@ func _give_way(dir: Vector3, sp: float) -> Array:
 		var across := Vector3.UP.cross(out)
 		if _round == 0.0:
 			_round = side if side != 0.0 else 1.0
-			var c := global_position + Vector3(0, 0.6, 0)
-			var one := -out * cos(k) + across * sin(k) * _round
-			var two := -out * cos(k) - across * sin(k) * _round
-			if not G.ray(c, c + one * 1.6, collision_mask, [get_rid()]).is_empty() and G.ray(c, c + two * 1.6, collision_mask, [get_rid()]).is_empty():
-				_round = -_round  # с той стороны стена
-		return [(-out * cos(k) + across * sin(k) * _round) * dir.length(), sp, Vector3.ZERO]
+		var one := -out * cos(k) + across * sin(k) * _round
+		if not _passable(one):
+			# С той стороны стена или край причала: берёт другой, а нет и её - идёт как шёл, но не в воду.
+			one = -out * cos(k) - across * sin(k) * _round
+			if not _passable(one):
+				return [dir, sp, Vector3.ZERO]
+			_round = -_round
+		# Начинает забирать понемногу: на самой границе иначе вилял бы, то замечая игрока, то нет.
+		return [u.rotated(Vector3.UP, u.signed_angle_to(one, Vector3.UP) * smoothstep(ROUND_FROM, 4.5, r)) * dir.length(), sp, Vector3.ZERO]
 	# Стоит: игрок подошёл вплотную - отступает, не поворачиваясь спиной; идёт на него - уходит вбок.
 	if r > room + (0.10 if _aside else -0.25):
 		_aside = false

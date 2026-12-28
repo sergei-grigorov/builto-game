@@ -386,6 +386,8 @@ func _boats(m: Meter, w: Dictionary, mins: float, f: Transform3D) -> void:
 		for q: Variant in men:
 			if is_instance_valid(q):
 				wet += int((q as Person)._afloat)
+				if (q as Person)._afloat and wet == 1:
+					print("      поплыл через %.1f с: %s у %s, до лодки %.1f м, до игрока %.1f, лезет %s, дело %s" % [i * 0.4, (q as Person).pname, (q as Person).global_position.snappedf(0.01), (q as Person).global_position.distance_to(o.global_position) if is_instance_valid(o) else -1.0, (q as Person).global_position.distance_to(P.global_position), (q as Person).boarding != null, (q as Person).brain.label(q).replace("\n", " ") if (q as Person).brain else "-"])
 				if i == 4:
 					await T.aim((q as Person).global_position)
 					await T.shot("ft_leave")
