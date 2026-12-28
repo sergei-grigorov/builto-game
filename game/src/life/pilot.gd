@@ -25,6 +25,7 @@ var _yaw := 0.0
 var _from := Vector3.ZERO  # начало отрезка
 var _best := 1e9
 var _vain := 0.0
+var _drag := 0.0  # сколько уже стаскивают с грунта, а оно ни с места, с
 var _boats: Array[Vehicle] = []  # отвязанные с дороги
 var _log := OS.has_environment("BUILTO_HELM")
 
@@ -79,7 +80,7 @@ func steer(b: Mate, dt: float) -> bool:
 		if _due > 0.0 and _due < (240.0 if v.water > 0.12 else 45.0):
 			_still = minf(_still, 3.0)
 		_route = _way_of(b)
-		if not (_asked or fresh and _barred() or _still > 7.0 or _circles(dt)):
+		if not (_asked or fresh and _barred() or _still > (3.0 if v.stuck else 7.0) or _circles(dt)):
 			return false
 		_asked = false
 		_still = 0.0
@@ -116,6 +117,7 @@ func _rigging(b: Mate) -> bool:
 var _route: Array = []  # капитан ведёт в порт или к берегу: по каким точкам
 var _aim := -1  # клетка, куда вывести по этой дороге, -1 - просто на простор
 var _near := 1e9  # как близко уже подходили к концу дороги
+var _peg := Vector3.INF  # без дороги капитана: вокруг какого места топчутся
 var _slack := 0.0  # и сколько с тех пор топчутся
 
 
@@ -128,9 +130,17 @@ static func _way_of(b: Mate) -> Array:
 ## Идёт к месту, а ближе не становится: в узком месте под парусами кружит от берега к берегу.
 func _circles(dt: float) -> bool:
 	if _route.is_empty():
+		# Идут, куда велел игрок, на мелком месте: галсами туда и обратно, а с него ни шагу. Простора вокруг нет - выводят людьми.
 		_near = 1e9
+		if G.flat(v.global_position - _peg).length() > maxf(12.0, v._len):
+			_peg = v.global_position
+			_slack = 0.0
+		_slack += dt
+		if _slack < 30.0:
+			return false
+		_peg = v.global_position
 		_slack = 0.0
-		return false
+		return depth(_peg) < v.draft() + 1.5
 	var left := G.flat((_route[0] as Vector3) - v.global_position).length()
 	for i in _route.size() - 1:
 		left += G.flat((_route[i + 1] as Vector3) - (_route[i] as Vector3)).length()
@@ -680,6 +690,8 @@ func _search() -> bool:
 			if _done.has(Vector3i(n[0], n[1], h)) or _fits(n[0], n[1], h) == 0 or _fits(n[0], n[1], int(n[2]) if e > 0 else h, 0.5) == 0:
 				continue
 			var g := float(n[4]) + v._len * 0.28
+			if _low < _well and maxi(absi(int(n[0])), absi(int(n[1]))) <= 2:
+				g += v._len  # на мели не разворачивают: сперва сходят с неё
 			_node.append([n[0], n[1], h, i, g])
 			_push(g + _left(p) * 1.4, _node.size() - 1)
 	return false
@@ -767,12 +779,19 @@ func _keep(dt: float) -> void:
 	_move((_at - v.global_position) * Vector3(1, 0, 1) * 0.5, _yaw, dt)
 
 
-func _move(want: Vector3, yaw: float, _dt: float) -> void:
+func _move(want: Vector3, yaw: float, dt: float) -> void:
 	v.sleeping = false
 	var a := (want.limit_length(0.8) - v.linear_velocity * Vector3(1, 0, 1)) * 4.0
-	v.apply_central_force(a.limit_length(2.8) * v.mass)
+	# Сидит на дне и не поддаётся: наваливаются разом, чем дальше, тем крепче, и вывешивают корпус шестами и плечом.
+	var sits: bool = stage == "go" and v._touch()
 	var off := angle_difference(v.global_rotation.y, yaw)
-	v.apply_torque(Vector3.UP * v.mass * v._len * v._len / 12.0 * clampf((clampf(off * 0.8, -0.16, 0.16) - v.angular_velocity.y) * 3.0, -0.6, 0.6))
+	var slow := v.linear_velocity.dot(want.normalized()) < want.length() * 0.5
+	if sits and want.length() < 0.3 and absf(off) > 0.1:
+		slow = absf(v.angular_velocity.y) < 0.05  # на месте только доворачивают
+	_drag = minf(4.0, _drag + dt) if sits and slow else maxf(0.0, _drag - dt * 2.0)
+	var push := 2.8 + _drag * 1.7
+	v.apply_central_force((a.normalized() * push if sits and _drag > 0.5 and slow else a.limit_length(push)) * v.mass + Vector3(0, v.mass * _drag, 0))
+	v.apply_torque(Vector3.UP * v.mass * v._len * v._len / 12.0 * clampf((clampf(off * 0.8, -0.16, 0.16) - v.angular_velocity.y) * (3.0 + _drag * 3.0), -0.6 - _drag * 0.6, 0.6 + _drag * 0.6))
 
 
 func _lead(b: Mate, dt: float) -> void:

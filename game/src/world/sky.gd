@@ -32,6 +32,7 @@ var _flakes: CPUParticles3D
 var _flash := 0.0
 var _drift := 0.0
 var _cave := 0.0
+var haze := Vector2.ZERO  # где дымка начинается и где закрывает всё, м
 var _env: Environment
 var _shut := 0.0  # насколько над головой закрыто
 var _tick := 0.0
@@ -376,6 +377,8 @@ func _apply() -> void:
 		k *= _shut * (0.45 + 0.55 * _cave)  # темнеет от свода над головой, а не от глубины: в открытую яму светит небо
 		shade = shade.lerp(Vector3(0.050, 0.052, 0.064), k)
 		fog_c = fog_c.lerp(Color("121018"), _cave)
+		# Темнота сгущается раньше, чем кончается загруженная земля (32 м): иначе дальний свод обрывается ровным пятном.
+		begin = lerpf(begin, 10.0, _cave)
 		end = lerpf(end, 30.0, _cave)
 		thick = lerpf(thick, 1.0, _cave)
 		sun *= 1.0 - _cave
@@ -388,6 +391,7 @@ func _apply() -> void:
 	sun += Vector3.ONE * _flash * 1.5
 	RenderingServer.global_shader_parameter_set("sun_light", Vector4(sun.x, sun.y, sun.z, 0.0))
 	var fl := fog_c.srgb_to_linear()
+	haze = Vector2(begin, end)
 	RenderingServer.global_shader_parameter_set("fog_tint", Vector4(fl.r, fl.g, fl.b, begin))
 	RenderingServer.global_shader_parameter_set("fog_span", Vector4(1.0 / maxf(end - begin, 1.0), thick, 0.0, 0.0))
 	_mat.set_shader_parameter("hor", hor)
