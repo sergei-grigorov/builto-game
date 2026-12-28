@@ -81,6 +81,10 @@ class Meter extends Node:
 			for c: Dockside.Craft in G.folk.dockside.craft.values():
 				# Отвезли и вышли: лодка снова из тех, что стоят у берега рядом и нарисованы все разом, узла у неё нет.
 				near = near or c._idle.any(func(e: Array) -> bool: return G.flat(e[0]).distance_to(G.flat(p)) < 3.4)
+			for g: Node in G.tree.get_nodes_in_group("gangway"):
+				var plank := g as Wares.Gangway
+				if is_instance_valid(plank.ship):  # по доске: только если она нарисована
+					near = near or Geometry3D.get_closest_point_to_segment(p, plank.foot, plank.ship.global_transform * plank.rail).distance_to(p) < 0.7
 			how = 1.0
 			kind = "" if near or _under(q, p, 0.25) - p.y > -0.4 else "over"
 		elif _sits(q, p):

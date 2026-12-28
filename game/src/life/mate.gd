@@ -1388,6 +1388,12 @@ func _station() -> Dictionary:
 		if not Berth.private(ship, at_):
 			break
 		at_ = on_deck(ship, want + Vector3(0, 0, (i / 2 + 1) * (0.7 if i % 2 else -0.7)))
+	# И не внутри планки у мачты или бочки: на шаг в сторону.
+	if role != "helm" and ship.is_inside_tree() and Berth._shut(ship, at_):
+		for o: Vector3 in [Vector3(0, 0, 0.5), Vector3(0, 0, -0.5), Vector3(0.5, 0, 0), Vector3(-0.5, 0, 0), Vector3(0, 0, 1.0), Vector3(0, 0, -1.0), Vector3(0.6, 0, 0.8), Vector3(-0.6, 0, 0.8)]:
+			if Berth._free(ship, at_ + o, at_ + o):
+				at_ += o
+				break
 	return {"at": at_, "yaw": yaw}
 
 

@@ -59,6 +59,8 @@ static func launch(F: Freight, of: Freight.Order, c: Dictionary) -> Ferry:
 		(c.ship as Vehicle).visible = false
 		(c.ship as Vehicle).remove_meta("raw")  # спрятано нарочно: само не откроется
 		(c.ship as Vehicle).set_meta("lent", true)
+		(c.ship as Vehicle).set_meta("layer", (c.ship as Vehicle).collision_layer)
+		(c.ship as Vehicle).collision_layer = 0  # вместо неё ходит эта лодка: о невидимую не спотыкаются
 	if c.kind == "ship":
 		f._step = "lower"
 		f._put(f._side(1.0), of.ship.global_rotation.y)
@@ -602,6 +604,8 @@ func drop() -> void:
 	elif is_instance_valid(craft.get("ship")):
 		(craft.ship as Vehicle).visible = true
 		(craft.ship as Vehicle).remove_meta("lent")
+		(craft.ship as Vehicle).collision_layer = int((craft.ship as Vehicle).get_meta("layer", G.LAYER_VEHICLE))
+		(craft.ship as Vehicle).remove_meta("layer")
 	if craft.kind == "raft" and not o.over and not o.gone:
 		o.rafts += 1
 	for m: Dictionary in _mates:
@@ -618,8 +622,10 @@ func drop() -> void:
 			continue
 		if (q as Person).brain is Rower and (((q as Person).brain as Rower).aboard or not (q as Person).brain.ghost):
 			((q as Person).brain as Rower).leave(q, bank())
-		elif craft.kind == "ship" and is_instance_valid(ship):
+		elif craft.kind == "ship" and is_instance_valid(ship) and Dockside.hull_at(global_position, 2.0) == ship:
 			Boarding.retire(q, ship)  # шлюпку подняли с ними вместе: сходят на палубу, а не остаются висеть за бортом
+		elif craft.kind == "ship" and (q as Person).brain:
+			Boarding.quit_boat(q)  # у берега: на берег и выходят
 		else:
 			(q as Person).depart()
 	men.clear()

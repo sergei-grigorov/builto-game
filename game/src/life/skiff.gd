@@ -320,8 +320,13 @@ func drop() -> void:
 			Boarding.quit_boat(q)
 		elif is_instance_valid(q) and q.brain is Boatman:
 			(q.brain as Boatman).off = true
+	var busy := not men.is_empty() and not Rim.hidden(global_position)
 	men.clear()
-	queue_free()
+	done = true
+	if busy and is_inside_tree():
+		get_tree().create_timer(2.5).timeout.connect(queue_free)  # сперва из неё выходят
+	else:
+		queue_free()
 
 
 ## За рыбой: туда, где поглубже и нет чужой сети.

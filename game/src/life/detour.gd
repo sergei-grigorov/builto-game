@@ -49,7 +49,7 @@ static func near(at: Vector3, to: Vector3) -> Array:
 	_sift(out, _ships(at), mid, end, at.y)
 	for n: Node in G.game.vehicles.get_children():
 		var v := n as Vehicle
-		if v and not v.lost and G.flat(v.global_position).distance_to(mid) < FAR + v._len * 0.5 and v.linear_velocity.length_squared() < 0.09:
+		if v and not v.lost and not v.has_meta("lent") and G.flat(v.global_position).distance_to(mid) < FAR + v._len * 0.5 and v.linear_velocity.length_squared() < 0.09:
 			var y := G.world.top(v.global_position.x, v.global_position.z)
 			if G.world.water_level(v.global_position.x, v.global_position.z) - y < 1.0 and v.global_position.y - y < 3.5:
 				var f := (v.global_basis.z * Vector3(1, 0, 1)).normalized()

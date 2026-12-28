@@ -201,6 +201,7 @@ class Gangway extends MeshInstance3D:
 		ship = s
 		foot = a
 		rail = b
+		add_to_group("gangway")
 		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		material_override = G.mat("solid")
 		mesh = plank(a.distance_to(s.global_transform * b) + LAP - 0.14)
@@ -295,6 +296,9 @@ class Gangway extends MeshInstance3D:
 	func _process(_dt: float) -> void:
 		if not is_instance_valid(ship):
 			queue_free()
+			return
+		if has_meta("till") and int(get_meta("till")) < Time.get_ticks_msec():
+			queue_free()  # сошли все, для кого её клали
 			return
 		# Доска лежит НА планшире: над его верхом, с поправкой на уклон, и заходит за него на ладонь, а не пробивает брус.
 		var b := ship.global_transform * rail

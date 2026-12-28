@@ -298,12 +298,26 @@ static func gate(v: Dictionary, s: Vehicle) -> Dictionary:
 static func off(q: Person, s: Vehicle, g: Dictionary, after := Callable()) -> bool:
 	if g.is_empty():
 		return false
+	_plank(s, g)
 	walk(q, [s.global_transform * (g.rail as Vector3), g.foot] + (g.root as Array).slice(1), null, after)
 	return true
 
 
+## Сходни под ноги тому, кто сходит, когда груза уже нет и они убраны: по воздуху к причалу не идут. Лежат, пока по ним ходят.
+static func _plank(s: Vehicle, g: Dictionary) -> void:
+	for n: Node in G.tree.get_nodes_in_group("gangway"):
+		if (n as Wares.Gangway).ship == s and not n.is_queued_for_deletion():
+			if n.has_meta("till"):
+				n.set_meta("till", Time.get_ticks_msec() + 12000)
+			return
+	var p := Wares.Gangway.new(s, (g.foot as Vector3) + Vector3(0, 0.05, 0), g.rail)
+	p.set_meta("till", Time.get_ticks_msec() + 12000)
+	G.game.add_child(p)
+
+
 ## Подняться с причала на палубу: сперва человек сам дошёл до места, где стоит нога сходней.
 static func up(q: Person, s: Vehicle, g: Dictionary, deck: Vector3, after := Callable()) -> void:
+	_plank(s, g)
 	walk(q, [s.global_transform * (g.rail as Vector3), s.global_transform * deck], s, after)
 
 
@@ -484,10 +498,11 @@ static func quit_boat(q: Person) -> void:
 		return
 	q._get_up()
 	q.boarding = null
+	var b: Variant = q.brain.get("boat") if q.brain else null
 	var o := landing(q.global_position)
 	if o != Vector3.INF:
 		Leaver.send(q)
-		send(q, o)
+		send(q, o, null, null, Callable(), b if is_instance_valid(b) and b is Node3D else null)
 	else:
 		Raid.overboard(q, null)
 

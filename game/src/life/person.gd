@@ -853,6 +853,8 @@ func _each_step(dt: float) -> void:
 		if sp > 0.0 and not up and d < 70.0 and _path.size() < 2:  # дорога уже в обход - второй раз в сторону не тянет
 			dir = _past_pens(dir)  # и издали загон обходят, а не идут сквозь жерди
 			collision_mask = G.SOLID
+		if sp > 0.0 and not up and d < 48.0:
+			dir = _feel(dir, dt)
 		_yaw = Creature.glide(self, dir.normalized(), sp, _yaw, dt, DRAFT * scale.y)
 		if up:
 			global_position.y = y + lift  # под ногами пол, а не земля под домом
@@ -2211,6 +2213,53 @@ static func _alike(a: Callable, b: Callable) -> bool:
 	return x.size() == y.size() and range(x.size()).all(func(i: int) -> bool: return is_same(x[i], y[i]))
 
 
+## Место дела - сам штабель: встают у его края, а не посреди брёвен.
+func _by_heap(s: Dictionary) -> void:
+	var all := Route.stacks(village)
+	for n: Node in G.tree.get_nodes_in_group("hurdle"):
+		all.append(n.call("hurdle"))
+	for r: Array in all:
+		if not r.is_empty() and Route.gap(r, s.go) < 0.3 and absf((r[3] as Transform3D).origin.y - (s.go as Vector3).y) < 1.5:
+			s.go = Detour.stand(r, s.go, global_position, 0.5)
+			s.r = minf(float(s.r), 0.9)
+			return
+
+
+var _veer := 0.0  # на сколько отвернул от преграды
+var _veer_t := 0.0
+
+
+## Издали идёт без столкновений: стену, жердь, козлы, пень и всё, что выше ступни, щупает впереди лучом и обходит с одной стороны. Низкое
+## перешагивает, см. _stand_up. Деваться некуда - идёт как шёл.
+func _feel(dir: Vector3, dt: float) -> Vector3:
+	_veer_t -= dt
+	if _veer_t > 0.0:
+		return dir.rotated(Vector3.UP, _veer)
+	_veer_t = 0.2
+	var end := _path[-1] if not _path.is_empty() else global_position + dir
+	var left := G.flat(end - global_position).length() - 0.9
+	if left < 0.3:
+		_veer = 0.0
+		return dir  # у самого места: к штабелю и к стене подходят вплотную
+	var c := global_position + Vector3(0, STEP + 0.12, 0)
+	var way := (dir * Vector3(1, 0, 1)).normalized()
+	if Dockside.pave(global_position + way * 1.2) > global_position.y + 0.3:
+		_veer = 0.0
+		return dir  # на причал и набережную влезают, а не идут вдоль стенки
+	var mask := G.LAYER_VEHICLE if _afloat else G.LAYER_BUILD | G.LAYER_TREE | G.LAYER_VEHICLE
+	for a: float in [0.0, 0.5, 1.0, 1.5, 2.1, -0.5, -1.0, -1.5, -2.1]:
+		a *= signf(_hand)
+		var far := minf(left, 2.0 if a == 0.0 and _veer != 0.0 else 1.3)
+		if G.ray(c, c + way.rotated(Vector3.UP, a) * far, mask, [get_rid()]).is_empty():
+			_veer = a
+			if a != 0.0:
+				_hand = signf(a)
+				_veer_t = 0.4
+			return dir.rotated(Vector3.UP, a)
+	_veer = 0.0
+	return dir
+
+
 const VAIN := 25.0  # столько идёт к ноше или к стене, не приближаясь
 var _near_of := {}  # к какому шагу идёт
 var _near_n := 0  # сколько поворотов в обход воды осталось
@@ -2292,6 +2341,8 @@ func _follow(dt: float) -> Vector3:
 			var hull := Detour.ship_at(s.go, 0.35) if s.go != Vector3.INF and not s.has("track") else []
 			if not hull.is_empty():
 				s.go = Detour.stand(hull, s.go, global_position)  # к судну подходят снаружи
+			if s.do in ["lift", "drop", "saw"] and s.go != Vector3.INF and not s.has("track") and not _sails():
+				_by_heap(s)
 			var up := Dockside.ascent(village, global_position, s.go) if s.go != Vector3.INF and not s.has("track") and not s.get("ramp", false) else Vector3.INF
 			if up != Vector3.INF:
 				_steps.push_front({"go": up, "r": 1.0, "do": "", "t": 0.0, "carry": s.get("carry", ""), "ramp": true, "wait": 60.0, "fn": Callable()})
