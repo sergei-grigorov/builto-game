@@ -675,6 +675,9 @@ func _oars() -> void:
 		P.stick = Vector2(0, -1)
 		await T.sec(0.1)
 	P.stick = Vector2.ZERO
+	if G.flat(v.global_position - at).length() <= 5.0:
+		var k: Object = v.get_colliding_bodies()[0] if v.contact_monitor and not v.get_colliding_bodies().is_empty() else null
+		print("      гребная: длиной %.1f, на приколе %s, на мели %s, осадка %.2f, глубина %.2f, на плаву %s, ход %.2f, нос %s, гребёт %.1f, упёрлась в %s, глубина впереди %.2f, говорят %s" % [v._len, v.moored, v.stuck, v.draft(), Seaway.depth(v.global_position), v._afloat, v.linear_velocity.length(), (-v.global_basis.z).snappedf(0.1), v.throttle, k, Seaway.depth(v.global_position - v.global_basis.z * (v._len * 0.5 + 2.0)), G.told.slice(-3)])
 	T.ok(G.flat(v.global_position - at).length() > 5.0, "прогрёб %.1f м за 10 с" % G.flat(v.global_position - at).length())
 	await T.shot("play_%d_гребля" % sd)
 	P.leave_vehicle()

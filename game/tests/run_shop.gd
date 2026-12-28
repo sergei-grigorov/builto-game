@@ -373,6 +373,11 @@ func _theft(t: Node) -> void:
 			break
 	await t.stand(Shops.frame(shop) * Vector3(0.8, 0.6, -18.0))
 	await t.sec(1.0)
+	if G.folk.trial.small.has(v.id):
+		# Кража мелкая: сосед окрикнул и даёт срок вернуть или заплатить. Не вернул - тогда и спрос.
+		print("    окрикнули, ждут ещё %.0f с, имя пока %d" % [float(G.folk.trial.small[v.id].left), int(v.rep)])
+		G.folk.trial.small[v.id].left = 0.3
+		await t.sec(1.5)
 	t.ok(S.unpaid.is_empty() and (int(v.rep) < 20 or G.folk.gossip.acts.size() > acts), "ушёл, не заплатив, - кража: имя %d" % int(v.rep))
 
 

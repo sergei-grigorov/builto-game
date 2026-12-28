@@ -350,7 +350,23 @@ func save() -> Array:
 	return out
 
 
+## Есть ли над этим местом порода до самого верха земли.
+static func _roofed(p: Vector3, top: float) -> bool:
+	for i in ceili((top - p.y) / 0.4):
+		if G.world.density(p + Vector3(0, 0.4 * i, 0)) > 0.2:
+			return true
+	return false
+
+
 func restore(a: Array) -> void:
 	for q: Array in a:
 		if Items.has(q[0].id):
-			_far.append({"st": q[0], "xf": G.arr_xf(q[1]), "still": q.size() > 2 and q[2], "own": q.size() > 3 and q[3]})
+			var at := G.arr_xf(q[1])
+			var own: bool = q.size() > 3 and q[3]
+			var top := G.world.top(at.origin.x, at.origin.z)
+			var still: bool = q.size() > 2 and q[2]
+			if str(q[0].id) == "arrow" and not own and at.origin.y < top - 1.5 and _roofed(at.origin, top):
+				# В прежних версиях чужие стрелы пролетали сквозь землю и навсегда оставались в пещере под ней.
+				at.origin.y = top + 0.1
+				still = false
+			_far.append({"st": q[0], "xf": at, "still": still, "own": own})

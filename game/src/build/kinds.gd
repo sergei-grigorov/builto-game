@@ -206,7 +206,9 @@ static func deep(kind: String) -> float:
 	var l := size(kind).x
 	var d := draught(kind)
 	# Длинное и мелко сидящее волна качает сильнее, чем глубокое той же длины: у флейта киль уходил на треть метра ниже обычного.
-	return snappedf(d + Shaped.KEEL.x + 0.35 + maxf(clampf((l - 36.0) * 0.02, 0.0, 0.3), clampf((l / d - 9.4) * 0.12, 0.0, 0.14)), 0.05)
+	# И судно средней осадки ходит на волне вверх-вниз заметнее тяжёлого.
+	var light := 0.1 if d > 1.5 and d < 3.3 else 0.0
+	return snappedf(d + Shaped.KEEL.x + 0.35 + maxf(light, maxf(clampf((l - 36.0) * 0.02, 0.0, 0.3), clampf((l / d - 9.4) * 0.12, 0.0, 0.14))), 0.05)
 
 
 ## Длина и ширина, м.

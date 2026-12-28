@@ -518,6 +518,8 @@ func _scan() -> void:
 		_o_load(h, def)
 	list.append_array(_heap_more)
 	_o_self(h, def)
+	if target == null or target is Vehicle and (p.deck == null or target == p.deck) or target is StaticBody3D and target.collision_layer & G.LAYER_TERRAIN:
+		_o_oars()  # и глядя просто вперёд, на воду и на берег
 	_o_settle(id)
 	list.append_array(_late)
 	if Haul.busy() and target != Haul.now and Haul.now.rolled:
@@ -2383,18 +2385,8 @@ func _o_ship_part(q: Build.Piece) -> void:
 				q.data.v = 3
 				Yard.touch()
 				G.say(Lang.t("Обводы: %s. %s") % [Yard.HULLS[q.data.hull], [Lang.t("Шлюпке - круглая скула, большому судну - плоское днище"), Lang.t("Больше груза, медленнее ход"), Lang.t("Быстрее ход, меньше места"), Lang.t("Борта заваливаются внутрь: пузатый трюм и узкая палуба"), Lang.t("Низкий борт, круглая скула, срезанная корма: под вёсла")][q.data.hull]], "ok")))
-	if q.v and G.player.deck == q.v and not q.v.rows.is_empty() and form in ["rib", "deck", "grate", "keel", "inner", "skin", "cap", "kit"]:
-		# В лодке не выцеливают банку: стоишь рядом с парой вёсел - садись.
-		var here := q.v.global_transform.affine_inverse() * G.player.global_position
-		if q.v.rows.any(func(r: Rowing) -> bool: return is_instance_valid(r) and absf(r.position.z - 0.32 - here.z) < (2.2 if q.v._len < 5.0 else 1.3)):
-			var row := Build.Piece.new()
-			for p: Build.Piece in q.v.parts:
-				if p == q.v.rows[q.v._pair_at(here.z)].piece:
-					row.data = p.data
-					row.item = p.item
-					row.size = p.size
-					row.xf = q.v.global_transform * p.xf
-			list.append(act(Lang.t("За вёсла"), "oars", "", 0.0, func() -> void: q.v.board(row)))
+	if q.v and form in ["rib", "deck", "grate", "keel", "inner", "skin", "cap", "kit"]:
+		_o_oars()  # у прочих деталей своё дело главное, вёсла - следом, см. _look
 	if q.v and G.player.deck == q.v and form != "rudder":
 		# И в румпель не целятся: он тонкий, а лодка качается. Смотришь на него или рядом - берись.
 		var fin := _tiller_near(q.v)
@@ -2609,6 +2601,28 @@ func _prised(q: Build.Piece, power: float) -> bool:
 	q.set_meta("pry", k)
 	bar = maxf(0.0, 1.0 - k)
 	return k >= 1.0
+
+
+## В лодке не выцеливают банку: стоишь в шаге от пары вёсел - садись, куда бы ни смотрел.
+func _o_oars() -> void:
+	var v := G.player.deck
+	if v == null and target is Vehicle:
+		# Качнуло, и под ногами на миг пусто: кто внутри бортов, тот всё равно в лодке.
+		var o := (target as Vehicle).global_transform.affine_inverse() * G.player.global_position
+		if absf(o.x) < (target as Vehicle)._wide * 0.5 and absf(o.z) < (target as Vehicle)._len * 0.45 and o.y > -0.3 and o.y < 1.6:
+			v = target as Vehicle
+	if not is_instance_valid(v) or v.rows.is_empty() or G.player.vehicle != null or list.any(func(o: Dictionary) -> bool: return o.n == Lang.t("За вёсла")):
+		return
+	var here := v.global_transform.affine_inverse() * G.player.global_position
+	if not v.rows.any(func(r: Rowing) -> bool: return is_instance_valid(r) and absf(r.position.z - 0.32 - here.z) < (2.2 if v._len < 6.5 else 1.3)):
+		return
+	var p: Build.Piece = v.rows[v._pair_at(here.z)].piece
+	var row := Build.Piece.new()
+	row.data = p.data
+	row.item = p.item
+	row.size = p.size
+	row.xf = v.global_transform * p.xf
+	list.append(act(Lang.t("За вёсла"), "oars", "", 0.0, func() -> void: v.board(row)))
 
 
 ## Руль, румпель которого рядом со взглядом: копия в осях мира, как у детали под прицелом. null - смотрят не на него.

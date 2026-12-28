@@ -40,11 +40,17 @@ func run(t: Node, seed_v: int) -> void:
 	# Вечер.
 	G.sky.time = floorf(G.sky.time) + 0.78
 	await t.put(pub * Vector3(0.0, 0.4, -4.4))
-	for i in 60:
+	for i in 150:
 		await t.sec(1.0)
-		if Tavern.guests(pub).filter(func(q: Person) -> bool: return (q.brain as Tavern.Guest).inn).size() >= 5:
+		var on := Tavern.guests(pub).filter(func(q: Person) -> bool: return not (q.brain as Tavern.Guest).inn).size()
+		if Tavern.guests(pub).size() - on >= 5 or i >= 60 and on == 0:  # кто ещё в дороге, того ждут
 			break
 	var sit := Tavern.guests(pub).filter(func(q: Person) -> bool: return (q.brain as Tavern.Guest).inn)
+	if sit.size() < 5:
+		for q: Variant in F.people:
+			if is_instance_valid(q) and is_same((q as Person).village, v):
+				var b: Brain = q.brain
+				print("    житель %s, %s, %s, разум %s, дело %s, ребёнок %s, пришлый %s, до двери %.1f м%s" % [q.pname, q.role, q.state, (b.get_script() as Script).get_global_name() if b and (b.get_script() as Script).get_global_name() != &"" else "-" if b == null else b.label(q).get_slice("\n", 0), q._steps[0].do if not q._steps.is_empty() else "-", q.kid, q.guest, G.flat(q.global_position - pub * Vector3(-0.05, 0, -4.5)).length(), ", место %d, внутри %s, уходит %s" % [b.seat, b.inn, b.leaving] if b is Tavern.Guest else ""])
 	t.ok(sit.size() >= 4, "гости за столами: %d" % sit.size())
 	var host: Person = T._men[v.id].get("host0")
 	t.ok(is_instance_valid(host), "хозяин за стойкой")

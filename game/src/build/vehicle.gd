@@ -1890,6 +1890,7 @@ func _each_step(dt: float) -> void:
 		_tick = 1.0
 		_storm()
 		_shoal()
+		_held_fast()
 		_grip = Machine.grip(self)
 		Fouling.grow(self, 1.0)
 		_mast_strain()
@@ -2353,6 +2354,25 @@ var docked := false  # поставлено на стапель: это не г�
 var stuck := false  # сидит на мели
 var _clear_n := 0  # сколько секунд подряд под килем чисто
 var _shallow := 0.0
+
+
+var _tug_t := 0.0  # сколько секунд игрок гребёт, а лодка ни с места
+
+
+## Игрок налегает на вёсла, а лодка стоит: сказать, что её держит.
+func _held_fast() -> void:
+	if G.player.vehicle != self or not at_oars() or absf(throttle) < 0.3 or G.flat(linear_velocity).length() > 0.35:
+		_tug_t = 0.0
+		return
+	_tug_t += 1.0
+	if _tug_t != 3.0:
+		return
+	if moored:
+		G.say(Lang.t("Гребём, а якорь на дне: сперва подними его"), "bad")
+	elif Seaway.depth(global_position) < draft() + 0.12:
+		G.say(Lang.t("Лодка сидит на мели: греби назад или выйди и столкни её"), "bad")
+	else:
+		G.say(Lang.t("Лодка упёрлась: греби назад и обойди"), "bad")
 
 
 ## Мель: у большого судна запас воды под килем считаем сами. Мелеет - предупреждаем, и есть время отвернуть; потом киль садится

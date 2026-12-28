@@ -626,9 +626,10 @@ func _rush(t: Dictionary) -> void:
 	var o := G.folk.freight.of_trip(t)
 	if o:
 		G.folk.freight._clock(o, 9.0)
-	if t.leg in ["out", "home"] and (t.way as Array).size() > 1:
+	# Вдали судно проходит несколько отрезков за шаг: когда сюда заглянули, в дороге могла остаться одна дальняя точка.
+	if t.leg in ["out", "home"] and not (t.way as Array).is_empty() and ((t.way as Array).size() > 1 or G.flat(G.vec(t.way[-1])).distance_to(G.flat(_ship.global_position)) > 14.0):
 		# Ставим на фарватер перед причалом, а не сбоку: сбоку бывает мель, и дальше оттуда пути нет.
-		var from := G.vec(t.way[-2])
+		var from := G.vec(t.way[-2]) if (t.way as Array).size() > 1 else _ship.global_position
 		t.way = [t.way[-1]]
 		var p := G.vec(t.way[0])
 		p += ((from - p) * Vector3(1, 0, 1)).limit_length(9.0)

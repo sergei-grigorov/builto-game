@@ -2900,11 +2900,13 @@ func _feel(dir: Vector3, dt: float) -> Vector3:
 		_veer = 0.0
 		return dir  # на причал и набережную влезают, а не идут вдоль стенки
 	var mask := G.LAYER_VEHICLE if _afloat else G.LAYER_BUILD | G.LAYER_TREE | G.LAYER_VEHICLE
+	# В воде по пояс низкий луч шёл под днищем стоящего на рейде судна, и брели сквозь корпус: щупают ещё и на уровне воды.
+	var chest := global_position + Vector3(0, 1.0, 0) if _afloat or G.water.level(global_position) > global_position.y + 0.45 else Vector3.INF
 	for near: float in [1.3, 0.55]:  # в закутке на шаг вперёд не видно прохода, а на полшага он есть
 		for a: float in [0.0, 0.5, 1.0, 1.5, 2.1, -0.5, -1.0, -1.5, -2.1]:
 			a *= signf(_hand)
 			var far := minf(left, 2.0 if a == 0.0 and _veer != 0.0 and near > 1.0 else near)
-			if G.ray(c, c + way.rotated(Vector3.UP, a) * far, mask, [get_rid()]).is_empty() and (_afloat or not _ridge(way.rotated(Vector3.UP, a), far) and not _hole(way.rotated(Vector3.UP, a) * minf(far, 0.9))):
+			if G.ray(c, c + way.rotated(Vector3.UP, a) * far, mask, [get_rid()]).is_empty() and (chest == Vector3.INF or G.ray(chest, chest + way.rotated(Vector3.UP, a) * far, G.LAYER_VEHICLE, [get_rid()]).is_empty()) and (_afloat or not _ridge(way.rotated(Vector3.UP, a), far) and not _hole(way.rotated(Vector3.UP, a) * minf(far, 0.9))):
 				_veer = a
 				if a != 0.0:
 					_hand = signf(a)
@@ -2946,6 +2948,8 @@ var _near_n := 0  # сколько поворотов в обход воды о�
 var _near_min := 0.0
 var _near_turns := 0
 var _near_for := 0.0
+var _near_path := INF  # сколько оставалось идти по дороге в обход домов, когда был к цели ближе всего
+var _near_was := 0.0
 
 
 ## Идёт за ношей, а ближе не становится: топчется у порога или у воды. Счёт времени в пути (_left) там стоит, поэтому смотрят на
@@ -2965,6 +2969,8 @@ func _toward(dt: float) -> void:
 		_near_turns = 0
 		_near_min = far
 		_near_for = 0.0
+		_near_path = INF
+		_near_was = 0.0
 	elif _bank.size() != _near_n:
 		_near_n = _bank.size()
 		_near_min = far
@@ -2974,6 +2980,21 @@ func _toward(dt: float) -> void:
 	elif far < _near_min - 1.0:
 		_near_min = far
 		_near_for = 0.0
+	# В обход дома идут сперва прочь от цели: по прямой до неё всё дальше, а дороги осталось меньше. Мерили только прямую, и на полпути он бросал
+	# ношу, хотя шёл верно.
+	if _path.size() > 1:
+		var road := G.flat(_path[0] - global_position).length()
+		for i in _path.size() - 1:
+			road += G.flat(_path[i + 1] - _path[i]).length()
+		if road > _near_was + 1.5:
+			_near_turns += 1  # дорогу нашли заново; кто ищет её без конца, тот не идёт
+			if _near_turns < 12:
+				_near_path = road
+				_near_for = 0.0
+		elif road < _near_path - 1.0:
+			_near_path = road
+			_near_for = 0.0
+		_near_was = road
 	_near_for += dt
 	if _near_for < VAIN:
 		return
@@ -3039,8 +3060,8 @@ func _follow(dt: float) -> Vector3:
 			var crowded: bool = s.do in ["lift", "drop"] and _crowd != Vector3.ZERO and to.length() < float(s.r) + 1.0
 			var under: bool = s.has("ramp") and s.go.y - global_position.y > 0.6  # под стенкой у самого всхода - ещё не наверху
 			if (to.length() > float(s.r) or under) and not crowded:
-				if _bank.is_empty():
-					_left += dt  # в обход воды идут, сколько нужно
+				if _bank.is_empty() and not (is_same(s, _near_of) and _near_for < 4.0):
+					_left += dt  # в обход воды и пока цель приближается, идут, сколько нужно: до дальней лавки с ношей дольше сорока пяти секунд
 				if _left < float(s.get("wait", 45.0)):
 					return to
 				# Не пробиться: если никто не видит ни его, ни цели, дальше считают, что дошёл. На виду ищет другую дорогу, а потом бросает.

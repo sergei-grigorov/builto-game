@@ -404,6 +404,7 @@ func _drive(q: Person, dt: float) -> Array:
 	_nap = 0.0
 	_tries = 0
 	_near_bed = INF
+	_near_road = INF
 	if _rest > 0.0:
 		_rest -= dt
 		q.state = "sit"
@@ -647,6 +648,7 @@ func _peckish(dt: float) -> bool:
 
 var _toss := 0.0  # сколько уже ночью не может дойти до своего места, оно рядом
 var _near_bed := INF  # ближе этого к кровати ещё не подходил
+var _near_road := INF  # и сколько ещё оставалось идти вокруг дома до двери
 var _nap := 0.0  # с: лежит не на своём месте
 var _tries := 0
 
@@ -654,7 +656,11 @@ var _tries := 0
 ## Ночь: спят у костра рядом с игроком или у места работы. Место занято или загорожено - ложится, где пришлось, а не топчется до утра.
 func _night(q: Person, dt: float) -> Array:
 	s._free(q)
+	var was := _toss
 	_toss += dt if q.state == "walk" else 0.0
+	if was < 45.0 and _toss >= 45.0 and G.game.auto:
+		var bed := s.bed_of(m)
+		print("    не дошёл до постели: %s, стоит %s, кровать %s, ближе всего был в %.1f м, дорога %s, упирался %d, рядом %s" % [q.pname, q.global_position.snappedf(0.1), bed.xf.origin.snappedf(0.1) if bed else Vector3.INF, _near_bed, Array(road).map(func(p: Vector3) -> Vector3: return p.snappedf(0.1)), q._path_v, G.folk.people.filter(func(o: Variant) -> bool: return is_instance_valid(o) and o != q and (o as Person).global_position.distance_to(q.global_position) < 2.0).map(func(o: Person) -> String: return "%s %s" % [o.pname, o.state])])
 	if q.lodging == null and q.state == "sleep" and _toss >= 45.0 and _tries < 3:
 		_nap += dt
 		if _nap > 25.0:
@@ -663,6 +669,7 @@ func _night(q: Person, dt: float) -> Array:
 			_toss = 0.0
 			_tries += 1
 			_near_bed = INF
+			_near_road = INF
 			road.clear()
 			q._get_up()
 			q.state = "walk"
@@ -720,8 +727,15 @@ func _to_floor(q: Person, x: Transform3D, how: String) -> Array:
 func _to_bed(q: Person, b: Build.Piece, how: String) -> Array:
 	var v := Brain.to(q, b.xf.origin)
 	var far := q.global_position.distance_to(b.xf.origin)
-	if far < _near_bed - 0.5:
-		_near_bed = far
+	# Дверь бывает с другой стороны дома: вокруг него идут, а до кровати по прямой ближе не становится.
+	var left := INF
+	if not road.is_empty():
+		left = G.flat(road[0] - q.global_position).length() + road[-1].distance_to(b.xf.origin)
+		for i in road.size() - 1:
+			left += G.flat(road[i + 1] - road[i]).length()
+	if far < _near_bed - 0.5 or left < _near_road - 0.5:
+		_near_bed = minf(_near_bed, far)
+		_near_road = minf(_near_road, left)
 		_toss = 0.0  # идёт, а не топчется: время считают только без толку
 	# В шалаше садятся и ложатся на свою лежанку: кто сел в полутора шагах от неё, тот загородил вход остальным.
 	if v.length() > (2.6 if came.distance_to(b.xf.origin) < 0.1 else 0.5 if b.data.has("tent") and b.fix != "sling" and _toss < 30.0 else 1.55) or absf(q.global_position.y - b.xf.origin.y) > 1.6:

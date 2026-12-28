@@ -129,16 +129,20 @@ func _measure(list: Array = Dockside.DEEP.keys()) -> void:
 		await T.sec(0.2)
 		s.moored = false
 		var got := 0.0
+		var floor_: float = s.parts.reduce(func(m: float, p: Build.Piece) -> float: return minf(m, p.xf.origin.y), 0.0)
+		var keel := s.parts.filter(func(p: Build.Piece) -> bool: return p.xf.origin.y < floor_ + 0.4)
+		var low := 0.0  # самая низкая точка за всё время, а не за один миг: волна то поднимает киль, то топит
 		for i in 14:
-			await T.sec(1.0)
+			for n in 5:
+				await T.sec(0.2)
+				if i > 7:
+					for p: Build.Piece in keel:
+						low = minf(low, (s.global_transform * p.xf).origin.y - at.y)
 			if i > 7:
 				got += (s.global_position.y - at.y) / 6.0  # среднее: волна качает
-		var low := 0.0
-		for p in s.parts:
-			low = minf(low, (s.global_transform * p.xf).origin.y - at.y)
 		print("    %s: длина %.1f ширина %.1f деталей %d линия %.2f осадка %.2f низ %.2f наклон %.2f" % [k, s._len, s._wide, s.parts.size(), got, s.draft(), low, s.global_basis.y.y])
 		T.ok(absf(got - Traders.line(k)) < 0.25 and s.global_basis.y.y > 0.97, "%s у причала стоит по своей осадке: сам сел на %.2f, у причала %.2f" % [k, got, Traders.line(k)])
-		T.ok(-low + 0.2 < float(Traders.of(k).deep), "%s: киль на %.2f под водой, глубины просит %.2f" % [k, -low, float(Traders.of(k).deep)])
+		T.ok(-low + Shaped.KEEL.x * 0.5 < float(Traders.of(k).deep), "%s: киль на %.2f под водой, глубины просит %.2f" % [k, -low, float(Traders.of(k).deep)])
 		T.ok(s._len > float(Traders.of(k).l) - 1.0 and s._len < float(Traders.of(k).l) + float(Traders.of(k).sprit) + 3.0 and absf(s._wide - float(Traders.of(k).wide)) < 1.6 or not k.begins_with(Traders.MARK), "%s: корпус %.1f x %.1f, по таблице %.1f x %.1f" % [k, s._len, s._wide, float(Traders.of(k).l), float(Traders.of(k).wide)])
 		s.lost = true
 		s.queue_free()

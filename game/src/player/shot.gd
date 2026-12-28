@@ -40,6 +40,27 @@ func _solid(p: Vector3) -> bool:
 	return false
 
 
+## Влетела в породу, а тела у земли здесь нет: её кусок ещё не поставлен или стреляли из самого склона. Луч этого не видит, и стрела
+## летела бы сквозь землю до первой пещеры. Втыкается там, где вошла.
+func _bury(a: Vector3, b: Vector3) -> void:
+	var at := a
+	if G.world.density(a) > 0.2:
+		at = Vector3(b.x, G.world.top(b.x, b.z), b.z)
+	if kind == "ball":
+		Fx.dust(at, 2.0)
+		G.terrain.dig(at, 0.8, 0.45)
+	elif kind == "arrow" and G.rng.randf() < 0.75:
+		_leave(at + Vector3(0, 0.15, 0), Vector3(0, 0.2, 0))
+	queue_free()
+
+
+## Оставить стрелу лежать. Стрела игрока - его вещь, где бы ни упала.
+func _leave(p: Vector3, v: Vector3) -> void:
+	var it := G.loose.drop({"id": "arrow", "n": 1}, p, v)
+	if who is Player:
+		it.set_meta("own", true)
+
+
 func _physics_process(dt: float) -> void:
 	_life -= dt
 	if _life < 0.0:
@@ -78,7 +99,7 @@ func _physics_process(dt: float) -> void:
 			var on_head := q.at_head(a, b)
 			q.hurt(dmg * (Acts.HEAD if on_head else 1.0), a, who, q.head() if on_head else Vector3.INF)
 			if kind == "arrow" and G.rng.randf() < 0.6:
-				G.loose.drop({"id": "arrow", "n": 1}, q.global_position + Vector3(0, 0.6, 0))
+				_leave(q.global_position + Vector3(0, 0.6, 0), Vector3.ZERO)
 			queue_free()
 			return
 	for sb in G.folk.seas.beasts:
@@ -91,6 +112,9 @@ func _physics_process(dt: float) -> void:
 		if fish and kind == "arrow":
 			fish.caught(G.player)
 			queue_free()
+			return
+		if G.world.density(b) > 0.2 or G.world.density(a.lerp(b, 0.5)) > 0.2:
+			_bury(a, b)
 			return
 		global_position = b
 		return
@@ -127,5 +151,5 @@ func _physics_process(dt: float) -> void:
 	_life = 90.0
 	G.snd.at("nail", h.position, -10.0)
 	if G.rng.randf() < 0.75:
-		G.loose.drop({"id": "arrow", "n": 1}, h.position + h.normal * 0.15, h.normal * 0.2)
+		_leave(h.position + h.normal * 0.15, h.normal * 0.2)
 		queue_free()

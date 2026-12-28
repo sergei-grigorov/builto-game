@@ -312,7 +312,21 @@ func _poop(t: Node, c: Vector3) -> void:
 		await Y._look(t, _pt(v, b[0], 0, 1.0, 0), s.xf.basis * Vector3(4.0 if b[1] == "баке" else -4.0, 1.4, 5.0), b[2] + "1")
 		await Y._look(t, _pt(v, b[0], 0, 1.0, 0), s.xf.basis * Vector3(1.5, 1.2, -4.0), b[2] + "2")
 		await _stand(t, _pt(v, b[0], 0.0, 0.0, -2.1))
-		t.ok(await _walk(t, _pt(v, b[0], 0.0, 0.0, 0.1)), "в башню на %s входят с палубы" % b[1])
+		var from := P.global_position
+		var in_: bool = await _walk(t, _pt(v, b[0], 0.0, 0.0, 0.1))
+		if not in_:
+			var inv := (v.global_transform * (b[0].xf as Transform3D)).affine_inverse()
+			var way := (_pt(v, b[0], 0.0, 0.0, 0.1) - P.global_position) * Vector3(1, 0, 1)
+			print("    не вошёл: ставили %s, стоит %s, середина %s, пол %.2f, проходы %s" % [(inv * from).snappedf(0.01), (inv * P.global_position).snappedf(0.01), (inv * _pt(v, b[0], 0.0, 0.0, 0.0)).snappedf(0.01), float(b[0].data.y), b[0].data.gates])
+			for h: float in [0.1, 0.4, 0.8, 1.2, 1.6]:
+				var o := P.global_position + Vector3(0, h, 0)
+				for w: Vector3 in [way.normalized(), way.normalized().rotated(Vector3.UP, 0.6), way.normalized().rotated(Vector3.UP, -0.6)]:
+					var hit := G.ray(o, o + w * 0.9, G.SOLID, [P.get_rid()])
+					if not hit.is_empty():
+						var at: Vector3 = v.global_transform.affine_inverse() * (hit.position as Vector3)
+						var by := v.parts.filter(func(q: Build.Piece) -> bool: return q.owner_id >= 0 and hit.collider == v and v.shape_find_owner(int(hit.shape)) == q.owner_id)
+						print("      на %.1f м упёрся в %s, в осях судна %s" % [h, "%s %s" % [by[0].item, by[0].data.get("form", "")] if not by.is_empty() else str(hit.collider), at.snappedf(0.01)])
+		t.ok(in_, "в башню на %s входят с палубы" % b[1])
 		for k in 4:
 			P.yaw = k * PI * 0.5
 			P.stick = Vector2(0, -1)

@@ -122,7 +122,7 @@ func _watch(limit: int, stop := Callable(), s: Vehicle = null) -> Dictionary:
 			seen["чужих"] = int(seen["чужих"]) + 1
 			if int(seen["чужих"]) < 4:
 				for q: Person in _strangers(s):
-					print("      чужой на борту: %s, %s, шаги %s, " % [q.pname, q.state, q._steps.map(func(x: Dictionary) -> String: return str(x.get("do", "")))], q.brain, " ", q.brain.get_script().get_global_name() if q.brain else "-", " в осях судна ", s.global_transform.affine_inverse() * q.global_position, " гость ", q.has_meta("guest"))
+					print("      чужой на борту: %s, %s, шаги %s, " % [q.pname, q.state, q._steps.map(func(x: Dictionary) -> String: return str(x.get("do", "")))], q.brain, " ", q.brain.get_script().get_global_name() if q.brain else "-", " в осях судна ", s.global_transform.affine_inverse() * q.global_position, " гость ", q.has_meta("guest"), " до игрока ", snappedf(q.global_position.distance_to(P.global_position), 0.1), " земля ", G.terrain.loaded(q.global_position), " глубина ", snappedf(G.water.level(q.global_position) - q.global_position.y, 0.01), " плывёт ", q._afloat, " дальний ", q._afar, " начал ", q._on, " осталось ", snappedf(q._left, 0.1), " ждёт пола ", q.hover, " падает ", q._drop_v, " говорит ", q._talk, " тревога ", q.alarm, " дорожка ", q._way.size(), " цель ", q._steps[0].go if not q._steps.is_empty() else Vector3.INF, " ведут ", q._steps[0].has("ride") if not q._steps.is_empty() else false)
 		for p: Dictionary in K.list:
 			var k: String = p.st
 			if k == "ship":
