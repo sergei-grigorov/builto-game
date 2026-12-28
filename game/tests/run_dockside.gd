@@ -757,6 +757,18 @@ func _clear(w: Dictionary) -> void:
 	D._next[w.id] = G.sky.time + 9.0
 	await T.put(f * Vector3(0, 1.5, 4.0))
 	await T.sec(3.0)
+	# Гавань чистая: ни одной скалы там, где ходят суда. Убирают их, когда игрок не смотрит, - отворачивается и ждёт.
+	var rocks := func() -> int:
+		var n := 0
+		var seen := {}
+		for q: Dictionary in w.port.berths:
+			for e: Dictionary in G.flora.standing(G.vec(q.at), Dockside.BASIN, seen):
+				n += int(Dockside.in_way(w.port, e.it))
+		return n
+	G.player.yaw = f.basis.get_euler().y + PI
+	print("      скал в гавани: ", rocks.call())
+	await T.till(func() -> bool: return w.port.get("swept", false), 60.0)
+	T.ok(rocks.call() == 0, "скал в гавани не осталось: %d" % rocks.call())
 	var walls := _walls(w)
 	print("      деталей порта у воды: ", walls.size())
 	T.ok(walls.size() > 60, "пирсы и набережная на месте")

@@ -891,6 +891,14 @@ func deep_at(p: Vector3, need: float) -> bool:
 	return l > -900.0 and l - G.world.top(p.x, p.z) >= need
 
 
+## Сколько метров отсюда в эту сторону до мели, дальше CLEAR от борта не смотрят.
+func run_of(p: Vector3, d: Vector3) -> float:
+	var r := 0.0
+	while r < _len * 0.5 + CLEAR and deep_at(p + d * (r + 1.0), draft() + 0.3):
+		r += 1.0
+	return r
+
+
 ## Чисто ли кругом этого места: до мели во все стороны не ближе CLEAR от борта.
 func roomy_at(p: Vector3) -> bool:
 	for i in 12:
@@ -1002,8 +1010,8 @@ func go_water(slip := false, shores: Array = []) -> void:
 				if is_instance_valid(t):
 					t.finish()
 			# Под килем уже глубоко, а мель ещё в двух шагах за кормой, и первый же ветер вынес бы судно обратно на неё: отводят
-			# дальше, пока кругом не станет чисто или впереди не начнёт мелеть.
-			if not far or gone - since > 3.0 and bed >= -draft() - spare or bed < -draft() - spare and (_len <= 6.6 or roomy_at(at) or not deep_at(at + d * (_len * 0.5 + CLEAR), draft() + spare)):
+			# дальше, пока кругом не станет чисто, а в узкой воде - до её середины.
+			if not far or gone - since > 3.0 and bed >= -draft() - spare or bed < -draft() - spare and (_len <= 6.6 or roomy_at(at) or run_of(at, d) <= maxf(run_of(at, -d), _len * 0.5 + 2.0)):
 				break
 			var bow := Vector3(at.x, l + 0.5, at.z)
 			if not G.ray(bow, bow + d * (_len * 0.5 + 5.0), G.LAYER_BUILD | G.LAYER_VEHICLE, [get_rid()]).is_empty():

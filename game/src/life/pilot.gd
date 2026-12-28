@@ -9,6 +9,7 @@ const HALF := 44  # клеток от судна до края карты
 const SIDE := HALF * 2 + 1
 const HEADS := 8  # направлений корпуса на пол-оборота: нос и корма равноценны
 const KEEL: Array[float] = [-0.47, 0.0, 0.47, -0.27, 0.27]  # где под корпусом меряют глубину: между носом и миделем тоже бывает бугор
+const STILL := G.LAYER_BUILD | G.LAYER_TREE  # свая, настил, валун и ствол в воде: судно упирается и в те, и в другие
 const SPARE := 700  # мкс на поиск за шаг физики
 const MOVES: Array[Vector2i] = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(1, -1), Vector2i(-1, -1), Vector2i(1, 1), Vector2i(-1, 1)]
 
@@ -184,6 +185,7 @@ var _i := 0
 var _wide: Array[int] = [-1, -1, -1]
 var _edge := false
 var _goal := Vector3.ZERO  # середина широкой воды
+var _spars := []  # мачты с запасом: ими меряют и путь между позами
 var _box := []  # корпус и бушприт с запасом
 var _dot: PhysicsShapeQueryParameters3D
 var _disc: PhysicsShapeQueryParameters3D
@@ -202,7 +204,7 @@ func _begin() -> void:
 	_yaw = v.global_rotation.y
 	_o = _at
 	_y = G.water.level(_at)
-	_need = minf(v.draft() + 0.1, depth(_at) + 0.05)
+	_need = clampf(depth(_at) + 0.05, 0.05, v.draft() + 0.1)  # серединой ещё на берегу - ведут всё равно к воде, а не по суше
 	_space = v.get_world_3d().direct_space_state
 	_wet.resize(SIDE * SIDE)
 	_wet.fill(0)
@@ -214,9 +216,9 @@ func _begin() -> void:
 	_i = 0
 	_wide = [-1, -1, -1]
 	_edge = false
-	_dot = _query(Vector3(1.15, 0.8, 1.15), G.LAYER_BUILD)
+	_dot = _query(Vector3(1.15, 0.8, 1.15), STILL)
 	_disc = PhysicsShapeQueryParameters3D.new()
-	_disc.collision_mask = G.LAYER_BUILD
+	_disc.collision_mask = STILL
 	# Ведут туда, куда идёт судно, а не обратно в море: по дороге капитана за ближнее узкое место, дальше опять под парусами.
 	_aim = -1 if _route.is_empty() else _index(_ahead(LEG + v._len))
 
@@ -275,7 +277,7 @@ func _rail_top(m: float) -> float:
 
 ## Корпус в плане: посередине во всю ширину, к носу и корме сужается. m - запас со всех сторон.
 func _hull(m: float) -> PhysicsShapeQueryParameters3D:
-	var q := _query(Vector3.ONE, G.LAYER_BUILD | G.LAYER_VEHICLE)
+	var q := _query(Vector3.ONE, STILL | G.LAYER_VEHICLE)
 	var s := ConvexPolygonShape3D.new()
 	var pts := PackedVector3Array()
 	for y: float in [-0.9, _rail_top(m)]:
@@ -308,7 +310,7 @@ func _prow(m: float) -> PhysicsShapeQueryParameters3D:
 		return null
 	var s := ConvexPolygonShape3D.new()
 	s.points = pts
-	var out := _query(Vector3.ONE, G.LAYER_BUILD | G.LAYER_VEHICLE)
+	var out := _query(Vector3.ONE, STILL | G.LAYER_VEHICLE)
 	out.shape = s
 	return out
 
@@ -341,14 +343,30 @@ func _masts(m: float) -> Array:
 					pts.append(Vector3(c.x + x, y, c.z + z))
 		var s := ConvexPolygonShape3D.new()
 		s.points = pts
-		var o := _query(Vector3.ONE, G.LAYER_BUILD)
+		var o := _query(Vector3.ONE, STILL)
 		o.shape = s
 		out.append(o)
 	return out
 
 
+## Киль: корпус меряют у воды, а валун на дне задевают тем, что ниже.
+func _keel(m: float) -> PhysicsShapeQueryParameters3D:
+	var deep := maxf(0.7, v.draft())
+	var q := _query(Vector3(maxf(0.1, v._wide * 0.14 + m), (deep - 0.3) * 0.5, v._len * 0.42), STILL)
+	var s := ConvexPolygonShape3D.new()
+	var pts := PackedVector3Array()
+	var h := (q.shape as BoxShape3D).size * 0.5
+	for x: float in [-h.x, h.x]:
+		for y: float in [-0.55 - deep, -0.85]:
+			for z: float in [-h.z, h.z]:
+				pts.append(Vector3(x, y, z))
+	s.points = pts
+	q.shape = s
+	return q
+
+
 func _shapes(m: float) -> Array:
-	return ([_hull(m), _prow(m)] + _masts(m)).filter(func(q: Variant) -> bool: return q != null)
+	return ([_hull(m), _prow(m), _keel(m)] + _masts(m)).filter(func(q: Variant) -> bool: return q != null)
 
 
 static func _name(c: Dictionary) -> Vector2i:
@@ -370,7 +388,7 @@ func _clear(k: int) -> bool:
 	if _wet[k] == 0:
 		var p := _cell(k)
 		_wet[k] = 2
-		if depth(p) >= _need:
+		if depth(p) >= _need or _need < 0.1 and G.flat(p - _o).length() < v._len * 0.6:
 			_dot.transform = Transform3D(Basis.IDENTITY, Vector3(p.x, _y + 0.5, p.z))
 			if _space.intersect_shape(_dot, 1).is_empty():
 				_wet[k] = 1
@@ -467,7 +485,7 @@ func _chart(goal: int) -> void:
 func _near_chart() -> void:
 	if OS.get_environment("BUILTO_HELM") != "map":
 		return
-	var q := _query(Vector3(0.45, 0.9, 0.45), G.LAYER_BUILD | G.LAYER_VEHICLE)
+	var q := _query(Vector3(0.45, 0.9, 0.45), STILL | G.LAYER_VEHICLE)
 	for z in range(-20, 21):
 		var row := ""
 		for x in range(-20, 21):
@@ -531,6 +549,7 @@ func _open_path(margin: float) -> void:
 	for e: float in KEEL:
 		_low = minf(_low, depth(_at + Vector3(sin(_yaw), 0, cos(_yaw)) * v._len * e) - 0.05)
 	_box = _shapes(margin)
+	_spars = _masts(margin)
 	_tight = _shapes(-0.1)
 	_core = _shapes(-0.35)
 	_own = {}
@@ -589,6 +608,20 @@ func _fits(x: int, z: int, h: int, half := 0.0) -> int:
 				break
 	_fit[key] = ok
 	return ok
+
+
+## Не заденут ли мачты и бушприт того, что тоньше шага: стрела крана лежит между двумя позами, и ни в одной из них её не видно.
+func _swept(a: Vector3, b: Vector3, yaw: float) -> bool:
+	for q: PhysicsShapeQueryParameters3D in _spars:
+		q.transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(a.x, _y + 0.55, a.z))
+		if not _space.intersect_shape(q, 1).is_empty():
+			continue  # уже касается: как раз уходит
+		q.motion = (b - a) * Vector3(1, 0, 1)
+		var free: bool = _space.cast_motion(q)[1] >= 1.0
+		q.motion = Vector3.ZERO
+		if not free:
+			return false
+	return true
 
 
 func _left(p: Vector3) -> float:
@@ -678,7 +711,7 @@ func _search() -> bool:
 			if _done.has(Vector3i(x, z, n[2])):
 				continue
 			var ok := _fits(x, z, n[2])
-			if ok == 0:
+			if ok == 0 or not _swept(p, _spot([x, z]), _yaw + int(n[2]) * PI / HEADS):
 				continue
 			# Вдоль корпуса судно идёт легче, чем боком.
 			var a := absf(Vector2(d).normalized().dot(Vector2(0, 1).rotated(-float(n[2]) * PI / HEADS)))
@@ -945,7 +978,7 @@ func _barred() -> bool:
 	for k: float in [0.4, 0.7, 1.0]:
 		if depth(v.global_position + fw * far * k) < v.draft() + 0.4:
 			return true
-	var q := _query(Vector3(v._wide * 0.5 + 0.6, 0.9, 12.5), G.LAYER_BUILD | G.LAYER_VEHICLE)
+	var q := _query(Vector3(v._wide * 0.5 + 0.6, 0.9, 12.5), STILL | G.LAYER_VEHICLE)
 	q.transform = Transform3D(Basis(Vector3.UP, atan2(-fw.x, -fw.z)), v.global_position * Vector3(1, 0, 1) + fw * (v._len * 0.5 + 12.5) + Vector3(0, G.water.level(v.global_position) + 0.55, 0))
 	return v.get_world_3d().direct_space_state.intersect_shape(q, 8).any(func(c: Dictionary) -> bool: return not (c.collider is Vehicle and (c.collider as Vehicle).stowed == v))
 
@@ -955,5 +988,5 @@ func _roomy() -> bool:
 	_space = v.get_world_3d().direct_space_state
 	_y = G.water.level(v.global_position)
 	_disc = PhysicsShapeQueryParameters3D.new()
-	_disc.collision_mask = G.LAYER_BUILD
+	_disc.collision_mask = STILL
 	return _room(v.global_position) < 3

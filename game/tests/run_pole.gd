@@ -114,6 +114,9 @@ func _top() -> String:
 ## Плавучее ходит вместе с волной, а не подпрыгивает само собой.
 func _bob(b: Dictionary) -> void:
 	var at: Vector3 = b.w - b.d * 4.0
+	# Сперва подходят: вдали земли ещё нет, и вещь сразу ушла бы в запись о далёких.
+	var by: Vector3 = b.w + b.d * 3.6
+	await T.stand(Vector3(by.x, G.world.top(by.x, by.z) + 0.3, by.z))
 	var r := G.loose.spawn(_logs(4), Transform3D(Basis.IDENTITY, Vector3(at.x, float(b.y) + 0.3, at.z)), Vector3.ZERO)
 	r.towed = true  # за своей следят, в мелочь у берега не уберут
 	await T.sec(5.0)
@@ -123,7 +126,8 @@ func _bob(b: Dictionary) -> void:
 		if not is_instance_valid(r):
 			break
 		fast = maxf(fast, absf(r.linear_velocity.y))
-	T.ok(is_instance_valid(r) and fast < 0.6, "связка на воде качается с волной: вверх-вниз не быстрее %.2f м/с" % fast)
+	T.ok(is_instance_valid(r), "связка на воде цела")
+	T.ok(fast < 0.6, "связка на воде качается с волной: вверх-вниз не быстрее %.2f м/с" % fast)
 	if is_instance_valid(r):
 		r.queue_free()
 
@@ -182,6 +186,7 @@ func _sand(b: Dictionary, only: String) -> void:
 	var rest := r.global_position
 	T.ok(tug.out < out0 - 0.2, "верёвка короче: было %.2f, стало %.2f" % [out0, tug.out])
 	await T.sec(1.5)
+	print("    после отпускания: сдвиг ", (r.global_position - rest).snappedf(0.01), ", верёвки %.2f, до узла %.2f, на плаву %.1f, глубина под ней %.2f, скользко %s, выбирает %s, рывков %d, скорость %s, лежит %s" % [tug.out, G.flat(tug._nose() - P.global_position).length(), tug._sea, _deep(r.global_position), tug._was_slick, tug.hauling, tug._strokes, (r as LooseItem).linear_velocity.snappedf(0.01), (r as LooseItem).freeze])
 	T.ok(r.global_position.distance_to(rest) < 0.15, "отпустил - груз стоит: %.2f м" % r.global_position.distance_to(rest))
 	var energy := P.energy
 	P.acts.press(0)

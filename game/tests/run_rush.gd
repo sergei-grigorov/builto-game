@@ -64,6 +64,7 @@ var _nodes := 0
 var _objects := 0
 var step_us := 0  # счёт всех шагов физики вместе с движком
 var step_n := 0
+var step_of := {}  # часть шага людей -> мкс
 
 
 var marks := {}  # место -> кадры с засечками частей, см. Laps
@@ -71,6 +72,9 @@ var marks := {}  # место -> кадры с засечками частей, 
 
 func frame(cpu: float, wall: float, steps: int) -> void:
 	var took := Laps.take()
+	for k: StringName in took[0]:
+		if String(k).begins_with("шаг людей"):
+			step_of[k] = int(step_of.get(k, 0)) + int(took[0][k])
 	var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	var objects := int(Performance.get_monitor(Performance.OBJECT_COUNT))
 	var more := "узлов %+d, объектов %+d" % [nodes - _nodes, objects - _objects]
@@ -550,6 +554,7 @@ func _g(v: Dictionary, out: Vector3) -> void:
 func _steps_of(what: String, sec: float) -> float:
 	step_us = 0
 	step_n = 0
+	step_of = {}
 	await _stay(what, sec)
 	return float(step_us) / maxi(1, step_n)
 
@@ -563,6 +568,15 @@ func _f(v: Dictionary, _out: Vector3) -> void:
 	await T.sec(15.0)
 	var whole := await _steps_of("у костра", 15.0)
 	var F := G.folk
+	var men := maxi(1, F.people.size())
+	var parts := step_of.duplicate()
+	var steps := maxi(1, step_n)
+	var kinds_ := {}
+	for q: Variant in F.people:
+		if is_instance_valid(q):
+			var k := "%s %s" % [q.state, "дальше 22 м" if q.global_position.distance_to(P.global_position) > 22.0 else "рядом"]
+			kinds_[k] = int(kinds_.get(k, 0)) + 1
+	print("ФИЗИКА человека, мкс за шаг: всего %.1f, из них %s; кто чем занят: %s" % [float(parts.get(&"шаг людей", 0)) / steps / men, ", ".join(parts.keys().filter(func(k: StringName) -> bool: return k != &"шаг людей").map(func(k: StringName) -> String: return "%s %.1f" % [String(k).trim_prefix("шаг людей: "), float(parts[k]) / steps / men])), kinds_])
 	var near := F.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.global_position.distance_to(P.global_position) < 22.0).size()
 	var kinds := {}
 	for n: Node in T.get_tree().root.find_children("*", "", true, false):

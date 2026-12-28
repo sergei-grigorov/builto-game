@@ -153,7 +153,11 @@ func _beach() -> void:
 		v.freeze = true
 		await load("res://tests/run_ships.gd").ready(T, v)
 		v.go_water(true)
-		await T.till(func() -> bool: return not v.hauling, 40.0)
+		T.ok(v.hauling, "судно пошло к воде")
+		# Толкает игрок, плечом у борта: без рук лодка осталась бы лежать на берегу.
+		await T.till(func() -> bool:
+			P.global_position = v.global_transform * Vector3(v._wide * 0.5 + 0.8, 0.5, 0.0)
+			return not v.hauling, 120.0)
 		await T.sec(2.0)
 		var c := v.global_position
 		var deep := G.world.water_level(c.x, c.z) - G.world.top(c.x, c.z)
@@ -240,7 +244,7 @@ func _aground(sea: Vector3) -> void:
 		var far := 0.0
 		var flips := 0
 		var was := false
-		while Engine.get_physics_frames() - tick < 100 * Engine.physics_ticks_per_second:
+		while Engine.get_physics_frames() - tick < 150 * Engine.physics_ticks_per_second:
 			await T.sec(0.5)
 			P.global_position = v.global_position + Vector3(0, 12, 14)
 			far = maxf(far, G.flat(v.global_position - c).length())

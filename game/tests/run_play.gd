@@ -183,7 +183,9 @@ func _look_round(name: String) -> void:
 		if n is LooseItem and (n as LooseItem).global_position.distance_to(P.global_position) < 80.0:
 			var p := (n as LooseItem).global_position
 			if p.y < G.world.top(p.x, p.z) - 1.5:
-				ill.append("вещь %s под землёй на %.1f м" % [(n as LooseItem).st.id, G.world.top(p.x, p.z) - p.y])
+				var b := n as LooseItem
+				print("      провалилась: ", b.st, " место ", p.snappedf(0.1), ", лежит ", b.freeze, ", последний раз под небом ", b._open_at.snappedf(0.1) if b._open_at != Vector3.INF else "никогда", ", земля стоит ", G.terrain.loaded(p), ", вокруг пусто ", G.world.density(p) < 0.0, ", порода на пути ", b._open_at != Vector3.INF and b._pierced(p), ", наверху есть ", G.terrain.loaded(Vector3(p.x, G.world.top(p.x, p.z), p.z)), ", чужая ", not b.has_meta("own"), ", до игрока %.0f м" % p.distance_to(P.global_position))
+				ill.append("вещь %s под землёй на %.1f м" % [b.st.id, G.world.top(p.x, p.z) - p.y])
 	for v: Vehicle in _mine():
 		if v._afloat and v.global_basis.y.y < 0.8:
 			ill.append("судно %.0f м лежит на боку: %.2f" % [v._len, v.global_basis.y.y])

@@ -350,7 +350,12 @@ var _posed := -1  # в каком кадре вставал в позу
 
 ## Далеко, не на глазах и без дела: стоит, сидит или спит. Живёт реже, как и такой же зверь, см. Creature._idles. Попал в кадр - сразу как все.
 func _dull() -> bool:
-	return brain == null and state in ["idle", "sit", "sleep"] and _steps.is_empty() and _way.is_empty() and alarm.is_empty() and not dead and not _afloat and _angry <= 0.0 and _scare <= 0.0 and _talk <= 0.0 and _leap <= 0.0 and Creature.unseen(self)
+	return _free_now() and Creature.unseen(self)
+
+
+## Стоит, сидит или спит, и ничего с ним не происходит. Дали дело, заговорили, напали - уже не так, и он живёт с того же шага.
+func _free_now() -> bool:
+	return brain == null and state in ["idle", "sit", "sleep"] and _steps.is_empty() and _way.is_empty() and alarm.is_empty() and not dead and not _afloat and _angry <= 0.0 and _scare <= 0.0 and _talk <= 0.0 and _leap <= 0.0
 
 
 ## Через сколько шагов физики решать, что делать. Глазу видны ход и руки, а они и между решениями ровные. В драке и бегстве медлить нельзя.
@@ -359,7 +364,10 @@ func _often() -> int:
 		return 1
 	if _coast == Vector3.ZERO and velocity.length_squared() > 0.04:
 		return 1  # падает, плывёт или скользит вдоль стены: прямо по инерции такой ход не продолжить
-	return 2 if global_position.distance_squared_to(G.player.global_position) < 64.0 and not Creature.unseen(self) else 3
+	var far := global_position.distance_squared_to(G.player.global_position)
+	if far > 16.0 and _free_now() and is_on_floor() and velocity.length_squared() < 0.01:
+		return 6  # десять раз в секунду: стоит или сидит, а дышит и смотрит по сторонам он в позе
+	return 2 if far < 64.0 and not Creature.unseen(self) else 3
 
 
 var _hop_t := 0.0  # когда снова попробует запрыгнуть
@@ -511,11 +519,36 @@ func _hangs(dt: float) -> bool:
 	if _air_t > 0.0:
 		return false
 	_air_t = 0.2
+	if _air <= 0.0 and _same_ground(global_position, 1):
+		return false
 	if _propped():
 		_air = 0.0
 		return false
 	_air += 0.2
 	return _air > 0.7
+
+
+var _spot := Vector3.INF  # где опору уже проверили
+var _spot_key := 0
+var _spot_n := 0  # сколько раз ещё поверить
+
+
+## Стоит там же, и под ним ничего не строили, не ломали и не копали: опору, что уже нашли, лучом заново не ищут. Но раз в секунду - всё равно.
+## who - кто спрашивает: у ведомых по палубе и у стоящих издали луч разный, и чужой ответ им не годится.
+func _same_ground(p: Vector3, who: int) -> bool:
+	var key := who
+	for y: float in [0.2, -0.8]:
+		var r: Variant = G.build._regions.get(Build.region_of(p + Vector3(0, y, 0)))
+		if r != null:
+			key = key * 1009 + int(r.walls) * 31 + (r.bodies as Array).size() * 2 + int(r.live)
+	key = key * 4099 + roundi(G.world.surface(p.x, p.z, p.y + 0.5) * 50.0)
+	if key == _spot_key and _spot_n > 0 and p.distance_squared_to(_spot) < 0.0004:
+		_spot_n -= 1
+		return true
+	_spot = p
+	_spot_key = key
+	_spot_n = 4
+	return false
 
 
 func _propped() -> bool:
@@ -735,7 +768,10 @@ func _each_step(dt: float) -> void:
 	if _drop_v > 0.0:
 		_plunge(dt)
 		return
-	if (_placed or boarding != null) and _hangs(dt):
+	var held_ := Laps.open()
+	var hangs := (_placed or boarding != null) and _hangs(dt)
+	Laps.shut(&"шаг людей: опора", held_)
+	if hangs:
 		_drop_v = 0.5
 		boarding = null
 		_drop_steps()
@@ -1022,6 +1058,7 @@ func _each_step(dt: float) -> void:
 	elif brain == null:
 		_balk(true, dt)
 	var aside := Vector3.ZERO
+	var lap := Laps.open()
 	if d < 3.4 and not off:
 		var g := _give_way(dir, sp)
 		dir = g[0]
@@ -1045,6 +1082,7 @@ func _each_step(dt: float) -> void:
 				dir = e
 				sp = 0.8
 				aside = e.normalized()
+	Laps.shut(&"шаг людей: соседи", lap)
 	sp = _wade(sp, dt)
 	if sp > 0.0:
 		dir = _brink(dir, dt)
@@ -1091,7 +1129,9 @@ func _each_step(dt: float) -> void:
 				if _thing_t == 0.0 and not state in ["sit", "sleep"]:
 					_shed(at_, h, dt)
 		else:
+			var under := Laps.open()
 			_stand_up(dt, d, lift)
+			Laps.shut(&"шаг людей: опора", under)
 		_animate(dt, sp, d)
 		return
 	_hop_t -= dt
@@ -1125,7 +1165,9 @@ func _each_step(dt: float) -> void:
 		velocity.y = clampf((_wet - DRAFT * scale.y) * 5.0, -1.5, 2.2)
 	_rest = 0.2 if d < 12.0 else 0.6  # стоящему поодаль опору проверяем реже
 	var was := global_position
+	lap = Laps.open()
 	var led := Creature.slide(self, _span)
+	Laps.shut(&"шаг людей: ход", lap)
 	if sp > 0.0 and is_on_wall() and _scale_up():
 		return
 	var gone := was.distance_to(global_position) + ran
@@ -1217,6 +1259,11 @@ func _stand_up(dt: float, d: float, was: float) -> void:
 		# На ходу - каждый его шаг: штабель в два бревна он проходит за треть секунды, и с проверкой раз в пятую долю шёл сквозь него.
 		_rise_t = 0.2
 		var p := global_position
+		if state != "walk" and not _void and _same_ground(p, 2):
+			_rise = move_toward(was, _rise_to, dt * 8.0)
+			global_position.y += _rise
+			_rose_at = global_position
+			return
 		var h := G.ray(p + Vector3(0, 0.8, 0), p - Vector3(0, 0.6, 0), G.LAYER_BUILD | G.LAYER_TERRAIN)
 		_rise_to = (h.position as Vector3).y + Boarding.skin(h) - p.y if not h.is_empty() else 0.0
 		if state == "walk" and _way.is_empty():
@@ -3714,18 +3761,40 @@ func _hide(on: bool) -> void:
 	_sk.shut = on
 
 
-func _animate(dt: float, sp: float, dist: float) -> void:
+func _animate(_dt: float, sp: float, dist: float) -> void:
 	# Кого ведут по палубе, тот живёт каждый шаг физики, а рисуют его раз в кадр: руки и ноги чаще не нужны.
 	_gait = sp
-	if Engine.get_process_frames() - _posed < (3 if _covered else 2 if dist > 30.0 else 1):  # издали руки и ноги - через кадр; закрытого стеной выдаёт только тень
+	var every := 3 if _covered else 2 if dist > 30.0 else 1  # издали руки и ноги - через кадр; закрытого стеной выдаёт только тень
+	if _calm > 0.6 and dist > 4.0 and _rests(sp):
+		every = maxi(every, 2 if dist < 8.0 else 3)  # дыхание и поворот головы за три кадра - доли точки экрана
+	if Engine.get_process_frames() - _posed < every:
 		return
 	_posed = Engine.get_process_frames()
+	var c := Laps.open()
+	_act(sp, dist)
+	Laps.shut(&"шаг людей: поза", c)
+
+
+var _calm := 0.0  # с: столько стоит или сидит в одной и той же позе
+var _calm_as := ""
+
+
+## Стоит или сидит и ничего руками не делает.
+func _rests(sp: float) -> bool:
+	return sp < 0.05 and state == _calm_as and state in ["idle", "sit"] and _wave <= 0.0 and _dine <= 0.0 and _swim <= 0.0 and _angry <= 0.0 and _talk <= 0.0 and not tied and not snap and (_duck <= 0.0 or _duck >= 1.0) and (brain == null or brain.task == "")
+
+
+func _act(sp: float, dist: float) -> void:
 	var tick := get_physics_process_delta_time()
-	dt = clampf((Engine.get_physics_frames() - _posed_step) * tick, tick, 0.25)
+	var dt := clampf((Engine.get_physics_frames() - _posed_step) * tick, tick, 0.25)
+	_calm = _calm + dt if _rests(sp) else 0.0
+	_calm_as = state
 	_posed_step = Engine.get_physics_frames()
 	var out := Creature.unseen(self)
 	if not out:
+		var c := Laps.open()
 		_look_out(dt, dist)
+		Laps.shut(&"шаг людей: поза: взгляд сквозь стены", c)
 	_sk.near(dist, 11.0)
 	if tied or _cord:
 		_bind(dist)
