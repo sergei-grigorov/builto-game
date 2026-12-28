@@ -2259,7 +2259,7 @@ func _send_light(v: Dictionary, at: Vector3, how: Dictionary) -> void:
 	if free.is_empty():
 		return
 	free.sort_custom(func(a: Person, b: Person) -> bool: return a.global_position.distance_squared_to(at) < b.global_position.distance_squared_to(at))
-	how.merge({"go": at, "r": 1.7, "t": 2.6, "face": at, "hearth": true})
+	how.merge({"go": at, "r": 1.7, "t": 2.6, "face": at, "hearth": true, "late": true})  # без late после восьми вечера дело бросали бы, не дойдя
 	(free[0] as Person).assign([how])
 
 
@@ -2269,9 +2269,66 @@ func may_light(p: Vector3, lit: Callable) -> bool:
 	if G.player.asleep or _someone(foot, 4.2) or Rim.hidden(p):
 		return true
 	var v := at(p, 90.0)
+	if v.is_empty():
+		v = at(p, 160.0)  # дальний конец набережной
 	if not v.is_empty():
-		_send_light(v, foot, {"do": "lift", "fn": lit})
+		_dim[Vector3i(p * 4.0)] = {"p": foot, "lit": lit, "v": v.id, "t": Time.get_ticks_msec()}
+		_lighters(v)
 	return false
+
+
+const LIGHTERS := 4  # больше фонарщиков разом не выходит
+const ROUND := 3  # по столько огней на человека, прежде чем звать следующего
+var _dim := {}  # фонари, что пора зажечь: место -> {p, lit, v, t - когда просили}
+var _dim_t := 0
+
+
+## Фонарщики: на каждые три тёмных фонаря по человеку, но не больше четырёх. Каждый обходит свой кусок - от ближнего к следующему ближнему, а
+## не бегает через всю набережную.
+func _lighters(v: Dictionary) -> void:
+	var now := Time.get_ticks_msec()
+	if now < _dim_t:
+		return
+	_dim_t = now + 700
+	var taken := {}
+	var out := 0
+	for q: Variant in people:
+		if is_instance_valid(q) and (q as Person)._steps.any(func(s: Dictionary) -> bool: return s.has("lamp")):
+			out += int((q as Person).village == v)
+			for s: Dictionary in (q as Person)._steps:
+				if s.has("lamp"):
+					taken[s.lamp] = true
+	for k: Vector3i in _dim.keys():
+		if now - int(_dim[k].t) > 6000:
+			_dim.erase(k)  # больше не просит: горит или скрылся
+	var left := _dim.keys().filter(func(k: Vector3i) -> bool: return _dim[k].v == v.id and not taken.has(k))
+	var free := Freight.idlers(v)
+	var more := mini(clampi(ceili(float(left.size() + taken.size()) / ROUND), 1, LIGHTERS) - out, free.size())
+	while more > 0 and not left.is_empty():
+		var who: Person = null
+		var from := Vector3i.ZERO
+		var bd := INF
+		for q: Person in free:
+			for k: Vector3i in left:
+				var d := q.global_position.distance_squared_to(_dim[k].p)
+				if d < bd:
+					bd = d
+					who = q
+					from = k
+		if who == null:
+			return
+		var steps := []
+		for n in mini(ceili(float(left.size()) / more), left.size()):
+			var e: Dictionary = _dim[from]
+			steps.append({"go": e.p, "r": 1.7, "do": "lift", "t": 1.6, "face": e.p, "carry": "", "late": true, "lamp": from, "fn": e.lit})
+			left.erase(from)
+			if left.is_empty():
+				break
+			var here: Vector3 = e.p
+			from = left.reduce(func(a: Vector3i, b: Vector3i) -> Vector3i: return b if here.distance_squared_to(_dim[b].p) < here.distance_squared_to(_dim[a].p) else a)
+		who.assign(steps)
+		free.erase(who)
+		more -= 1
 
 
 func _someone(at: Vector3, r: float) -> bool:

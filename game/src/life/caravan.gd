@@ -370,6 +370,14 @@ func serve(f: Dictionary, q: Person, i: int, wood: Vector3) -> Array:
 			b.bound = dry
 			return [v.normalized(), 2.2 if v.length() > 12.0 else 1.5]
 		b.bound = Vector3.INF
+		var deck: Variant = r.nodes[s[0]] if s[0] < (r.nodes as Array).size() else null
+		if is_instance_valid(deck):
+			var seat_: Vector3 = (deck as LogRaft).global_transform * (LogRaft.seat(s[1])[0] as Vector3)
+			if q.global_position.distance_to(seat_) > Person.STRIDE - 0.2 and not Rim.leap(q.global_position, seat_):
+				# Сел - это когда уже на брёвнах: пока лез, плоты отходили, и он плыл за ними до вечера.
+				q._get_up()
+				Boarding.send(q, seat_, deck)
+				return [Vector3.ZERO, 0.0]
 		on[i] = true
 		q._get_up()
 		G.snd.any("creak", 3, at, -10.0)

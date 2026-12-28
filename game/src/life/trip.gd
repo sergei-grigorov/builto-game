@@ -65,6 +65,7 @@ func drop(q: Person) -> Trip:
 ## Кадр пути. true - пришёл и всё сделал.
 func go(q: Person, dt: float) -> bool:
 	q.velocity = Vector3.ZERO
+	q.led = Engine.get_physics_frames()  # стремянку, лестницу и леса под ним видно, а тела у них нет: см. Person._propped
 	if _doors.is_empty():
 		_sane()
 		_doors = _find(q.global_position)

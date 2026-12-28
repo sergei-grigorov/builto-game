@@ -96,6 +96,28 @@ func run(t: Node, seed_v: int) -> void:
 			if f and f.visible and f._light != null and not f._fire.is_empty():
 				lit += 1
 	t.ok(near > 0 and lit == near, "ночью на набережной горят %d из %d ближних" % [lit, near])
+	# Вечер идёт своим ходом, на глазах: фонарщики выходят заранее, и к темноте горит всё.
+	G.sky.time = floorf(G.sky.time) + 1.45
+	await t.sec(2.0)
+	while not G.sky.dusk():
+		G.sky.time += 0.25 / 24.0
+	await t.put(a + Vector3(2, 0.5, 2))
+	await t.sec(1.0)
+	var men := 0
+	Engine.time_scale = 4.0
+	while G.sky.night < 0.55:
+		await t.sec(0.5)
+		men = maxi(men, F.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person)._steps.any(func(s: Dictionary) -> bool: return s.has("lamp"))).size())
+	Engine.time_scale = 1.0
+	await t.sec(1.0)
+	lit = 0
+	near = 0
+	for p: Build.Piece in G.build.parts.values():
+		if p.item == "lamp_street" and p.xf.origin.distance_to(G.player.global_position) < 38.0 and G.build._regions[p.rk].live:
+			near += 1
+			lit += int(p.data.get("on", true))
+	print("    фонарщиков разом %d, людей %d, свободных %d, час %.1f" % [men, F.people.size(), Freight.idlers(w).size(), G.sky.hour()])
+	t.ok(near > 0 and lit == near, "вечером на глазах к темноте зажгли %d из %d" % [lit, near])
 	await Y._look(t, a, -along * 40.0 + Vector3(0, 7.0, 0) + Vector3.UP.cross(along) * 26.0, "li_quay_far")
 
 

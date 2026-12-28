@@ -152,6 +152,17 @@ func hour() -> float:
 	return fposmod(time, 1.0) * 24.0
 
 
+## Высота солнца над краем земли в этот час, градусы. Встаёт в 5:30, садится в 20:30; зимой день короче.
+func _sun(h: float) -> float:
+	var s := (h - 13.0) / float([7.2, 8.0, 6.8, 5.6][season()])  # -1 рассвет, 1 закат
+	return -(absf(s) - 1.0) * 60.0 if absf(s) > 1.0 else cos(s * PI * 0.5) * 58.0
+
+
+## Вечер, и через час стемнеет: пора зажигать огни, что зажигают руками.
+func dusk() -> bool:
+	return hour() > 13.0 and smoothstep(4.0, -9.0, _sun(hour() + 1.0)) > 0.12
+
+
 func day() -> int:
 	return floori(time)
 

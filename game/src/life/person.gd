@@ -551,6 +551,7 @@ const PROP := 1.0  # м: опора ниже этого - уже не опора
 var _air := 0.0  # сколько висит без опоры
 var _air_t := 0.0
 var _drop_v := 0.0  # падает, м/с
+var led := -1000  # в каком шаге физики его последний раз вела дорожка, см. Trip
 
 
 ## Общий закон для всех, кому место задаёт дело, а не собственные ноги: под ногами должна быть опора. Лезет, плывёт, сидит в лодке, стоит
@@ -600,6 +601,8 @@ func _propped() -> bool:
 		return true  # издали опор ещё нет, и мерить не по чему
 	if not _steps.is_empty() and (_steps[0].get("high", false) or _steps[0].has("rising")) or brain and brain.task == "nail":
 		return true  # на лесах, на качелях у борта
+	if Engine.get_physics_frames() - led < 40 and not G.build.structure.near(p + Vector3(0, 0.6, 0), 1.8).is_empty():
+		return true  # ведут по дорожке у дома: по лестнице, стремянке и лесам. Дом рухнул - опоры нет, как у всех
 	var dory: Variant = get_meta("dory") if has_meta("dory") else null  # запасное null движок за запасное не считает и пишет ошибку
 	if is_instance_valid(dory) and (dory as Node3D).global_position.distance_to(p) < 1.5:
 		return true  # в шлюпке, на которой возит груз: тела у неё нет
@@ -619,7 +622,11 @@ func _propped() -> bool:
 		var s := Boarding.box(boarding.craft, a.z)
 		if absf(a.x) < float(s[0]) + 0.7 and absf(a.z) < float(s[1]) + 0.7 and a.y > -0.6 and a.y < 1.6:
 			return true
-	var climbs := boarding != null and (boarding.rising or boarding._task == "climb") or brain and brain.task == "climb" or state == "work" and toil() == "climb"
+	# На стройке дома: приставные лестницы и леса только нарисованы, тела у них нет, а стоят на них по-настоящему.
+	var builds: bool = brain is Mate and ((brain as Mate).trip != null or not _steps.is_empty() and _steps[0].has("ride") and _steps[0].do == "build")
+	if builds and (brain as Mate).s.cabins.props(p):
+		return true
+	var climbs := builds or boarding != null and (boarding.rising or boarding._task == "climb") or brain and brain.task == "climb" or state == "work" and toil() == "climb"
 	var hull_ := Dockside.hull_at(p, 1.2 if climbs else 0.3)
 	if hull_:
 		if climbs:
@@ -833,6 +840,9 @@ func _each_step(dt: float) -> void:
 		_drop_v = 0.5
 		boarding = null
 		_drop_steps()
+		if brain is Mate and (brain as Mate).trip:
+			(brain as Mate).trip.drop(self)  # иначе с земли шёл бы той же дорожкой снова по воздуху
+			(brain as Mate).trip = null
 		_get_up()
 		return
 	if _deck_of != null and Engine.get_physics_frames() - _deck_at > 90:

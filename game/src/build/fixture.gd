@@ -142,10 +142,15 @@ func _process(dt: float) -> void:
 		var who := Lamps.keeper(piece.v)
 		if who > 0:
 			var dark: bool = G.sky.night > 0.12
-			if dark and piece.v == null and not piece.data.get("on", true) and not piece.data.has("lot"):
-				# Фонарь у колодца, на вышке, на пристани зажигает человек: подходит к нему, а не щёлкает издали.
+			var by_hand: bool = piece.v == null and not piece.data.has("lot")
+			var leapt: bool = _night < 0.0 or G.sky.night - _night > 0.3  # вечера здесь никто не видел: только показался или часы перевели
+			_night = G.sky.night
+			if by_hand and (dark or G.sky.dusk()):
+				# Фонарь у колодца, на вышке, на пристани зажигает человек: подходит к нему, а не щёлкает издали. Выходят за час до темноты.
 				_ask -= 0.35
-				if _ask < 0.0:
+				if dark and leapt:
+					piece.data.on = true
+				elif not piece.data.get("on", true) and _ask < 0.0:
 					_ask = 1.5
 					piece.data.on = G.folk.may_light(global_position, func() -> void: piece.data.on = true)
 			else:
@@ -171,6 +176,7 @@ func _process(dt: float) -> void:
 			_open = _how != "" and G.ray(global_position + Vector3(0, 0.5, 0), global_position + Vector3(0, 9, 0), G.LAYER_BUILD | G.LAYER_TERRAIN | G.LAYER_VEHICLE).is_empty()
 
 
+var _night := -1.0  # насколько темно было в прошлый раз
 var _ask := 0.0  # когда снова спросить, есть ли кому зажечь
 
 

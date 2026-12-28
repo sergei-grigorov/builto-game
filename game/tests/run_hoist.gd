@@ -384,7 +384,7 @@ func _gaps(l: Lading.Lift) -> float:
 
 ## Ход подъёма до конца: сколько раз чужой оказался на борту, стропил ли кто из чужих, что за шаги были.
 func _watch(t: Node, l: Lading.Lift, aliens: Array, most := 90.0) -> Dictionary:
-	var r := {"over": 0, "aid": 0, "legs": {}, "jump": _gaps(l), "out": 0}
+	var r := {"why": [], "over": 0, "aid": 0, "legs": {}, "jump": _gaps(l), "out": 0}
 	Engine.time_scale = 3.0
 	var end: float = Time.get_ticks_msec() + most * 1000.0
 	while not l.over and Time.get_ticks_msec() < end:
@@ -395,6 +395,9 @@ func _watch(t: Node, l: Lading.Lift, aliens: Array, most := 90.0) -> Dictionary:
 				r.over += 1
 				if r.over == 1:
 					print("      чужой на борту: в осях судна ", v.global_transform.affine_inverse() * (q as Person).global_position, " полуширина ", v._wide * 0.5, " причал ", v.global_transform.affine_inverse() * quay.global_position, " отрезок ", l.now().n, " стропит ", l.aids.any(func(h: Lading.Hand) -> bool: return h.q == q))
+		var how := "%s: чужих %d, на местах %d" % [l.now().n, l.aids.size(), l.aids.filter(func(h: Lading.Hand) -> bool: return h.there).size()]
+		if (r.why as Array).size() < 24 and (r.why.is_empty() or not str(r.why[-1]).begins_with(how)):
+			r.why.append(how + ", ждали %.0f с, шаги %s" % [l._wait, aliens.map(func(q: Variant) -> String: return "%s %d на %.1f" % [(q as Person).state, (q as Person)._steps.size(), (q as Person).global_position.y] if is_instance_valid(q) else "нет")])
 		if l.now().n == "strap" and l.leg == l._shore_end() and l.aids.any(func(h: Lading.Hand) -> bool: return h.there):
 			r.aid += 1
 		if is_instance_valid(l.node):
@@ -434,6 +437,7 @@ func _receive(t: Node) -> void:
 	t.ok(l.aids.size() == 2 and l.hands.size() == 6, "стропят чужие %d, поднимают свои %d" % [l.aids.size(), l.hands.size()])
 	var r := await _watch(t, l, men)
 	t.ok(r.over == 0, "чужих на борту не было: %d" % r.over)
+	print("    стропальщики: ", r.why)
 	t.ok(r.aid > 0, "застропили они: %d" % r.aid)
 	t.ok(l.end == "" and r.jump < 0.2, "груз шёл без скачков: %.2f %s" % [r.jump, l.end])
 	await t.till(func() -> bool: return not got.is_empty(), 60.0)  # команда ещё расходится по местам
