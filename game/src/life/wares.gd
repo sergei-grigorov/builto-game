@@ -21,6 +21,19 @@ func _init(o: Freight.Order, hard: bool) -> void:
 	_box.shape = BoxShape3D.new()
 	_box.disabled = true
 	add_child(_box)
+	if hard:
+		add_to_group("hurdle")
+
+
+## Штабель обходят, см. Detour: и вблизи, и издали, где о него не споткнуться.
+func hurdle() -> Array:
+	return Detour.box(self, _box)
+
+
+## Где у штабеля стоят те, кто кладёт и берёт: за последним рядом, а где там уже не мостовая - перед первым.
+func edge() -> Vector2:
+	var s := (_box.shape as BoxShape3D).size.z * 0.5
+	return Vector2(-1.3, 1.3) if _box.disabled else Vector2(minf(-1.3, _box.position.z - s - 0.35), maxf(1.3, _box.position.z + s + 0.35))
 
 
 ## Как ноша выглядит в руках и в штабеле.

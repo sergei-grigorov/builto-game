@@ -17,6 +17,7 @@ var _t := 0.0
 var _look := 0.0
 var _gate := {}
 var _foot := Vector3.INF  # откуда входят в дверь
+var _low := INF  # опора под ногами
 var _in := false  # уже у порога или за ним
 
 
@@ -117,6 +118,12 @@ func drive(q: Person, dt: float) -> Array:
 		if Rim.hidden(q.global_position):
 			done = true
 			return [Vector3.ZERO, 0.0]
+		_low = Boarding.sole(q.global_position) if deck == null and not _in and q._way.is_empty() else INF
+	if _low < q.global_position.y - 0.9:
+		# То, на чём стоял, ушло: падает в воду или на землю, а не ждёт в воздухе.
+		q.global_position.y = maxf(_low, q.global_position.y - 6.0 * dt)
+		q.velocity = Vector3.ZERO
+		return [Vector3.INF, 0.0]
 	if deck:
 		if not is_instance_valid(deck):
 			deck = null

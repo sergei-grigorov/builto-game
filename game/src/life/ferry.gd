@@ -618,6 +618,8 @@ func drop() -> void:
 			continue
 		if (q as Person).brain is Rower and (((q as Person).brain as Rower).aboard or not (q as Person).brain.ghost):
 			((q as Person).brain as Rower).leave(q, bank())
+		elif craft.kind == "ship" and is_instance_valid(ship):
+			Boarding.retire(q, ship)  # шлюпку подняли с ними вместе: сходят на палубу, а не остаются висеть за бортом
 		else:
 			(q as Person).depart()
 	men.clear()

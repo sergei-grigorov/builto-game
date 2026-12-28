@@ -214,6 +214,11 @@ class Meter extends Node:
 			var piece := G.build.piece_at(h.collider, h.shape)
 			what = "%s, слой %d, верх %.2f, уклон %.2f" % ["%s %s %s" % [piece.item, piece.data.get("form", ""), piece.size.snapped(Vector3.ONE * 0.01)] if piece else "земля" if b and b.collision_layer & G.LAYER_TERRAIN else str(h.collider), b.collision_layer if b else 0, (h.position as Vector3).y, (h.normal as Vector3).y]
 		var g := G.ray(p + Vector3(0, 1.5, 0), p - Vector3(0, 3.0, 0), G.LAYER_TERRAIN)
+		var up := G.ray(p + Vector3(0, 0.8, 0), p + Vector3(0, 0.1, 0), G.LAYER_BUILD | G.LAYER_VEHICLE, [q.get_rid()])
+		if not up.is_empty():
+			var ship := up.collider as Vehicle
+			var part: Build.Piece = ship.piece_at(up.shape) if ship else G.build.piece_at(up.collider, up.shape)
+			what += "; а выше, на %.2f: %s%s" % [(up.position as Vector3).y - p.y, "%s %s %s" % [part.item, part.data.get("form", ""), part.size.snappedf(0.01)] if part else str(up.collider), ", место на судне %s" % (ship.global_transform.affine_inverse() * p).snappedf(0.01) if ship else ""]
 		return "под ногами %s; сетка земли %.2f, surface %.2f, top %.2f, height %.2f, настил %.2f; ход %s, подъём %.2f к %.2f, сухо %s, плывёт %s, перешаг %.2f" % [what, (g.position as Vector3).y if not g.is_empty() else NAN, G.world.surface(p.x, p.z, p.y + 2.0), G.world.top(p.x, p.z), G.world.height(p.x, p.z), Dockside.pave(p), "дальний" if q._afar else "ближний", q._rise, q._rise_to, q._dry, q._afloat, q._hop]
 
 	func _fail(kind: String, q: Person, m: Dictionary, how: float) -> void:

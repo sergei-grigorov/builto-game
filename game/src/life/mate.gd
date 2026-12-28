@@ -1319,6 +1319,11 @@ func _walk(q: Person, to: Dictionary, dt: float, sp := 1.7) -> bool:
 	if G.flat(v).length() > 0.05:
 		post.yaw = lerp_angle(float(post.yaw), atan2(-v.x, -v.z), 1.0 - exp(-dt * 9.0))
 	q.state = "walk"
+	if absf(v.y) > 0.3 and absf(v.y) > G.flat(v).length() * 0.6:
+		q.state = "work"  # по трапу лезет, а не шагает в воздухе
+		task = "climb"
+		tool = ""
+		stride = 0.0
 	return false
 
 

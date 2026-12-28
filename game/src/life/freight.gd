@@ -950,6 +950,10 @@ func _site(o: Order) -> Transform3D:
 				for z: float in [2.3, 4.0]:
 					var t := Transform3D(f.basis.orthonormalized(), f * Vector3(x, 0.02, z))
 					var cost := G.flat(t.origin).distance_to(G.flat(near)) + z * 0.4
+					if Dockside._piers(p).any(func(e: Dictionary) -> bool:
+						var r := f.affine_inverse() * G.vec(e.root)
+						return absf(r.z) < 2.0 and absf(r.x - x) < float(e.wide) * 0.5 + 2.0):
+						continue  # посреди входа на пирс не складывают: там ходят
 					if cost < bs and _vacant(t, o):
 						bs = cost
 						best = t
@@ -1929,7 +1933,11 @@ static func _road(o: Order, from: Vector3, to: Vector3, carry: String) -> Array:
 
 ## С какой стороны подходят к штабелю: со стороны берега, и не все в одну точку.
 static func _by_pile(o: Order, q: Person) -> Vector3:
-	var p := o.pile * Vector3((float(q.seed_v % 5) - 2.0) * 0.5, 0, 1.3)
+	var z := (o.shore as Wares).edge() if is_instance_valid(o.shore) else Vector2(-1.3, 1.3)
+	var x := (float(q.seed_v % 5) - 2.0) * 0.5
+	var p := o.pile * Vector3(x, 0, z.y)
+	if not Dockside._port(o.v).is_empty() and Dockside.pave(p + Vector3(0, 0.5, 0)) == -INF:
+		p = o.pile * Vector3(x, 0, z.x)
 	if Dockside._port(o.v).is_empty():
 		p.y = G.world.top(p.x, p.z)
 	return p

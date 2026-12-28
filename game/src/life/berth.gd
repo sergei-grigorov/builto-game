@@ -618,7 +618,85 @@ static func _nook(v: Vehicle) -> Array:
 
 ## Дорога по судну: вдоль прохода, между настилами - по трапу, чужие каюты - верхом, проёмы люков - стороной.
 static func way(v: Vehicle, a: Vector3, b: Vector3) -> Array:
-	return clear(v, a, _way(v, a, b))
+	return _past(v, a, clear(v, a, _way(v, a, b)))
+
+
+static var _hard := {}  # клетка палубы -> [до каких пор верно, занята ли]
+static var _man: CapsuleShape3D = null
+
+
+## Стоит ли на этом месте палубы что-то, сквозь что не пройти: мачта, нагельная планка, брашпиль, бочка, шлюпка на рострах.
+static func _shut(v: Vehicle, p: Vector3) -> bool:
+	var key := [v.get_instance_id(), roundi(p.x * 5.0), roundi(p.y * 2.0), roundi(p.z * 5.0)]
+	var now := Time.get_ticks_msec()
+	var was: Array = _hard.get(key, [])
+	if not was.is_empty() and int(was[0]) > now:
+		return was[1]
+	if _man == null:
+		_man = CapsuleShape3D.new()
+		_man.radius = 0.17
+		_man.height = 1.1
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _man
+	q.transform = v.global_transform * Transform3D(Basis.IDENTITY, Vector3(p.x, p.y + 0.95, p.z))  # от колена до плеч: комингс и бухту перешагивают
+	q.collision_mask = G.LAYER_VEHICLE
+	var out := not v.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+	if _hard.size() > 4000:
+		_hard.clear()
+	_hard[key] = [now + 20000, out]
+	return out
+
+
+## Дорога по палубе в обход того, что на ней стоит. Начало и конец не трогает: к мачте и к помпе подходят вплотную.
+static func _past(v: Vehicle, a: Vector3, path: Array) -> Array:
+	if not is_instance_valid(v) or not v.is_inside_tree():
+		return path
+	var out := []
+	var from := a
+	for b: Vector3 in path:
+		var way := (b - from) * Vector3(1, 0, 1)
+		var l := way.length()
+		if absf(b.y - from.y) < 0.3 and l > 0.9:
+			var d := way / l
+			var n := d.cross(Vector3.UP)
+			var s := 0.3
+			while s < l - 0.3:
+				if not _shut(v, from + d * s):
+					s += 0.2
+					continue
+				var end := s
+				while end < l - 0.3 and _shut(v, from + d * end):
+					end += 0.2
+				if end >= l - 0.3:
+					break  # туда и идёт
+				var s0 := maxf(0.0, s - 0.35)
+				var s1 := minf(l, end + 0.2)
+				for k: float in [0.45, -0.45, 0.7, -0.7, 0.95, -0.95, 1.25, -1.25, 1.6, -1.6, 2.0, -2.0]:
+					if _free(v, from + d * s0 + n * k, from + d * s1 + n * k):
+						out.append(from + d * s0 + n * k)
+						out.append(from + d * s1 + n * k)
+						break
+				s = end + 0.2
+		out.append(b)
+		from = b
+	return out
+
+
+## Свободна ли палуба на этом отрезке: есть доски и ничего не стоит.
+static func _free(v: Vehicle, a: Vector3, b: Vector3) -> bool:
+	var level := level_at(v, a.y)
+	if level.is_empty():
+		return false
+	var n := maxi(1, ceili(a.distance_to(b) / 0.2))
+	for i in n + 1:
+		var p := a.lerp(b, float(i) / n)
+		var w: Array = level.wide.get(floori(p.z / 0.25), [0.0, 0.0])
+		if p.x < float(w[0]) + 0.25 or p.x > float(w[1]) - 0.25 or _shut(v, p):
+			return false
+		for q: Array in level.get("pits", []):
+			if p.x > float(q[0]) - 0.1 and p.x < float(q[1]) + 0.1 and p.z > float(q[2]) - 0.1 and p.z < float(q[3]) + 0.1:
+				return false
+	return true
 
 
 ## Та же дорога, но в обход проёмов.

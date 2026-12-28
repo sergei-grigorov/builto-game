@@ -850,7 +850,7 @@ func _each_step(dt: float) -> void:
 				var j := _jostle(dir, sp, e)
 				dir = j[0]
 				sp = j[1]
-		if sp > 0.0 and not up and d < 70.0:
+		if sp > 0.0 and not up and d < 70.0 and _path.size() < 2:  # дорога уже в обход - второй раз в сторону не тянет
 			dir = _past_pens(dir)  # и издали загон обходят, а не идут сквозь жерди
 			collision_mask = G.SOLID
 		_yaw = Creature.glide(self, dir.normalized(), sp, _yaw, dt, DRAFT * scale.y)
