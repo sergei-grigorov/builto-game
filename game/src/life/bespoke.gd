@@ -218,6 +218,9 @@ func _step(v: Dictionary, shop: Dictionary, o: Dictionary) -> void:
 			o.st = "way"
 			o.sent = G.sky.time
 		"roll":
+			var by: Variant = _r(o).get("by")
+			if is_instance_valid(by) and (by as Person)._steps.any(func(e: Dictionary) -> bool: return e.get("order", 0) == int(o.id)) and G.sky.time < float(o.held) + 0.3:
+				return  # катит, и пусть докатит: срок - для тех, кого уже нет
 			if not _r(o).get("roll", false) or G.sky.time > float(o.held) + 0.06:
 				o.st = "ready"  # загрузились, пока его катили, или катить стало некому: уже на месте
 		"way":
@@ -279,13 +282,21 @@ func _roll_out(v: Dictionary, shop: Dictionary, o: Dictionary, from: Vector3) ->
 		for w: Person in Freight.idlers(v):
 			if q == null or w.global_position.distance_to(from) < q.global_position.distance_to(from):
 				q = w
+		if q == null:
+			# Свободных так и не нашлось: зовут того, кто ещё только идёт к делу с пустыми руками, а не ставит пушку воздух.
+			for w: Variant in G.folk.people:
+				if not is_instance_valid(w) or (w as Person).village != v or w.brain != null or w.guest or w.kid or w.dead or w._on or w._load.visible or w.state == "sleep" or not w.alarm.is_empty() or w._steps.any(func(e: Dictionary) -> bool: return e.has("ride") or e.has("here") or e.has("high")):
+					continue
+				if q == null or w.global_position.distance_to(from) < q.global_position.distance_to(from):
+					q = w
 	if q == null:
 		put.call()
 		return
 	_r(o).roll = true
+	_r(o).by = q
 	var near := from + (at - from).normalized() * 1.0
-	q.assign([{"go": from, "r": 1.4, "do": "lift", "t": 1.6, "face": from, "carry": "", "wait": 60.0, "fn": Callable(), "undo": put},
-		{"go": at + (near - at).normalized() * 1.25, "r": 0.7, "do": "drop", "t": 1.0, "face": at, "carry": "cannon" if o.what == "cannon" else Wares.look(o.what, 0), "wait": 120.0, "fn": put, "undo": put}])
+	q.assign([{"go": from, "r": 1.4, "do": "lift", "t": 1.6, "face": from, "carry": "", "wait": 60.0, "order": int(o.id), "fn": Callable(), "undo": put},
+		{"go": at + (near - at).normalized() * 1.25, "r": 0.7, "do": "drop", "t": 1.0, "face": at, "carry": "cannon" if o.what == "cannon" else Wares.look(o.what, 0), "wait": 120.0, "order": int(o.id), "fn": put, "undo": put}])
 
 
 func _lose(v: Dictionary, shop: Dictionary, why: String) -> void:

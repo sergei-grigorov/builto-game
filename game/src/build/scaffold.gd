@@ -10,7 +10,7 @@ const GAP := 0.34  # от обшивки до внутренней стойки
 const BAY := 2.1  # самый длинный пролёт
 const HEAD := 1.85  # ниже под настилом не пройти в рост
 const LAND := 0.95  # длина площадки у лестницы
-const STAIR := 0.76  # ширина лестницы
+const STAIR := 0.90  # ширина лестницы: между перилами и стойками плечам нужно не меньше 0,9
 const LANE := WIDE + 0.15  # где от внутренней стойки начинаются лестницы
 const SLOPE := 0.75  # уклон лестницы с земли: 37 градусов
 const STEEP := 1.06  # круче лестница между ярусами не бывает
@@ -1281,11 +1281,21 @@ static func _level(v: Vector3) -> Vector3:
 
 ## Шаги человека отряда к такому месту: дойти до лестницы и подняться, а с настила - прямо по нему. carry - что несёт.
 ## down - перед этим у него есть дело на земле, и с настила он сперва спустится.
-static func climb(q: Person, st: Dictionary, carry := "", down := false) -> Array:
+## tries - сколько раз до подножия уже не дошли: тогда на лестницу заходят и поодаль от неё.
+static func climb(q: Person, st: Dictionary, carry := "", down := false, tries := 0) -> Array:
 	var mind := q.brain as Mate
 	var out := []
 	if down or mind.high.is_empty() or int(mind.high.rid) != int(st.rid):
-		out.append({"go": (st.path as PackedVector3Array)[0], "r": 0.9, "do": "lift", "t": 0.1, "carry": carry, "fn": Callable()})
+		# Сперва на ось лестницы, в шаге перед нижней ступенью, а уж потом вверх: сбоку мешают стойки и перила. И это просто место на
+		# земле: за ношу его принимали - и отсылали на другую сторону соседнего штабеля.
+		var foot: Vector3 = (st.path as PackedVector3Array)[0]
+		var up := ((st.path as PackedVector3Array)[1] - foot) * Vector3(1, 0, 1) if (st.path as PackedVector3Array).size() > 1 else Vector3.ZERO
+		var by := foot - up.normalized() * 0.8
+		by.y = G.world.top(by.x, by.z)
+		if up.length() > 0.3 and Person.fits(by + Vector3(0, 0.05, 0)) and absf(by.y - foot.y) < 0.6:
+			st.path = PackedVector3Array([by]) + (st.path as PackedVector3Array)
+			foot = by
+		out.append({"go": foot, "r": minf(0.9 + 0.6 * tries, 2.4), "do": "", "t": 0.1, "carry": carry, "fn": Callable()})
 	var box := {}
 	out.append({"go": Vector3.INF, "r": 1.0, "do": "", "t": 99.0, "carry": carry, "high": true, "fn": Callable(), "ride": func(who: Person, dt: float) -> bool:
 		if box.is_empty():
@@ -1616,7 +1626,7 @@ static func _raise(sq: Squad, q: Person) -> Array:
 					sq.add(id, int(held[id]))}
 		if not st.is_empty():
 			if high.is_empty() or (high.at as Vector3).distance_to(st.at) > 0.5:
-				var up := climb(q, st, carry)
+				var up := climb(q, st, carry, false, fails)
 				if not high.is_empty():
 					up = [up[-1]]
 				steps.append_array(up)

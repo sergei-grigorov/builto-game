@@ -181,6 +181,7 @@ func _raid(t: Node, ship: Vehicle, fight: bool) -> void:
 	var bags := {}
 	print("      ящики ", Hold.boxes(ship).map(func(o: Dictionary) -> String: return "%s %s" % [o.id, o.get("load", [])]))
 	var crossed := 0
+	var late := []
 	var jump := 0.0
 	var was := {}
 	var carried := 0
@@ -211,6 +212,8 @@ func _raid(t: Node, ship: Vehicle, fight: bool) -> void:
 		if i % 25 == 0:
 			print("      люди ", k.men.filter(func(q: Variant) -> bool: return is_instance_valid(q)).map(func(q: Person) -> String: return "%s %s %s ждёт %.0f путь %d" % [(q.brain as Skipper.Deckhand).at.snapped(Vector3.ONE * 0.1), q.state, q.brain.task, (q.brain as Skipper.Deckhand).look, (q.brain as Skipper.Deckhand)._way.size()] if q.brain is Skipper.Deckhand else "-"), " где ", (k.raid.box() if k.raid else []))
 			print("      ", k.raid.step if k.raid else "-", " просвет %.1f" % (k.raid.gap() if k.raid else -1.0), " у нас ", over, " соль ", Hold.count(ship, "salt"))
+		if k.raid and k.raid.step == "back":
+			late = k.men.filter(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).brain is Skipper.Deckhand and (((q as Person).brain as Skipper.Deckhand).ship != k.v or (q as Person).boarding != null)).map(func(q: Person) -> String: return "%s %s, место на судне %s, путь %d, лезет %s, просвет %.1f" % [q.state, (q.brain as Skipper.Deckhand).task, (q.brain as Skipper.Deckhand).at.snappedf(0.1), (q.brain as Skipper.Deckhand)._way.size(), q.boarding != null, k.raid.gap()])
 		if k.raid == null and i > 60:
 			break
 	t.ok(crossed > 0, "перелезли через борт: %d" % crossed)
@@ -222,6 +225,8 @@ func _raid(t: Node, ship: Vehicle, fight: bool) -> void:
 	else:
 		t.ok(carried > 0 and Hold.count(ship, "salt") < had, "груз вынесли на руках: было %d, стало %d, несли %s" % [had, Hold.count(ship, "salt"), bags.keys()])
 	if is_instance_valid(k):
+		if not late.is_empty():
+			print("      последнее, что видели у отходящих: ", late)
 		var astray := k.men.filter(func(q: Variant) -> bool: return is_instance_valid(q) and not (q as Person).dead and not ((q as Person).boarding == null and (q as Person).brain is Skipper.Deckhand and ((q as Person).brain as Skipper.Deckhand).ship == k.v))
 		t.ok(astray.is_empty(), "все вернулись к себе, а не вернулись: %s" % [astray.map(func(q: Person) -> String: return "%s %s %s, лезет %s" % ["рулевой" if q == k.men[0] else "матрос", "у нас" if q.brain is Skipper.Deckhand else "за бортом" if q.brain is Raid.Swimmer else "без дела", q.state, q.boarding != null])])
 		G.player.set_physics_process(false)

@@ -53,7 +53,11 @@ func _ready_ship(t: Node, n: String, only: String) -> void:
 	var t0 := Time.get_ticks_msec()
 	var v := Shipwright.spawn(n, Transform3D(Basis.IDENTITY, sea + Vector3(0, -2.0, 0)))
 	print("   собрано за ", Time.get_ticks_msec() - t0, " мс, деталей ", v.parts.size())
+	var all := v.parts.duplicate()
 	await t.sec(14.0)
+	for p: Build.Piece in all:
+		if not p in v.parts:
+			print("      пропала деталь: %s %s, в осях судна %s, цела на %.0f, метки %s" % [p.item, p.data.get("form", ""), p.xf.origin.snappedf(0.01), p.hp, p.data.keys()])
 	_afloat(t, v, n)
 	_cost(v)
 	if only.contains("n"):

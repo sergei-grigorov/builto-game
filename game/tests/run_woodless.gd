@@ -85,4 +85,7 @@ func run(t: Node, seed_v: int) -> void:
 	for q in F.people:
 		if is_instance_valid(q) and not q.is_queued_for_deletion() and is_same(q.village, v):
 			twice[q.index] = int(twice.get(q.index, 0)) + 1
-	t.ok(twice.values().all(func(n: int) -> bool: return n == 1), "никто не раздвоился")
+	for q in F.people:
+		if is_instance_valid(q) and not q.is_queued_for_deletion() and is_same(q.village, v) and int(twice[q.index]) > 1:
+			print("    двое под №%d: %s, %s, %s, разум %s, дело %s, пришлый %s, ребёнок %s, в семьях %s, до огня %.0f, до игрока %.0f" % [q.index, q.pname, q.role, q.state, q.brain.label(q).replace("\n", " ") if q.brain else "-", q._steps[0].do if not q._steps.is_empty() else "-", q.guest, q.kid, not Kin.rec(v, q.index).is_empty(), G.flat(q.global_position - v.fire).length(), q.global_position.distance_to(P.global_position)])
+	t.ok(twice.values().all(func(n: int) -> bool: return n == 1), "никто не раздвоился: %s" % [twice.keys().filter(func(k: int) -> bool: return int(twice[k]) > 1)])

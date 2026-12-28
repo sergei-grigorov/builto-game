@@ -59,6 +59,11 @@ func _walk(to: Vector3, near := 0.7, limit := 60.0) -> bool:
 			if not v.is_empty():
 				all.append_array(Detour.folk(v, all, P.global_position, to))
 			var from := P.global_position
+			if J and not J.on.is_empty():
+				# Острог в списке домов бывает не сразу: и снаружи его обходят, а не идут в стену. Внутрь - через дверь, это не сюда.
+				var cell := Route.slab(J._frame(), Jail.HALF + 0.2, Jail.HALF + 0.2)
+				if Route.gap(cell, from) >= 0.0 and Route.gap(cell, to) >= 0.0:
+					all.append(cell)
 			way = []
 			for r: Array in all:
 				# Под навесом или внутри стройки: сперва выходит в проход, а не ломится сквозь стенку.
@@ -107,6 +112,9 @@ func _walk(to: Vector3, near := 0.7, limit := 60.0) -> bool:
 func _enter() -> bool:
 	var f := J._frame()
 	var ok := await _walk(f * (Jail.OUT + Vector3(0, 0, -0.8)), 0.6, 90.0)
+	if not ok:
+		_why("не дошёл до двери")
+		ok = await _walk(f * (Jail.OUT + Vector3(0, 0, -0.8)), 0.6, 60.0)
 	# Дверь отпирает стражник.
 	for i in 75:
 		if J.on.get("open", false) or J.on.get("go", "") != "in":

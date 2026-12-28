@@ -559,6 +559,18 @@ static func _home(v: Dictionary, i: int) -> Vector3:
 	return out
 
 
+## Сколько этого несут сейчас со склада на прилавки: ни там, ни там его уже и ещё нет.
+static func carried(v: Dictionary, id: String) -> int:
+	var n := 0
+	for q: Variant in G.folk.people:
+		if is_instance_valid(q) and is_same(q.village, v):
+			for s: Dictionary in q._steps:
+				if s.has("has"):
+					n += int(s.has[1]) if s.has[0] == id else 0
+					break
+	return n
+
+
 ## Кто-то идёт за покупками, кто-то несёт своё на продажу, кто-то подносит товар со склада. Всё своими ногами.
 func _errand(v: Dictionary, shop: Dictionary) -> void:
 	var t := frame(shop)
@@ -580,8 +592,8 @@ func _errand(v: Dictionary, shop: Dictionary) -> void:
 		var from := Beach.store(v)
 		var back := func() -> void: v.stock[id] = Market.have(v, id) + n
 		var look := Wares.look(id, 0)
-		q.assign([{"go": from, "r": 1.2, "do": "lift", "t": 1.6, "face": from, "carry": "", "fn": Callable(), "undo": back},
-			{"go": front, "r": 1.0, "do": "drop", "t": 1.2, "face": face, "carry": look, "undo": back, "fn": func() -> void: shop.shelf[id] = on_shelf(shop, id) + n}])
+		q.assign([{"go": from, "r": 1.2, "do": "lift", "t": 1.6, "face": from, "carry": "", "fn": Callable(), "undo": back, "has": [id, n]},
+			{"go": front, "r": 1.0, "do": "drop", "t": 1.2, "face": face, "carry": look, "undo": back, "has": [id, n], "fn": func() -> void: shop.shelf[id] = on_shelf(shop, id) + n}])
 		return
 	if G.rng.randf() > 0.35 or int(v.get("bought_day", -1)) == G.sky.day() * 100 + int(G.sky.hour()):
 		return

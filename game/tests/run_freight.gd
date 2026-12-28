@@ -126,6 +126,8 @@ func _count(w: Dictionary, s: Vehicle) -> Dictionary:
 			(j.back as Callable).call()  # что рабочие берега несут в руках, кладут назад: иначе его не видно ни там, ни там
 	for id: String in w.stock:
 		add.call(id, int(w.stock[id]))
+	for id: String in ["rope", "salt", "honey", "plank", "cloth", "ingot_iron"]:
+		add.call(id, Shops.carried(w, id))
 	for shop: Dictionary in w.get("shops", []):
 		for id: String in shop.get("shelf", {}):
 			add.call(id, int(shop.shelf[id]))
@@ -208,6 +210,9 @@ func _alone(w: Dictionary, fresh := false) -> void:
 	var D := G.folk.dockside
 	var H := G.folk.harbor
 	D._next[w.id] = 1e9
+	for shop: Dictionary in w.get("shops", []):
+		shop.raw = {}  # из сырья мастер свил бы новых верёвок, и счёт не сошёлся бы
+		shop.erase("job")
 	D.far.assign(D.far.filter(func(t: Dictionary) -> bool: return t.to != w.id))
 	for t: Dictionary in H.trips.duplicate():
 		if t.to != w.id and t.from != w.id:

@@ -48,12 +48,16 @@ func run(t: Node, seed_v: int) -> void:
 			deer.append(G.fauna.add("deer", t.ground(v.p.x + 32.0 + i * 3.0, v.p.z + 10.0)))
 		var shot := false
 		Engine.time_scale = 3.0
-		for i in 60:
-			await t.sec(3.0)
+		var way := {}
+		for i in 360:
+			await t.sec(0.5)  # выстрел и разделка - секунды: раз в три секунды их проскакивали
+			for q in G.folk.people:
+				if is_instance_valid(q) and q.village == v and not q._steps.is_empty() and q._steps[0].has("track") and is_instance_valid(q._steps[0].track):
+					way[q.pname] = "%s %s, до зверя %.0f м" % [q._steps[0].do, (q._steps[0].track as Creature).kind, q.global_position.distance_to((q._steps[0].track as Node3D).global_position)]
 			if G.sky.hour() > 17.5:
 				G.sky.time -= 0.3
 			for q in G.folk.people:
-				if is_instance_valid(q) and q.village == v and not q._steps.is_empty() and q._steps[0].has("track") and not shot and q.global_position.distance_to((q._steps[0].track as Node3D).global_position) < 16.0:
+				if is_instance_valid(q) and q.village == v and not q._steps.is_empty() and q._steps[0].has("track") and is_instance_valid(q._steps[0].track) and not shot and q.global_position.distance_to((q._steps[0].track as Node3D).global_position) < 16.0:
 					shot = true
 					Engine.time_scale = 1.0
 					await _see(t, Y, q.global_position + Vector3(0, 1.0, 0), 3, 1.6, "la_hunt")
@@ -65,7 +69,7 @@ func run(t: Node, seed_v: int) -> void:
 			if float(v.food) > 4.0:
 				break
 		Engine.time_scale = 1.0
-		t.ok(shot, "охотник вышел на зверя")
+		t.ok(shot, "охотник вышел на зверя: %s" % way)
 		t.ok(float(v.food) > 4.0, "добыча в припасах: %.1f" % float(v.food))
 	if only.contains("e"):
 		v.food = 40.0

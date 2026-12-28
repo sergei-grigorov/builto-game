@@ -413,7 +413,8 @@ func _talk(q: Variant) -> bool:
 			await T.put(q.global_position + (P.global_position - q.global_position).normalized() * 1.6 + Vector3(0, 0.3, 0))
 		await T.aim(q.global_position + Vector3(0, 1.3, 0))
 		if T.has_act("Поговорить") >= 0:
-			return await T.do("Поговорить")
+			if await T.do("Поговорить"):
+				return true  # а отошёл, пока тянулись, - подходят снова
 	return false
 
 
@@ -566,6 +567,10 @@ func _recruit() -> void:
 	for q: Variant in _folk(vil):
 		if s.mates.size() - had >= 4:
 			break
+		# Пока рядом зверь, все бьются и прячутся, и не до разговоров: хищников уводим.
+		for b: Creature in G.fauna.list.filter(func(c: Creature) -> bool: return Defend.wild(c)):
+			G.fauna.list.erase(b)
+			b.queue_free()
 		if not is_instance_valid(q) or G.folk.elder.is_chief(q) or not await _talk(q):
 			continue
 		if await _tap("Позвать в отряд", false) and G.hud.screen:

@@ -358,7 +358,7 @@ func _sum(w: Dictionary, id: String) -> int:
 
 ## Сколько этого в деревне: на складе и в лавках, куда со склада носят товар и сырьё.
 func _have(w: Dictionary, id: String) -> int:
-	var n := int(w.stock.get(id, 0))
+	var n := int(w.stock.get(id, 0)) + Shops.carried(w, id)
 	for shop: Dictionary in w.get("shops", []):
 		n += int(shop.get("shelf", {}).get(id, 0)) + int(shop.get("raw", {}).get(id, 0))
 	return n

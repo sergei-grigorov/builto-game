@@ -138,6 +138,8 @@ func _left(t: Node, Y: RefCounted, _O: RefCounted, v: Dictionary) -> void:
 	for i in 60:
 		var q: Vector3 = v.p + Vector3(cos(i * 0.7), 0, sin(i * 0.7)) * (120.0 + i * 2.0)
 		var sl: Vector2 = G.folk._slope(q, 6.0)
+		if ex.stops.any(func(o: Dictionary) -> bool: return G.flat(G.vec(o.at)).distance_to(G.flat(q)) < 40.0):
+			continue  # здесь уже стоят чужие: лесорубы ищут место так же
 		if Exodus.land(q.x, q.z) and sl.y - sl.x < 1.6 and Exodus._dry(q, v.p):
 			c = Vector3(q.x, G.world.top(q.x, q.z), q.z)
 			break
@@ -159,6 +161,7 @@ func _left(t: Node, Y: RefCounted, _O: RefCounted, v: Dictionary) -> void:
 	var pop := int(v.pop)
 	var spot: Vector3 = s.camp.at
 	print("    лагерь от выбранного места: %.1f м" % spot.distance_to(c))
+	var old := ex.stops.map(func(q: Dictionary) -> String: return q.id)
 	s._wait_out()
 	t.ok(s.mates.is_empty() and ex.bands.any(func(q: Dictionary) -> bool: return q.kind == "left"), "решили, что их бросили")
 	if ex.bands.is_empty():
@@ -168,7 +171,7 @@ func _left(t: Node, Y: RefCounted, _O: RefCounted, v: Dictionary) -> void:
 	await t.sec(1.5)
 	t.ok((ex._men.get(b.id, []) as Array).size() == 4, "людей видно: %d" % (ex._men.get(b.id, []) as Array).size())
 	# Стоянки бывают и чужие: лесорубы, моряки, кухня. Смотрим только на свою.
-	var here := func() -> Array: return ex.stops.filter(func(q: Dictionary) -> bool: return G.flat(G.vec(q.at)).distance_to(G.flat(spot)) < 6.0 and int(q.huts) > 0)
+	var here := func() -> Array: return ex.stops.filter(func(q: Dictionary) -> bool: return G.flat(G.vec(q.at)).distance_to(G.flat(spot)) < 6.0 and int(q.huts) > 0 and not q.id in old)
 	print("    стоянки: ", ex.stops.map(func(q: Dictionary) -> String: return "%.0f м, шалашей %d, живая %s" % [G.flat(G.vec(q.at)).distance_to(G.flat(spot)), int(q.huts), q.live]), " видно ", ex._seen.keys())
 	t.ok((here.call() as Array).size() == 1 and ex._seen.has(here.call()[0].id), "на месте лагеря осталась стоянка")
 	await Y._look(t, c + Vector3(0, 0.8, 0), Vector3(6, 3.2, 6), "ex_leave")

@@ -827,8 +827,27 @@ func _move(want: Vector3, yaw: float, dt: float) -> void:
 	v.apply_torque(Vector3.UP * v.mass * v._len * v._len / 12.0 * clampf((clampf(off * 0.8, -0.16, 0.16) - v.angular_velocity.y) * (3.0 + _drag * 3.0), -0.6 - _drag * 0.6, 0.6 + _drag * 0.6))
 
 
+## Уже на глубокой воде, впереди чисто, а ветер не в лоб: дальше быстрее под парусами, чем на шестах.
+func _sails_now(b: Mate) -> bool:
+	if _route.is_empty() or b.s.canvas < 0.05 or not v.rig.spars.any(func(p: Build.Piece) -> bool: return p.data.has("sail")):
+		return false
+	var fw := (-v.global_basis.z * Vector3(1, 0, 1)).normalized()
+	var to := Vector3(-sin(b.s.course), 0, -cos(b.s.course))
+	return depth(v.global_position) > v.draft() + 1.0 and fw.dot(to) > 0.85 and Vehicle.wind_dir().dot(to) > -0.2 and not _barred()
+
+
+var _ripe := 0.0
+
+
 func _lead(b: Mate, dt: float) -> void:
 	var c := v.global_position
+	_ripe -= dt
+	if _ripe <= 0.0:
+		_ripe = 1.0
+		if _sails_now(b):
+			_fail("дальше под парусами", 20.0)
+			tries = 0
+			return
 	var to: Vector3 = lane[0][0]
 	# Нос и корма равноценны: поворачивают в ближнюю сторону.
 	var yaw := float(lane[0][1])

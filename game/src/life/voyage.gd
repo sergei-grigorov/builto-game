@@ -393,6 +393,14 @@ func put_in(c: Squad, v: Dictionary) -> void:
 		sail_to(c, at, Lang.t("на порт %s") % v.name, str(v.id))  # причал мелок - на рейд
 
 
+static func _long(from: Vector3, way: Array) -> float:
+	var n := 0.0
+	for p: Vector3 in way:
+		n += G.flat(p - from).length()
+		from = p
+	return n
+
+
 ## То же к любому месту на воде.
 func sail_to(c: Squad, to: Vector3, name: String, id := "") -> void:
 	if not is_instance_valid(c.vessel):
@@ -407,8 +415,11 @@ func sail_to(c: Squad, to: Vector3, name: String, id := "") -> void:
 		# Судно уже в море, а не у причала: мель рядом с ним - такая же мель, через неё курс не берут. Нет иного пути - как от причала.
 		for more: float in [0.4, 0.0]:
 			var clear := Harbor.fairway(from, to, need + more, [], 0.0, true)
-			if not clear.is_empty():
-				return clear
+			if clear.is_empty():
+				continue
+			# Лучше дорога поглубже: под парусами сносит, и по самой кромке мели не пройти. Но не в большой обход.
+			var deep := Harbor.fairway(from, to, need + 1.4, [], 0.0, true)
+			return deep if not deep.is_empty() and _long(from, deep) < _long(from, clear) * 1.3 else clear
 		var way := Harbor.fairway(from, to, need + 0.4)
 		return way if not way.is_empty() else Harbor.fairway(from, to, need))
 
@@ -427,6 +438,17 @@ func ordered(c: Squad, what: String) -> void:
 var _own := false  # ход даёт сам капитан, ведя к порту: это не приказ старшего
 
 
+## Куда править, чтобы идти по самой прямой a-b, а не просто к её концу: снесло вбок - возвращаются на неё. Дорогу мерили по этой прямой,
+## рядом с ней бывает мель. far - на сколько метров вперёд смотрят.
+static func along(a: Vector3, b: Vector3, p: Vector3, far: float) -> Vector3:
+	var u := (b - a) * Vector3(1, 0, 1)
+	var l := u.length()
+	if l < 1.0:
+		return b
+	u /= l
+	return a + u * minf(maxf((p - a).dot(u), 0.0) + far, l)
+
+
 func _steer(_dt: float) -> void:
 	if not _path.is_empty() and _path.way != null:
 		var j := _path
@@ -441,7 +463,7 @@ func _steer(_dt: float) -> void:
 		if not c.go:
 			G.say(bad, "bad")
 			return
-		pilot = {"crew": c, "to": j.to, "way": j.way}
+		pilot = {"crew": c, "to": j.to, "way": j.way, "from": c.vessel.global_position}
 		G.say(Lang.t("%s: беру курс %s") % [_voice(c), j.name], "ok")
 	if pilot.is_empty():
 		return
@@ -455,7 +477,7 @@ func _steer(_dt: float) -> void:
 	var way: Array = pilot.way
 	var p := c.vessel.global_position
 	while way.size() > 1 and G.flat((way[0] as Vector3) - p).length() < maxf(10.0, c.vessel._len * 0.7):
-		way.pop_front()
+		pilot.from = way.pop_front()
 	var d := ((way[0] as Vector3) - p) * Vector3(1, 0, 1)
 	var left := d.length()
 	for i in way.size() - 1:
@@ -467,7 +489,8 @@ func _steer(_dt: float) -> void:
 		c.vessel.moored = true
 		G.say(Lang.t("%s: пришли%s. Отдали якорь") % [_voice(c), ", " + str(v.name) if not v.is_empty() else ""], "ok")
 		return
-	c.course = atan2(-d.x, -d.z)
+	var aim := along(pilot.get("from", p), way[0], p, maxf(20.0, c.vessel._len * 2.5)) - p
+	c.course = atan2(-aim.x, -aim.z)
 	c.canvas = 1.0 if left > 70.0 else 0.4 if left > 28.0 else 0.22
 
 
