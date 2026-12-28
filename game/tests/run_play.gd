@@ -102,7 +102,7 @@ func _step(name: String, fn: Callable, again: bool) -> void:
 		G.hud.close()
 	print("    было  ", was)
 	print("    стало ", _tally())
-	_look_round(name)
+	await _look_round(name)
 	await T.shot("play_%d_%s" % [sd, name])
 	var errs := log_.take()
 	for e: String in errs:
@@ -176,7 +176,7 @@ func _things() -> Dictionary:
 ## Осмотр: кто под землёй, кто висит, что из вещей провалилось, как стоят суда.
 func _look_round(name: String) -> void:
 	var ill: Array[String] = []
-	for q: Variant in G.folk.people:
+	for q: Variant in G.folk.people.duplicate():
 		if not is_instance_valid(q) or not (q as Person).is_inside_tree() or not (q as Person).visible or (q as Person).global_position.distance_to(P.global_position) > 55.0:
 			continue
 		var who := q as Person
@@ -195,7 +195,12 @@ func _look_round(name: String) -> void:
 		var boat: Variant = who.brain.get("boat") if who.brain else null
 		if h.is_empty() and is_instance_valid(boat) and boat is Node3D and (boat as Node3D).visible and who.state == "sit" and Boarding.holds(boat, p):
 			continue  # сидит в шлюпке на талях: дно у неё нарисовано, а тела нет
-		if h.is_empty() and p.y > top + 1.6 and p.y > wet + 1.0:
+		if h.is_empty() and p.y > top + 1.6 and p.y > wet + 1.0 and absf(Dockside.pave(p) - p.y) > 0.3:  # мостовая порта - опора, хоть тело её издали и убрано
+			# Кто сошёл с края и падает, тот не висит: смотрят ещё раз.
+			await G.folk.get_tree().create_timer(0.7).timeout
+			if not is_instance_valid(who) or who.global_position.distance_to(p) > 0.4:
+				continue
+			print("      у висящего: дальний %s, лезет %.1f, у края %.1f, тонет %s, подъём %.2f, дорожка %d, путь %s, детали рядом %s" % [who._afar, who._scale_t, who._edge_t, who._void, who._rise, who._way.size(), Array(who._path).map(func(x: Vector3) -> Vector3: return x.snappedf(0.1)), Array(G.build.structure.near(p, 1.6)).filter(func(id: int) -> bool: return G.build.parts.has(id)).map(func(id: int) -> String: return "%s %s" % [G.build.parts[id].item, (G.build.parts[id].xf.origin - p).snappedf(0.1)])])
 			var on := who.hull()
 			print("      кто: ", who.brain.get_script().resource_path.get_file() if who.brain else "житель", " ", who.brain.label(who).replace("\n", " ") if who.brain else "", ", через борт ", who.boarding != null, ", судно ", "нет" if on == null else "видно %s, лепится %s, место на нём %s" % [on.visible, on.bare(), (on.global_transform.affine_inverse() * p).snappedf(0.1)], ", лодка ", "нет" if not is_instance_valid(boat) else str(((boat as Node3D).global_transform.affine_inverse() * p).snappedf(0.1)))
 			ill.append("%s висит на %.1f м у %s, настил порта на %.1f, до игрока %.0f м, под ним деталей %d, судно рядом %s (%s, %s)" % [who.pname, p.y - top, p.snappedf(0.1), Dockside.pave(p), P.global_position.distance_to(p), G.build.structure.near(p, 1.6).size(), Dockside.hull_at(p, 4.0) != null, who.state, who._steps.map(func(x: Dictionary) -> String: return str(x.get("do", "")))])
@@ -288,7 +293,7 @@ func _reload(name: String) -> void:
 		T.ok(ship != null, "%s, судно там же" % name)
 	await T.sec(12.0)
 	T.ok(P.global_position.distance_to(at) < 6.0 or on and P.deck != null, "%s, игрок там же: сдвиг %.1f м, на палубе %s" % [name, P.global_position.distance_to(at), P.deck != null])
-	_look_round(name + " после загрузки")
+	await _look_round(name + " после загрузки")
 	var errs := log_.take()
 	for e: String in errs:
 		print("    ОШИБКА ЗАГРУЗКИ x%d %s" % [errs[e], e])

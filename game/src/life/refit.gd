@@ -1673,7 +1673,18 @@ class Porter extends Lading.Hand:
 	var _idle := 0.0
 	var _last := false
 	var _ask := 0.0
+	var _fresh := true  # в этот шаг место назначено заново
 	var _moved := true  # место назначено заново: к нему его и ставят
+
+	## Ставит его на место, которое насчитала работа. Насчитала далеко - идёт туда шагом: разом не переносят ни при каком деле.
+	func _put(p: Vector3, dt: float, why: String) -> void:
+		var far := q.global_position.distance_to(p)
+		if _fresh or far <= 0.6:
+			q.global_position = p
+			return
+		if far > 1.0 and G.game.auto:
+			print("      работа насчитала далеко: %s, %s, %.1f м, %s -> %s, числится %s, дело %s, дороги %d, тревога %s, до игрока %.0f" % [q.pname, why, far, q.global_position.snappedf(0.1), p.snappedf(0.1), at, acts[0].get("do", "") if not acts.is_empty() else "-", _way.size(), q.alarm.get("do", "-"), q.global_position.distance_to(G.player.global_position)])
+		q.global_position = q.global_position.move_toward(p, 3.4 * dt)
 
 	func start() -> void:
 		var o := j.v.global_transform.affine_inverse() * q.global_position
@@ -1761,6 +1772,7 @@ class Porter extends Lading.Hand:
 			at = {"deck": -1, "p": o} if j.aboard(q) else {"p": q.global_position}
 			_k = 0.0
 			_way = j.path(at, acts[0].to) if not acts.is_empty() else []
+		_fresh = _moved
 		_moved = false
 		if acts.is_empty():
 			_way = []
@@ -1782,7 +1794,7 @@ class Porter extends Lading.Hand:
 				else:
 					q.state = "idle"
 					_do("")
-					q.global_position = place(at)
+					_put(place(at), dt, "ждёт")
 					return true
 			_way = j.path(at, acts[0].to)
 		var e: Dictionary = acts[0]
@@ -1793,7 +1805,7 @@ class Porter extends Lading.Hand:
 			return true
 		if e.to.has("deck") != at.has("deck"):
 			at = e.to.duplicate()
-		q.global_position = place(at)
+		_put(place(at), dt, "у дела")
 		var f: Vector3 = e.get("face", place(e.to)) - q.global_position
 		if G.flat(f).length() > 0.15:
 			q._yaw = lerp_angle(q._yaw, atan2(-f.x, -f.z), 1.0 - exp(-dt * 7.0))
@@ -1826,7 +1838,7 @@ class Porter extends Lading.Hand:
 		q.stroll = minf(pace, d.length() / maxf(dt, 0.001))
 		q.state = "walk"
 		_do("")
-		q.global_position = p
+		_put(p, dt, "идёт")
 
 	## Рядом с ношей, которую несут вместе.
 	func _together(e: Dictionary, dt: float) -> bool:
@@ -1850,7 +1862,7 @@ class Porter extends Lading.Hand:
 				return true
 			there = true
 			var o := Job.beside(g, e.i)
-			q.global_position = place(at) + Basis(Vector3.UP, q._yaw) * Vector3(o.x, 0, minf(absf(o.z), 0.8) * signf(o.z))
+			_put(place(at) + Basis(Vector3.UP, q._yaw) * Vector3(o.x, 0, minf(absf(o.z), 0.8) * signf(o.z)), dt, "ждёт остальных")
 			q.state = "idle"
 			_do("wait")
 			return true

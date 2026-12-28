@@ -4,6 +4,7 @@ class_name Ford
 
 const CELL := 2.0
 const DEEP := 1.0  # глубже этого уже плывут
+const UP := 0.40  # на настил выше этого ногой не ступить, см. Person.STEP: вход искали сбоку, где доски уже по колено, и шли вдоль моста вплавь
 const TIME := 220  # столько микросекунд поиск тратит за один раз
 const KEEP := 60.0  # секунд дорога считается верной
 const NEAR: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
@@ -42,7 +43,16 @@ static func _height(x: float, z: float) -> Vector2:
 
 ## Перейдёт ли с одной высоты на другую. По земле - хоть в горку, на настил - только с такого же уровня.
 static func _step(a: Vector2, b: Vector2, far: float) -> bool:
-	return a.x > -900.0 and b.x > -900.0 and absf(a.x - b.x) < (0.55 if a.y != b.y else 0.9 * far)
+	if a.x < -900.0 or b.x < -900.0:
+		return false
+	if a.y == b.y:
+		return absf(a.x - b.x) < 0.9 * far
+	return b.x - a.x < UP and a.x - b.x < 0.55  # взойти труднее, чем сойти
+
+
+## Настил ли здесь над водой.
+static func decked(p: Vector3) -> bool:
+	return _height(p.x, p.z).y > 0.0
 
 
 ## Дойти ли по прямой: ни глубины, ни уступа выше шага - на мост входят с его конца, а не сбоку из воды.

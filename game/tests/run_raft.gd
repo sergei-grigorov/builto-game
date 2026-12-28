@@ -208,6 +208,8 @@ func _hut(t: Node) -> void:
 				break
 			give("trestle", 1, {"k": 3})
 			await t.aim(at(-0.55, z))
+			if t.has_act("Поставить") < 0 or P.acts._plan.get("bad", "") != "":
+				print("    козелки у ", z, ", заход ", i, ": ", t.names(), " ", P.acts._plan.get("bad", ""), ", на плоту ", V.parts.map(func(p: Build.Piece) -> String: return "%s %s" % [p.item, p.xf.origin.snappedf(0.1)]))
 			await t.do("Поставить")
 			await t.sec(0.3)
 	t.ok(has("trestle") == 2, "козелки: %d" % has("trestle"))

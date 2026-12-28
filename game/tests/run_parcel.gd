@@ -109,8 +109,14 @@ func _watch(limit: int, stop := Callable(), s: Vehicle = null) -> Dictionary:
 	Engine.time_scale = 3.0
 	var was := {}
 	var clock := G.sky.time
+	var beasts := {}
 	for i in limit:
 		await T.sec(0.5)
+		# Меряем доставку, а не оборону: пока рядом зверь, прячется и стоит вся деревня. Хищников уводим.
+		for b: Creature in G.fauna.list.filter(func(q: Creature) -> bool: return Defend.wild(q)):
+			beasts[b.kind] = int(beasts.get(b.kind, 0)) + 1
+			G.fauna.list.erase(b)
+			b.queue_free()
 		var gone := maxf(1.5, (G.sky.time - clock) * Sky3D.DAY)  # машина занята - шаг выходит длиннее
 		clock = G.sky.time
 		if G.sky.hour() > 18.5 or G.sky.hour() < 7.0:
@@ -155,7 +161,7 @@ func _watch(limit: int, stop := Callable(), s: Vehicle = null) -> Dictionary:
 		if K.list.is_empty() or stop.is_valid() and stop.call():
 			break
 	Engine.time_scale = 1.0
-	print("      видели: ", seen)
+	print("      видели: ", seen, ", хищников увели ", beasts)
 	return seen
 
 

@@ -227,7 +227,6 @@ func _log(t: Node, v: Dictionary) -> void:
 	var box := {"on": 0, "in": 9.0, "up": 0.0, "shot": 0, "by": 99.0}
 	await t.put(c + Vector3(0, 0.2, 0) + d.cross(Vector3.UP) * 4.5)
 	await t.aim(c + Vector3(0, 0.5, 0))
-	var top := b.global_position.y + b._size.y * 0.5
 	var road := []
 	var q: Person = await _send(t, v, way[0], way[1], func(m: Person) -> void:
 		if road.size() < 40 and G.flat(m.global_position - c).length() < 5.0 and (road.is_empty() or (road[-1] as Vector3).distance_to(m.global_position) > 1.0):
@@ -236,6 +235,7 @@ func _log(t: Node, v: Dictionary) -> void:
 		var feet := m.global_position.y + m._sk.position.y * m.scale.y
 		box.up = maxf(box.up, feet - m.global_position.y)
 		box.by = minf(box.by, G.flat(m.global_position - b.global_position).length())
+		var top := b.global_position.y + b._size.y * 0.5  # бревно за это время оседает: верх меряют тот, что сейчас
 		if absf(o.x) < b._size.x * 0.5 and absf(o.z) < b._size.z * 0.5:
 			box.on = int(box.on) + 1
 			if feet - top < minf(box["in"], -0.05):

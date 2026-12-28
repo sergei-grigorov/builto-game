@@ -233,6 +233,7 @@ func checks() -> void:
 	var home_ := fell.global_position
 	fell.wake()
 	fell.global_position = home_ + Vector3(0, -3.0, 0)
+	fell.force_update_transform()  # узел шлёт сдвиг физике в конце кадра, а спрашивают сразу
 	var off: float = (PhysicsServer3D.body_get_state(fell.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM) as Transform3D).origin.distance_to(fell.global_position)
 	T.ok(off < 0.01, "тело идёт за узлом и после кучки: разошлись на %.2f м" % off)
 	await T.sec(1.5)

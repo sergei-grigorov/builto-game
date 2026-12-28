@@ -1242,6 +1242,8 @@ func _each_step(dt: float) -> void:
 			# пирса, на который он лез, - и он перебирал ногами у свай часами.
 			_scale_t = 0.3
 			_rose_at = Vector3.INF
+			_rise = 0.0
+			_rise_to = 0.0
 		if up:
 			global_position.y = y + lift  # под ногами пол, а не земля под домом
 			_thing_t -= dt
@@ -1262,7 +1264,8 @@ func _each_step(dt: float) -> void:
 					_beside_thing(at_)
 		else:
 			part = Laps.cut(&"шаг людей: дальний ход", part)
-			_stand_up(dt, d, lift)
+			if _rose_at != Vector3.INF or _scale_t < 0.3:  # пока лезет, стена под руками - опора: его выталкивало от неё обратно в воду
+				_stand_up(dt, d, lift)
 			Laps.shut(&"шаг людей: опора", part)
 		_mired(bent and not up, dir, sp, dt)
 		_animate(dt, sp, d)
@@ -1423,6 +1426,8 @@ func _stand_up(dt: float, d: float, was: float) -> void:
 			return
 		var h := G.ray(p + Vector3(0, 0.8, 0), p - Vector3(0, 0.6, 0), G.LAYER_BUILD | G.LAYER_TERRAIN)
 		_rise_to = (h.position as Vector3).y + Boarding.skin(h) - p.y if not h.is_empty() else 0.0
+		if _rise_to < 0.0:
+			_rise_to = maxf(_rise_to, minf(0.0, Dockside.pave(p) - p.y))  # на набережной не ниже её мостовой, хоть тело есть только у стенки под ней
 		if state == "walk" and _way.is_empty():
 			var over := G.ray(p + Vector3(0, 1.9, 0), p + Vector3(0, 0.75, 0), G.LAYER_BUILD)
 			var slab: Build.Piece = G.build.piece_at(over.collider, over.shape) if not over.is_empty() else null
@@ -1651,7 +1656,7 @@ func _brink(dir: Vector3, dt: float) -> Vector3:
 			_edge_t = maxf(0.0, _edge_t - dt)
 			return dir if a == 0.0 else w * maxf(dir.length(), 1.0)
 	_edge_t += dt
-	return dir if _edge_t > 6.0 else Vector3.ZERO
+	return dir if _edge_t > 6.0 or not _footed(p, p.y, l) else Vector3.ZERO  # у края ждёт тот, кто на нём стоит, а не кто уже за ним
 
 
 ## Есть ли на что ступить в этой точке, не падая в воду.
@@ -2417,7 +2422,7 @@ func _over_land(to: Vector3, dt: float) -> Vector3:
 		_bank_to = to
 		_bank_t = minf(_bank_t, 0.0)
 	if not _bank.is_empty():
-		while not _bank.is_empty() and G.flat(_bank[0] - global_position).length() < 1.1:
+		while not _bank.is_empty() and _turned_at(_bank[0]):
 			_bank.remove_at(0)
 		if not _bank.is_empty():
 			return _bank[0]
@@ -2450,6 +2455,12 @@ func _over_land(to: Vector3, dt: float) -> Vector3:
 	while _bank.size() > 1 and not Ford.crosses(global_position, _bank[1]):
 		_bank.remove_at(0)
 	return _bank[0] if not _bank.is_empty() else to
+
+
+## Пройден ли поворот. На мосту - только когда сам уже на досках: с берега в шаге от них дальше вели прямо к съезду, мимо моста.
+func _turned_at(p: Vector3) -> bool:
+	var far := G.flat(p - global_position).length()
+	return far < 1.1 and (far < 0.4 or not Ford.decked(p) or Ford.decked(global_position) and global_position.y > G.water.level(global_position))
 
 
 ## Дорога наружу из дома с таким следом.
@@ -3332,7 +3343,9 @@ func _plan() -> void:
 		if state == "sleep":
 			return
 		var bed := _bed_time()
-		if global_position.distance_to(bed) < 2.5 or Rim.leap(global_position, bed):
+		# Кровать бывает и дальше от середины дома: подошёл к ней вплотную, а его уводило обратно к порогу, и так до утра.
+		var by := _bunk().origin
+		if global_position.distance_to(bed) < 2.5 or G.flat(by - global_position).length() < 0.9 and absf(by.y - global_position.y) < 1.6 or Rim.leap(global_position, bed):
 			state = "sleep"
 		else:
 			_go(bed)
