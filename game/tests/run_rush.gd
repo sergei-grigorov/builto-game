@@ -52,6 +52,7 @@ class Tick:
 		host.step_n += steps
 		steps = 0
 		host.watch_homes()
+		host.watch_swaps()
 		host.watch_parts()
 		_cpu = BuiltoStructure.cpu_time()
 		_wall = Time.get_ticks_usec()
@@ -142,6 +143,55 @@ func watch_homes() -> void:
 				h.best = minf(h.best, e)
 				if e < CLOSE:
 					h.last = int(h.last) + 1
+
+
+## Что стоит на месте каждого дома в шестидесяти метрах в кадре, который только что показали: либо модель, либо все его детали.
+const EYE := 60.0
+var swaps := {}  # что не так -> [кадров, {дом: первый раз}]
+var looked := 0
+
+func watch_swaps() -> void:
+	if now == "" or now.begins_with("!") or now == "прыжок":
+		return
+	var me := G.flat(P.global_position)
+	for id: String in G.folk.quarter.towns:
+		var t: Quarter.Town = G.folk.quarter.towns[id]
+		var lots: Array = t.v.get("lots", [])
+		for i in lots.size():
+			var l: Array = lots[i]
+			if int(l[6]) != 1 and not t.stay.has(i) or me.distance_to(Vector2(l[0], l[2])) > EYE or not Quarter.cooked(l[4]):
+				continue
+			var r: Dictionary = t.real.get(i, t.going.get(i, t.stay.get(i, {})))
+			var ids: Array = r.get("ids", [])
+			_judge("%s:%d %s" % [id, i, l[4]], Quarter.modelled(t, i), G.build.sight(ids.slice(0, int(r.get("core", ids.size())))))
+	var far := G.terrain.horizon
+	for id: String in far._homes:
+		var h: Dictionary = far._homes[id]
+		if not (h.v.get("queue", []) as Array).is_empty():
+			continue  # строят: только что положенная деталь ещё не нарисована
+		for i in (h.spots as Array).size():
+			if me.distance_to(G.flat(h.spots[i])) > EYE or G.build.opened(h.names[i]) < 0:
+				continue
+			var keys: Array = G.build._guards[h.names[i]].keys
+			var on := keys.filter(G.build._seen).size()
+			_judge("%s %s" % [h.names[i], h.books[i]], h.seen.has(i), 0 if on == 0 else 2 if on == keys.size() else 1)
+
+
+func _judge(who: String, model: bool, parts: int) -> void:
+	looked += 1
+	var bad := "двойной" if model and parts > 0 else "пусто" if not model and parts == 0 else "кусок" if not model and parts == 1 else ""
+	if bad == "":
+		return
+	var q: Array = swaps.get_or_add(bad, [0, {}])
+	q[0] += 1
+	if not (q[1] as Dictionary).has(who):
+		q[1][who] = now
+
+
+func tell_swaps() -> void:
+	for bad: String in swaps:
+		print("подмена, %s: кадров %d, домов %d: %s" % [bad, swaps[bad][0], swaps[bad][1].size(), str(swaps[bad][1]).left(700)])
+	T.ok(looked > 0 and swaps.is_empty(), "каждый кадр у каждого дома в %d м либо модель, либо все детали: осмотрено %d, не так %d" % [int(EYE), looked, swaps.values().reduce(func(a: int, q: Array) -> int: return a + int(q[0]), 0)])
 
 
 ## Участки из деталей рядом (дома деревень, раскрытые дома города): сколько мс подряд они стоят не нарисованными, проще, чем надо, или без утвари.
@@ -235,6 +285,7 @@ func run(t: Node, seed_v: int) -> void:
 	slow.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
 	t.ok(slow.is_empty() or slow[0][0] < LIMIT, "самый долгий кадр %.0f мс, дольше 40: %d, дольше %d: %d" % [slow[0][0] if not slow.is_empty() else 0.0, slow.filter(func(e: Array) -> bool: return e[0] > 40.0).size(), int(LONG), slow.size()])
 	tell_homes()
+	tell_swaps()
 	tick.queue_free()
 	P.set_physics_process(true)
 

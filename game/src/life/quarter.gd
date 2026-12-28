@@ -64,6 +64,9 @@ class Town:
 	var spots := {}  # номер -> всё, что для рисовки дома считают один раз, см. _spot
 	var sums := {}  # куча -> кто в ней лежит: та же - видеосерверу слать нечего
 	var scan: Dictionary = {}  # недосмотренный обход домов: {i, near, next}, см. _scan
+	var going := {}  # дома, которые сворачивают: на экране ещё детали, модель встанет вместо них разом
+	var stay := {}  # дома, которые тронули раньше, чем их детали показались: пока стоит модель
+	var order := {}  # куча -> номера домов в ней, по порядку
 	var rising := {}  # дома, чья подробная модель ещё проступает поверх простой: пока рисуем обе
 
 
@@ -1599,10 +1602,15 @@ func _watch(id: String, me: Vector3) -> void:
 		if G.player.active and not t.real.is_empty():
 			_fold(t, t.real.keys()[0], false, true)
 			return
-		if G.player.active and not (t.drop.is_empty() and t.shed.is_empty()):
+		if G.player.active and not (t.drop.is_empty() and t.shed.is_empty() and t.going.is_empty()):
 			return  # детали ещё разбирают, см. _work
 		for i: int in t.real.keys():
 			_fold(t, i, true)
+		for i: int in t.going:
+			G.build.unstage(t.going[i].ids)
+			t.shed.append(t.going[i].ids)
+		t.going.clear()
+		_clear(t, 1e9)
 		_clear(t, 1e9)
 		for n: Node in t.node.get_children():
 			if n is Node3D:
@@ -1665,7 +1673,7 @@ func _scan(t: Town, me: Vector3) -> void:
 		if t.real.has(i):
 			if q > AWAY and i != int(t.v.get("cast", -1)):
 				_fold(t, i)
-		elif minf(g, e) < NEAR:  # на бегу начинаем с тех, к кому бежим, ещё издали
+		elif minf(g, e) < NEAR and not t.going.has(i):  # на бегу начинаем с тех, к кому бежим, ещё издали
 			near.append([e, i])
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	next.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
@@ -1702,7 +1710,7 @@ func _unfold(t: Town, me: Vector3) -> void:
 			t.drafts = -1
 			return
 	for q: Array in t.near:
-		if t.real.has(q[1]) or int(q[1]) >= lots.size() or int(lots[q[1]][6]) != 1 or not _sketched(lots[q[1]][4], q[1]):
+		if t.real.has(q[1]) or t.going.has(q[1]) or int(q[1]) >= lots.size() or int(lots[q[1]][6]) != 1 or not _sketched(lots[q[1]][4], q[1]):
 			continue
 		# Мимо которого вот-вот пробежим, тому места хватит и сверх предела: лишние уйдут, как только отстанут.
 		if t.real.size() >= most + (SPARE if float(q[0]) < CLOSE + 2.0 else 0):
@@ -1782,6 +1790,8 @@ static func _sketched(key: String, lot: int) -> bool:
 func _open(t: Town, i: int) -> void:
 	Laps.made(&"дом раскрыт")
 	var l: Array = t.v.lots[i]
+	if t.going.has(i):
+		return  # ещё сворачивается
 	if Publics.is_key(l[4]) and not Publics.ready(l[4]):
 		return
 	var f := xf(l)
@@ -2013,15 +2023,13 @@ func _work(t: Town, me: Vector3) -> void:
 			t.baked = _mesh.size()
 			_sort(t, me)
 		G.cost(&"город", u)
-	# Модель уходит, только когда детали уже нарисованы: иначе дом мигал бы. Проверяем до раскладки следующих:
-	# пока она идёт, готовые дома рисовались бы дважды.
+	# Дом разложен - просим сменить модель деталями: целиком и в одном кадре, см. Build.Swap.
 	for i: int in t.real:
 		var r: Dictionary = t.real[i]
 		if Engine.get_process_frames() % 20 == i % 20:
 			_stoke(t, i, me)
-		if r.done and not r.get("seen", false) and G.build.drawn(r.ids):
-			r.seen = true
-			_upset(t)
+		if r.done:
+			_ask_swap(t, i, r)
 	if t.drafts != _drawings and not t.near.is_empty() and G.room(&"дом", _began):
 		var u := Time.get_ticks_usec()
 		_unfold(t, me)
@@ -2048,13 +2056,67 @@ func _work(t: Town, me: Vector3) -> void:
 			continue  # ещё кроит рабочий поток
 		while not (r.todo as Array).is_empty():
 			_quota -= _weight(r.todo[0])
-			r.ids.append(_put(r.todo.pop_front()))
+			r.ids.append(_put(r.todo.pop_front(), r))
 			if _quota <= 0 or Time.get_ticks_usec() > until:
 				return
 		r.done = true
-		G.build.hurry(r.ids)
+		G.build.land(r.ids)
 		if r.has("keep") and (r.rest as Array).is_empty():
 			_kept(t, i)
+
+
+func _ask_swap(t: Town, i: int, r: Dictionary) -> void:
+	if r.has("asked") or r.get("seen", false):
+		return
+	r.asked = true
+	r.core = (r.ids as Array).size()  # обстановку вносят потом
+	G.build.stage(r.ids, true, _real_now.bind(t, i, r))
+
+
+## Детали дома только что показались все: в этом же кадре уходит модель.
+func _real_now(t: Town, i: int, r: Dictionary) -> void:
+	r.seen = true
+	t.stay.erase(i)
+	if is_same(towns.get(t.v.id), t):
+		_unmodel(t, i)
+		_upset(t)
+
+
+## Детали дома только что спрятались: в этом же кадре на их место встаёт модель.
+func _model_now(t: Town, i: int, r: Dictionary) -> void:
+	t.going.erase(i)
+	t.shed.append(r.ids)
+	var lots: Array = t.v.get("lots", [])
+	if not is_same(towns.get(t.v.id), t) or i >= lots.size():
+		_clear(t, 1e9)
+		return
+	t.fine[i] = _still(t, model(lots[i][4])[0], xf(lots[i]) * SNUG)
+	_curb(t, i)
+	_upset(t)
+
+
+## Убрать модель дома отовсюду, не дожидаясь общей перерисовки города.
+func _unmodel(t: Town, i: int) -> void:
+	for q: Dictionary in [t.fine, t.curb]:
+		if is_instance_valid(q.get(i)):
+			(q[i] as Node3D).visible = false
+			(q[i] as Node).queue_free()
+		q.erase(i)
+	t.rising.erase(i)
+	t.plain.erase(i)
+	for name: String in t.order:
+		var list: Array = t.order[name]
+		var at := list.find(i)
+		if at < 0:
+			at = list.find(-1 - i)
+		if at >= 0 and t.mm.has(name):
+			(t.mm[name] as MultiMeshInstance3D).multimesh.set_instance_transform(at, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+			t.sums.erase(name)
+
+
+## Стоит ли на месте дома модель.
+static func modelled(t: Town, i: int) -> bool:
+	return t.fine.has(i) or t.plain.has(i)
 
 
 const UPPER := 2.05  # выше пола на столько с запасом - уже второй этаж
@@ -2087,7 +2149,7 @@ func _furnish(t: Town, me: Vector3, busy: bool) -> void:
 	var r: Dictionary = t.real[one]
 	while not (r.rest as Array).is_empty() and _quota > 0 and Time.get_ticks_usec() < until:
 		_quota -= _weight(r.rest[0])
-		r.ids.append(_put(r.rest.pop_front()))
+		r.ids.append(_put(r.rest.pop_front(), r))
 	if (r.rest as Array).is_empty():
 		G.build.land(r.ids)
 		if r.has("keep"):
@@ -2105,7 +2167,8 @@ static func _weight(q: Array) -> int:
 
 
 ## Поставить одну деталь дома: [деталь, не касается ли земли], см. _cut.
-func _put(q: Array) -> int:
+func _put(q: Array, r: Dictionary) -> int:
+	(q[0] as Build.Piece).hid = not r.get("seen", false)  # до подмены на экране одна модель
 	G.build.aloft = q[1]
 	G.build.flow = true
 	var id := G.build.place(q[0], true)
@@ -2142,7 +2205,7 @@ static func _off(t: Town, i: int, me: Vector3) -> float:
 func _stoke(t: Town, i: int, me: Vector3) -> void:
 	var r: Dictionary = t.real[i]
 	var d := _off(t, i, me)
-	if r.done and (r.fires as Array).is_empty() and not (r.warm as Array).is_empty() and d < 15.0 * 15.0:
+	if r.get("seen", false) and (r.fires as Array).is_empty() and not (r.warm as Array).is_empty() and d < 15.0 * 15.0:
 		for q: Array in r.warm:
 			var f := Rooms.kindle(q[0], q[1], {"fire": q[2].fire, "folk": 1})
 			f.lot = true
@@ -2176,14 +2239,20 @@ func _fold(t: Town, i: int, quick := false, gone := false) -> void:
 			if p and p.folk == 0:  # свои все деревенские
 				_keep(t, i)
 				return
+	if r.get("seen", false) and not quick and not gone:
+		if not cook(t.v.lots[i][4]):
+			return  # ставить на его место ещё нечего
+		_cool(r)
+		t.real.erase(i)
+		t.going[i] = r
+		G.build.stage(r.ids, false, _model_now.bind(t, i, r))
+		_upset(t)
+		return
 	_cool(r)
+	G.build.unstage(r.ids)
 	t.shed.append(r.ids)
 	if quick:
 		_clear(t, 1e9)
-	elif not gone and not t.fine.has(i) and cooked(t.v.lots[i][4]):
-		# Модель - сразу: до ближайшей перерисовки вместо дома зияло бы пустое место.
-		t.fine[i] = _still(t, model(t.v.lots[i][4])[0], xf(t.v.lots[i]) * SNUG)
-		_curb(t, i)
 	t.real.erase(i)
 	_upset(t)
 
@@ -2221,7 +2290,7 @@ func _keep(t: Town, i: int) -> void:
 	if r.has("plan") or (r.todo as Array).is_empty() and (r.rest as Array).is_empty() and (r.loft as Array).is_empty() or not G.player.active:
 		_now(r)
 		for q: Array in r.todo + r.rest + r.loft:
-			r.ids.append(_put(q))
+			r.ids.append(_put(q, r))
 		r.todo = []
 		r.rest = []
 		r.loft = []
@@ -2235,7 +2304,12 @@ func _keep(t: Town, i: int) -> void:
 ## Всё на местах: дом больше не чертёж.
 func _kept(t: Town, i: int) -> void:
 	var r: Dictionary = t.real[i]
-	G.build.hurry(r.ids)
+	if r.get("seen", false):
+		G.build.hurry(r.ids)
+	else:
+		t.stay[i] = r  # модель постоит, пока детали не нарисованы
+		G.build.land(r.ids)
+		_ask_swap(t, i, r)
 	for id: int in r.ids:
 		if G.build.parts.has(id):
 			(G.build.parts[id] as Build.Piece).data.erase("lot")
@@ -2277,10 +2351,10 @@ func strike(a: Vector3, b: Vector3) -> bool:
 				var r: Dictionary = t.real[i]
 				_now(r)
 				for q: Array in r.todo:
-					r.ids.append(_put(q))
+					r.ids.append(_put(q, r))
 				r.todo = []
 				r.done = true
-				G.build.hurry(r.ids)
+				G.build.land(r.ids)
 				_upset(t)
 				return true
 	return false
@@ -2573,7 +2647,7 @@ func _draw(t: Town) -> void:
 			j.i = i
 			return
 		var l: Array = lots[i]
-		if int(l[6]) != 1 or not cooked(l[4]) or t.real.has(i) and t.real[i].get("seen", false):
+		if int(l[6]) != 1 and not t.stay.has(i) or not cooked(l[4]) or t.going.has(i) or t.real.has(i) and t.real[i].get("seen", false):
 			continue
 		var spot := _spot(t, i, l)
 		var f: Transform3D = spot.f
@@ -2606,7 +2680,7 @@ func _draw(t: Town) -> void:
 				(t.cover[i] as Node).free()
 			t.cover[i] = Cover.hang(t.node, _cover(shut[i]), xf(lots[i]))
 	for i: int in seen:
-		if t.real.has(i) and t.real[i].get("seen", false) or lots[i][4] != seen[i]:
+		if t.going.has(i) or t.real.has(i) and t.real[i].get("seen", false) or lots[i][4] != seen[i]:
 			t.dirty = true  # пока раскладывали, дом стал настоящим или другим
 			continue
 		var f := xf(lots[i])
@@ -2648,7 +2722,9 @@ func _draw(t: Town) -> void:
 			(t.mm[name] as Node).queue_free()
 			t.mm.erase(name)
 			t.sums.erase(name)
+			t.order.erase(name)
 	for name: String in groups:
+		t.order[name] = groups[name][0]
 		var n: MultiMeshInstance3D = t.mm.get(name)
 		if n == null:
 			n = G.many()
@@ -2726,6 +2802,6 @@ func finished(v: Dictionary) -> void:
 			if absf(o.x) < s.x + 0.7 and o.z < s.y + 1.8 and o.z > -front:
 				p.data.lot = "%s:%d" % [v.id, i]
 				ids.append(id)
-	t.real[i] = {"ids": ids, "todo": [], "rest": [], "loft": [], "done": true, "r": s.length() + 1.0, "warm": [], "fires": []}
+	t.real[i] = {"ids": ids, "todo": [], "rest": [], "loft": [], "done": true, "seen": true, "core": ids.size(), "r": s.length() + 1.0, "warm": [], "fires": []}
 	_upset(t)
 	v.moved = float(v.get("moved", 0.0)) + 0.3  # в новый дом переедет семья: своя или от соседей

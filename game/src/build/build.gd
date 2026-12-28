@@ -31,6 +31,7 @@ class Piece:
 	var owner_id := -1
 	var body: StaticBody3D = null  # тело участка, в котором лежит её форма
 	var node: Node3D = null
+	var hid := false  # вместо дома стоит модель: деталь есть, но её не рисуют, см. Swap
 	var nailed := false:
 		set(v):
 			nailed = v
@@ -355,9 +356,12 @@ func place(p: Piece, calm := false) -> int:
 	p.known = []
 	if r.live:
 		var urgent: bool = r.dirty and not r.get("calm", false)
+		var had: bool = r.dirty
 		_embody(p, r)
 		if calm and not urgent:
 			_hush(r)
+		if p.hid and not had:
+			r.dirty = false  # на экране ничего не изменилось
 	if not calm:
 		_dirty[p.id] = true
 	if G.world != null and Flora.low(p):
@@ -385,16 +389,6 @@ func _hush(r: Dictionary) -> void:
 	_soil(r)
 	r.calm = true
 	r.hot = Engine.get_process_frames()
-
-
-## Все ли эти детали уже видны.
-func drawn(ids: Array) -> bool:
-	var last := _last(ids)
-	for k: Vector3i in last:
-		var r: Dictionary = _regions[k]
-		if r.live and (int(r.get("upto", -1)) < int(last[k]) or not r.get("seen", false) or int(r.get("whole", 0)) > Time.get_ticks_msec()):
-			return false
-	return true
 
 
 ## Самая новая из этих деталей на каждом участке: номера только растут, и картинка с ней уже показывает и остальные.
@@ -425,6 +419,309 @@ func hurry(ids: Array) -> void:
 	for k: Vector3i in _last(ids):
 		_regions[k].want = true
 		_land(_regions[k])
+
+
+# --- подмена дома моделью и обратно
+
+
+## Дом меняется с моделью целиком и в одном кадре. on - детали встают вместо модели, иначе уходят. Пока новая картинка готова не на всех его
+## участках, на экране прежняя, а участки держат собранное при себе, см. _swap_step.
+class Swap:
+	var ids: Array
+	var on: bool
+	var then: Callable  # тут же, в этом же кадре, убрать или поставить модель
+	var keys: Array = []  # участки дома; пусто - ещё не начали
+	var begun := false
+
+
+var _swaps: Array[Swap] = []
+
+
+func stage(ids: Array, on: bool, then: Callable) -> void:
+	var s := Swap.new()
+	s.ids = ids
+	s.on = on
+	s.then = then
+	_swaps.append(s)
+
+
+## Подмену раздумали: на экране остаётся то, что было, а детали не видны.
+func unstage(ids: Array) -> void:
+	for s: Swap in _swaps.duplicate():
+		if not is_same(s.ids, ids):
+			continue
+		_swaps.erase(s)
+		if s.begun:
+			_hide(ids, true)
+			for k: Vector3i in s.keys:
+				_regions[k].erase("swap")
+				_forget(k)
+				if _regions[k].live:
+					_hush(_regions[k])
+
+
+## Показать детали без подмены: модели у них больше нет.
+func bare(ids: Array) -> void:
+	unstage(ids)
+	_hide(ids, false)
+	for k: Vector3i in _last(ids):
+		if _regions[k].live:
+			_hush(_regions[k])
+
+
+func _hide(ids: Array, off: bool) -> void:
+	for id: int in ids:
+		if parts.has(id):
+			(parts[id] as Piece).hid = off
+
+
+## Недособранная картинка участка уже не та.
+func _forget(k: Vector3i) -> void:
+	_drop_held(k)
+	if not _slow.is_empty() and _slow.k == k:
+		_slow = {}
+
+
+func _swap_step() -> void:
+	if _swaps.is_empty():
+		return
+	for s: Swap in _swaps.duplicate():
+		if s.begun and s.keys.all(func(k: Vector3i) -> bool: return _laid(k, s)):
+			if G.turn(&"подмена дома", 3.0, s.keys.any(func(k: Vector3i) -> bool: return _flat_gap(k) < CLOSE * 2.0)):
+				var began := Time.get_ticks_usec()
+				_swap(s)
+				G.spent(began)
+			break
+	var wait: Array = []
+	for s in _swaps:
+		if not s.begun:
+			var keys := _last(s.ids).keys()
+			var gap := INF
+			for k: Vector3i in keys:
+				gap = minf(gap, _flat_gap(k))
+			wait.append([gap, s, keys])
+	wait.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for q: Array in wait:
+		var s: Swap = q[1]
+		if (q[2] as Array).any(func(k: Vector3i) -> bool: return _regions[k].has("swap") or s.on and not _open_to(_regions[k])):
+			continue  # на его участке меняется сосед, участок спит или сам ещё не показан
+		s.begun = true
+		s.keys = q[2]
+		_hide(s.ids, not s.on)
+		for k: Vector3i in s.keys:
+			var r: Dictionary = _regions[k]
+			r.swap = s
+			_forget(k)
+			if r.live:
+				_land(r)
+				_hush(r)
+				r.want = s.on
+		if not G.player.active:
+			_hasten(s)
+
+
+func _open_to(r: Dictionary) -> bool:
+	return r.live and not r.has("waking") and (r.get("seen", false) or _towns_only(r))
+
+
+## Готова ли на участке новая картинка целиком: кучи, рубленые брёвна, окна и двери.
+func _laid(k: Vector3i, s: Swap) -> bool:
+	if not _regions[k].live:
+		return not s.on
+	return _held.has(k) and _held[k].get("set", false)
+
+
+func _swap(s: Swap) -> void:
+	for k: Vector3i in s.keys:
+		if _regions[k].live:
+			var j: Dictionary = _held[k]
+			_held.erase(k)
+			j.now = false
+			_finish(j, true)
+			for n: Node in (j.fresh as Dictionary).values():
+				n.queue_free()  # пока готовили, такую кучу участок уже завёл
+	_swapped(s)
+
+
+## Ждать нельзя: дом ломают или мир ещё за дощечкой.
+func _hasten(s: Swap) -> void:
+	for k: Vector3i in s.keys:
+		_forget(k)
+		if _regions[k].live:
+			_regions[k].calm = false
+			var j := _begin(k)
+			_gather(j, INF)
+			_finish(j, true)
+	_swapped(s)
+
+
+func _swapped(s: Swap) -> void:
+	_swaps.erase(s)
+	for k: Vector3i in s.keys:
+		_regions[k].erase("swap")
+	for id: int in s.ids:
+		var p: Piece = parts.get(id)
+		if p == null:
+			continue
+		if not s.on:
+			if p.node:
+				p.node.visible = false
+		elif p.hid:
+			p.hid = false  # поставили, пока меняли
+			_hush(_regions[p.rk])
+	s.then.call()
+
+
+## Что из этих деталей на экране: 0 - ничего, 1 - часть, 2 - все. Судим по самой картинке участков, а не по намерениям.
+func sight(ids: Array) -> int:
+	var some := false
+	var gap := false
+	for id: int in ids:
+		var p: Piece = parts.get(id)
+		if p == null:
+			continue
+		var r: Dictionary = _regions[p.rk]
+		var on: bool = r.live and r.get("seen", false) and id <= int(r.get("upto", -1)) and not (r.get("shut", {}) as Dictionary).has(id)
+		if on and p.node is Fitted:
+			on = p.node.visible or (p.node as Fitted).lean
+		elif on and (r.get("hewn", {}) as Dictionary).has(id):
+			on = (r.hewn[id][0] as Node3D).visible
+		some = some or on
+		gap = gap or not on
+	return 0 if not some else 1 if gap else 2
+
+
+# --- дома деревень: их детали стоят всегда, а издали вместо них модель (Horizon)
+
+
+signal turned(names: Array, on: bool)  # эти дома целиком показаны деталями или целиком спрятаны: модель меняется в этом же кадре
+
+var _guards: Dictionary = {}  # дом -> {keys, open}
+var _guarded: Dictionary = {}  # участок -> [дома]
+
+
+## На каких участках стоит дом: f - середина пола, s - ширина и глубина. Дома города тут ни при чём, у них свои модели.
+func holds(f: Transform3D, s: Vector2, tall: float) -> Array[Vector3i]:
+	var out: Array[Vector3i] = []
+	var back := f.affine_inverse()
+	for k in _around(f, s, tall):
+		for id: int in _regions[k].ids:
+			var p: Piece = parts[id]
+			var o := back * p.xf.origin
+			if p.folk > 0 and absf(o.x) < s.x * 0.5 + 1.2 and absf(o.z) < s.y * 0.5 + 2.0 and o.y > -3.0 and o.y < tall + 4.0 and not p.data.has("lot"):
+				out.append(k)
+				break
+	return out
+
+
+## По этому числу видно, что постройки у дома уже другие.
+func stir_of(f: Transform3D, s: Vector2, tall: float) -> int:
+	var n := 0
+	for k in _around(f, s, tall):
+		n += int(_regions[k].walls)
+	return n
+
+
+func _around(f: Transform3D, s: Vector2, tall: float) -> Array[Vector3i]:
+	var out: Array[Vector3i] = []
+	var r := s.length() * 0.5 + 2.0
+	var a := region_of(f.origin - Vector3(r, 3.0, r))
+	var b := region_of(f.origin + Vector3(r, tall + 4.0, r))
+	for x in range(a.x, b.x + 1):
+		for y in range(a.y, b.y + 1):
+			for z in range(a.z, b.z + 1):
+				if _regions.has(Vector3i(x, y, z)):
+					out.append(Vector3i(x, y, z))
+	return out
+
+
+func guard(house: String, keys: Array[Vector3i]) -> void:
+	var had: Dictionary = _guards.get(house, {})
+	if not had.is_empty() and had.keys == keys:
+		return
+	unguard(house)
+	if keys.is_empty():
+		return
+	# Дом, что уже показан, достраивают: новый его участок вот-вот нарисуется, модель поверх стройки не нужна.
+	_guards[house] = {"keys": keys, "open": keys.all(_seen) or had.get("open", false) and keys.all(func(k: Vector3i) -> bool: return _regions[k].live)}
+	for k in keys:
+		(_guarded.get_or_add(k, []) as Array).append(house)
+
+
+func unguard(house: String) -> void:
+	if not _guards.has(house):
+		return
+	for k: Vector3i in _guards[house].keys:
+		(_guarded[k] as Array).erase(house)
+		if (_guarded[k] as Array).is_empty():
+			_guarded.erase(k)
+	_guards.erase(house)
+
+
+## Чем показан дом: 1 - деталями, 0 - моделью, -1 - на его месте ещё ничего не построено.
+func opened(house: String) -> int:
+	return -1 if not _guards.has(house) else int(_guards[house].open)
+
+
+func _seen(k: Vector3i) -> bool:
+	return _regions[k].live and _regions[k].get("seen", false)
+
+
+## Оставить из готовых участков те, чьи дома встанут целиком.
+func _entire(group: Array[Vector3i]) -> Dictionary:
+	var go := {}
+	for q in group:
+		go[q] = true
+	var more := true
+	while more:
+		more = false
+		for q: Vector3i in go.keys():
+			for house: String in _guarded.get(q, []):
+				if (_guards[house].keys as Array).any(func(z: Vector3i) -> bool: return not go.has(z) and not _seen(z)):
+					go.erase(q)
+					more = true
+					break
+	return go
+
+
+func _greet(keys: Array) -> void:
+	var names := []
+	for k: Vector3i in keys:
+		for house: String in _guarded.get(k, []):
+			var g: Dictionary = _guards[house]
+			if not g.open and (g.keys as Array).all(_seen):
+				g.open = true
+				names.append(house)
+	if not names.is_empty():
+		turned.emit(names, true)
+
+
+## Можно ли усыпить участок. Дома, что на нём стоят, уступают место моделям целиком и в одном кадре, а до тех пор не спит никто из них.
+func _part(k: Vector3i) -> bool:
+	if not _guarded.has(k) or not _regions[k].get("seen", false):
+		return true
+	var all: Array[Vector3i] = [k]
+	var been := {k: true}
+	var names := {}
+	var i := 0
+	while i < all.size():
+		for house: String in _guarded.get(all[i], []):
+			names[house] = true
+			for z: Vector3i in _guards[house].keys:
+				if not been.has(z):
+					been[z] = true
+					all.append(z)
+		i += 1
+	for z in all:
+		if _seen(z) and _region_dist(z) <= 6.0 * REGION:
+			return false
+	for z in all:
+		if _regions[z].live:
+			_veil(z, false)
+	for house: String in names:
+		_guards[house].open = false
+	turned.emit(names.keys(), false)
+	return true
 
 
 ## Нарисованы ли сейчас постройки в этом месте.
@@ -1035,6 +1332,9 @@ func _drop_held(k: Vector3i) -> void:
 
 
 func _redraw(k: Vector3i) -> void:
+	if _regions[k].has("swap"):
+		_hasten(_regions[k].swap)
+		return
 	var j := _begin(k)
 	_gather(j, INF)
 	_finish(j)
@@ -1052,7 +1352,7 @@ func _begin(k: Vector3i) -> Dictionary:
 		if (parts[id] as Piece).data.has("paint") or (parts[id] as Piece).data.has("back"):
 			painted = true
 			break
-	return {"k": k, "ids": (r.ids as Array).duplicate(), "i": 0, "groups": {}, "hewn": {}, "forms": {}, "rooms": [], "cover": PackedFloat32Array(), "nodes": [], "painted": painted, "lod": r.lod, "clad": r.get("clad", true), "puff": r.get("puff", true), "want": want}
+	return {"k": k, "ids": (r.ids as Array).duplicate(), "i": 0, "groups": {}, "hewn": {}, "forms": {}, "rooms": [], "cover": PackedFloat32Array(), "nodes": [], "shut": {}, "painted": painted, "lod": r.lod, "clad": r.get("clad", true), "puff": r.get("puff", true), "want": want}
 
 
 ## Собрать детали в кучи по моделям, пока не вышло время. Правда - собраны все.
@@ -1072,6 +1372,9 @@ func _gather(j: Dictionary, until: float) -> bool:
 		var p: Piece = parts.get(ids[i])
 		i += 1
 		if p == null:
+			continue
+		if p.hid:
+			j.shut[p.id] = true
 			continue
 		if aside and not p.looks.has(kind) and not _ripe(p):
 			i -= 1
@@ -1323,7 +1626,8 @@ func _adorn(j: Dictionary) -> void:
 var _times := 0  # сколько участков нарисовано
 
 
-func _finish(j: Dictionary) -> void:
+## hard - вместе с соседними участками, в кадре, когда дом сменяет модель: таять тут нечему.
+func _finish(j: Dictionary, hard := false) -> void:
 	var since := Laps.open()
 	Laps.made(&"участок")
 	var r: Dictionary = _regions[j.k]
@@ -1331,6 +1635,7 @@ func _finish(j: Dictionary) -> void:
 	r.no = _times
 	j.no = _times
 	r.upto = (j.ids as Array).max() if not (j.ids as Array).is_empty() else -1
+	r.shut = j.shut
 	var groups: Dictionary = j.groups
 	var logs: Dictionary = r.get("hewn", {})
 	if j.has("logs"):
@@ -1358,7 +1663,7 @@ func _finish(j: Dictionary) -> void:
 		_later.append(j)  # тени, заслоны и утварь - следующим кадром: их всё равно лепит рабочий поток
 	# Сменилась только подробность, а не постройка: прежний вид тает в новый.
 	var look := int(j.lod) * 4 + int(j.clad) * 2 + int(j.puff)
-	var soft: bool = r.get("seen", false) and r.get("look", look) != look
+	var soft: bool = not hard and r.get("seen", false) and r.get("look", look) != look
 	r.look = look
 	for n: Variant in r.get("ghosts", []):
 		if is_instance_valid(n):
@@ -1409,7 +1714,9 @@ func _finish(j: Dictionary) -> void:
 					(n as Node).create_tween().tween_callback(func() -> void: (n as Node3D).visible = (n as Node3D).visible and not (n as Fitted).lean).set_delay(Melt.LAST)
 				else:
 					(n as Node3D).visible = own
-	elif j.get("now", true) or r.get("solo", false) and _towns_only(r):
+	elif hard:
+		_veil(j.k, true, true)
+	elif (j.get("now", true) or r.get("solo", false) and _towns_only(r)) and not _guarded.has(j.k):
 		_veil(j.k, true)
 	else:
 		_veil(j.k, false)
@@ -1567,10 +1874,10 @@ func _shade_near(k: Vector3i, r: Dictionary) -> void:
 
 
 ## Показать или скрыть всё, что нарисовано на участке.
-func _veil(k: Vector3i, on: bool) -> void:
+func _veil(k: Vector3i, on: bool, hard := false) -> void:
 	var r: Dictionary = _regions[k]
 	# Вдали постройка проступает, а не выскакивает; у самых ног ждать нечего.
-	var soft: bool = on and not r.get("seen", false) and G.player.active and _region_gap(k) > STEPS[1]
+	var soft: bool = on and not hard and not r.get("seen", false) and G.player.active and _region_gap(k) > STEPS[1]
 	r.seen = on
 	if on:
 		r.erase("since")
@@ -1593,7 +1900,7 @@ func _veil(k: Vector3i, on: bool) -> void:
 	for id: int in r.ids:
 		var p: Piece = parts[id]
 		if p.node:
-			p.node.visible = on and not (p.node is Fitted and (p.node as Fitted).lean)
+			p.node.visible = on and not p.hid and not (p.node is Fitted and (p.node as Fitted).lean)
 
 
 ## На участке только детали домов города. Склад или мостки по соседству моделью не подменены: им соседей ждать надо,
@@ -1638,8 +1945,10 @@ func _reveal(k: Vector3i) -> void:
 							return
 						continue
 					group.append(q)
-	for q in group:
-		_veil(q, true)
+	var go := _entire(group)  # терпение кончилось - ждать чужих больше не будем, но куском дом не встанет и тогда
+	for q: Vector3i in go:
+		_veil(q, true, _guarded.has(q))
+	_greet(go.keys())
 
 
 static var _carved: Dictionary = {}  # метка рубленой детали -> сетка
@@ -1768,10 +2077,12 @@ func piece_at(body: Object, shape: int) -> Piece:
 ## складывает его заново.
 func shed(ids: Array) -> void:
 	var by := {}
+	var plain := {}  # участки, где ушедшее было видно
 	for id: int in ids:
 		var p: Piece = parts.get(id)
 		if p != null and p.owner_id >= 0 and p.body != null:
 			(by.get_or_add(p.body, []) as Array).append(p)
+			plain[p.rk] = plain.get(p.rk, false) or not p.hid
 	for b: StaticBody3D in by:
 		var r: Dictionary = _regions.get(b.get_meta("region"), {})
 		if r.is_empty() or not r.live or is_same(b, r.body) or (b.get_meta("map") as Dictionary).size() != (by[b] as Array).size():
@@ -1782,7 +2093,8 @@ func shed(ids: Array) -> void:
 		(r.bodies as Array).erase(b)
 		if is_same(b, r.get("raw")):
 			r.erase("raw")
-		_hush(r)
+		if plain.get(r.k, true):
+			_hush(r)
 		b.queue_free()
 
 
@@ -1849,12 +2161,14 @@ func remove(id: int, burnt := false) -> void:
 			p.body.remove_shape_owner(p.owner_id)
 			(p.body.get_meta("map") as Dictionary).erase(p.owner_id)
 			p.owner_id = -1
-			if stream and (r.get("calm", false) or not r.dirty):
+			if p.hid:
+				pass  # его и так не видно
+			elif stream and (r.get("calm", false) or not r.dirty):
 				_hush(r)
 			else:
 				_soil(r)
 				r.calm = false
-		elif stream and (r.get("calm", false) or not r.dirty):
+		elif not p.hid and stream and (r.get("calm", false) or not r.dirty):
 			_hush(r)  # тело уже ушло целиком, см. shed, а картинку перерисовать надо
 		if p.node:
 			p.node.queue_free()
@@ -2343,7 +2657,8 @@ func _patrol() -> void:
 				_asleep.append([d, k])
 			continue
 		if d > 6.0 * REGION:
-			_sleep_region(k)
+			if _part(k):
+				_sleep_region(k)
 			continue
 		if r.get("ready", false) and not r.get("seen", false):
 			_reveal(k)
@@ -2452,6 +2767,7 @@ func _each_frame(dt: float) -> void:
 	for i in mini(maxi(4, _waste.size() / 20), _waste.size()):
 		(_waste.pop_back() as Node).queue_free()
 	G.spent(began)
+	_swap_step()
 	# Смену подробности разносим по кадрам: у деревни разом меняется десяток участков, и кадр вставал колом.
 	var next: Variant = null
 	var best := INF
@@ -2462,7 +2778,7 @@ func _each_frame(dt: float) -> void:
 			continue
 		if r.get("calm", false):
 			# Из тех, что могут подождать, первым идёт ближний: под ногами подробность нужнее.
-			if _slow.is_empty() and not r.has("waking") and (r.get("want", false) or Engine.get_process_frames() - int(r.get("hot", -9)) > 2):
+			if _slow.is_empty() and not r.has("waking") and not (r.has("swap") and _held.has(k)) and (r.get("want", false) or Engine.get_process_frames() - int(r.get("hot", -9)) > 2):
 				var d := _queue_gap(k, r.get("want", false))
 				if d < best:
 					best = d
@@ -2503,6 +2819,8 @@ func _each_frame(dt: float) -> void:
 		if not (_regions.has(k) and _regions[k].live):
 			_drop_held(k)
 			continue
+		if _held[k].has("set"):
+			continue  # ждёт остальные участки дома, см. _swap_step
 		var d := _queue_gap(k, _held[k].want)
 		var carved := _carve(_held[k])  # спрашиваем каждого: так все резцы заняты сразу
 		carved = _pile_up(_held[k]) and carved
@@ -2519,13 +2837,16 @@ func _each_frame(dt: float) -> void:
 		var j: Dictionary = _held[done]
 		var near: bool = best <= CLOSE or j.want and _flat_gap(done) < CLOSE * 2.0  # здесь дом ещё стоит моделью
 		if G.turn(&"вставка участка", 3.0 if near else 1.5, near) and _prepare(j, began + (G.spare(4000, 3000) if near else G.spare(2000, 1000))):
-			_held.erase(done)
-			j.now = false
-			var u := Time.get_ticks_usec()
-			_finish(j)
-			G.cost(&"участок", u)
-			for n: Node in (j.fresh as Dictionary).values():
-				n.queue_free()  # пока готовили, такую кучу участок уже завёл
+			if _regions[done].has("swap"):
+				j.set = true
+			else:
+				_held.erase(done)
+				j.now = false
+				var u := Time.get_ticks_usec()
+				_finish(j)
+				G.cost(&"участок", u)
+				for n: Node in (j.fresh as Dictionary).values():
+					n.queue_free()  # пока готовили, такую кучу участок уже завёл
 		G.spent(began)
 	Laps.shut(&"постройки: вставка участка", mark)
 

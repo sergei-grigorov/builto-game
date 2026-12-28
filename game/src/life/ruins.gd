@@ -387,12 +387,14 @@ static func _take(q: Quarter, t: Quarter.Town, i: int) -> bool:
 	if close and not t.real.has(i):
 		q._open(t, i)
 		return true
-	if t.real.has(i) and not t.real[i].done:
+	if t.going.has(i) or t.real.has(i) and not t.real[i].done:
 		return true
 	v.erase("cast")
 	v.lot_at = G.sky.time + 0.25
 	var ids := []
 	if t.real.has(i):
+		if not t.real[i].get("seen", false):
+			G.build.bare(t.real[i].ids)
 		for id: int in t.real[i].ids:
 			if G.build.parts.has(id):
 				(G.build.parts[id] as Build.Piece).data.erase("lot")
