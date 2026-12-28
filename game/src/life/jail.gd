@@ -1590,6 +1590,7 @@ func _hunt(dt: float) -> void:
 		var b := Taker.new()
 		b.jail = self
 		_seek = recruit(v, 60, b, v.fire + Vector3(2.0, 0, 2.0))
+		_seek.inbound = Vector3.INF  # идёт брать, а не сперва шагом к костру: от дальнего дома это была лишняя минута
 		G.say(Lang.t("%s: стражник идёт тебя брать. Сдавайся или уноси ноги") % v.name, "bad")
 		return
 
@@ -2677,6 +2678,7 @@ class Taker extends Brain:
 	var jail: Jail
 	var chase := Chase.new()
 	var _t := 120.0
+	var _near := false  # уже был недалеко: ушёл отсюда далеко - значит, сбежал
 
 	func label(q: Person) -> String:
 		return "%s, %s" % [q.pname, Lang.t("стражник")]
@@ -2700,7 +2702,8 @@ class Taker extends Brain:
 		tool = "spear_stone"
 		_t -= dt
 		var to := Brain.to(q, G.player.global_position)
-		if _t < 0.0 or to.length() > 95.0 or G.player.dead or not q.village.has("wanted"):
+		_near = _near or to.length() < 80.0
+		if _t < 0.0 or to.length() > (95.0 if _near else 170.0) or G.player.dead or not q.village.has("wanted"):
 			done = chase.trip == null
 			return [Vector3.ZERO, 0.0]
 		if chase.reach(q, 1.8):

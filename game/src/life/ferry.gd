@@ -475,6 +475,13 @@ func hand(q: Person, i: int, dt: float) -> Array:
 		q.collision_layer = G.LAYER_BODY
 		var go := q._follow(dt)
 		return [go, (1.3 if q._load.visible else 1.7) if go != Vector3.ZERO else 0.0]
+	if _strayed(q, i):
+		# Нёс и бросил на полдороге: возвращается в лодку ногами, а не оказывается в ней.
+		q.collision_layer = G.LAYER_BODY
+		q._steps = _aboard_again(q.global_position, i)
+		q._on = false
+		q._left = 0.0
+		return [Vector3.ZERO, 0.0]
 	if _step in ["load", "unload"] and i > 0 and _hop < 0.0 and G.terrain.loaded(global_position) and Freight.working():
 		_hop = 1.5
 		var steps := G.folk.freight._job(o, q, true)
@@ -485,10 +492,24 @@ func hand(q: Person, i: int, dt: float) -> Array:
 			var inv := global_transform.affine_inverse()
 			var e := Boarding.over(self, sit, to)
 			var rail := {"on": self, "p": inv * (e[0] as Vector3)}
-			q._steps = [Freight.ride([rail, {"p": e[1]}, {"p": to}], "")] + steps + Freight._road(o, o.pile.origin, to, "") + [Freight._step(to, "", 0.0, "", Callable(), Callable(), 1.6), Freight.ride([{"p": e[1]}, rail.duplicate(), {"on": self, "p": inv * sit}], "")]
+			q._steps = [Freight.ride([rail, {"p": e[1]}, {"p": to}], "")] + steps + _aboard_again(o.pile.origin, i)
 			q._on = false
 			q._left = 0.0
 	return super(q, i, dt)
+
+
+## С берега в лодку: по дороге порта к месту против неё и через борт на свою банку.
+func _aboard_again(from: Vector3, i: int) -> Array:
+	var to := bank()
+	var sit: Vector3 = seat(i)[0]
+	var inv := global_transform.affine_inverse()
+	var e := Boarding.over(self, sit, to)
+	return Freight._road(o, from, to, "") + [Freight._step(to, "", 0.0, "", Callable(), Callable(), 1.6), Freight.ride([{"p": e[1]}, {"on": self, "p": inv * (e[0] as Vector3)}, {"on": self, "p": inv * sit}], "")]
+
+
+## Лодка у берега, а он не в ней: ношу бросил, а обратно не дошёл.
+func _strayed(q: Person, i: int) -> bool:
+	return _step in ["crew", "load", "unload", "park"] and q.boarding == null and G.terrain.loaded(global_position) and q.global_position.distance_to(seat(i)[0]) > 2.0
 
 
 func seat(i: int) -> Array:
@@ -500,7 +521,7 @@ func seat(i: int) -> Array:
 ## Кто-то из гребцов ещё на берегу с ношей.
 func _helping() -> bool:
 	for q: Variant in _people():
-		if is_instance_valid(q) and not (q as Person)._steps.is_empty():
+		if is_instance_valid(q) and (not (q as Person)._steps.is_empty() or (q as Person).brain is Rower and ((q as Person).brain as Rower).aboard and _strayed(q, ((q as Person).brain as Rower).i)):
 			return true
 	return false
 

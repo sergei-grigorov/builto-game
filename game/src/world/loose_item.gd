@@ -126,8 +126,13 @@ static func hull(m: Mesh, k: float) -> ConvexPolygonShape3D:
 		return had
 	var pts: Variant = G.noted(m, "hull")
 	if pts == null:
-		pts = m.create_convex_shape(true, true).points
-		G.note(m, "hull", pts)
+		var form := m.create_convex_shape(true, true)
+		pts = form.points if form else PackedVector3Array()
+		if pts.size() >= 4:
+			G.note(m, "hull", pts)
+		else:
+			# Движок оболочки не дал: глыба пока катится коробкой, а в следующий раз спросим снова.
+			pts = PackedVector3Array(range(8).map(func(i: int) -> Vector3: return m.get_aabb().get_endpoint(i)))
 	var box := m.get_aabb()
 	var out := PackedVector3Array()
 	for p: Vector3 in pts:

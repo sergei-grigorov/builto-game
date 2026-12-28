@@ -2,7 +2,7 @@ class_name Weld
 ## Много одинаково крашеных сеток - одной, в рабочем потоке: у каждой прежней был свой вызов отрисовки, часто ради одной-единственной вещи.
 ## Картинка та же: точки стоят там же, а упрощённые виды сетки собраны из тех же самых упрощённых видов её частей.
 
-const FORMS := Mesh.ARRAY_FORMAT_VERTEX | Mesh.ARRAY_FORMAT_NORMAL | Mesh.ARRAY_FORMAT_TANGENT | Mesh.ARRAY_FORMAT_COLOR | Mesh.ARRAY_FORMAT_TEX_UV | Mesh.ARRAY_FORMAT_INDEX
+const FORMS := Mesh.ARRAY_FORMAT_VERTEX | Mesh.ARRAY_FORMAT_NORMAL | Mesh.ARRAY_FORMAT_TANGENT | Mesh.ARRAY_FORMAT_COLOR | Mesh.ARRAY_FORMAT_TEX_UV | Mesh.ARRAY_FORMAT_TEX_UV2 | Mesh.ARRAY_FORMAT_INDEX  # второй вид (UV2) нужен только контурам: с ними не сливаем
 const STEPS := 4  # столько упрощённых видов
 
 static var on := true  # выключают только в проверке, чтобы сравнить картинку
@@ -15,7 +15,8 @@ static func _of(m: Mesh) -> Array:
 		return had
 	var out := []
 	for s in m.get_surface_count():
-		var a := m.surface_get_arrays(s)
+		var kept: Variant = G.peek(Quarter._arrays, m) if s == 0 else null  # спросить у видеочипа - значит ждать его
+		var a: Array = kept if kept != null else m.surface_get_arrays(s)
 		if not m is ArrayMesh or (m as ArrayMesh).surface_get_format(s) & 0xfff & ~FORMS or (m as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES or a[Mesh.ARRAY_NORMAL] == null:
 			out = []
 			break

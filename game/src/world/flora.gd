@@ -120,17 +120,25 @@ func _each_frame(dt: float) -> void:
 	if not _swaps.is_empty():
 		_step_swaps(dt)
 	var quota := 1 if G.player and G.player.active else 6
+	var play: bool = G.player != null and G.player.active
+	var some: bool = not _steps.is_empty() or not _grown.is_empty() or not _stale.is_empty()
+	var ours: bool = some and (not play or _hot or G.turn(&"лес", 1.5))
+	var did := false  # за раз - одно: или шаг обхода, или клетка, или ступень
 	if not _half.is_empty():
 		var q := _half
 		_half = {}
 		if _gap(q.k, 1, _at).x < _domain + 5.0:
 			_plant_cell(q)
+			_hot = true  # дерево на глазах сменилось пнём: его ступени ждать не могут
 		quota = 0
-	elif not _steps.is_empty():
+		did = true
+	elif ours and not _steps.is_empty():
 		(_steps.pop_back() as Callable).call()
 		quota = 0
-	elif not _grown.is_empty():
+		did = true
+	elif ours and not _grown.is_empty():
 		_sow()
+		did = true
 	while quota > 0 and not _queue.is_empty():
 		var k: Vector2i = _queue.pop_front()
 		if _gap(k, 1, _at).x < _domain + 5.0:
@@ -144,7 +152,7 @@ func _each_frame(dt: float) -> void:
 				_queue.push_front(k)
 			quota -= 1
 		_pressing.erase(k)
-	_show()
+	_show(ours and (_hot or not did or not play))
 	_far_step()
 	field.flush(_far, self, _at, dt, G.player == null or not G.player.active)
 	_fall(dt)
@@ -170,7 +178,7 @@ func _each_frame(dt: float) -> void:
 		_tick = 2.0
 		_grow_rows(INF)  # прошлый обход обычно давно кончен
 		_rows = crops.keys()
-	_grow_rows(Time.get_ticks_usec() + 250)
+	_grow_rows(Time.get_ticks_usec() + G.us(250))
 	_draw_crops()
 	G.spent(began)
 
@@ -333,7 +341,7 @@ func _choose(p: Vector3) -> void:
 			_stale.erase(g)
 			if _few.has(g):
 				var names: Array = _few[g].keys()
-				_few.erase(g)
+				_rare(g, {})
 				_scatter(g.y, names)
 	for g: Vector3i in need:
 		if not _groups.has(g):
@@ -355,9 +363,11 @@ func _touch(k: Vector2i) -> void:
 
 
 ## Очередные ступени: в игре по одной-две за кадр, ближние первыми.
-func _show() -> void:
+func _show(ours: bool) -> void:
 	var play := G.player != null and G.player.active
-	var quota := 2 if play else 999
+	var quota := 999 if not play else 2 if _hot else 1 if ours else 0
+	if play and _stale.has(BY) and quota == 0:
+		_assemble(BY)  # самые ближние стоят у самых глаз
 	while quota > 0 and not _stale.is_empty():
 		var best: Vector3i
 		var bd := INF
@@ -368,6 +378,7 @@ func _show() -> void:
 				best = g
 		_assemble(best)
 		quota -= 1
+	_hot = _hot and not _stale.is_empty()
 	_dim_t -= get_process_delta_time()
 	if not _cast_due.is_empty():
 		_cast_some(6)
@@ -412,7 +423,7 @@ func _dress(g: Vector3i, all: Dictionary) -> void:
 				all.erase(m)
 		if few != _few.get(g, {}):
 			var names: Array = few.keys() + (_few.get(g, {}) as Dictionary).keys()
-			_few[g] = few
+			_rare(g, few)
 			_scatter(g.y, names)
 	_wear(g, all)
 
@@ -420,6 +431,21 @@ func _dress(g: Vector3i, all: Dictionary) -> void:
 const FEW := 3
 var _few: Dictionary = {}  # ступень на плитке -> {имя сетки: места} тех, кого там не больше FEW
 var _spread: Dictionary = {}  # ступень -> {имя сетки: узел}
+
+
+var _places: Dictionary = {}  # ступень -> {имя сетки: {плитка: места}}: то же, что _few, но с другого конца
+
+
+func _rare(g: Vector3i, few: Dictionary) -> void:
+	var by: Dictionary = _places.get_or_add(g.y, {})
+	for m: String in _few.get(g, {}):
+		(by[m] as Dictionary).erase(g)
+	for m: String in few:
+		(by.get_or_add(m, {}) as Dictionary)[g] = few[m]
+	if few.is_empty():
+		_few.erase(g)
+	else:
+		_few[g] = few
 
 
 ## Пересобрать общие множества ступени: только эти сетки.
@@ -431,9 +457,8 @@ func _scatter(step: int, names: Array) -> void:
 			continue
 		done[m] = true
 		var f := PackedFloat32Array()
-		for g: Vector3i in _few:
-			if g.y == step and _few[g].has(m):
-				f.append_array(_few[g][m])
+		for b: PackedFloat32Array in _places[step].get(m, {}).values():
+			f.append_array(b)
 		if f.is_empty():
 			if on.has(m):
 				(on[m] as Node).queue_free()
@@ -681,6 +706,7 @@ func _veil(eye: Vector3) -> void:
 	m.set_shader_parameter("near_b", Vector4(at[2].x, at[2].y, at[3].x, at[3].y))
 
 
+var _hot := false
 var _half: Dictionary = {}  # клетка, в которой растения уже посчитаны, но ещё не расставлены: {k, ...}
 
 

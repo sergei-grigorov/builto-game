@@ -201,12 +201,22 @@ func run(t: Node, seed_v: int) -> void:
 	F.gossip.bad(v, "kill", 40)
 	t.ok(v.has("wanted"), "в розыске, репутация %d" % int(v.rep))
 	J._catch = 0.0
+	var trail := PackedStringArray()
 	for i in 40:
 		await t.sec(1.0)
 		if not J.on.is_empty():
 			break
+		if i % 4 == 3:
+			var s: Variant = J._seek
+			if is_instance_valid(s):
+				var w := s as Person
+				var c: Variant = w.brain.get("chase") if w.brain else null
+				trail.append("%d с: %s, до игрока %.1f, скорость %.1f, %s, %s, в двери %d, поворотов %d, сперва к %s, погоня %s" % [i + 1, w.global_position.snappedf(0.1), w.global_position.distance_to(P.global_position), w._gait, w.state, w.brain.get_script().get_global_name() if w.brain and w.brain.get_script().get_global_name() != "" else str(w.brain), w._way.size(), w._path.size(), "-" if w.inbound == Vector3.INF else str(w.inbound.snappedf(0.1)), [c.stage, snappedf(c.lost, 0.1), c.gone, c.trip != null] if c else "-"])
+			else:
+				trail.append("%d с: стражника нет, снова пойдут через %.3f сут., деревня живёт %s, до неё %.0f м, людей %d" % [i + 1, float(v.get("catch", 0.0)) - G.sky.time, F._live.has(v.id), G.flat(v.p).distance_to(G.flat(P.global_position)), int(v.pop)])
 	t.ok(not J.on.is_empty(), "взяли под стражу")
 	if J.on.is_empty():
+		print("    стражник: игрок ", P.global_position.snappedf(0.1), ", ", v.name, " ", v.p, "\n      ", "\n      ".join(trail))
 		return
 	var here := P.global_position
 	await t.sec(1.5)

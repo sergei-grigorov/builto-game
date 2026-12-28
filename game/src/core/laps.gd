@@ -2,7 +2,43 @@ class_name Laps
 ## Кто сколько занял в кадре. Включают только прогоны: в игре от всего этого остаётся одна проверка on на часть. Время - самого главного
 ## потока. Часть с двоеточием в имени лежит внутри той, что до двоеточия, и в общий счёт не идёт.
 
+const PHONE := 6.0  # во столько раз телефон (Realme 10 Pro) медленнее обычной машины прогонов: шаг физики 6.5-7.5 мс против 1.1
+const WOOD := 1.1  # мс: средний кадр в лесу, стоя, на обычной машине
+const NORM := 0.0  # мс: столько на ней идёт gauge(). Пока не вписано, скорость машины меряем по лесу
+
 static var on := false
+static var _slow := 0.0  # во сколько раз эта машина медленнее обычной
+
+
+## Эталонная нагрузка: словари, числа и векторы, как в самой игре. Лучший из девяти заходов, мс.
+static func gauge() -> float:
+	var best := INF
+	for turn in 9:
+		var from := BuiltoStructure.cpu_time()
+		var d := {}
+		var p := Vector3.ZERO
+		for i in 20000:
+			var k := Vector2i(i % 61, i % 53)
+			d[k] = int(d.get(k, 0)) + 1
+			p += Vector3(i % 7, 1.0, i % 5).normalized() * 0.5
+			if p.length_squared() > 1e4:
+				p = Transform3D(Basis(Vector3.UP, 0.3), Vector3.ZERO) * p * 0.01
+		best = minf(best, (BuiltoStructure.cpu_time() - from) / 1000.0)
+	if NORM > 0.0:
+		_slow = best / NORM
+	return best
+
+
+## Скорость машины по лесу: пока не вписан NORM.
+static func by_wood(ms: float) -> void:
+	if NORM <= 0.0 and _slow <= 0.0:
+		_slow = ms / WOOD
+
+
+## Сколько это заняло бы на телефоне, словами. Оценка: у телефона своя память и свои ядра.
+static func phone(ms: float) -> String:
+	return "%.0f" % (ms / _slow * PHONE) if _slow > 0.0 else "?"
+
 static var _sum: Dictionary = {}  # часть -> мкс
 static var _made: Dictionary = {}  # что вставлено -> сколько
 

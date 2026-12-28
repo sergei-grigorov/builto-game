@@ -374,8 +374,14 @@ func _each_frame(dt: float) -> void:
 		_waste.pop_back().queue_free()
 	var n := 0
 	var began := Time.get_ticks_usec()
-	var most := 1500 if got.size() + _want.size() < 7 else 3000  # отстаём - берём больше
+	var most := G.us(1500 if got.size() + _want.size() < 7 else 3000)  # отстаём - берём больше
+	var ours: bool = not play or not got.any(func(b: Dictionary) -> bool: return b.chunk != null) or G.turn(&"земля", 2.0 if got.size() + _want.size() < 7 else 4.0)
 	for i in got.size():
+		if not ours and got[i].chunk != null:
+			_lock.lock()
+			_ripe.append(got[i])  # не наш кадр; копка не ждёт никого
+			_lock.unlock()
+			continue
 		var full := n > 0 and Time.get_ticks_usec() - began > most
 		while play and not full and not _stage(got[i]):
 			full = Time.get_ticks_usec() - began > most

@@ -246,7 +246,12 @@ func _seat_man() -> void:
 	b.boat = self
 	b.i = men.size()
 	b.in_boat = true
-	men.append(Brain.spawn(v, 220 + no * 2 + b.i, "fisher", global_position, b))
+	# Сидел тут фигуркой, стал человеком: сразу на своей банке. Иначе первый миг он стоял на дне под лодкой и оттуда прыгал в неё.
+	var q := Brain.spawn(v, 220 + no * 2 + b.i, "fisher", global_position, b, true)
+	q.hover = 0.0
+	q.global_position = seat(b.i)[0]
+	q.reset_physics_interpolation()
+	men.append(q)
 
 
 ## Люди выходят из дома или из-за склада и идут к лодке.

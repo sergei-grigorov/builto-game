@@ -305,6 +305,7 @@ static func preview(all: Array[Piece], lods: Array[int], puffs: Array[bool]) -> 
 		p.looks_size = p.size
 		p.looks_mesh = p.mesh
 		p.looks_paint = _tone(p)
+		p.looks[LID] = _lid(p)
 		for lod in lods:
 			var look := []
 			for puff in puffs:
@@ -935,16 +936,59 @@ func _heap(m: String, painted: bool, far := 0, whole: Mesh = null) -> MultiMeshI
 func _weld(j: Dictionary) -> bool:
 	if j.has("welding"):
 		return j.welding.done
-	if int(j.lod) < 2:
-		return true
-	var groups: Dictionary = j.groups
+	var box := {"done": false}
+	j.welding = box
+	var list: Array = j.list
+	var kind := Build._kind(int(j.lod), j.puff, j.clad, j.painted)
+	var ask := [int(j.lod), j.clad, j.painted, j.puff]
+	var had: Array = _regions[j.k].mm.keys()
+	var mid := (Vector3(j.k) + Vector3.ONE * 0.5) * REGION
+	var sew: bool = int(j.lod) > 1 and Weld.on and not G.inked
+	G.rush(func() -> void:
+		var looks := []
+		var new_ := []  # [деталь, вид, лист заслона]
+		var cover := PackedFloat32Array()
+		for q: Variant in list:
+			if (q as Array).size() == 2 and q[0] is Piece:
+				var look := _look(q[1], ask[0], ask[1], ask[2], ask[3])
+				var lid := _lid(q[1])
+				if not lid.is_empty():
+					cover.append_array(lid[0])
+				new_.append([q[0], look, lid])
+				looks.append(look)
+			else:
+				looks.append(q)
+		var groups := {}
+		_stack(groups, looks)
+		var whole: ArrayMesh = _sew(groups, ask[2], mid, had) if sew else null
+		var sums := {}
+		for m: String in groups:
+			if not m.begins_with("~"):
+				sums[m] = hash(groups[m])
+		(func() -> void:
+			for q: Array in new_:
+				var p: Piece = q[0]
+				if p.looks_xf == p.xf and p.looks_size == p.size and p.looks_mesh == p.mesh and p.looks_paint == Build._tone(p):
+					p.looks[kind] = q[1]
+					p.looks[LID] = q[2]
+			j.groups = groups
+			j.sums = sums
+			j.whole = whole
+			j.cover.append_array(cover)
+			j.list = []
+			box.done = true).call_deferred())
+	return false
+
+
+## Слить в кучах участка всё, что красит clean. had - имена куч, что стоят на участке сейчас: такая же сетка второй раз не нужна.
+static func _sew(groups: Dictionary, painted: bool, mid: Vector3, had: Array) -> ArrayMesh:
 	var names: Array[String] = []
 	var rows := []
 	var sum := 0
 	for m: String in groups:
-		if m.begins_with("~") or G.built_mat(m) != G.mat("clean"):
+		if m.begins_with("~") or not G.only(m, G.CLEAN_KINDS):
 			continue
-		var at := Weld.places(groups[m], j.painted)
+		var at := Weld.places(groups[m], painted)
 		if at.is_empty():
 			continue
 		names.append(m)
@@ -952,27 +996,17 @@ func _weld(j: Dictionary) -> bool:
 		for x in at:
 			rows.append([G.mesh(m), x])
 	if names.size() < 2:
-		return true
-	var mid := (Vector3(j.k) + Vector3.ONE * 0.5) * REGION
+		return null
 	var name := "@%d" % sum
-	var put := func(mesh: Mesh) -> void:
-		if mesh != null:
-			for m in names:
-				groups.erase(m)
-			groups[name] = _pack([Transform3D(Basis.IDENTITY, mid)], j.painted, Color.WHITE)
-			j.whole = mesh
-	var had: Variant = _regions[j.k].mm.get(name)
-	if had != null:
-		put.call((had as MultiMeshInstance3D).multimesh.mesh)  # здесь ничего не сменилось
-		return true
-	var box := {"done": false}
-	j.welding = box
-	G.rush(func() -> void:
-		var made := Weld.join(rows, mid)
-		(func() -> void:
-			put.call(made)
-			box.done = true).call_deferred())
-	return false
+	var made: ArrayMesh = null
+	if not name in had:
+		made = Weld.join(rows, mid)
+		if made == null:
+			return null
+	for m in names:
+		groups.erase(m)
+	groups[name] = _pack([Transform3D(Basis.IDENTITY, mid)], painted, Color.WHITE)
+	return made
 
 
 ## Завести узлы собранного участка заранее и понемногу, невидимыми: у высокого дома их сотня с лишним, и разом это был рывок.
@@ -984,9 +1018,13 @@ func _prepare(j: Dictionary, until: int) -> bool:
 		var had: Dictionary = r.get("hewn", {})
 		j.fresh = {}
 		j.logs = {}
-		j.ask = (j.groups as Dictionary).keys().filter(func(m: String) -> bool: return not m.begins_with("~") and not mm.has(m))
+		j.ask = (j.groups as Dictionary).keys().filter(func(m: String) -> bool: return not m.begins_with("~") and (not mm.has(m) or int(r.sums.get(m, 0)) != Build._sum(j, m)))
 		j.cut = (j.hewn as Dictionary).keys().filter(func(k: Variant) -> bool: return not had.has(k))
+	var some := 6 if G.player.active else 1 << 20
 	while not (j.ask as Array).is_empty():
+		some -= 1
+		if some < 0:
+			return false
 		var m: String = j.ask.pop_back()
 		var n := _heap(m, j.painted, r.get("lite", 0), j.get("whole") if m.begins_with("@") else null)
 		n.visible = false
@@ -1009,6 +1047,15 @@ func _prepare(j: Dictionary, until: int) -> bool:
 		if Time.get_ticks_usec() > until:
 			return false
 	return true
+
+
+## Число, по которому видно, сменилась ли куча. Его уже посчитал рабочий поток.
+static func _sum(j: Dictionary, m: String) -> int:
+	var sums: Dictionary = j.get("sums", {})
+	return sums[m] if sums.has(m) else hash(j.groups[m])
+
+
+var _waste: Array[Node] = []  # прежние кучи: уже спрятаны, убираем понемногу
 
 
 ## Участок раздумали показывать: он изменился или уснул.
@@ -1048,15 +1095,19 @@ func _gather(j: Dictionary, until: float) -> bool:
 	var ids: Array = j.ids
 	var painted: bool = j.painted
 	var kind := Build._kind(int(j.lod), j.puff, j.clad, painted)
+	var aside: bool = until != INF  # виды складывает рабочий поток, см. _weld
+	var list: Array = j.get_or_add("list", [])
+	var n := 0
 	var i: int = j.i
 	while i < ids.size():
-		if i % 4 == 3 and Time.get_ticks_usec() > until:
+		if i % 4 == 3 and Time.get_ticks_usec() > until or aside and n >= GATHER and G.player.active:
 			break
+		n += 1
 		var p: Piece = parts.get(ids[i])
 		i += 1
 		if p == null:
 			continue
-		if until != INF and not _ripe(p):
+		if aside and not p.looks.has(kind) and not _ripe(p):
 			i -= 1
 			break
 		if p.node != null:
@@ -1068,9 +1119,7 @@ func _gather(j: Dictionary, until: float) -> bool:
 				if far.is_empty():
 					(p.node as Fitted).look()
 				else:
-					if not groups.has(far[0]):
-						groups[far[0]] = PackedFloat32Array()
-					groups[far[0]].append_array(_pack([far[1]], painted, Color.WHITE))
+					list.append([[far[0], _pack([far[1]], painted, Color.WHITE)]])
 		if p.looks_xf != p.xf or p.looks_size != p.size or p.looks_mesh != p.mesh or p.item == "trough" or p.looks_paint != Build._tone(p):
 			p.looks.clear()
 			p.looks_xf = p.xf
@@ -1091,19 +1140,45 @@ func _gather(j: Dictionary, until: float) -> bool:
 		if p.data.has("nook"):
 			j.rooms.append([p.data.nook, p.xf * Transform3D(Basis.IDENTITY, Vector3(0, -p.size.y * 0.5, 0))])
 			continue
+		if aside and not p.looks.has(kind):
+			# Вид ещё не считали: отдаём рабочему потоку копию, сама деталь остаётся у игры.
+			var twin := Build.draw(p.item, p.xf, p.size, p.data.duplicate())
+			twin.mesh = p.mesh
+			twin.folk = p.folk
+			list.append([p, twin])
+			continue
 		var look: Array = p.looks.get(kind, [])
 		if look.is_empty():
 			look = _look(p, j.lod, j.clad, painted, j.puff)
 			p.looks[kind] = look
-		if Cover.fits(p.item, p.size, p.data):
-			j.cover.append_array(Cover.pack(p.xf, p.size))
+		if not p.looks.has(LID):
+			p.looks[LID] = _lid(p)
+		if not (p.looks[LID] as Array).is_empty():
+			j.cover.append_array(p.looks[LID][0])
+		list.append(look)
+	j.i = i
+	if not aside:
+		_stack(groups, list)
+		list.clear()
+	return i >= ids.size()
+
+
+const GATHER := 140  # деталей за раз: на машине прогонов это доли миллисекунды
+const LID := -1  # под этим номером среди видов детали лежит её лист заслона
+
+
+static func _lid(p: Piece) -> Array:
+	return [Cover.pack(p.xf, p.size)] if Cover.fits(p.item, p.size, p.data) else []
+
+
+## Сложить виды деталей в кучи по моделям.
+static func _stack(groups: Dictionary, list: Array) -> void:
+	for look: Array in list:
 		for q: Array in look:
 			if groups.has(q[0]):
 				groups[q[0]].append_array(q[1])  # без приведения типа: оно дописывало бы в копию
 			else:
 				groups[q[0]] = (q[1] as PackedFloat32Array).duplicate()
-	j.i = i
-	return i >= ids.size()
 
 
 ## Полы у земли в этом круге: участки помнят их сами. Перебирать ради них все детали улицы стоило десятка миллисекунд на плитку травы.
@@ -1298,12 +1373,13 @@ func _finish(j: Dictionary) -> void:
 			(n as Node).queue_free()
 	r.ghosts = []
 	for m: String in r.mm.keys():
-		if soft and (not groups.has(m) or hash(groups[m]) != r.sums.get(m, 0)) and Melt.able(r.mm[m]):
+		if soft and (not groups.has(m) or Build._sum(j, m) != r.sums.get(m, 0)) and Melt.able(r.mm[m]):
 			r.ghosts.append(r.mm[m])
 			Melt.away(r.mm[m])
 			r.mm.erase(m)
-		elif not groups.has(m):
-			r.mm[m].queue_free()
+		elif not groups.has(m) or j.has("fresh") and (j.fresh as Dictionary).has(m):
+			(r.mm[m] as Node3D).visible = false
+			_waste.append(r.mm[m])
 			r.mm.erase(m)
 	var born: Array[MultiMeshInstance3D] = []
 	for m: String in groups:
@@ -1313,7 +1389,7 @@ func _finish(j: Dictionary) -> void:
 			if n:
 				j.fresh.erase(m)
 				n.visible = true
-				r.sums[m] = hash(groups[m])
+				r.sums[m] = Build._sum(j, m)
 			else:
 				n = _heap(m, j.painted, r.get("lite", 0), j.get("whole") if m.begins_with("@") else null)
 			r.mm[m] = n
@@ -1323,7 +1399,7 @@ func _finish(j: Dictionary) -> void:
 			n.multimesh.instance_count = 0
 			n.multimesh.use_colors = tinted
 		var f: PackedFloat32Array = groups[m]
-		var sum := hash(f)
+		var sum := Build._sum(j, m)
 		if n.multimesh.instance_count == 0 or r.sums.get(m, 0) != sum:
 			n.multimesh.instance_count = f.size() / (16 if tinted else 12)
 			n.multimesh.buffer = f
@@ -2288,7 +2364,7 @@ func _patrol() -> void:
 	var asleep := _asleep
 	_asleep = []
 	asleep.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	var until := Time.get_ticks_usec() + 3000
+	var until := Time.get_ticks_usec() + G.us(3000)
 	for i in asleep.size():
 		if i > 0 and float(asleep[i][0]) > 2.5 * REGION and Time.get_ticks_usec() > until:
 			break
@@ -2301,7 +2377,7 @@ func _patrol() -> void:
 		up.calm = near or float(asleep[i][0]) > 2.5 * REGION
 		if near and float(asleep[i][0]) <= 2.5 * REGION:
 			up.want = true
-		if i > 0 and Time.get_ticks_usec() > until + 5000:
+		if i > 0 and Time.get_ticks_usec() > until + G.us(5000):
 			break
 
 
@@ -2351,7 +2427,10 @@ func _each_frame(dt: float) -> void:
 	Laps.shut(&"постройки: обход", mark)
 	mark = Laps.open()
 	var began := Time.get_ticks_usec()
-	_rouse(began + G.spare(1200))
+	if not _waking.is_empty() and G.turn(&"пробуждение"):
+		_rouse(began + G.spare(1200))
+	for i in mini(4, _waste.size()):
+		(_waste.pop_back() as Node).queue_free()
 	G.spent(began)
 	# Смену подробности разносим по кадрам: у деревни разом меняется десяток участков, и кадр вставал колом.
 	var next: Variant = null
@@ -2391,7 +2470,7 @@ func _each_frame(dt: float) -> void:
 		began = Time.get_ticks_usec()
 		if not (_regions.has(_slow.k) and _regions[_slow.k].live):
 			_slow = {}
-		elif _gather(_slow, began + G.spare(int(_slow.ms), int(_slow.least))):
+		elif G.turn(&"сбор участка", 2.0 if _slow.want else 1.0) and _gather(_slow, began + G.spare(int(_slow.ms), int(_slow.least))):
 			_held[_slow.k] = _slow
 			_slow = {}
 		G.spent(began)
@@ -2410,7 +2489,7 @@ func _each_frame(dt: float) -> void:
 		if d < best and carved and not (_held[k].nodes as Array).any(func(n: Variant) -> bool: return is_instance_valid(n) and n is Fitted and (n as Fitted).raw):
 			best = d
 			done = k
-	if (done == null or _later.size() > 3) and not _later.is_empty() and G.room(&"тени"):
+	if (done == null or _later.size() > 3) and not _later.is_empty() and G.room(&"тени") and G.turn(&"тени участка"):
 		began = Time.get_ticks_usec()
 		_adorn(_later.pop_front())
 		G.cost(&"тени", began)
@@ -2419,7 +2498,7 @@ func _each_frame(dt: float) -> void:
 		began = Time.get_ticks_usec()
 		var j: Dictionary = _held[done]
 		var near: bool = best <= CLOSE or j.want and _flat_gap(done) < CLOSE * 2.0  # здесь дом ещё стоит моделью
-		if _prepare(j, began + (G.spare(4000, 3000) if near else G.spare(2000, 1000))) and (near or G.room(&"участок", began)):
+		if G.turn(&"вставка участка", 3.0 if near else 1.5) and _prepare(j, began + (G.spare(4000, 3000) if near else G.spare(2000, 1000))):
 			_held.erase(done)
 			j.now = false
 			var u := Time.get_ticks_usec()

@@ -147,9 +147,9 @@ func _start(v: Dictionary) -> void:
 	_hunt = {"v": v, "list": out, "best": [], "score": 1e8}
 
 
-## По три места за кадр: сотня проб рельефа разом - рывок.
+## По одному месту за кадр: каждое - это дворы всей деревни, соседи вокруг и сотня проб рельефа.
 func _seek() -> void:
-	for i in 3:
+	for i in 1:
 		if (_hunt.list as Array).is_empty() or float(_hunt.list[0][2]) > float(_hunt.score):
 			_found(_hunt.v)
 			return
@@ -240,6 +240,9 @@ func tick(dt: float) -> void:
 	if not _hunt.is_empty():
 		_seek()
 	_t -= dt
+	if not _round.is_empty():
+		_visit(_round.pop_back(), G.player.global_position)
+		return
 	if _t > 0.0:
 		return
 	_t = 0.5
@@ -250,7 +253,16 @@ func tick(dt: float) -> void:
 			yards[id].queue_free()
 			yards.erase(id)
 	for v in G.folk.around(me, 1, true, true):
-		if G.flat(v.p).distance_to(G.flat(me)) > BUILD + 60.0 or v.get("fire") == null or Ages.pending(v):
+		if G.flat(v.p).distance_to(G.flat(me)) <= BUILD + 60.0:
+			_round.append(v)
+
+
+var _round: Array[Dictionary] = []  # деревни, чьи кладбища в этот обход ещё не смотрели: по одной за кадр
+
+
+func _visit(v: Dictionary, me: Vector3) -> void:
+	for once in 1:
+		if v.get("fire") == null or Ages.pending(v):
 			continue
 		var g := book(v)
 		if not g.has("p"):

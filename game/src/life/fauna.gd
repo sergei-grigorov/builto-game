@@ -188,7 +188,7 @@ func _process(dt: float) -> void:
 func _each_frame(dt: float) -> void:
 	if G.player == null or not G.player.active:
 		return
-	if not _herd.is_empty():
+	if not _herd.is_empty() and G.turn(&"зверь"):
 		var q: Array = _herd.pop_front()
 		add(q[0], q[1])
 	_t -= dt

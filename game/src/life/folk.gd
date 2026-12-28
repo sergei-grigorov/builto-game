@@ -610,7 +610,7 @@ func _each_frame(dt: float) -> void:
 		fleet.tick(dt)
 		deckhands.tick(dt)
 		shore.tick(dt)
-	if not _coming.is_empty():
+	if not _coming.is_empty() and G.turn(&"человек"):
 		if not _live.has(_coming[0].id) or not _people(_coming[0], 1):
 			_coming.pop_front()
 	if _bt < 0.0:

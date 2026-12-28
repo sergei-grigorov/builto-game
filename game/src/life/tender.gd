@@ -63,6 +63,11 @@ func man_up(v: Dictionary, i: int) -> void:
 		var out := Boarding.hold_out(ship) if is_instance_valid(ship) and not Boarding.hidden(global_position) else []
 		var q := Brain.spawn(v, 100 + (int(t.get("id", 0)) + slot * 3 + i) % 50, "fisher", global_position, o, not out.is_empty())
 		men.append(q)
+		if out.is_empty() and Comings.aboard(global_position):
+			q.hover = 0.0
+			q.inbound = Vector3.INF
+			q.global_position = seat(i)[0]  # сразу на банке, а не на дне под шлюпкой
+			q.reset_physics_interpolation()
 		if not out.is_empty():
 			# Гребцы были внизу: поднялись через люк, перешли палубу и сели в шлюпку у борта.
 			q.global_position = out[0]

@@ -19,6 +19,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.time = floorf(G.sky.time) + 1.42
 	Engine.max_fps = 60  # как на телефоне: один шаг физики на кадр
 	Engine.max_physics_steps_per_frame = 8
+	print("ЭТАЛОН: %.2f мс" % Laps.gauge())
 	for k: String in only:
 		G.player.stick = Vector2.ZERO
 		await t.put(_wood())
@@ -100,7 +101,13 @@ func _run_on(on: bool) -> void:
 func _both(where: String, got: Dictionary) -> void:
 	var a: Array = got["стоя"]
 	var b: Array = got["бег"]
+	if where == "лес":
+		Laps.by_wood(_mean(a))
 	print("ИТОГ %s: стоя средний %.2f, девять из десяти %.2f, худшие %.1f %.1f %.1f | бег средний %.2f, девять из десяти %.2f, худшие %.1f %.1f %.1f | бег дороже в %.2f раза" % [where, _mean(a), a[int(a.size() * 0.9)], a[-1], a[-2], a[-3], _mean(b), b[int(b.size() * 0.9)], b[-1], b[-2], b[-3], _mean(b) / maxf(0.01, _mean(a))])
+	print("НА ТЕЛЕФОНЕ ОКОЛО, %s: стоя средний %s мс, худший %s | бег средний %s, девять из десяти %s, худший %s; только расчёты и физика, машина медленнее обычной в %.2f раза" % [where, Laps.phone(_mean(a)), Laps.phone(a[-1]), Laps.phone(_mean(b)), Laps.phone(b[int(b.size() * 0.9)]), Laps.phone(b[-1]), Laps._slow])
+	if where == "городок":
+		# Цель в числах обычной машины: на ней бег по городку в среднем не дольше 2.5 мс, худший кадр - 5.
+		print("ЦЕЛЬ: средний на бегу %.2f из 2.50, худший %.1f из 5.0" % [_mean(b) / maxf(0.01, Laps._slow), b[-1] / maxf(0.01, Laps._slow)])
 
 
 ## Главный поток: работа кадра и шаг физики порознь, без ожидания.
@@ -214,6 +221,19 @@ func _without(where: String, tree: SceneTree, parts: Dictionary) -> void:
 		was = now
 
 
+## Из чего состоят сетки города: по одному имени файла не понять.
+func _parts_of_towns(where: String) -> void:
+	for t: Quarter.Town in G.folk.quarter.towns.values():
+		var by := {}
+		for m: String in t.mm:
+			var k := "сросшиеся" if m.begins_with("=") else "тень" if m.begins_with("~") else "цоколь" if m.begins_with("base") else "модель " + m.get_slice("@", 0).get_slice("#", 1)
+			by[k] = int(by.get(k, 0)) + 1
+		var all: Array = t.v.get("lots", [])
+		print("ГОРОД %s, %s: дворов %d, вылеплено %d, до него %.0f м; %s; подробных %d, цоколей %d, не слить %d" % [where, t.v.get("name", ""), all.size(), all.filter(func(l: Array) -> bool: return Quarter.cooked(l[4])).size(), G.flat(t.v.p).distance_to(G.flat(G.player.global_position)), by, t.fine.size(), t.curb.size(), Quarter._lone.size()])
+	var welded := G.build._regions.values().filter(func(r: Dictionary) -> bool: return (r.mm as Dictionary).keys().any(func(m: String) -> bool: return m.begins_with("@"))).size()
+	print("УЧАСТКИ %s: сросшихся %d из %d нарисованных" % [where, welded, G.build._regions.values().filter(func(r: Dictionary) -> bool: return not (r.mm as Dictionary).is_empty()).size()])
+
+
 ## Кто держит множественные сетки, сколько из них в кадре и сколько в каждой вещей. У построек - сколько вызовов и памяти вышло бы, слей все
 ## сетки одной краски на участке в одну.
 func _n(place: String) -> void:
@@ -225,6 +245,7 @@ func _n(place: String) -> void:
 
 
 func _nets(where: String) -> void:
+	_parts_of_towns(where)
 	var own := {}
 	var fused := {}
 	for n: MultiMeshInstance3D in T.get_tree().root.find_children("*", "MultiMeshInstance3D", true, false):
@@ -307,6 +328,9 @@ func _f(where: String) -> void:
 			continue
 		bare += int(o.looks.is_empty())
 		for kind: int in o.looks:
+			if kind < 0:
+				bad += int(Build._lid(o) != o.looks[kind])
+				continue
 			ready_ += 1
 			bad += int(Build._look(o, kind / 8, kind & 2 != 0, kind & 1 != 0, kind & 4 != 0) != o.looks[kind])
 	T.ok(bad == 0, "%s: вид деталей домов готов заранее и верен: %d, врут %d, без вида %d" % [where, ready_, bad, bare])

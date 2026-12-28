@@ -90,7 +90,11 @@ static func art_steps() -> Array[Callable]:
 			for i in range(part, all.size(), 24):
 				var m := shared(_models[all[i]])
 				kinds(m)
-				_models[all[i]] = m)
+				_models[all[i]] = m
+				if String(all[i]).begins_with("p_") and only(all[i], CLEAN_KINDS):
+					Weld._of(m)  # точки, пока грузимся: потом за ними пришлось бы ждать видеочип
+				if all[i] == str(Items.get_def("boulder").get("m", "boulder")):
+					LooseItem.hull(m, 1.0))  # грани для формы глыбы - тоже
 	out.append(func() -> void:
 		var pl: MeshLibrary = load("res://assets/models/people.res")
 		for i in pl.get_item_list():
@@ -445,6 +449,8 @@ static func ripen(shapes: Array) -> void:
 	q.collision_mask = 0
 	_mold_lock.lock()
 	for s: Shape3D in shapes:
+		if s == null or s is ConvexPolygonShape3D and (s as ConvexPolygonShape3D).points.size() < 4:
+			continue
 		q.shape = s
 		_mold.intersect_shape(q, 1)
 	_mold_lock.unlock()
@@ -460,7 +466,50 @@ static func spare(most: int, least := 250) -> int:
 	if _took_at != Engine.get_process_frames():
 		_took_at = Engine.get_process_frames()
 		_took = 0
-	return clampi(SHARE - _took, least, most)
+	return clampi(us(SHARE) - _took, us(least), us(most))
+
+
+static var pace := 1.0 if OS.has_feature("mobile") else 1.0 / 6.0
+
+
+## Все пределы времени писаны для телефона. Машина прогонов вшестеро быстрее и за то же время успевала вшестеро больше: кадр там выходил не
+## тем, что на телефоне. Поэтому на ней и предел вшестеро короче. За дощечкой загрузки спешим как можем.
+static func us(phone: int) -> int:
+	return phone if player == null or not player.active else maxi(1, int(phone * pace))
+
+
+static var _asks: Dictionary = {}  # служба -> [вес, с какого кадра ждёт, когда просила]
+static var _mine: StringName = &""
+static var _mine_at := -1
+
+
+## Тяжёлая служба в кадре одна: раскладка дома, картинка города, сбор и вставка участка, новая земля, лес, рождение человека. Каждая по
+## отдельности мала, а вместе они и были рывками на бегу. Просят каждый кадр, пока есть дело; очередь за тем, кто дольше ждёт, вес её
+## приближает. Правда - твой кадр.
+static func turn(who: StringName, weight := 1.0) -> bool:
+	if player == null or not player.active:
+		return true
+	var f := Engine.get_process_frames()
+	var q: Array = _asks.get(who, [])
+	if q.is_empty() or int(q[2]) < f - 1:
+		q = [weight, f, f]
+		_asks[who] = q
+	q[0] = weight
+	q[2] = f
+	if _mine_at != f:
+		_mine_at = f
+		_mine = who
+		var most := -1.0
+		for k: StringName in _asks:
+			var e: Array = _asks[k]
+			var score := (f - int(e[1]) + 1) * float(e[0])
+			if int(e[2]) >= f - 1 and score > most:
+				most = score
+				_mine = k
+	if _mine != who:
+		return false
+	q[1] = f
+	return true
 
 
 ## Столько заняли: since - когда начали.
@@ -479,7 +528,7 @@ static func room(what: StringName, since := 0) -> bool:
 	spare(0)
 	var had := _took + (Time.get_ticks_usec() - since if since > 0 else 0)
 	var wait := int(_late.get(what, 0))
-	if had < 700 or had + int(_cost.get(what, 0)) <= SHARE or wait >= 6:
+	if had < us(700) or had + int(_cost.get(what, 0)) <= us(SHARE) or wait >= 6:
 		_late.erase(what)
 		return true
 	_late[what] = wait + 1
@@ -765,7 +814,8 @@ static var _simple: Dictionary = {}  # модель и список -> хват�
 ## Есть ли в модели только эти виды поверхности.
 static func only(model: String, list: Array[int]) -> bool:
 	var key := [model, list]
-	if not _simple.has(key):
+	var had: Variant = peek(_simple, key)
+	if had == null:
 		var ok := true
 		var m := mesh(model)
 		if m == null:
@@ -773,8 +823,8 @@ static func only(model: String, list: Array[int]) -> bool:
 			return true
 		for k: int in G.kinds(m):
 			ok = ok and k in list
-		_simple[key] = ok
-	return _simple[key]
+		had = keep(_simple, key, ok)
+	return had
 
 
 ## Чем рисовать деталь постройки: дерево, камень и кирпич - лёгким built, черепицу и штукатурку - house, ветки и фонари - общим multi.
@@ -816,7 +866,11 @@ static func live_mat(model: String, near: bool, step := -1) -> ShaderMaterial:
 
 
 ## Включить или убрать контуры разом у всего.
+static var inked := false
+
+
 static func ink(on: bool) -> void:
+	inked = on
 	_guard.lock()
 	var all := _mats.keys()
 	_guard.unlock()

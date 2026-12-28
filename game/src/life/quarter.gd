@@ -46,6 +46,8 @@ class Town:
 	var busy := false
 	var box := AABB()
 	var lit := false
+	var baked_at := 0
+	var sewn := false
 	var baked := -1  # сколько видов домов было готово, когда рисовали неполный город
 	var aged := -9.0  # когда ветшание смотрели в последний раз, см. Ruins
 	var stony := 0
@@ -1632,7 +1634,7 @@ func _scan(t: Town, me: Vector3) -> void:
 	var near: Array = t.scan.near
 	var next: Array = t.scan.next
 	var here := G.flat(me)
-	var until := Time.get_ticks_usec() + SCAN
+	var until := Time.get_ticks_usec() + G.us(SCAN)
 	var from: int = t.scan.i
 	if from == 0 and t.real.is_empty() and t.ward.is_empty() and here.distance_to(here.clamp(G.flat(t.box.position), G.flat(t.box.end))) > AHEAD + 24.0:
 		# Весь город дальше, чем раскрывают дома: перебирать две сотни дворов незачем.
@@ -1658,7 +1660,7 @@ func _scan(t: Town, me: Vector3) -> void:
 		if t.real.has(i):
 			if q > AWAY and i != int(t.v.get("cast", -1)):
 				_fold(t, i)
-		elif g < NEAR:
+		elif minf(g, e) < NEAR:  # на бегу начинаем с тех, к кому бежим, ещё издали
 			near.append([e, i])
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	next.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
@@ -2004,6 +2006,11 @@ func _work(t: Town, me: Vector3) -> void:
 		elif t.baked != _mesh.size():
 			# Какие дома уже вылеплены, те и показываем, а не ждём все.
 			t.baked = _mesh.size()
+			t.baked_at = Time.get_ticks_msec()
+			t.sewn = false
+			_sort(t, me)
+		elif not t.sewn and Time.get_ticks_msec() - t.baked_at > 3000:
+			t.sewn = true  # новых моделей давно нет: сливаем далёкие, какие есть. Иначе один непоспевший вид держал бы весь город порознь
 			_sort(t, me)
 		G.cost(&"город", u)
 	# Модель уходит, только когда детали уже нарисованы: иначе дом мигал бы. Проверяем до раскладки следующих:
@@ -2027,19 +2034,22 @@ func _work(t: Town, me: Vector3) -> void:
 	if order.size() > 1:
 		order.sort_custom(func(a: int, b: int) -> bool: return _turn(t.v.lots[a], me) < _turn(t.v.lots[b], me))
 	var rush: bool = not order.is_empty() and _turn(t.v.lots[order[0]], me) < CLOSE
+	var some: bool = not t.drop.is_empty() or order.any(func(i: int) -> bool: return not t.real[i].has("plan")) or t.real.values().any(func(r: Dictionary) -> bool: return r.get("seen", false) and not ((r.rest as Array).is_empty() and (r.loft as Array).is_empty()))
+	if not some or not G.turn(&"дом", 3.0 if rush else 1.0):
+		return
+	_quota = PORTION if G.player.active else 1 << 20
 	if not rush:
 		_clear(t, G.spare(500, 150))
-	if not rush and Time.get_ticks_usec() - _began > G.SHARE:
-		return  # на этот кадр хватит: дома у самого игрока ждать не будут, а дальним не к спеху
 	_furnish(t, me, not order.is_empty())
-	var until := Time.get_ticks_usec() + (G.spare(int(3000 * _lazy), int(1500 * _lazy)) if rush else G.spare(1500, 600))
+	var until := Time.get_ticks_usec() + G.us(6000)
 	for i: int in order:
 		var r: Dictionary = t.real[i]
 		if r.has("plan"):
 			continue  # ещё кроит рабочий поток
 		while not (r.todo as Array).is_empty():
+			_quota -= _weight(r.todo[0])
 			r.ids.append(_put(r.todo.pop_front()))
-			if Time.get_ticks_usec() > until:
+			if _quota <= 0 or Time.get_ticks_usec() > until:
 				return
 		r.done = true
 		G.build.hurry(r.ids)
@@ -2073,10 +2083,21 @@ func _furnish(t: Town, me: Vector3, busy: bool) -> void:
 		return
 	var until := Time.get_ticks_usec() + (G.spare(2200, 1000) if best < INSIDE else G.spare(800, 300))
 	var r: Dictionary = t.real[one]
-	while not (r.rest as Array).is_empty() and Time.get_ticks_usec() < until:
+	while not (r.rest as Array).is_empty() and _quota > 0 and Time.get_ticks_usec() < until:
+		_quota -= _weight(r.rest[0])
 		r.ids.append(_put(r.rest.pop_front()))
 	if (r.rest as Array).is_empty():
 		G.build.land(r.ids)
+
+
+const PORTION := 24  # деталей за раз: около миллисекунды на машине прогонов, шесть - на телефоне. По времени меряли и прежде, но быстрая
+# машина успевала поставить сотню с лишним, и её кадр ничего не говорил о телефоне.
+static var _quota := 0
+
+
+## Окно и дверь - это свои узлы и тело, они стоят пяти досок.
+static func _weight(q: Array) -> int:
+	return 5 if (q[0] as Build.Piece).data.has("poly") or (q[0] as Build.Piece).fix in ["lamp", "lashed", "sling"] else 1
 
 
 ## Поставить одну деталь дома: [деталь, не касается ли земли], см. _cut.
@@ -2499,7 +2520,7 @@ const SORT := 400  # мкс на раскладку домов по кучам �
 
 
 func _sort(t: Town, me: Vector3) -> void:
-	t.sorting = {"i": 0, "here": G.flat(me), "groups": {}, "seen": {}, "plain": {}, "shut": {}, "lots": t.v.get("lots", []), "far": {}, "weld": Weld.on and _cooked(t) and not G._snowy}
+	t.sorting = {"i": 0, "here": G.flat(me), "groups": {}, "seen": {}, "plain": {}, "shut": {}, "lots": t.v.get("lots", []), "far": {}, "weld": Weld.on and (t.sewn or _cooked(t)) and not G._snowy and not G.inked}
 	_draw(t)
 
 
@@ -2558,7 +2579,7 @@ func _draw(t: Town) -> void:
 	var here: Vector2 = j.here
 	var simple := BARE[clampi(G.opt.get("quality", 1), 0, 2)]
 	var reach := FINE[clampi(G.opt.get("quality", 1), 0, 2)]
-	var until := Time.get_ticks_usec() + SORT
+	var until := Time.get_ticks_usec() + G.us(SORT)
 	for i in range(j.i, lots.size()):
 		if i % 8 == 7 and i > int(j.i) and G.player.active and Time.get_ticks_usec() > until:
 			j.i = i
@@ -2592,7 +2613,7 @@ func _draw(t: Town) -> void:
 		if t.lit and spot.lit:
 			_put_in(groups, spot.lamp, i, f)
 	j.i = lots.size()
-	if not _welded(t, j):
+	if not _welded(t, j) or not G.turn(&"город"):
 		return
 	t.sorting = {}
 	Laps.made(&"картинка города")

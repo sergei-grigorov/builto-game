@@ -99,7 +99,7 @@ func follow(eye: Vector3, sun: Vector3) -> void:
 	var moved: bool = G.player != null and G.player.deck != _deck
 	if _tick <= 0.0 or seen.distance_squared_to(_was) > SLACK * SLACK or moved:
 		# Снимок - самый тяжёлый проход теней. В кадре, где и без него встала новая земля или дом, он ждёт следующего, но не дольше трёх.
-		if not moved and _waits < 3 and _was != Vector3.INF and G.spare(G.SHARE, 0) < G.SHARE / 2:
+		if not moved and _waits < 3 and _was != Vector3.INF and G.spare(G.SHARE, 0) < G.us(G.SHARE) / 2:
 			_waits += 1
 		else:
 			_waits = 0
