@@ -52,6 +52,7 @@ class Town:
 	var aged := -9.0  # когда ветшание смотрели в последний раз, см. Ruins
 	var stony := 0
 	var ward: Dictionary = {}  # дом рядом, который ещё модель, -> короб, сквозь который не пройти
+	var shed: Array = []  # детали только что свёрнутых домов, по дому
 	var drop: Array = []  # детали свёрнутых домов, которые ещё не убрали
 	var rim := {}  # участки построек, которые занимает порт
 	var land: Array = []  # пашня и огороды: [узел издали, узлы рядом...], см. Acres
@@ -2034,7 +2035,7 @@ func _work(t: Town, me: Vector3) -> void:
 	if order.size() > 1:
 		order.sort_custom(func(a: int, b: int) -> bool: return _turn(t.v.lots[a], me) < _turn(t.v.lots[b], me))
 	var rush: bool = not order.is_empty() and _turn(t.v.lots[order[0]], me) < CLOSE
-	var some: bool = not t.drop.is_empty() or order.any(func(i: int) -> bool: return not t.real[i].has("plan")) or t.real.values().any(func(r: Dictionary) -> bool: return r.get("seen", false) and not ((r.rest as Array).is_empty() and (r.loft as Array).is_empty()))
+	var some: bool = not t.drop.is_empty() or not t.shed.is_empty() or order.any(func(i: int) -> bool: return not t.real[i].has("plan")) or t.real.values().any(func(r: Dictionary) -> bool: return r.get("seen", false) and not ((r.rest as Array).is_empty() and (r.loft as Array).is_empty()))
 	if not some or not G.turn(&"дом", 3.0 if rush else 1.0):
 		return
 	_quota = PORTION if G.player.active else 1 << 20
@@ -2164,17 +2165,13 @@ func _fold(t: Town, i: int, quick := false) -> void:
 	if r.done and not quick:
 		# Внутри или на стене чужие детали: дом остаётся настоящим.
 		var l: Array = t.v.lots[i]
-		var mine := {}
-		for id: int in r.ids:
-			mine[id] = true
 		for id in G.build.structure.near(Vector3(l[0], float(l[1]) + 2.0, l[2]), float(r.r)):
 			var p: Build.Piece = G.build.parts.get(id)
-			if p and not mine.has(id) and p.folk == 0:
+			if p and p.folk == 0:  # свои все деревенские
 				_keep(t, i)
 				return
 	_cool(r)
-	G.build.shed(r.ids)
-	t.drop.append_array(r.ids)
+	t.shed.append(r.ids)
 	if quick:
 		_clear(t, 1e9)
 	elif not t.fine.has(i) and cooked(t.v.lots[i][4]):
@@ -2187,6 +2184,13 @@ func _fold(t: Town, i: int, quick := false) -> void:
 
 ## Убрать детали свёрнутых домов: понемногу за кадр, иначе это рывок.
 func _clear(t: Town, us: float) -> void:
+	# Сперва тела дома, целиком и своим разом, потом детали.
+	while not t.shed.is_empty():
+		var ids: Array = t.shed.pop_back()
+		G.build.shed(ids)
+		t.drop.append_array(ids)
+		if us < 1e8:
+			return
 	if t.drop.is_empty():
 		return
 	var until := Time.get_ticks_usec() + us

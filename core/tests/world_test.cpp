@@ -507,7 +507,8 @@ Vec3 meadow(const World& w) {
     return {};
 }
 TEST_CASE("Высота в пустыне - всегда число") {
-    // Шум изредка чуть больше единицы, и корень из отрицательного портил землю дюн: дыра или пятно без света.
+    // Шум изредка чуть больше единицы, и корень из отрицательного портил землю дюн: дыра или пятно
+    // без света.
     const World w(3, 7);
     for (int j = 0; j < 40; ++j)
         for (int i = 0; i < 40; ++i)
@@ -678,6 +679,34 @@ TEST_CASE("Вход в пещеру: дёрн держится до обрыва
     }
     CHECK(thin[0] > 50);
     CHECK(thin[1] * 5 < thin[0]);
+}
+
+TEST_CASE("Валик дёрна у входа в пещеру идёт ровно, без зубцов") {
+    World w(7, 6);
+    w.set_soft(true);
+    int n = 0, teeth = 0;
+    for (std::int32_t cz = -45; cz < -20; ++cz)
+        for (std::int32_t cx = -20; cx < 10; ++cx) {
+            const float x0 = static_cast<float>(cx) * CHUNK, z0 = static_cast<float>(cz) * CHUNK;
+            if (!w.gen().mouths(x0 - 1, z0 - 1, CHUNK + 4))
+                continue;
+            const MeshData m = w.rims(cx, cz);
+            // В сечении девять точек, пятая - бок валика: у соседних сечений она на одной высоте
+            // над землёй.
+            const auto over = [&](std::size_t v) {
+                return m.pos[v * 3 + 1] - w.gen().height(x0 + m.pos[v * 3], z0 + m.pos[v * 3 + 2]);
+            };
+            for (std::size_t t = 0; t < m.idx.size(); ++t) {
+                const auto a = static_cast<std::size_t>(m.idx[t]),
+                           b = static_cast<std::size_t>(m.idx[t % 3 == 2 ? t - 2 : t + 1]);
+                if (a % 9 != 4 || b % 9 != 4 || a >= b)
+                    continue;
+                ++n;
+                teeth += std::fabs(over(a) - over(b)) > 0.05F ? 1 : 0;
+            }
+        }
+    CHECK(n > 300);
+    CHECK(teeth * 200 <= n);
 }
 
 TEST_CASE("Карта дёрна: на лугу трава, на дороге её нет, у ямы край и свисающий валик") {

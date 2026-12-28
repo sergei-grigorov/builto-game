@@ -469,7 +469,10 @@ func _move(dt: float) -> void:
 		if not grip.is_empty() and is_on_floor() and (dir.dot(-(grip.n as Vector3)) < 0.3 or grip.has("along")):
 			grip = {}
 		# Со сходни на палубу идут мимо вант, а не на них.
-		if grip.get("net", false) and _held.is_empty() and is_on_floor() and _on_plank():
+		if is_on_floor() and _held.is_empty() and _on_plank():
+			_ashore = 0.7
+		_ashore -= dt
+		if grip.get("net", false) and _held.is_empty() and _ashore > 0.0:
 			grip = {}
 		# Плывя мимо, за ванты не цепляются: тоже только если плыть прямо на них.
 		if in_water and _held.is_empty() and grip.get("net", false) and dir.dot(-(grip.n as Vector3)) < 0.3:
@@ -528,6 +531,9 @@ func _move(dt: float) -> void:
 			G.trails.step(global_position, 3.0)
 	if global_position.y < -90.0:
 		global_position.y = G.world.top(global_position.x, global_position.z) + 1.0
+
+
+var _ashore := 0.0  # столько секунд после сходни руки за ванты не хватаются
 
 
 ## Под ногами сходня или трап к ней, см. Wares.footing.

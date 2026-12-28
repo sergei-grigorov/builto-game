@@ -1015,7 +1015,7 @@ func _ask_rims(k: Vector2i) -> void:
 		var m: ArrayMesh = null
 		if not a.is_empty():
 			m = Terrain._mesh([a])
-		_rims_done.call_deferred(k, ver, m), false, Vector3((k.x + 0.5) * CELL, 0, (k.y + 0.5) * CELL))
+		G.post.call_deferred(_rims_done.bind(k, ver, m)), false, Vector3((k.x + 0.5) * CELL, 0, (k.y + 0.5) * CELL))
 
 
 var _rims_ver: Dictionary = {}
@@ -1072,7 +1072,7 @@ func _ask_stones(k: Vector2i) -> void:
 				if not _covered(Vector2(b[i + 3], b[i + 11]), floors):
 					out.append_array(b.slice(i, i + 16))
 			b = out
-		_stones_done.call_deferred(k, b), false, Vector3((k.x + 0.5) * CELL, 0, (k.y + 0.5) * CELL))
+		G.post.call_deferred(_stones_done.bind(k, b)), false, Vector3((k.x + 0.5) * CELL, 0, (k.y + 0.5) * CELL))
 
 
 func _stones_done(k: Vector2i, b: PackedFloat32Array) -> void:
@@ -1162,7 +1162,7 @@ func _ask_grass(k: Vector2i) -> void:
 				if not _covered(Vector2(b[i + 3], b[i + 11]), floors):
 					out.append_array(b.slice(i, i + 16))
 			b = out
-		_grass_done.call_deferred(k, b), false, Vector3((k.x + 0.5) * CELL, 0, (k.y + 0.5) * CELL))
+		G.post.call_deferred(_grass_done.bind(k, b)), false, Vector3((k.x + 0.5) * CELL, 0, (k.y + 0.5) * CELL))
 
 
 func _grass_done(k: Vector2i, b: PackedFloat32Array) -> void:
@@ -1208,8 +1208,7 @@ func _floors(k: Vector2i) -> Array:
 		return out
 	var c := Vector3((k.x + 0.5) * CELL, 0, (k.y + 0.5) * CELL)
 	c.y = G.world.height(c.x, c.z)
-	for p in G.build.low_near(c, CELL * 0.85):
-		out.append([p.xf.affine_inverse(), p.size.x * 0.5 + 0.12, p.size.z * 0.5 + 0.12, p.xf.origin.y])
+	out.append_array(G.build.low_rows(c, CELL * 0.85))
 	if G.folk:
 		out.append_array(G.folk.quarter.floors(c, CELL * 0.75 + 3.0))
 		out.append_array(G.folk.graves.floors(c, CELL * 0.75 + 3.0))

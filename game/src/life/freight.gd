@@ -312,7 +312,7 @@ static func side_x(s: Vehicle, z: float) -> float:
 	return clampf(Rowing.reach(y, q.x, q.y - Shaped.KEEL.x * 0.5), s._wide * 0.2, s._wide * 0.5)
 
 
-const WALK := 0.42  # полширины сходни вместе с тем, кто по ней идёт
+const WALK := 0.54  # полширины сходни вместе с тем, кто по ней идёт
 static var _blocks := {}
 
 
@@ -335,7 +335,7 @@ static func blocks(s: Vehicle, side: float) -> Array:
 ## Чем мешает эта деталь: [от, до, насколько это важно]. За ванты и трап идущий мимо хватается руками, поэтому к ним ближе не подходят.
 static func _block(s: Vehicle, p: Build.Piece, side: float) -> Array:
 	var f := str(p.data.get("form", ""))
-	if f in ["skin", "rib", "cap", "deck", "trim", "inner", "keel", "beam", "ballast", "flag", "nest", "rudder", "kit", "grate", "lock", "oars", "port"] or p.item in ["yard", "line", "mast"] or f == "" and p.fix == "" and not p.item in ["cannon", "barrel", "chest"]:
+	if f in ["skin", "rib", "cap", "deck", "trim", "inner", "keel", "beam", "ballast", "flag", "nest", "rudder", "kit", "grate", "lock", "oars", "port"] or p.item in ["yard", "line"] or f == "" and p.fix == "" and not p.item in ["cannon", "barrel", "chest", "mast"]:
 		return []
 	var box := AABB(-p.size * 0.5, p.size)
 	if f in ["net", "thwart", "mech", "skid"] and Shaped.of(p.data):
@@ -347,10 +347,10 @@ static func _block(s: Vehicle, p: Build.Piece, side: float) -> Array:
 	box = p.xf * box
 	var top := brim(s, box.get_center().z)
 	var far := box.end.x if side > 0.0 else -box.position.x
-	if far < s._wide * 0.5 - 2.0 or far < 0.2 or box.end.y < top - 0.9 or box.position.y > top + 2.2:
+	if far < s._wide * 0.5 - 2.6 or far < 0.1 or box.end.y < top - 0.9 or box.position.y > top + 2.2:
 		return []
 	var out := 0.55 if f == "net" else 0.30 if f == "hang" else 0.0
-	return [box.position.z - out, box.end.z + out, 0.3 if f in ["thwart", "skid"] else 1.0]
+	return [box.position.z - out, box.end.z + out, 0.3 if f == "thwart" else 1.0]
 
 
 ## Ближайшее к z место у борта, где сходню и человека на ней ничто не держит. Нет такого - наименее загороженное.
@@ -365,7 +365,7 @@ static func open_z(s: Vehicle, side: float, z: float) -> float:
 		var over := 0.0
 		for q: Array in bad:
 			over += maxf(0.0, minf(at + WALK, q[1]) - maxf(at - WALK, q[0])) * float(q[2])
-		var cost := over * 30.0 + absf(at - z)
+		var cost := over * 30.0 + absf(at - z) + maxf(0.0, brim(s, at) - brim(s, z)) * 6.0  # на ют и бак не взбираются
 		if cost < bc - 0.001:
 			bc = cost
 			best = at

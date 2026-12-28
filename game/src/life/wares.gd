@@ -188,6 +188,9 @@ class Gangway extends MeshInstance3D:
 	var _steps: MeshInstance3D = null
 	var _in := Transform3D.IDENTITY  # трап на палубу, в осях судна
 	const LAP := 0.14  # на столько сходня заходит за планширь
+	const SIDE := 0.47  # леер по краям доски
+	const NEAR := 0.35  # у берега и у борта леер не доходит до конца доски
+	const HEAD := 0.45
 	const RISE := 0.40  # выше ступень не делают
 	const TREAD := 0.30
 	const SILL := 0.18  # от середины планширя до ступеней
@@ -203,7 +206,8 @@ class Gangway extends MeshInstance3D:
 		mesh = plank(a.distance_to(s.global_transform * b) + LAP - 0.14)
 		Shade.cast(self, true)
 		_long = mesh.get_aabb().size.x
-		_body = Wares.footing(self, Vector3(_long, 0.12, 0.74), Vector3(0, -0.03, 0))
+		_body = Wares.footing(self, Vector3(_long, 0.12, 0.98), Vector3(0, -0.03, 0))
+		_fit()
 		_inside()
 
 	## С борта на палубу: где она ниже шага, к фальшборту приставлены ступени. Наклонная доска на узкой палубе доставала до другого борта.
@@ -227,10 +231,10 @@ class Gangway extends MeshInstance3D:
 			# k = 0 - верхняя, у самого борта.
 			var top := high * (n - k)
 			var x := TREAD * (k + 0.5)
-			Props.bar(u, Vector3(x, top - 0.03, -0.36), Vector3(x, top - 0.03, 0.36), TREAD * 0.5 + 0.02, 0.03, Shaped.SAPWOOD * (0.94 + 0.05 * (k % 2)), 12.0)
-			for z: float in [-0.33, 0.33]:
+			Props.bar(u, Vector3(x, top - 0.03, -0.50), Vector3(x, top - 0.03, 0.50), TREAD * 0.5 + 0.02, 0.03, Shaped.SAPWOOD * (0.94 + 0.05 * (k % 2)), 12.0)
+			for z: float in [-0.46, 0.46]:
 				Props.bar(u, Vector3(x, 0, z), Vector3(x, top - 0.05, z), 0.035, TREAD * 0.42, Shaped.BARK, 12.0)
-			var size := Vector3(TREAD, top, 0.76)
+			var size := Vector3(TREAD, top, 1.04)
 			if body == null:
 				body = Wares.footing(_steps, size, Vector3(x, top * 0.5, 0))
 			else:
@@ -254,13 +258,39 @@ class Gangway extends MeshInstance3D:
 		l = snappedf(l + 0.35, 0.25)
 		if not _made.has(l):
 			var u := Shaped.Soup.new()
-			for z: float in [-0.19, 0.19]:
-				Props.bar(u, Vector3(-l * 0.5, 0, z), Vector3(l * 0.5, 0, z), 0.175, 0.03, Shaped.SAPWOOD, 12.0)
+			for z: float in [-0.25, 0.25]:
+				Props.bar(u, Vector3(-l * 0.5, 0, z), Vector3(l * 0.5, 0, z), 0.235, 0.03, Shaped.SAPWOOD, 12.0)
 			for i in int(l / 0.42):
 				var x := -l * 0.5 + 0.3 + i * 0.42
-				Props.bar(u, Vector3(x, 0.045, -0.34), Vector3(x, 0.045, 0.34), 0.03, 0.018, Shaped.BARK, 12.0)
+				Props.bar(u, Vector3(x, 0.045, -0.46), Vector3(x, 0.045, 0.46), 0.03, 0.018, Shaped.BARK, 12.0)
+			# Леер по обе стороны: столбики и канат с провисом.
+			var a := -l * 0.5 + NEAR
+			var b := l * 0.5 - HEAD
+			var n := maxi(1, roundi((b - a) / 1.3))
+			for z: float in [-SIDE, SIDE]:
+				var rope := PackedVector3Array()
+				for i in n + 1:
+					var x := lerpf(a, b, float(i) / n)
+					Props.bar(u, Vector3(x, -0.02, z), Vector3(x, 0.80, z), 0.026, 0.026, Shaped.BARK, 12.0)
+					rope.append(Vector3(x, 0.76, z))
+					if i < n:
+						rope.append(Vector3(lerpf(a, b, (i + 0.5) / n), 0.68, z))
+				Props.cord(u, rope, 0.016, Shaped.ROPE)
 			_made[l] = Shaped.to_mesh(u)
 		return _made[l]
+
+	## Опора по размеру доски: настил и леер, за который не вывалиться.
+	func _fit() -> void:
+		var sizes := [Vector3(_long, 0.12, 0.98), Vector3(maxf(0.1, _long - NEAR - HEAD), 0.86, 0.05), Vector3(maxf(0.1, _long - NEAR - HEAD), 0.86, 0.05)]
+		var at := [Vector3.ZERO, Vector3((NEAR - HEAD) * 0.5, 0.46, -SIDE - 0.02), Vector3((NEAR - HEAD) * 0.5, 0.46, SIDE + 0.02)]
+		for o in _body.get_shape_owners():
+			_body.remove_shape_owner(o)
+		for i in 3:
+			var b := BoxShape3D.new()
+			b.size = sizes[i]
+			var o := _body.create_shape_owner(_body)
+			_body.shape_owner_set_transform(o, Transform3D(Basis.IDENTITY, at[i]))
+			_body.shape_owner_add_shape(o, b)
 
 	func _process(_dt: float) -> void:
 		if not is_instance_valid(ship):
@@ -276,7 +306,7 @@ class Gangway extends MeshInstance3D:
 		if (far > _long - 0.05 or far < _long - 0.65) and far < 14.0:
 			mesh = plank(far)
 			_long = mesh.get_aabb().size.x
-			(_body.shape_owner_get_shape(_body.get_shape_owners()[0], 0) as BoxShape3D).size.x = _long
+			_fit()
 		global_transform = Transform3D(Basis(x, z.cross(x), z), b + x * (LAP - _long * 0.5))
 		if _steps:
 			_steps.global_transform = ship.global_transform * _in

@@ -362,6 +362,7 @@ func place(p: Piece, calm := false) -> int:
 		_dirty[p.id] = true
 	if G.world != null and Flora.low(p):
 		r.low[p.id] = true
+		r.erase("rows")
 		if G.flora and G.player and G.player.active:
 			G.flora.floor_laid(p.xf.origin)
 	return p.id
@@ -534,8 +535,8 @@ func _wake_region(k: Vector3i) -> void:
 	if G.player:
 		_refine(k, r)  # сразу в том виде, что нужен отсюда: иначе дальний участок собирался бы дважды
 	r.body = _slab(r, k)
-	if G.player and G.player.active and r.ids.size() > 40 and _region_gap(k) > 24.0:
-		# Дойти сюда - секунды: тела и окна встают по частям, см. _rouse. Ближе двух десятков метров по стенам уже ходят и люди.
+	if G.player and G.player.active and r.ids.size() > 8 and _region_gap(k) > 10.0:
+		# Дойти сюда - секунды: тела и окна встают по частям, см. _rouse. Ближе десяти метров - сразу: по стенам уже ходят.
 		_waking.append([k, (r.ids as Array).duplicate(), 0])
 		r.waking = true
 		_hush(r)
@@ -595,7 +596,7 @@ func _sleep_region(k: Vector3i) -> void:
 	r.live = false
 	for b: Node in r.bodies:
 		if b.is_inside_tree():
-			b.queue_free()
+			_waste.append(b)
 		else:
 			b.free()
 	r.bodies.clear()
@@ -604,7 +605,8 @@ func _sleep_region(k: Vector3i) -> void:
 	r.seen = false
 	r.ready = false
 	for m: String in r.mm:
-		r.mm[m].queue_free()
+		(r.mm[m] as Node3D).visible = false
+		_waste.append(r.mm[m])
 	r.mm.clear()
 	r.sums.clear()
 	r.erase("cast_key")
@@ -1193,6 +1195,29 @@ func low_near(c: Vector3, r: float) -> Array[Piece]:
 					var p: Piece = parts.get(id)
 					if p != null and G.flat(p.xf.origin - c).length() < r + maxf(p.size.x, p.size.z) * 0.5:
 						out.append(p)
+	return out
+
+
+## То же для леса и травы: [обратное место, полдлины, полширины, высота], по всем участкам, которых касается круг. Лишнее отсеет сам счёт
+## клетки, а здесь остаётся сложить готовые списки: перебор полов городской улицы стоил кадру трёх миллисекунд.
+func low_rows(c: Vector3, r: float) -> Array:
+	var out := []
+	var a := region_of(c - Vector3(r + 3.0, 14.0, r + 3.0))
+	var b := region_of(c + Vector3(r + 3.0, 14.0, r + 3.0))
+	for x in range(a.x, b.x + 1):
+		for z in range(a.z, b.z + 1):
+			for y in range(a.y, b.y + 1):
+				var q: Dictionary = _regions.get(Vector3i(x, y, z), {})
+				if q.is_empty() or (q.low as Dictionary).is_empty():
+					continue
+				if not q.has("rows"):
+					var rows := []
+					for id: int in q.low:
+						var p: Piece = parts.get(id)
+						if p != null:
+							rows.append([p.xf.affine_inverse(), p.size.x * 0.5 + 0.12, p.size.z * 0.5 + 0.12, p.xf.origin.y])
+					q.rows = rows
+				out.append_array(q.rows)
 	return out
 
 
@@ -1840,7 +1865,8 @@ func remove(id: int, burnt := false) -> void:
 		_shaken.append([p.xf.origin, p.size.length() * 0.5 + 1.8, Engine.get_physics_frames() + 2])
 	var r: Dictionary = _regions[p.rk]
 	r.ids.erase(id)
-	r.low.erase(id)
+	if r.low.erase(id):
+		r.erase("rows")
 	keels.erase(id)
 	if r.free.has(id):
 		r.free.erase(id)
@@ -2364,6 +2390,26 @@ func _patrol() -> void:
 	var asleep := _asleep
 	_asleep = []
 	asleep.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	if G.player.active:
+		_rising = asleep  # по одному за кадр, см. _rise
+		return
+	_awake(asleep)
+
+
+var _rising: Array = []
+
+
+## Разбудить следующий участок, ближний первым.
+func _rise() -> void:
+	while not _rising.is_empty():
+		var q: Array = _rising.pop_front()
+		if _regions.has(q[1]) and not _regions[q[1]].live:
+			if _region_dist(q[1]) < 5.0 * REGION:
+				_awake([[_region_dist(q[1]), q[1]]])
+			return
+
+
+func _awake(asleep: Array) -> void:
 	var until := Time.get_ticks_usec() + G.us(3000)
 	for i in asleep.size():
 		if i > 0 and float(asleep[i][0]) > 2.5 * REGION and Time.get_ticks_usec() > until:
@@ -2424,12 +2470,14 @@ func _each_frame(dt: float) -> void:
 		_solve()
 	var mark := Laps.open()
 	_patrol()
+	if not _rising.is_empty():
+		_rise()
 	Laps.shut(&"постройки: обход", mark)
 	mark = Laps.open()
 	var began := Time.get_ticks_usec()
 	if not _waking.is_empty() and G.turn(&"пробуждение"):
 		_rouse(began + G.spare(1200))
-	for i in mini(4, _waste.size()):
+	for i in mini(maxi(4, _waste.size() / 20), _waste.size()):
 		(_waste.pop_back() as Node).queue_free()
 	G.spent(began)
 	# Смену подробности разносим по кадрам: у деревни разом меняется десяток участков, и кадр вставал колом.

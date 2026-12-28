@@ -273,7 +273,7 @@ func _ask(k: Vector2i) -> void:
 	G.job(func() -> void:
 		var q := w.water_tile(k.x, k.y)
 		var m: ArrayMesh = null if q.is_empty() else _tile_mesh(k, q)
-		_done.call_deferred(k, m), false, Vector3((k.x + 0.5) * TILE, 0, (k.y + 0.5) * TILE))
+		G.post.call_deferred(_done.bind(k, m)), false, Vector3((k.x + 0.5) * TILE, 0, (k.y + 0.5) * TILE))
 
 
 ## Клетки: x, z, уровень, размер, глубина и метры до кромки в четырёх углах.

@@ -1720,6 +1720,16 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
                     if (live[vid(r, q)] < 0.5F)
                         most = std::max(most, sunk[vid(r, q)]);
                 }
+            // Нужно и там, где земля цела: иначе у края ямы высота скакала бы с прежней на
+            // расчётную.
+            if (rest != nullptr) {
+                float up = 0;
+                for (int q = iv - 1; q <= iv + 1; ++q)
+                    for (int r = iu - 1; r <= iu + 1; ++r)
+                        up += spline(fl(r) - u) * spline(fl(q) - v) *
+                              (base[vid(r, q)] - cols[vid(r, q)].height);
+                (*rest)[lid(i, j)] = up;
+            }
             if (!near)
                 continue;
             if (grit != nullptr && fresh != nullptr && dug > 0) {
@@ -1728,8 +1738,6 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
             }
             if (mold != nullptr)
                 (*mold)[lid(i, j)] = clamp01(crumbs);
-            if (rest != nullptr)
-                (*rest)[lid(i, j)] = base[vid(iu, iv)] - cols[vid(iu, iv)].height;
             // Насколько поверхность здесь ниже прежней: край ямы там, где земля пошла вниз.
             const int a = std::clamp(static_cast<int>(u), 0, V - 2),
                       c = std::clamp(static_cast<int>(v), 0, V - 2);
@@ -1857,6 +1865,18 @@ MeshData World::rims(std::int32_t cx, std::int32_t cz) const {
     if (!pits(cx, cz, kept, drop, nullptr, nullptr, &mold, &rest))
         return m;
     blur(kept);
+    // Насколько просела сама трава у края: из соседей - где выше, без самого обрыва.
+    std::vector<float> dip(LN * LN);
+    for (int j = 0; j < LN; ++j)
+        for (int i = 0; i < LN; ++i) {
+            float low = 1.5F;
+            for (int k = 0; k < 25; ++k)
+                low = std::min(low, drop[lid(std::clamp(i + k % 5 - 2, 0, LN - 1),
+                                             std::clamp(j + k / 5 - 2, 0, LN - 1))]);
+            dip[lid(i, j)] = std::clamp(low - 0.13F, 0.0F, 0.30F);
+        }
+    blur(dip);
+    blur(dip);
     const float x0 = fl(cx) * CHUNK, z0 = fl(cz) * CHUNK;
     const auto at = [&](const std::vector<float>& f, float u, float v) {
         const int i = std::clamp(static_cast<int>(u), 0, LN - 2),
@@ -1906,8 +1926,9 @@ MeshData World::rims(std::int32_t cx, std::int32_t cz) const {
             return ring[key] = -1;
         const float lump = 1 + 0.22F * noise2(x / 0.55F, z / 0.55F, gen_.seed() + 135);
         const float wide = 0.25F * fat * lump, tall = 0.165F * (0.35F + 0.65F * fat) * lump;
-        const float sag = std::clamp(at(drop, u - ox * 1.5F, v - oz * 1.5F) - 0.13F, 0.0F,
-                                     0.30F); // край прогнулся вместе с землёй
+        // Край прогнулся вместе с землёй. Берём из сглаженного поля: в самой точке то дёрн, то уже
+        // обрыв, и валик шёл пилой.
+        const float sag = at(dip, u - ox, v - oz);
         const float lift =
             at(rest, u - ox * 0.5F, v - oz * 0.5F); // горный склон выше или ниже расчётного
         const float y = c.height + 0.015F + 0.05F * fat - tall - sag + lift;

@@ -25,6 +25,8 @@ var _cache: Dictionary = {}
 var _many: Dictionary = {}  # имя без номера -> все его записи
 var _last: Dictionary = {}
 var _live := 0
+var _side := 0
+var _wet := PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0])  # вода вокруг: 1 - стоячая и море, 2 - река
 var _loops: Dictionary = {}
 var _music: AudioStreamPlayer
 var _music_wait := 25.0
@@ -202,6 +204,17 @@ func step(p: Vector3, db := -20.0, heavy := 0.0) -> void:
 
 
 ## Фоновая петля с плавной громкостью 0..1.
+const FIRST: Array[String] = ["loop_forest", "loop_jungle", "loop_crickets", "loop_rain", "loop_wind", "loop_leaves", "loop_storm", "loop_cave", "loop_under", "loop_sea", "loop_river", "loop_frogs", "loop_tavern", "loop_market", "loop_harbour", "music_day", "music_calm", "music_night", "music_sea"]
+var _warmed := 0
+
+
+## Долгие записи читаем за дощечкой, по одной за кадр: на бегу первый шум реки или рынка стоил кадру чтения с диска.
+func warm() -> void:
+	if _warmed < FIRST.size():
+		stream(FIRST[_warmed])
+		_warmed += 1
+
+
 func loop(n: String, vol: float) -> void:
 	if not _loops.has(n):
 		if vol <= 0.01:
@@ -240,6 +253,10 @@ func _each_frame(dt: float) -> void:
 	if G.player == null or not G.player.active or G.sky == null:
 		return
 	_tick -= dt
+	# Восемь сторон щупаем по одной за кадр: каждая - это разрез земли до дна.
+	_side = (_side + 1) % 8
+	var q := G.player.global_position + Vector3(cos(_side * PI / 4), 0, sin(_side * PI / 4)) * 14.0
+	_wet[_side] = 0 if G.world.water_level(q.x, q.z) < -900.0 else 2 if G.world.column(q.x, q.z).river > 0.25 else 1
 	if _tick < 0.0:
 		_tick = 0.5
 		_ambient()
@@ -352,13 +369,8 @@ func _ambient() -> void:
 	var sea := 0.0
 	var river := 0.0
 	for i in 8:
-		var q := p + Vector3(cos(i * PI / 4), 0, sin(i * PI / 4)) * 14.0
-		var l := G.world.water_level(q.x, q.z)
-		if l > -900.0:
-			if G.world.column(q.x, q.z).river > 0.25:
-				river += 0.125
-			else:
-				sea += 0.125
+		river += 0.125 if _wet[i] == 2 else 0.0
+		sea += 0.125 if _wet[i] == 1 else 0.0
 	loop("sea", minf(0.7, sea * (0.7 + G.water.amp * 0.4)) * open)
 	loop("river", minf(0.5, river * 0.9) * open)
 	# Лягушки поют тёплой ночью у стоячей воды, а в болоте и вечером.

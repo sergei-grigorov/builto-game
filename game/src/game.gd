@@ -219,6 +219,8 @@ func _each_frame(dt: float) -> void:
 		if _load or not G.player.active or _whose == 2:
 			G.flora.update_around(p)
 	if _load:
+		G.deliver()
+		G.snd.warm()
 		var k := G.terrain.progress()
 		_bar.value = ART + _pull + (1.0 - ART - _pull) * (k * 0.75 + _warm.done() * 0.25 if _warm else k * 0.75)
 		if _warm == null and not _again:
@@ -237,6 +239,9 @@ func _each_frame(dt: float) -> void:
 		return
 	Options.tune(dt)
 	G.sweep()
+	var since := Laps.open()
+	G.deliver()
+	Laps.shut(&"игра: готовое от потоков", since)
 	_show_stats(dt)
 	if not G.player.active:
 		return

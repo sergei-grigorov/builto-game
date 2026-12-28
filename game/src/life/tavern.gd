@@ -28,6 +28,11 @@ func tick(dt: float) -> void:
 		if float(show.t) <= 0.0 or not G.folk._live.has(show.v) or G.folk.war.raid.get("b", {}).get("id", "") == show.v:
 			_close(false)
 	_t -= dt
+	if not _due.is_empty():
+		var q: Array = _due.pop_front()  # по одному заведению за кадр: каждое перебирает всех людей
+		if G.folk._live.has(q[0]):
+			_serve(G.folk.villages[q[0]], q[1])
+		return
 	if _t > 0.0:
 		return
 	_t = 2.0
@@ -40,8 +45,8 @@ func tick(dt: float) -> void:
 		var v: Dictionary = G.folk.villages[id]
 		if v.has("empty"):
 			continue
-		if not halls(v).is_empty():
-			_serve(v)
+		for i in halls(v).size():
+			_due.append([id, i])
 		if v.has("sober"):
 			_ward(v)
 		if v.has("block"):
@@ -141,10 +146,13 @@ static func halls(v: Dictionary) -> Array:
 	return out
 
 
-func _serve(v: Dictionary) -> void:
+var _due: Array[Array] = []  # [деревня, какое по счёту заведение]
+
+
+func _serve(v: Dictionary, one: int) -> void:
 	var h := G.sky.hour()
 	var pubs := halls(v)
-	for i in pubs.size():
+	for i in range(one, mini(one + 1, pubs.size())):
 		var t := _frame(pubs[i])
 		var ok := _stands(v, pubs[i])
 		var at := t * Vector3(1.7, 0.10, 1.62)

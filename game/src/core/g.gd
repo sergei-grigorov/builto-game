@@ -478,6 +478,26 @@ static func us(phone: int) -> int:
 	return phone if player == null or not player.active else maxi(1, int(phone * pace))
 
 
+static var _posts: Array[Callable] = []
+
+
+## Готовое от рабочих потоков: поставить узел, одеть сетку. Приходит оно пачками, и всё вставало в одном кадре. Теперь по два за кадр; пока
+## копают, не ждём: край ямы и трава меняются вместе с землёй.
+static func post(fn: Callable) -> void:
+	if player == null or not player.active or terrain == null or not terrain._digs.is_empty():
+		fn.call()
+	else:
+		_posts.append(fn)
+
+
+static func deliver() -> void:
+	var most := maxi(2, _posts.size() / 8) if player != null and player.active else _posts.size()
+	for i in mini(most, _posts.size()):
+		var fn: Callable = _posts.pop_front()
+		if fn.is_valid():
+			fn.call()
+
+
 static var _asks: Dictionary = {}  # служба -> [вес, с какого кадра ждёт, когда просила]
 static var _mine: StringName = &""
 static var _mine_at := -1
@@ -548,6 +568,8 @@ static func finish_jobs() -> bool:
 ## Отпустить всё, что держит мир. Без этого связка с ядром выгружается раньше своих объектов.
 static func clear() -> void:
 	_scrap.clear()
+	_posts.clear()
+	_asks.clear()
 	game = null
 	world = null
 	terrain = null

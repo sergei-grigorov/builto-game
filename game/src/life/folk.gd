@@ -545,8 +545,11 @@ func _timed(dt: float) -> void:
 func _each_frame(dt: float) -> void:
 	if G.player == null or not G.player.active:
 		return
+	var c := Laps.open()
 	Rim.tick(dt)
 	Detour.tick()
+	Laps.shut(&"люди: обходы преград", c)
+	c = Laps.open()
 	_t -= dt
 	_bt -= dt
 	_at -= dt
@@ -561,6 +564,7 @@ func _each_frame(dt: float) -> void:
 		var next: Dictionary = _ahead.pop_front()
 		if not _foresee(next):
 			_ahead.append(next)
+	Laps.shut(&"люди: деревни впрок", c)
 	if Laps.on:
 		_timed(dt)
 	else:
@@ -610,6 +614,12 @@ func _each_frame(dt: float) -> void:
 		fleet.tick(dt)
 		deckhands.tick(dt)
 		shore.tick(dt)
+	c = Laps.open()
+	_rest_of()
+	Laps.shut(&"люди: приход, стройка, обход деревень", c)
+
+
+func _rest_of() -> void:
 	if not _coming.is_empty() and G.turn(&"человек"):
 		if not _live.has(_coming[0].id) or not _people(_coming[0], 1):
 			_coming.pop_front()
@@ -1603,6 +1613,36 @@ var _shades := {}  # место -> его тень: растёт в уме, ни
 
 ## Пока до нового места далеко, выбрать, где встанут его постройки: издали видно те же дома на тех же местах, что и вблизи.
 ## За вызов - одна постройка, место ей ищет рабочий поток. true - больше делать нечего.
+var _drafts: Dictionary = {}  # деревня -> {ключ: [сам список, его копия, сколько уже переписано]}
+const COPY := 40  # дворов и пашен за раз
+
+
+## Списки города читает рабочий поток, а здесь они тем временем меняются, поэтому ему нужна копия. Двух сотен дворов со всем, что в них,
+## за один кадр переписывать не надо: деревня ещё за триста метров. Правда - всё переписано.
+func _copied(v: Dictionary, q: Dictionary) -> bool:
+	var d: Dictionary = _drafts.get_or_add(v.id, {})
+	var left := COPY
+	for k: String in ["lots", "acres", "streets", "ways", "graves"]:
+		if not v.has(k):
+			continue
+		if not v[k] is Array:
+			q[k] = v[k].duplicate(true)
+			continue
+		var from: Array = v[k]
+		if not d.has(k) or not is_same(d[k][0], from) or (d[k][1] as Array).size() > from.size():
+			d[k] = [from, []]
+		var to: Array = d[k][1]
+		while to.size() < from.size():
+			if left <= 0:
+				return false
+			left -= 1
+			var one: Variant = from[to.size()]
+			to.append(one.duplicate(true) if one is Array or one is Dictionary else one)
+		q[k] = to
+	_drafts.erase(v.id)
+	return true
+
+
 func _foresee(v: Dictionary) -> bool:
 	if v.get("born", false) or v.has("sited"):
 		_shades.erase(v.id)
@@ -1615,9 +1655,8 @@ func _foresee(v: Dictionary) -> bool:
 			q[k] = (v[k] as Array).duplicate()
 		for k: String in ["yards", "knows"]:
 			q[k] = (v.get(k, {}) as Dictionary).duplicate()
-		for k: String in ["lots", "acres", "streets", "ways", "graves"]:
-			if v.has(k):
-				q[k] = v[k].duplicate(true)  # читать их будет рабочий поток, а здесь они тем временем меняются
+		if not _copied(v, q):
+			return false
 		q.hist = 1
 		q.sites = []
 		q.full = Ages.size_now(q)

@@ -12,6 +12,17 @@ var _t := 5.0
 
 
 func tick(dt: float) -> void:
+	if not _ids.is_empty():
+		# В городе вокруг середины тысячи деталей, и почти все деревенские: перебираем их понемногу.
+		if _sort(_ids, _from, _from + 250, _cells):
+			_ids = PackedInt32Array()
+			if _pick(_cells).is_empty():
+				mine.erase(_of.id)
+			else:
+				mine[_of.id] = {"t": G.sky.time}
+			_cells = {}
+		_from += 250
+		return
 	_t -= dt
 	if _t > 0.0:
 		return
@@ -19,16 +30,30 @@ func tick(dt: float) -> void:
 	var v := G.folk.at(G.player.global_position, NEAR + 12.0)
 	if v.is_empty():
 		return
-	if find(v).is_empty():
+	_of = v
+	_from = 0
+	_ids = G.build.structure.near(v.p, NEAR)
+	if _ids.is_empty():
 		mine.erase(v.id)
-	else:
-		mine[v.id] = {"t": G.sky.time}
+
+
+var _ids := PackedInt32Array()
+var _from := 0
+var _cells: Dictionary = {}
+var _of: Dictionary = {}
 
 
 ## Самая большая постройка игрока у деревни, если под её крышей можно жить: {at, ids, price}.
 func find(v: Dictionary) -> Dictionary:
 	var cells := {}
-	for id in G.build.structure.near(v.p, NEAR):
+	_sort(G.build.structure.near(v.p, NEAR), 0, 1 << 30, cells)
+	return _pick(cells)
+
+
+## Разложить постройки игрока по клеткам. Правда - дошли до конца.
+static func _sort(ids: PackedInt32Array, from: int, to: int, cells: Dictionary) -> bool:
+	for i in range(from, mini(to, ids.size())):
+		var id := ids[i]
 		var p: Build.Piece = G.build.parts.get(id)
 		if p == null or p.folk > 0 or p.v or p.data.has("trek") or p.data.has("tent") or p.data.has("hull") or p.data.has("keel") or p.item in ["stick", "hammock", "bough_fir", "bough"]:
 			continue
@@ -36,6 +61,10 @@ func find(v: Dictionary) -> Dictionary:
 		for k: float in [-0.9, 0.0, 0.9]:
 			var o := p.xf.origin + half * k
 			(cells.get_or_add(Vector2i(floori(o.x / CELL), floori(o.z / CELL)), {}) as Dictionary)[id] = true
+	return to >= ids.size()
+
+
+func _pick(cells: Dictionary) -> Dictionary:
 	var best := {}
 	while not cells.is_empty():
 		var open: Array = [cells.keys()[0]]

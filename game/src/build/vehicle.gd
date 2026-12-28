@@ -431,6 +431,7 @@ func _free_part(p: Build.Piece, keep := false) -> void:
 		p.node.queue_free()
 	if not p.fix in UNDRAWN:
 		_dirty = true
+		_heaps = {}
 	if p.fix == "lashed":
 		_load_dirty = true
 	else:
@@ -488,6 +489,7 @@ func _join(item: String, xf: Transform3D, size: Vector3, data: Dictionary) -> Bu
 			_hull_dirty = true
 		if not p.fix in UNDRAWN and not (light and _draw_light(p)):
 			_dirty = true
+			_heaps = {}
 		rev += 1
 		if not _homely(p):
 			deck_rev += 1
@@ -1291,9 +1293,12 @@ func _each_frame(dt: float) -> void:
 			_late = true
 		else:
 			_late = false
-			_dirty = false
-			_redraw()
+			var since := Laps.open()
+			if _redraw():
+				_dirty = false
+				Laps.made(&"судно")
 			drawn = true
+			Laps.shut(&"суда: перерисовка", since)
 	if guise and formed():
 		guise.queue_free()
 		guise = null
@@ -1313,7 +1318,9 @@ func _each_frame(dt: float) -> void:
 					var n: MultiMeshInstance3D = _mm[m]
 					n.visible = not over or eye.y < (boxes[m] as AABB).end.y + 2.2
 			if _len > 11.0:
+				var since := Laps.open()
 				Abode.look(self, eye)
+				Laps.shut(&"суда: каюты", since)
 	if _fin:
 		_fin.visible = _rudder != null
 		if _rudder:
@@ -1325,13 +1332,25 @@ var _late := false
 var _counted := 0  # сколько раз корпус обмерен
 
 
-func _redraw() -> void:
-	battery.place.clear()
-	var g := {}
-	var tints := {}
-	var hewn := {}
-	var forms := {}
-	for p in parts:
+const HEAP := 120  # деталей за кадр у далёкого судна
+var _heaps := {}  # недоложенные кучи: {at, of, g, ...}
+
+
+## Правда - нарисовано. Большое далёкое судно раскладывается по кучам за несколько кадров, а прежний вид тем временем стоит: у трёхпалубного
+## полторы тысячи деталей. Рядом с игроком - сразу: свою работу видят в тот же миг.
+func _redraw() -> bool:
+	var far: bool = parts.size() > HEAP * 2 and G.player != null and G.player.active and G.player.deck != self and global_position.distance_to(G.player.global_position) > _len * 0.5 + 25.0
+	if _heaps.is_empty() or int(_heaps.rev) != rev or int(_heaps.n) != parts.size():
+		_heaps = {"at": 0, "rev": rev, "n": parts.size(), "g": {}, "tints": {}, "hewn": {}, "forms": {}, "guns": []}
+	var g: Dictionary = _heaps.g
+	var tints: Dictionary = _heaps.tints
+	var hewn: Dictionary = _heaps.hewn
+	var forms: Dictionary = _heaps.forms
+	var from: int = _heaps.at
+	var to := mini(parts.size(), from + HEAP) if far else parts.size()
+	_heaps.at = to
+	for i in range(from, to):
+		var p: Build.Piece = parts[i]
 		if Rig.soft(p) or p.fix in ["lashed", "sling"] or p.fix == "lamp" and p.data.has("how"):
 			continue
 		if Shaped.of(p.data):
@@ -1354,9 +1373,15 @@ func _redraw() -> void:
 			g[key] = []
 			tints[key] = PackedColorArray()
 		if p.item == "cannon":
-			battery.place[p] = [key, (g[key] as Array).size()]
-		g[key].append(G.build.visual_xf(p))
+			_heaps.guns.append([p, key, (g[key] as Array).size()])
+		g[key].append(Build.visual_xf(p))
 		tints[key].append(Paint.tint(p, p.mesh))
+	if to < parts.size():
+		return false
+	battery.place.clear()
+	for q: Array in _heaps.guns:
+		battery.place[q[0]] = [q[1], q[2]]
+	_heaps = {}
 	_hewn = Build.show_hewn(self, _hewn, hewn)
 	_forms = Shaped.show(self, _forms, forms)
 	_moulding = forms.keys().any(func(k: int) -> bool: return not _forms.has(k))
@@ -1387,6 +1412,7 @@ func _redraw() -> void:
 	battery.dress()
 	if abode:
 		abode._state = -1  # сетки новые: погасить те, что не видны
+	return true
 
 
 ## Перо руля рисуется само по себе: за штурвалом видно, как оно поворачивается.
