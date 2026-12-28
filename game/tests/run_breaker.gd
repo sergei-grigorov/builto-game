@@ -254,6 +254,10 @@ func _s() -> void:
 	T.ok(int(B.job.get("hewn", 0)) >= 2, "днище прорублено в %d местах" % int(B.job.get("hewn", 0)))
 	T.ok(B.cap == "in" and B.boats[0].me, "игрок в шлюпке")
 	ok = await _wait(func() -> bool: return B.job.get("down", false), 420.0, 6.0)
+	var apart := crew.mates.map(func(m: Dictionary) -> float:
+		var q := crew.person(m)
+		return 99.0 if q == null else B.boats.map(func(l: Lifeboat) -> float: return snappedf(l.global_position.distance_to(q.global_position), 0.1)).min() if not B.boats.is_empty() else 99.0)
+	T.ok(crew.mates.all(func(m: Dictionary) -> bool: return crew.person(m) != null and crew.person(m).state != "walk") and apart.max() < 4.5, "все сидят в шлюпках, а не плывут за ними: до шлюпки %s, %s" % [apart, crew.mates.map(func(m: Dictionary) -> String: return crew.person(m).state if crew.person(m) else "нет")])
 	T.ok(ok and v.sunk, "судно легло на дно: воды %.1f из %.1f" % [v.water, v._room])
 	T.ok(Regard.spirit(crew) < spirit - 0.3, "дух упал: %.2f -> %.2f" % [spirit, Regard.spirit(crew)])
 	ok = await _wait(func() -> bool: return not B.on(), 600.0, 6.0)

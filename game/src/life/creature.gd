@@ -310,11 +310,12 @@ static func _mobile(o: Object) -> bool:
 ## Ход, которым едут до следующего решения. Вверх и вниз - только по склону под ногами: в самом ходе есть ещё и прижим к полу, и
 ## рывок на кочку, продолжать их нельзя - человека трясло бы.
 ## most - как быстро он сейчас идёт сам: стена или бревно могли вытолкнуть его за этот шаг куда дальше, и по толчку продолжать ход нельзя.
-static func coast(n: CharacterBody3D, moved: Vector3, dt: float, most: float) -> Vector3:
+## level - наклон пола, если его знают и без хода телом.
+static func coast(n: CharacterBody3D, moved: Vector3, dt: float, most: float, level := Vector3.ZERO) -> Vector3:
 	var v := moved / dt
 	if v.x * v.x + v.z * v.z > most * most * 1.44 + 0.04:
 		return Vector3.ZERO
-	var up := n.get_floor_normal()
+	var up := level if level != Vector3.ZERO else n.get_floor_normal()
 	return Vector3(v.x, -(up.x * v.x + up.z * v.z) / up.y if up.y > 0.5 else 0.0, v.z)
 
 

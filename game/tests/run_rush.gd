@@ -625,6 +625,7 @@ func _parts() -> void:
 	const TIMES := 40
 	var sums := {}
 	var dt := 1.0 / 30.0
+	var walks := {}
 	var far_ := Vector3(0.61, 0, 0.37)  # другой столбец каждый раз
 	for q: Person in G.folk.people:
 		if not is_instance_valid(q) or q._lying or q.boarding != null or not q._way.is_empty():
@@ -658,6 +659,15 @@ func _parts() -> void:
 				q.velocity = dir * 1.4 + Vector3(0, -0.4, 0)
 				Creature.slide(q, dt)
 				q.global_position = at
+			ask["ход телом без падения"] = func(_i: int) -> void:
+				q.velocity = dir * 1.4
+				Creature.slide(q, dt)
+				q.global_position = at
+			ask["проба вдоль пола"] = func(_i: int) -> void:
+				q._tilt = Vector3.UP
+				q.velocity = dir * 1.4
+				q._walk_level(dt)
+				q.global_position = at
 		else:
 			ask["опора вдали"] = func(_i: int) -> void:
 				q._stand_up(dt, d, q._rise)
@@ -668,6 +678,20 @@ func _parts() -> void:
 			ask["ход вдали"] = func(_i: int) -> void:
 				Creature.glide(q, dir, 1.4, q._yaw, dt)
 				q.global_position = at
+		if d < Creature.FAR_OFF:
+			# Чем занят ход телом: сколько касаний, на полу ли, у стены ли и на чём стоит. И годится ли здесь проба вместо него.
+			var had := q.velocity
+			q.velocity = dir * 1.4 + Vector3(0, -0.4, 0)
+			Creature.slide(q, dt)
+			var on := "касаний %d%s%s, на %s" % [q.get_slide_collision_count(), "" if q.is_on_floor() else ", без пола", ", у стены" if q.is_on_wall() else "", (q.get_slide_collision(0).get_collider(0) as Node).get_class() if q.get_slide_collision_count() > 0 and q.get_slide_collision(0).get_collider(0) else "воздухе"]
+			q.global_position = at
+			q._tilt = q.get_floor_normal()
+			q.velocity = dir * 1.4
+			on += ", проба %s" % ("годится" if q._walk_level(dt) else "нет")
+			q.global_position = at
+			q._tilt = Vector3.ZERO
+			q.velocity = had
+			walks[on] = int(walks.get(on, 0)) + 1
 		var keep := [q.velocity, q._rise, q._rise_to, q._rise_t, q._rose_at, q._veer, q._veer_t, q._hand, q.rotation.y, q._round, q._aside, q._yaw]
 		var empty := 0.0
 		for k: String in ask:
@@ -693,9 +717,22 @@ func _parts() -> void:
 		q._round = keep[9]
 		q._aside = keep[10]
 		q._yaw = keep[11]
+		q._tilt = Vector3.ZERO
+		q._plain = false
+	print("ХОД телом у людей рядом: ", walks)
 	var names := sums.keys()
 	names.sort()
 	print("ВОПРОСЫ шага, мкс за раз (людей): ", ", ".join(names.map(func(k: String) -> String: return "%s %.1f (%d)" % [k, float(sums[k][0]) / int(sums[k][1]), sums[k][1]])))
+
+
+## То же, что _steps_of, но кадры в счёт долгих не идут: части игры здесь снимает и ставит сама проверка, и рывок от этого - её, а не игры.
+func _quiet_steps(_what: String, sec: float) -> float:
+	now = ""
+	step_us = 0
+	step_n = 0
+	step_of = {}
+	await T.sec(sec)
+	return float(step_us) / maxi(1, step_n)
 
 
 ## Из чего сложен шаг: части снимают одну за другой и назад не возвращают, поэтому их цены в сумме дают весь шаг. Засечки на это время
@@ -712,14 +749,14 @@ func _layers(off: Callable) -> void:
 			(kinds.get_or_add("сторож проверки, не игра" if file == "guard.gd" or file == "" and n.get_parent() and n.get_parent().get_script() and (n.get_parent().get_script() as Script).resource_path.get_file() == "guard.gd" else file, []) as Array).append(n)
 	var laps := Laps.on
 	Laps.on = false
-	var whole := await _steps_of("слои: всё", 8.0)
+	var whole := await _quiet_steps("слои: всё", 8.0)
 	var left := whole
 	var told_: Array[String] = []
 	var order := kinds.keys()
 	order.sort_custom(func(x: String, y: String) -> bool: return (kinds[x] as Array).size() > (kinds[y] as Array).size())
 	for k: String in order:
 		off.call(kinds[k], false)
-		var got := await _steps_of("слои: без " + k, 5.0)
+		var got := await _quiet_steps("слои: без " + k, 5.0)
 		told_.append("%s (%d) %.0f" % [k, (kinds[k] as Array).size(), left - got])
 		left = got
 	print("СЛОИ шага, мкс: всего %.0f без засечек; скрипты: %s; без скриптов осталось %.0f" % [whole, ", ".join(told_), left])
@@ -735,7 +772,7 @@ func _layers(off: Callable) -> void:
 	var areas := root.find_children("*", "Area3D", true, false).filter(func(n: Area3D) -> bool: return n.monitoring)
 	for n: Area3D in areas:
 		n.monitoring = false
-	var got := await _steps_of("слои: без областей", 5.0)
+	var got := await _quiet_steps("слои: без областей", 5.0)
 	var bare: Array[String] = ["области (%d) %.0f" % [areas.size(), left - got]]
 	left = got
 	for far: bool in [true, false]:
@@ -746,13 +783,13 @@ func _layers(off: Callable) -> void:
 					if c is CollisionShape3D and not (c as CollisionShape3D).disabled:
 						shapes.append(c)
 						(c as CollisionShape3D).disabled = true
-		got = await _steps_of("слои: без тел людей", 5.0)
+		got = await _quiet_steps("слои: без тел людей", 5.0)
 		bare.append("тела людей %s 22 м (%d) %.0f" % ["дальше" if far else "ближе", shapes.size(), left - got])
 		for c: CollisionShape3D in shapes:
 			if is_instance_valid(c):
 				c.disabled = false
 	PhysicsServer3D.set_active(false)
-	got = await _steps_of("слои: без физики", 5.0)
+	got = await _quiet_steps("слои: без физики", 5.0)
 	PhysicsServer3D.set_active(true)
 	bare.append("вся физика движка %.0f" % (still - got))
 	print("СЛОИ без скриптов: ", ", ".join(bare), "; прочее в шаге (узлы, сообщения, часы) %.0f" % got)
@@ -763,7 +800,7 @@ func _layers(off: Callable) -> void:
 		off.call(kinds[k], true)
 	_poses()
 	_parts()
-	print("СЛОИ проверка: всё снова на месте, шаг %.0f мкс против %.0f в начале" % [await _steps_of("слои: снова всё", 8.0), whole])
+	print("СЛОИ проверка: всё снова на месте, шаг %.0f мкс против %.0f в начале" % [await _quiet_steps("слои: снова всё", 8.0), whole])
 	Laps.on = laps
 
 

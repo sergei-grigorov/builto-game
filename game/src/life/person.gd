@@ -404,6 +404,9 @@ func _face() -> void:
 
 
 var _open := false  # луч прямо вперёд ничего не встретил. Где закрыто со всех сторон - в яме, в углу, - обхода нет, но и прямо не чисто
+var _tilt := Vector3.ZERO  # наклон ровного пола под ногами; ZERO - ход телом был не чистым, см. _walk_level
+var _levels := 0  # сколько раз подряд обошлись без хода телом
+static var _probe: PhysicsTestMotionParameters3D = null
 var _plain := false  # прошлый ход телом прошёл чисто: по ровному, без стен и без того, что само движется
 
 
@@ -411,6 +414,35 @@ var _plain := false  # прошлый ход телом прошёл чисто:
 ## а луч вперёд идёт своим чередом. Бег, поворот, вода, вещи под ногами, загон и игрок рядом - всегда телом.
 func _clear_ahead(f: Vector3, sp: float, d: float) -> bool:
 	return sp > 0.0 and sp <= 2.0 and d > 2.5 and _open and _dodge == 0.0 and _hop <= _skin + 0.001 and _low.is_empty() and _wet <= 0.0 and not _afloat and collision_mask == G.SOLID and absf(velocity.y) < 0.8 and Vector2(velocity.x - f.x, velocity.z - f.z).length_squared() < 0.06
+
+
+## Ход по ровному полу вместо move_and_slide. Тот каждый раз роняет тело на пол и делением пополам ищет, где оно коснулось, а на ровном это
+## известно и так. Здесь одна проба всем телом вдоль пола, чуть выше него, и луч вниз. Задел хоть что-то, пол ушёл, поднялся на ступень или
+## едет сам - false: ничего не сдвинуто, и ход делает тело, как всегда.
+func _walk_level(dt: float) -> bool:
+	if _tilt.y <= 0.985:
+		return false
+	var by := Vector3(velocity.x, -(_tilt.x * velocity.x + _tilt.z * velocity.z) / _tilt.y, velocity.z) * dt
+	if _probe == null:
+		_probe = PhysicsTestMotionParameters3D.new()
+		_probe.recovery_as_collision = true
+		_probe.max_collisions = 1
+	var from := global_transform
+	from.origin.y += 0.03
+	_probe.from = from
+	_probe.motion = by
+	_probe.margin = safe_margin
+	if PhysicsServer3D.body_test_motion(get_rid(), _probe):
+		return false
+	var p := global_position + by
+	var h := G.ray(p + Vector3(0, 0.5, 0), p - Vector3(0, 0.25, 0), collision_mask)
+	if h.is_empty() or (h.normal as Vector3).y <= 0.985 or absf((h.position as Vector3).y - p.y) > 0.04 or Creature._mobile(h.collider):
+		return false
+	_tilt = h.normal
+	velocity.y = 0.0
+	p.y = (h.position as Vector3).y + clampf(p.y - (h.position as Vector3).y, 0.0, 0.01)
+	global_position = p
+	return true
 
 
 ## Доворот за шаг. Довернулся - дальше не тревожит ни тело, ни кости: каждая запись поворота обходит всё, что на нём висит.
@@ -1252,20 +1284,26 @@ func _each_step(dt: float) -> void:
 	var was := global_position
 	part = Laps.cut(&"шаг людей: обход лучами", part)
 	var led := false
-	if _plain and aside == Vector3.ZERO and _clear_ahead(f, sp, d):
-		_plain = false  # следующее решение снова проверит телом
-		var up := get_floor_normal()
+	var clear := _tilt != Vector3.ZERO and aside == Vector3.ZERO and _clear_ahead(f, sp, d)
+	if clear and _plain:
+		_plain = false  # следующее решение снова проверит преграды
 		velocity.y = 0.0
-		global_position += Vector3(velocity.x, -(up.x * velocity.x + up.z * velocity.z) / up.y, velocity.z) * _span
+		global_position += Vector3(velocity.x, -(_tilt.x * velocity.x + _tilt.z * velocity.z) / _tilt.y, velocity.z) * _span
+	elif clear and _levels < 12 and _walk_level(_span):
+		_levels += 1  # а раз в пару секунд всё равно идёт телом
+		_plain = true
 	else:
 		led = Creature.slide(self, _span)
+		# Проба была и не прошла - место неровное или тесное: следующие четыре хода её не повторяют, иначе платили бы за оба.
+		_levels = 12 + 4 if clear and _levels < 12 else 0 if _levels <= 12 else _levels - 1
 		_plain = not led and sp > 0.0 and is_on_floor() and not is_on_wall() and get_floor_normal().y > 0.985
+		_tilt = get_floor_normal() if _plain else Vector3.ZERO
 	part = Laps.cut(&"шаг людей: ход", part)
 	if sp > 0.0 and is_on_wall() and _scale_up():
 		return
 	var gone := was.distance_to(global_position) + ran
 	if is_on_floor() and not is_on_wall() and sp > 0.0:
-		_coast = Creature.coast(self, global_position - was, _span, INF if led else maxf(sp, G.flat(velocity).length()))
+		_coast = Creature.coast(self, global_position - was, _span, INF if led else maxf(sp, G.flat(velocity).length()), _tilt)
 	_face()
 	if velocity.y < -2.5 and not is_on_floor():
 		var y := G.world.surface(global_position.x, global_position.z, global_position.y + 1.2)

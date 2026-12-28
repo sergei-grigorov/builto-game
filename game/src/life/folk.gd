@@ -2436,6 +2436,8 @@ func _lampman(v: Dictionary, left: Array) -> void:
 		if is_instance_valid(q) and is_same((q as Person).village, v):
 			here[(q as Person).index] = true
 	var away: Array = lumber.away(v) if v.has("cut") else []
+	if Kin.of(v).any(func(r: Dictionary) -> bool: return not r.has("r")):
+		Kin.duties(v)  # новые люди, а дела им ещё не раздали
 	for r: Dictionary in Kin.of(v):
 		var i := int(r.i)
 		if here.has(i) or i in away:

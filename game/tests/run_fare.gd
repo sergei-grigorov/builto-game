@@ -117,6 +117,7 @@ func _s(t: Node, v: Dictionary) -> void:
 func _c(t: Node, v: Dictionary) -> void:
 	v.food = Larder.eaters(v) * 1.0
 	var p := _spot(t, v, 3.4)
+	t.calm(v.fire)  # набег медведя срывает повара с места, а его туша прячет в припасах нашу
 	await t.stand(p + Vector3(4, 0.5, 0))
 	var full := Remains.full("deer")
 	G.fauna.lay({"id": "carcass", "n": 1, "kind": "deer", "bare": false, "meat": full, "kg": 30.0, "grown": 1.0, "age": 2.0}, p + Vector3(0, 0.1, 0))
@@ -140,6 +141,10 @@ func _c(t: Node, v: Dictionary) -> void:
 	Engine.time_scale = 1.0
 	t.ok(whole[0], "туша целиком на общем вертеле")
 	t.ok(float(v.food) > was + 0.6 * full and int(v.stock.get("hide", 0)) > hide, "мясо в припасах: %.1f -> %.1f, шкура в лавке" % [was, float(v.food)])
+	if int(v.rep) < 4:
+		print("    набралось спасибо %.2f, краденое %s, тушу держат: огни %s, туши %s" % [float(v.thank), v.get("robbed", {}), G.fires.list.filter(func(f: Fire) -> bool: return not f.slots.is_empty()).map(func(f: Fire) -> Dictionary: return f.slots[0].st), G.fauna.list.filter(func(o: Creature) -> bool: return o.dead).map(func(o: Creature) -> String: return "%s мяса %d %s" % [o.kind, o.meat_left, o.get_meta_list()])])
+		for q in _men(v):
+			print("      ", q.pname, " ", q.role, " ", q.state, " ", q._steps.map(func(e: Dictionary) -> String: return str(e.get("do", ""))), " тревога ", q.alarm.get("do", "-"))
 	t.ok(int(v.rep) >= 4, "имя %d" % int(v.rep))
 
 

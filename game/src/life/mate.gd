@@ -39,6 +39,7 @@ var down := 0.0  # сбило с ног: сколько ещё лежит
 var visit: Dictionary = {}  # идёт к игроку через двери и трапы: см. Knock
 var _mart := 10.0
 var haul: Lading.Hand = null  # на погрузке: у груза, на канате или с ношей (Refit)
+var boat: Node3D = null  # шлюпка, в которой сейчас сидит: опора и место, что едет вместе с ним, см. Person.craft
 var trip: Trip = null  # идёт дорожкой: в дверь, по лестнице, вниз с крыши
 var road := PackedVector3Array()  # углы домов, мимо которых идёт: см. Cabin.lead
 var road_to := Vector3.INF
@@ -168,6 +169,7 @@ func hurt(q: Person, who: Node3D) -> void:
 
 
 func drive(q: Person, dt: float) -> Array:
+	boat = null
 	if mourn and not (mourn.rite is Burial.Deck):
 		if not is_instance_valid(mourn.rite) or mourn.rite.is_queued_for_deletion() or mourn.rite.stage == "lie":
 			mourn = null
@@ -298,6 +300,7 @@ func _drive(q: Person, dt: float) -> Array:
 			if not a.is_empty():
 				if Boarding.join(q, a[0], l, s.vessel if is_instance_valid(s.vessel) else null):
 					return [Vector3.INF, 0.0]
+				boat = l
 				q.global_position = a[0]
 				q._yaw = float(a[1])
 				q.velocity = Vector3.ZERO

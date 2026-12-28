@@ -102,10 +102,14 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(1.0)
 		G.fauna.add("doe", t.ground(c.x + 22.0, c.z))
 		Engine.time_scale = 3.0
-		for i in 40:
+		for i in 120:  # лань убегает, стрела мимо - тогда идут снова; ждём, пока поедят, и пишем, чем заняты
 			await t.sec(2.0)
 			if s.mates.all(func(m: Dictionary) -> bool: return G.sky.time - float(m.fed) < Squad.MEAL):
 				break
+			if i % 20 == 19:
+				print("    ", (i + 1) * 2, " с: ", s.mates.map(func(m: Dictionary) -> String:
+					var q := s.person(m)
+					return "%s %s %s" % [m.job, q.state, q._steps.map(func(e: Dictionary) -> String: return "%s %.0f м" % [e.do, G.flat(e.go - q.global_position).length() if e.go != Vector3.INF else 0.0])] if q else "нет"), " дичь ", G.fauna.list.filter(func(o: Creature) -> bool: return o.global_position.distance_to(c) < 60.0).map(func(o: Creature) -> String: return "%s %.0f м%s" % [o.kind, o.global_position.distance_to(c), " убита" if o.dead else ""]))
 		Engine.time_scale = 1.0
 		print("    сыты: ", s.mates.map(func(m: Dictionary) -> String: return "%.2f" % (G.sky.time - float(m.fed))))
 		t.ok(s.mates.size() == 3 and s.mates.all(func(m: Dictionary) -> bool: return G.sky.time - float(m.fed) < Squad.MEAL * 1.4), "отряд прокормился сам")

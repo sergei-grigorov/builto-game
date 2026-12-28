@@ -34,6 +34,7 @@ class Beat:
 	var _had := {}
 	var _was := 0
 	var _lone := 0
+	var parts: Array = []  # части каждого кадра, см. Laps
 
 	func _ready() -> void:
 		process_priority = -100000
@@ -46,6 +47,7 @@ class Beat:
 		_was = now
 		_lone = Mill.lone
 		did.append(_news())
+		parts.append(Laps.take())
 		_was = BuiltoStructure.cpu_time()  # сам осмотр в счёт не идёт
 
 	## Чем этот кадр отличается от прошлого.
@@ -69,14 +71,21 @@ func _watch(name: String, what: Callable) -> Array:
 	if dbg:
 		EngineDebugger.profiler_enable("scripts", true)
 	var b := Beat.new()
+	var laps := Laps.on
+	Laps.on = true  # и в покое, и в деле: цена засечек с обеих сторон одна
+	Laps.take()
 	T.add_child(b)
 	await what.call()
+	Laps.on = laps
 	var ms := b.ms.slice(1)
 	var did := b.did.slice(1)
 	var order := range(ms.size())
 	order.sort_custom(func(x: int, y: int) -> bool: return ms[x] > ms[y])
 	for i: int in order.slice(0, 4):
-		print("    долгий кадр %s: %d-й, %.1f мс; %s" % [name, i, ms[i], did[i]])
+		var of: Dictionary = b.parts[i + 1][0]
+		var most := of.keys().filter(func(k: StringName) -> bool: return of[k] >= 200)
+		most.sort_custom(func(x: StringName, y: StringName) -> bool: return of[x] > of[y])
+		print("    долгий кадр %s: %d-й, %.1f мс; %s; части: %s" % [name, i, ms[i], did[i], ", ".join(most.slice(0, 8).map(func(k: StringName) -> String: return "%s %.1f" % [k, of[k] / 1000.0]))])
 	b.queue_free()
 	if dbg:
 		print("ПРОФИЛЬ %s: кадров %d, шагов %d, главный поток %.0f мс, из них за рабочих %.0f мс" % [name, Engine.get_process_frames() - int(from[0]), Engine.get_physics_frames() - int(from[1]), (BuiltoStructure.cpu_time() - int(from[2])) / 1000.0, (Mill.lone - int(from[3])) / 1000.0])

@@ -2725,6 +2725,7 @@ class Usher extends Brain:
 	var _t := 60.0
 	var _wait := 14.0
 	var _said := false
+	var _sure := 0.0  # с: сколько подряд видит игрока вблизи
 	var _beat := 0.0
 	var _spot := Vector3.INF  # где встать: на дороге перед игроком, между ним и деревней
 	var _pick := 0.0
@@ -2766,7 +2767,14 @@ class Usher extends Brain:
 			_pick = 0.5
 			_spot = Vector3.INF if Chase.roofed(me) or Chase.roofed(q.global_position) else Route.meet(me, v, q.global_position)
 		# Говорит, когда дошёл и видит, с кем говорит.
-		if to.length() < 2.6 and Route.sees(q.global_position, me):
+		# Окликнул с самого края - шага хватало, чтобы снова потерять его за углом сруба: подходит, пока не видит уверенно, а потом стоит.
+		var sees := to.length() < (3.3 if _said else 2.6) and Route.sees(q.global_position, me)
+		_sure = _sure + dt if sees else 0.0
+		if sees and not _said and _sure < 0.25 and (_spot == Vector3.INF or chase.trip != null or Brain.to(q, _spot).length() <= 0.5):
+			q._yaw = atan2(-to.x, -to.z)
+			q.state = "idle"
+			return [Vector3.ZERO, 0.0]
+		if sees and (_said or _sure >= 0.25):
 			if not _said:
 				_said = true
 				G.say(Lang.t("%s: тебе здесь не рады. С дарами пущу, а нет - ступай прочь") % q.pname, "bad")
