@@ -3,6 +3,7 @@ extends Node3D
 ## Постройки: каждая деталь отдельно - бревно, кирпич, окно. Держатся по весу и опорам, рушатся по-настоящему.
 
 const REGION := 16.0
+const NOWHERE := Vector3i(1 << 29, 0, 0)
 const SHORT := 0.55  # короче - обрубок, в стене не держится
 const MID: Array[String] = ["f_ladder", "f_wheel", "f_lantern_wall", "f_wellhead", "f_shelf", "sconce"]
 const TILTS: Array[float] = [0.0, 30.0, 45.0, 60.0, -30.0, -45.0]
@@ -31,6 +32,7 @@ class Piece:
 	var owner_id := -1
 	var body: StaticBody3D = null  # тело участка, в котором лежит её форма
 	var node: Node3D = null
+	var den := NOWHERE  # чья картинка её рисует: своего участка (rk) или дома целиком, см. house
 	var pre := 0  # что о ней уже сделано вместе со всем домом, см. Bulk
 	var hid := false  # вместо дома стоит модель: деталь есть, но её не рисуют, см. Swap
 	var nailed := false:
@@ -405,17 +407,13 @@ static func _deal(p: Piece, dp: Dictionary, n: int) -> void:
 ## Одеть детали дома заранее, в рабочем потоке: из чего сложится их вид при такой подробности. Участку останется сложить готовые числа.
 ## Сколько краски на участке, знает только он сам: если рядом крашеный сосед, вид посчитается по-старому, на месте.
 static func preview(all: Array[Piece], lods: Array[int], puffs: Array[bool]) -> void:
-	var painted := {}
-	for p in all:
-		if p.data.has("paint") or p.data.has("back"):
-			painted[region_of(p.xf.origin)] = true
+	var paint := tinted(all)
 	for i in all.size():
 		var p := all[i]
 		if not p.dealt:
 			_deal(p, Items.get_def(p.item).get("part", {"stuff": "wood", "mesh": "p_plank"}), i)
 		if p.data.has("poly") or Rig.soft(p) or p.fix in ["lashed", "sling"] or p.fix == "lamp" and p.data.has("how") or Shaped.of(p.data) or Notch.of(p.data) or p.data.has("nook") or p.item == "trough":
 			continue
-		var paint := painted.has(region_of(p.xf.origin))
 		p.looks.clear()
 		p.looks_xf = p.xf
 		p.looks_size = p.size
@@ -428,6 +426,11 @@ static func preview(all: Array[Piece], lods: Array[int], puffs: Array[bool]) -> 
 				if look.is_empty() or PATCH.has(p.item):  # пухлость есть только у кровли
 					look = _look(p, lod, true, paint, puff)
 				p.looks[_kind(lod, puff, true, paint)] = look
+
+
+## Есть ли в доме краска: тогда цвет несёт каждая его деталь.
+static func tinted(all: Array[Piece]) -> bool:
+	return all.any(func(p: Piece) -> bool: return p.data.has("paint") or p.data.has("back"))
 
 
 static func _kind(lod: int, puff: bool, clad_: bool, painted: bool) -> int:
@@ -453,6 +456,16 @@ func place(p: Piece, calm := false) -> int:
 	p.rk = region_of(p.xf.origin)
 	var r := _region(p.rk)
 	r.ids.append(p.id)
+	if p.den == NOWHERE or not _regions.has(p.den):
+		p.den = p.rk
+	var d: Dictionary = _regions[p.den]
+	if p.den != p.rk:
+		d.ids.append(p.id)
+		d.walls += 1
+		if PATCH.has(item):
+			d.roof = true
+		if r.live and not r.get("ready", false) and not r.dirty:
+			_hush(r)  # самому участку рисовать нечего, но что он уже показан, спрашивают вещи и валики у стен
 	if Footing.counts(p):
 		r.roots[p.id] = true
 	if p.folk == 0 or data.has("trek") or data.has("tent"):
@@ -477,15 +490,14 @@ func place(p: Piece, calm := false) -> int:
 	p.known = []
 	if r.live and p.pre & LUMP:
 		if not p.hid:
-			_hush(r)
+			_hush(d)
 	elif r.live:
-		var urgent: bool = r.dirty and not r.get("calm", false)
-		var had: bool = r.dirty
+		var urgent: bool = d.dirty and not d.get("calm", false)
 		_embody(p, r)
-		if calm and not urgent:
-			_hush(r)
-		if p.hid and not had:
-			r.dirty = false  # на экране ничего не изменилось
+		if calm and not urgent and not p.hid:
+			_hush(d)
+	elif p.den != p.rk and not p.hid:
+		_hush(d)
 	if not calm:
 		_dirty[p.id] = true
 	if G.world != null and Flora.low(p):
@@ -504,8 +516,9 @@ func _soil(r: Dictionary) -> void:
 
 ## Перерисовать участок, где стоит деталь.
 func fresh(p: Piece) -> void:
-	if _regions.has(p.rk):
-		_hush(_regions[p.rk])
+	if _regions.has(p.den):
+		_regions[p.den].erase("first")
+		_hush(_regions[p.den])
 
 
 ## Детали идут потоком (раскрывается или сворачивается дом квартала): участок перерисуем разом, когда поток кончится.
@@ -515,13 +528,22 @@ func _hush(r: Dictionary) -> void:
 	r.hot = Engine.get_process_frames()
 
 
-## Самая новая из этих деталей на каждом участке: номера только растут, и картинка с ней уже показывает и остальные.
+## Какие картинки рисуют эти детали: номер самой новой на каждой. Номера только растут, и картинка с ней уже показывает и остальные.
 func _last(ids: Array) -> Dictionary:
 	var out := {}
 	for id: int in ids:
 		if parts.has(id):
-			var k := (parts[id] as Piece).rk
+			var k := (parts[id] as Piece).den
 			out[k] = maxi(id, int(out.get(k, -1)))
+	return out
+
+
+## На каких участках эти детали стоят.
+func _sites(ids: Array) -> Dictionary:
+	var out := {}
+	for id: int in ids:
+		if parts.has(id):
+			out[(parts[id] as Piece).rk] = true
 	return out
 
 
@@ -534,7 +556,7 @@ func _land(r: Dictionary) -> void:
 
 
 func land(ids: Array) -> void:
-	for k: Vector3i in _last(ids):
+	for k: Vector3i in _sites(ids):
 		_land(_regions[k])
 
 
@@ -542,7 +564,7 @@ func land(ids: Array) -> void:
 func hurry(ids: Array) -> void:
 	for k: Vector3i in _last(ids):
 		_regions[k].want = true
-		_land(_regions[k])
+	land(ids)
 
 
 # --- подмена дома моделью и обратно
@@ -591,6 +613,7 @@ func bare(ids: Array) -> void:
 	unstage(ids)
 	_hide(ids, false)
 	for k: Vector3i in _last(ids):
+		_regions[k].erase("over")
 		if _regions[k].live:
 			_hush(_regions[k])
 
@@ -637,6 +660,14 @@ func _swap_step() -> void:
 		s.begun = true
 		s.keys = s.rough
 		_hide(s.ids, not s.on)
+		if not s.on and s.keys.all(func(k: Vector3i) -> bool: return _regions[k].has("den")):
+			# Картинка у дома своя, соседей на ней нет: прячем, и всё.
+			for k: Vector3i in s.keys:
+				_forget(k)
+				_veil(k, false)
+				_regions[k].ready = false
+			_swapped(s)
+			continue
 		for k: Vector3i in s.keys:
 			var r: Dictionary = _regions[k]
 			r.swap = s
@@ -645,12 +676,163 @@ func _swap_step() -> void:
 				_land(r)
 				_hush(r)
 				r.want = s.on
+				if r.has("first"):
+					_ready_made(k)
 		if not G.player.active:
 			_hasten(s)
 
 
+## Картинку дома целиком уже сложил рабочий поток, см. Build.first: перебирать детали не надо.
+func _ready_made(k: Vector3i) -> void:
+	var r: Dictionary = _regions[k]
+	var f: Dictionary = r.first
+	r.erase("first")
+	if int(f.n) != (r.ids as Array).size():
+		return
+	var j := _begin(k)
+	if int(j.lod) != 2 or not j.clad or j.painted != f.painted:
+		_hush(r)
+		r.want = true
+		return
+	for q: Array in f.fits:
+		if not G.has_mesh(q[0]):
+			G.keep_mesh(q[0], Quarter.lone(q[1], q[2]))
+	var g: Dictionary = f.looks[int(j.puff)]
+	j.groups = (g.groups as Dictionary).duplicate()
+	j.sums = g.sums
+	j.cover = f.cover
+	j.list = []
+	j.i = (j.ids as Array).size()
+	j.welding = {"done": true}
+	for q: Array in f.knots:
+		var n: Node3D = (q[0] as Piece).node
+		if n != null:
+			j.nodes.append(n)
+			if n is Fitted:
+				j.lean[n] = q[1]
+	for p: Piece in f.hewn:
+		j.hewn[p.id] = p
+	_held[k] = j
+
+
+## Сложить картинку дома, каким он встаёт на место своей модели. Мира не трогает, виды деталей уже посчитаны (preview).
+static func first(all: Array[Piece], painted: bool) -> Dictionary:
+	var out := {"n": all.size(), "painted": painted, "looks": [], "fits": [], "knots": [], "hewn": [], "cover": PackedFloat32Array()}
+	var plain := []
+	var known := {}
+	for p in all:
+		if p.data.has("poly"):
+			var q := Fitted.simple(p)
+			out.knots.append([p, not q.is_empty()])
+			if not q.is_empty():
+				plain.append([[q[0], _pack([q[1]], painted, Color.WHITE)]])
+				if not known.has(q[0]):
+					known[q[0]] = true
+					out.fits.append([q[0], q[2], q[3]])
+		elif Rig.soft(p) or p.fix in ["lashed", "sling"] or p.fix == "lamp" and p.data.has("how"):
+			out.knots.append([p, false])
+		elif Notch.of(p.data):
+			out.hewn.append(p)
+		elif p.fix == "lamp":
+			out.knots.append([p, false])  # и сетка в общей куче, и свой узел
+		elif Shaped.of(p.data) or p.data.has("nook") or p.item == "trough" or p.data.get("form", "") != "":
+			return {}  # такого в стенах не бывает; встретилось - сложит игра
+	for puff: bool in [false, true]:
+		var list := plain.duplicate()
+		var kind := _kind(2, puff, true, painted)
+		for p in all:
+			if p.looks.has(kind):
+				list.append(p.looks[kind])
+		var groups := {}
+		_stack(groups, list)
+		var sums := {}
+		for m: String in groups:
+			if not m.begins_with("~"):
+				sums[m] = hash(groups[m])
+		out.looks.append({"groups": groups, "sums": sums})
+	for p in all:
+		if p.looks.has(LID) and not (p.looks[LID] as Array).is_empty():
+			out.cover.append_array(p.looks[LID][0])
+	return out
+
+
+# --- картинка дома целиком
+
+
+var _dens := 0
+
+
+## Дом города рисуется сам по себе, а не участками: участок делят несколько домов, и с каждым новым соседом пересобирались все. Тела и
+## окна остаются на своих участках. Отдаёт место картинки, его ставят деталям дома (Piece.den) до place.
+func house(box: AABB) -> Vector3i:
+	_dens += 1
+	var k := Vector3i((1 << 20) + _dens, 0, 0)
+	var r := _blank(k)
+	r.den = box
+	r.live = true
+	r.solo = true
+	r.lod = 2
+	_regions[k] = r
+	return k
+
+
+func dress(k: Vector3i, f: Dictionary) -> void:
+	if _regions.has(k) and not f.is_empty():
+		_regions[k].first = f
+		_regions[k].paint = f.painted
+
+
+## Дом свернули: картинку убрать, как только уйдёт последняя его деталь.
+func leave(k: Vector3i) -> void:
+	if _regions.has(k):
+		_regions[k].over = true
+
+
+func _raze(k: Vector3i) -> void:
+	var r: Dictionary = _regions[k]
+	_forget(k)
+	r.live = false
+	for m: String in r.mm:
+		(r.mm[m] as Node3D).visible = false
+		_waste.append(r.mm[m])
+	for n: Variant in r.get("ghosts", []):
+		if is_instance_valid(n):
+			(n as Node).queue_free()
+	for n: String in ["cast", "room"]:
+		if r.get(n) != null:
+			(r[n] as Node).queue_free()
+	_uncover(r)
+	show_hewn(self, r.get("hewn", {}), {})
+	Shaped.show(self, r.get("forms", {}), {})
+	_todo.erase(k)
+	_regions.erase(k)
+
+
+## Тронутый дом остался далеко: дальше его детали рисуют их участки, как все постройки.
+func _scatter(k: Vector3i) -> void:
+	for id: int in _regions[k].ids:
+		var p: Piece = parts[id]
+		p.den = p.rk
+		p.hid = false
+		if _regions[p.rk].live:
+			_hush(_regions[p.rk])
+	(_regions[k].ids as Array).clear()
+	_raze(k)
+
+
+## Меняется ли здесь дом с моделью или ждёт этого.
+func _swapping(k: Vector3i) -> bool:
+	return _regions[k].has("swap") or _swaps.any(func(s: Swap) -> bool: return s.rough.has(k))
+
+
+## Где стоит участок или дом со своей картинкой.
+func _plot_of(k: Vector3i) -> AABB:
+	var r: Variant = _regions.get(k)
+	return r.den if r != null and r.has("den") else AABB(Vector3(k) * REGION, Vector3.ONE * REGION)
+
+
 func _open_to(r: Dictionary) -> bool:
-	return r.live and not r.has("waking") and (r.get("seen", false) or _towns_only(r))
+	return r.live and not r.has("waking") and (r.has("den") or r.get("seen", false) or _towns_only(r))
 
 
 ## Готова ли на участке новая картинка целиком: кучи, рубленые брёвна, окна и двери.
@@ -720,7 +902,7 @@ func _swapped(s: Swap) -> void:
 				p.node.visible = false
 		elif p.hid:
 			p.hid = false  # поставили, пока меняли
-			_hush(_regions[p.rk])
+			_hush(_regions[p.den])
 	s.then.call()
 
 
@@ -729,7 +911,7 @@ func missing(ids: Array) -> String:
 	for id: int in ids:
 		if parts.has(id) and sight([id]) == 0:
 			var p: Piece = parts[id]
-			var r: Dictionary = _regions[p.rk]
+			var r: Dictionary = _regions[p.den]
 			return "%s, участок %s: %s, показан %s, нарисовано до %d из %d, скрыта %s, подмена %s" % [p.item, p.rk, "живой" if r.live else "спит", r.get("seen", false), int(r.get("upto", -1)), id, (r.get("shut", {}) as Dictionary).has(id), r.has("swap")]
 	return ""
 
@@ -742,7 +924,7 @@ func sight(ids: Array) -> int:
 		var p: Piece = parts.get(id)
 		if p == null:
 			continue
-		var r: Dictionary = _regions[p.rk]
+		var r: Dictionary = _regions[p.den]
 		var on: bool = r.live and r.get("seen", false) and id <= int(r.get("upto", -1)) and not (r.get("shut", {}) as Dictionary).has(id)
 		if on and p.node is Fitted:
 			on = p.node.visible or (p.node as Fitted).lean
@@ -917,35 +1099,39 @@ func waits(p: Vector3) -> bool:
 
 func _region(k: Vector3i) -> Dictionary:
 	if not _regions.has(k):
-		_regions[k] = {"k": k, "ids": [], "live": false, "body": null, "bodies": [], "mm": {}, "sums": {}, "dirty": false, "lod": 0, "free": [], "low": {}, "roots": {}, "rev": 0, "walls": 0}
+		_regions[k] = _blank(k)
 		if G.player and _region_dist(k) < 5.0 * REGION:
 			_wake_region(k)
 	return _regions[k]
 
 
+static func _blank(k: Vector3i) -> Dictionary:
+	return {"k": k, "ids": [], "live": false, "body": null, "bodies": [], "mm": {}, "sums": {}, "dirty": false, "lod": 0, "free": [], "low": {}, "roots": {}, "rev": 0, "walls": 0}
+
+
 func _region_dist(k: Vector3i) -> float:
-	return ((Vector3(k) + Vector3.ONE * 0.5) * REGION).distance_to(G.player.global_position)
+	return _plot_of(k).get_center().distance_to(G.player.global_position)
 
 
 ## До ближней грани участка: по середине выходило, что дом у самого угла участка рисуется простым, хотя до него рукой подать.
 func _region_gap(k: Vector3i) -> float:
-	var lo := Vector3(k) * REGION
+	var b := _plot_of(k)
 	var p := G.player.global_position
-	return p.distance_to(p.clamp(lo, lo + Vector3.ONE * REGION))
+	return p.distance_to(p.clamp(b.position, b.end))
 
 
 ## То же по земле, без высоты.
 func _flat_gap(k: Vector3i) -> float:
-	var lo := Vector2(k.x, k.z) * REGION
+	var b := _plot_of(k)
 	var p := G.flat(G.player.global_position)
-	return p.distance_to(p.clamp(lo, lo + Vector2.ONE * REGION))
+	return p.distance_to(p.clamp(G.flat(b.position), G.flat(b.end)))
 
 
 ## Чья очередь рисоваться. Дом, что ещё стоит моделью, сменится только весь сразу: его верхние этажи ждать наравне с далёкими
 ## домами не должны.
 func _queue_gap(k: Vector3i, want: bool) -> float:
 	if want:
-		return _flat_gap(k) + absf(k.y * REGION - G.player.global_position.y) * 0.05
+		return _flat_gap(k) + absf(_plot_of(k).position.y - G.player.global_position.y) * 0.05
 	return _region_dist(k) if _region_gap(k) > CLOSE else _region_gap(k)
 
 
@@ -1019,6 +1205,8 @@ func _wake_region(k: Vector3i) -> void:
 	else:
 		for id: int in r.ids:
 			_embody(parts[id], r)
+		if not r.dirty:
+			_hush(r)
 	for b: StaticBody3D in r.bodies:
 		if not b.is_inside_tree():
 			add_child(b)  # со всеми формами сразу: по одной тело пересчитывалось бы на каждой
@@ -1131,8 +1319,7 @@ func _embody(p: Piece, r: Dictionary) -> void:
 		p.node.visible = false  # покажется вместе со стеной, см. _finish
 		add_child(p.node)
 		(p.node as Fitted).setup(p)
-		_soil(r)
-		r.calm = false
+		_stir(p)
 		return
 	var b: StaticBody3D = r.bodies[-1]
 	if flow and (r.body as Node).is_inside_tree():
@@ -1153,8 +1340,7 @@ func _embody(p: Piece, r: Dictionary) -> void:
 	for s in solids(p):
 		b.shape_owner_add_shape(p.owner_id, s)
 	b.get_meta("map")[p.owner_id] = p.id
-	_soil(r)
-	r.calm = false
+	_stir(p)
 	if p.data.get("form", "") == "mech":
 		p.node = Machine.make(p)
 		add_child(p.node)
@@ -1169,6 +1355,17 @@ func _embody(p: Piece, r: Dictionary) -> void:
 		add_child(p.node)
 	if p.node:
 		p.node.visible = false
+
+
+## Деталь встала или сменила узел: её картинку пора перерисовать.
+func _stir(p: Piece) -> void:
+	if p.hid or not _regions.has(p.den):
+		return
+	if _rousing:
+		_hush(_regions[p.den])
+		return
+	_soil(_regions[p.den])
+	_regions[p.den].calm = false
 
 
 static func visual_xf(p: Piece) -> Transform3D:
@@ -1526,9 +1723,10 @@ func _begin(k: Vector3i) -> Dictionary:
 	r.erase("want")
 	if G.player:
 		_refine(k, r)  # подробность - по тому, где игрок сейчас: обход участков мог отстать, и дом у самых глаз рисовался бы как дальний
-	var painted := false
-	for id: int in r.ids:
-		if (parts[id] as Piece).data.has("paint") or (parts[id] as Piece).data.has("back"):
+	var painted: bool = r.get("paint", false)
+	for id: int in r.ids if not painted else []:
+		var p: Piece = parts[id]
+		if p.den == k and (p.data.has("paint") or p.data.has("back")):
 			painted = true
 			break
 	return {"k": k, "ids": (r.ids as Array).duplicate(), "i": 0, "groups": {}, "hewn": {}, "forms": {}, "rooms": [], "cover": PackedFloat32Array(), "nodes": [], "lean": {}, "shut": {}, "painted": painted, "lod": r.lod, "clad": r.get("clad", true), "puff": r.get("puff", true), "want": want}
@@ -1551,6 +1749,9 @@ func _gather(j: Dictionary, until: float) -> bool:
 		var p: Piece = parts.get(ids[i])
 		i += 1
 		if p == null:
+			continue
+		if p.den != j.k:
+			n -= 1  # её рисует дом
 			continue
 		if p.hid:
 			j.shut[p.id] = true
@@ -1935,7 +2136,7 @@ func _fit_rooms(k: Vector3i, list: Array) -> void:
 				n.visible = r.get("seen", false)
 				add_child(n)
 				r.room = n
-			n.mesh = m).call_deferred(), false, (Vector3(k) + Vector3.ONE * 0.5) * REGION)
+			n.mesh = m).call_deferred(), false, _plot_of(k).get_center())
 
 
 ## Тени участка - одна сетка на все детали: силуэту ни цвет, ни узор не нужны, а вызовов на снимок уходило по одному на каждый вид
@@ -1962,7 +2163,7 @@ func _mould_shade(k: Vector3i, cast: Dictionary) -> void:
 				add_child(n)
 				r.cast = n
 			n.mesh = mesh
-			_shade_near(k, r)).call_deferred(), false, (Vector3(k) + Vector3.ONE * 0.5) * REGION)
+			_shade_near(k, r)).call_deferred(), false, _plot_of(k).get_center())
 
 
 ## Заслон участка, см. Cover. Детали сменились - прежний убираем сразу: за разобранной стеной не должно зиять пустое место.
@@ -1982,7 +2183,7 @@ func _mould_cover(k: Vector3i, f: PackedFloat32Array) -> void:
 				return
 			_uncover(r)
 			r.cover = Cover.hang(self, Cover.form(a))
-			(r.cover as Node3D).visible = r.get("seen", false)).call_deferred(), false, (Vector3(k) + Vector3.ONE * 0.5) * REGION)
+			(r.cover as Node3D).visible = r.get("seen", false)).call_deferred(), false, _plot_of(k).get_center())
 
 
 static func _uncover(r: Dictionary) -> void:
@@ -2047,10 +2248,10 @@ func _shade_near(k: Vector3i, r: Dictionary) -> void:
 	var n: MeshInstance3D = r.get("cast")
 	if n == null:
 		return
-	var lo := Vector2(k.x, k.z) * REGION
+	var b := _plot_of(k)
 	var p := G.flat(G.player.global_position)
 	# Деталь записана на участок по середине и может торчать наружу.
-	var on: bool = r.get("seen", false) and p.distance_to(p.clamp(lo, lo + Vector2.ONE * REGION)) < Shade.REACH + 9.0
+	var on: bool = r.get("seen", false) and p.distance_to(p.clamp(G.flat(b.position), G.flat(b.end))) < Shade.REACH + 9.0
 	if n.visible != on:
 		n.visible = on
 
@@ -2081,7 +2282,7 @@ func _veil(k: Vector3i, on: bool, hard := false) -> void:
 					(n as Node3D).visible = on
 	for id: int in r.ids:
 		var p: Piece = parts[id]
-		if p.node:
+		if p.node and p.den == k:
 			p.node.visible = on and not p.hid and not (p.node is Fitted and (p.node as Fitted).lean)
 
 
@@ -2105,6 +2306,7 @@ func handed(ids: Array) -> void:
 	for id: int in ids:
 		if parts.has(id):
 			_regions[(parts[id] as Piece).rk].erase("town_at")
+			_regions[(parts[id] as Piece).den].erase("town_at")
 
 
 const PATIENT := 300  # столько кадров участок ждёт соседей
@@ -2287,7 +2489,8 @@ func shed(ids: Array) -> void:
 		var p: Piece = parts.get(id)
 		if p != null and p.owner_id >= 0 and p.body != null:
 			(by.get_or_add(p.body, []) as Array).append(p)
-			plain[p.rk] = plain.get(p.rk, false) or not p.hid
+			if not p.hid:
+				plain[p.den] = true
 	for b: StaticBody3D in by:
 		var r: Dictionary = _regions.get(b.get_meta("region"), {})
 		if r.is_empty() or not r.live or is_same(b, r.body) or (b.get_meta("map") as Dictionary).size() != (by[b] as Array).size():
@@ -2298,9 +2501,9 @@ func shed(ids: Array) -> void:
 		(r.bodies as Array).erase(b)
 		if is_same(b, r.get("raw")):
 			r.erase("raw")
-		if plain.get(r.k, true):
-			_hush(r)
 		b.queue_free()
+	for k: Vector3i in plain:
+		_hush(_regions[k])
 
 
 var _stirred: Array = []  # откуда ушли детали потока: [место, радиус]
@@ -2362,6 +2565,11 @@ func remove(id: int, burnt := false) -> void:
 		r.free.erase(id)
 		r.rev += 1
 	r.walls += 1
+	var d: Dictionary = _regions[p.den]
+	if p.den != p.rk:
+		d.ids.erase(id)
+		d.walls += 1
+		d.erase("first")
 	if r.live:
 		if p.owner_id >= 0:
 			p.body.remove_shape_owner(p.owner_id)
@@ -2369,15 +2577,17 @@ func remove(id: int, burnt := false) -> void:
 			p.owner_id = -1
 			if p.hid:
 				pass  # его и так не видно
-			elif stream and (r.get("calm", false) or not r.dirty):
-				_hush(r)
+			elif stream and (d.get("calm", false) or not d.dirty):
+				_hush(d)
 			else:
-				_soil(r)
-				r.calm = false
-		elif not p.hid and stream and (r.get("calm", false) or not r.dirty):
-			_hush(r)  # тело уже ушло целиком, см. shed, а картинку перерисовать надо
+				_soil(d)
+				d.calm = false
+		elif not p.hid and (stream or p.node is Fitted) and (d.get("calm", false) or not d.dirty):
+			_hush(d)  # тело уже ушло целиком, см. shed, а картинку перерисовать надо
 		if p.node:
 			p.node.queue_free()
+	elif p.den != p.rk and not p.hid:
+		_hush(d)
 	parts.erase(id)
 	p.pack.ids.erase(id)
 	p.pack.inner = []
@@ -2413,9 +2623,10 @@ func nail(p: Piece) -> void:
 
 
 func touch_region(p: Piece) -> void:
-	if p.v == null and _regions.has(p.rk):
-		_soil(_regions[p.rk])
-		_regions[p.rk].calm = false
+	if p.v == null and _regions.has(p.den):
+		_regions[p.den].erase("first")
+		_soil(_regions[p.den])
+		_regions[p.den].calm = false
 
 
 func stack_of(p: Piece) -> Dictionary:
@@ -2854,10 +3065,25 @@ func _patrol() -> void:
 		if _beat.is_empty():
 			break
 		var k: Vector3i = _beat.pop_back()
+		if not _regions.has(k):
+			continue
 		var r: Dictionary = _regions[k]
+		if r.has("den"):
+			if r.ids.is_empty():
+				if r.has("over") and not _swapping(k):
+					_raze(k)
+				continue
+			if not _towns_only(r):
+				if _region_dist(k) > 6.5 * REGION and not _swapping(k):
+					_scatter(k)
+					continue
+			elif not r.get("seen", false):
+				continue  # ещё или уже стоит моделью
 		if r.ids.is_empty() and not r.live:
 			continue
 		var d := _region_dist(k)
+		if r.has("den"):
+			d = 0.0  # спать ему незачем: свернут или разойдётся по участкам
 		if not r.live:
 			if d < 5.0 * REGION:
 				_asleep.append([d, k])
@@ -2982,6 +3208,9 @@ func _each_frame(dt: float) -> void:
 	var next: Variant = null
 	var best := INF
 	for k: Vector3i in _todo.keys():
+		if not _regions.has(k):
+			_todo.erase(k)
+			continue
 		var r: Dictionary = _regions[k]
 		if not r.live or not r.dirty:
 			_todo.erase(k)
@@ -3034,7 +3263,7 @@ func _each_frame(dt: float) -> void:
 		var d := _queue_gap(k, _held[k].want)
 		var carved := _carve(_held[k])  # спрашиваем каждого: так все резцы заняты сразу
 		carved = _pile_up(_held[k]) and carved
-		if d < best and carved and not (_held[k].nodes as Array).any(func(n: Variant) -> bool: return is_instance_valid(n) and n is Fitted and (n as Fitted).raw):
+		if d < best and carved and not (_held[k].nodes as Array).any(func(n: Variant) -> bool: return is_instance_valid(n) and n is Fitted and (n as Fitted).raw and not _held[k].lean.get(n, false)):
 			best = d
 			done = k
 	if (done == null or _later.size() > 3) and not _later.is_empty() and G.room(&"тени") and G.turn(&"тени участка"):

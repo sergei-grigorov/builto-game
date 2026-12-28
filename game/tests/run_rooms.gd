@@ -189,6 +189,6 @@ func _world(t: Node, seed_v: int) -> void:
 	for id in G.build.structure.near(at + Vector3(0, 1, 0), 3.5):
 		var p: Build.Piece = G.build.parts.get(id)
 		if p and p.data.has("nook"):
-			w[p.rk] = true
+			w[p.den] = true
 	t.ok(not w.is_empty() and w.keys().all(func(k: Vector3i) -> bool: return G.build._regions[k].get("room") != null), "утварь нарисована: участков %d" % w.size())
 	await t.shot("sr_world")

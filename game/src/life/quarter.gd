@@ -1865,6 +1865,7 @@ func _open(t: Town, i: int) -> void:
 			var o: Array = t.v.lots[k2]
 			if k2 != i and int(o[6]) == 1 and here.distance_squared_to(Vector2(o[0], o[2])) < 3600.0:
 				by.append(o.duplicate())
+	r.den = G.build.house(f * AABB(Vector3(-s.x * 0.5 - 0.6, -1.0, -s.y * 0.5 - 0.6), Vector3(s.x + 1.2, tall_of(l[4]) + 1.0, s.y + 1.2)))
 	r.plan = [foot, f, "%s:%d" % [t.v.id, i], float(l[1]) + 0.35, not Publics.is_key(l[4]), whole, l.duplicate(), i, by]
 	t.real[i] = r
 	t.dirty = true
@@ -1874,6 +1875,10 @@ func _open(t: Town, i: int) -> void:
 		var mine := _pieces_of(got)  # пока список у нас: дальше его разбирает игра
 		Build.preview(mine, [2], [false, true])  # таким дом встаёт на место своей модели
 		got.append(Build.kit(got[0]))
+		var out: Array[Build.Piece] = []
+		for q: Array in got[0]:
+			out.append(q[0])
+		got.append(Build.first(out, Build.tinted(mine)))
 		_cut_done.call_deferred(r, got)
 		# А подойдут ближе - вид понадобится подробнее. Считаем на своих копиях: сами детали уже у игры.
 		G.job(func() -> void:
@@ -1935,6 +1940,8 @@ static func _cut_done(r: Dictionary, got: Array) -> void:
 		r.loft = got[3]
 		if got.size() > 4 and got[4] != null:
 			r.kit = got[4]
+		if got.size() > 5:
+			r.first = got[5]
 
 
 ## Дом нужен целиком сейчас же, рабочего потока не ждём.
@@ -2134,6 +2141,9 @@ func _ask_swap(t: Town, i: int, r: Dictionary) -> void:
 		return
 	r.asked = true
 	r.core = (r.ids as Array).size()  # обстановку вносят потом
+	if r.has("first"):
+		G.build.dress(r.den, r.first)
+		r.erase("first")
 	G.build.stage(r.ids, true, _real_now.bind(t, i, r))
 
 
@@ -2234,6 +2244,7 @@ static func _weight(q: Array) -> int:
 
 ## Поставить одну деталь дома: [деталь, не касается ли земли], см. _cut.
 func _put(q: Array, r: Dictionary) -> int:
+	(q[0] as Build.Piece).den = r.get("den", Build.NOWHERE)
 	(q[0] as Build.Piece).hid = not r.get("seen", false)  # до подмены на экране одна модель
 	G.build.aloft = q[1]
 	G.build.flow = true
@@ -2305,9 +2316,11 @@ func _fold(t: Town, i: int, quick := false, gone := false) -> void:
 			if p and p.folk == 0:  # свои все деревенские
 				_keep(t, i)
 				return
+	if r.get("seen", false) and not quick and not gone and not cook(t.v.lots[i][4]):
+		return  # ставить на его место ещё нечего
+	if r.has("den"):
+		G.build.leave(r.den)
 	if r.get("seen", false) and not quick and not gone:
-		if not cook(t.v.lots[i][4]):
-			return  # ставить на его место ещё нечего
 		_cool(r)
 		t.real.erase(i)
 		t.going[i] = r

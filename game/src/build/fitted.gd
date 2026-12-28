@@ -108,8 +108,20 @@ var lean := false  # поодаль вместо окна стоит его пр
 
 ## Простая модель закрытого окна или двери прямой формы: [имя, место]. Пусто - издали рисовать нужно само окно.
 func afar() -> Array:
-	var d := piece.data
-	if d.has("paint") or d.get("open", false) or absf(_angle) > 0.02 or (d.poly as Array).size() != 4:
+	if absf(_angle) > 0.02:
+		return []
+	var q := Fitted.simple(piece)
+	if q.is_empty():
+		return []
+	if not G.has_mesh(q[0]):
+		G.keep_mesh(q[0], Quarter.lone(q[2], q[3]))
+	return [q[0], q[1]]
+
+
+## То же без узла и без сетки: [имя, место, что лепить, каким]. Мира не трогает.
+static func simple(p: Build.Piece) -> Array:
+	var d := p.data
+	if d.has("paint") or d.get("open", false) or (d.poly as Array).size() != 4:
 		return []
 	var lo := Vector2.INF
 	var hi := -Vector2.INF
@@ -120,17 +132,15 @@ func afar() -> Array:
 		if minf(absf(float(q[0]) - lo.x), absf(float(q[0]) - hi.x)) > 0.03 or minf(absf(float(q[1]) - lo.y), absf(float(q[1]) - hi.y)) > 0.03:
 			return []
 	var side := signf(float(d.get("out", 0)))
-	var name := "fit_%s_%d_%d" % [piece.item, int(side), int(d.shut) % SHUT.size() if d.has("shut") else -1] + ("_%x" % hash(manner(d)) if d.has("lat") or d.has("cap") or d.has("leaf") or d.has("style") else "")
-	if not G.has_mesh(name):
-		var like := {"out": side}
-		if d.has("shut"):
-			like.shut = d.shut
-		for k: String in MANNER:
-			if d.has(k):
-				like[k] = d[k]
-		G.keep_mesh(name, Quarter.lone(piece.item, like))
+	var name := "fit_%s_%d_%d" % [p.item, int(side), int(d.shut) % SHUT.size() if d.has("shut") else -1] + ("_%x" % hash(manner(d)) if d.has("lat") or d.has("cap") or d.has("leaf") or d.has("style") else "")
+	var like := {"out": side}
+	if d.has("shut"):
+		like.shut = d.shut
+	for k: String in MANNER:
+		if d.has(k):
+			like[k] = d[k]
 	var mid := (lo + hi) * 0.5
-	return [name, piece.xf * Transform3D(Basis.from_scale(Vector3((hi.x - lo.x) / LONE.x, (hi.y - lo.y) / LONE.y, 1.0)), Vector3(mid.x, mid.y, 0.0))]
+	return [name, p.xf * Transform3D(Basis.from_scale(Vector3((hi.x - lo.x) / LONE.x, (hi.y - lo.y) / LONE.y, 1.0)), Vector3(mid.x, mid.y, 0.0)), p.item, like]
 
 
 const MANNER: Array[String] = ["lat", "cap", "leaf", "style", "rim", "bare", "pair", "left"]

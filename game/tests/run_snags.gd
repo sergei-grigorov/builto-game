@@ -365,7 +365,7 @@ func _count(id: String, when: String) -> void:
 			var p: Build.Piece = G.build.parts.get(k)
 			if p and p.item == "log":
 				have += 1
-				rs[p.rk] = true
+				rs[p.den] = true
 		var need: int = _were.get_or_add(i, have)
 		if need == 0:
 			continue
@@ -381,7 +381,7 @@ func _count(id: String, when: String) -> void:
 		if not r.live or not r.get("seen", false):
 			blind.append("участок %s не показан" % k)
 			continue
-		var tinted := (r.ids as Array).any(func(q: int) -> bool: return (G.build.parts[q] as Build.Piece).data.has("paint") or (G.build.parts[q] as Build.Piece).data.has("back"))
+		var tinted: bool = r.get("paint", false) or (r.ids as Array).any(func(q: int) -> bool: return (G.build.parts[q] as Build.Piece).data.has("paint") or (G.build.parts[q] as Build.Piece).data.has("back"))
 		var want := {}
 		for q: int in r.ids:
 			var p: Build.Piece = G.build.parts[q]
