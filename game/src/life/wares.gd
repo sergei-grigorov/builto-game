@@ -244,6 +244,18 @@ class Gangway extends MeshInstance3D:
 				var o := body.create_shape_owner(body)
 				body.shape_owner_set_transform(o, Transform3D(Basis.IDENTITY, Vector3(x, top * 0.5, 0) - body.position))
 				body.shape_owner_add_shape(o, b)
+		# Поручни над верхней ступенью до самого леера сходни: между ними была щель, и с планширя рядом с доской ступали за борт.
+		var from := LAP - SILL - HEAD - 0.06
+		var to := TREAD
+		for z: float in [-0.53, 0.53]:
+			var o := body.create_shape_owner(body)
+			var b := BoxShape3D.new()
+			b.size = Vector3(to - from, 0.92, 0.05)
+			body.shape_owner_set_transform(o, Transform3D(Basis.IDENTITY, Vector3((from + to) * 0.5, drop + 0.42, z) - body.position))
+			body.shape_owner_add_shape(o, b)
+			for x: float in [to - 0.04, -SILL]:
+				Props.bar(u, Vector3(x, drop - (0.30 if x > 0.0 else 0.10), z), Vector3(x, drop + 0.80, z), 0.026, 0.026, Shaped.BARK, 12.0)
+			Props.cord(u, PackedVector3Array([Vector3(to - 0.04, drop + 0.76, z), Vector3((to - SILL) * 0.5, drop + 0.72, z), Vector3(-SILL, drop + 0.76, z), Vector3(from, drop + 0.74, z)]), 0.016, Shaped.ROPE)
 		_run = TREAD * n
 		_steps.mesh = Shaped.to_mesh(u)
 		_steps.top_level = true

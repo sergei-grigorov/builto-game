@@ -96,6 +96,9 @@ func run(t: Node, seed_v: int) -> void:
 				await t.sec(0.6)
 				if out == null or out.over:
 					break
+				if i % 10 == 9:
+					# Груз не сошёл - видно, на чём встало: где ноши, кто при деле, идут ли часы.
+					print("      разгрузка: час %.1f нога %s ноши %s рук на борту %d, берег %s, стоит %.0f, лодок %d, досок у соседей %d, монет у них %d" % [G.sky.hour(), tr.leg, out.lots.map(func(l: Dictionary) -> String: return "%s:%s%s" % [l.id, l.at, "!" if int(l.get("busy", 0)) != 0 else ""]), out.hands, out.land, out.stall, out.ferries.size(), int((w.get("stock", {}) as Dictionary).get("plank", 0)), int(w.coins)])
 			t.ok(out.over and int((w.get("stock", {}) as Dictionary).get("plank", 0)) > was, "товар на прилавке соседей: досок %d -> %d" % [was, int((w.get("stock", {}) as Dictionary).get("plank", 0))])
 			for i in 260:
 				G.sky.time += 0.02

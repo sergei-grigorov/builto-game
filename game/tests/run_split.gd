@@ -154,7 +154,10 @@ func _z() -> void:
 		T.get_tree().root.propagate_notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 		T.get_tree().root.propagate_notification(Node.NOTIFICATION_APPLICATION_RESUMED)
 		await T.sec(0.4)
-	T.ok(DisplayServer.window_get_size().x > 0, "окно пережило смену размера")
+	if DisplayServer.get_name() == "headless":
+		print("    без экрана окна нет: смену размера проверяет только прогон с отрисовкой")
+	else:
+		T.ok(DisplayServer.window_get_size().x > 0, "окно пережило смену размера")
 	await _cost("после смены размера", 3.0)
 
 
