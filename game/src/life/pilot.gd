@@ -73,6 +73,8 @@ var _trail: Array[Array] = []  # откуда пришли: [место, куд�
 
 
 func _track() -> void:
+	if _back:
+		return  # отход назад - не дорога вперёд: след укорачивают, а не пишут поверх
 	var p := v.global_position
 	var far := G.flat(p - (_trail[-1][0] as Vector3)).length() if not _trail.is_empty() else 0.0
 	if far > 6.0:
@@ -84,14 +86,19 @@ func _track() -> void:
 
 
 ## Корпусу никуда не пройти, а сюда он как-то вошёл: тем же следом и выходят, кормой вперёд. false - следа нет.
-func _retrace(b: Mate) -> bool:
+## far - на сколько метров: остальной след пригодится, если и оттуда не пройти.
+func _retrace(b: Mate, far := TRAIL) -> bool:
 	if _trail.size() < 6 or v._len >= 24.0 or G.flat(v.global_position - (_trail[0][0] as Vector3)).length() < 4.0:
 		return false
 	lane = []
-	for i in range(_trail.size() - 1, -1, -1):
-		if i % 3 == 0 and G.flat((_trail[i][0] as Vector3) - v.global_position).length() > 0.8:
-			lane.append([_trail[i][0], _trail[i][1], false])
-	_trail.clear()
+	var gone := 0.0
+	var was := v.global_position
+	while not _trail.is_empty() and gone < far:
+		var q: Array = _trail.pop_back()
+		gone += G.flat((q[0] as Vector3) - was).length()
+		was = q[0]
+		if (_trail.size() % 3 == 0 or gone >= far) and G.flat(was - v.global_position).length() > 0.8:
+			lane.append([q[0], q[1], false])
 	if lane.is_empty():
 		return false
 	if _log:
@@ -102,13 +109,25 @@ func _retrace(b: Mate) -> bool:
 	_from = v.global_position
 	_best = 1e9
 	_vain = 0.0
-	tries = 0
 	shove = _dir(lane[0][0])
 	G.say(Lang.t("%s: дальше не пролезть, отходим назад, как вошли") % b.m.name)
 	return true
 
 
 var _back := false  # идут назад своим следом
+var _jams := 0  # сколько раз застряли на одном и том же месте
+var _jam_at := Vector3.INF
+
+
+## Застряли снова. Отдаёт, который раз здесь же: отошли на пару корпусов и вернулись туда же - место то же самое.
+func _jam() -> int:
+	var p := v.global_position
+	_jams = _jams + 1 if _jam_at != Vector3.INF and G.flat(p - _jam_at).length() < 12.0 else 1
+	_jam_at = p
+	return _jams
+
+
+var _snag := false  # начали мерить дорогу вплотную к чужому судну
 
 
 ## Рулевой на вахте, велено идти. true - судном занят лоцман, а не паруса.
@@ -122,6 +141,8 @@ func steer(b: Mate, dt: float) -> bool:
 		_still = 0.0
 		_rest = 0.0
 		tries = 0
+		_back = false
+		_jams = 0
 		_asked = false
 		_begs = 0
 		_pin = 0.0
@@ -161,10 +182,17 @@ func steer(b: Mate, dt: float) -> bool:
 			_measure()
 		"path":
 			_keep(dt)
-			if _search():
+			var tight := _snag
+			_snag = false
+			if tight and _jam() < 4 and _retrace(b, 12.0):
+				pass  # вплотную к чужому борту не развернуться и дороги не промерить: сперва отходят от него
+			elif _search():
 				_set_off(b)
-			elif stage == "" and _rest > 40.0 and _retrace(b):
-				_rest = 0.0
+			elif stage == "" and _rest > 40.0:
+				if _retrace(b):
+					_rest = 0.0
+				elif v._len < 24.0:
+					G.folk.elder.voyage.bar(b.s)  # и отойти некуда или уже отходили: этим местом корпусу не пройти
 		"go":
 			_lead(b, dt)
 	return stage != ""
@@ -218,6 +246,7 @@ func _pinned(dt: float) -> bool:
 
 func _push_off(b: Mate) -> void:
 	_was_led = stage in ["go", "path"]
+	_back = false
 	stage = "fend"
 	if _came != Vector3.ZERO and _came.dot(_away) < 0.5:
 		_away = (_away - _came * 1.2).normalized()  # откуда пришли, там точно чисто: под мостки и меж свай дальше не лезут
@@ -383,6 +412,7 @@ func _fail(why: String, wait := 30.0) -> void:
 	if _log:
 		print("      РУЛЬ ", why, ", место ", v.global_position.snappedf(0.1))
 	stage = ""
+	_back = false
 	shove = Vector3.ZERO
 	lane = []
 	_rest = wait
@@ -781,8 +811,11 @@ func _open_path(margin: float) -> void:
 	_core = _shapes(-0.35)
 	_own = {}
 	_deep = {}
+	_snag = false
 	for c: Dictionary in _hits(_tight, _at, _yaw):
 		_own[_name(c)] = true
+		var o := c.collider as Vehicle
+		_snag = _snag or o != null and o.stowed != v and not _light(o)
 	for c: Dictionary in _hits(_core, _at, _yaw):
 		_deep[_name(c)] = true
 	_node = [[0, 0, 0, -1, 0.0]]
@@ -1143,7 +1176,15 @@ func _lead(b: Mate, dt: float) -> void:
 		if _log:
 			print("      РУЛЬ встали, раз ", tries, ", место ", c.snappedf(0.1), ", до точки %.1f м и %d°" % [gap, int(rad_to_deg(bend))])
 			_touch()
-		if tries > 6:
+		var same := _jam()
+		if same == 2 and _retrace(b, 15.0):
+			return  # второй раз на том же месте: в третий пойдут уже не отсюда
+		if same > 3 and not _route.is_empty() and v._len < 24.0:
+			_jams = 0
+			tries = 0
+			_fail("тем же местом не пройти", 20.0)
+			G.folk.elder.voyage.bar(b.s)
+		elif tries > 6:
 			tries = 0
 			_fail("не выйти", 60.0)
 		else:
