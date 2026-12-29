@@ -58,7 +58,10 @@ func _air(s: Squad) -> Array:
 		if q == null or q._steps.is_empty() == false and q._steps[0].has("ride") or (q.brain as Mate).trip != null:
 			continue
 		var p := q.global_position
-		if q.state != "sleep" and G.ray(p + Vector3(0, 0.5, 0), p - Vector3(0, 0.9, 0), G.SOLID | G.LAYER_LOOSE).is_empty() and absf(q.velocity.y) < 0.1:
+		# Щупают по ширине тела, а не одной точкой: на накате погреба он стоит на двух брёвнах, а между ними щель.
+		var held := [Vector3.ZERO, Vector3(0.2, 0, 0), Vector3(-0.2, 0, 0), Vector3(0, 0, 0.2), Vector3(0, 0, -0.2)].any(func(o: Vector3) -> bool: return not G.ray(p + o + Vector3(0, 0.5, 0), p + o - Vector3(0, 0.9, 0), G.SOLID | G.LAYER_LOOSE).is_empty())
+		if q.state != "sleep" and not held and absf(q.velocity.y) < 0.1:
+			print("      висит: %s, на полу %s, место %s, лезет через борт %s" % [m.name, q.is_on_floor(), p.snappedf(0.01), q.boarding != null])
 			out.append("%s висит на %.1f: %s %s" % [m.name, p.y - G.world.top(p.x, p.z), q.state, q._steps[0].do if not q._steps.is_empty() else "-"])
 	return out
 

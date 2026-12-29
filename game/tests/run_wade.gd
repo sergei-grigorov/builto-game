@@ -265,14 +265,22 @@ func _bridge(t: Node, v: Dictionary) -> void:
 				t.ok(there and swam > 0, "моста нет - вплавь" + (" с бревном" if heavy else ""))
 			G.folk.people.erase(q)
 			q.queue_free()
-		# Листы настила без свай расходятся на доски с новыми номерами: убирают целиком и всё, иначе мост остаётся и «моста нет» идут по нему.
-		G.build.lifting = true
-		for id: int in ids:
-			G.build.remove(id)
-		G.build.lifting = false
 		if off > 0.0:
+			# Срубили сваи: середина рушится, а не висит над рекой на одних гвоздях.
+			var mid := (a + b) * 0.5 + s * off
+			t.ok(Ford.decked(mid), "на сваях мост стоит")
+			for id: int in ids:
+				if G.build.parts.has(id) and (G.build.parts[id] as Build.Piece).item == "log":
+					G.build.remove(id)
+			t.ok(await t.till(func() -> bool: return not Ford.decked(mid), 15.0), "без свай середина моста упала")
+			# Настил разошёлся на доски с новыми номерами: остатки у берегов убирают целиком, иначе «моста нет» идут по ним.
+			G.build.lifting = true
+			for id: int in G.build.parts.keys():
+				var p: Build.Piece = G.build.parts[id]
+				if p.item in ["plank", "log"] and p.folk == 0 and G.flat(p.xf.origin - mid).length() < 20.0:
+					G.build.remove(id)
+			G.build.lifting = false
 			await t.sec(0.5)
-			t.ok(not Ford.decked((a + b) * 0.5 + s * off), "мост убран целиком")
 
 
 func _men(v: Dictionary) -> Array:

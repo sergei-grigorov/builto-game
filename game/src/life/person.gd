@@ -3485,13 +3485,24 @@ func _slide(p: Vector3) -> bool:
 	return false
 
 
+## На его месте уже лежат: берёт первое свободное в доме, хоть бы и до своего. Искали только дальше, и двое на последнем ложились друг в друга.
+func _find_slot() -> void:
+	if _slot < 0 or not _slept_on(_bunk().origin):
+		return
+	var was := _slot
+	for i in _beds():
+		_slot = (was + 1 + i) % _beds()
+		if not _slept_on(_bunk().origin):
+			return
+	_slot = was
+
+
 ## Кровать в двух шагах: подходит к ней и только потом ложится. true - ещё идёт.
 func _to_bed(d: float) -> bool:
 	if d > 45.0 or lodging != null:
 		return false
 	if brain == null:
-		while _slept_on(_bunk().origin) and _slot >= 0 and _slot < _beds() - 1:
-			_slot += 1  # место заняли, пока шёл: идёт сразу к свободному, а не ложится, где об этом узнал
+		_find_slot()  # место заняли, пока шёл: идёт сразу к свободному, а не ложится, где об этом узнал
 	var bed := _bunk().origin
 	var far := G.flat(bed - global_position).length()
 	if far < 0.9 and absf(bed.y - global_position.y) < 1.6 or Rim.leap(global_position, bed):
@@ -3713,10 +3724,11 @@ func _bunk() -> Transform3D:
 		var far := 2.9 + 1.3 * floorf(n / 7.0)
 		return _on_ground(village.fire + Vector3(cos(a), 0, sin(a)) * far, -a)
 	var beds: Array[Build.Piece] = []
+	var tent := str(village.style) == "tent"
 	for id in G.build.structure.near(home, 4.5):
 		var q: Build.Piece = G.build.parts.get(id)
-		if q and q.fix == "bed" and absf(q.xf.origin.y - home.y) < 1.7:
-			beds.append(q)  # своего этажа: у соседей снизу и сверху кровать на том же месте
+		if q and q.fix == "bed" and absf(q.xf.origin.y - home.y) < 1.7 and (not tent or G.flat(q.xf.origin - home).length() < 1.6):
+			beds.append(q)  # своего этажа: у соседей снизу и сверху кровать на том же месте. А в чуме и своего чума: до соседнего пять метров
 	if beds.is_empty():
 		_padded = true
 		return Transform3D(Basis(Vector3.UP, float(seed_v % 6)), home + Vector3(0.7 * me, -0.3, 0))
@@ -3760,8 +3772,7 @@ func _on_ground(p: Vector3, yaw: float) -> Transform3D:
 func _lie_down() -> void:
 	if lodging == null and brain == null and _roofed(home) and _late_t < 3 and G.flat(global_position - G.player.global_position).length() < 45.0:
 		# Пока укладывался, постель заняли или она дальше шага: ещё подойдёт, а не ляжет посреди двора.
-		while _slept_on(_bunk().origin) and _slot >= 0 and _slot < _beds() - 1:
-			_slot += 1
+		_find_slot()
 		if _bunk().origin.distance_to(global_position) > STRIDE and not newborn() and not Rim.leap(global_position, _bunk().origin):
 			_late_t += 1
 			state = "walk"
@@ -3773,9 +3784,8 @@ func _lie_down() -> void:
 	velocity = Vector3.ZERO
 	var t := _bunk()
 	if lodging == null and brain == null:
-		while _slept_on(t.origin) and _slot >= 0 and _slot < _beds() - 1:
-			_slot += 1  # занято: ложится на следующее
-			t = _bunk()
+		_find_slot()  # занято: ложится на свободное
+		t = _bunk()
 	if t.origin.distance_to(global_position) > STRIDE and not newborn() and not Rim.leap(global_position, t.origin):
 		t = _on_ground(global_position, _yaw)  # до постели так и не дошёл, а на него смотрят: ложится, где стоит
 	global_position = t.origin

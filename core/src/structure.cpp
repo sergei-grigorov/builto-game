@@ -3,10 +3,15 @@
 #include <algorithm>
 #include <cmath>
 #include <deque>
+#include <functional>
+#include <queue>
 #include <unordered_set>
 
 namespace builto {
 namespace {
+
+/// Какую долю изгиба цельной детали несёт стык, сбитый гвоздями или клиньями.
+constexpr float SPLICE = 1.0F / 3.0F;
 
 float dot(Vec3 a, Vec3 b) {
     return a.x * b.x + a.y * b.y + a.z * b.z;
@@ -388,6 +393,86 @@ void Structure::topple(const std::vector<const Node*>& group, std::vector<char>&
     }
 }
 
+std::vector<float> Structure::overhang(const std::vector<const Node*>& group,
+                                       const std::vector<char>& held, std::size_t whole) const {
+    constexpr float FAR = 1e9F;
+    std::vector<float> d(group.size(), FAR);
+    const auto in = [&](const Link& l) {
+        return l.node->mark == round_ && held[l.node->slot] != 0;
+    };
+    // Стоит то, под чем до самой земли есть опора.
+    std::vector<std::int32_t> line;
+    for (std::size_t i = 0; i < group.size(); ++i)
+        if (held[i] != 0 && (group[i]->p.grounded || i >= whole)) {
+            d[i] = 0;
+            line.push_back(static_cast<std::int32_t>(i));
+        }
+    for (std::size_t k = 0; k < line.size(); ++k)
+        for (const Link& l : group[line[k]]->links) {
+            if (!in(l) || d[l.node->slot] == 0)
+                continue;
+            const auto& up = l.node->links;
+            if (std::any_of(up.begin(), up.end(), [&](const Link& q) {
+                    return q.under && in(q) && d[q.node->slot] == 0;
+                })) {
+                d[l.node->slot] = 0;
+                line.push_back(l.node->slot);
+            }
+        }
+    if (line.size() == group.size())
+        return d;
+    // Прочее держится за соседей: от опоры идём по ним наружу, ближнее первым.
+    const auto arm = [](const Link& l) { return l.lo > 0 ? l.lo : l.hi < 0 ? -l.hi : 0.0F; };
+    std::vector<char> alone(group.size(), 0); // держится прямо за того, кто стоит
+    using Step = std::pair<float, std::int32_t>;
+    std::priority_queue<Step, std::vector<Step>, std::greater<>> next;
+    const auto reach_to = [&](const Node& n, const Link& l) {
+        // l - связь n с тем, за кого она держится: до касания вдоль себя и на свою ширину поперёк.
+        const Node& o = *l.node;
+        const Vec3 ax = n.p.ax[n.axis];
+        const Vec3 by = sub(o.p.pos, n.p.pos);
+        const float along = dot(by, ax);
+        Vec3 side{by.x - ax.x * along, 0, by.z - ax.z * along};
+        const float wide = std::sqrt(dot(side, side));
+        if (wide > 1e-3F)
+            side = {side.x / wide, 0, side.z / wide};
+        const float across = std::min(wide, 2 * reach(n.p, side));
+        const float flat = std::sqrt(ax.x * ax.x + ax.z * ax.z);
+        return std::hypot(arm(l) * flat, across);
+    };
+    const auto relax = [&](std::int32_t from) {
+        const Node& o = *group[from];
+        for (const Link& l : o.links) {
+            if (!in(l) || d[l.node->slot] == 0)
+                continue;
+            const Node& n = *l.node;
+            const auto back = std::find_if(n.links.begin(), n.links.end(),
+                                           [&](const Link& q) { return q.node == &o; });
+            if (back == n.links.end())
+                continue;
+            const float to =
+                std::max(1e-3F, d[from] + (d[from] > 0 ? arm(l) : 0.0F) + reach_to(n, *back));
+            if (to >= d[n.slot])
+                continue;
+            d[n.slot] = to;
+            alone[n.slot] = d[from] == 0 ? 1 : 0;
+            next.emplace(to, n.slot);
+        }
+    };
+    for (const auto i : line)
+        relax(i);
+    while (!next.empty()) {
+        const auto [far, i] = next.top();
+        next.pop();
+        if (far == d[i])
+            relax(i);
+    }
+    for (std::size_t i = 0; i < group.size(); ++i)
+        if (alone[i] != 0)
+            d[i] = -d[i];
+    return d;
+}
+
 std::vector<std::pair<std::int32_t, Part>> Structure::list() const {
     std::vector<std::pair<std::int32_t, Part>> out;
     out.reserve(parts_.size());
@@ -482,6 +567,7 @@ Verdict Structure::solve(const std::vector<std::int32_t>& seeds, std::size_t mos
         return p.p.pos.y != q.p.pos.y ? p.p.pos.y > q.p.pos.y : p.id < q.id;
     });
     std::vector<float> load(group.size(), 0.0F);
+    const std::vector<float> out = overhang(group, held, whole);
     std::vector<std::pair<float, float>> spans;
     for (const auto i : order) {
         const Node& n = *group[i];
@@ -557,6 +643,15 @@ Verdict Structure::solve(const std::vector<std::int32_t>& seeds, std::size_t mos
             for (const Link& l : n.links)
                 if (has(l) && l.gain > 0 && l.node->p.pos.y <= n.p.pos.y + 0.01F)
                     load[l.node->slot] += all * l.gain / cap;
+        }
+        // Без опоры под собой деталь - кусок общего пролёта: чем дальше до опоры, тем сильнее гнёт.
+        // Сбитое из кусков на изгиб слабее цельного бруса. Считают свой вес и то, что положили сверху:
+        // вес соседей по пролёту уже в его длине.
+        if (out[i] != 0 && flat && !n.p.roof) {
+            const float gap = 2 * std::fabs(out[i]);
+            const float bend = n.p.bend * (out[i] > 0 ? SPLICE : 1.0F);
+            worst = std::max(worst, (n.p.mass + n.p.extra) * 0.5F * gap * gap /
+                                        (std::max(2 * hl, 0.1F) * bend));
         }
         if (static_cast<std::size_t>(i) >= whole)
             continue;

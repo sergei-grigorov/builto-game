@@ -92,6 +92,11 @@ private:
     };
     static Link link(const Node& me, const Node& it);
     void topple(const std::vector<const Node*>& group, std::vector<char>& held) const;
+    /// Сколько метров по горизонтали от каждой детали до той, что стоит на опоре: ноль - стоит сама,
+    /// меньше нуля - висит на соседе, который стоит. whole - дальше этого номера край расчёта.
+    [[nodiscard]] std::vector<float> overhang(const std::vector<const Node*>& group,
+                                              const std::vector<char>& held,
+                                              std::size_t whole) const;
     /// Сетка соседей в несколько рядов: в каждом детали не длиннее её клетки. В одной на всех хватало одного киля или вала на город, чтобы
     /// вокруг каждой дощечки перебирали весь квартал.
     struct Spot {

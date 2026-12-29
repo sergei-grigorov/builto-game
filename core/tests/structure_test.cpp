@@ -288,3 +288,31 @@ TEST_CASE("Расчёт накоротке видит то, что сломал�
     CHECK(s.solve({100}, 5).fall == s.solve({100}).fall);
     CHECK(s.solve({100}, 5).fall.size() == 1);
 }
+
+TEST_CASE("Прибитый настил держится над рекой, только пока до опоры недалеко") {
+    // Доски встык, как мост: 2 м вдоль, 2,2 м поперёк, на обоих берегах лежат на земле.
+    const auto deck = [](int n, int pile) {
+        Structure s;
+        for (int i = 0; i < n; ++i) {
+            Part p = box(static_cast<float>(i) * 2.0F, 2.0F, 0, 1.03F, 0.05F, 1.1F, 235,
+                         i == 0 || i == n - 1);
+            p.bend = 5720;
+            p.joint = 520;
+            s.add(i, p);
+            if (pile > 0 && i % pile == 0)
+                s.add(100 + i, box(static_cast<float>(i) * 2.0F, 0.97F, 0, 0.13F, 0.97F, 0.13F, 70, true));
+        }
+        std::vector<std::int32_t> all;
+        for (int i = 0; i < n; ++i)
+            all.push_back(i);
+        return s.solve(all);
+    };
+    const Verdict far = deck(15, 0);
+    CHECK(!far.crack.empty());
+    CHECK(std::ranges::find(far.crack, 7) != far.crack.end()); // середина
+    CHECK(std::ranges::find(far.crack, 1) == far.crack.end()); // у берега держится
+    CHECK(deck(3, 0).crack.empty());
+    const Verdict stood = deck(15, 1);
+    CHECK(stood.crack.empty());
+    CHECK(stood.fall.empty());
+}
