@@ -15,7 +15,8 @@ var _seen := 0.0
 func _process(dt: float) -> void:
 	# Растёт плавно, даже если готовность скачет.
 	var was := _seen
-	_seen = move_toward(_seen, value, dt * maxf(0.35, (value - _seen) * 3.0))
+	# Долгий кадр не роняет сразу пять дощечек, а короткий рывок готовности растягивается на полсекунды.
+	_seen = move_toward(_seen, value, minf(dt, 0.05) * clampf((value - _seen) * 2.5, 0.03, 0.9))
 	if was != _seen:
 		queue_redraw()
 

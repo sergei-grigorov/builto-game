@@ -332,6 +332,15 @@ const KINDS: Array[String] = ["turf", "bare", "edge", "rock", "terrain"]
 const PAINTED: Array[String] = ["turf", "bare", "edge", "rock", "terrain", "turf:fine", "bare:fine", "edge:fine", "rock:fine", "terrain:fine"]
 
 
+## Складки у стены нет, точка на своём месте: у всей земли тот же склад вершин, что у мелкой сетки у ног (Bumps).
+## На снимках с телефона мелкая трава была зелёной, а сплошная, с тем же шейдером, но другим складом, - чёрной.
+static func _flat(n: int) -> PackedByteArray:
+	var out := PackedInt32Array()
+	out.resize(n)
+	out.fill(0x8000)
+	return out.to_byte_array()
+
+
 ## Из одной сетки ядра - по поверхности на каждый вид земли. Имена материалов лежат в метке.
 static func _mesh(parts: Array) -> ArrayMesh:
 	var m := ArrayMesh.new()
@@ -348,13 +357,14 @@ static func _mesh(parts: Array) -> ArrayMesh:
 		arr[Mesh.ARRAY_TEX_UV] = a[3]
 		arr[Mesh.ARRAY_TEX_UV2] = a[5]
 		arr[Mesh.ARRAY_CUSTOM0] = a[6]
+		arr[Mesh.ARRAY_CUSTOM1] = _flat((a[0] as PackedVector3Array).size())
 		arr[Mesh.ARRAY_INDEX] = a[8] if a.size() > 8 else a[4]  # те же треугольники, но соседние подряд: видеочип не считает общие вершины заново
 		var far := {}
 		if a.size() > 7:
 			for k in (a[7] as Array).size():
 				if (a[7][k] as PackedInt32Array).size() < (a[4] as PackedInt32Array).size():
 					far[THIN[k]] = a[7][k]
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], far, TURF)
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], far, TURF | Bumps.NEW)
 		mats.append(KINDS[i])
 	m.set_meta("mats", mats)
 	return m
@@ -374,7 +384,7 @@ func _each_frame(dt: float) -> void:
 		return
 	if not _after.is_empty():
 		(_after.pop_front() as Callable).call()
-	var limit := 4 if G.player == null or not G.player.active else 3
+	var limit := 12 if G.game != null and G.game.veiled else 4 if G.player == null or not G.player.active else 3  # за дощечкой кадры длинные, и куски ждали бы не потоков, а кадра
 	while _running < limit and not _want.is_empty():
 		var best: Vector3i
 		var bp := 1000
@@ -405,7 +415,8 @@ func _each_frame(dt: float) -> void:
 	_done = []
 	var got := _ripe
 	_ripe = []
-	var land: Array = _tiles_got.slice(0, 1 if G.player and G.player.active else 8)
+	var veil: bool = G.game != null and G.game.veiled  # за дощечкой загрузки: спешим, но кадр не занимаем целиком, иначе шкала стоит
+	var land: Array = _tiles_got.slice(0, 1 if G.player and G.player.active else 2 if veil else 8)
 	_tiles_got = _tiles_got.slice(land.size())
 	_lock.unlock()
 	for q: Array in land:
@@ -414,8 +425,9 @@ func _each_frame(dt: float) -> void:
 			_tiles[q[0]].set_meta("land", q[4])
 			_pack(_pack_of(q[0]))
 	var play: bool = G.player and G.player.active
+	var kneads := Time.get_ticks_usec()
 	for i in raw.size():
-		if i > 0 and play and raw[i].chunk != null:
+		if i > 0 and (play and raw[i].chunk != null or veil and Time.get_ticks_usec() - kneads > 6000):
 			_lock.lock()
 			_done = raw.slice(i) + _done  # формы новых кусков - по куску за кадр
 			_lock.unlock()
@@ -434,6 +446,8 @@ func _each_frame(dt: float) -> void:
 			_lock.unlock()
 			continue
 		var full := n > 0 and Time.get_ticks_usec() - began > most
+		if veil:
+			full = n > 0 and Time.get_ticks_usec() - began > 12000
 		while play and not full and not _stage(got[i]):
 			full = Time.get_ticks_usec() - began > most
 		if full:

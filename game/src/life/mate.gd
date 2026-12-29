@@ -8,6 +8,7 @@ var leave := false
 var ship: Vehicle = null
 var post: Dictionary = {}  # место на судне: {at, yaw}
 var _wait := 0.0
+var _ember := 0.0  # когда снова глянуть, не горит ли брошенный огонь
 var _rest := 0.0
 var _think := 0.0
 var _shot := 0.0
@@ -438,6 +439,19 @@ func _drive(q: Person, dt: float) -> Array:
 			var v := Brain.to(q, edge)
 			q.state = "walk" if v.length() > 2.5 else "idle"
 			return [v.normalized(), 3.0 if v.length() > 2.5 else 0.0]
+	if not q._steps.is_empty() and q._steps[0].has("embers"):
+		var out := q._follow(dt)
+		return [out, 2.1 if out != Vector3.ZERO else 0.0]
+	if q._steps.is_empty() and not Folk.storm() and not s._aboard(q):
+		_ember -= dt
+		if _ember < 0.0:
+			_ember = 2.0
+			var left := Kitchen.embers(q, s)  # огонь после готовки брошен: заливает любой, хоть сторож
+			if not left.is_empty():
+				q._steps = left
+				q._on = false
+				q._left = 0.0
+				return [Vector3.ZERO, 0.0]
 	if job == "follow":
 		return _follow(q)
 	if job == "stay":

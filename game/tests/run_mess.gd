@@ -110,6 +110,11 @@ func _b(t: Node) -> void:
 	t.ok(w.has("rake") and s.count("ash") >= 4, "золу сперва выгребли в запас: %d" % s.count("ash"))
 	# Все отошли, светло: притушить и прибрать.
 	await t.till(func() -> bool: return not f.lit and f.coals <= 0.0 and f.ash == 0, 30.0)
+	if f.lit or f.coals > 0.0 or f.ash > 0:
+		print("    нужен %s, занят %s, брошен %s, дров %.0f, до игрока %.0f м, сырьё %s" % [Kitchen.needed(f, null, s), Kitchen.held(f), f.has_meta("spent"), f.fuel, f.global_position.distance_to(P.global_position), Kitchen._raw(s)])
+		for m: Dictionary in s.mates:
+			var q := s.person(m)
+			print("      %s: %s" % [m.trade, "%s, до огня %.1f м, дела %s, отдых %.0f, ест %.0f" % [q.state, q.global_position.distance_to(f.global_position), q._steps.map(func(e: Dictionary) -> String: return str(e.do)), (q.brain as Mate)._rest, q._dine] if q else "нет"])
 	t.ok(not f.lit and f.coals <= 0.0 and f.ash == 0, "отстряпал, у огня никого - залил и выгреб: горит %s, угли %.0f, зола %d" % [f.lit, f.coals, f.ash])
 
 

@@ -72,7 +72,7 @@ func update_around(p: Vector3) -> void:
 		_lawn = Lawn.new()
 	# В игре - по шагу за кадр: всё сразу было бы рывком на каждой новой клетке.
 	_steps = [_far_around.bind(p), _stones_around.bind(c), _grass_around.bind(c), _lawn.around.bind(c)]
-	if G.player == null or not G.player.active and G.game.board == null:
+	if G.player == null or not G.player.active and not G.game.veiled:
 		while not _steps.is_empty():
 			(_steps.pop_back() as Callable).call()
 
@@ -147,6 +147,8 @@ func _each_frame(dt: float) -> void:
 		if _gap(k, 1, _at).x < _domain + 5.0:
 			if not (G.player and G.player.active):
 				_build_cell(k)
+				if G.game.veiled and Time.get_ticks_usec() - began > 8000:
+					break  # за дощечкой тоже по кадру: клетки, что не успели, посадим в следующем
 			elif _pressing.has(k):
 				_half = _plan_cell(k)
 			elif _plans.size() < PLANS:

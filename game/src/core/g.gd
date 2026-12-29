@@ -507,6 +507,9 @@ static var _posts: Array[Callable] = []
 ## Готовое от рабочих потоков: поставить узел, одеть сетку. Приходит оно пачками, и всё вставало в одном кадре. Теперь по два за кадр; пока
 ## копают, не ждём: край ямы и трава меняются вместе с землёй.
 static func post(fn: Callable) -> void:
+	if game != null and game.veiled:
+		_posts.append(fn)  # за дощечкой - тоже по очереди: разом они занимали кадр в полсекунды, и шкала стояла
+		return
 	if player == null or not player.active or terrain == null or not terrain._digs.is_empty():
 		var since := Laps.open()
 		fn.call()
@@ -517,6 +520,13 @@ static func post(fn: Callable) -> void:
 
 
 static func deliver() -> void:
+	if game != null and game.veiled:
+		var until := Time.get_ticks_usec() + 10000
+		while not _posts.is_empty() and Time.get_ticks_usec() < until:
+			var one: Callable = _posts.pop_front()
+			if one.is_valid():
+				one.call()
+		return
 	var most := maxi(2, _posts.size() / 8) if player != null and player.active else _posts.size()
 	for i in mini(most, _posts.size()):
 		var fn: Callable = _posts.pop_front()
@@ -584,6 +594,11 @@ static func room(what: StringName, since := 0) -> bool:
 
 static func cost(what: StringName, since: int) -> void:
 	_cost[what] = maxi(Time.get_ticks_usec() - since, int(int(_cost.get(what, 0)) * 0.9))
+
+
+## Есть ли готовое, что ещё не поставлено.
+static func waits() -> bool:
+	return not _posts.is_empty()
 
 
 ## Осталось ли что-нибудь в работе. Стоя ждать нельзя: рабочий поток сам ждёт кадра, когда отдаёт сетку видеосерверу, и оба встали бы
@@ -904,7 +919,7 @@ static func mat(name: String) -> ShaderMaterial:
 		match name:
 			"multi:built":
 				m.set_shader_parameter("roofed", 1.0)
-			"turf:fine", "bare:fine", "edge:fine", "rock:fine", "terrain:fine":
+			"turf", "turf:fine", "bare:fine", "edge:fine", "rock:fine", "terrain:fine":
 				m.set_shader_parameter("fine", 1.0)
 			"solid:ship", "multi:ship":
 				m.set_shader_parameter("tide", 1.0)

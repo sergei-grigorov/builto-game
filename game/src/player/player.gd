@@ -69,6 +69,7 @@ var _low := false
 var _crept := false  # выползает из шалаша: снаружи встанет сам
 var _shake := 0.0
 var _vy_was := 0.0
+var _sank := 0.0  # м/с, с которой он и правда опускался в прошлом шаге
 var _step := 0.0
 var _slow := 0.0
 var _roof_t := 0.0
@@ -317,6 +318,14 @@ func _physics_process(dt: float) -> void:
 func _each_step(dt: float) -> void:
 	if not active or dead:
 		return
+	if _landing > 0.0 and not _land(dt):
+		return
+	if vehicle == null and mount == null and not G.terrain.loaded(global_position):
+		return  # земли ещё нет: ни голод, ни вода его пока не трогают
+	if _slipped():
+		_rescue()
+		return
+	_seen_at = global_position
 	_slow -= dt
 	if _slow < 0.0:
 		_slow = 0.5
@@ -350,7 +359,7 @@ func _each_step(dt: float) -> void:
 	G.folk.jail.curb(self)
 	_move(dt)
 	G.folk.culprit.pin(self)
-	_unbury()
+	_unbury(dt)
 	_roof_t -= dt
 	if _roof_t < 0.0:
 		_roof_t = 0.7
@@ -358,15 +367,29 @@ func _each_step(dt: float) -> void:
 
 
 ## Землёй засыпало по пояс - выбираемся наверх, а не проваливаемся под мир.
-func _unbury() -> void:
+func _unbury(dt: float) -> void:
 	if deck == null and G.world.density(global_position + Vector3(0, 0.55, 0)) > 0.12:
+		if _sunk <= 0.0:
+			_hale = health
+		_sunk = _sunk + dt if G.world.density(global_position + Vector3(0, 1.4, 0)) > 0.12 else 0.0
+		if _sunk > 0.15:
+			_rescue()
+			return
 		var y := G.world.surface(global_position.x, global_position.z, global_position.y + 2.6)
 		if y > global_position.y and y < global_position.y + 2.7:
 			global_position.y = minf(y + 0.03, global_position.y + 0.25)
 			velocity.y = maxf(velocity.y, 0.0)
+	else:
+		_sunk = 0.0
+		if deck == null and not in_water and is_on_floor():
+			_firm = global_position
 
 
 func _ride_deck() -> void:
+	if deck and is_instance_valid(deck) and global_position.distance_to(_was_deck.origin) > deck._len + 30.0:
+		# Он сам уже далеко от палубы: её качка его больше не носит. Меряем от того места, где она была в прошлом шаге: судно могло
+		# пройти свой путь разом, пока игрок на нём спал, и тогда он едет с ним, а не остаётся в море.
+		deck = null
 	if deck and is_instance_valid(deck):
 		var now := deck.global_transform
 		var d := now * _was_deck.affine_inverse()
@@ -385,7 +408,7 @@ func come_aboard(v: Vehicle) -> bool:
 	if at == Vector3.INF:
 		return false
 	global_position = at + Vector3(0, 0.04, 0)
-	velocity = v.linear_velocity
+	velocity = Vector3.ZERO  # ход палубы он получает от неё самой, см. _ride_deck
 	want_jump = false
 	in_water = false
 	deck = v
@@ -536,10 +559,12 @@ func _move(dt: float) -> void:
 		collision_mask = (collision_mask & ~G.LAYER_VEHICLE) if afloat else (collision_mask | G.LAYER_VEHICLE)
 	if afloat:
 		_shove()
+	var y := global_position.y
 	move_and_slide()
+	var sank := (y - global_position.y) / maxf(dt, 0.001)
 	_find_deck()
 	if is_on_floor() and fly and not in_water:
-		var hit := -_vy_was
+		var hit := minf(-_vy_was, _sank + G9 * dt * 2.0)  # бьёт та скорость, с которой падал, а не та, что набежала на месте
 		if hit > 3.5:
 			_foot(2.0)
 		if hit > 11.5:
@@ -547,6 +572,7 @@ func _move(dt: float) -> void:
 			shake(0.8)
 		if hit > 3.0 and want_crouch == false:
 			acts.trample(global_position)
+	_sank = sank
 	if is_on_floor():
 		_step += Vector2(velocity.x, velocity.z).length() * dt
 		if _step > (1.9 if run else 1.55):
@@ -554,7 +580,7 @@ func _move(dt: float) -> void:
 			_foot(0.0)
 			G.trails.step(global_position, 3.0)
 	if global_position.y < -90.0:
-		global_position.y = G.world.top(global_position.x, global_position.z) + 1.0
+		_rescue()
 
 
 var _waded := 0.0  # столько секунд ещё считается, что стоит в воде
@@ -928,7 +954,7 @@ func drink(v: float) -> void:
 
 
 func hurt(dmg: float, why: String) -> void:
-	if dead or not active or dmg <= 0.0:
+	if dead or not active or dmg <= 0.0 or _landing > 0.0:
 		return
 	dmg *= 1.0 - bag.armor()
 	health -= dmg
@@ -947,7 +973,11 @@ func hurt(dmg: float, why: String) -> void:
 		_die(why)
 
 
+var died_of := ""  # от чего погиб в последний раз
+
+
 func _die(why: String) -> void:
+	died_of = why
 	health = 0.0
 	dead = true
 	rest = ""
@@ -968,8 +998,22 @@ func _die(why: String) -> void:
 
 func respawn() -> void:
 	rest = ""
-	var p: Vector3 = home if home != Vector3.INF else G.game.spawn
-	global_position = p + Vector3(0, 0.6, 0)
+	# Палуба, на которой погиб, ехала дальше: её качку переносило на очнувшегося за сотни метров, и он оказывался под землёй.
+	deck = null
+	vehicle = null
+	mount = null
+	climbing = false
+	_held = {}
+	_pass = {}
+	in_water = false
+	_sunk = 0.0
+	_firm = Vector3.INF
+	set_physics_process(true)
+	if home != Vector3.INF and home == _home_for and not _berth_lives():
+		home = Vector3.INF  # судна с его койкой больше нет
+	_aim = _home_ship.global_transform * _home_at if _berth_lives() else Perch.ground(home if home != Vector3.INF else G.game.spawn)
+	_landing = 0.001
+	global_position = _aim
 	reset_physics_interpolation()
 	velocity = Vector3.ZERO
 	health = 60.0
@@ -982,6 +1026,89 @@ func respawn() -> void:
 	ill = 0.0
 	drunk = 0.0
 	dead = false
+
+
+var _home_ship: Variant = null  # судно, на котором его койка
+var _home_at := Vector3.ZERO  # и где она на нём
+var _home_for := Vector3.INF  # для какого home это записано: дом могли сменить
+var _landing := 0.0  # с: очнулся, но под ногами ещё не всё встало. Больше нуля - ждёт, и ничто его не ранит
+var _aim := Vector3.INF
+var _firm := Vector3.INF  # где последний раз твёрдо стоял
+var _sunk := 0.0  # с: сколько уже весь в толще земли
+var _hale := 0.0  # и сколько было здоровья, когда туда попал
+
+
+var _seen_at := Vector3.INF  # где был в прошлый шаг
+
+
+## Разом оказался глубоко под землёй: сам за один шаг туда не попадают, значит, его занесло. Проверяем раньше всякого урона: внизу
+## бывает и лава, и он умирал в ней прежде, чем его находили в толще.
+func _slipped() -> bool:
+	if _seen_at == Vector3.INF or global_position.distance_squared_to(_seen_at) < 144.0 or vehicle != null or mount != null or deck != null or rest != "":
+		return false
+	return G.world.top(global_position.x, global_position.z) - global_position.y > 6.0
+
+
+func _berth_lives() -> bool:
+	return home != Vector3.INF and home == _home_for and is_instance_valid(_home_ship) and not (_home_ship as Vehicle).lost and not (_home_ship as Vehicle).sunk
+
+
+## Где просыпаться: у этой постели. ship - судно, если она на нём.
+func settle_home(q: Build.Piece, ship: Vehicle = null) -> void:
+	home = q.xf.origin + Vector3(0, 0.6, 0) + q.xf.basis.x * 0.9
+	_home_ship = ship
+	_home_for = home if ship else Vector3.INF
+	_home_at = ship.global_transform.affine_inverse() * home if ship else Vector3.ZERO
+
+
+## Очнулся: ждёт, пока под ним появится опора, и только тогда встаёт. true - стоит, живёт дальше.
+func _land(dt: float) -> bool:
+	_landing += dt
+	velocity = Vector3.ZERO
+	var on := _berth_lives()
+	if on:
+		_aim = _home_ship.global_transform * _home_at
+	global_position = _aim
+	if not G.terrain.loaded(_aim) or not on and not G.terrain.loaded(_aim - Vector3(0, 1.5, 0)):
+		return false
+	var p := Perch.stand(_aim)
+	if p == Vector3.INF:
+		if _landing < 6.0:
+			return false  # земля есть, а пол дома или палуба ещё встают
+		_landing = 0.001
+		if on:
+			_home_ship = null
+			home = Vector3.INF
+		# Здесь встать негде: под открытым небом рядом, а нет и там - у начала пути.
+		var up := Perch.ground(Vector3(_aim.x, G.world.top(_aim.x, _aim.z) + 0.05, _aim.z))
+		_aim = up if up.distance_to(_aim) > 0.5 else Perch.ground(G.game.spawn)
+		return false
+	global_position = p
+	if on:
+		deck = _home_ship
+		_was_deck = deck.global_transform
+	_firm = p
+	_seen_at = p
+	_landing = 0.0
+	reset_physics_interpolation()
+	return true
+
+
+## Весь в толще земли и сам не выбрался: снова там, где стоял, а нельзя - наверху. Не ранит: виноват мир, а не он.
+func _rescue() -> void:
+	if _sunk > 0.0:
+		health = maxf(health, _hale)
+	_sunk = 0.0
+	deck = null
+	climbing = false
+	_aim = _firm if _firm != Vector3.INF and _firm.distance_to(global_position) < 60.0 and G.world.density(_firm + Vector3(0, 0.9, 0)) < 0.0 else Perch.ground(Vector3(global_position.x, G.world.top(global_position.x, global_position.z) + 0.05, global_position.z))
+	_firm = Vector3.INF
+	_landing = 0.001
+	global_position = _aim
+	velocity = Vector3.ZERO
+	reset_physics_interpolation()
+	if G.game.auto:
+		print("    провалился под землю: поднят к ", _aim.snappedf(0.1))
 
 
 ## Везут: тело замирает, место каждый кадр ставит тот, кто везёт. Вода считается в физике, а она стоит, поэтому «в воде» снимаем сами:
@@ -1011,6 +1138,9 @@ func leave_vehicle() -> void:
 		global_position = (v.global_transform * _seat).origin + Vector3(0, 0.25, 0)
 		deck = v
 		_was_deck = v.global_transform
+	# С палубой он едет и так, см. _ride_deck: дай ему ещё и скорость судна - и он ударился бы о доски, на которых стоит.
+	velocity = Vector3.ZERO
+	_sank = 0.0
 	reset_physics_interpolation()
 
 
@@ -1146,7 +1276,12 @@ func felled(dmg: float, push: Vector3, why: String) -> void:
 
 
 func save() -> Dictionary:
-	return {"p": G.arr(global_position), "yaw": yaw, "pitch": pitch, "health": health, "food": food, "thirst": thirst, "energy": energy, "fresh": fresh, "rested": rested, "warmth": warmth, "ill": ill, "home": null if home == Vector3.INF else G.arr(home), "bag": bag.save()}
+	var out := {"p": G.arr(global_position), "yaw": yaw, "pitch": pitch, "health": health, "food": food, "thirst": thirst, "energy": energy, "fresh": fresh, "rested": rested, "warmth": warmth, "ill": ill, "home": null if home == Vector3.INF else G.arr(home), "bag": bag.save()}
+	if _berth_lives():
+		var i: int = G.game.hulls().find(_home_ship as Vehicle)
+		if i >= 0:
+			out.home_on = [i, G.arr(_home_at), G.arr((_home_ship as Vehicle).global_transform * _home_at)]
+	return out
 
 
 func restore(d: Dictionary) -> void:
@@ -1163,4 +1298,9 @@ func restore(d: Dictionary) -> void:
 	warmth = d.warmth
 	ill = d.ill
 	home = Vector3.INF if d.home == null else G.vec(d.home)
+	var on: Array = d.get("home_on", [])
+	if home != Vector3.INF and not on.is_empty():
+		_home_at = G.vec(on[1])
+		_home_ship = G.game.host_of(int(on[0]), _home_at, G.vec(on[2]))
+		_home_for = home if _home_ship != null else Vector3.INF
 	bag.restore(d.bag)
