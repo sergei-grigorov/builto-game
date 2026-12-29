@@ -676,7 +676,7 @@ static func port(edge: Array, side: float, mat := "plank") -> Array:
 			for k in 3:
 				out.append(_p("plank", Vector3(x, y, z + 0.15 - k * 1.0), Vector3(3.0, 0.08, 0.98)))
 		if i % 3 == 1:
-			for q: Array in pier(11):
+			for q: Array in pier(int(Dockside.WHARF)):
 				q[1] = Transform3D(Basis.IDENTITY, Vector3(x, 0, z - 2.75)) * (q[1] as Transform3D)
 				out.append(q)
 		elif i % 3 == 2:

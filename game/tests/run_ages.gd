@@ -46,11 +46,16 @@ func run(t: Node, seed_v: int) -> void:
 	Ages.owe(home)
 	print("    задолжали ", home.get("owed", {}), " предел ", Ages.limit(home), " темп %.2f" % Ages.pace(home))
 	var worst := 0
-	while Ages.pending(home):
+	var steps := 0
+	# Чертёж дома и место под него готовит рабочий поток, а ответ сдаёт между кадрами. Кадры идут, как в игре: без них ждали бы вечно.
+	while Ages.pending(home) and Time.get_ticks_msec() - t0 < 240000:
 		var t1 := Time.get_ticks_msec()
 		Ages.work(home, 10)
 		worst = maxi(worst, Time.get_ticks_msec() - t1)
-	print("    достройка %d мс, самый долгий шаг %d мс" % [Time.get_ticks_msec() - t0, worst])
+		steps += 1
+		await t.get_tree().process_frame
+	print("    достройка %d мс, шагов %d, самый долгий %d мс" % [Time.get_ticks_msec() - t0, steps, worst])
+	t.ok(not Ages.pending(home), "достроили всё, что задолжали: осталось %s, кладут %s" % [home.get("owed", {}), home.get("laying", "")])
 	# Дома, которым не нашлось места, в счёт больше не идут: растут настолько, насколько есть куда.
 	t.ok(home.done.size() > was + 4 and int(home.pop) > pop, "за 30 дней: построек %d -> %d, жителей %d -> %d" % [was, home.done.size(), pop, int(home.pop)])
 	t.ok(home.knows.has("brick") and home.knows.has("tiles"), "кирпич и черепица в ходу")

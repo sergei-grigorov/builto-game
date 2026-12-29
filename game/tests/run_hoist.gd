@@ -384,7 +384,7 @@ func _gaps(l: Lading.Lift) -> float:
 
 ## Ход подъёма до конца: сколько раз чужой оказался на борту, стропил ли кто из чужих, что за шаги были.
 func _watch(t: Node, l: Lading.Lift, aliens: Array, most := 90.0) -> Dictionary:
-	var r := {"why": [], "over": 0, "aid": 0, "legs": {}, "jump": _gaps(l), "out": 0}
+	var r := {"why": [], "over": 0, "aid": 0, "legs": {}, "jump": _gaps(l), "out": 0, "low": 0.0}
 	Engine.time_scale = 3.0
 	var end: float = Time.get_ticks_msec() + most * 1000.0
 	while not l.over and Time.get_ticks_msec() < end:
@@ -400,6 +400,8 @@ func _watch(t: Node, l: Lading.Lift, aliens: Array, most := 90.0) -> Dictionary:
 			r.why.append(how + ", ждали %.0f с, шаги %s" % [l._wait, aliens.map(func(q: Variant) -> String: return "%s %d на %.1f" % [(q as Person).state, (q as Person)._steps.size(), (q as Person).global_position.y] if is_instance_valid(q) else "нет")])
 		if l.now().n == "strap" and l.leg == l._shore_end() and l.aids.any(func(h: Lading.Hand) -> bool: return h.there):
 			r.aid += 1
+		if is_instance_valid(l.node) and l.leg <= l._shore_end():
+			r.low = minf(r.low, l.node.global_position.y - l._size().y * 0.5 - quay.global_position.y - 0.5)
 		if is_instance_valid(l.node):
 			var p := v.global_transform.affine_inverse() * l.node.global_position
 			r.out += int(absf(p.x) > v._wide * 0.5 + 0.2)
@@ -439,6 +441,7 @@ func _receive(t: Node) -> void:
 	t.ok(r.over == 0, "чужих на борту не было: %d" % r.over)
 	print("    стропальщики: ", r.why)
 	t.ok(r.aid > 0, "застропили они: %d" % r.aid)
+	t.ok(r.low > -0.15, "по причалу катили поверху, а не сквозь настил: ниже настила на %.2f м" % -r.low)
 	t.ok(l.end == "" and r.jump < 0.2, "груз шёл без скачков: %.2f %s" % [r.jump, l.end])
 	await t.till(func() -> bool: return not got.is_empty(), 60.0)  # команда ещё расходится по местам
 	t.ok(got == ["port"] and Lading.Guns.guns(v).size() == had + 1, "встала к пустому люку: %s" % [got])

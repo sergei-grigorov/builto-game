@@ -808,7 +808,7 @@ func _helm() -> void:
 			turn = _ship.global_rotation.y
 			stood = 0.0
 		# Дорогу корпусу ищут по часам, а не по игровому времени: на ускорении эта секунда идёт за четверть.
-		stood += 0.25 if _ship.pilot and _ship.pilot.stage in ["wide", "back", "path"] else 1.0
+		stood += 0.25 if E.voyage.holds(c) or _ship.pilot and _ship.pilot.stage in ["wide", "back", "path"] else 1.0  # и пока мир достраивает берег впереди
 		worst = maxf(worst, stood)
 		if stood > 40.0 or gone > far * 0.5:
 			break
@@ -821,7 +821,15 @@ func _helm() -> void:
 			print("      до точки %.0f м из %d, курс %.2f нос %.2f, ход %.1f, паруса %.1f, поднято %s, вода %.2f, люди %s, мель у носа %s, глубина %.1f, осадка %.1f, лоцман %s, ведут %s, отрезков %d" % [G.flat(a - _ship.global_position).length(), E.voyage.pilot.way.size(), c.course, _ship.global_rotation.y, _ship.linear_velocity.length(), c.canvas, _ship.rig.spars.map(func(p: Build.Piece) -> float: return snappedf(p.data.get("up", -1.0), 0.1)), _ship.water, act, c.lee, Seaway.depth(_ship.global_position), _ship.draft(), _ship.pilot.stage if _ship.pilot else "-", _ship.pilot.shove.snappedf(0.1) if _ship.pilot else "-", _ship.pilot.lane.size() if _ship.pilot else 0])
 	Engine.time_scale = 1.0
 	OS.unset_environment("BUILTO_HELM")
-	T.ok(gone > far * 0.5 or _ship.moored and G.flat(_ship.global_position).distance_to(G.flat(dock)) < 30.0, "идёт по дороге рейса: было %.0f м, прошли %.0f, осталось %.0f, на якоре %s, место %s" % [far, gone, left, _ship.moored, _ship.global_position.snappedf(0.1)])
+	# Проход бывает занят: чужое судно встало у пристани посреди протоки. Тогда честный исход - якорь и доклад, а не давка; но только если оно там и правда есть.
+	var foe := ""
+	for n: Node in G.game.vehicles.get_children():
+		var o := n as Vehicle
+		if E.voyage.barred != "" and o and o != _ship and o._len > 6.0 and o.global_position.distance_to(_ship.global_position) < 35.0:
+			foe = "%.0f м, чьё «%s», на якоре %s, в %.0f м" % [o._len, o.folk, o.moored, o.global_position.distance_to(_ship.global_position)]
+	if foe != "":
+		print("      проход занят: судно ", foe, "; сказали: ", G.told.slice(-2))
+	T.ok(foe != "" and _ship.moored or gone > far * 0.5 or _ship.moored and G.flat(_ship.global_position).distance_to(G.flat(dock)) < 30.0, "идёт по дороге рейса: было %.0f м, прошли %.0f, осталось %.0f, на якоре %s, место %s" % [far, gone, left, _ship.moored, _ship.global_position.snappedf(0.1)])
 	T.ok(worst < 40.0, "нигде не застряло: дольше всего ни с места %.0f с" % worst)
 	var off := Vector2(v.shore[0], v.shore[1]).distance_to(G.flat(_ship.global_position))
 	T.ok(off <= Voyage.HOME or E.voyage.give_back() != "", "вдали от дома не вернёшь: до него %.0f м" % off)

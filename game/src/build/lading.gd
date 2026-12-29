@@ -382,7 +382,10 @@ static func trail(a: Vector3, b: Vector3) -> Array:
 		for k in range(1, n + 1):
 			var p := from.lerp(to, float(k) / n)
 			if k < n:
-				p.y = G.world.surface(p.x, p.z, p.y + 1.2)
+				# Над водой путь лежит по настилу, а не по дну под ним: пушка уходила сквозь причал, и грузчики падали следом в воду.
+				var low := G.world.surface(p.x, p.z, p.y + 1.2)
+				var h := G.ray(Vector3(p.x, p.y + 1.2, p.z), Vector3(p.x, minf(low, p.y) - 0.1, p.z), G.LAYER_TERRAIN | G.LAYER_BUILD)
+				p.y = low if h.is_empty() else maxf(low, (h.position as Vector3).y)
 			out.append(p)
 	return out
 
