@@ -328,6 +328,25 @@ func _where() -> Array:
 	return [on, c.heads() - on, c.heads()]
 
 
+## Что мешает посадке: где шлюпка, какой у неё шаг, кого ждёт и далеко ли те, кто на берегу.
+func _state(c: Squad) -> void:
+	var p := c.passage
+	print("      план «%s», «%s», опоздавшие %s, в пути %s, рядовых %d (на берегу %d), сошли %s, берег %s, судно %s ход %.1f" % [p._plan, p.mode, p.late, p.drift.map(func(g: Dictionary) -> String: return "%s %d" % [g.by, g.men.size()]), c.rest.size(), p.ashore().size(), c.ashore, c.depot.snappedf(0.1), ship.global_position.snappedf(0.1), ship.linear_velocity.length()])
+	for l in c.boats:
+		print("      шлюпка %s %.0f с у %s, глубина %.1f, до борта %.0f, отрезков %d, людей %d, гребцов %d, мест %d" % [l._step, l._t, l.global_position.snappedf(0.1), Seaway.depth(l.global_position), l.global_position.distance_to(ship.global_position), l._way.size(), l.men.size(), l.oar.size(), l._seats.size()])
+	var row := []
+	for m: Dictionary in c.mates:
+		var q := c.person(m)
+		if q == null:
+			row.append("%s: тела нет" % m.name)
+		elif not c._aboard(q):
+			var near := INF
+			for l in c.boats:
+				near = minf(near, l.global_position.distance_to(q.global_position))
+			row.append("%s %s до шлюпки %.0f, глубина %.1f, ход %.1f, лезет %s, шаги %s, дорога %d, несёт %s" % [m.name, q.state, near, Seaway.depth(q.global_position), q.velocity.length(), q.boarding != null, q._steps.map(func(e: Dictionary) -> String: return str(e.get("do", ""))), q._way.size(), (q.brain as Mate).haul != null or (q.brain as Mate).trip != null])
+	print("        ", "; ".join(row.slice(0, 6)))
+
+
 ## Самый большой скачок любого человека отряда за секунду.
 func _leap(was: Dictionary) -> float:
 	var top := 0.0
@@ -374,6 +393,8 @@ func _voyage(n: int) -> void:
 		leap = maxf(leap, _leap(was))
 		if t % 60 == 0:
 			print("    %d с: %s шлюпок %d" % [t, _where(), c.boats.size()])
+		if t % 20 == 0 and t < 700:
+			_state(c)
 	T.ok(_where()[0] == n and s.mates.is_empty(), "на борту %d из %d за %d с" % [_where()[0], n, t])
 	print("    ", c.command("shore"))
 	T.ok(c.ashore and not c.boats.is_empty(), "шлюпки пошли к берегу: %d" % c.boats.size())
