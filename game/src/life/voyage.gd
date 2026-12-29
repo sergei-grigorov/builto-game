@@ -425,7 +425,8 @@ static func _walls(from: Vector3, to: Vector3, but: Vehicle) -> Array:
 	return out
 
 
-const RAW := 60.0  # м: ближе этого к месту, где деревня ещё встаёт, идут самым малым
+const RAW := 80.0  # м: ближе этого к месту, где деревня ещё встаёт, не идут, а ждут
+const LOOK_ROUND := 45.0  # с: дольше не ждут, крадутся самым малым
 
 
 ## Деревня у воды рядом с этой точкой, которую мир ещё не достроил: какие у неё мостки, пока не знает никто.
@@ -502,13 +503,22 @@ var _shores_t := 0.0
 ## Что построено у воды вокруг: деревню за поворотом мир достраивает, только когда к ней подойдут, и пристань встаёт поперёк уже выбранной дороги.
 static func _coast(p: Vector3) -> String:
 	var out := []
-	for id: String in G.folk._live:
-		var v: Dictionary = G.folk.villages.get(id, {})
+	for id: String in G.folk.villages:
+		var v: Dictionary = G.folk.villages[id]
 		if v.get("shore") != null and G.flat(p).distance_to(Vector2(v.shore[0], v.shore[1])) < 260.0:
 			var done: Array = v.get("done", [])
-			out.append("%s%s%s%s" % [id, "pier" in done, "wharf" in done, "port" in done])
+			out.append("%s%s%s%s%s" % [id, "pier" in done, "wharf" in done, "port" in done, Ages.pending(v)])
 	out.sort()
 	return " ".join(out)
+
+
+var _hold_on := false  # стоят перед недостроенным берегом
+var _waits := -1  # с какого мига
+
+
+## Велено ли этому судну в рейсе постоять.
+func holds(c: Squad) -> bool:
+	return _hold_on and not pilot.is_empty() and is_same(pilot.crew, c)
 
 
 ## Берега изменились - дорогу меряют снова, от того места, где судно. Пока ищут, идут по прежней.
@@ -565,6 +575,8 @@ func _steer(_dt: float) -> void:
 			G.say(bad, "bad")
 			return
 		pilot = {"crew": c, "to": j.to, "way": j.way, "from": c.vessel.global_position}
+		_hold_on = false
+		_waits = -1
 		G.say(Lang.t("%s: беру курс %s") % [_voice(c), j.name], "ok")
 	if pilot.is_empty():
 		return
@@ -596,6 +608,14 @@ func _steer(_dt: float) -> void:
 	c.canvas = 1.0 if left > 70.0 else 0.4 if left > 28.0 else 0.22
 	if G.folk.villages.values().any(func(v: Dictionary) -> bool: return _raw(v, p, RAW)):
 		c.canvas = minf(c.canvas, 0.22)  # впереди берег ещё строится: крадутся, пока не видно, что на нём
+		var now := Time.get_ticks_msec()
+		if _waits < 0:
+			_waits = now
+			G.say(Lang.t("%s: берег незнакомый, постоим, осмотримся") % _voice(c))
+		_hold_on = now - _waits < int(LOOK_ROUND * 1000.0)
+	elif _path.is_empty():
+		_hold_on = false  # берег встал, и дорога мимо него уже измерена
+		_waits = -1
 
 
 # --- гость

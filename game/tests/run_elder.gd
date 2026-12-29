@@ -808,7 +808,7 @@ func _helm() -> void:
 			turn = _ship.global_rotation.y
 			stood = 0.0
 		# Дорогу корпусу ищут по часам, а не по игровому времени: на ускорении эта секунда идёт за четверть.
-		stood += 0.25 if _ship.pilot and _ship.pilot.stage in ["wide", "back", "path"] else 1.0
+		stood += 0.25 if E.voyage.holds(c) or _ship.pilot and _ship.pilot.stage in ["wide", "back", "path"] else 1.0  # и пока мир достраивает берег впереди
 		worst = maxf(worst, stood)
 		if stood > 40.0 or gone > far * 0.5:
 			break

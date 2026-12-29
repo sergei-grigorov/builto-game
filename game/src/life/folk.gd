@@ -2533,6 +2533,7 @@ func _water_work(v: Dictionary, k: String) -> void:
 		var t := Transform3D(Basis(Vector3.UP, yaw), p - Vector3(cos(a), 0, sin(a)) * 2.0)
 		for q: Array in list:
 			q[1] = t * (q[1] as Transform3D)
+			_drive_pile(q)
 		v.queue = list
 		v.site = p - Vector3(cos(a), 0, sin(a)) * 3.0
 	elif k in ["port", "wharf"]:
@@ -2558,6 +2559,18 @@ func _port_side(v: Dictionary) -> float:
 	var y := _yard(v)
 	var t := _shore_xf(v)
 	return -1.0 if not y.is_empty() and (t.affine_inverse() * Vector3(y[0], t.origin.y, y[1])).x > 0.0 else 1.0
+
+
+## Свая доходит до дна: чертёж даёт ей 3.8 м, а у конца мостков бывает глубже. Не достав до дна, она висела ни на чём и падала.
+static func _drive_pile(q: Array) -> void:
+	var t: Transform3D = q[1]
+	var size: Vector3 = q[2]
+	if q[0] != "log" or absf(t.basis.x.normalized().y) < 0.9 or t.origin.y > G.world.water_level(t.origin.x, t.origin.z):
+		return  # не свая: бревно лежит или стоит на настиле, как столб крана
+	var top := t.origin.y + size.x * 0.5
+	var low := minf(G.world.height(t.origin.x, t.origin.z) - 0.6, t.origin.y - size.x * 0.5)
+	q[1] = Transform3D(t.basis, Vector3(t.origin.x, (top + low) * 0.5, t.origin.z))
+	q[2] = Vector3(top - low, size.y, size.z)
 
 
 ## Где идёт деревенская пристань: [по какую сторону от причала, где по каждому её пролёту начинается вода]. Считают один раз: по этой
@@ -2619,6 +2632,7 @@ func _quay(v: Dictionary, t: Transform3D, grand := false) -> void:
 	var list := Blueprint.port(edge, side, wharf_of if wharf_of != "" else "block" if v.style == "stone" and Ages.crafts(v) > 1 else mats[absi(hash(str(v.id) + "wharf")) % mats.size()])
 	for q: Array in list:
 		q[1] = t * (q[1] as Transform3D)
+		_drive_pile(q)
 		if q[0] == "block" and (q[2] as Vector3).y > 3.0:
 			# Каменный столб доходит до дна.
 			var o: Vector3 = (q[1] as Transform3D).origin
