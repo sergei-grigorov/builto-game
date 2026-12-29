@@ -255,6 +255,8 @@ func tick(dt: float) -> void:
 			start(m)
 	for k: String in runs.keys():
 		var r: Run = runs[k]
+		if r.home and not r.men.any(func(o: Dictionary) -> bool: return o in c.s.mates):
+			_nobody(r)
 		if not r.m in c.s.mates and not r.m.has("me") and not r.home or not r.m.has("held") and not r.home and G.sky.time > r.gaze:
 			stop(r.m)
 			continue
@@ -767,6 +769,14 @@ func _homeward(r: Run) -> void:
 		if is_instance_valid(r.bonds):
 			r.bonds.queue_free()
 		runs.erase(Court.key(r.m))
+
+
+## Конвойные погибли на берегу: вернуться некому. Команда их больше не ждёт, а шлюпка лежит, пока на неё смотрят.
+func _nobody(r: Run) -> void:
+	r.home = false
+	r.men = []
+	if is_instance_valid(r.boat):
+		r.boat.forsake()
 
 
 ## Сдали страже: теперь он сиделец этой деревни, со своим сроком.

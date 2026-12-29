@@ -343,6 +343,12 @@ func tick(dt: float) -> void:
 		if not me.is_empty() or not talk.is_empty():
 			clear()
 			done = Callable()
+		elif firm and not firm.alive() and not Breakaway.on():
+			clear()
+		else:
+			_dismiss()
+		if firm:
+			firm.squad.court.tick(dt)  # игрок погиб, а конвой ещё на берегу: гребёт к себе и без него
 		return
 	if not _pal_was.is_empty() and G.player.active:
 		pal = Cellmate.make(_pal_was.m, _pal_was.blame)

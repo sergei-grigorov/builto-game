@@ -14,7 +14,7 @@ const SPARE := 700  # мкс на поиск за шаг физики
 const MOVES: Array[Vector2i] = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(1, -1), Vector2i(-1, -1), Vector2i(1, 1), Vector2i(-1, 1)]
 
 var v: Vehicle
-var stage := ""  # wide - ищут широкую воду, back - меряют до неё, path - дорогу корпуса, go - ведут
+var stage := ""  # fend - прижало к стенке, отпихиваются от неё, wide - ищут широкую воду, back - меряют до неё, path - дорогу корпуса, go - ведут
 var lane: Array = []  # [место, куда смотрит корпус, важно ли, где нос]
 var shove := Vector3.ZERO  # куда сейчас ведут
 var tries := 0
@@ -37,12 +37,12 @@ func _init(ship: Vehicle) -> void:
 
 ## Паруса ещё рано ставить.
 func held() -> bool:
-	return stage != "" and Time.get_ticks_msec() - _seen < 1500
+	return not stage in ["", "fend"] and Time.get_ticks_msec() - _seen < 1500  # отпихиваются - паруса не убирают, а травят
 
 
 ## Ведут ли судно сейчас.
 func leads() -> bool:
-	return stage == "go" and Time.get_ticks_msec() - _seen < 1500
+	return stage in ["go", "fend"] and Time.get_ticks_msec() - _seen < 1500
 
 
 var _asked := false  # рулевой просит провести: под парусами дороги нет
@@ -73,6 +73,15 @@ func steer(b: Mate, dt: float) -> bool:
 		tries = 0
 		_asked = false
 		_begs = 0
+		_pin = 0.0
+		_away = Vector3.ZERO
+	_away_t = maxf(0.0, _away_t - dt)
+	if stage == "fend":
+		_fend(b, dt)
+		return true
+	if _pinned(dt):
+		_push_off(b)
+		return true
 	if stage == "":
 		if _rest > 0.0:
 			return false
@@ -103,6 +112,147 @@ func steer(b: Mate, dt: float) -> bool:
 		"go":
 			_lead(b, dt)
 	return stage != ""
+
+
+# --- прижало к стенке
+
+
+const HOLD := 2.5  # с: столько стоят в касании, прежде чем отпихиваться
+
+var _pin := 0.0  # сколько уже прижато и ни с места
+var _away := Vector3.ZERO  # куда от стенки
+var _away_t := 0.0  # и сколько ещё помнят, что она там
+var _pushed := 0.0
+var _tired := 0.0
+
+
+## Куда от того неподвижного, чего касается борт. Дно не в счёт, люди в воде - тоже. Ничего не касается - ноль.
+func _side_of_wall() -> Vector3:
+	var out := Vector3.ZERO
+	var body := PhysicsServer3D.body_get_direct_state(v.get_rid())
+	for i in body.get_contact_count():
+		var o := body.get_contact_collider_object(i) as CollisionObject3D
+		if o == null or not (o is StaticBody3D and o.collision_layer & STILL != 0 or o is Vehicle and (o as Vehicle).moored):
+			continue
+		var n := body.get_contact_local_normal(i) * Vector3(1, 0, 1)
+		if n.length() > 0.6:
+			out += n.normalized()
+	return out.normalized() if out.length() > 0.2 else Vector3.ZERO
+
+
+## Судно стоит, а к боку что-то прижато: паруса или ветер давят его в стенку, и сколько ни жди, само оно не отойдёт.
+func _pinned(dt: float) -> bool:
+	_tired = maxf(0.0, _tired - dt)
+	if _tired > 0.0:
+		return false
+	if v.is_inside_tree() and G.flat(v.linear_velocity).length() < 0.35:
+		var w := _side_of_wall()
+		if w != Vector3.ZERO:
+			_away = w
+			_pin += dt
+			return _pin > HOLD
+	_pin = maxf(0.0, _pin - dt * 0.5)
+	return false
+
+
+func _push_off(b: Mate) -> void:
+	stage = "fend"
+	lane = []
+	_free()
+	_pin = 0.0
+	_pushed = 0.0
+	_at = v.global_position
+	_yaw = v.global_rotation.y
+	_drag = 0.0
+	if _log:
+		print("      РУЛЬ прижало к: ", ", ".join(touched(v)), ", отпихиваются в ", _away.snappedf(0.1))
+	if G.player.deck == v and _away_t <= 0.0:
+		G.say(Lang.t("%s: прижало бортом! Шкоты потравить, отпихиваемся") % b.m.name)
+
+
+## Шестами от стенки, пока не отойдут на корпус. Паруса полощут и в неё не толкают.
+func _fend(b: Mate, dt: float) -> void:
+	_pushed += dt
+	v.rig.slack()
+	var w := _side_of_wall()
+	if w != Vector3.ZERO:
+		_away = (_away * 3.0 + w).normalized()
+	shove = _away
+	if DeckLine.able(v) > 0:
+		var l := DeckLine.hold(v, "pole", shove)
+		l.draw()
+		if l.count() == 0 and Time.get_ticks_msec() - l.since < 8000:
+			return  # ещё бегут за шестами
+	_move(_away * 0.7, _yaw, dt)
+	var gone := ((v.global_position - _at) * Vector3(1, 0, 1)).dot(_away)
+	if gone < maxf(v._wide, 2.5) and _pushed < 25.0:
+		return
+	stage = ""
+	shove = Vector3.ZERO
+	_still = 0.0
+	_away_t = 25.0
+	_rest = 6.0 if gone > 1.0 else 0.0  # ставят паруса; а не пустило - дорогу ищут всем корпусом, см. _begin
+	if gone <= 1.0:
+		_asked = true
+		_tired = 60.0  # так не выйти: дают поискать дорогу, а не хватаются за шесты снова
+
+
+## Курс, которым от стенки уходят, а не наваливаются на неё снова: пока она рядом, правят вдоль неё и чуть прочь.
+func clear_of(yaw: float) -> float:
+	if _away_t <= 0.0 or _away == Vector3.ZERO:
+		return yaw
+	var d := Vector3(-sin(yaw), 0, -cos(yaw))
+	if d.dot(_away) > 0.25:
+		return yaw
+	var along := d - _away * d.dot(_away)
+	along = along.normalized() if along.length() > 0.1 else _away.cross(Vector3.UP)
+	d = (along + _away * 0.6).normalized()
+	return atan2(-d.x, -d.z)
+
+
+## Чего касается судно, словами: причал, бревно, валун, сосед. Для журнала и проверок.
+static func touched(s: Vehicle) -> Array[String]:
+	var out: Array[String] = []
+	var body := PhysicsServer3D.body_get_direct_state(s.get_rid())
+	for i in body.get_contact_count():
+		var o := body.get_contact_collider_object(i) as CollisionObject3D
+		var at := body.get_contact_collider_position(i)
+		var what := "?"
+		if o is Vehicle:
+			what = "судно %.0f м, чьё «%s»" % [(o as Vehicle)._len, (o as Vehicle).folk]
+		elif o is Person:
+			what = "человек %s" % (o as Person).pname
+		elif o is CharacterBody3D:
+			what = "живое тело"
+		elif o is LooseItem:
+			what = "вещь %s" % (o as LooseItem).st.id
+		elif o and o.collision_layer & G.LAYER_TERRAIN:
+			what = "земля"
+		elif o and o.collision_layer & G.LAYER_BUILD:
+			var best := 1e9
+			what = "постройка"
+			for id in G.build.structure.near(at, 1.5):
+				var p: Build.Piece = G.build.parts.get(id)
+				if p == null:
+					continue
+				var c := p.xf.affine_inverse() * at
+				var h := p.size * 0.5
+				var far := (c - c.clamp(-h, h)).length()
+				if far < best:
+					best = far
+					what = "постройка: %s %s%s" % [p.item, p.data.get("form", p.fix), ", деревенская" if p.folk > 0 else ""]
+		elif o and o.collision_layer & G.LAYER_TREE:
+			var best := 1e9
+			what = "ствол или камень"
+			for it: Dictionary in G.flora.items_of(Flora.cell(at)):
+				var far := G.flat(it.p).distance_to(G.flat(at))
+				if far < best:
+					best = far
+					what = "растёт или лежит: %s" % it.k
+		what += " у %s" % (s.global_transform.affine_inverse() * at).snappedf(0.5)
+		if not what in out:
+			out.append(what)
+	return out
 
 
 var _due := 0.0  # сколько уже стоят из-за своих же дел

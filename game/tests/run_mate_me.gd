@@ -488,7 +488,20 @@ func _c(t: Node) -> void:
 		await shot(t, "mm_boat")
 	var ashore: bool = await wait(t, func() -> bool: return K.me.is_empty(), 200.0, 4.0)
 	t.ok(ashore and Seaway.depth(G.player.global_position) < 0.8 and not tr.hired, "высадили на берегу, глубина %.1f" % Seaway.depth(G.player.global_position))
-	var home: bool = await wait(t, func() -> bool: return K.firm == null, 240.0, 4.0)
+	var next := [0]
+	var home: bool = await wait(t, func() -> bool:
+		if K.firm and Time.get_ticks_msec() > int(next[0]):
+			next[0] = Time.get_ticks_msec() + 20000
+			var S := K.firm.squad
+			var boats := S.boats.map(func(b: Lighter) -> String: return "шаг «%s» %.0f с, до судна %.0f м, до игрока %.0f, гребцы %s" % [b._step, b._t, b.global_position.distance_to(v.global_position), b.global_position.distance_to(G.player.global_position), b.men.map(func(m: Dictionary) -> String: return m.name)])
+			var men := S.mates.map(func(m: Dictionary) -> String:
+				var q := S.person(m)
+				return "%s: %s, на берегу %s, до игрока %.0f м, здоровье %.0f" % [m.name, q.state, (q.brain as Mate).shore, q.global_position.distance_to(G.player.global_position), q.hp] if q else "%s: тела нет" % m.name)
+			var runs := S.court.convoy.runs.values().map(func(o: Convoy.Run) -> String: return "домой %s, конвой %s, ждут %.0f с" % [o.home, o.men.map(func(m: Dictionary) -> String: return "%s%s" % [m.name, "" if m in S.mates else " погиб"]), o.t])
+			var wild := G.fauna.list.filter(func(b: Creature) -> bool: return Defend.wild(b) and not b.dead and b.global_position.distance_to(G.player.global_position) < 60.0).map(func(b: Creature) -> String: return "%s в %.0f м" % [b.kind, b.global_position.distance_to(G.player.global_position)])
+			print("      конвой: шлюпки ", boats, ", люди ", men, ", дело ", runs, ", игрок мёртв ", G.player.dead, ", звери ", wild)
+		return K.firm == null, 240.0, 4.0)
+	print("      погибло в команде: ", (G.folk.harbor._men.get(4242, []) as Array).filter(func(q: Variant) -> bool: return not is_instance_valid(q)).size(), ", игрок мёртв ", G.player.dead)
 	t.ok(home, "конвой вернулся на судно")
 
 

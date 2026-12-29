@@ -1571,6 +1571,8 @@ func _steer(q: Person, dt: float) -> void:
 	var yaw := _shoal(_tack(dt), fw, dt)
 	if _alt != INF and not _sails_to(yaw, false):
 		_by_oars(dt)  # в обход мели осталось только против ветра: паруса долой, и об этом говорят
+	if ship.pilot:
+		yaw = ship.pilot.clear_of(yaw)
 	var off := angle_difference(ship.global_rotation.y, yaw)
 	if ship.led:
 		return

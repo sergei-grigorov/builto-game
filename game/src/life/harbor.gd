@@ -594,6 +594,9 @@ func _sail(t: Dictionary, dt: float) -> void:
 				t.fresh = 0.9
 				t.isle = false
 		"out", "home":
+			# Человек в воде важнее своего отставшего и ночлега: его окликают, даже если стоят и ждут кого-то с берега.
+			if near and _meet(t, s, a, dt):
+				return
 			if _waits(t, dt):
 				_rest(s)  # кто-то свой ещё на берегу или в воде у борта: без него не уходят
 				return
@@ -620,8 +623,6 @@ func _sail(t: Dictionary, dt: float) -> void:
 					if near:
 						G.say(Lang.t("Судно пристало к берегу: команда ночует и пополняет запасы"))
 					return
-			if near and _meet(t, s, a, dt):
-				return
 			if t.get("stop", false):
 				_rest(s)  # в дрейфе: спускают шлюпку
 				return
@@ -1492,7 +1493,7 @@ func _adrift() -> bool:
 
 ## Заметили человека в море: подходят, ложатся в дрейф и ждут ответа. true - рейс пока стоит.
 func _meet(t: Dictionary, s: Vehicle, v: Dictionary, dt: float) -> bool:
-	if t.get("foe", false) or t.get("hired", false) or t.get("lift", false) or float(t.stuck) > 0.0:
+	if t.get("foe", false) or t.get("hired", false) or t.get("lift", false):
 		t.hail = 0.0
 		return false
 	var p := G.player.global_position
@@ -1535,7 +1536,8 @@ func _meet(t: Dictionary, s: Vehicle, v: Dictionary, dt: float) -> bool:
 	var to := (p - s.global_position) * Vector3(1, 0, 1)
 	var gap := s._len * 0.5 + 4.0
 	# Мешает мель или соседнее судно - окликнут и с того места, куда дошли.
-	if d > gap and not t.told and (float(t.hail) > 60.0 or d > 32.0) and Seaway.depth(s.global_position + to.normalized() * (s._len * 0.5 + 2.0)) > float(t.need) * 0.8:
+	# Сидит на мели - зовёт прямо с неё: подойти не может, но и мимо человека не молчит.
+	if d > gap and not t.told and float(t.stuck) <= 0.0 and (float(t.hail) > 60.0 or d > 32.0) and Seaway.depth(s.global_position + to.normalized() * (s._len * 0.5 + 2.0)) > float(t.need) * 0.8:
 		var way: Array = t.way
 		t.way = [G.arr(p)]
 		t.visit = true

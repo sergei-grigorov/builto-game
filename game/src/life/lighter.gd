@@ -215,7 +215,21 @@ func haul(who: Array) -> void:
 	recall()
 
 
+var _alone := false  # грести некому
+
+
+## Гребцов не стало: лежит на песке, а с глаз долой - команда забрала её к себе.
+func forsake() -> void:
+	_alone = true
+	_step = "land"
+	men = []
+	s.boats.erase(self)
+
+
 func _physics_process(dt: float) -> void:
+	if _alone and not Brain.seen(global_position + Vector3(0, 0.5, 0), 160.0):
+		_drop()
+		return
 	if not is_instance_valid(s.vessel) or s.vessel.lost or s.vessel.sunk:
 		_drop()
 		return

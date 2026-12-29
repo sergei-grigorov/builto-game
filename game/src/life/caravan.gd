@@ -13,8 +13,10 @@ const LAND := 45.0  # дальше этого на ночь к берегу не
 const LOTS := 2  # столько брёвен приносят за раз
 const TIE := 0.05  # суток на сборы, когда никто не видит
 const WAIT := 40.0
+const CARRY := 35.0  # с: дольше этого, да ещё дорогу до брёвен, двух брёвен не ждут
+const CHOP := 110.0  # и если их сперва надо срубить
 
-var _run := {}  # номер каравана -> {nodes, on, laying, tying, nb, bank, move, ropes, t}
+var _run := {}  # номер каравана -> {nodes, on, laying, tying - кто что взял: [номер плота, до какого времени ждут], nb, bank, move, ropes, t}
 
 
 # --- запись
@@ -142,7 +144,7 @@ static func _shore(p: Vector3) -> Vector3:
 func _of(f: Dictionary) -> Dictionary:
 	var id := int(f.id)
 	if not _run.has(id):
-		_run[id] = {"nodes": [], "on": {}, "laying": 0, "tying": false, "nb": 0.0, "bank": [], "move": false, "ropes": [], "t": 0.0, "men": 0, "seen": 0.0, "at": {}, "cross": {}}
+		_run[id] = {"nodes": [], "on": {}, "laying": [], "tying": [], "nb": 0.0, "bank": [], "move": false, "ropes": [], "t": 0.0, "men": 0, "seen": 0.0, "at": {}, "cross": {}}
 	return _run[id]
 
 
@@ -511,23 +513,46 @@ static func _raft_of(f: Dictionary, kind: String) -> int:
 	return 0
 
 
-## Вязать плоты: по два бревна за ходку, потом жерди верёвкой.
+## Сколько рук заняты этим плотом. Кто взялся и пропал - застрял в дороге, отвлёкся, - того не ждут: его долю берёт другой.
+static func _at_it(list: Array, k: int, now: float) -> int:
+	var n := 0
+	for e: Array in list:
+		n += int(int(e[0]) == k and float(e[1]) > now)
+	return n
+
+
+## Вязать плоты: по два бревна за ходку, потом жерди верёвкой. Все сразу: одному плоту рук хватает - берутся за следующий.
 func _lay(f: Dictionary, r: Dictionary, q: Person, wood: Vector3) -> Array:
+	var now := float(r.t)
 	var k := -1
+	var idle := -1  # плот не готов, но рук у него довольно
 	for i in (f.rafts as Array).size():
-		if int(f.rafts[i].tie) < 2:
+		var e: Dictionary = f.rafts[i]
+		if int(e.tie) >= 2:
+			continue
+		idle = i if idle < 0 else idle
+		if int(e.n) + _at_it(r.laying, i, now) * LOTS < LogRaft.LOGS or int(e.n) >= LogRaft.LOGS and _at_it(r.tying, i, now) < 2 - int(e.tie):
 			k = i
 			break
-	if k < 0:
+	if idle < 0:
 		return []
+	var rest := k < 0
+	k = idle if rest else k
 	var o: Dictionary = f.rafts[k]
 	var at: Vector3 = spot(f, k)[0]
 	var dry := _dry(f, spot(f, k)[0], 0)
 	var by := dry.lerp(at, 0.3)
 	by.y = G.world.top(by.x, by.z)
-	if int(o.n) + int(r.laying) < LogRaft.LOGS:
-		r.laying = int(r.laying) + LOTS
-		var undo := func() -> void: r.laying = maxi(0, int(r.laying) - LOTS)
+	if rest:
+		# Дела нет: ждёт в стороне, а не там, куда носят.
+		var back := (dry - at) * Vector3(1, 0, 1)
+		var off := dry + (back.normalized() if back.length() > 0.1 else Vector3.RIGHT) * 3.0
+		off.y = G.world.top(off.x, off.z)
+		return [{"go": off if Exodus.land(off.x, off.z) else dry, "r": 3.0, "do": "wait", "t": 2.0, "carry": "", "wait": 12.0, "fn": Callable()}]
+	if int(o.n) < LogRaft.LOGS:
+		var mine := [k, now + CARRY + minf(G.flat(wood - q.global_position).length(), 60.0) if wood != Vector3.INF else now + CHOP]
+		(r.laying as Array).append(mine)
+		var undo := func() -> void: _let(r.laying, mine)
 		if wood == Vector3.INF:
 			# Запаса нет: валят дерево тут же, у берега.
 			var it := _tree(q, dry)
@@ -554,13 +579,20 @@ func _lay(f: Dictionary, r: Dictionary, q: Person, wood: Vector3) -> Array:
 				o.n = mini(LogRaft.LOGS, int(o.n) + LOTS)
 				G.snd.at("place_wood", at, -3.0)
 				G.snd.any("splash", 3, at, -12.0)}]
-	if int(o.n) >= LogRaft.LOGS and not r.tying:
-		r.tying = true
-		return [{"go": by, "r": 1.7, "do": "tie", "t": 5.0, "face": at, "carry": "", "undo": func() -> void: r.tying = false, "fn": func() -> void:
-			r.tying = false
-			o.tie = int(o.tie) + 1
-			G.snd.any("creak", 3, at, -6.0)}]
-	return [{"go": dry, "r": 3.0, "do": "wait", "t": 2.0, "carry": "", "fn": Callable()}]
+	var knot := [k, now + 25.0]
+	(r.tying as Array).append(knot)
+	return [{"go": by, "r": 1.7, "do": "tie", "t": 5.0, "face": at, "carry": "", "undo": func() -> void: _let(r.tying, knot), "fn": func() -> void:
+		_let(r.tying, knot)
+		o.tie = mini(2, int(o.tie) + 1)
+		G.snd.any("creak", 3, at, -6.0)}]
+
+
+## Отдал или бросил свою долю. Сравнивают саму запись, а не числа в ней: у двоих они бывают одинаковы.
+static func _let(list: Array, mine: Array) -> void:
+	for i in list.size():
+		if is_same(list[i], mine):
+			list.remove_at(i)
+			return
 
 
 static func _tree(q: Person, c: Vector3) -> Dictionary:
