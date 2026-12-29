@@ -343,6 +343,9 @@ static func _mix3(a: Color, b: Color, c: Color, t: float) -> Color:
 	return a.lerp(b, t * 2.0) if t < 0.5 else b.lerp(c, t * 2.0 - 1.0)
 
 
+const MOON := 0.55  # с этой темноты на небе луна вместо солнца
+
+
 func _apply() -> void:
 	var h := hour()
 	# Солнце встаёт в 5:30, садится в 20:30; зимой день короче.
@@ -355,7 +358,7 @@ func _apply() -> void:
 	var az := deg_to_rad(90.0 - s * 96.0)
 	var el := deg_to_rad(maxf(elev, 7.0))
 	var dir := Vector3(cos(az), 0, -0.45).normalized() * cos(el) + Vector3(0, sin(el), 0)
-	var moon := night > 0.55
+	var moon := night > MOON
 	if moon:
 		var ms := fposmod(h - 13.0 - 12.0 + 12.0, 24.0) - 12.0
 		dir = Vector3(sin(ms * 0.2), 0.75, -0.55).normalized()
@@ -417,6 +420,10 @@ func _apply() -> void:
 	_room = clampf(1.06 - (shade.y + sun.y * 0.7) * 1.15, 0.18, 1.0)
 	sun += Vector3.ONE * _flash * 1.5
 	RenderingServer.global_shader_parameter_set("sun_light", Vector4(sun.x, sun.y, sun.z, 0.0))
+	# То же, уже умноженное на краски образца: одно на весь кадр незачем перемножать каждой вершине, см. fill_at и beam_at в toon.
+	RenderingServer.global_shader_parameter_set("low_a", Vector4(shade.x * 0.342, shade.y * 0.243, shade.z * 0.111, 0.0))
+	RenderingServer.global_shader_parameter_set("low_d", Vector4(shade.x * 0.135, shade.y * 0.482, shade.z * 0.631, 0.0))
+	RenderingServer.global_shader_parameter_set("day_key", Vector4(sun.x * 1.58, sun.y * 1.32, sun.z * 1.50, 0.0))
 	var fl := fog_c.srgb_to_linear()
 	haze = Vector2(begin, end)
 	RenderingServer.global_shader_parameter_set("fog_tint", Vector4(fl.r, fl.g, fl.b, begin))
@@ -428,7 +435,8 @@ func _apply() -> void:
 	_mat.set_shader_parameter("cl_dark", Color("c6c2ea").lerp(Color("e39a86"), low * 0.7).lerp(Color("8898a6"), over * 0.8).lerp(Color("48545f"), lead * 0.95).lerp(Color("2a386c"), night))
 	_mat.set_shader_parameter("sun_col", (Color("7088c0") if moon else Color("ffd68a").lerp(Color("ff9a50"), low)) * (1.0 - over * 0.8))
 	_mat.set_shader_parameter("disc_dir", dir)
-	_mat.set_shader_parameter("stars", night * (1.0 - over))
+	# Звёзды - когда солнца на небе уже нет: его диск держим над краем земли до самой смены луной, и при нём они горели на закате.
+	_mat.set_shader_parameter("stars", smoothstep(MOON, 0.97, night) * (1.0 - over))
 	_mat.set_shader_parameter("moon", 1.0 if moon else 0.0)
 	_mat.set_shader_parameter("cover", lerpf(0.42, 1.05, over))
 	_mat.set_shader_parameter("hide", cam_low)

@@ -24,6 +24,8 @@ static func clad(xf: Transform3D, s: Vector3, data: Dictionary) -> Array:
 	var b := xf.basis
 	if str(data.trim).begins_with("straw") and b.x.y > 0.0:
 		b = Basis(-b.x, b.y, -b.z)  # солому кладут рядами вниз по скату
+	if str(data.trim).begins_with("sod") and b.z.y > 0.0:
+		b = Basis(-b.x, b.y, -b.z)  # трава растёт вверх, на каком бы откосе ни лежал дёрн
 	return [name, [Transform3D(Basis(b.x * (s.x / n.x), b.y * (s.y / n.y), b.z * (s.z / n.z)), xf.origin)]]
 
 
@@ -100,6 +102,8 @@ static func _mould(tag_: String, far: bool) -> Array:
 			size = _brick(s, [Color("d8b06a"), Color("cfa45e"), Color("e0bb78"), Color("c4985a")], Color("efe2c6"), HouseBuild._shade(tag_, ""))
 		"straw":
 			size = _straw(s, n)
+		"sod":
+			size = _sod(s, n)
 		"siding":
 			size = _siding(s)
 		"roll":
@@ -305,6 +309,85 @@ static func _straw(s: Shaped.Soup, n: int) -> Vector3:
 		s.quad(Vector3(-l * 0.5, -TH * 0.5, e * W * 0.5), Vector3(l * 0.5, -TH * 0.5, e * W * 0.5), Vector3(l * 0.5, TH * 0.5 - 0.03, e * W * 0.5), Vector3(-l * 0.5, TH * 0.5 - 0.03, e * W * 0.5), Vector3(0, 0, e), side, 0.0, Vector3.ZERO, 0.0)
 	s.quad(Vector3(-l * 0.5, -TH * 0.5, -W * 0.5), Vector3(l * 0.5, -TH * 0.5, -W * 0.5), Vector3(l * 0.5, -TH * 0.5, W * 0.5), Vector3(-l * 0.5, -TH * 0.5, W * 0.5), Vector3.DOWN, side.darkened(0.2), 0.0, Vector3.ZERO, 0.0)
 	return Vector3(l, TH, W)
+
+
+const TURF := Color("6fa236")  # на свету того же тона, что трава рядом
+const SPAN := 1.6  # звено дёрна вдоль вала
+
+
+## Дёрн на откосе вала: сплошная кочковатая трава с пучками, а не дощечки кровли. Длинной стороной вдоль x, вниз по откосу - z.
+## Кочки повторяются через всю длину, поэтому соседние звенья сходятся без шва. По торцам под травой видна земля.
+static func _sod(s: Shaped.Soup, n: int) -> Vector3:
+	const W := 2.6
+	const TH := 0.22
+	var l := n * SPAN
+	var nx := n * 2
+	var nz := 2 if s.far else 3
+	var high := func(x: float, z: float) -> float:
+		return TH * 0.5 + 0.04 + (0.0 if s.far else 0.030 * sin(x / l * TAU * n + z * 2.6) + 0.022 * sin(z * 4.1 - x / l * TAU * n * 2.0))
+	var pts: Array[Vector3] = []
+	var up: Array[Vector3] = []
+	var col: Array[Color] = []
+	for i in nx + 1:
+		for j in nz + 1:
+			var x := (float(i) / nx - 0.5) * l
+			var z := (float(j) / nz - 0.5) * W
+			var h: float = high.call(x, z)
+			pts.append(Vector3(x, h, z))
+			up.append(Vector3(h - float(high.call(x + 0.1, z)), 0.1, h - float(high.call(x, z + 0.1))).normalized())
+			var r := float(absi(hash([i % nx, j, 5])) % 100) / 100.0  # последний ряд того же тона, что первый
+			col.append(TURF * (0.90 + 0.20 * r))
+	for i in nx:
+		for j in nz:
+			var a := i * (nz + 1) + j
+			_own(s, [pts[a], pts[a + nz + 1], pts[a + nz + 2]], [up[a], up[a + nz + 1], up[a + nz + 2]], [col[a], col[a + nz + 1], col[a + nz + 2]])
+			_own(s, [pts[a], pts[a + nz + 2], pts[a + 1]], [up[a], up[a + nz + 2], up[a + 1]], [col[a], col[a + nz + 2], col[a + 1]])
+	# Края: полоска травы, под ней земля.
+	var rim := func(a: Vector3, b: Vector3, out: Vector3) -> void:
+		var last := 0.0
+		for q: Array in [[0.07, TURF * 0.72], [TH + 0.09, Color("7d5c3a")]]:
+			var low := float(q[0])
+			var c := Color(q[1], 1.0)
+			var face: Array[Vector3] = [a - Vector3(0, last, 0), b - Vector3(0, last, 0), b - Vector3(0, low, 0), a - Vector3(0, low, 0)]
+			_own(s, [face[0], face[1], face[2]], [out, out, out], [c, c, c])
+			_own(s, [face[0], face[2], face[3]], [out, out, out], [c, c, c])
+			last = low
+	for j in nz:
+		rim.call(pts[j], pts[j + 1], Vector3.LEFT)
+		rim.call(pts[nx * (nz + 1) + j], pts[nx * (nz + 1) + j + 1], Vector3.RIGHT)
+	for i in nx:
+		rim.call(pts[i * (nz + 1) + nz], pts[(i + 1) * (nz + 1) + nz], Vector3(0, 0.4, 1).normalized())
+	if s.far:
+		return Vector3(l, TH, W)
+	# Пучки травы: по три листа, растут вверх, а не поперёк откоса. Крайний ряд свешивается над низом.
+	for i in n * 6:
+		var r := float(absi(hash([i, 11])) % 1000) / 1000.0
+		var q := float(absi(hash([i, 23])) % 1000) / 1000.0
+		var x := ((float(i) + 0.2 + 0.6 * r) / (n * 6) - 0.5) * l
+		var z := lerpf(-0.44, 0.49, fposmod(q + i * 0.618, 1.0)) * W
+		var root := Vector3(x, float(high.call(x, z)) - 0.02, z)
+		for k in 3:
+			var a := r * 40.0 + k * TAU / 3.0
+			var d := Vector3(cos(a), 0, sin(a))
+			var side := Vector3(-d.z, 0, d.x) * 0.030
+			var tip := root + (Vector3(0, 0.75, -0.42) + d * 0.42) * (0.17 + 0.10 * fposmod(r * 7.0 + k * 0.4, 1.0))
+			var c := Color(TURF * (1.05 + 0.22 * fposmod(r * 3.0 + k * 0.3, 1.0)), 1.0)
+			var low := Color(TURF * 0.70, 1.0)
+			for e: float in [-1.0, 1.0]:  # лист виден с обеих сторон
+				_own(s, [root + d * 0.02 + side * e, root + d * 0.02 - side * e, tip], [Vector3.UP, Vector3.UP, Vector3.UP], [low, low, c], true)
+	return Vector3(l, TH, W)
+
+
+## Грань со своими нормалями и цветами. as_is - порядок точек уже верный, иначе лицом туда, куда смотрят нормали.
+static func _own(s: Shaped.Soup, p: Array[Vector3], n: Array[Vector3], c: Array[Color], as_is := false) -> void:
+	var flip: bool = not as_is and (p[1] - p[0]).cross(p[2] - p[0]).dot(n[0] + n[1] + n[2]) > 0.0
+	for i: int in [0, 2, 1] if flip else [0, 1, 2]:
+		s.v.append(p[i])
+		s.n.append(n[i])
+		s.c.append(Color(c[i], 1.0))
+		s.uv.append(Vector2.ZERO)
+		if s.ink:
+			s.uv2.append(Flora.octa(n[i]))
 
 
 ## Гребень соломенной крыши: валик вдоль z, прижатый перекрещёнными прутьями.

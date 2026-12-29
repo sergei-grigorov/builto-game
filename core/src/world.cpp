@@ -706,6 +706,18 @@ float World::road(float x, float z) const {
     return clamp01(0.5F + road_gap(x, z) / 1.1F);
 }
 
+bool World::on_road(const Scatter& s) const {
+    if (road(s.x, s.z) > 0.35F)
+        return true;
+    const float r = Generator::girth(s.kind) * s.scale;
+    for (int i = 0; r > 0 && i < 8; ++i) {
+        const float a = 0.785398F * fl(i);
+        if (road(s.x + std::cos(a) * r, s.z + std::sin(a) * r) > 0.35F)
+            return true;
+    }
+    return false;
+}
+
 namespace {
 /// Камень из-под дёрна: порог тот же, что у породы в генераторе, но с плавным переходом.
 float rocky(const Column& c) {

@@ -414,14 +414,16 @@ static func _wall(job: Dictionary, streets: Array[Street], ways: Array, taken: A
 		d += 1.0
 	cuts.sort()
 	var kind := "wall" if job.style in ["stone", "adobe"] else "rampart"
+	var gate := 4.5 if not cuts.is_empty() else 0.0
 	if cuts.is_empty():
 		cuts.append(0.0)
 	for i in cuts.size():
-		var from := cuts[i] + 4.5
-		var to := (cuts[i + 1] if i + 1 < cuts.size() else cuts[0] + ring.len) - 4.5
-		var n := maxi(1, roundi((to - from) / 8.0))
+		# Крайние звенья - впритык к воротам, остальные между ними поровну: лучше внахлёст, чем дыра в стене.
+		var from := cuts[i] + gate + Publics.SLOT * 0.5
+		var to := (cuts[i + 1] if i + 1 < cuts.size() else cuts[0] + ring.len) - gate - Publics.SLOT * 0.5
+		var n := maxi(1, ceili((to - from) / Publics.SLOT) + 1)
 		for k in n:
-			var at := fposmod(from + (k + 0.5) * (to - from) / n, ring.len)
+			var at := fposmod(lerpf(from, to, float(k) / (n - 1) if n > 1 else 0.5), ring.len)
 			_link(ring, at, "tower" if k % 9 == 4 else kind, job, taken, used, c, out)
 
 

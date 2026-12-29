@@ -970,8 +970,25 @@ func drink(v: float) -> void:
 	G.snd.ui("drink", -4.0)
 
 
+const VITAL: Array[String] = ["health", "food", "thirst", "energy", "fresh", "rested", "warmth", "ill", "air"]
+var spared := false  # идёт замер скорости: игроком правит он, и ранить его за это время нельзя
+var _kept: Array = []
+
+
+## Замер начался или кончился. Голод, холод и усталость считаются как всегда - иначе и расчёты были бы не те, - а в конце всё как было.
+func spare(on: bool) -> void:
+	if spared == on:
+		return
+	spared = on
+	if on:
+		_kept = VITAL.map(func(k: String) -> Variant: return get(k))
+		return
+	for i in VITAL.size():
+		set(VITAL[i], _kept[i])
+
+
 func hurt(dmg: float, why: String) -> void:
-	if dead or not active or dmg <= 0.0 or _landing > 0.0:
+	if dead or not active or dmg <= 0.0 or _landing > 0.0 or spared:
 		return
 	dmg *= 1.0 - bag.armor()
 	health -= dmg

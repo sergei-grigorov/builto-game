@@ -3,7 +3,7 @@ class_name Pace
 ## помнит с прошлого раза на этом же телефоне: поэтому дощечки встают ровно, а не толпой в начале и по одной в конце.
 
 const FILE := "user://pace.json"
-const WORTH: Dictionary = {"модели": 2500.0, "сборка": 3000.0, "земля": 2500.0, "сетки": 2500.0, "краски": 4000.0, "лес": 800.0, "дома": 1200.0}  # мс, пока своих замеров нет
+const WORTH: Dictionary = {"модели": 2500.0, "сборка": 3000.0, "земля": 2500.0, "сетки": 2500.0, "краски": 4000.0, "лес": 800.0, "дома": 1200.0, "показ": 1200.0}  # мс, пока своих замеров нет
 
 static var _book: Dictionary = {}
 static var _key := ""
@@ -118,7 +118,7 @@ static func finish() -> void:
 	if f:
 		f.store_string(JSON.stringify(_book))
 	_long.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
-	print("ЗАГРУЗКА %s: %d мс, кадров %d; %s, показ %d; самый долгий кадр %s, дольше %d мс %d: %s" % [_key, all, _count, ", ".join(order.map(func(k: String) -> String: return "%s %d" % [k, mine[k]])), all - was, ("%d мс (%s)" % _long[0]) if not _long.is_empty() else "короче %d мс" % LATE, LATE, _long.size(), _long.slice(0, 8)])
+	print("ЗАГРУЗКА %s: %d мс, кадров %d; %s; самый долгий кадр %s, дольше %d мс %d: %s" % [_key, all, _count, ", ".join(order.map(func(k: String) -> String: return "%s %d" % [k, mine[k]])), ("%d мс (%s)" % _long[0]) if not _long.is_empty() else "короче %d мс" % LATE, LATE, _long.size(), _long.slice(0, 8)])
 	if not _steps.is_empty():
 		_steps.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 		print("ЗАГРУЗКА долгие дела: ", _steps.slice(0, 10).map(func(q: Array) -> String: return "%d мс %s" % q))

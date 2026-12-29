@@ -141,7 +141,7 @@ func _g(_s: int) -> void:
 	var c := Vector3(a[0], G.world.height(a[0], a[1]), a[1])
 	await T.stand(c + Vector3(0, 0.6, 0))
 	await T.sec(6.0)
-	var soil := Acres.close(a, Vector3.ZERO, false, true)
+	var soil := Acres.soil(a, Vector3.ZERO)
 	var open := _rim(soil)
 	var worst := -9.0
 	for p: Vector3 in open:
@@ -150,7 +150,14 @@ func _g(_s: int) -> void:
 	var tri := soil.generate_triangle_mesh()
 	var hang := 0
 	var roots := 0
-	var got := Acres.plants(a, Vector3.ZERO).get_faces()
+	var got := PackedVector3Array()
+	var most := 0
+	for q: Array in Acres.patches(a):
+		var one := Acres.crop(a, q, Vector3.ZERO).get_faces()
+		one.append_array(Acres.plants(a, q, Vector3.ZERO).get_faces())
+		most = maxi(most, one.size() / 3)
+		got.append_array(one)
+	T.ok(most > 0 and most < 6000, "кусок посева под ногами: граней %d, не больше 6000" % most)
 	for p in got:
 		if p.y - G.world.height(p.x, p.z) > 0.275:
 			continue

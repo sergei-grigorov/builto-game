@@ -28,7 +28,7 @@ func tick(dt: float) -> void:
 	dt = _t
 	_t = 0.0
 	var p := G.player
-	if p.dead or not p.active or p.vehicle or not G.folk.jail.on.is_empty():
+	if p.dead or not p.active or p.spared or p.vehicle or not G.folk.jail.on.is_empty():
 		_leave()
 		return
 	var now := where(p.global_position)

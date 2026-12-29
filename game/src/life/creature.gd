@@ -1081,7 +1081,7 @@ func _think(dt: float) -> void:
 
 ## Готов ли броситься на игрока. Только что бросивший погоню не лезет снова, пока к нему не подойдут вплотную.
 func _roused(p: Player, dist: float) -> bool:
-	if p.dead or p.vehicle or p.deck or _sulk > 0.0 and dist > 3.0 or blown and dist > 4.0 or torch():
+	if p.dead or p.spared or p.vehicle or p.deck or _sulk > 0.0 and dist > 3.0 or blown and dist > 4.0 or torch():
 		return false
 	_bar_t -= 1.0
 	if _bar_t > 0.0:
@@ -1096,7 +1096,7 @@ func _roused(p: Player, dist: float) -> bool:
 func _hunt(dt: float) -> void:
 	var far := maxf(float(d.get("quit", 34.0)), _gap + 4.0)
 	var gap := _foe.global_position.distance_to(global_position) if is_instance_valid(_foe) else 1e9
-	if gap > minf(far, 40.0) or _foe.dead or _foe == G.player and (G.player.vehicle or G.player.deck):
+	if gap > minf(far, 40.0) or _foe.dead or _foe == G.player and (G.player.vehicle or G.player.deck or G.player.spared):
 		_drop_it()
 		return
 	_gap = minf(_gap, gap)

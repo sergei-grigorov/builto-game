@@ -148,14 +148,7 @@ static func bake(list: Array, windows := false, foot := Vector2.ZERO, street := 
 				for s: float in [-1.0, 1.0]:
 					_quad(v, n, c, uv, xf * Transform3D(Basis(Vector3.UP, 0.0 if s > 0.0 else PI), Vector3(0, 0, s * 0.075)), size.x * 0.86, size.y * 0.88, Color("ffcf73"), 5.0)
 			elif not windows:
-				if q[0] == "window" or Sashes.of(q[3]):
-					_pane(v, n, c, uv, q)
-					if float((q[3] as Dictionary).get("out", 0)) != 0.0:
-						_inside(v, n, c, uv, q[0], xf, size, q[3])  # в дом попадают и раньше, чем он сменит модель на детали
-				else:
-					_box(v, n, c, uv, xf, Vector3(size.x + 0.22, size.y + 0.22, 0.30), Color("c27d45"), 18.0)
-					for e: float in [0.0, PI]:
-						_boards(v, n, c, uv, xf * Transform3D(Basis(Vector3.UP, e), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.155)), size.x, size.y)
+				_opening(v, n, c, uv, q)
 			continue
 		if windows or not d.has("part") or d.part.get("fix", "") != "" and q[0] != "barrel" and not q[3].has("terrace"):
 			continue
@@ -298,63 +291,12 @@ static func _stone(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorA
 
 ## Окно или дверь издали: светлый наличник, стекло, переплёт и цветные ставни с уличной стороны. flat - самое простое, картинками.
 static func _pane(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, q: Array, flat := false) -> void:
-	var xf: Transform3D = q[1]
-	var size: Vector3 = q[2]
 	var win: bool = q[0] == "window"
-	var side := float((q[3] as Dictionary).get("out", 0))
-	if Sashes.of(q[3]):
-		var faces: Array = [side] if side != 0.0 else [-1.0, 1.0]
-		for e: float in faces:
-			Sashes.far(v, n, c, uv, xf * Transform3D(Basis(Vector3.UP, 0.0 if e > 0.0 else PI), Vector3.ZERO), size, win, q[3], flat)
-		return
-	var rim := Color("f1e3c6") if win else Color("c27d45")
-	var fill := Sashes.GLASS if win else Color("cc864a")
-	var shut: Variant = Fitted.SHUT[int(q[3].shut) % Fitted.SHUT.size()] if win and (q[3] as Dictionary).has("shut") else null
-	if not flat and side != 0.0:
-		# Изнутри на модель не смотрят: только то, что торчит на улицу.
-		var f := xf * Transform3D(Basis(Vector3.UP, 0.0 if side > 0.0 else PI), Vector3.ZERO)
-		var at := func(x: float, y: float, z: float) -> Transform3D: return f * Transform3D(Basis.IDENTITY, Vector3(x, y, z))
-		_lid(v, n, c, uv, f, Vector3(size.x + 0.24, size.y + 0.24, 0.17), rim, 0.0)
-		if not win:
-			_boards(v, n, c, uv, at.call(0.0, 0.0, 0.175), size.x, size.y)
-			return
-		_quad(v, n, c, uv, at.call(0.0, 0.0, 0.185), size.x, size.y, fill, 16.0)
-		_quad(v, n, c, uv, at.call(0.0, 0.0, 0.20), 0.05, size.y, rim, 0.0)
-		_quad(v, n, c, uv, at.call(0.0, size.y * 0.1, 0.202), size.x, 0.05, rim, 0.0)
-		if shut != null:
-			for s: float in [-1.0, 1.0]:
-				_lid(v, n, c, uv, at.call(s * (size.x * 0.75 + 0.11), 0.0, 0.18), Vector3(size.x * 0.48, size.y + 0.1, 0.06), shut, 18.0)
-		return
-	if not flat:
-		_box(v, n, c, uv, xf, Vector3(size.x + 0.24, size.y + 0.24, 0.34), rim, 0.0)
-		if not win:
-			for e: float in [0.0, PI]:
-				_boards(v, n, c, uv, xf * Transform3D(Basis(Vector3.UP, e), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.175)), size.x, size.y)
-			return
-		_box(v, n, c, uv, xf, Vector3(size.x, size.y, 0.37), fill, 16.0)
-		_box(v, n, c, uv, xf, Vector3(0.05, size.y, 0.40), rim, 0.0)
-		_box(v, n, c, uv, xf * Transform3D(Basis.IDENTITY, Vector3(0, size.y * 0.1, 0)), Vector3(size.x, 0.05, 0.40), rim, 0.0)
-		if shut != null and side != 0.0:
-			for s: float in [-1.0, 1.0]:
-				_box(v, n, c, uv, xf * Transform3D(Basis.IDENTITY, Vector3(s * (size.x * 0.75 + 0.11), 0, side * 0.21)), Vector3(size.x * 0.48, size.y + 0.1, 0.06), shut, 18.0)
-		return
+	var data := Sashes.full(q[0], q[3])
+	var side := float(data.get("out", 0))
 	for e: float in [side] if side != 0.0 else [-1.0, 1.0]:
-		var f := xf * Transform3D(Basis(Vector3.UP, 0.0 if e > 0.0 else PI), Vector3(0, 0, e * 0.19))
-		_quad(v, n, c, uv, f, size.x + 0.24, size.y + 0.24, rim, 0.0)
-		_quad(v, n, c, uv, f * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.03)), size.x, size.y, fill, 16.0)
-		if shut != null:
-			for s: float in [-1.0, 1.0]:
-				_quad(v, n, c, uv, f * Transform3D(Basis.IDENTITY, Vector3(s * (size.x * 0.75 + 0.11), 0, 0.02)), size.x * 0.48, size.y + 0.1, shut, 18.0)
-
-
-## Полотно двери издали: доски через тёмную щель и две перекладины, как у самой двери.
-static func _boards(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, f: Transform3D, w: float, h: float) -> void:
-	_quad(v, n, c, uv, f, w, h, Color("7a4a26"), 0.0)
-	var col: Array[Color] = [Color("d08a4c"), Color("c98046"), Color("d6945a"), Color("c98046")]
-	for i in 4:
-		_quad(v, n, c, uv, f * Transform3D(Basis.IDENTITY, Vector3((i - 1.5) * w * 0.25, 0, 0.012)), w * 0.25 - 0.022, h, col[i], 18.0)
-	for y: float in [-0.30, 0.30]:
-		_quad(v, n, c, uv, f * Transform3D(Basis.IDENTITY, Vector3(0, y * h, 0.03)), w - 0.05, h * 0.07, Color("a9683a"), 0.0)
+		var like := data if win or e > 0.0 else Sashes.mirrored(data)
+		Sashes.far(v, n, c, uv, (q[1] as Transform3D) * Transform3D(Basis(Vector3.UP, 0.0 if e > 0.0 else PI), Vector3.ZERO), q[2], win, like, flat)
 
 
 ## То же окно или дверь изнутри. Лицо у простой модели одно, с улицы, а дом, разложенный на детали, бывает и вокруг игрока: пока подробную
@@ -386,21 +328,58 @@ static func lone(item: String, data: Dictionary) -> ArrayMesh:
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
 	var uv := PackedVector2Array()
-	var size := Vector3(Fitted.LONE.x, Fitted.LONE.y, 0.3)
-	_pane(v, n, c, uv, [item, Transform3D.IDENTITY, size, data])
-	if float(data.get("out", 0)) != 0.0:
-		_inside(v, n, c, uv, item, Transform3D.IDENTITY, size, data)
+	var size := Vector3(Fitted.lone(item).x, Fitted.lone(item).y, 0.3)
+	_opening(v, n, c, uv, [item, Transform3D.IDENTITY, size, data])
+	var m := _done(v, n, c, uv)
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
-	a[Mesh.ARRAY_VERTEX] = v
-	a[Mesh.ARRAY_NORMAL] = n
 	a[Mesh.ARRAY_COLOR] = c
 	a[Mesh.ARRAY_TEX_UV] = uv
-	if v.size() < 600:
-		return G.sewn(a)
-	var m := _done(v, n, c, uv)
 	G._note(m, [a])
 	return m
+
+
+## Окно или дверь двумя ступенями в одной сетке: вблизи выпуклые, поодаль - лист с рисунком, вшестеро меньше вершин. Лишнего вызова это
+## не стоит: ступень выбирает движок, см. _laddered. Какой ступени грань, помнит UV.y: 1 - ближняя, 2 - дальняя, 0 - общая.
+static func _opening(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, q: Array) -> void:
+	var from := uv.size()
+	_pane(v, n, c, uv, q)
+	if float((q[3] as Dictionary).get("out", 0)) != 0.0:
+		_inside(v, n, c, uv, q[0], q[1], q[2], q[3])  # в дом попадают и раньше, чем он сменит модель на детали
+	var mid := uv.size()
+	_pane(v, n, c, uv, q, true)
+	for i in range(from, uv.size()):
+		uv[i].y = 1.0 if i < mid else 2.0
+
+
+const SHEET := 0.03  # мельче этого вблизи только выпуклость окон и дверей: на телефоне они становятся листами метров с двадцати двух
+
+
+## Ступени подробности: сначала своя, потом те, что посчитает движок. Ближнюю он упрощать не должен - упрощаем уже листы.
+static func _laddered(all: Array) -> ArrayMesh:
+	var im := ImporterMesh.new()
+	var near: Array[PackedInt32Array] = []
+	for a: Array in all:
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		var one := PackedInt32Array()
+		var two := PackedInt32Array()
+		for i in range(0, idx.size(), 3):
+			var k := uv[idx[i]].y
+			if k < 1.5:
+				one.append_array(idx.slice(i, i + 3))
+			if k < 0.5 or k > 1.5:
+				two.append_array(idx.slice(i, i + 3))
+		if one.size() == idx.size() or two.is_empty():
+			one = PackedInt32Array()  # своей ступени в этой части нет
+			two = idx
+		near.append(one)
+		for i in uv.size():
+			uv[i].y = 0.0
+		a[Mesh.ARRAY_TEX_UV] = uv
+		a[Mesh.ARRAY_INDEX] = two
+		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a)
+	return Shaped.steps(im, near, SHEET)
 
 
 ## Где кончается стена и начинается свес крыши.
@@ -637,7 +616,7 @@ static func _done(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorAr
 	a[Mesh.ARRAY_NORMAL] = n
 	a[Mesh.ARRAY_COLOR] = c
 	a[Mesh.ARRAY_TEX_UV] = uv
-	if v.size() < 600:
+	if v.size() < 600 and not marked(uv):
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 		return m
 	# Общие вершины соседних граней видеочип считает один раз, а мельче точки экрана грани он пропустит сам: улица без этого - 200 тысяч
@@ -645,13 +624,19 @@ static func _done(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorAr
 	var st := SurfaceTool.new()
 	st.create_from_arrays(a)
 	st.index()
-	var im := ImporterMesh.new()
-	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
-	return Shaped.steps(im)
+	return _laddered([st.commit_to_arrays()])
+
+
+## Есть ли в сетке окна и двери двумя ступенями, см. _opening.
+static func marked(uv: PackedVector2Array) -> bool:
+	for q in uv:
+		if q.y > 0.5:
+			return true
+	return false
 
 
 static func _parted(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array) -> ArrayMesh:
-	var im := ImporterMesh.new()
+	var all := []
 	var plain: Array[bool] = []
 	var easy := 0
 	for q in uv:
@@ -680,9 +665,9 @@ static func _parted(v: PackedVector3Array, n: PackedVector3Array, c: PackedColor
 		var st := SurfaceTool.new()
 		st.create_from_arrays(a)
 		st.index()
-		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
+		all.append(st.commit_to_arrays())
 		plain.append(simple)
-	var m := Shaped.steps(im)
+	var m := _laddered(all)
 	G.note(m, "plain", plain)
 	return m
 
@@ -2888,12 +2873,22 @@ func _till(t: Town, me: Vector3) -> void:
 		var bare: bool = cold == 1 or t.v.has("empty")
 		var own := list.duplicate(true)  # лепят рабочие потоки, а пашню тем временем могут прирезать
 		var parts: Array[Callable] = [func() -> ArrayMesh: return Acres.flat(own.filter(func(a: Array) -> bool: return int(a[5]) == 2), at, bare)]
-		for part in 4:
-			for a: Array in own:
-				parts.append(func() -> ArrayMesh:
-					if int(a[5]) == 2 or part == 1 and bare:
-						return null
-					return Acres.close(a, at, bare, true) if part == 3 else Acres.close(a, at, bare) if part == 0 else Acres.plants(a, at) if part == 1 else Acres.flat([a], at, bare))
+		var seen: Array[float] = [0.0]  # до скольких метров видно; меньше нуля - наоборот, с какого места
+		for a: Array in own:
+			if int(a[5]) == 2:
+				continue
+			parts.append(func() -> ArrayMesh: return Acres.flat([a], at, bare))  # издали лоскутом, рядом - вскопанная земля
+			seen.append(-Acres.NEAR)
+			parts.append(func() -> ArrayMesh: return Acres.soil(a, at))
+			seen.append(Acres.NEAR)
+			if int(a[5]) == 0:
+				parts.append(func() -> ArrayMesh: return Acres.hedge(a, at))
+				seen.append(Acres.NEAR)
+			for q: Array in Acres.patches(a) if not bare else []:
+				parts.append(func() -> ArrayMesh: return Acres.crop(a, q, at))
+				seen.append(Acres.NEAR + Acres.off(a, q))  # дальность меряют до середины куска, а лоскут сменяют по середине участка
+				parts.append(func() -> ArrayMesh: return Acres.plants(a, q, at))
+				seen.append(Acres.FEET)
 		G.batch(parts, func(all: Array) -> void:
 			_cooking = ""
 			if towns.get(id) != t:
@@ -2905,14 +2900,16 @@ func _till(t: Town, me: Vector3) -> void:
 			for i in all.size():
 				if all[i] == null or (all[i] as ArrayMesh).get_surface_count() < 1:
 					continue
-				var n := _still(t, all[i], Transform3D(Basis.IDENTITY, at))
-				if i > 0:
-					var part := (i - 1) / own.size()
-					if part == 2:
-						n.visibility_range_begin = Acres.NEAR  # издали лоскутом, рядом - вскопанная земля
+				# Кусков у большого села с сотню: ставим понемногу за кадр.
+				G.post(func() -> void:
+					if towns.get(id) != t or t.tilled != cold:
+						return
+					var n := _still(t, all[i], Transform3D(Basis.IDENTITY, at))
+					if seen[i] < 0.0:
+						n.visibility_range_begin = -seen[i]
 					else:
-						n.visibility_range_end = 38.0 if part == 1 else Acres.NEAR
-				t.land.append(n), at)
+						n.visibility_range_end = seen[i]
+					t.land.append(n)), at)
 	for i in list.size():
 		var a: Array = list[i]
 		if int(a[5]) == 1:

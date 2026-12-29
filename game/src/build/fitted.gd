@@ -155,7 +155,8 @@ static func simple(p: Build.Piece) -> Array:
 		if d.has(k):
 			like[k] = d[k]
 	var mid := (lo + hi) * 0.5
-	return [name, p.xf * Transform3D(Basis.from_scale(Vector3((hi.x - lo.x) / LONE.x, (hi.y - lo.y) / LONE.y, 1.0)), Vector3(mid.x, mid.y, 0.0)), p.item, like]
+	var one := lone(p.item)
+	return [name, p.xf * Transform3D(Basis.from_scale(Vector3((hi.x - lo.x) / one.x, (hi.y - lo.y) / one.y, 1.0)), Vector3(mid.x, mid.y, 0.0)), p.item, like]
 
 
 const MANNER: Array[String] = ["lat", "cap", "leaf", "style", "rim", "bare", "pair", "left"]
@@ -166,7 +167,9 @@ static func manner(d: Dictionary) -> Array:
 	return MANNER.map(func(k: String) -> Variant: return d.get(k, ""))
 
 
-const LONE := Vector2(0.95, 1.1)  # размер, под который лепится простая модель: потом она тянется под своё окно
+## Размер, под который лепится простая модель: потом она тянется под свой проём.
+static func lone(item: String) -> Vector2:
+	return Vector2(0.98, 2.02) if item == "door" else Vector2(0.95, 1.1)
 
 
 static var _wait: Dictionary = {}  # что сейчас лепит рабочий поток: вид -> кому отдать
@@ -248,10 +251,9 @@ static func _mold(item: String, data: Dictionary, poly: PackedVector2Array, door
 	for q in poly:
 		plain = plain and minf(absf(q.x - lo.x), absf(q.x - hi.x)) < 0.03 and minf(absf(q.y - lo.y), absf(q.y - hi.y)) < 0.03
 	var wood := Color(str(data.get("rim", "c27d45" if door else "f1e3c6")))
-	if plain and Sashes.of(data):
-		Sashes.casing(st, lo, hi, door, wood, data)
-	elif plain:
-		_casing(st, lo, hi, door, wood, int(data.get("out", 0)), SHUT[int(data.shut) % SHUT.size()] if data.has("shut") else Color(0, 0, 0, 0), float(data.get("thick", 0.42)))
+	if plain:
+		data = Sashes.full(item, data)
+		Sashes.casing(st, lo, hi, door, data)
 	else:
 		for i in n:
 			_bar(st, poly[i], poly[(i + 1) % n], 0.075, 0.12, wood if i % 2 else wood * 0.94)
@@ -280,46 +282,10 @@ static func _mold(item: String, data: Dictionary, poly: PackedVector2Array, door
 	if door and plain:
 		pane = SurfaceTool.new()
 		pane.begin(Mesh.PRIMITIVE_TRIANGLES)
-		if Sashes.of(data):
-			Sashes.leaf(pane, lo, hi, off, data)
-		else:
-			_leaf_of(pane, lo, hi, off, item == "shutter")
+		Sashes.leaf(pane, lo, hi, off, data)
 	elif door:
 		_planks(pane, poly, off, t)
-	var frame := _stepped(st)
-	if plain:
-		G.note(frame, "husk", [[0.0, _blocks(frame.get_faces())]])
-	return [frame, _stepped(pane)]
-
-
-## Наличник для снимка теней: вместо каждого пухлого бруска в 44 грани - ровный короб, а бруски тоньше точки карты не нужны вовсе.
-static func _blocks(f: PackedVector3Array) -> PackedVector3Array:
-	const ONE := 132  # точек в бруске, см. puff
-	if f.size() % ONE != 0:
-		return f
-	var out := PackedVector3Array()
-	for i in range(0, f.size(), ONE):
-		var box := AABB(f[i], Vector3.ZERO)
-		for k in range(1, ONE):
-			box = box.expand(f[i + k])
-		var dims := [box.size.x, box.size.y, box.size.z]
-		dims.sort()
-		if dims[0] < 0.08 and dims[1] < 0.08:
-			continue
-		for a in 3:
-			var u := (a + 1) % 3
-			var w := (a + 2) % 3
-			for e in 2:
-				var q := []
-				for c: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
-					var p := box.position
-					p[a] += box.size[a] * e
-					p[u] += box.size[u] * c.x
-					p[w] += box.size[w] * c.y
-					q.append(p)
-				for k: int in ([0, 2, 1, 0, 3, 2] if e == 1 else [0, 1, 2, 0, 2, 3]):
-					out.append(q[k])
-	return out
+	return [_stepped(st), _stepped(pane)]
 
 
 ## Сетка с упрощёнными ступенями: у города сотни окон, и вдали они обходятся десятком граней.
@@ -384,50 +350,8 @@ static func puff(st: SurfaceTool, t: Transform3D, size: Vector3, c: Color, kind 
 				put.call([at.call(g, 0), at.call(g, 1), at.call(g, 2)])
 
 
-## Наличник: толстая светлая рама, подоконник, переплёт; у дома с окном на улицу - ставни. out - с какой стороны улица.
-static func _casing(st: SurfaceTool, lo: Vector2, hi: Vector2, door: bool, c: Color, out: int, shut: Color, d := 0.42) -> void:
-	var w := hi.x - lo.x
-	var h := hi.y - lo.y
-	var m := (lo + hi) * 0.5
-	var b := 0.11 if not door else 0.13
-	# d - глубина наличника: у сруба он толще бревна, иначе из него торчат круглые бока венцов.
-	var side := float(out)
-	var z := side * 0.02
-	puff(st, Transform3D(Basis.IDENTITY, Vector3(m.x, hi.y + b * 0.30, z)), Vector3(w + b * 2.2, b * 1.15, d), c, 12.0)
-	for s: float in [-1.0, 1.0]:
-		puff(st, Transform3D(Basis.IDENTITY, Vector3(m.x + s * (w * 0.5 + b * 0.25), m.y, z)), Vector3(b, h + 0.02, d - 0.04), Color(c.r, c.g, c.b, 0.93), 18.0)
-	if door:
-		return
-	puff(st, Transform3D(Basis.IDENTITY, Vector3(m.x, lo.y - b * 0.30, z + side * 0.04)), Vector3(w + b * 2.6, b, d + 0.08), c, 12.0)
-	puff(st, Transform3D(Basis.IDENTITY, Vector3(m.x, m.y, 0)), Vector3(0.05, h, 0.07), c, 0.0, 0.02)
-	if h > 0.5:
-		puff(st, Transform3D(Basis.IDENTITY, Vector3(m.x, m.y + h * 0.10, 0)), Vector3(w, 0.05, 0.07), c, 0.0, 0.02)
-	if out == 0 or shut.a < 0.5:
-		return
-	for s: float in [-1.0, 1.0]:
-		var t := Transform3D(Basis(Vector3.UP, -s * side * 0.10), Vector3(m.x + s * (w * 0.5 + b + w * 0.25), m.y, side * 0.235))
-		puff(st, t, Vector3(w * 0.48, h + 0.10, 0.06), shut, 18.0, 0.026)
-		for y: float in [-0.28, 0.28]:
-			puff(st, t * Transform3D(Basis.IDENTITY, Vector3(0, y * h, side * 0.035)), Vector3(w * 0.40, 0.07, 0.035), shut.darkened(0.12), 0.0, 0.015)
-
-
-## Полотно двери или ставня: пухлые доски стоймя, две перекладины, ручка.
-static func _leaf_of(st: SurfaceTool, lo: Vector2, hi: Vector2, off: Vector3, small: bool) -> void:
-	var w := hi.x - lo.x
-	var h := hi.y - lo.y
-	var n := maxi(2, roundi(w / 0.25))
-	for i in n:
-		var c := Color("d08a4c") if i % 3 == 0 else Color("c98046") if i % 3 == 1 else Color("d6945a")
-		puff(st, Transform3D(Basis.IDENTITY, Vector3(lo.x + (i + 0.5) * w / n, (lo.y + hi.y) * 0.5, 0) + off), Vector3(w / n - 0.008, h - 0.02, 0.075), c, 18.0, 0.026)
-	for y: float in [0.20, 0.80]:
-		for s: float in [-1.0, 1.0]:
-			puff(st, Transform3D(Basis.IDENTITY, Vector3((lo.x + hi.x) * 0.5, lerpf(lo.y, hi.y, y), s * 0.050) + off), Vector3(w - 0.06, 0.14 if not small else 0.08, 0.05), Color("a9683a"), 12.0, 0.022)
-	if not small:
-		for s: float in [-1.0, 1.0]:
-			puff(st, Transform3D(Basis.IDENTITY, Vector3(hi.x - 0.14, lerpf(lo.y, hi.y, 0.48), s * 0.075) + off), Vector3(0.075, 0.075, 0.075), Color("e0b13e"), 16.0, 0.03, 0.6)
-
-
-static func _bar(st: SurfaceTool, a: Vector2, b: Vector2, w: float, d: float, c: Color) -> void:
+## flat - тонкий свинец: одни лица, бока у него уже точки экрана.
+static func _bar(st: SurfaceTool, a: Vector2, b: Vector2, w: float, d: float, c: Color, flat := false) -> void:
 	c.a = 1.0
 	var u := (b - a).normalized()
 	var v := Vector2(-u.y, u.x) * w * 0.5
@@ -445,6 +369,8 @@ static func _bar(st: SurfaceTool, a: Vector2, b: Vector2, w: float, d: float, c:
 	var f := func(i: int, zz: float) -> Vector3: return Vector3(q[i].x, q[i].y, zz)
 	quad.call(f.call(0, z), f.call(3, z), f.call(2, z), f.call(1, z), 1.0)
 	quad.call(f.call(1, -z), f.call(2, -z), f.call(3, -z), f.call(0, -z), 1.0)
+	if flat:
+		return
 	for i in 4:
 		var j := (i + 1) % 4
 		quad.call(f.call(i, -z), f.call(i, z), f.call(j, z), f.call(j, -z), 1.12)

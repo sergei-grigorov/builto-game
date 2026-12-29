@@ -720,6 +720,10 @@ float roomy(std::int32_t gx, std::int32_t gz, float step, float room, std::uint3
 }
 } // namespace
 
+float Generator::girth(std::int32_t kind) {
+    return kind == K_ROCK ? 0.5F : kind == K_ROCK_BIG ? 1.5F : 0.0F;
+}
+
 std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float size) const {
     std::vector<Scatter> out;
     const float step = 2.6F;

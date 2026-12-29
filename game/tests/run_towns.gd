@@ -159,6 +159,28 @@ func _check(t: Node, v: Dictionary) -> void:
 			back += 1
 	t.ok(wet == 0 and over == 0 and onto == 0, "%s: в воде или на круче %d, друг на друге %d, на улице %d" % [v.name, wet, over, onto])
 	t.ok(back == 0, "%s: боком к ближней улице %d из %d" % [v.name, back, v.lots.size()])
+	_ring(t, v)
+
+
+## В городской стене нет щелей, куда пройдёт человек. Дальше SEA звена нет нарочно: там вода, круча или чужой двор.
+func _ring(t: Node, v: Dictionary) -> void:
+	const SEA := 4.0
+	var links: Array = []
+	for l: Array in v.lots:
+		if Publics.is_key(l[4]) and Publics.kind(l[4]) in ["wall", "rampart", "tower", "gate"]:
+			var s := Layout.spot(Vector2(l[0], l[2]), float(l[3]), Quarter.size_of(l[4]), 0.0)
+			links.append([s.c - s.x * s.h.x, s.c + s.x * s.h.x, l[4]])
+	var holes := []
+	for i in links.size():
+		for e in 2:
+			var end: Vector2 = links[i][e]
+			var near := 1e9
+			for k in links.size():
+				if k != i:
+					near = minf(near, end.distance_to(Geometry2D.get_closest_point_to_segment(end, links[k][0], links[k][1])))
+			if near > 0.8 and near < SEA:  # на повороте кольца оси расходятся на полметра, но изнутри звенья уже внахлёст
+				holes.append("%s у (%.0f, %.0f): %.1f м" % [links[i][2], end.x, end.y, near])
+	t.ok(holes.is_empty(), "%s: звеньев стены %d, щелей между ними %d %s" % [v.name, links.size(), holes.size(), str(holes).left(400)])
 
 
 ## Места домов известны издали и потом не меняются.

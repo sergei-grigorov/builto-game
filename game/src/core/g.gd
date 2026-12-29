@@ -901,6 +901,39 @@ const PAINTS: Dictionary = {
 	"grass": {"ground": "ground"},
 	"leaf_near": {"ground": "ground"},
 }
+## Рисунки по видам материала, для красок построек и вещей (book в lit.gdshaderinc). На вид три строки: слой листа (меньше нуля -
+## рисунок обёрнут вокруг ствола), сила (меньше нуля - швы светлее кирпича), с какого наклона к небу грань - верх (2 - верха нет),
+## поправка уровня; потом из чего складываются оба места на листе. Нет строки - нет и рисунка. 34 - спил бревна, 35 - кирпич плоскостью.
+const BOOK: Dictionary = {
+	10: [Vector4(-6.0, 1.0, 2.0, 0.0), Vector4(1.0, 0.0, 0.0, 0.0), Vector4(0.0, 0.0, 1.0, 0.0)],
+	11: [Vector4(-7.0, 1.0, 2.0, 0.0), Vector4(1.0, 0.0, 0.0, 0.0), Vector4(0.0, 0.0, 1.0, 0.0)],
+	12: [Vector4(9.0, 0.35, 2.0, 0.0), Vector4(0.6, 0.0, 0.0, 0.0), Vector4(0.0, 0.9, 0.9, 0.0)],
+	14: [Vector4(-8.0, 1.0, 2.0, 0.0), Vector4(1.0, 0.0, 0.0, 0.0), Vector4(0.0, 0.0, 1.0, 0.0)],
+	18: [Vector4(9.0, 0.35, 2.0, 0.0), Vector4(0.0, 0.6, 0.0, 0.0), Vector4(0.9, 0.0, 0.9, 0.0)],
+	19: [Vector4(9.0, 0.35, 2.0, 0.0), Vector4(0.0, 0.0, 0.6, 0.0), Vector4(0.9, 0.9, 0.0, 0.0)],
+	20: [Vector4(-7.0, 1.0, 2.0, 0.0), Vector4(0.0, 1.0, 0.0, 0.0), Vector4(0.0, 0.0, 1.0, 0.0)],
+	25: [Vector4(9.0, 0.35, 2.0, 1.4), Vector4(0.0, 2.2, 0.0, 0.0), Vector4(3.0, 0.0, 3.0, 0.0)],
+	28: [Vector4(15.0, 1.0, 0.64, -1.1), Vector4(0.4167, 0.0, 0.4167, 0.0), Vector4(0.0, -0.4167, 0.0, 0.0)],
+	29: [Vector4(16.0, 1.0, 0.30, -1.1), Vector4(0.4167, 0.0, 0.4167, 0.0), Vector4(0.0, 0.125, 0.0, 0.0)],
+	30: [Vector4(17.0, 0.3, 0.64, -1.1), Vector4(0.4167, 0.0, 0.4167, 0.0), Vector4(0.0, -0.4167, 0.0, 0.0)],
+	31: [Vector4(18.0, 1.0, 0.64, -1.1), Vector4(0.4167, 0.0, 0.4167, 0.0), Vector4(0.0, -0.4167, 0.0, 0.0)],
+	32: [Vector4(10.0, 0.45, 2.0, 0.0), Vector4(1.0, 0.0, 0.0, 0.5), Vector4(0.0, 0.0, 1.0, 0.5)],
+	33: [Vector4(12.0, 0.8, 0.64, 2.6), Vector4(6.0, 0.0, 6.0, 0.0), Vector4(0.0, 6.0, 0.0, 0.0)],
+	34: [Vector4(10.0, 0.35, 2.0, 0.0), Vector4(0.0, 1.0, 0.0, 0.5), Vector4(0.0, 0.0, 1.0, 0.5)],
+	35: [Vector4(15.0, -1.0, 0.64, 0.4), Vector4(0.4167, 0.0, 0.4167, 0.0), Vector4(0.0, -0.4167, 0.0, 0.0)],
+}
+const DRAWN: Array[String] = ["solid", "multi", "house", "melt", "built", "clean", "lite"]  # кто её читает; clean и lite - зимой, когда их красят built и house
+
+
+static func _book() -> Array[Vector4]:
+	var out: Array[Vector4] = []
+	out.resize(108)
+	for k: int in BOOK:
+		for i in 3:
+			out[k * 3 + i] = BOOK[k][i]
+	return out
+
+
 ## У каких материалов есть контур и какой.
 const INK: Dictionary = {"solid": "ink", "solid:skin": "ink:skin", "solid:flip": "ink", "solid:ship": "ink", "multi:ship": "ink", "multi": "ink", "person": "ink:skin", "person:hand": "ink:hand", "solid:hand": "ink:hand", "multi:built": "ink", "built": "ink", "clean": "ink", "lite": "ink", "house": "ink", "leaf": "ink", "grass": "ink", "leaf_near": "ink", "leaf:0": "ink:0", "leaf:1": "ink:1", "leaf:2": "ink:2", "leaf:3": "ink:3", "leaf:4": "ink:4", "multi:0": "ink:0", "multi:1": "ink:1", "multi:2": "ink:2", "multi:3": "ink:3", "multi:4": "ink:4"}
 
@@ -916,6 +949,8 @@ static func mat(name: String) -> ShaderMaterial:
 		var paints: Dictionary = PAINTS.get(base, {})
 		for p: String in paints:
 			m.set_shader_parameter(p, load("res://assets/tex/%s.png" % paints[p]))
+		if base in DRAWN:
+			m.set_shader_parameter("book", _book())
 		match name:
 			"multi:built":
 				m.set_shader_parameter("roofed", 1.0)

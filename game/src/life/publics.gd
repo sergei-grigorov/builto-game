@@ -270,8 +270,8 @@ static var T: Dictionary = {
 		["hip", Vector3(0, 6.9, 0), 3.5, 4.4, 1.9, "tiles", 0.2],
 		["lampwall", Vector3(-1.95, 2.3, -2.62)], ["lampwall", Vector3(1.95, 2.3, -2.62)], ["flagpole", Vector3(-3.1, 10.0, 0), 1.8, "c94f3a"], ["flagpole", Vector3(3.1, 10.0, 0), 1.8, "c94f3a"]],
 		"spots": [["guard", Vector3(-1.25, 0.1, -3.2), 0.0], ["guard", Vector3(1.25, 0.1, -3.2), 0.0]]},
-	"tower": {"n": "Башня", "size": Vector2(5.6, 5.6), "plot": Vector2(7, 7), "tall": 14.0, "floors": 3, "do": [
-		["box", O, 5.4, 5.4, 4.6, "ashlar", {"f": [["door", 0, 0, 1.0, 2.0]], "l": [["slit", 0, 1.6, 0.4, 1.2]], "r": [["slit", 0, 1.6, 0.4, 1.2]]}, "", 0.7],
+	"tower": {"n": "Башня", "size": Vector2(SLOT, 5.6), "plot": Vector2(SLOT, 7), "tall": 14.0, "floors": 3, "do": [
+		["box", O, 5.4, 5.4, 4.6, "ashlar", {"f": [["door", 0, 0, 1.0, 2.0]], "b": [["slit", 0, 1.6, 0.4, 1.2]]}, "", 0.7], ["wings", 2.6],
 		["box", Vector3(0, 4.6, 0), 5.2, 5.2, 4.2, "ashlar", {"f": [["slit", 0, 1.0, 0.4, 1.3]], "b": [["slit", 0, 1.0, 0.4, 1.3]], "l": [["slit", 0, 1.0, 0.4, 1.3]], "r": [["slit", 0, 1.0, 0.4, 1.3]]}, "", 0.6],
 		["ground", O, 4.6, 4.6, "ashlar"], ["deck", Vector3(0, 4.5, 0), 4.6, 4.6, 1.2], ["rungs", Vector3(1.6, 0.06, 1.95), 4.5], ["rungs", Vector3(1.6, 4.5, 1.95), 4.4],
 		["corners", O, 5.7, 5.7, 4.65], ["corners", Vector3(0, 4.65, 0), 5.5, 5.5, 4.0],
@@ -310,6 +310,7 @@ const ROOMS: Dictionary = {
 	"infirmary": [["ward", Vector3(-3.97, 0.06, 0.8), Vector2(2.37, 2.94), 2.7, "door", Vector3(-1.5, 0.06, -0.6)], ["ward", Vector3(3.97, 0.06, 0.8), Vector2(2.37, 2.94), 2.7, "door", Vector3(1.5, 0.06, -0.6)]]}
 
 ## Что в срубном краю строят иначе.
+const SLOT := 8.0  # место одного звена городской стены, см. Layout._wall
 const TWIN: Dictionary = {"windmill": "windmill_post"}
 const TIMBER: Array[String] = ["church_wood", "windmill_post"]  # рубленые и в каменном городе
 
@@ -1228,14 +1229,31 @@ class Kit_:
 		out.append_array(Port._merlons(Vector3(-w * 0.5, h + 0.78, -d * 0.5 + 0.25), Vector3(w * 0.5, h + 0.78, -d * 0.5 + 0.25), 0.42))
 		rails(Vector3(-w * 0.5 + 0.06, h + 0.24, d * 0.5 - 0.1), Vector3(w * 0.5 - 0.06, h + 0.24, d * 0.5 - 0.1), "slat", 0)
 
-	## Звено земляного вала: дёрн по откосам, внутри земля, по гребню частокол.
-	func bank(w: float, d: float, h: float) -> void:
-		for i in 4:
-			put("adobe", Vector3(0, (i + 0.5) * h / 4.0 - 0.05, 0), Vector3(w, h / 4.0, d * (1.0 - (i + 0.5) / 4.0 * 0.62)), 0.0, {"paint": "8a6a45"})
-		var ang := atan2(h, d * 0.31)
+	## Крылья башни: такая же стена или вал до самых соседей. Место в кольце у всех звеньев одно, SLOT, а башня уже него, и по бокам
+	## оставались проходы в метр с лишним. from - от середины башни, где начинается крыло.
+	func wings(from: float) -> void:
+		var w := SLOT * 0.5 - from
 		for s: float in [-1.0, 1.0]:
-			out.append(["thatch", Transform3D(Basis(Vector3.RIGHT, s * ang), Vector3(0, h * 0.5 + 0.05, s * (d * 0.345 + 0.05))), Vector3(w, 0.22, h / sin(ang) + 0.3), {"paint": "7f9f4c"}])
-		put("thatch", Vector3(0, h + 0.02, 0), Vector3(w, 0.16, d * 0.42), 0.0, {"paint": "8cab55"})
+			var at := out.size()
+			if m.wall == "log":
+				bank(w, 4.6, 2.0)
+			else:
+				curtain(w, 2.4, 4.3)
+			for i in range(at, out.size()):
+				out[i][1] = Transform3D(Basis.IDENTITY, Vector3(s * (from + w * 0.5), 0, 0)) * (out[i][1] as Transform3D)
+
+	## Звено земляного вала: дёрн по откосам, внутри земля, по гребню частокол. Земля лежит ступенями под самым дёрном: с торца между ними
+	## не должно быть щелей.
+	func bank(w: float, d: float, h: float) -> void:
+		const ROWS := 6
+		var ang := atan2(h, d * 0.31)
+		var turf := {"trim": "sod:%d" % maxi(1, roundi(w / Trims.SPAN)), "paint": Trims.TURF.to_html(false)}
+		for i in ROWS:
+			var half := d * 0.345 + 0.05 - (i * h / ROWS - 0.10 - h * 0.5) / tan(ang) - 0.135
+			put("adobe", Vector3(0, (i + 0.5) * h / ROWS - 0.05, 0), Vector3(w - 0.04, h / ROWS, half * 2.0), 0.0, {"paint": "8a6a45"})
+		for s: float in [-1.0, 1.0]:
+			out.append(["adobe", Transform3D(Basis(Vector3.RIGHT, s * ang), Vector3(0, h * 0.5 + 0.05, s * (d * 0.345 + 0.05))), Vector3(w, 0.22, h / sin(ang) + 0.3), turf.duplicate()])
+		put("adobe", Vector3(0, h + 0.02, 0), Vector3(w, 0.16, d * 0.42), 0.0, turf.duplicate())
 		var n := roundi(w / 0.4)
 		for i in n:
 			post(Vector3((i + 0.5 - n * 0.5) * w / n, h - 0.5, -d * 0.15), 1.75 + (0.08 if i % 3 == 0 else 0.0), 0.26, "log", {"tips": [0.0, 1.0]})

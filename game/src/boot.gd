@@ -223,7 +223,7 @@ func _play(w: Dictionary) -> void:
 	add_child(cover)
 	_ui.queue_free()
 	_ui = null
-	var plan: Array[String] = ["сборка", "земля", "сетки", "краски", "лес", "дома"]
+	var plan: Array[String] = ["сборка", "земля", "сетки", "краски", "лес", "дома", "показ"]
 	if Warm.shown:
 		plan.erase("сетки")  # за этот запуск уже забраны и показаны
 		plan.erase("краски")

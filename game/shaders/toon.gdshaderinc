@@ -15,6 +15,10 @@ global uniform vec4 fog_tint; // rgb - цвет тумана, w - где нач�
 global uniform vec4 fog_span; // x - 1/длина, y - плотность
 global uniform float shade_y0; // высота середины карты теней
 global uniform vec4 wide; // xz - где игрок, y - дальность травы, w - время суток
+global uniform vec4 low_a; // свет снизу: полотно, умноженное на отсвет земли. Считает Sky3D, когда меняется солнце, а не каждая вершина в каждом кадре
+global uniform vec4 low_d; // и сколько прибавляет небо
+global uniform vec4 day_key; // солнце, уже умноженное на KEY
+global uniform vec4 fire_box; // шар вокруг всех четырёх огней: xyz - середина, w - радиус в квадрате, 0 - огней нет
 global uniform vec4 fire0; // xyz - место огня, w - 1/дальность в квадрате
 global uniform vec4 fire1;
 global uniform vec4 fire2;
@@ -40,43 +44,29 @@ vec3 lin(vec3 c_in) {
 const mediump vec3 KEY = vec3(1.58, 1.32, 1.50); // во сколько раз солнце образца сильнее дневного sun_light
 
 /// Свет без солнца. n - нормаль в мире, ao - насколько точка открыта небу.
-vec3 fill_at(vec3 n_in, float ao_in) {
-	mediump vec3 n = n_in;
-	mediump float ao = ao_in;
-	mediump vec3 sky = amb_light.rgb;
-	mediump float up = n.y * 0.5 + 0.5;
-	mediump vec3 c = mix(vec3(0.342, 0.243, 0.111), vec3(0.477, 0.725, 0.742), up * up * (3.0 - 2.0 * up));
-	return sky * c * mix(vec3(0.147, 0.051, 0.064), vec3(1.0), ao * ao * (3.0 - 2.0 * ao)) * mix(0.42, 1.0, ao);
+vec3 fill_at(vec3 n, float ao) {
+	float up = n.y * 0.5 + 0.5;
+	vec3 c = low_a.rgb + low_d.rgb * (up * up * (3.0 - 2.0 * up));
+	return c * (vec3(0.147, 0.051, 0.064) + vec3(0.853, 0.949, 0.936) * (ao * ao * (3.0 - 2.0 * ao))) * (0.42 + 0.58 * ao);
 }
 
 /// Солнце по форме: граница света широкая, поэтому всё кажется пухлым.
-vec3 beam_at(vec3 n_in) {
-	mediump vec3 n = n_in;
-	mediump vec3 way = sun_dir.xyz;
-	mediump vec3 warm = sun_light.rgb;
-	mediump float d = clamp(dot(n, way) * 0.76923 + 0.23077, 0.0, 1.0);
-	return warm * KEY * (d * d * (3.0 - 2.0 * d));
+vec3 beam_at(vec3 n) {
+	float d = clamp(dot(n, sun_dir.xyz) * 0.76923 + 0.23077, 0.0, 1.0);
+	return day_key.rgb * (d * d * (3.0 - 2.0 * d));
 }
 
 /// Блик пластилина: широкое мягкое пятно света и светлая кромка на краю формы. Считается в вершинах.
 /// n - нормаль, look - к глазам (единичный), gloss - 1 у обычной вещи, больше полутора у глазури и металла.
 /// Сила - 0,43 от солнца, как в образце (0,10 против 0,235 у рассеянного света).
-vec3 gleam_at(vec3 n_in, vec3 look_in, float ao_in, float gloss_in) {
-	mediump vec3 n = n_in;
-	mediump vec3 look = look_in;
-	mediump float ao = ao_in;
-	mediump float gloss = gloss_in;
-	mediump vec3 way = sun_dir.xyz;
-	mediump vec3 warm = sun_light.rgb;
-	mediump vec3 sky = amb_light.rgb;
-	mediump float h = max(dot(n, normalize(look + way)), 0.0);
-	h *= h;
-	h *= h;
-	h *= h * h; // двенадцатая степень
+/// Пятно берём от отражённого взгляда: угол там вдвое больше, поэтому третья степень вместо двенадцатой, и половинный угол не нормируем.
+vec3 gleam_at(vec3 n, vec3 look, float ao, float gloss) {
+	float facing = dot(n, look);
+	float h = max(2.0 * dot(n, sun_dir.xyz) * facing - dot(look, sun_dir.xyz), 0.0);
+	h *= h * h;
 	if (gloss > 1.5) h *= h * h * h; // металл и глазурь: пятно маленькое и ясное
-	mediump float rim = 1.0 - clamp(dot(n, look), 0.0, 1.0);
-	rim *= rim * rim * 0.055 * (0.35 + 0.65 * ao);
-	return warm * KEY * (h * 0.42 * min(gloss, 1.6)) + sky * rim;
+	float rim = 1.0 - clamp(facing, 0.0, 1.0);
+	return day_key.rgb * (h * 0.42 * min(gloss, 1.6)) + amb_light.rgb * (rim * rim * rim * 0.055 * (0.35 + 0.65 * ao));
 }
 
 /// Плёночная кривая образца: светлое не выгорает, тёмное не проваливается.
@@ -119,6 +109,8 @@ vec3 fires(vec3 p) {
 
 /// Свет огней по форме: сторона к огню яркая, другая в тени, в углах темнее. В комнате при свече всё лепится, а не заливается.
 vec3 fires_on(vec3 p, vec3 n, float ao) {
+	vec3 far_off = p - fire_box.xyz;
+	if (dot(far_off, far_off) >= fire_box.w) return vec3(0.0); // почти весь город от огней далеко: одна проверка вместо четырёх
 	vec3 d0 = fire0.xyz - p;
 	vec3 d1 = fire1.xyz - p;
 	vec3 d2 = fire2.xyz - p;

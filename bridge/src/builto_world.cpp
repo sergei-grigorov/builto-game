@@ -444,7 +444,7 @@ PackedFloat32Array BuiltoWorld::water_tile(int cx, int cz) const {
 PackedFloat32Array BuiltoWorld::scatter(int cx, int cz, double size) const {
     auto list = world_->gen().scatter(cx, cz, f(size));
     // На дороге ничего не растёт.
-    std::erase_if(list, [this](const Scatter& s) { return world_->road(s.x, s.z) > 0.35F; });
+    std::erase_if(list, [this](const Scatter& s) { return world_->on_road(s); });
     PackedFloat32Array out;
     out.resize(static_cast<int64_t>(list.size()) * 8);
     float* w = out.ptrw();

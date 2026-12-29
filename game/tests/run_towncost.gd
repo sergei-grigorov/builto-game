@@ -1,7 +1,6 @@
 extends RefCounted
 ## Куда уходит кадр в маленьком городке и в лесу. Буквы: p - процессор по функциям, без экрана, движку нужен ключ -d (к вводу подать «yes c»);
-## c - сколько всего считает главный поток, стоя и на бегу, и во что в среднем обходится каждая часть; t - то же, когда кадров тридцать и на
-## каждый приходится по два шага физики, как на телефоне; u - из чего сам шаг: скрипты, тела, движок, и кто считает каждый шаг и кадр; e - сколько из этого уходит без каждой части игры и сколько чего движок ведёт;
+## c - сколько всего считает главный поток, стоя и на бегу; e - сколько из этого уходит без каждой части игры и сколько чего движок ведёт;
 ## n - кто держит множественные сетки и во что обошлось бы слить их по участкам; f - соседи по клеткам те же, что перебором, и сколько скелетов тронуто;
 ## w - застывший кадр, в окне: дальние раскрытые дома моделями и деталями, толпа одной сеткой и множествами, живые тени придержанные и снятые заново;
 ##     с вызовами и треугольниками до и после, ещё и в городе с портом;
@@ -211,79 +210,6 @@ func _both(where: String, got: Dictionary) -> void:
 		print("ЦЕЛЬ: средний на бегу %.2f из 2.50, худший %.1f из 5.0" % [_mean(b) / maxf(0.01, Laps._slow), b[-1] / maxf(0.01, Laps._slow)])
 
 
-## То же по два шага физики на кадр.
-func _t(where: String) -> void:
-	Engine.max_fps = 30
-	await T.sec(1.0)
-	await _c(where + " в 30 кадров")
-	Engine.max_fps = 60
-	await T.sec(1.0)
-
-
-## Кто живёт каждый шаг и каждый кадр, и сколько стоит шаг без них, без тел и без сглаживания.
-func _u(where: String) -> void:
-	var all := T.get_tree().root.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n.can_process())
-	for step: bool in [true, false]:
-		var by := {}
-		for n: Node in all:
-			if n.get_script() != null and (n.is_physics_processing() if step else n.is_processing()):
-				var k := (n.get_script() as Script).resource_path.get_file()
-				if k == "":
-					k = "внутри " + ((n.get_script() as Script).get_base_script().resource_path.get_file() if (n.get_script() as Script).get_base_script() else n.get_class())
-				by[k] = int(by.get(k, 0)) + 1
-		var top := by.keys()
-		top.sort_custom(func(a: String, b: String) -> bool: return by[a] > by[b])
-		print("ЖИВУТ %s, каждый %s: %s" % [where, "шаг" if step else "кадр", ", ".join(top.map(func(k: String) -> String: return "%s %d" % [k, by[k]]))])
-	var forms := 0
-	var still := 0
-	for n: Node in all:
-		if n is StaticBody3D:
-			still += 1
-			for o in (n as StaticBody3D).get_shape_owners():
-				forms += (n as StaticBody3D).shape_owner_get_shape_count(o)
-	print("ТЕЛА %s: стоящих %d, форм в них %d" % [where, still, forms])
-	var was := await _pace()
-	var quiet: Array = all.filter(func(n: Node) -> bool: return n.is_physics_processing() and n != T)
-	for n: Node in quiet:
-		n.set_physics_process(false)
-	await T.sec(0.3)
-	var bare := await _pace()
-	PhysicsServer3D.set_active(false)
-	await T.sec(0.3)
-	var none := await _pace()
-	PhysicsServer3D.set_active(true)
-	T.get_tree().physics_interpolation = false
-	await T.sec(0.3)
-	var rough := await _pace()
-	T.get_tree().physics_interpolation = true
-	for n: Variant in quiet:
-		if is_instance_valid(n):
-			(n as Node).set_physics_process(true)
-	await T.sec(0.3)
-	var now := await _pace()
-	print("ШАГ %s: всего %.2f; без скриптов %.2f, и без тел %.2f; без скриптов и сглаживания %.2f. Работа кадра: %.2f, без скриптов шага %.2f, без тел %.2f, без сглаживания %.2f" % [where, (was.y + now.y) * 0.5, bare.y, none.y, rough.y, (was.x + now.x) * 0.5, bare.x, none.x, rough.x])
-
-
-## Последним в шаге и в кадре: где кончаются скрипты и начинается сам движок.
-class Tail extends Node:
-	var step := 0  # когда кончились скрипты последнего шага
-	var frame := 0
-	var sum := 0  # мкс скриптов во всех шагах кадра
-
-	func _init() -> void:
-		process_priority = 1 << 20
-		process_physics_priority = 1 << 20
-
-	func begin() -> void:
-		step = BuiltoStructure.cpu_time()
-
-	func _physics_process(_dt: float) -> void:
-		sum += BuiltoStructure.cpu_time() - step
-
-	func _process(_dt: float) -> void:
-		frame = BuiltoStructure.cpu_time()
-
-
 ## Главный поток: работа кадра и шаг физики порознь, без ожидания.
 func _c(where: String) -> void:
 	var got := {}
@@ -295,8 +221,6 @@ func _c(where: String) -> void:
 		var own: Array[float] = q[0]
 		var step: Array[float] = q[1]
 		print("КАДР %s %s: работа %.2f, шаг %.2f, вместе %.2f; девять из десяти: %.2f и %.2f; за рабочих ещё %.2f, на телефоне это не здесь" % [where, "бег" if on else "стоя", _mean(own), _mean(step), _mean(own) + _mean(step), own[int(own.size() * 0.9)], step[int(step.size() * 0.9)], q[2]])
-		print("ДВИЖОК %s %s: в шаге скрипты %.2f, движок %.2f; в кадре скрипты %.2f, движок и отложенное %.2f; шагов на кадр %.2f" % [where, "бег" if on else "стоя", q[5][0], q[5][1], q[5][2], q[5][3], q[5][4]])
-		Laps.mean("%s %s" % [where, "бег" if on else "стоя"], q[4])
 		Laps.told("%s %s" % [where, "бег" if on else "стоя"], q[4])
 	_run_on(false)
 	_both(where, got)
@@ -306,14 +230,10 @@ func _c(where: String) -> void:
 ## работы вычтено: без экрана всё, что лепит, достаётся главному потоку, см. Mill._step.
 func _time(n: int) -> Array:
 	var c := {"n": 0, "at": 0}
-	var tail := Tail.new()
-	T.add_child(tail)
 	var beat := func() -> void:
 		if c.at == 0:
 			c.at = BuiltoStructure.cpu_time()
 		c.n += 1
-		tail.begin()
-	var split := [0.0, 0.0, 0.0, 0.0, 0.0]  # на кадр: скрипты шага, движок в шаге, скрипты кадра, движок в кадре, шагов
 	var own: Array[float] = []
 	var step: Array[float] = []
 	var whole: Array[float] = []
@@ -329,16 +249,12 @@ func _time(n: int) -> Array:
 	for i in n:
 		c.n = 0
 		c.at = 0
-		tail.sum = 0
 		await T.get_tree().process_frame
 		var now := BuiltoStructure.cpu_time()
 		# За рабочих главный поток лепит в начале кадра, после шагов физики: это окно между первым шагом и нынешним мигом.
 		var others := Mill.lone - lone
 		var ph: float = (now - int(c.at) - others) / 1000.0 if c.n > 0 else 0.0
 		own.append((now - was - others) / 1000.0 - ph)
-		var acts := maxf(0.0, (tail.frame - was) / 1000.0)  # этот кадр начался, когда кончился прошлый замер
-		for e: Array in [[0, tail.sum / 1000.0], [1, ph - tail.sum / 1000.0], [2, acts], [3, own[-1] - acts], [4, float(c.n)]]:
-			split[e[0]] += float(e[1]) / n
 		whole.append((now - was - others) / 1000.0)
 		if c.n > 0:
 			step.append(ph / int(c.n))
@@ -348,12 +264,11 @@ func _time(n: int) -> Array:
 		was = BuiltoStructure.cpu_time()  # сам отчёт в счёт не идёт
 		lone = Mill.lone
 	T.get_tree().physics_frame.disconnect(beat)
-	tail.queue_free()
 	Laps.on = false
 	own.sort()
 	step.sort()
 	whole.sort()
-	return [own, step, (lone - first) / 1000.0 / n, whole, frames, split]
+	return [own, step, (lone - first) / 1000.0 / n, whole, frames]
 
 
 ## Доля движка: в профиль скриптов она не попадает. Части игры останавливаем по одной, каждую сверяем с кадром до и после неё.

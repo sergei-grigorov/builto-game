@@ -3539,4 +3539,4 @@ func _loose_arrow(k: float) -> void:
 
 ## Как называется вещь под рукой: у домашней утвари имя своё, хоть она и сделана из доски.
 static func _named(p: Build.Piece) -> String:
-	return Nooks.title(p.data.nook) if p.data.has("nook") else Items.title(p.item)
+	return Nooks.title(p.data.nook) if p.data.has("nook") else MAT_NAME[1] if str(p.data.get("trim", "")).begins_with("sod") else Items.title(p.item)

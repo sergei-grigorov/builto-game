@@ -453,6 +453,18 @@ TEST_CASE("Дорога ложится на землю отрезками, кр�
     CHECK(w.road(100, 118) > 0.6F);
 }
 
+TEST_CASE("Валун с обочины на дорогу не вылезает, а дереву у самого края стоять можно") {
+    World w(7);
+    w.set_roads(3, {80, 100, 120, 100, 2.5F});
+    const auto at = [&](float z, int kind) {
+        return w.on_road(Scatter{100, 0, z, 1, 0, 0, kind, 1});
+    };
+    CHECK(at(100, 0));
+    CHECK_FALSE(at(103.5F, 0));
+    CHECK(at(103.5F, 16));
+    CHECK_FALSE(at(105.5F, 16));
+}
+
 TEST_CASE("Проба с памятью отвечает то же, что сам мир: и внутри короба, и снаружи, и в яме") {
     World w(7);
     const float top = w.top(40, 40);

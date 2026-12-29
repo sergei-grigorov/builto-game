@@ -65,7 +65,7 @@ func start(dir: String, name: String, seed_v: int, rules := Saver.NEW_WORLD) -> 
 	veiled = board != null
 	_step_at = Time.get_ticks_msec()
 	if board == null:
-		Pace.begin("run", ["сборка", "земля", "сетки", "краски", "лес", "дома"] as Array[String])  # прогоны: одни часы
+		Pace.begin("run", ["сборка", "земля", "сетки", "краски", "лес", "дома", "показ"] as Array[String])  # прогоны: одни часы
 	if board:
 		process_mode = Node.PROCESS_MODE_DISABLED  # мир собирается по частям, а жить начнёт, когда соберётся весь
 	G.world_name = name
@@ -214,7 +214,7 @@ func cover(from: Vector3) -> void:
 	_shown = 0
 	_home = 0
 	veiled = true
-	Pace.begin("again", ["земля", "сетки", "лес", "дома"] as Array[String])
+	Pace.begin("again", ["земля", "сетки", "лес", "дома", "показ"] as Array[String])
 	G.player.active = false
 	_loading()
 	refresh_all()
@@ -270,9 +270,12 @@ func _each_frame(dt: float) -> void:
 			Pace.put("лес", 1.0)
 		elif k >= 1.0:
 			Pace.guess("лес")
-		var settled_: bool = ready_ and grown and _at_home(dt)
+		# Готово один раз - готово: мир под дощечкой уже живёт, новое ставят в нём всё время, и если спрашивать на каждом кадре показа,
+		# то каждая мелочь отодвигала его, а забор уже стоял целый.
+		var settled_: bool = _shown > 0 or ready_ and grown and _at_home(dt)
 		if settled_:
 			Pace.put("дома", 1.0)
+			Pace.put("показ", _shown / 7.0)
 		elif ready_ and grown:
 			Pace.guess("дома")
 		_bar.value = Pace.value()
@@ -344,6 +347,7 @@ func _begin() -> void:
 		_warm = null
 	_again = false
 	veiled = false
+	Pace.put("показ", 1.0)
 	Pace.finish()
 	p.active = true
 	p.hands.refresh()

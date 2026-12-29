@@ -154,6 +154,9 @@ public:
     void set_roads(int id, const std::vector<float>& v);
     /// Дорога ли здесь: 0 - нет, 0,5 - самый край, 1 - середина.
     [[nodiscard]] float road(float x, float z) const;
+    /// Мешает ли это на дороге. Растению хватает середины, а валун в полтора метра с обочины
+    /// закрывал полдороги.
+    [[nodiscard]] bool on_road(const Scatter& s) const;
     /// Камни на дорогах плитки земли: по 16 чисел на камень, как у травы (место и оттенок).
     [[nodiscard]] std::vector<float> cobbles(std::int32_t cx, std::int32_t cz) const;
     /// Карта дёрна плитки: LAWN x LAWN пар байт - насколько здесь трава (край на половине, до него

@@ -19,6 +19,7 @@ global uniform vec4 shade_y;
 
 const float TILE = 0.34; // картинок на метр
 const float SOFT = 5.0; // от рисунка берём только мягкие пятна. Уровень ровный: проба под ногами читает один, а не два
+const float SMOOTH = 4.1; // дальше этого уровня картинки вмятин уже не видно
 const float STONE = 2.6; // метров в карте валунов
 const float SINK = 0.165; // насколько сама скала опускается под мелкой сеткой
 const float LOOSE = 0.12; // то же для дороги и песка
@@ -45,13 +46,19 @@ float level_at(vec3 look, float dist, vec3 n, float zoom, float rows) {
 	return log2(dot_size(dist, abs(dot(look, n)) / dist, zoom, rows) * (TILE * 1024.0));
 }
 
-/// Солнце на земле с мягким краем тени: две пробы наискось.
-float sun_on(vec2 at, float y) {
-	if (sun_light.g < 0.0005) return 0.0; // в пещере солнца нет: ни тень, ни блик искать незачем
-	const vec2 d = vec2(0.0009, 0.0005);
-	vec2 q = textureLod(shade_map, at + d, 0.0).rg + textureLod(shade_map, at - d, 0.0).rg;
-	float over = (q.y / max(q.x, 0.04) - 0.5) * 64.0 + shade_y0 - y - 0.1;
-	return 1.0 - 0.86 * st(0.04, 1.96, q.x) * clamp(over * 2.0, 0.0, 1.0);
+/// Место на карте теней: где читать и с какой высотой сравнивать, см. open_on.
+vec3 shade_of(vec3 at) {
+	return vec3(dot(at, shade_x.xyz) + shade_x.w, dot(at, shade_y.xyz) + shade_y.w, (at.y + 0.1 - shade_y0) / 64.0 + 0.5);
+}
+
+/// Сколько солнца дошло до земли: 0 - чужая тень, 1 - всё. У ног мягкий край двумя пробами наискось, дальше он тоньше точки - хватает одной.
+/// В карте сила тени и высота, умноженная на неё, поэтому сравниваем без деления. За краем карты тени нет.
+float open_on(vec3 at, float level) {
+	vec2 q;
+	if (level < SMOOTH) q = textureLod(shade_map, at.xy + vec2(0.0009, 0.0005), 0.0).rg + textureLod(shade_map, at.xy - vec2(0.0009, 0.0005), 0.0).rg;
+	else q = textureLod(shade_map, at.xy, 0.0).rg * 2.0;
+	float t = clamp(q.r * 0.5208 - 0.0208, 0.0, 1.0);
+	return 1.0 - t * t * (3.0 - 2.0 * t) * clamp((q.g - q.r * at.z) * 90.0, 0.0, 1.0);
 }
 
 const mediump vec3 SNOW = vec3(0.8959, 0.9276, 0.9716);
@@ -62,13 +69,13 @@ vec3 faded(vec3 dye) {
 	return season_a.w > 0.01 ? mix(dye, vec3(1.10, 0.88, 0.42) * dot(dye * MEADOW, vec3(0.38, 0.55, 0.17)) / MEADOW, season_a.w * 0.70) : dye;
 }
 
-/// Тень поодаль: 0 - солнца нет, 1 - всё. Мягкий край там уже тоньше точки: одна проба, а за краем карты - ни одной.
-float open_far(vec2 at, float y) {
-	vec2 off = abs(at - 0.5);
-	if (max(off.x, off.y) > 0.45) return 1.0;
-	vec2 q = textureLod(shade_map, at, 0.0).rg;
-	float over_ = (q.y / max(q.x, 0.02) - 0.5) * 64.0 + shade_y0 - y - 0.1;
-	return 1.0 - st(0.02, 0.98, q.x) * clamp(over_ * 2.0, 0.0, 1.0);
+/// Солнце на земле с мягким краем тени: две пробы наискось.
+float sun_on(vec2 at, float y) {
+	if (sun_light.g < 0.0005) return 0.0; // в пещере солнца нет: ни тень, ни блик искать незачем
+	const vec2 d = vec2(0.0009, 0.0005);
+	vec2 q = textureLod(shade_map, at + d, 0.0).rg + textureLod(shade_map, at - d, 0.0).rg;
+	float over = (q.y / max(q.x, 0.04) - 0.5) * 64.0 + shade_y0 - y - 0.1;
+	return 1.0 - 0.86 * st(0.04, 1.96, q.x) * clamp(over * 2.0, 0.0, 1.0);
 }
 
 /// То же поодаль, где мягкий край уже тоньше точки: одна проба, а за краем карты - ни одной.
@@ -88,14 +95,52 @@ vec3 veins(vec3 place, float time) {
 	return vec3(0.11, 0.125, 0.085) * clamp(1.0 - abs(a - b) * 16.0, 0.0, 1.0) * clamp(-place.y * 1.2, 0.0, 1.0);
 }
 
-/// Дальше этого уровня картинки вмятин уже не видно, см. dented: свет земли там берём готовый, из вершин.
-const float SMOOTH = 4.1;
 
 /// Складка у стены дома: в ней тёплая тень.
 vec3 tucked(vec3 c_in, float k_in) {
 	mediump vec3 c = c_in;
 	mediump float k = k_in;
 	return k > 0.0 ? c * mix(vec3(1.0), vec3(0.42, 0.30, 0.34), k) : c;
+}
+
+/// Готовые цвета земли в вершине: на солнце, в чужой тени и как на них лягут вмятины.
+/// Свет на вмятине - та же смесь двух готовых цветов: склон к солнцу берёт больше солнечного, склон от солнца меньше.
+struct Clay {
+	vec3 bright;
+	vec3 dusk;
+	vec3 lean; // xy - куда светлее, z - насколько темнеет закрытое от неба
+};
+
+/// c - краска, low - свет неба и огней, beam - солнце, wet - блик, fog - туман.
+Clay clay_of(vec3 c, vec3 n, vec3 low, vec3 beam, vec3 wet, float fog) {
+	vec3 p = lin(c);
+	vec3 mist = fog_tint.rgb;
+	Clay k;
+	vec3 lit = p * (low + beam) + wet;
+	vec3 done = film(lit);
+	k.bright = mix(done, mist, fog);
+	k.dusk = mix(film(p * (low + beam * 0.14) + wet * 0.14), mist, fog);
+	float d = clamp(dot(n, sun_dir.xyz) * 0.76923 + 0.23077, 0.02, 1.0);
+	k.lean.xy = sun_dir.xz * (4.15 * (1.0 - d) / (d * (3.0 - 2.0 * d)));
+	k.lean.z = low.g / max(low.g + beam.g, 0.0001) * (film(lit * 1.2).g / max(done.g, 0.0001) - 1.0) * 4.0 * (1.0 - fog);
+	return k;
+}
+
+/// Насколько видны вмятины: у ног целиком, дальше сходят на нет. level - уровень рисунка, deep - глубина.
+float dent_of(float level, float deep) {
+	return clamp(2.2475 - 0.55 * level, 0.0, 1.0) * deep;
+}
+
+/// Земля на вмятине. s - сколько солнца дошло, at - место, lean - см. Clay, w - сила вмятин.
+vec3 kneaded(vec3 dusk_in, vec3 bright_in, float s_in, vec2 at, vec4 lean_in) {
+	mediump vec3 dusk = dusk_in;
+	mediump vec3 bright = bright_in;
+	mediump float s = s_in;
+	mediump vec4 lean = lean_in;
+	if (lean.w < 0.02) return mix(dusk, bright, s);
+	mediump vec3 a = textureLod(dents, at / 16.5, 0.0).rgb;
+	mediump float side = dot(a.xy * 3.2 - 1.6, lean.xy) * lean.w;
+	return mix(dusk, bright, max(s + side * (s + 0.16), 0.0)) * (1.0 + (a.z - 0.69) * lean.z * lean.w);
 }
 
 /// Простой цвет земли для firmly: оттенок породы под небом и солнцем, без рисунка.

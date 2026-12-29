@@ -10,7 +10,9 @@ func run(t: Node, seed_v: int) -> void:
 	for n: String in Bench.WALLS + Bench.GOODS + Bench.PLANTS + Bench.LEAVES + Water.PAINTS + ground:
 		was[n] = G.mat(n).shader
 	var at := G.player.global_position
+	var well := Player.VITAL.map(func(k: String) -> Variant: return G.player.get(k))
 	Bench.run()
+	G.player.hurt(60.0, "проверка")
 	var b: Bench = G.game.get_children().filter(func(n: Node) -> bool: return n is Bench)[0]
 	t.ok(b._steps.size() <= 46, "шагов %d" % b._steps.size())
 	var back := b._bony(["house", "built"])
@@ -26,5 +28,6 @@ func run(t: Node, seed_v: int) -> void:
 	print("\n".join(told))
 	t.ok(b._rows.size() == b._steps.size() and told.any(func(s: String) -> bool: return s.begins_with("Дороже всего")) and (not Jog.can() or told[0].begins_with("стоя, подолгу") and told[1].begins_with("на бегу")), "замер дошёл до конца и назвал самое дорогое")
 	t.ok(G.player.global_position.distance_to(at) < 1.5 and G.player.stick == Vector2.ZERO, "набегался и стоит, где стоял: %.1f м" % G.player.global_position.distance_to(at))
+	t.ok(not G.player.spared and range(well.size()).all(func(i: int) -> bool: return absf(float(G.player.get(Player.VITAL[i])) - float(well[i])) < 1.0), "замер игрока не ранит и не уморил: %s" % [Player.VITAL.map(func(k: String) -> String: return "%s %.0f" % [k, G.player.get(k)])])
 	t.ok(was.keys().all(func(n: String) -> bool: return G.mat(n).shader == was[n]) and G.build.visible and G.folk.visible and Cover.on and Lens.view().use_occlusion_culling, "картинка вернулась")
 	t.ok(b._rows.all(func(r: Array) -> bool: return r.size() == 10) and b._rows[0][9] > 0.0, "физика посчитана: %.1f мс, шагов на кадр %.1f" % [b._rows[0][8], b._rows[0][9]])

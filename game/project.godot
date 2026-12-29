@@ -68,6 +68,22 @@ driver/threads/thread_model.android=2
 
 [shader_globals]
 
+low_a={
+"type": "vec4",
+"value": Vector4(0.342, 0.243, 0.111, 0)
+}
+low_d={
+"type": "vec4",
+"value": Vector4(0.135, 0.482, 0.631, 0)
+}
+day_key={
+"type": "vec4",
+"value": Vector4(1.58, 1.32, 1.5, 0)
+}
+fire_box={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 ark_a={
 "type": "vec4",
 "value": Vector4(0, 0, 1, 1)

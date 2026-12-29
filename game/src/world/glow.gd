@@ -75,6 +75,7 @@ static func push(eye: Vector3, room: float, dt := 1.0) -> int:
 	# Место переходит от огня к огню не рывком: прежний сперва гаснет, потом разгорается новый.
 	var wait := pick.keys().filter(func(g: Glow) -> bool: return not g in _held)
 	var lit := 0
+	var reach_ := AABB()  # всё, куда достаёт хоть один огонь
 	for i in LIMIT:
 		var g: Glow = _held[i] if is_instance_valid(_held[i]) and (_held[i] as Glow).is_visible_in_tree() else null
 		_share[i] = move_toward(_share[i], 1.0 if pick.has(g) else 0.0, dt * 4.0) if g else 0.0
@@ -87,9 +88,15 @@ static func push(eye: Vector3, room: float, dt := 1.0) -> int:
 		if g:
 			lit += 1
 			var p := g.global_position
+			var r := g.reach * sqrt(maxf(_share[i], 0.01))
+			var box := AABB(p - Vector3.ONE * r, Vector3.ONE * r * 2.0)
+			reach_ = box if lit == 1 else reach_.merge(box)
 			at = Vector4(p.x, p.y, p.z, 1.0 / (g.reach * g.reach * maxf(_share[i], 0.01)))  # разгорается пятном от середины: яркостью вышло бы темнее у соседних огней
 			var l := g.color.lerp(Color.WHITE, 0.22).srgb_to_linear() * g.power * float(pick.get(g, 1.0)) * room * clampf((48.0 + g.reach - p.distance_to(eye)) * 0.2, 0.0, 1.0)
 			c = Vector4(l.r, l.g, l.b, 0.0)
 		RenderingServer.global_shader_parameter_set("fire%d" % i, at)
 		RenderingServer.global_shader_parameter_set("glow%d" % i, c)
+	# Шар вокруг всех огней: кто за ним, тот о них и не спрашивает, см. fires_on в toon. Шар по углам куба, поэтому с запасом.
+	var mid := reach_.get_center()
+	RenderingServer.global_shader_parameter_set("fire_box", Vector4(mid.x, mid.y, mid.z, reach_.size.length_squared() * 0.25))
 	return lit

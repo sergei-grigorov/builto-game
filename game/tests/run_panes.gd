@@ -1,6 +1,6 @@
 extends RefCounted
 ## Дома каталога издали: в каждом окне стекло, проём в стене есть и рама стоит в нём (w); под свесом кровли снизу доски, а не небо (r);
-## кадры с улицы на средней дали (s). Груз и люди в лодках друг друга не задевают (b).
+## дверь в модели дома - та же, что настоящая: филёнки, доски, петли и ручка на своих местах (d); кадры с улицы на средней дали (s). Груз и люди в лодках друг друга не задевают (b).
 
 var T: Node
 var keys: Array[String] = []
@@ -15,7 +15,7 @@ func run(t: Node, seed_v: int) -> void:
 	for id: String in Houses.BOOK:
 		keys.append(Houses.key_of(id, 0))
 	var a := OS.get_cmdline_user_args()
-	for c: String in a[3] if a.size() > 3 else "wrsb":
+	for c: String in a[3] if a.size() > 3 else "wrdsb":
 		print("--- ", c)
 		await call("_" + c)
 
@@ -80,7 +80,7 @@ func _w() -> void:
 				for e: Vector2 in [Vector2(0.17, 0.21), Vector2(-0.19, -0.23), Vector2(0.23, -0.13), Vector2(-0.13, 0.27)]:
 					var p: Vector3 = (q[1] as Transform3D) * Vector3(e.x * (q[2] as Vector3).x, e.y * (q[2] as Vector3).y, 0)
 					var got := _hit(f, p + out * 0.75, -out, 1.4)
-					seen = seen or _like(got[1], Sashes.GLASS) or _like(got[1], Sashes.GLASS.lightened(0.14))
+					seen = seen or _like(got[1], Sashes.GLASS) or _like(got[1], Sashes.GLASS.lightened(0.14)) or _like(got[1], Sashes.haze(q[3]))
 				blind[k] += int(not seen)
 		T.ok(deaf == 0 and blind == [0, 0, 0], "%s: окон %d, без проёма %d, стекла не видно на подробной, простой и дальней: %s" % [key, wins.size(), deaf, blind])
 
@@ -106,6 +106,46 @@ func _r() -> void:
 			for p: Vector3 in spots:
 				open[k] += int(float(_hit(f, p - Vector3(0, 0.9, 0), Vector3.UP, 1.6)[0]) > 1.5)
 		T.ok(open == [0, 0, 0], "%s: под свесом точек %d, сквозь видно небо: %s" % [key, spots.size(), open])
+
+
+## Мимо дома пробегают раньше, чем он станет подробным, поэтому дверь модели обязана выглядеть настоящей: точка за точкой того же цвета.
+func _d() -> void:
+	for key in keys:
+		var f := _faces(Quarter.model(key)[0])
+		var off := 0
+		var all := 0
+		var most := 0
+		for q: Array in Quarter.pieces(key).filter(func(o: Array) -> bool: return o[0] == "door" and float((o[3] as Dictionary).get("out", 0)) != 0.0):
+			var x: Transform3D = q[1]
+			var s: Vector3 = q[2]
+			var side := signf(float(q[3].out))
+			# Только грани у этой двери: весь дом перебирать на каждый луч долго.
+			var back := x.affine_inverse()
+			var near := [PackedVector3Array(), PackedVector3Array(), PackedColorArray()]
+			for i in range(0, (f[0] as PackedVector3Array).size(), 3):
+				var o: Vector3 = back * ((f[0][i] as Vector3 + f[0][i + 1] + f[0][i + 2]) / 3.0)
+				if absf(o.x) < s.x * 0.5 + 0.2 and absf(o.y) < s.y * 0.5 + 0.7 and o.z * side > 0.0 and o.z * side < 0.6:
+					for k in 3:
+						near[0].append(f[0][i + k])
+						near[1].append(f[1][i + k])
+						near[2].append(f[2][i + k])
+			var own := PackedVector3Array()
+			Quarter._pane(own, PackedVector3Array(), PackedColorArray(), PackedVector2Array(), q)
+			most = maxi(most, own.size() / 3)
+			var poly := PackedVector2Array()
+			for e: Array in q[3].poly:
+				poly.append(Vector2(e[0], e[1]))
+			var real := _faces(Fitted._mold("door", q[3], poly, true, Vector3.ZERO)[1])
+			for i in 9:
+				for k in 17:
+					var p := Vector3((i - 4) * 0.11 * s.x, (k - 8) * 0.058 * s.y, 0)
+					var a := _hit(near, x * (p + Vector3(0, 0, side * 1.2)), x.basis * Vector3(0, 0, -side), 1.4)
+					var b := _hit(real, p + Vector3(0, 0, side * 1.2), Vector3(0, 0, -side), 1.4)
+					all += 1
+					# Тень под свесом затемняет только прозрачность, цвет один и тот же.
+					off += int(not _like(a[1], b[1]))
+		T.ok(all == 0 or off < all * 0.04, "%s: дверь модели как настоящая, точек %d, не того цвета %d" % [key, all, off])
+		T.ok(most <= 350, "%s: граней у двери с наличником %d, не больше 350" % [key, most])
 
 
 func _s() -> void:

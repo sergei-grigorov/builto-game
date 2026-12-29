@@ -1,7 +1,8 @@
 shader_type spatial;
 // Контур: та же модель, чуть раздутая и вывернутая. Толщина держится на экране и тает вдали.
 render_mode unshaded, fog_disabled, cull_front, shadows_disabled;
-#include "thing.gdshaderinc"
+#include "toon.gdshaderinc"
+#include "sway.gdshaderinc"
 #include "reach.gdshaderinc"
 
 global uniform vec4 lamp; // общий свет: насколько темны контуры
@@ -20,7 +21,7 @@ vec3 unpack(vec2 e) {
 }
 
 void vertex() {
-	kind = floor(UV.x + 0.5);
+	float kind = floor(UV.x + 0.5);
 	vec4 col = COLOR;
 	float show = sway(VERTEX, col, UV, MODEL_MATRIX, kind, TIME);
 	vec3 n = own_normal > 0.5 ? NORMAL : unpack(UV2);

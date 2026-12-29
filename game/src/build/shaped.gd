@@ -1738,14 +1738,17 @@ static func stepped(s: Soup) -> ArrayMesh:
 
 ## Грубые ступени для взгляда поодаль. Упрощатель, стягивая тонкое и двустороннее, выворачивает грани: у блока на парусе и у поручня
 ## на них приходилась пятая часть поверхности, и сквозь вещь было видно. Такую грань переворачиваем лицом туда, куда смотрят её нормали.
-static func steps(im: ImporterMesh) -> ArrayMesh:
+## near - ближняя ступень по частям сетки, если она своя, а не та, с которой начинает упрощатель; size - с какой погрешности её сменять.
+## Ступени мельче этой не нужны: в них ближней уже нет, и она пропадала бы раньше срока.
+static func steps(im: ImporterMesh, near: Array[PackedInt32Array] = [], size := 0.0) -> ArrayMesh:
 	im.generate_lods(60.0, -1.0, [])
 	var out := ArrayMesh.new()
 	for s in im.get_surface_count():
 		var arr := im.get_surface_arrays(s)
 		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL] if arr[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
-		var lods := {}
+		var own: bool = s < near.size() and not near[s].is_empty()
+		var lods := {size: arr[Mesh.ARRAY_INDEX]} if own else {}
 		for l in im.get_surface_lod_count(s):
 			var idx := im.get_surface_lod_indices(s, l)
 			if not n.is_empty():
@@ -1756,7 +1759,9 @@ static func steps(im: ImporterMesh) -> ArrayMesh:
 					if (v[c] - v[a]).cross(v[b] - v[a]).dot(n[a] + n[b] + n[c]) < 0.0:
 						idx[i + 1] = c
 						idx[i + 2] = b
-			lods[im.get_surface_lod_size(s, l)] = idx
+			lods[maxf(im.get_surface_lod_size(s, l), size) if own else im.get_surface_lod_size(s, l)] = idx
+		if own:
+			arr[Mesh.ARRAY_INDEX] = near[s]
 		out.add_surface_from_arrays(im.get_surface_primitive_type(s), arr, [], lods, im.get_surface_format(s))
 		if im.get_surface_material(s) != null:
 			out.surface_set_material(s, im.get_surface_material(s))

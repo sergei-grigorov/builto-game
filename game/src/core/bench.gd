@@ -72,6 +72,7 @@ func _ready() -> void:
 	for v: Viewport in [get_viewport(), G.sky._shade, G.sky._shade._still]:
 		RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(), true)
 	Options._wait = 1e9
+	G.player.spare(true)
 	_was_scale = Lens.share
 	Lens.share = 0.75
 	Lens.fit()
@@ -397,6 +398,7 @@ func _post() -> void:
 
 
 func _exit_tree() -> void:
+	G.player.spare(false)
 	RenderingServer.frame_pre_draw.disconnect(_pre)
 	RenderingServer.frame_post_draw.disconnect(_post)
 
@@ -516,6 +518,7 @@ func _ran(r: Array) -> String:
 
 func _finish() -> void:
 	set_process(false)
+	G.player.spare(false)
 	var win := DisplayServer.window_get_size()
 	var text := Lang.t("Замер Builto %s, %s, %dx%d, качество %d, вызовов %d, треугольников %d тыс.\n") % [ProjectSettings.get_setting("application/config/version"), RenderingServer.get_video_adapter_name(), win.x, win.y, int(G.opt.quality), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000]
 	text += Lang.t("Поток отрисовки: отдельный\n") if _apart else Lang.t("Поток отрисовки: общий\n")
