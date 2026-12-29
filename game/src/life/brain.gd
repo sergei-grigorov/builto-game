@@ -28,7 +28,8 @@ func light(q: Person, dt: float) -> Array:
 	if _lamp_t > 1001.4:
 		_lamp_t = 0.0
 		lamps.pop_front()
-		(e.fn as Callable).call()
+		if (e.fn as Callable).is_valid():  # дом с фонарём могли тем временем снести
+			(e.fn as Callable).call()
 	return [Vector3.ZERO, 0.0]
 
 
