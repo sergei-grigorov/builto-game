@@ -1,6 +1,7 @@
 extends RefCounted
 ## Очнулся после смерти: на твёрдом, в рост и посуху. f - далеко от места гибели, c - над пещерой и в вырытом погребе, w - постель
-## в воде, h - в доме на втором этаже, s - погиб на палубе, а судно качнуло, b - койка на судне, что ушло, u - провалился под землю.
+## в воде, h - в доме на втором этаже, s - погиб на палубе, а судно качнуло, b - койка на судне, что ушло, u - провалился под землю,
+## j - судно прошло путь разом, а игрок на палубе.
 
 
 func run(t: Node, seed_v: int) -> void:
@@ -9,7 +10,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.set_weather("clear", 9.0)
 	G.sky.time = 3.42
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "fcwhsbu"
+	var only: String = a[3] if a.size() > 3 else "fcwhsbuj"
 	for c: String in only:
 		G.player.set_physics_process(true)
 		G.player.home = Vector3.INF
@@ -151,6 +152,28 @@ func _s(t: Node) -> void:
 	P.dead = false
 	var p := await _wake(t, "погиб на палубе")
 	t.ok(G.flat(p - G.game.spawn).length() < 8.0, "качка судна не унесла: %.1f м от начала пути" % G.flat(p - G.game.spawn).length())
+	v.queue_free()
+	await t.sec(0.5)
+
+
+## Судно прошло свой путь разом: стоявший на палубе едет с ним. А ушёл с палубы сам - она его за собой не тянет.
+func _j(t: Node) -> void:
+	var v := await _ship(t)
+	var P := G.player
+	P.health = 100.0
+	t.ok(P.deck == v, "на палубе")
+	var was := v.global_transform.affine_inverse() * P.global_position
+	v.global_position += Vector3(0, 0, v._len + 90.0)
+	await t.sec(1.5)
+	var now := v.global_transform.affine_inverse() * P.global_position
+	t.ok(P.deck == v and not P.in_water and now.distance_to(was) < 3.0, "судно ушло на %.0f м разом - игрок на той же палубе: сдвиг по ней %.1f м, в воде %s" % [v._len + 90.0, now.distance_to(was), P.in_water])
+	var s: Vector3 = G.game.spawn
+	await t.stand(t.ground(s.x, s.z) + Vector3(0, 0.6, 0))
+	var at := P.global_position
+	v.global_position += Vector3(25, 0, 0)
+	await t.sec(1.0)
+	t.ok(P.deck == null and G.flat(P.global_position - at).length() < 1.0, "сошёл далеко - палуба его не тянет: %.1f м" % G.flat(P.global_position - at).length())
+	v.lost = true
 	v.queue_free()
 	await t.sec(0.5)
 

@@ -386,8 +386,10 @@ func _unbury(dt: float) -> void:
 
 
 func _ride_deck() -> void:
-	if deck and is_instance_valid(deck) and global_position.distance_to(deck.global_position) > deck._len + 30.0:
-		deck = null  # палуба далеко: её качка его больше не носит
+	if deck and is_instance_valid(deck) and global_position.distance_to(_was_deck.origin) > deck._len + 30.0:
+		# Он сам уже далеко от палубы: её качка его больше не носит. Меряем от того места, где она была в прошлом шаге: судно могло
+		# пройти свой путь разом, пока игрок на нём спал, и тогда он едет с ним, а не остаётся в море.
+		deck = null
 	if deck and is_instance_valid(deck):
 		var now := deck.global_transform
 		var d := now * _was_deck.affine_inverse()
@@ -971,7 +973,11 @@ func hurt(dmg: float, why: String) -> void:
 		_die(why)
 
 
+var died_of := ""  # от чего погиб в последний раз
+
+
 func _die(why: String) -> void:
+	died_of = why
 	health = 0.0
 	dead = true
 	rest = ""

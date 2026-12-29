@@ -76,6 +76,8 @@ func fresh(t: Node, n := 6) -> Squad:
 	s.mates.clear()
 	s.court.runs_clear()
 	var c: Vector3 = await Y._flat(t)
+	if G.world.water_level(c.x, c.z) > -900.0 and c.y < G.world.water_level(c.x, c.z):
+		t.ok(false, "ровного сухого места рядом нет, лагерь вышел бы в воде: %s" % c.snappedf(0.1))
 	await t.put(c + Vector3(0, 0.4, 0))
 	s.depot = c + Vector3(6, 0, 2)
 	s.store = {"bread": 30, "rope": 8, "coin": 12, "log": 10, "stew": 6}
@@ -104,7 +106,7 @@ static func word(m: Dictionary) -> String:
 ## Что говорили последним и жив ли игрок: по этому видно, кто и за что отпустил.
 static func heard() -> String:
 	var p := G.player
-	return "%s; игрок %s: здоровье %.0f, еда %.0f, вода %.0f, тепло %.0f" % [" | ".join(G.told.slice(maxi(0, G.told.size() - 6))), "ПОГИБ" if p.dead else "жив", p.health, p.food, p.thirst, p.warmth]
+	return "%s; игрок %s: здоровье %.0f, еда %.0f, вода %.0f, тепло %.0f" % [" | ".join(G.told.slice(maxi(0, G.told.size() - 6))), ("ПОГИБ, " + p.died_of) if p.dead else "жив", p.health, p.food, p.thirst, p.warmth]
 
 
 ## Буквы идут часами игрового времени в одном мире, а игрока в них не кормят. Погиб в прошлой - это провал той буквы, а новую он начинает
@@ -471,6 +473,7 @@ func _anchor(t: Node) -> void:
 	v.global_position += to.normalized() * maxf(0.0, to.length() - 34.0)
 	v.linear_velocity = Vector3.ZERO
 	await t.sec(3.0)
+	t.ok(G.player.deck == v and not G.player.dead, "судно переставили к берегу, игрок на палубе: до судна %.0f м, %s" % [G.player.global_position.distance_to(v.global_position), "в воде" if G.player.in_water else "сухой"])
 	var said := s.command("shore")
 	print("    ", said)
 	t.ok(s.ashore and m.get("watch", false), "команда на берег, он пока на судне")
