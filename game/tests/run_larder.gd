@@ -68,7 +68,8 @@ func run(t: Node, seed_v: int) -> void:
 					Engine.time_scale = 1.0
 					await _see(t, Y, q.global_position + Vector3(0, 1.0, 0), 3, 1.6, "la_carry")
 					Engine.time_scale = 3.0
-			got = maxf(got, float(v.food) - had)
+			if shot:  # до выстрела в котёл приносили только рыбу
+				got = maxf(got, float(v.food) - had)
 			had = float(v.food)
 			if got > 1.0:
 				break

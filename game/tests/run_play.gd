@@ -83,6 +83,7 @@ func run(t: Node, seed_v: int) -> void:
 func _fresh() -> void:
 	P = G.player
 	P.health = 100.0
+	P.spared = true  # стик прогона идёт на кабана напролом; бой со зверем - дело run_defend
 	vil = G.folk.villages.get(vil.get("id", ""), {})
 	port = G.folk.villages.get(port.get("id", ""), {})
 
@@ -782,7 +783,10 @@ func _away(need: float) -> void:
 	await _order("Полный вперёд")
 	Engine.time_scale = 3.0
 	var next := [Time.get_ticks_msec() + 6000]
+	var most := [0.0]  # в тесной бухте судно лавирует и к концу бывает снова у места
 	await T.till(func() -> bool:
+		if is_instance_valid(ship):
+			most[0] = maxf(most[0], G.flat(ship.global_position - at).length())
 		if is_instance_valid(ship) and Time.get_ticks_msec() > int(next[0]):
 			next[0] = Time.get_ticks_msec() + 6000
 			var b := G.folk.fleet.of(ship)
@@ -799,7 +803,7 @@ func _away(need: float) -> void:
 	print("    ход: скорость %.2f, сила парусов %s, ветер %s, нос %s, рей %s, якорь %s, заморожено %s, тянут %s, приказ идти %s, полотна %.1f, рулевой %s, мель у носа %s" % [G.flat(ship.linear_velocity).length(), (ship.rig.force()[0] as Vector3).snappedf(1.0), Vehicle.wind_dir().snappedf(0.1), (-ship.global_basis.z).snappedf(0.1), ship.rig.spars.map(func(p: Build.Piece) -> String: return "%.1f/%.1f" % [float(p.data.get("up", -1.0)), float(p.data.get("turn", 0.0))]), ship.moored, ship.freeze, ship.hauling, c.go if c else "-", c.canvas if c else -1.0, c.mates.filter(func(m: Dictionary) -> bool: return m.role == "helm").size() if c else 0, c.lee if c else false])
 	var h: Array = c.mates.filter(func(m: Dictionary) -> bool: return m.role == "helm" and c.person(m) != null) if c else []
 	print("    рулевой: ", (c.person(h[0]).brain as Mate).task if not h.is_empty() else "нет", ", на плаву ", ship._afloat, ", выводит «", ship.pilot.stage if ship.pilot else "-", "», отдых %.0f, стоит %.0f" % [ship.pilot._rest if ship.pilot else 0.0, ship.pilot._still if ship.pilot else 0.0])
-	T.ok(G.flat(ship.global_position - at).length() > need * 0.5, "судно отошло на %.0f м, мель %s" % [G.flat(ship.global_position - at).length(), ship.stuck])
+	T.ok(float(most[0]) > need * 0.5, "судно отошло на %.0f м, мель %s" % [most[0], ship.stuck])
 	T.ok(P.deck == ship, "игрок остался на палубе")
 	await _order("Лечь в дрейф")
 	await _order("Отдать якорь")

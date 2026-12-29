@@ -22,6 +22,7 @@ var crew: Crew
 var v: Dictionary
 var _heaps: Array = []  # [запись, SitePile]
 var _seen := {}  # когда вещь заметили лежащей
+var _shun := {}  # вещь -> {кто до неё не дошёл: до какого часа ему её не поручать}
 var _tick := 1.0
 var _thanked := -100000
 var _ticket := 0
@@ -386,8 +387,10 @@ func _process(dt: float) -> void:
 	for b in _due():
 		if busy >= PORTERS:
 			return
-		var q := _free(b.global_position)
+		var q := _free(b.global_position, b.get_instance_id())
 		if q == null:
+			if _shun.has(b.get_instance_id()):
+				continue  # свободны только те, кто до этой уже не дошёл: другую они принесут
 			return
 		q.assign(fetch(q, b))
 		busy += 1
@@ -409,8 +412,25 @@ func job(q: Person) -> Array:
 	if not _work() or (v.get("hands", []) as Array).size() >= PORTERS:
 		return []
 	for b in _due():
-		return fetch(q, b)
+		if not _shuns(q, b.get_instance_id()):
+			return fetch(q, b)
 	return []
+
+
+## Он к ней уже шёл и не пробился: пусть зайдёт другой.
+func _shuns(q: Person, i: int) -> bool:
+	return int((_shun.get(i, {}) as Dictionary).get(q.get_instance_id(), 0)) > Time.get_ticks_msec()
+
+
+## Не дошёл. Другим её дают сразу, а не пробились трое - минуту не ходит никто: до неё сейчас не добраться.
+func _missed(who: int, i: int) -> void:
+	var now := Time.get_ticks_msec()
+	var all: Dictionary = _shun.get_or_add(i, {})
+	all[who] = now + 60000
+	_seen[i] = now
+	if all.size() >= 3:
+		_shun.erase(i)
+		_seen[i] = now + 60000
 
 
 ## Вещи, за которыми пора идти. Лежащее меньше минуты назад у воды не трогаем: там вяжут плоты.
@@ -419,6 +439,7 @@ func _due() -> Array[LooseItem]:
 	var out: Array[LooseItem] = []
 	if _seen.size() > 300:
 		_seen.clear()
+		_shun.clear()
 	for n: Node in G.loose.get_children():
 		var b := n as LooseItem
 		if b == null or b.is_queued_for_deletion() or not WORTH.has(b.st.id) or b.global_position.distance_to(v.fire) > REACH:
@@ -458,11 +479,11 @@ static func _his(p: Vector3) -> bool:
 
 
 ## Свободный взрослый поближе. Рубку и копку ради такого бросают, если за инструмент ещё не взялись.
-func _free(p: Vector3) -> Person:
+func _free(p: Vector3, i := 0) -> Person:
 	var best: Person = null
 	var bs := 60.0
 	for q: Person in G.folk.people:
-		if not is_instance_valid(q) or q.village != v or q.kid or q.guest or q.brain != null or q.state == "sleep" or q._talk > 0.0 or not q.is_inside_tree() or crew.lays(q):
+		if not is_instance_valid(q) or q.village != v or q.kid or q.guest or q.brain != null or q.state == "sleep" or q._talk > 0.0 or not q.is_inside_tree() or crew.lays(q) or _shuns(q, i):
 			continue
 		var d := q.global_position.distance_to(p)
 		if not q._steps.is_empty():
@@ -483,7 +504,7 @@ func fetch(q: Person, b: LooseItem) -> Array:
 	var half := b.global_basis.x.normalized() * maxf(0.0, G.loose.size_of(b.st).x * 0.5 - 0.3)
 	var p := Geometry3D.get_closest_point_to_segment(q.global_position, b.global_position - half, b.global_position + half)
 	crew.take(i)
-	return [{"go": p, "r": 1.4, "wait": 5.0 + p.distance_to(q.global_position), "do": "lift", "t": 0.6, "face": p, "carry": "", "undo": crew.drop.bind(i), "vain": func() -> void: _seen[i] = Time.get_ticks_msec() + 60000, "fn": func() -> void:
+	return [{"go": p, "r": 1.4, "wait": 5.0 + p.distance_to(q.global_position), "do": "lift", "t": 0.6, "face": p, "carry": "", "undo": crew.drop.bind(i), "vain": _missed.bind(q.get_instance_id(), i), "fn": func() -> void:
 		crew.drop(i)
 		var it := instance_from_id(i) as LooseItem  # шаг помнит номер, а не саму вещь: её могли уже забрать
 		if it == null or it.is_queued_for_deletion():

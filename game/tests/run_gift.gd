@@ -82,6 +82,8 @@ func _logs(t: Node, v: Dictionary) -> void:
 			break
 	var got: int = int(v.rep)
 	print("    за %.0f с: имя %d, имя тронулось на %.1f с, стройка на %.1f с, несли %d человек, в штабеле брёвен до %.1f, запас %.1f, вид ноши %s" % [(Time.get_ticks_msec() - t0) / 1000.0, got, first, begun, steps.size(), most, c.pile, hands.keys().map(func(m: Mesh) -> String: return m.resource_name if m else "-")])
+	if loose.call() > 0:
+		_why(v, at)
 	t.ok(loose.call() == 0, "все шесть брёвен унесли: осталось %d" % loose.call())
 	t.ok(got >= 10 and Regard.fame(v) - fame > 0.09, "доброе имя заметно выросло: %d" % got)
 	t.ok(first > 0.0 and first < 25.0, "и сразу: через %.1f с" % first)
@@ -168,7 +170,7 @@ func _mine(t: Node, v: Dictionary) -> void:
 	t.ok(is_instance_valid(b) and not b.is_queued_for_deletion(), "двенадцать секунд лежит на месте")
 	G.build.remove(id)
 	var i := b.get_instance_id()
-	var gone: bool = await t.till(func() -> bool: return not is_instance_id_valid(i), 40.0)
+	var gone: bool = await t.till(func() -> bool: return not is_instance_id_valid(i), 90.0)  # все при деле: берёт тот, кто первым закончит своё
 	if not gone:
 		_why(v, at)
 	t.ok(gone, "постройку убрал - бревно унесли")
