@@ -769,7 +769,6 @@ func _swim(dir: Vector3, dt: float, over: float) -> void:
 		G.snd.at("swim", global_position, -8.0)
 
 
-const DRIFT := 0.6  # м/с: медленнее судно не идёт, а покачивается на якоре
 var _free_swim := false
 var _hull: Vehicle = null  # чей борт сейчас отодвигает
 
@@ -784,14 +783,8 @@ func _wading() -> bool:
 func _rammed() -> bool:
 	for n: Node in G.game.vehicles.get_children():
 		var v := n as Vehicle
-		if v == null or not v._afloat or v._len < 2.4:
+		if v == null or not v._afloat or v._len < 2.4 or v.linear_velocity.length() < (0.1 if v == _hull else 0.3):
 			continue
-		# Идёт - это по воде, а не вверх и вниз: на волне корпус ходит всегда, и пловца держало бы в двух метрах от трапа.
-		var go := Vector3(v.linear_velocity.x, 0, v.linear_velocity.z)
-		if go.length() < (0.1 if v == _hull else 0.3):
-			continue
-		if go.length() < DRIFT and go.dot((global_position - v.global_position) * Vector3(1, 0, 1)) <= 0.0:
-			continue  # еле дрейфует, и не на него: к трапу такого судна подплывают
 		var o := v.global_transform.affine_inverse() * global_position
 		var hl := v._len * 0.5
 		if absf(o.z) > hl + 2.0 or absf(o.x) > v._wide * 0.5 + 2.0:

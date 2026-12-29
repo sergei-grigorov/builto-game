@@ -14,6 +14,7 @@ func run(t: Node, seed_v: int) -> void:
 	T = t
 	await t.begin(seed_v)
 	P = G.player
+	P.spared = true  # в открытом море акулы: загрызут - и дальше под окном «Ты погиб» никто никуда не плывёт
 	G.opt.tips = false
 	G.sky.set_weather("clear", 9.0)
 	G.sky.wind = 0.15
@@ -187,12 +188,13 @@ func _go_up(k: String, v: Vehicle, p: Build.Piece) -> void:
 		P.stick = Vector2.ZERO if P.deck == v and not P.climbing and not P.in_water and absf(o.x) < absf((p.xf * Vector3(0, p.size.y * 0.5, 0)).x) - 0.7 else Vector2(0, -1)
 		await T.sec(0.1)
 		pushed += int(P._hull != null)
-		up = P.deck == v and P.is_on_floor() and not P.climbing and not P.in_water
+		var in_ := absf((v.global_transform.affine_inverse() * P.global_position).x) < absf((p.xf * Vector3(0, p.size.y * 0.5, 0)).x) - 0.5  # уже не на планшире
+		up = in_ and P.deck == v and P.is_on_floor() and not P.climbing and not P.in_water
 		i += 1
 	P.stick = Vector2.ZERO
 	T.ok(pushed == 0, "%s: судно на якоре пловца от трапа не отодвигает: раз %d из %d" % [k, pushed, i])
 	if not up:
-		print("      судно толкает %s, его ход %s" % [P._hull != null, v.linear_velocity.snappedf(0.01)])
+		print("      судно толкает %s, его ход %s, погиб %s %s, окно %s" % [P._hull != null, v.linear_velocity.snappedf(0.01), P.dead, P.died_of, G.hud.name_open])
 		print("      не влез: силы %.0f, в воде %s, осел на %.2f, держится %s, до опоры %s" % [P.energy, P.in_water, P._level - P.global_position.y - 1.45, P._held.get("t", -1.0), Climb.find(P.global_position + Vector3(0, 0.9, 0), false, true).get("d", -1.0)])
 	await T.sec(1.0)
 	var o := v.global_transform.affine_inverse() * P.global_position
