@@ -2486,7 +2486,7 @@ static func _can_light(p: Person) -> bool:
 		return false
 	if p.brain is Throng.Stroll or p.brain is Lampman:
 		return true
-	return p.brain == null and p.village.get("crew") != null and not p.guest and not p._on and not p._load.visible and not p._steps.any(func(s: Dictionary) -> bool: return s.has("ride") or s.has("here") or s.has("high") or s.has("hearth") or s.has("track"))
+	return p.brain == null and p.village.get("crew") != null and not p.guest and not p._on and not p._load.visible and not p._steps.any(func(s: Dictionary) -> bool: return s.has("ride") or s.has("here") or s.has("high") or s.has("hearth") or s.has("track") or s.get("prey", false))
 
 
 func _someone(at: Vector3, r: float) -> bool:
