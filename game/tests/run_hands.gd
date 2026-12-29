@@ -161,7 +161,12 @@ func _board(t: Node, s: Vector3) -> void:
 		return
 	var h := top - y0 + 0.6
 	var at := Vector3(out.position.x, top + 0.06 - h * 0.5, out.position.z) + big.global_basis.x * 0.12
-	big.attach("ropeladder", Transform3D(Basis(-big.global_basis.z, Vector3.UP, big.global_basis.x).orthonormalized() * Basis(Vector3.UP, PI * 0.5), at), Vector3(0.12, h, 0.5), {"form": "hang", "x": 0.0, "side": 1, "steps": true})
+	# Трап судно опускает само: прибитый к борту снимается, см. SideLadder.
+	big.trap = true
+	await t.till(func() -> bool: return Climb.let_down(big), 25.0)
+	for q: Build.Piece in big.side_ladder.pieces if big.side_ladder else []:
+		if int(q.data.side) == 1:
+			at = big.global_transform * q.xf.origin
 	await t.sec(0.6)
 	t.ok(Climb.let_down(big), "трап спущен до воды")
 	w = side.call()

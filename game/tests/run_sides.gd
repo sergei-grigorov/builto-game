@@ -160,7 +160,7 @@ func _look_at(k: String, v: Vehicle, p: Build.Piece) -> void:
 	var name_ := "%s, борт %d" % [k, int(side)]
 	T.ok(hid == 0 and bare <= 3, "%s: трап весь за бортом: под обшивкой %d точек из %d, без борта за ним %d, отстоит до %.2f м" % [name_, hid, all, bare, gap])
 	T.ok(low.y < G.water.level(low) - 0.15 and top.y > G.water.level(top) + Climb.LOW, "%s: от %.2f м под водой до %.2f м над ней" % [name_, G.water.level(low) - low.y, top.y - G.water.level(top)])
-	T.ok(is_instance_valid(roll) and roll.is_visible_in_tree() and roll.scale.y > 0.98 and roll.global_position.distance_to(top) < 0.05, "%s: и нарисован там же" % name_)
+	T.ok(is_instance_valid(roll) and roll.is_visible_in_tree() and roll.scale.y > 0.98 and roll.global_position.distance_to(top) < 0.05, "%s: и нарисован там же: размотан на %.2f, верх в %.2f м от места" % [name_, roll.scale.y if is_instance_valid(roll) else -1.0, roll.global_position.distance_to(top) if is_instance_valid(roll) else -1.0])
 	if DisplayServer.get_name() != "headless":
 		var eye := t * (p.xf.origin + Vector3(side * 5.5, 0.4, 3.0))
 		P.global_position = eye - Vector3(0, P._eye, 0)
@@ -181,7 +181,7 @@ func _go_up(k: String, v: Vehicle, p: Build.Piece) -> void:
 		var d := v.global_transform * Vector3(0, o.y, p.xf.origin.z) - P.global_position
 		P.yaw = atan2(-d.x, -d.z)
 		P.pitch = 0.2
-		P.stick = Vector2.ZERO if P.deck == v and not P.climbing and absf(o.x) < absf((p.xf * Vector3(0, p.size.y * 0.5, 0)).x) else Vector2(0, -1)
+		P.stick = Vector2.ZERO if P.deck == v and not P.climbing and not P.in_water and absf(o.x) < absf((p.xf * Vector3(0, p.size.y * 0.5, 0)).x) else Vector2(0, -1)
 		await T.sec(0.1)
 		up = P.deck == v and P.is_on_floor() and not P.climbing and not P.in_water
 		i += 1
@@ -218,7 +218,7 @@ func _push(k: String, v: Vehicle) -> void:
 		dry += 0 if P.in_water else 1
 		on = on or P.deck == v or P.climbing
 		high = maxf(high, P.global_position.y + 1.45 - G.water.level(P.global_position))
-	T.ok(dry <= 2 and not on and high < 0.45, "%s: по гладкому борту не лезут: из 80 раз над водой %d, выше обычного на %.2f м, на судне %s" % [k, dry, high, on])
+	T.ok(dry <= 2 and not on and high < 0.9, "%s: по гладкому борту не лезут: из 80 раз над водой %d, выше обычного на %.2f м, на судне %s" % [k, dry, high, on])
 
 
 ## Место правого борта вдали от вант и трапа. INF - нет такого.

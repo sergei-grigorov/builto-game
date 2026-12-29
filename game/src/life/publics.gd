@@ -1226,7 +1226,10 @@ class Kit_:
 			var x := (i + 0.5) * one - w * 0.5
 			for k in rows:
 				for s: float in [-1.0, 1.0]:
-					put("ashlar", Vector3(x, (k + 0.5) * row, s * (d - 0.5) * 0.25), Vector3(one, row, (d - 0.5) * 0.5), 0.0, {"out": int(s)})
+					var how := {"out": int(s)}
+					if wide == 1:
+						how.nail = true  # узкое звено стоит на скобах: на метр подошвы у него давит столько же, а делиться грузом не с кем
+					put("ashlar", Vector3(x, (k + 0.5) * row, s * (d - 0.5) * 0.25), Vector3(one, row, (d - 0.5) * 0.5), 0.0, how)
 			put("ashlar", Vector3(x, row * 0.5, -d * 0.5 + 0.10), Vector3(one, row, 0.5), 0.0, {"out": -1})
 			for s: float in [-1.0, 1.0]:
 				put("ashlar", Vector3(x, h + 0.12, s * d * 0.25), Vector3(one, 0.24, d * 0.5))

@@ -61,7 +61,7 @@ func run(t: Node, seed_v: int) -> void:
 			await _place("лес", t.ground((at[0].at as Vector3).x, (at[0].at as Vector3).z) + Vector3(0, 1.0, 0), 30.0)
 	if only.contains("p"):
 		for q: Dictionary in G.folk.around(o, 14):
-			if q.has("port") or q.has("shore") and not q.get("wild", false):
+			if q.get("shore") != null and not q.get("wild", false):
 				await _place("у воды", t.ground(q.shore[0], q.shore[1]) + Vector3(0, 1.0, 0), 40.0)
 				break
 	# Даль: с высоты видно её всю - луга, склоны, пески и горы.

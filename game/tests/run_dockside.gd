@@ -736,13 +736,12 @@ func _saved(w: Dictionary) -> void:
 		Dockside.still(s)
 		var t := D._trip(D._owner(w), w, s, plan, spot)
 		t.load = {"salt": 7}
-		G.folk.harbor._cargo(s, t.load)  # груз лежит в трюме и до записи
 		list.append([plan, s._len, 0, s.global_position, int(t.id)])
 		made.append(s)
 	# Сходни и концы на берег судно подаёт не в первый миг: считаем, когда всё подано, иначе после загрузки их было бы «больше».
 	await T.sec(3.0)
 	for i in list.size():
-		list[i][2] = (made[i] as Vehicle).parts.size()
+		list[i][2] = _kinds(made[i]).values().reduce(func(a: int, b: int) -> int: return a + b, 0)
 		list[i].append(_kinds(made[i]))
 	var away := D._trip(D._owner(w), w, null, "galleon", {"slot": "", "sea": true, "at": G.arr(w.p + Vector3(2000, 0, 0)), "yaw": 0.0}, w.p + Vector3(2000, 0, 0))
 	G.folk.harbor.trips.erase(away)
@@ -768,7 +767,7 @@ func _saved(w: Dictionary) -> void:
 			if int(now.get(k, 0)) != int((q[5] as Dictionary).get(k, 0)):
 				print("      %s: «%s» было %d, стало %d" % [q[0], k, int((q[5] as Dictionary).get(k, 0)), int(now.get(k, 0))])
 		print("      %s: длина %.2f было %.2f, деталей %d было %d, сдвиг %.2f м, соль %s" % [q[0], (got[0].ship as Vehicle)._len, float(q[1]), (got[0].ship as Vehicle).parts.size(), int(q[2]), (got[0].ship as Vehicle).global_position.distance_to(q[3]), got[0].load.get("salt", 0)])
-		T.ok(got.size() == 1 and absf((got[0].ship as Vehicle)._len - float(q[1])) < 0.1 and (got[0].ship as Vehicle).parts.size() == int(q[2]) and (got[0].ship as Vehicle).global_position.distance_to(q[3]) < 1.5 and int(got[0].load.get("salt", 0)) == 7, "%s после загрузки тот же: длина %.1f, деталей %d" % [q[0], q[1], q[2]])
+		T.ok(got.size() == 1 and absf((got[0].ship as Vehicle)._len - float(q[1])) < 0.1 and now.values().reduce(func(a: int, b: int) -> int: return a + b, 0) == int(q[2]) and (got[0].ship as Vehicle).global_position.distance_to(q[3]) < 1.5 and int(got[0].load.get("salt", 0)) == 7, "%s после загрузки тот же: длина %.1f, деталей %d" % [q[0], q[1], q[2]])
 	T.ok(D.far.any(func(t: Dictionary) -> bool: return t.plan == "galleon"), "галеон прежней записи за горизонтом остался галеоном")
 
 
@@ -1325,7 +1324,7 @@ func _over(w: Dictionary) -> void:
 ## Чего и сколько в судне: деталь и её вид -> число.
 static func _kinds(v: Vehicle) -> Dictionary:
 	var out := {}
-	for p in v.parts:
+	for p in v.parts.filter(func(p: Build.Piece) -> bool: return p.item != "lashed"):  # груз кладёт рейс, его сверяют отдельно
 		var k := "%s %s" % [p.item, p.data.get("form", p.fix)]
 		out[k] = int(out.get(k, 0)) + 1
 	return out

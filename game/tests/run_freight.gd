@@ -338,6 +338,9 @@ func _quay(w: Dictionary, s: Vehicle) -> void:
 
 func _cancel(w: Dictionary, s: Vehicle) -> void:
 	_fill(w, s)
+	# Первые запасы на берегу раскладывают, когда игрок подошёл: сосчитай раньше - и они покажутся лишними.
+	await T.till(func() -> bool: return not (w.get("beach", {}) as Dictionary).get("spots", []).is_empty(), 20.0)
+	await T.sec(1.0)
 	var was := _count(w, s)
 	var bad := F.deal(w, s, {"cloth": 10}, {"rope": 24, "honey": 10})
 	T.ok(bad == "", "сделка под отмену: %s" % bad)

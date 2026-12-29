@@ -134,7 +134,8 @@ func _climb(t: Node, v: Vehicle, name: String, side: float) -> void:
 	var t0 := 0.0
 	var way := []
 	for i in 60:
-		_face(P, foot.call() - P.global_position)
+		# Смотрит на борт: сами ванты у него над головой, и у пузатого судна их низ дальше от борта, чем пловец.
+		_face(P, (foot.call() as Vector3) - v.global_basis.z * side * 2.5 - P.global_position)
 		await t.sec(0.1)
 		if P.climbing and P._held.get("net", false):
 			t0 = maxf(t0, float(P._held.t))

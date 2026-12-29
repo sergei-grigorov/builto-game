@@ -162,6 +162,9 @@ func _beasts(o: Vector3) -> void:
 			G.fauna.lay({"kind": kind, "bare": stage > 0, "meat": [full, maxi(1, full / 2), 0][stage]}, o + Vector3(0, 0.05, 0), 0.7)
 			var c: Creature = G.fauna.list[-1]
 			await t.sec(2.4)
+			for i in 3:
+				c.look()  # грани новой туши считает рабочий поток: первый взгляд их спрашивает, ответ - через кадр-другой
+				await t.sec(0.1)
 			var form := []
 			if stage < 2:
 				form.append([c._sk.still(c._sk.mi.mesh), c._sk.global_transform])
@@ -192,6 +195,7 @@ func _pieces(o: Vector3) -> void:
 		var m := G.mesh(p.mesh)
 		if m == null:
 			continue
+		await t.till(func() -> bool: return not Sight.faces(m).is_empty(), 1.0)
 		_note(id, _shoot([[m, G.build.visual_xf(p)]], func(h: Dictionary) -> bool: return h.has("collider") and G.build.piece_at(h.collider, h.get("shape", 0)) == p), bad, sum)
 		if G.build.parts.has(pid):
 			G.build.remove(pid)
@@ -213,6 +217,8 @@ func _things(o: Vector3) -> void:
 		await t.get_tree().physics_frame
 		if not is_instance_valid(b) or b._mi == null or b._mi.mesh == null:
 			continue
+		Sight.faces(b._mi.mesh)
+		await t.till(func() -> bool: return not Sight.faces(b._mi.mesh).is_empty(), 1.0)
 		_note(id, _shoot([[b._mi.mesh, b._mi.global_transform]], func(h: Dictionary) -> bool: return h.get("collider") == b, 14), bad, sum, 0.7)
 		b.queue_free()
 		await t.get_tree().physics_frame
@@ -335,6 +341,9 @@ func _past(v: Dictionary) -> void:
 			var p: Build.Piece = G.build.parts.get(pid)
 			await t.get_tree().physics_frame
 			await t.get_tree().physics_frame
+			for i in 2:
+				q.shows(at, at + Vector3.UP)
+				await t.sec(0.1)
 			var r := _shoot([[G.mesh(p.mesh), G.build.visual_xf(p)]], func(h: Dictionary) -> bool: return h.has("collider") and G.build.piece_at(h.collider, h.get("shape", 0)) == p, 40, a)
 			sum[0] += r[0]
 			sum[1] += r[1]

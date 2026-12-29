@@ -30,7 +30,7 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 	for v: Dictionary in all:
 		if small.is_empty() and not v.get("wild", false) and (v.done as Array).has("field"):
 			small = v
-		if port.is_empty() and v.has("port"):
+		if port.is_empty() and v.has("port") and v.get("shore") != null:
 			port = v
 	for v: Dictionary in [small, port]:
 		if v.is_empty():
@@ -47,7 +47,7 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 		if i >= 0:
 			var q := G.vec(v.plots[i])
 			await eye(t, ground(q.x + 7.0, q.z + 2.0), ground(q.x, q.z, 0.3), tag + "_field", 6.0)
-		if v.has("shore"):
+		if v.get("shore") != null:
 			var s: Array = v.shore
 			var o := Vector3(s[0], 0, s[1])
 			var out := ((o - c) * Vector3(1, 0, 1)).normalized()
