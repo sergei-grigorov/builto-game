@@ -13,6 +13,8 @@ const DEEP := 0.6  # на столько нижняя ступенька под 
 const LEAN := 0.62  # у флейтов и галеонов борт завален внутрь: положе этого уже не трап, а сходни
 const STEP := 0.2  # так часто вдоль борта ищут место
 const PER := 2000  # мкс на поиск места за кадр: у большого судна тысячи деталей, разом кадр бы дёрнулся
+const GAP := 0.12  # на столько верх трапа отстоит от края борта
+const CLEAR := 0.07  # а ниже - не ближе этого к обшивке: на ней ещё накладные пояса
 const RUNG := 0.34  # шаг ступенек, см. Shaped._hang
 const INWARD := 0.62  # на столько от края борта встают на палубу
 
@@ -95,6 +97,9 @@ func _own(sec: float) -> void:
 	elif _side != 0.0 or not v._cols.size():
 		return
 	elif v.trap:
+		if pieces.is_empty() and _calm > 1.0 and _high >= 0.0 and _high <= Climb.LOW:
+			v.trap = false  # борт низкий: влезут и так
+			return
 		if _job == "up":
 			_quit()
 		if _job == "" and pieces.is_empty() and _calm >= CALM:
@@ -169,6 +174,15 @@ func _leave() -> void:
 	if is_instance_valid(roll):
 		(roll as Node3D).scale.y = 1.0
 	_quit()
+
+
+var first := false  # судно только что спустили: трап сбрасывают сразу, не дожидаясь матроса
+
+
+## Трап, что прежние версии прибивали к судну отвесно от планширя: борт ниже шире, и он висел в трюме, а игра считала его спущенным.
+## Такого судно с собой не берёт: вместо него спускают настоящий, за бортом.
+static func stale(item: String, data: Dictionary) -> bool:
+	return item == "ropeladder" and data.get("steps", false) and not data.has("lean")
 
 
 ## Издали и у только что показавшегося судна трап уже висит: при ком спускали, того здесь не было.
@@ -282,6 +296,7 @@ static func order(v: Vehicle, down: bool) -> String:
 		if no != "":
 			return no
 	of(v)._age = maxf(of(v)._age, 60.0)
+	of(v).first = false
 	v.trap = down
 	return Lang.t("Есть спустить трап!") if down else Lang.t("Есть поднять трап!")
 
@@ -350,12 +365,16 @@ func _drop(z: float, side: float) -> bool:
 			_quit()
 			_hang(line[0], line[1], side)
 			v.climbs.append(pieces[-1])
-			var roll: Node3D = _rolled[pieces[-1]]
-			roll.create_tween().tween_property(roll, "scale:y", 1.0, 0.7).set_ease(Tween.EASE_OUT)
+			_unroll(pieces[-1])
 			G.snd.any("creak", 3, v.global_transform * (line[0] as Vector3), -12.0)
 			v.trap = true
 			return true
 	return false
+
+
+func _unroll(p: Build.Piece) -> void:
+	var roll: Node3D = _rolled[p]
+	roll.create_tween().tween_property(roll, "scale:y", 1.0, 0.7).set_ease(Tween.EASE_OUT)
 
 
 func _take(p: Build.Piece) -> void:
@@ -409,7 +428,14 @@ func _step() -> void:
 	_side = 0.0
 	set_process(false)
 	if not _lines.is_empty():
-		if _unseen():
+		if first:
+			first = false
+			for l: Array in _lines:
+				_hang(l[0], l[1], l[2])
+				v.climbs.append(pieces[-1])
+				_unroll(pieces[-1])
+			_lines.clear()
+		elif _unseen():
 			for l: Array in _lines:
 				_hang(l[0], l[1], l[2])
 				v.climbs.append(pieces[-1])
@@ -492,12 +518,14 @@ func _try(z: float, side: float) -> Array:
 	return line if not line.is_empty() and _clear(line, side) else []
 
 
-## Трап лежит на борту: сверху зацеплен за край, ниже отходит настолько, чтобы не уйти в обшивку.
+## Трап лежит на борту: сверху зацеплен за край, ниже отходит настолько, чтобы не уйти в обшивку. Борт ощупывают через каждую ступеньку:
+## между редкими пробами остались бы пояса и выпуклая скула.
 func _line(top: Vector3, low: float, side: float) -> Array:
 	var x := -INF
-	var out := 0.0
-	for i in 7:
-		var y := lerpf(top.y - 0.12, low, i / 6.0)
+	var lean := 0.0
+	var n_ := maxi(6, ceili((top.y - low) / RUNG))
+	for i in n_ + 1:
+		var y := lerpf(top.y - 0.12, low, float(i) / n_)
 		var skip: Array[RID] = []
 		var h := {}
 		for n in 4:  # у борта бывает шлюпка: луч идёт сквозь неё до самой обшивки
@@ -510,12 +538,12 @@ func _line(top: Vector3, low: float, side: float) -> Array:
 		var at := (v.global_transform.affine_inverse() * (h.position as Vector3)).x * side
 		if i == 0:
 			x = at
-		elif x > -INF and i > 1:
-			out = maxf(out, (at - x) * 6.0 / i)
-	if x == -INF or out > (top.y - low) * LEAN:
+		elif x > -INF:
+			lean = maxf(lean, (at + CLEAR - x - GAP) / (top.y + 0.06 - y))
+	if x == -INF or lean > LEAN:
 		return []
-	var a := Vector3((x + 0.10) * side, top.y + 0.06, top.z)
-	var b := Vector3((x + 0.10 + out) * side, low, top.z)
+	var a := Vector3((x + GAP) * side, top.y + 0.06, top.z)
+	var b := Vector3((x + GAP + lean * (top.y + 0.06 - low)) * side, low, top.z)
 	return [a, a + (b - a).normalized() * ceilf(a.distance_to(b) / RUNG) * RUNG]
 
 

@@ -598,6 +598,10 @@ func _on_plank() -> bool:
 	return false
 
 
+const PULL := 1.8  # м/с, так подтягиваются на руках
+const HAUL_UP := 0.6  # и во столько медленнее лезут, пока висят за бортом мокрые
+
+
 ## Лезем: вверх и вниз по опоре, вбок по сети или вдоль реи. Прыжок - отпустить.
 func _climb(g: Dictionary, dir: Vector3, side: Vector3) -> void:
 	var c := global_position + Vector3(0, 0.9, 0)
@@ -617,7 +621,12 @@ func _climb(g: Dictionary, dir: Vector3, side: Vector3) -> void:
 	var up := -stick.y * (1.0 if pitch > -0.6 else -1.0)
 	if want_crouch:
 		up = -1.0
-	velocity = (g.up as Vector3) * up * 2.3 + (hold - (g.up as Vector3) * hold.dot(g.up)) * 7.0
+	var pull := (hold - (g.up as Vector3) * hold.dot(g.up)) * 7.0
+	if g.get("out", false):
+		# Из воды до вант под русленем тянутся издалека: сперва подтягивается к ним, потом лезет. Без меры взлетал бы на палубу.
+		up *= HAUL_UP * clampf(2.0 - pull.length() / 3.5, 0.0, 1.0) if up > 0.0 else 1.0
+		pull = pull.limit_length(PULL)
+	velocity = (g.up as Vector3) * up * 2.3 + pull
 	if g.get("net", false):
 		velocity += side * stick.x * 1.2
 	if float(g.t) > 0.94 and up > 0.2 and not g.get("net", false):
@@ -703,6 +712,8 @@ func _water(dt: float) -> void:
 	else:
 		var s := G.water.level(e)
 		eye_water = s if s > -900.0 and G.water.covers(Vector3(e.x, minf(e.y, s - 0.1), e.z)) else -1000.0
+	if not underwater and eye_water > -900.0 and e.y < eye_water:
+		Fx.duck()
 	underwater = eye_water > -900.0 and e.y < eye_water
 	if in_water and not was and velocity.y < -2.5:
 		Fx.splash(Vector3(global_position.x, l, global_position.z), 1.2)
@@ -830,10 +841,16 @@ func _shove() -> void:
 		velocity -= n * minf(0.0, velocity.dot(n) - _hull.linear_velocity.dot(n))
 
 
+## Есть ли впереди край, на который можно выбраться рывком из воды: берег, мостки, плот, низкий борт. Высокий борт гладок, и рывок у
+## него только выбрасывал по пояс, раз за разом: на него лезут по трапу или по вантам.
 func _wall_ahead() -> bool:
 	var f := Vector3(-sin(yaw), 0, -cos(yaw))
-	var c := global_position + Vector3(0, 1.0, 0)
-	return not G.ray(c, c + f * 0.8, G.SOLID).is_empty() or not G.ray(c + Vector3(0, -0.6, 0), c + Vector3(0, -0.6, 0) + f * 0.8, G.SOLID).is_empty()
+	for h: float in [1.0, 0.4]:
+		var c := global_position + Vector3(0, h, 0)
+		var hit := G.ray(c, c + f * 0.8, G.SOLID)
+		if not hit.is_empty():
+			return not hit.collider is Vehicle or Climb.rise(hit.collider, hit.position) <= Climb.LOW
+	return false
 
 
 # --- силы

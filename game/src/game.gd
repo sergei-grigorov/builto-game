@@ -565,8 +565,15 @@ func _restore() -> void:
 	G.flora.restore(d.flora)
 	G.trails.restore(d.get("trails", []))
 	await _breathe("запись: лес и тропы")
+	var near := Folk.named(d.folk)
+	for q: Dictionary in d.game.vehicles:
+		Folk.named(q.get("folk", ""), near)
 	G.folk.restore(d.folk)
 	await _breathe("запись: люди")
+	for id: String in near:
+		if not G.folk.villages.has(id):
+			G.folk.knows(id)
+			await _breathe("запись: соседи")
 	var ids := {}
 	for i in range(0, (d.build as Array).size(), 24):
 		ids.merge(G.build.restore((d.build as Array).slice(i, i + 24)))
@@ -591,6 +598,7 @@ func _restore() -> void:
 	await _breathe("запись: лодки")
 	Dinghy.renew()
 	G.folk.harbor.reunite()
+	G.folk.seas.reunite(G.vec(d.player.p))
 	_settle(d.game.vehicles)  # и те, что стояли на торговых судах: эти в мире только теперь
 	await _breathe("запись: порт")
 	G.fires.reseat()

@@ -416,8 +416,8 @@ static func stones(s: Yard.Ship, floor_: float) -> Array:
 			var st := s.stations[Yard._segment(s, x)]
 			if absf(z) > 0.1 and (Shaped.breadth(st, floor_ - 0.05) < absf(z) + 0.35 or floor_ - Shaped.rise_at(st, z) < 0.34):
 				continue
-			var q := Yard._plan_ballast(s, Vector3(x, Shaped.KEEL.x * 0.5, z))
-			if q.get("bad", "") == "" and q.has("data"):
+			var q := Yard._plan_ballast(s, Vector3(x, Shaped.KEEL.x * 0.5, z), floor_)
+			if q.get("bad", "") == "" and q.has("data") and int(q.data.k) > 0:  # у оконечностей днище поднимается к самому полу: камням там не место
 				out.append(q)
 		x += 1.4
 	return out

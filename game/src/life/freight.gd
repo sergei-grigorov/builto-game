@@ -84,6 +84,8 @@ class Order extends RefCounted:
 	var away := 0.0
 	var fit := 0.0
 	var hands := 0  # сколько своих на палубе
+	var posts := {}  # грузчик -> его место у люка: точка в разметке одна, а людей трое
+	var rung := 0  # кто сейчас на трапе в трюм: двоим на нём не разойтись
 	var land := false  # на берегу есть живые люди
 	var sea := false
 
@@ -2428,6 +2430,8 @@ class Stower extends RefCounted:
 	var _t := 0.0
 	var _slack := 0.0  # сколько ждёт следующую ношу
 	var _firm := 0.0  # столько ещё идёт к себе, не оборачиваясь
+	var _off := Vector3.INF  # где сошёл с трапа
+	var _wait := 0.0  # сколько ждёт, пока трап освободится
 
 	func _init(of: Order, from: Vector3) -> void:
 		o = of
@@ -2438,6 +2442,8 @@ class Stower extends RefCounted:
 	func step(q: Person, dt: float) -> bool:
 		task = ""
 		pace = 0.0
+		if _way.is_empty() and o.rung == get_instance_id():
+			o.rung = 0
 		if not is_instance_valid(o.ship) or o.over and _step != 5 or o.gone:
 			drop(q)
 			return false
@@ -2463,7 +2469,7 @@ class Stower extends RefCounted:
 				_lot = l
 				l.busy = get_instance_id()
 				_step = 0
-				_way = Berth.way(o.ship, at, _from()) if l.at != "side" else _overboard(l)
+				_way = Berth.way(o.ship, at, _post(_from(), q)) if l.at != "side" else _overboard(l)
 			elif _step != 9 and at.distance_to(base) > 0.5 and _slack < 4.0 and not _rung:
 				_slack += dt
 				_way = []
@@ -2514,7 +2520,8 @@ class Stower extends RefCounted:
 			_step = 1
 			l.held = true
 			q._carry(Wares.look(l.id, int(l.i)))
-			_way = Berth.way(o.ship, at, _to()) if l.at != "side" else _ashore_way() + Berth.way(o.ship, o.step_in, _to())
+			var to := _to() if l.has("spot") else _post(_to(), q)
+			_way = Berth.way(o.ship, at, to) if l.at != "side" else _ashore_way() + Berth.way(o.ship, o.step_in, to)
 		else:
 			_lot = null
 			_step = 5 if l.has("parcel") else 0
@@ -2547,7 +2554,85 @@ class Stower extends RefCounted:
 			return G.vec(_lot.spot)
 		return o.hatch.hold if (_lot as Dictionary)["in"] else o.hatch.deck
 
+	## Своё место у точки p: где не стоит и куда не идёт другой, и не у самого трапа. Кругом тесно - сама точка.
+	func _post(p: Vector3, q: Person) -> Vector3:
+		var me := get_instance_id()
+		o.posts.erase(me)
+		var ends := []
+		for l: Build.Piece in Berth._fixed(o.ship).ladders:
+			for e: float in [-0.5, 0.5]:
+				ends.append(l.xf * Vector3(0, l.size.y * e, 0))
+		var out := p
+		for i in 17:
+			var c := p if i == 0 else p + Vector3(cos(i * TAU / 8.0), 0, sin(i * TAU / 8.0)) * (0.7 if i < 9 else 1.25)
+			var near := func(a: Vector3, r: float) -> bool: return absf(a.y - c.y) < 1.0 and Vector2(a.x - c.x, a.z - c.z).length() < r
+			if ends.any(near.bind(0.6)) or _others().any(func(s: Stower) -> bool: return near.call(o.posts[s.get_instance_id()], 0.6) or s._way.is_empty() and near.call(s.at, 0.6)):
+				continue
+			var w := o.ship.global_transform * c
+			if G.folk.people.any(func(b: Variant) -> bool: return is_instance_valid(b) and b != q and (b as Person).state != "walk" and (b as Person).global_position.distance_to(w) < 0.55):
+				continue
+			if i > 0 and not Berth._free(o.ship, p, c):
+				continue
+			out = c
+			break
+		o.posts[me] = out
+		return out
+
+	## Остальные грузчики этого заказа.
+	func _others() -> Array:
+		var out := []
+		for id: int in o.posts.keys():
+			if not is_instance_id_valid(id):
+				o.posts.erase(id)
+			elif id != get_instance_id():
+				out.append(instance_from_id(id))
+		return out
+
+	static func _steep(v: Vector3) -> bool:
+		return absf(v.y) > 0.3 and absf(v.y) > G.flat(v).length() * 0.6
+
+	## Идёт к трапу, а на нём уже кто-то есть или перед ним стоит очередь: ждёт в шаге. Полминуты прошло - лезет, не вечно же стоять.
+	func _held_up(dt: float) -> bool:
+		var me := get_instance_id()
+		if o.rung == me or _rung:
+			return false
+		var k := -1
+		for i in _way.size():
+			if _steep((_way[i] as Vector3) - (at if i == 0 else _way[i - 1])):
+				k = i
+				break
+		if k < 0:
+			return false
+		var foot: Vector3 = at if k == 0 else _way[k - 1]
+		var by: Object = instance_from_id(o.rung) if o.rung != 0 and is_instance_id_valid(o.rung) else null
+		var stop := false
+		if at.distance_to(foot) < 0.95:
+			if by == null or _wait > 30.0:
+				o.rung = me
+				_wait = 0.0
+				return false
+			stop = true
+		var on := (_way[0] as Vector3) - at
+		for s: Stower in _others():
+			stop = stop or s._wait > 0.0 and s.at.distance_to(at) < 0.65 and on.dot(s.at - at) > 0.0 and s._wait >= _wait
+		_wait = _wait + dt if stop else 0.0
+		return stop
+
+	## Сошёл с трапа и отошёл от него: следующий.
+	func _clear_rungs() -> void:
+		if _rung:
+			_off = at
+		elif o.rung == get_instance_id() and _off != Vector3.INF and (at.distance_to(_off) > 0.7 or _way.is_empty()):
+			o.rung = 0
+			_off = Vector3.INF
+
 	func _walk(q: Person, dt: float) -> void:
+		if _held_up(dt):
+			pace = 0.0
+			q.global_position = o.ship.global_transform * at
+			q.velocity = Vector3.ZERO
+			q.state = "idle"
+			return
 		var v: Vector3 = (_way[0] as Vector3) - at
 		pace = 1.5
 		if v.length() <= pace * dt:
@@ -2560,6 +2645,7 @@ class Stower extends RefCounted:
 		q.global_position = o.ship.global_transform * at
 		q.velocity = Vector3.ZERO
 		q.state = "walk"
+		_clear_rungs()
 		if absf(v.y) < 0.03 or _way.is_empty():
 			_rung = false
 		elif absf(v.y) > 0.3 and absf(v.y) > G.flat(v).length() * 0.6:
@@ -2584,6 +2670,9 @@ class Stower extends RefCounted:
 			(_lot as Dictionary).erase("busy")
 			(_lot as Dictionary).erase("held")
 		_lot = null
+		o.posts.erase(get_instance_id())
+		if o.rung == get_instance_id():
+			o.rung = 0
 		if is_instance_valid(q):
 			q._carry("")
 

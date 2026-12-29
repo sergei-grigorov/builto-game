@@ -77,6 +77,7 @@ func run(t: Node, seed_v: int) -> void:
 		if not lost.is_empty():
 			print("    упало: ", lost)
 		print("    причалы ", w.port.berths.size(), " рейд ", w.port.roads.size(), " пирсов ", w.port.piers.size(), " лодочных мест ", w.port.slips.size(), " складов ", w.port.stores.size())
+		await _flush(t, f * Vector3(-side * float(w.port.len) * 0.32, 0, -14))
 		if not (w.port.wings as Array).is_empty():
 			var e := G.arr_xf(w.port.wings[-1][0])
 			await _see(t, Y, (f.origin + e.origin) * 0.5 + Vector3(0, 2, 0), (f.basis.z + e.basis.z).normalized() * -70.0 + Vector3(0, 40, 0), "pt_whole")
@@ -219,6 +220,46 @@ func run(t: Node, seed_v: int) -> void:
 				print("    упало: ", lost.slice(0, 16))
 			var yaw := atan2(at.x - w.p.x, at.z - w.p.z)
 			await _see(t, Y, at + Vector3(0, 3.0, 0), Basis(Vector3.UP, yaw) * Vector3(5.5, 3.0, -14.0), "pt_" + k)
+
+
+## Доски настила лежат на своей опоре по всему краю: с воды между ними и брусом под ними не видно неба. Меряем нарисованное:
+## низ досок у конца листа и верх того, что нарисовано под ними, у того же конца.
+func _flush(t: Node, at: Vector3) -> void:
+	var worst := 0.0
+	var many := 0
+	var best: Build.Piece = null
+	for id in G.build.structure.near(at, 30.0):
+		var p: Build.Piece = G.build.parts.get(id)
+		if p == null or p.v != null or Build.coat(p).is_empty() or Build.coat(p)[0] != "p_boards" or absf(p.xf.basis.y.y) < 0.95:
+			continue
+		var top := {}
+		for q: Array in Build._look(p, 0, true, false):
+			if str(q[0]).begins_with("~"):
+				continue
+			var boards := str(q[0]).begins_with("p_boards")
+			var f: PackedFloat32Array = q[1]
+			for i in range(0, f.size(), 12):
+				var x := p.xf.affine_inverse() * Transform3D(Vector3(f[i], f[i + 4], f[i + 8]), Vector3(f[i + 1], f[i + 5], f[i + 9]), Vector3(f[i + 2], f[i + 6], f[i + 10]), Vector3(f[i + 3], f[i + 7], f[i + 11]))
+				for v: Vector3 in G.mesh(q[0]).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+					var o := x * v
+					if absf(o.x) > p.size.x * 0.5 - 0.004 and o.y > 0.0:
+						top[boards] = minf(top.get(true, INF), o.y) if boards else maxf(top.get(false, -INF), o.y)
+		if top.size() < 2:
+			continue
+		many += 1
+		worst = maxf(worst, float(top[true]) - float(top[false]))
+		if best == null or p.xf.origin.distance_to(at) < best.xf.origin.distance_to(at):
+			best = p
+	t.ok(many > 10 and worst < 0.008, "доски причала лежат на опоре: листов %d, просвет у края до %.0f мм" % [many, worst * 1000.0])
+	if best != null and DisplayServer.get_name() != "headless":
+		var P := G.player
+		var side := best.xf.basis.x.normalized() * (best.size.x * 0.5 + 0.7)
+		P.set_physics_process(false)
+		for low: float in [0.02, 0.5]:
+			P.global_position = best.xf.origin + side - best.xf.basis.z.normalized() * 1.6 + Vector3(0, best.size.y * 0.5 - low - P._eye, 0)
+			await t.aim(best.xf.origin + best.xf.basis.z.normalized() * 2.0 + Vector3(0, best.size.y * 0.5, 0))
+			await t.shot("pt_flank_%d" % roundi(low * 100.0))
+		P.set_physics_process(true)
 
 
 ## Встать, дождаться, пока вокруг проснутся и нарисуются постройки, а дальние соберутся в сетки, и снять.

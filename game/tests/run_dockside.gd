@@ -329,13 +329,36 @@ func _work(w: Dictionary) -> void:
 			t.t = 0.03
 			seen[t.id] = [t, G.folk.freight.of_trip(t)]
 	T.ok(not seen.is_empty(), "стоят под разгрузкой: %d" % seen.size())
+	# Подпись моряка - о том, что делают сейчас: ночью груз не возят и «разгружаемся» не говорят.
+	for id: int in seen:
+		var hand: Array = (G.folk.harbor._men.get(id, []) as Array).filter(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).brain is Dockside.Sailor)
+		if hand.is_empty() or G.folk.freight.left(seen[id][0]).x == 0:
+			continue
+		var now := G.sky.time
+		var says := []
+		for h: float in [12.0, 20.6]:
+			G.sky.time = floorf(now) + h / 24.0
+			says.append([Freight.working(), (hand[0] as Person).brain.label(hand[0]).get_slice("\n", 1)])
+		G.sky.time = now
+		T.ok(says.all(func(q: Array) -> bool: return q[0] == (q[1] == Lang.t("Разгружаемся"))) and not says[1][0], "подпись моряка днём и ночью: %s" % [says])
 	Engine.time_scale = 4.0
 	var steps := {}
 	var carried := 0
 	var left_at := {}
 	var ashore := 0
+	var stood := 0  # сколько раз видели двоих стоящих на судне
+	var tight := 0  # и сколько из них - друг в друге
+	var who := {}
 	for i in 340:  # четверо носят по тюку: на трёх судах работы на четверть часа
 		await T.sec(2.0)
+		for id: int in seen:
+			var men: Array = (G.folk.harbor._men.get(id, []) as Array).filter(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).state != "walk" and not (q as Person).dead)
+			for a in men.size():
+				for b in a:
+					stood += 1
+					if (men[a] as Person).global_position.distance_to((men[b] as Person).global_position) < 0.45:
+						tight += 1
+						who["%s и %s, люк %s" % [men[a].pname, men[b].pname, seen[id][0].plan]] = true
 		for id: int in seen:
 			if seen[id][0].leg in ["cast", "out", "dock"] or seen[id][0].to != w.id or not seen[id][0] in G.folk.harbor.trips:
 				left_at[id] = true
@@ -372,6 +395,7 @@ func _work(w: Dictionary) -> void:
 				var j: Variant = q.brain.get("_stow") if q.brain else null
 				return "%s шаг %d путь %d у %s" % [q.brain.get("role"), j._step, j._way.size(), j.at] if j else "%s без дела" % q.brain.get("role")), " груз ", o.left().map(func(l: Dictionary) -> String: return "%s %s %s %s" % [l.id, l.at, "внутрь" if l["in"] else "наружу", l.get("busy", 0)]))
 	T.ok(all, "разгрузили и снабдили всех")
+	T.ok(stood > 0 and tight * 50 <= stood, "матросы не стоят друг в друге: %d раз из %d %s" % [tight, stood, who.keys().slice(0, 4)])
 	T.ok(carried > 0 and ashore > 0, "грузчики носят: %d замеров, товар лежал на берегу: %d" % [carried, ashore])
 	# Отход.
 	G.sky.time = floorf(G.sky.time) + 1.4

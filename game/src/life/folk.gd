@@ -228,6 +228,31 @@ func knows(id: String) -> bool:
 	return not site(Vector2i(int(c[0]), int(c[1])), n).is_empty()
 
 
+## Все деревни, что названы в записи. Сами они в ней есть, только если игрок там уже был, а суда у причала, матросы и долги бывают
+## родом и оттуда, где его ещё не было. Место, имя и люди у таких те же от зерна мира: их вспоминают разом, до того как запись начнут
+## разбирать, иначе всё, что на них ссылается, терялось бы молча.
+static func named(d: Variant, out := {}) -> Dictionary:
+	if d is Dictionary:
+		for k: Variant in d:
+			if k is String and _names(k):
+				out[k] = true
+			if not (k is String and k == "_walked"):
+				named(d[k], out)
+	elif d is Array:
+		if d.is_empty() or d[0] is float:
+			return out  # точка или поворот
+		for e: Variant in d:
+			named(e, out)
+	elif d is String and _names(d):
+		out[d] = true
+	return out
+
+
+static func _names(s: String) -> bool:
+	var i := s.find(",")
+	return i > 0 and s.length() < 13 and s.left(i).is_valid_int() and s.substr(i + 1).rstrip("rh").is_valid_int()
+
+
 ## Осмотрена ли клетка: нет - дело может подождать, пока до неё дойдут руки у потоков.
 func ready_at(c: Vector2i, n: int) -> bool:
 	var k := id_of(c, n)
@@ -3264,7 +3289,7 @@ func watched(kind: String, item: String, p: Vector3) -> void:
 
 
 func save() -> Dictionary:
-	var out := {"_kin": 1, "_walked": _walked.keys(), "_era": era, "_war": war.save(), "_trek": trek.save(), "_exodus": exodus.save(), "_deeds": deeds.save(), "_jail": jail.save(), "_debts": debts.save(), "_gang": gang.save(), "_culprit": culprit.save(), "_hole": hole.save(), "_gossip": gossip.save(), "_grudge": grudge.save(), "_lading": lading.save(), "_refit": refit.save(), "_shops": shops.save(), "_lumber": lumber.save(), "_harbor": harbor.save(), "_dockside": dockside.save(), "_freight": freight.save(), "_parcel": parcel.save(), "_elder": elder.save(), "_report": report.save(), "_squad": squad.save(), "_crew": crew.save(), "_fleet": fleet.save(), "_lone": graves.save_lone()}
+	var out := {"_kin": 1, "_walked": _walked.keys(), "_era": era, "_war": war.save(), "_trek": trek.save(), "_exodus": exodus.save(), "_deeds": deeds.save(), "_jail": jail.save(), "_debts": debts.save(), "_gang": gang.save(), "_culprit": culprit.save(), "_hole": hole.save(), "_gossip": gossip.save(), "_grudge": grudge.save(), "_lading": lading.save(), "_refit": refit.save(), "_shops": shops.save(), "_lumber": lumber.save(), "_harbor": harbor.save(), "_dockside": dockside.save(), "_seas": seas.save(), "_freight": freight.save(), "_parcel": parcel.save(), "_elder": elder.save(), "_report": report.save(), "_squad": squad.save(), "_crew": crew.save(), "_fleet": fleet.save(), "_lone": graves.save_lone()}
 	for k: String in villages:
 		var v: Dictionary = villages[k]
 		if not v.born:
@@ -3339,6 +3364,8 @@ func restore(d: Dictionary) -> void:
 	d.erase("_harbor")
 	dockside.restore(d.get("_dockside", {}))
 	d.erase("_dockside")
+	seas.restore(d.get("_seas", []))
+	d.erase("_seas")
 	freight.restore(d.get("_freight", []))
 	d.erase("_freight")
 	parcel.restore(d.get("_parcel", []))

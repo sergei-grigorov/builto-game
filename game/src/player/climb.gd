@@ -213,9 +213,17 @@ static func let_down(v: Vehicle) -> bool:
 			continue  # прибита внутри судна: лестница из люка в трюм
 		if p.item == "ladder" or p.data.get("form", "") == "hang":
 			var b := v.global_transform * p.xf * Vector3(0, -p.size.y * 0.5, 0)
-			if b.y < G.water.level(b) + 0.7:
+			if b.y < G.water.level(b) + 0.7 and outboard(v, p):
 				return true
 	return false
+
+
+## Висит ли он за бортом весь, сверху донизу. Хоть частью внутри обводов - с воды по нему не поднимешься, сколько бы он ни свисал.
+static func outboard(v: Vehicle, p: Build.Piece) -> bool:
+	for i in 9:
+		if v.inside(v.global_transform * p.xf * Vector3(0, p.size.y * (0.48 - 0.12 * i), 0)):
+			return false
+	return true
 
 
 ## Куда встать на борту: ближайшее к игроку свободное место на полу или палубе. INF - некуда.

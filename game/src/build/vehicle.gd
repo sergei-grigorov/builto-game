@@ -199,6 +199,8 @@ static func from_pieces(use: Array[int], q: Build.Piece) -> Vehicle:
 	G.build.lifting = true
 	for p in list:
 		G.build.remove(p.id)
+		if SideLadder.stale(p.item, p.data):
+			continue
 		var n := v._take(p, inv * p.xf)
 		v.parts.append(n)
 	G.build.lifting = false
@@ -1034,6 +1036,10 @@ func go_water(slip := false, shores: Array = []) -> void:
 	freeze = false
 	reset_physics_interpolation()
 	linear_velocity = d * minf(sp, 2.0)
+	if folk == "" and _len >= 6.5 and bilge.keel_piece:
+		# Упал за борт - влезть обратно можно только по трапу, а спустить его с воды некому.
+		trap = true
+		SideLadder.of(self).first = true
 	if has_meta("tie"):
 		moored = true  # построили для себя: привязали у берега
 		linear_velocity = Vector3.ZERO
@@ -2880,9 +2886,13 @@ static func restore(d: Dictionary) -> void:
 	var v := Vehicle.new()
 	v.transform = G.arr_xf(d.xf)
 	v.freeze = true
+	Shaped.tuck(d.parts)
 	for q: Array in d.parts:
 		if not Items.has(q[0]):
 			continue  # деталь прежней версии, которой в игре больше нет
+		if SideLadder.stale(q[0], q[3]):
+			v.trap = true
+			continue
 		var at := Items.refit(q[0], G.arr_xf(q[1]), G.vec(q[2]))
 		v._shape(v._join(q[0], at[0], at[1], q[3]))
 		v.parts[-1].hp = q[4]
@@ -2914,6 +2924,7 @@ func _wake(d: Dictionary) -> void:
 	held = d.get("held", false)
 	sunk = d.sunk
 	folk = d.get("folk", "")
+	trap = trap or d.get("trap", false)
 	if d.has("down"):
 		# Записали посреди спуска: люди подойдут и докончат.
 		if not (d.down[1] as Array).is_empty():

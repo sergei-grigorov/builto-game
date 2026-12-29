@@ -228,6 +228,16 @@ dockside t 2.4
 dockside l 2.1
 dockside r 0.8
 dockside mn 2.6
+sides boats 4
+sides one 4
+sides two 4
+sides early 4
+sides south 4
+sides trade 4
+sides war 4
+sides line 4
+sides m 1.5
+reload - 3
 ports or 1.1
 ports f 0.7
 ports cws 1.8

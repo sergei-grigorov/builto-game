@@ -1546,7 +1546,7 @@ func _remember(t: Dictionary) -> void:
 func _reckon(t: Dictionary) -> void:
 	var sec := maxf(0.0, G.sky.time - float(t.last)) * Sky3D.DAY
 	t.last = G.sky.time
-	if not G.folk.villages.has(t.to) or not G.folk.villages.has(t.from) or not Traders.has(t.plan):
+	if not G.folk.knows(t.to) or not G.folk.knows(t.from) or not Traders.has(t.plan):
 		far.erase(t)
 		return
 	var q: Dictionary = _plots.get(int(t.id), {})
@@ -2824,7 +2824,11 @@ class Sailor extends Harbor.Hand:
 		match str(trip.leg):
 			"stay", "wait":
 				var n := G.folk.freight.left(trip)
-				s += Lang.t("Разгружаемся") if n.x > 0 else Lang.t("Берём воду и еду") if n.y > 0 else Lang.t("Скоро отходим")
+				if n != Vector2i.ZERO and not Freight.working():
+					# Груз ещё на судне, но сейчас его никто не носит: так и говорим.
+					s += Lang.t("Остальной груз повезём с утра") if G.sky.hour() >= Freight.DUSK or G.sky.hour() <= Freight.DAWN else Lang.t("Груз не возим: пережидаем ветер")
+				else:
+					s += Lang.t("Разгружаемся") if n.x > 0 else Lang.t("Берём воду и еду") if n.y > 0 else Lang.t("Скоро отходим")
 			"spoil":
 				s += Lang.t("Разбираем развалины, набираем воды и дичи")
 			_:
@@ -3743,7 +3747,17 @@ func restore(d: Dictionary) -> void:
 ## Мир загружен: суда-бродяги на местах. Кого застали за разгрузкой шлюпками, те спустят их снова.
 func reunite() -> void:
 	for t: Dictionary in _lost:
-		if not G.folk.villages.has(t.from) or not G.folk.villages.has(t.to) or not Traders.has(t.plan):
+		if not Traders.has(t.plan):
+			push_warning("судна такого вида больше нет: %s" % t.plan)
+			continue
+		# Рейс судна не бросают: хозяин или порт не нашлись - приписывают к тем, кто есть.
+		var by := _coast(G.arr_xf(t.xf).origin, 2) if not G.folk.knows(t.to) and not G.folk.knows(t.from) else []
+		if not G.folk.knows(t.to):
+			t.to = t.from if G.folk.knows(t.from) else by[0].id if not by.is_empty() else ""
+		if not G.folk.knows(t.from):
+			t.from = t.to
+		if t.to == "":
+			push_warning("рейс без порта: %s" % t.plan)
 			continue
 		var s := Traders.spawn(t.plan, G.arr_xf(t.xf))
 		t.erase("xf")
@@ -3754,6 +3768,7 @@ func reunite() -> void:
 		t.line = Traders.line(t.plan)  # в прежних записях - старая осадка
 		G.folk.harbor.trips.append(t)
 		G.folk.harbor._cargo(s, t.load)
+		_outfit.append({"v": s, "part": -1, "todo": []})  # ящики с ядрами и бочки с водой в чертёж не входят
 	_lost = []
 	for t: Dictionary in G.folk.harbor.trips:
 		if t.get("tramp", false) and is_instance_valid(t.ship) and not t.get("wreck", false) and not (t.ship as Vehicle).has_meta("tramp"):

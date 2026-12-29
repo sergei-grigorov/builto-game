@@ -343,8 +343,46 @@ static var _melt: Gradient = null
 
 
 static func splash(p: Vector3, size := 1.0) -> void:
-	burst(p, Color("d6ecee"), int(8 + 10 * size), 2.2 + size, 0.05, 0.0)
+	_spray(p, int(8 + 10 * size), 2.2 + size)
 	G.snd.at("splash%d" % (1 + G.rng.randi() % 3), p, -4.0 + size * 3.0)
+
+
+static var _drops: Array = []  # брызги, что ещё летят
+
+
+## Брызги летят от того, кто плюхнулся, а не сквозь него: нырнул сам игрок - они поднимаются кольцом вокруг, иначе капля в ладони от глаз
+## закрывала пол-экрана плоским многоугольником.
+static func _spray(p: Vector3, n: int, power: float) -> void:
+	if G.game == null or G.player == null or G.player.global_position.distance_to(p) > 45.0 or G.player.underwater:
+		return
+	if not _turn(func() -> void: _spray(p, n, power)):
+		return
+	var q := _take("spray", n)
+	if q.get_parent() == null:
+		_ready_burst(q)
+		q.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+		q.emission_ring_axis = Vector3.UP
+		q.emission_ring_height = 0.05
+	var mine := G.flat(G.player.global_position).distance_to(G.flat(p)) < 0.6
+	q.emission_ring_radius = 1.0 if mine else 0.15
+	q.emission_ring_inner_radius = 0.75 if mine else 0.0
+	q.spread = 25.0 if mine else 55.0
+	q.direction = Vector3.UP
+	q.initial_velocity_min = power * 0.5
+	q.initial_velocity_max = power * 1.3
+	q.mesh = _bit(Color("d6ecee"), 0.05, 0.0)
+	_here(q, p)
+	_drops = _drops.filter(func(o: Variant) -> bool: return is_instance_valid(o) and (o as Node3D).visible)
+	_drops.append(q)
+	_rest(q, "spray", 1.0)
+
+
+## Глаза ушли под воду: капли остались над ней.
+static func duck() -> void:
+	for q: Variant in _drops:
+		if is_instance_valid(q):
+			(q as Node3D).visible = false
+	_drops.clear()
 
 
 ## Постоянный дым над огнём.

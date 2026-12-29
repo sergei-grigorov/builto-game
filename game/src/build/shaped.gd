@@ -10,6 +10,7 @@ const RIB := Vector2(0.17, 0.20)  # вдоль киля и вглубь борт
 const LOW := 1.7  # борт ниже - лодка: слань у неё вровень с флорами
 const KEEL := Vector2(0.30, 0.24)  # высота и ширина
 const CUTS := 24
+const STONE := 0.09  # половина высоты камня балласта
 const SAPWOOD := Color("d9a062")
 const BOARD := Color("dfa562")
 const INSIDE := Color("99643c")  # борт изнутри: дерево как у брёвен, краска ложится только снаружи
@@ -262,6 +263,21 @@ class Soup:
 		var x := (b - a).normalized()
 		tri(a, b, d, nn, col, kind, mid, puff, x)
 		tri(a, d, e, nn, col, kind, mid, puff, x)
+
+	## Торец доски: p - по её профилю от кромки до кромки, face - куда смотрит её лицо, x - к первой кромке, out - куда торец.
+	func cap(p: Array, face: Vector3, x: Vector3, out: Vector3, col: Color) -> void:
+		var turn: bool = ((p[1] as Vector3) - p[0]).cross((p[2] as Vector3) - p[0]).dot(out) > 0.0
+		var mid: Vector3 = (p[0] + p[1] + p[2] + p[3]) * 0.25
+		var kind := Shaped.along(out)
+		for i: int in [0, 2, 1, 0, 3, 2] if turn else [0, 1, 2, 0, 2, 3]:
+			var k: int = [0, 1, 3, 4][i]
+			var nn := (face + x * LEAN[k]).normalized()
+			v.append(p[i])
+			n.append(nn)
+			c.append(Color(col.r, col.g, col.b, SHADE[k] * 0.86))
+			uv.append(Vector2(kind, 0.0))
+			if ink:
+				uv2.append(Flora.octa((((p[i] as Vector3) - mid).normalized() + out.normalized() * 0.35).normalized()))
 
 	## Полоса со своими нормалями и тенью у каждого края: a-b один край, e-d другой. na, nd - нормали краёв в начале и в конце.
 	func band(p: Array, nn: Array, dark: Array, col: Color, kind: float, mid: Vector3) -> void:
@@ -847,11 +863,13 @@ static func _board(s: Soup, data: Dictionary, dark: bool) -> void:
 			if r == rows - 1:
 				s.quad(p[3] + u0 * 0.10, p[2] + u1 * 0.10, p[2] - u1, p[3] - u0, -out, Color(col, 0.30), 12.0, mid)
 			# Торец повторяет пухлый профиль: квадратный торчал бы чёрными уголками на каждом стыке.
+			# Свет на нём тот же, что на лице доски у этой кромки: концы соседних досок заходят друг на друга на волос, и торчащий миллиметр
+			# торца, повёрнутый к закатному солнцу, горел светлой чертой на каждом стыке тёмного борта.
 			if i == 0:
-				s.quad(g0[0], g0[1], g0[3], g0[4], lo[0] - lo[1], Color(col, 0.60), 12.0, mid)
+				s.cap([g0[0], g0[1], g0[3], g0[4]], z0, x0, lo[0] - lo[1], col)
 				s.quad(g0[0], g0[4], p[3] - u0 + along0, p[0] - u0 + along0, lo[0] - lo[1], Color(col, 0.60), 12.0, mid)
 			if i == n - 2:
-				s.quad(g1[0], g1[1], g1[3], g1[4], lo[-1] - lo[-2], Color(col, 0.60), 12.0, mid)
+				s.cap([g1[0], g1[1], g1[3], g1[4]], z1, x1, lo[-1] - lo[-2], col)
 				s.quad(g1[0], g1[4], p[2] - u1 + along1, p[1] - u1 + along1, lo[-1] - lo[-2], Color(col, 0.60), 12.0, mid)
 
 
@@ -1412,19 +1430,50 @@ static func _rudder(s: Soup, size: Vector3, tiller := false, arm := 0.95, head :
 	_beam(s, PackedVector3Array([Vector3(-0.05, -h * 0.5, 0), Vector3(-0.05, h * 0.62, 0)]), [Vector3(0.10, 0, 0), Vector3(0.10, 0, 0)], [Vector3(0, 0, 0.11), Vector3(0, 0, 0.11)], DARK, 18.0)
 
 
-static func _ballast(s: Soup, data: Dictionary) -> void:
-	var n := int(data.get("k", 5))
-	for i in n:
+## Куда лёг каждый камень груды: место середины и полуширина. Камень лежит на днище. Если над грудой пол трюма (lid - высота, выше
+## которой камню нельзя), верхние опускаются под него, а те, что между днищем и полом не помещаются, в груду не кладут.
+static func heap(data: Dictionary) -> Array:
+	var out := []
+	var lid := float(data.lid) - float(data.y) - STONE - 0.01 if data.has("lid") else INF
+	for i in 5 if data.has("lid") else int(data.get("k", 5)):
 		var a := i * 2.4
 		var r := 0.17 * sqrt(i + 0.4)
 		var z := 0.10 + 0.03 * (i % 3)
 		var p := Vector3(cos(a) * r, 0.02 + (0.10 if i < 3 else 0.0), sin(a) * r)
+		var rest := -INF
 		if data.has("hull"):
 			var o := Basis(Vector3.UP, fmod(float(data.x) * 3.7 + float(data.z), TAU)) * p
-			p.y = maxf(p.y, rise_at(data.hull, absf(o.z + float(data.z)) + maxf(z, 0.12)) + KEEL.x * 0.5 + 0.09 - float(data.y))
-		var c := Color(0.58, 0.53, 0.54) * (0.88 + 0.2 * fmod(i * 0.37, 1.0))
+			rest = rise_at(data.hull, absf(o.z + float(data.z)) + maxf(z, 0.12)) + KEEL.x * 0.5 + STONE - float(data.y)
+		if rest > lid:
+			continue
+		p.y = minf(maxf(p.y, rest), lid)
+		out.append([p, z, i])
+	return out
+
+
+## Груды из прежних записей о поле не знают и торчат сквозь него: говорим им, под каким настилом они лежат. parts - детали как в записи.
+static func tuck(parts: Array) -> void:
+	var low := INF
+	for q: Array in parts:
+		if q[3].get("form", "") == "deck" and q[3].has("y"):
+			low = minf(low, float(q[3].y))
+	if low == INF:
+		return
+	for q: Array in parts:
+		if q[3].get("form", "") == "ballast" and not q[3].has("lid") and q[3].has("y") and float(q[3].y) < KEEL.x * 0.5 + low:
+			q[3].lid = snappedf(KEEL.x * 0.5 + low - THICK, 0.001)
+
+
+static func _ballast(s: Soup, data: Dictionary) -> void:
+	var all := heap(data)
+	if all.is_empty():
+		all = [[Vector3(0, float(data.lid) - float(data.y) - STONE - 0.01, 0), 0.10, 0]]  # груда из прежней записи: хоть один камень да есть, у самого киля
+	for q: Array in all:
+		var p: Vector3 = q[0]
+		var z: float = q[1]
+		var c := Color(0.58, 0.53, 0.54) * (0.88 + 0.2 * fmod(int(q[2]) * 0.37, 1.0))
 		c.a = 1.0
-		_beam(s, PackedVector3Array([p - Vector3(0.12, 0, 0.02), p + Vector3(0.12, 0.01, 0.02)]), [Vector3(0, 0, z), Vector3(0, 0, z * 0.8)], [Vector3(0, 0.09, 0), Vector3(0, 0.08, 0)], c, 13.0)
+		_beam(s, PackedVector3Array([p - Vector3(0.12, 0, 0.02), p + Vector3(0.12, 0.01, 0.02)]), [Vector3(0, 0, z), Vector3(0, 0, z * 0.8)], [Vector3(0, STONE, 0), Vector3(0, STONE - 0.01, 0)], c, 13.0)
 
 
 ## Мешок в пробоине: та же лепка, что у вещи, в свою коробку. Начало - у подошвы, как у готовых вещей.

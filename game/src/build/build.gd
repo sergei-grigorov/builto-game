@@ -2398,6 +2398,10 @@ static func _look(p: Piece, lod: int, clad: bool, painted: bool, puff := true) -
 			at.basis = at.basis * over
 	var skin := Build.coat(p)
 	var sm := "" if skin.is_empty() else Build.wear(skin[0], clad, lod, puff)
+	if sm.begins_with("p_boards"):
+		# Под досками настила - ровный брус, а не одна доска, растянутая на весь лист: у той край скруглён на три сантиметра вниз и на
+		# десять вглубь, и сбоку, с воды, доски висели над ним в воздухе, а кромка причала шла зубцами.
+		m = far_mesh(p.item, p.mesh)
 	if not sm.begins_with("p_belt") and sm != "p_ring" and not sm.begins_with("p_sign") and not p.data.has("trim"):
 		_sided(out, p, m, at, painted)
 	if sm == "p_course" and lod > 1:

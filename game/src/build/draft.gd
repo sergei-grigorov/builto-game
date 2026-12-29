@@ -1946,8 +1946,6 @@ func _decks() -> void:
 		var net := Shipwright.sump(s, float(o.floor))
 		if net.has("data"):
 			plan("hold", "hatchnet", net, cost("hatchnet"), 1)
-	if o.hatch != "none" and s.ribs.size() > 2 and not s.other.any(func(p: Build.Piece) -> bool: return p.data.form == "hang"):
-		plan("hatch", "ropeladder", Yard._plan_hang(s, Vector3(0.4, 1.0, 1.0), Vector3(0, 1.0, 4.0), true), {"rope": 3, "stick": 5}, 1)
 
 
 ## Доски одной полосы одного пролёта вокруг проёмов. Лишнее в готовой палубе снимают, недостающее кладут.

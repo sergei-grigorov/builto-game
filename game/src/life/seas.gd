@@ -79,6 +79,42 @@ func _process(dt: float) -> void:
 		meet(v)
 
 
+# --- запись
+
+
+## Корпуса встречных лежат в записи деталями, как и всё, что не ходит по чертежу. Здесь - кто на них и куда шёл: без этого после
+## загрузки посреди моря стояло бы пустое судно.
+func save() -> Array:
+	return ships.filter(func(s: Skipper) -> bool: return is_instance_valid(s) and not s.gone and is_instance_valid(s.v) and not s.v.lost).map(func(s: Skipper) -> Dictionary: return s.save())
+
+
+var _lost: Array = []
+
+
+func restore(a: Array) -> void:
+	_lost = a
+
+
+## Мир загружен: команды снова на своих судах. me - где игрок. Ничьё судно прежних записей уходит, пока не видно, что его нет.
+func reunite(me: Vector3) -> void:
+	var left: Array = G.game.vehicles.get_children().filter(func(n: Node) -> bool: return n is Vehicle and (n as Vehicle).folk == "sea" and not (n as Vehicle).lost)
+	for d: Dictionary in _lost:
+		for v: Vehicle in left:
+			if v.global_position.distance_to(d.at) < 6.0:
+				left.erase(v)
+				var s := Skipper.new()
+				s.home = self
+				add_child(s)
+				s.resume(v, d)
+				ships.append(s)
+				break
+	_lost = []
+	for v: Vehicle in left:
+		if v.global_position.distance_to(me) > v._len + 20.0:
+			v.lost = true
+			v.queue_free()
+
+
 func _threat() -> String:
 	for s in ships:
 		if is_instance_valid(s) and not s.gone and is_instance_valid(s.v) and s.v.global_position.distance_to(G.player.global_position) < 170.0:

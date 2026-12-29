@@ -37,6 +37,7 @@ static func sync(dt: float) -> void:
 	if now > _next:
 		_next = now + 330
 		_pick(eye, now)
+	_near = _near.filter(func(v: Variant) -> bool: return is_instance_valid(v) and _wet(_all.get((v as Vehicle).get_instance_id(), {})))
 	var at: Array[Vector4] = []
 	var dim: Array[Vector4] = []
 	var ribs: Array[Vector4] = []
@@ -67,6 +68,11 @@ static func sync(dt: float) -> void:
 	_send("wake_at", at)
 	_send("wake_dim", dim)
 	_send("wake_ribs", ribs)
+
+
+## Есть ли у судна ватерлиния. Обвод ещё не мерили или вода ниже днища - лодка лежит на мели, и пене вдоль борта взяться неоткуда.
+static func _wet(q: Dictionary) -> bool:
+	return float(q.get("bow", 0.0)) + float(q.get("back", 0.0)) > 0.5
 
 
 static func _send(what: String, value: Variant) -> void:
@@ -102,6 +108,7 @@ static func _pick(eye: Vector3, now: int) -> void:
 			q.of = v.parts.size()
 			q.line = line
 			q.merge(outline(v, line), true)
+	_near = _near.filter(func(v: Vehicle) -> bool: return _wet(_all[v.get_instance_id()]))
 	for id: int in _all.keys():
 		if now - int(_all[id].seen) > 20000:
 			_all.erase(id)
@@ -128,6 +135,9 @@ static func outline(v: Vehicle, line: float) -> Dictionary:
 		for k: int in by:
 			row.append(Vector2(-k * Vehicle.CELL, by[k]))
 	row = row.filter(func(p: Vector2) -> bool: return p.y > 0.06)
+	if row.size() < 2 and s != null and v.bilge.keel:
+		# Вода не достаёт и до днища. Раньше брали размер наугад, и под лодкой на мели лежало сплошное белое пятно с неё величиной.
+		return {"ribs": [Vector4.ZERO, Vector4.ZERO], "bow": 0.0, "back": 0.0, "wide": 0.0}
 	if row.size() < 2:
 		row = [Vector2(-v._len * 0.45, v._wide * 0.35), Vector2(0.0, v._wide * 0.48), Vector2(v._len * 0.25, v._wide * 0.4), Vector2(v._len * 0.45, 0.1)]
 	row.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)

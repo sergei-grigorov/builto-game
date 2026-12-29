@@ -49,15 +49,42 @@ func launch(at: Vector3, foe: Vehicle, ship: Vehicle = null) -> void:
 	village = {"id": "sea%d" % (randi() & 0xffff), "p": at, "style": style, "name": Lang.t("Торговое судно") if kind == "trader" else Lang.t("Пираты"), "pop": 9, "done": ["fire", "house", "smith"], "plots": [], "knows": {"iron": true, "glass": true, "ship": true}, "rep": 12 if kind == "trader" else -60, "born": true, "work": 0.0, "last": G.sky.time, "queue": [], "fire": at, "seen": true, "stock": {}, "coins": 160 + randi() % 200, "quest": {}, "stock_day": -1, "a0": 0.0}
 	if kind == "pirate":
 		village.nation = "corsair"
-	for i in 4:
+	_man([0, 1, 2, 3])
+
+
+## Команда на палубе: who - номера людей, у каждого своё место.
+func _man(who: Array) -> void:
+	for i: int in who:
 		var b := Deckhand.new()
 		b.ship = v
 		b.at = Mate.on_deck(v, Vector3([0.0, 0.8, -0.8, 0.5][i], 0, [0.36, 0.06, -0.10, -0.26][i] * v._len))
-		b.helm = i == 0
-		var q := Brain.spawn(village, i, "trader" if kind == "trader" else "hunter", at, b)
+		b.helm = i == int(who[0])
+		var q := Brain.spawn(village, i, "trader" if kind == "trader" else "hunter", v.global_position, b)
 		men.append(q)
 	if kind == "trader":
 		G.folk.dockside.guide(self, model)
+
+
+func save() -> Dictionary:
+	var own := village.duplicate()
+	own.erase("crew")
+	own.erase("plan")
+	return {"at": v.global_position, "kind": kind, "model": model, "village": own.duplicate(true), "life": _life, "said": _said, "men": men.filter(func(q: Variant) -> bool: return is_instance_valid(q) and not (q as Person).dead).map(func(q: Person) -> int: return q.index)}
+
+
+## После загрузки: то же судно, те же люди, что были живы.
+func resume(ship: Vehicle, d: Dictionary) -> void:
+	v = ship
+	kind = d.kind
+	model = d.model
+	village = d.village
+	_life = maxf(60.0, float(d.life))
+	_said = d.said
+	_way = (-v.global_basis.z * Vector3(1, 0, 1)).normalized()
+	if (d.men as Array).is_empty():
+		_leave()
+		return
+	_man(d.men)
 
 
 func _physics_process(dt: float) -> void:

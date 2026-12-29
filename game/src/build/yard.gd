@@ -1038,11 +1038,25 @@ static func _plan_hang(s: Ship, q: Vector3, me: Vector3, steps: bool) -> Diction
 	for p in s.other:
 		if p.data.form == "hang" and absf(float(p.data.x) - x) < 0.3 and float(p.data.side) == side:
 			return _no(s, Lang.t("Здесь уже висит"))
-	return {"xf": s.xf * Transform3D(Basis(Vector3.UP, -PI * 0.5 * side) * Basis.IDENTITY, Vector3(x, Shaped.KEEL.x * 0.5 + top + 0.06 - h * 0.5, (Shaped.breadth(rib.data, top) + 0.10) * side)), "size": Vector3(0.12, h, 0.5), "data": {"form": "hang", "keel": s.rid, "x": x, "side": int(side), "steps": steps}, "cost": 1 if steps else maxi(1, ceili(h / 3.0)), "why": Lang.t("Трап за борт: по нему забираются из воды") if steps else Lang.t("Закинуть верёвку: по ней можно залезть")}
+	# Борт к верху завален внутрь: висел бы отвесно от планширя - ушёл бы сквозь обшивку в трюм. Отходит от края настолько, чтобы лечь
+	# снаружи самого широкого места, и соседних шпангоутов тоже: стоит он между ними.
+	var edge := Shaped.breadth(rib.data, top)
+	var lean := 0.0
+	for st in s.stations:
+		if not st.has("p") or absf(float(st.x) - x) > 1.6:
+			continue
+		for i in range(1, 25):
+			var down := top * i / 24.0
+			lean = maxf(lean, (Shaped.breadth(st, top - down) - edge - 0.02) / (down + 0.06))
+	if lean > SideLadder.LEAN:
+		return _no(s, Lang.t("Борт здесь слишком завален внутрь"))
+	var up := Vector3(0, 1, -lean * side).normalized()
+	var out := (Vector3(0, 0, side) - up * up.z * side).normalized()
+	return {"xf": s.xf * Transform3D(Basis(out, up, out.cross(up)), Vector3(x, Shaped.KEEL.x * 0.5 + top + 0.06, (edge + 0.10) * side) - up * h * 0.5), "size": Vector3(0.12, h, 0.5), "data": {"form": "hang", "keel": s.rid, "x": x, "side": int(side), "steps": steps, "lean": snappedf(lean, 0.001)}, "cost": 1 if steps else maxi(1, ceili(h / 3.0)), "why": Lang.t("Трап за борт: по нему забираются из воды") if steps else Lang.t("Закинуть верёвку: по ней можно залезть")}
 
 
-## Камни у киля: тянут судно вниз и не дают ему валиться. С краю - кренят в свою сторону.
-static func _plan_ballast(s: Ship, q: Vector3) -> Dictionary:
+## Камни у киля: тянут судно вниз и не дают ему валиться. С краю - кренят в свою сторону. floor_ - пол трюма, под который их кладут.
+static func _plan_ballast(s: Ship, q: Vector3, floor_ := 0.0) -> Dictionary:
 	var rib := _rib_at(s, q.x)
 	var x := clampf(snappedf(q.x, 0.7), -s.len() * 0.42, s.len() * 0.42)
 	var z := snappedf(q.z, 0.7)
@@ -1060,7 +1074,11 @@ static func _plan_ballast(s: Ship, q: Vector3) -> Dictionary:
 	var a := s.stations[_segment(s, x - 0.4)]
 	var b := s.stations[mini(_segment(s, x + 0.4) + 1, s.stations.size() - 1)]
 	var hull := a if float(a.w) < float(b.w) else b
-	return {"xf": s.xf * Transform3D(Basis(Vector3.UP, fmod(x * 3.7 + z, TAU)), Vector3(x, y, z)), "size": Vector3(0.7, 0.3, 0.7), "data": {"form": "ballast", "keel": s.rid, "hull": {"w": hull.w, "h": hull.h, "m": hull.m}, "x": x, "z": z, "y": y, "k": 5}, "cost": 5, "why": Lang.t("Балласт у киля: судно сядет глубже и станет устойчивее") if absf(z) < 0.5 else Lang.t("Балласт с краю: судно накренится сюда")}
+	var data := {"form": "ballast", "keel": s.rid, "hull": {"w": hull.w, "h": hull.h, "m": hull.m}, "x": x, "z": z, "y": y, "k": 5}
+	if floor_ > 0.0:
+		data.lid = snappedf(Shaped.KEEL.x * 0.5 + floor_ - Shaped.THICK, 0.001)
+		data.k = Shaped.heap(data).size()
+	return {"xf": s.xf * Transform3D(Basis(Vector3.UP, fmod(x * 3.7 + z, TAU)), Vector3(x, y, z)), "size": Vector3(0.7, 0.3, 0.7), "data": data, "cost": int(data.k), "why": Lang.t("Балласт у киля: судно сядет глубже и станет устойчивее") if absf(z) < 0.5 else Lang.t("Балласт с краю: судно накренится сюда")}
 
 
 ## Мешок с песком в пробоину: закрывает почти всю дыру. Быстро, но доска надёжнее.
