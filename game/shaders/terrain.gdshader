@@ -21,7 +21,7 @@ varying mediump vec3 spare; // готовый простой цвет, см. fir
 void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	face = NORMAL;
-	turf = CUSTOM0 * vec4(1.84, 2.16, 1.90, 1.0); // дёрн чуть свежее, чем в ядре
+	turf = vec4(tinted(CUSTOM0.rgb), CUSTOM0.a) * vec4(1.84, 2.16, 1.90, 1.0); // дёрн чуть свежее, чем в ядре
 	vec3 look = CAMERA_POSITION_WORLD - place;
 	float dist = length(look);
 	shade = vec4(dot(place, shade_x.xyz) + shade_x.w, dot(place, shade_y.xyz) + shade_y.w, fog_at(dist), dot(NORMAL, sun_dir.xyz) * 3.0 + 0.1);
@@ -29,7 +29,7 @@ void vertex() {
 	nook = fine > 0.5 ? CUSTOM1.x : 0.0;
 	glow = amb_light.w > 0.5 ? fires_on(place, NORMAL, 1.0) : vec3(0.0);
 	near = vec4(level_at(look, dist, NORMAL, PROJECTION_MATRIX[1][1], VIEWPORT_SIZE.y), clamp((44.0 - length(look.xz)) * 0.12, 0.0, 1.0), clamp(1.6 - dist * 0.025, 0.0, 1.0), textureLod(noise_map, place.xz * 0.013, 0.0).r - 0.5);
-	spare = plainly(mix(vec3(0.88, 0.60, 0.39) * COLOR.rgb * 2.0, CUSTOM0.rgb * vec3(0.98, 1.38, 0.60), step(0.5, UV.x)), NORMAL, shade.z);
+	spare = plainly(mix(vec3(0.88, 0.60, 0.39) * COLOR.rgb * 2.0, tinted(CUSTOM0.rgb) * vec3(0.98, 1.38, 0.60), step(0.5, UV.x)), NORMAL, shade.z);
 }
 
 void fragment() {

@@ -33,7 +33,7 @@ void vertex() {
 		sunk = inside < 5.0 ? 0.0 : 1.0;
 	}
 	vec3 snow = vec3(1.42, 1.38, 1.75);
-	paint = UV.x > 0.5 ? mix(CUSTOM0.rgb * vec3(1.84, 2.16, 1.90), snow, st(0.25, 0.45, max(season_b.x, -UV2.y))) : COLOR.rgb * 2.0;
+	paint = UV.x > 0.5 ? mix(tinted(CUSTOM0.rgb) * vec3(1.84, 2.16, 1.90), snow, st(0.25, 0.45, max(season_b.x, -UV2.y))) : COLOR.rgb * 2.0;
 	vec3 look = CAMERA_POSITION_WORLD - place;
 	float dist = length(look);
 	kind = vec4(UV.x, UV.y, fog_at(dist), log2(dot_size(dist, abs(dot(look, NORMAL)) / dist, PROJECTION_MATRIX[1][1], VIEWPORT_SIZE.y) * 96.0));

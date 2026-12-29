@@ -9,12 +9,17 @@ const FAR := 160.0  # дальше сухого места не ищут
 static func ground(p: Vector3) -> Vector3:
 	if p.y < G.world.top(p.x, p.z) - 0.6:
 		var f := G.world.surface(p.x, p.z, p.y + 0.5)
-		if G.world.density(p + Vector3(0, 0.9, 0)) < 0.0 and G.world.density(p + Vector3(0, 1.5, 0)) < 0.0 and f > p.y - 2.5:
+		if G.world.density(p + Vector3(0, 0.9, 0)) < 0.0 and G.world.density(p + Vector3(0, 1.5, 0)) < 0.0 and f > p.y - 2.5 and not flooded(Vector3(p.x, f, p.z)):
 			return p
 		p.y = G.world.top(p.x, p.z) + 0.05
 	elif p.y > G.world.top(p.x, p.z) + 2.2 and G.build.structure.near(p - Vector3(0, 0.6, 0), 2.6).is_empty():
 		p.y = G.world.top(p.x, p.z) + 0.05  # дома, где он спал, уже нет, или землю под ним срыли
 	return _dry(p)
+
+
+## Стоя здесь, он был бы в воде по пояс: погреб, вырытый ниже воды, затопило.
+static func flooded(p: Vector3) -> bool:
+	return G.water.level(p) > p.y + 0.8 and G.water.covers(p + Vector3(0, 0.4, 0))
 
 
 static func _wet(x: float, z: float) -> bool:
@@ -50,14 +55,14 @@ static func floor_at(p: Vector3) -> Vector3:
 ## Встать у p: на опору, в рост, не в стене и не в кровати. INF - поблизости негде.
 static func stand(p: Vector3) -> Vector3:
 	var at := floor_at(p)
-	if at != Vector3.INF and _room(at):
+	if at != Vector3.INF and _room(at) and not flooded(at):
 		return at
 	var r := 0.5
 	while r < 5.0:
 		for i in 12:
 			var q := p + Vector3(cos(i * TAU / 12.0), 0, sin(i * TAU / 12.0)) * r
 			var o := floor_at(q)
-			if o != Vector3.INF and _room(o) and not (_wet(o.x, o.z) and o.y < G.world.water_level(o.x, o.z)):
+			if o != Vector3.INF and _room(o) and not flooded(o):
 				return o
 		r += 0.5
 	return Vector3.INF

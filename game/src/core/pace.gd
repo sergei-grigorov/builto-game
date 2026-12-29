@@ -55,7 +55,7 @@ static func stage() -> String:
 
 ## Сколько этого этапа сделано. Кончился один раз - кончился.
 static func put(k: String, f: float) -> void:
-	if not on or _ends.has(k):
+	if not on or _ends.has(k) or not k in _plan:
 		return
 	_share[k] = maxf(float(_share.get(k, 0.0)), clampf(f, 0.0, 1.0))
 	if f >= 1.0:
@@ -108,6 +108,9 @@ static func finish() -> void:
 		was = _ends[k]
 	if _book.size() > 20:
 		_book.clear()
+	for k: String in _book.get(_key, {}):
+		if not mine.has(k):
+			mine[k] = _book[_key][k]  # в этот раз этапа не было: его вес - с прошлого
 	_book[_key] = mine
 	if _key != "again":
 		_book["last"] = mine

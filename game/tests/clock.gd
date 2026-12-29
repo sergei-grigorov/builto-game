@@ -69,6 +69,7 @@ func _go() -> void:
 		_end("первые 5 с")
 		await get_tree().create_timer(5.0).timeout
 		_end("выход")
+		(load("res://src/core/warm.gd") as GDScript).audit()
 		if kept:
 			(g.get("saver") as Object).call("save")
 		b._back()

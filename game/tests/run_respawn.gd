@@ -21,7 +21,7 @@ func _wake(t: Node, what: String, wet := false) -> Vector3:
 	var P := G.player
 	P.health = 1.0
 	P.hurt(500.0, "проверка")
-	t.ok(P.dead, what + ": погиб")
+	t.ok(P.dead, what + ": погиб%s" % ("" if P.dead else ", ждёт опоры %.2f с, в толще %.2f с, живёт %s" % [P._landing, P._sunk, P.active]))
 	await t.sec(1.0)
 	P.respawn()
 	G.hud.close()
@@ -56,10 +56,46 @@ func _c(t: Node) -> void:
 	await t.stand(t.ground(s.x + 300.0, s.z - 200.0) + Vector3(0, 0.6, 0))
 	var p := await _wake(t, "над пещерой")
 	t.ok(p.y > at.y - 1.0, "наверху, а не в пещере: %.1f при земле %.1f" % [p.y, at.y])
-	# А кто сам поставил постель внизу, просыпается внизу.
-	G.player.home = at - Vector3(0, 5.2, 0)
-	var q := await _wake(t, "свой погреб")
-	t.ok(q.distance_to(at - Vector3(0, 6.0, 0)) < 3.0 or q.y > at.y - 1.0, "в погребе или над ним: %s" % q.snappedf(0.1))
+	await _cellar(t, true)
+	await _cellar(t, false)
+
+
+## Погреб с постелью. Сухой: свод подпёрт, просыпается внизу. Затопленный: наверху, а не в воде.
+func _cellar(t: Node, dry: bool) -> void:
+	var s: Vector3 = G.game.spawn
+	var at := Vector3.INF
+	for i in 900:
+		var r := 30.0 + i * 0.9
+		var x := s.x + cos(i * 2.4) * r
+		var z := s.z + sin(i * 2.4) * r
+		var y := G.world.top(x, z)
+		var near := 0
+		var flat := 0.0
+		for k in 8:
+			near += int(G.world.water_level(x + cos(k * 0.785) * 26.0, z + sin(k * 0.785) * 26.0) > -900.0)
+			flat = maxf(flat, absf(G.world.top(x + cos(k * 0.785) * 4.0, z + sin(k * 0.785) * 4.0) - y))
+		if flat < 1.2 and G.world.water_level(x, z) < -900.0 and (y > 10.0 and near == 0 if dry else y > 0.6 and y < 2.5 and near > 1):
+			at = Vector3(x, y, z)
+			break
+	var name := "сухой погреб" if dry else "затопленный погреб"
+	if at == Vector3.INF:
+		print("    места под ", name, " нет")
+		return
+	await t.stand(at + Vector3(0, 0.6, 5.0))
+	G.terrain.dig_soon(at - Vector3(0, 4.4, 0), 2.2, 1.0, func(_d: Dictionary) -> void: pass)
+	await t.sec(3.0)
+	for k in 4:
+		var o := at + Vector3(cos(k * PI * 0.5), 0, sin(k * PI * 0.5)) * 1.3
+		G.build.add("log", Transform3D(Basis(Vector3.BACK, PI * 0.5), o - Vector3(0, 4.3, 0)), Vector3(4.2, 0.24, 0.24), {"nail": true}, true)
+	var bed := at - Vector3(0, 5.6, 0)
+	G.player.home = bed
+	var under := Perch.flooded(at - Vector3(0, 6.5, 0))
+	print("    %s: %s, воды внутри %s" % [name, at.snappedf(0.1), under])
+	var p := await _wake(t, name)
+	if dry:
+		t.ok(p.y < at.y - 4.0 and G.flat(p - at).length() < 3.0, "проснулся у себя внизу: %.1f м от верха" % (at.y - p.y))
+	elif under:
+		t.ok(p.y > at.y - 1.5, "проснулся наверху, а не в воде: %.1f м от верха" % (at.y - p.y))
 
 
 func _w(t: Node) -> void:

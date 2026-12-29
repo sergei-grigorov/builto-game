@@ -22,7 +22,7 @@ void vertex() {
 	vec3 look = CAMERA_POSITION_WORLD - place;
 	float dist = length(look);
 	float big = textureLod(noise_map, place.xz * 0.013, 0.0).r - 0.5;
-	vec3 tint = CUSTOM0.r + CUSTOM0.g > 0.05 ? CUSTOM0.rgb : vec3(0.5); // оттенок до видеочипа не дошёл - трава обычная, а не чёрная
+	vec3 tint = tinted(CUSTOM0.rgb);
 	dye = tint * vec3(1.84, 2.16, 1.90) * (1.0 + big * vec3(0.62, 0.45, 0.10) + (textureLod(noise_map, place.xz * 0.055 + place.y * 0.035, 3.0).g - 0.5) * vec3(0.36, 0.26, 0.05));
 	up_n = NORMAL;
 	open = COLOR.a > 0.9 ? vec3(COLOR.r, dot(gleam_at(NORMAL, look / dist, COLOR.r, 0.35), vec3(0.33)) * COLOR.b, 0.0) : vec3(1.0, 0.0, 0.0);

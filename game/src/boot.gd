@@ -224,6 +224,9 @@ func _play(w: Dictionary) -> void:
 	_ui.queue_free()
 	_ui = null
 	var plan: Array[String] = ["сборка", "земля", "сетки", "краски", "лес", "дома"]
+	if Warm.shown:
+		plan.erase("сетки")  # за этот запуск уже забраны и показаны
+		plan.erase("краски")
 	if not _ready_art:
 		plan.push_front("модели")
 	Pace.begin(str(w.dir) if str(w.dir) != "" else "new", plan)

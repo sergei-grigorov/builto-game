@@ -322,6 +322,10 @@ func _each_step(dt: float) -> void:
 		return
 	if vehicle == null and mount == null and not G.terrain.loaded(global_position):
 		return  # земли ещё нет: ни голод, ни вода его пока не трогают
+	if _slipped():
+		_rescue()
+		return
+	_seen_at = global_position
 	_slow -= dt
 	if _slow < 0.0:
 		_slow = 0.5
@@ -365,8 +369,10 @@ func _each_step(dt: float) -> void:
 ## Землёй засыпало по пояс - выбираемся наверх, а не проваливаемся под мир.
 func _unbury(dt: float) -> void:
 	if deck == null and G.world.density(global_position + Vector3(0, 0.55, 0)) > 0.12:
+		if _sunk <= 0.0:
+			_hale = health
 		_sunk = _sunk + dt if G.world.density(global_position + Vector3(0, 1.4, 0)) > 0.12 else 0.0
-		if _sunk > 0.6:
+		if _sunk > 0.15:
 			_rescue()
 			return
 		var y := G.world.surface(global_position.x, global_position.z, global_position.y + 2.6)
@@ -946,7 +952,7 @@ func drink(v: float) -> void:
 
 
 func hurt(dmg: float, why: String) -> void:
-	if dead or not active or dmg <= 0.0 or _landing > 0.0 or _sunk > 0.0:
+	if dead or not active or dmg <= 0.0 or _landing > 0.0:
 		return
 	dmg *= 1.0 - bag.armor()
 	health -= dmg
@@ -1023,6 +1029,18 @@ var _landing := 0.0  # с: очнулся, но под ногами ещё не 
 var _aim := Vector3.INF
 var _firm := Vector3.INF  # где последний раз твёрдо стоял
 var _sunk := 0.0  # с: сколько уже весь в толще земли
+var _hale := 0.0  # и сколько было здоровья, когда туда попал
+
+
+var _seen_at := Vector3.INF  # где был в прошлый шаг
+
+
+## Разом оказался глубоко под землёй: сам за один шаг туда не попадают, значит, его занесло. Проверяем раньше всякого урона: внизу
+## бывает и лава, и он умирал в ней прежде, чем его находили в толще.
+func _slipped() -> bool:
+	if _seen_at == Vector3.INF or global_position.distance_squared_to(_seen_at) < 144.0 or vehicle != null or mount != null or deck != null or rest != "":
+		return false
+	return G.world.top(global_position.x, global_position.z) - global_position.y > 6.0
 
 
 func _berth_lives() -> bool:
@@ -1064,6 +1082,7 @@ func _land(dt: float) -> bool:
 		deck = _home_ship
 		_was_deck = deck.global_transform
 	_firm = p
+	_seen_at = p
 	_landing = 0.0
 	reset_physics_interpolation()
 	return true
@@ -1071,6 +1090,8 @@ func _land(dt: float) -> bool:
 
 ## Весь в толще земли и сам не выбрался: снова там, где стоял, а нельзя - наверху. Не ранит: виноват мир, а не он.
 func _rescue() -> void:
+	if _sunk > 0.0:
+		health = maxf(health, _hale)
 	_sunk = 0.0
 	deck = null
 	climbing = false

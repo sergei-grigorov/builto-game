@@ -252,19 +252,19 @@ func _each_frame(dt: float) -> void:
 		G.deliver()
 		G.snd.warm()
 		var k := G.terrain.progress()
-		if _warm == null and not _again:
+		if _warm == null and not _again and not Warm.shown:
 			_warm = Warm.new()
 			G.player.camera.add_child(_warm)
 			G.player.camera.cull_mask = Warm.LAYER
 		# Каждый кадр, где сетку спрашивают у видеосервера, главный поток ждёт поток рисования. Поэтому помногу за раз. Но не в тех
 		# кадрах, где показывают краски: те по длине кадра судят, дорого ли это видеочипу, и из-за сеток шли по одной сотни кадров.
 		var got := Quarter.warm(28000)
-		var ready_: bool = got and (_again or _warm.step(8000))
+		var ready_: bool = got and (_warm == null or _warm.step(8000))
 		var grown: bool = k >= 1.0 and G.flora.settled() and not G.waits()
 		Pace.put("сборка", 1.0)
 		Pace.put("земля", k)
 		Pace.put("сетки", 1.0 if got else minf(0.99, Quarter.warmed()))
-		if got and not _again:
+		if got:
 			Pace.put("краски", 1.0 if ready_ else minf(0.99, _warm.done()))
 		if grown:
 			Pace.put("лес", 1.0)
