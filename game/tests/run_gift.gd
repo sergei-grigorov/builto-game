@@ -128,6 +128,8 @@ func _again(t: Node, v: Dictionary, c: Crew) -> void:
 		at[0] = (instance_from_id(i) as Node3D).global_position
 		return false, 60.0)
 	q.assign(G.folk.people.filter(func(o: Person) -> bool: return is_instance_valid(o) and o.village == v and not o._steps.is_empty() and o._steps[0].do == "drop" and o._steps[0].carry == "log" and o.global_position.distance_to(at[0]) < 5.0))
+	if q.is_empty():
+		_why(v, at[0])
 	t.ok(not q.is_empty(), "житель взял бревно в руки")
 	if q.is_empty():
 		return
@@ -144,6 +146,16 @@ func _again(t: Node, v: Dictionary, c: Crew) -> void:
 	print("    всего материала было ", snappedf(all, 0.1), ", стало ", snappedf(_all(v, c), 0.1))
 
 
+## Почему за вещью не пришли: чем занят каждый и что о ней думает артель.
+func _why(v: Dictionary, at: Vector3) -> void:
+	var g: Gifts = (v.crew as Crew).gifts
+	print("    час %.1f, носят %s, пора взять %d, в руках %d, стадия «%s», очередь %d, запас %.1f, у своей постройки %s, лежит %s" % [G.sky.hour(), g._work(), g._due().size(), (v.get("hands", []) as Array).size(), v.get("stage", ""), (v.queue as Array).size(), (v.crew as Crew).pile, Gifts._his(at), G.loose.get_children().filter(func(n: Node) -> bool: return n is LooseItem and (n as LooseItem).st.id == "log").map(func(n: Node) -> String: return "%.0f м, занято %s, ход %.1f" % [(n as LooseItem).global_position.distance_to(at), (v.crew as Crew).taken(n.get_instance_id()), (n as LooseItem).linear_velocity.length()])])
+	for q: Variant in G.folk.people:
+		if is_instance_valid(q) and is_same((q as Person).village, v):
+			var o := q as Person
+			print("      %s %s, до вещи %.0f м, через %.0f с, кладёт %s, шаги %s" % [o.role, o.state, o.global_position.distance_to(at), o._t, (v.crew as Crew).lays(o), o._steps.map(func(e: Dictionary) -> String: return str(e.do))])
+
+
 ## Своё у своей постройки не трогают, а как разобрал её - забирают.
 func _mine(t: Node, v: Dictionary) -> void:
 	var p: Vector3 = v.fire + Vector3(-6, 0, 6)
@@ -157,6 +169,8 @@ func _mine(t: Node, v: Dictionary) -> void:
 	G.build.remove(id)
 	var i := b.get_instance_id()
 	var gone: bool = await t.till(func() -> bool: return not is_instance_id_valid(i), 40.0)
+	if not gone:
+		_why(v, at)
 	t.ok(gone, "постройку убрал - бревно унесли")
 
 

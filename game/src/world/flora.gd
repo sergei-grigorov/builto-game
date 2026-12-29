@@ -1765,10 +1765,7 @@ func scout(s: Dictionary, taken: Dictionary, steps := 60, far := 170.0, test := 
 	if not s.has("ask"):
 		if int(s.i) == 0:
 			_scout_sown(s, taken, test)
-		if int(s.i) >= n or _ring(s.i) > int(s.get("stop", 9999)):
-			s.done = true
-			return
-		_ask(s, mini(steps, n - int(s.i)), not test.is_valid())
+		_scout_on(s, steps, n, test)
 		return
 	var got: Variant = s.ask[0]
 	if got == null:
@@ -1788,8 +1785,14 @@ func scout(s: Dictionary, taken: Dictionary, steps := 60, far := 170.0, test := 
 		s.i = int(s.i) + 1
 		s.ask[1] = int(s.ask[1]) + 1
 	s.erase("ask")
-	if int(s.i) >= n:
+	_scout_on(s, steps, n, test)  # следующие заказывают сразу: зовут раз в несколько секунд, и поиск шёл бы вдвое дольше
+
+
+func _scout_on(s: Dictionary, steps: int, n: int, test: Callable) -> void:
+	if int(s.i) >= n or _ring(s.i) > int(s.get("stop", 9999)):
 		s.done = true
+	else:
+		_ask(s, mini(steps, n - int(s.i)), not test.is_valid())
 
 
 ## На каком кольце спирали стоит клетка с этим номером.

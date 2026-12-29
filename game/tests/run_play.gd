@@ -173,6 +173,29 @@ func _things() -> Dictionary:
 	return things
 
 
+## Есть ли отсюда ход под небо. В забое и в пещере люди и вещи на своём месте, а провалившийся заперт в толще.
+func _aired(p: Vector3) -> bool:
+	const STEP := 0.6
+	const WAYS: Array[Vector3i] = [Vector3i.UP, Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK, Vector3i.DOWN]
+	if G.world.density(p) > 0.0:
+		return false
+	var seen := {Vector3i.ZERO: true}
+	var line: Array[Vector3i] = [Vector3i.ZERO]
+	var i := 0
+	while i < line.size() and i < 60000:
+		var at := p + Vector3(line[i]) * STEP
+		if at.y > G.world.top(at.x, at.z) + 0.3:
+			return true
+		for d in WAYS:
+			var k := line[i] + d
+			if not seen.has(k):
+				seen[k] = true
+				if G.world.density(at + Vector3(d) * STEP * 0.5) < 0.0 and G.world.density(at + Vector3(d) * STEP) < 0.0:
+					line.append(k)
+		i += 1
+	return false
+
+
 ## Осмотр: кто под землёй, кто висит, что из вещей провалилось, как стоят суда.
 func _look_round(name: String) -> void:
 	var ill: Array[String] = []
@@ -185,7 +208,7 @@ func _look_round(name: String) -> void:
 		var p := who.global_position
 		var top := G.world.top(p.x, p.z)
 		var wet := G.world.water_level(p.x, p.z)
-		if p.y < top - 1.2 and wet < -900.0:
+		if p.y < top - 1.2 and wet < -900.0 and not _aired(p + Vector3(0, 0.8, 0)):
 			print("      под землёй: ", who.pname, " ", who.brain.get_script().resource_path.get_file() if who.brain else "житель", " «", (who.brain as Mate).task if who.brain is Mate else "", "», место ", p.snappedf(0.1), ", вокруг пусто ", G.world.density(p + Vector3(0, 0.8, 0)) < 0.0, ", земля стоит ", G.terrain.loaded(p), ", на полу ", who.is_on_floor(), ", дела ", who._steps.map(func(x: Dictionary) -> String: return str(x.get("do", ""))), ", до игрока %.0f м" % p.distance_to(P.global_position))
 			ill.append("%s под землёй на %.1f м" % [who.pname, top - p.y])
 		var h := G.ray(p + Vector3(0, 0.6, 0), p - Vector3(0, 3.5, 0), G.SOLID, [who.get_rid()] as Array[RID])
@@ -207,7 +230,7 @@ func _look_round(name: String) -> void:
 	for n: Node in G.loose.get_children():
 		if n is LooseItem and (n as LooseItem).global_position.distance_to(P.global_position) < 80.0:
 			var p := (n as LooseItem).global_position
-			if p.y < G.world.top(p.x, p.z) - 1.5:
+			if p.y < G.world.top(p.x, p.z) - 1.5 and ((n as LooseItem)._open_at != Vector3.INF and (n as LooseItem)._pierced(p) or not _aired(p + Vector3(0, 0.25, 0))):
 				var b := n as LooseItem
 				print("      провалилась: ", b.st, " место ", p.snappedf(0.1), ", лежит ", b.freeze, ", последний раз под небом ", b._open_at.snappedf(0.1) if b._open_at != Vector3.INF else "никогда", ", земля стоит ", G.terrain.loaded(p), ", вокруг пусто ", G.world.density(p) < 0.0, ", порода на пути ", b._open_at != Vector3.INF and b._pierced(p), ", наверху есть ", G.terrain.loaded(Vector3(p.x, G.world.top(p.x, p.z), p.z)), ", чужая ", not b.has_meta("own"), ", до игрока %.0f м" % p.distance_to(P.global_position))
 				ill.append("вещь %s под землёй на %.1f м" % [b.st.id, G.world.top(p.x, p.z) - p.y])
@@ -447,12 +470,29 @@ func _need_men(n: int) -> void:
 	await T.sec(3.0)
 
 
+## Где судно поставить на воду: на просторе, а не в протоке между чужими бортами у причала - оттуда под парусами не выйти.
+func _open_sea() -> Vector3:
+	for r in range(4, 160):
+		for i in 16:
+			var a := i * TAU / 16.0
+			var p := P.global_position + Vector3(cos(a), 0, sin(a)) * r * 16.0
+			var ok: bool = G.game.vehicles.get_children().all(func(n: Node) -> bool: return not n is Vehicle or G.flat((n as Vehicle).global_position - p).length() > 70.0)
+			for k in 25:
+				var q: Vector3 = p + Vector3(cos(k * TAU / 8.0), 0, sin(k * TAU / 8.0)) * float([14.0, 30.0, 48.0, 0.0][k / 8])
+				ok = ok and G.world.height(q.x, q.z) < -4.0
+				if not ok:
+					break
+			if ok:
+				return Vector3(p.x, 0, p.z)
+	return Y._sea()
+
+
 func _need_ship(kind: String, men: int) -> bool:
 	if is_instance_valid(ship) and not ship.sunk and ship._len > float(Shipwright.PLANS[kind].l) - 2.0 and G.folk.fleet.of(ship) != null and not G.folk.fleet.of(ship).mates.is_empty():
 		await _aboard()
 		return true
 	print("    заготовка: ", kind)
-	var sea: Vector3 = Y._sea()
+	var sea := _open_sea()
 	P.set_physics_process(false)
 	P.global_position = sea + Vector3(0, 9, 14)
 	await T.sec(6.0)
@@ -564,20 +604,31 @@ func _recruit() -> void:
 	var pop := int(vil.pop)
 	var s := G.folk.squad
 	var had := s.mates.size()
-	for q: Variant in _folk(vil):
-		if s.mates.size() - had >= 4:
+	var no := {}  # кто не пошёл и почему: занятые и ушедшие далеко подходят ко второму кругу
+	for q: Variant in _folk(vil) + _folk(vil):
+		if s.mates.size() - had >= 4 or no.size() > 0 and s.mates.size() - had >= 2 and is_instance_valid(q) and no.has(q.pname):
 			break
 		# Пока рядом зверь, все бьются и прячутся, и не до разговоров: хищников уводим.
 		for b: Creature in G.fauna.list.filter(func(c: Creature) -> bool: return Defend.wild(c)):
 			G.fauna.list.erase(b)
 			b.queue_free()
-		if not is_instance_valid(q) or G.folk.elder.is_chief(q) or not await _talk(q):
+		if not is_instance_valid(q) or (q as Person).brain != null or G.folk.elder.is_chief(q):
 			continue
-		if await _tap("Позвать в отряд", false) and G.hud.screen:
-			await _tap("Позвать в отряд", false)
+		var who: String = q.pname
+		no[who] = "%s %s %.0f м" % [q.state, (q as Person)._steps.map(func(x: Dictionary) -> String: return str(x.get("do", ""))), q.global_position.distance_to(P.global_position)]
+		if not await _talk(q):
+			continue
+		if await _tap("Позвать в отряд", false):
+			if G.hud.screen:
+				await _tap("Позвать в отряд", false)
+			no.erase(who)
+		else:
+			no[who] = str(no[who]) + ", кнопки нет"
 		if G.hud.screen:
 			G.hud.close()
 	var n := s.mates.size() - had
+	if n < 2:
+		print("    не пошли: ", no)
 	T.ok(n >= 2, "пошли в отряд: %d" % n)
 	T.ok(int(vil.pop) == pop - n, "в деревне стало меньше ровно на них: %d -> %d" % [pop, int(vil.pop)])
 	T.ok(s.mates.all(func(m: Dictionary) -> bool: return s.person(m) != null), "все рядом телом")

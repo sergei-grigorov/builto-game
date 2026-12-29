@@ -1040,7 +1040,7 @@ func _afar(q: Person, what: String, test := Callable()) -> Dictionary:
 		k = {"c": q.global_position, "i": 0, "best": {}, "t": now, "wide": wide}
 		_seek[what] = k
 	if not k.has("done"):
-		G.flora.scout(k, _taken, 60, FAR[int(k.wide)], test)
+		G.flora.scout(k, _taken, 120, FAR[int(k.wide)], test)
 	if not k.has("done"):
 		return {}
 	var it: Dictionary = k.best

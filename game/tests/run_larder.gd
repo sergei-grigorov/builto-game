@@ -49,6 +49,8 @@ func run(t: Node, seed_v: int) -> void:
 		var shot := false
 		Engine.time_scale = 3.0
 		var way := {}
+		var had := float(v.food)
+		var got := 0.0  # одной ношей: обезьяна сытнее пустого места, но не олень
 		for i in 360:
 			await t.sec(0.5)  # выстрел и разделка - секунды: раз в три секунды их проскакивали
 			for q in G.folk.people:
@@ -66,11 +68,13 @@ func run(t: Node, seed_v: int) -> void:
 					Engine.time_scale = 1.0
 					await _see(t, Y, q.global_position + Vector3(0, 1.0, 0), 3, 1.6, "la_carry")
 					Engine.time_scale = 3.0
-			if float(v.food) > 4.0:
+			got = maxf(got, float(v.food) - had)
+			had = float(v.food)
+			if got > 1.0:
 				break
 		Engine.time_scale = 1.0
 		t.ok(shot, "охотник вышел на зверя: %s" % way)
-		t.ok(float(v.food) > 4.0, "добыча в припасах: %.1f" % float(v.food))
+		t.ok(got > 1.0, "добыча в припасах: +%.1f, всего %.1f" % [got, float(v.food)])
 	if only.contains("e"):
 		v.food = 40.0
 		G.sky.time = floorf(G.sky.time) + 0.79
@@ -145,9 +149,17 @@ func _kitchen(t: Node, Y: RefCounted, v: Dictionary) -> void:
 		var close := 1e9
 		var acts := {}
 		var look := false
+		var out := false  # залит: следующий добытчик мог прийти с мясом сразу и разжечь снова
+		var clean := false
 		Engine.time_scale = 2.0
 		for i in 130:
-			await t.sec(1.0)
+			for k in 10:
+				await t.sec(0.1)
+				for q in G.folk.people:
+					if is_instance_valid(q) and q.village == v and q._on and not q._steps.is_empty() and q._steps[0].do in ["quench", "rake"]:
+						acts[q._steps[0].do] = true
+				out = out or acts.has("quench") and not hearth.lit and hearth.coals <= 0.0
+				clean = clean or acts.has("rake") and not hearth.lit and hearth.ash == 0
 			G.sky.time = floorf(G.sky.time) + minf(fposmod(G.sky.time, 1.0), 12.9 / 24.0)
 			for f in G.fires.list:
 				if f.global_position.distance_to(v.fire) > 40.0:
@@ -174,14 +186,14 @@ func _kitchen(t: Node, Y: RefCounted, v: Dictionary) -> void:
 		t.ok(busy.size() > 0 and meat > 1, "готовят: поваров %d, на вертеле %d куска" % [busy.size(), meat])
 		if not many:
 			t.ok(own.is_empty(), "мест хватает - нового костра нет")
-			if hearth.lit or hearth.coals > 0.0 or hearth.fuel <= 0.0:
+			if not out or not clean or hearth.fuel <= 0.0:
 				print("    горит %s, угли %.0f, дров %.0f, зола %d, занят %s, брошен %s, у огня %s" % [hearth.lit, hearth.coals, hearth.fuel, hearth.ash, Kitchen.held(hearth), hearth.has_meta("spent"), Kitchen._at(hearth)])
 				for q in G.folk.people:
 					if is_instance_valid(q) and q.village == v and q.global_position.distance_to(v.fire) < 15.0:
 						print("      %s: %s, до огня %.1f м, дела %s" % [q.pname, q.state, q.global_position.distance_to(v.fire), q._steps.map(func(e: Dictionary) -> String: return str(e.get("do", "")))])
-			t.ok(acts.has("quench") and not hearth.lit and hearth.coals <= 0.0, "после готовки огонь залили")
-			t.ok(acts.has("rake") and hearth.ash == 0, "и золу выгребли")
-			t.ok(hearth.fuel > 0.0 and hearth.ignite(), "разжечь можно снова")
+			t.ok(out, "после готовки огонь залили")
+			t.ok(clean, "и золу выгребли")
+			t.ok(hearth.lit or hearth.fuel > 0.0 and hearth.ignite(), "разжечь можно снова")
 			hearth.put_out()
 			hearth.coals = 0.0
 		else:

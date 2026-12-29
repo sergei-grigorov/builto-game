@@ -384,6 +384,8 @@ func _work(w: Dictionary) -> void:
 			Engine.time_scale = 4.0
 		if left == 0:
 			break
+	# Последний тюк уже на месте, а тот, кто его нёс, ещё идёт обратно: наряд закрывают следом.
+	await T.till(func() -> bool: return seen.values().all(func(q: Array) -> bool: return (q[1] as Freight.Order).over), 60.0)
 	Engine.time_scale = 1.0
 	var all := true
 	for id: int in seen:

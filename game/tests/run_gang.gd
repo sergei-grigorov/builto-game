@@ -159,7 +159,7 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(1.0)
 		N.restore(keep)
 		b = N.list.filter(func(q: Variant) -> bool: return q.me)[0]  # ватаг бывает две, наша - где игрок свой
-		t.ok(b.me and b.squad.mates.size() == n and b.squad.host == b and b.job.what == "wood", "сохранение: людей %d" % b.squad.mates.size())
+		t.ok(b.me and b.squad.mates.size() == n and b.squad.host == b and b.job.what == "wood", "сохранение: людей %d из %d, игрок в ней %s, хозяин свой %s, дело %s, ватаг %d" % [b.squad.mates.size(), n, b.me, b.squad.host == b, b.job, N.list.size()])
 		await t.put(b.at + Vector3(7, 1.0, 7))
 		# Вожак мог отстать при переходе: доходит сам.
 		Engine.time_scale = 3.0

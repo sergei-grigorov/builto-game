@@ -406,6 +406,7 @@ const CLIMB := 1.3  # м/с по сваям и лестнице из воды
 
 static func glide(n: CharacterBody3D, dir: Vector3, sp: float, yaw: float, dt: float, draft := 1e9) -> float:
 	if sp <= 0.0:
+		_settle(n, dt, draft)
 		return yaw
 	yaw = lerp_angle(yaw, atan2(-dir.x, -dir.z), 1.0 - exp(-dt * 6.0))
 	var p := n.global_position + Vector3(-sin(yaw), 0, -cos(yaw)) * sp * dt
@@ -444,6 +445,16 @@ static func glide(n: CharacterBody3D, dir: Vector3, sp: float, yaw: float, dt: f
 	n.global_position = p
 	n.velocity = Vector3.ZERO
 	return yaw
+
+
+## Стоит на месте, а под ним глубина: волна ушла вниз - опускается за ней, а не висит над водой. На досках и на мели стоит, как стоял.
+static func _settle(n: CharacterBody3D, dt: float, draft: float) -> void:
+	var p := n.global_position
+	var l := G.water.level(p)
+	if l < -900.0 or p.y > l + 0.5 or l - p.y > draft or l - G.world.surface(p.x, p.z, p.y + 2.0) < draft * 1.1:
+		return
+	if G.ray(p + Vector3(0, 0.6, 0), p - Vector3(0, 0.3, 0), G.LAYER_BUILD).is_empty():
+		n.global_position.y = move_toward(p.y, l - draft * 1.05, 1.2 * dt)
 
 
 ## Далеко, не на глазах и ничем не занят: пасётся и бродит так же, но думает и шагает реже. Погоня, бегство, рана и вода - как всегда.

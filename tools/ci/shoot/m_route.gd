@@ -45,7 +45,13 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 		var tag := "port" if v == port else "vil"
 		var c: Vector3 = v.get("fire", v.p)
 		await t.put(ground(c.x + 5.0, c.z + 3.0, 0.4))
-		await t.sec(25.0)
+		# Дома вокруг собираются по кадрам, а не по секундам: на медленной машине за четверть минуты ближний стоял ещё моделью.
+		var n0 := Engine.get_process_frames()
+		for i in 240:
+			await t.sec(1.0)
+			if i > 24 and Engine.get_process_frames() - n0 > 900:
+				break
+		print("ждали кадров ", Engine.get_process_frames() - n0, ", участков в очереди ", G.build._todo.size())
 		for k in 4:
 			var a := k * TAU / 4.0
 			await eye(t, ground(c.x + cos(a) * 4.0, c.z + sin(a) * 4.0), ground(c.x + cos(a) * 24.0, c.z + sin(a) * 24.0, 1.2), "%s_street%d" % [tag, k])

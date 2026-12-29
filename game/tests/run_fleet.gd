@@ -46,6 +46,7 @@ func run(t: Node, seed_v: int) -> void:
 		var side := Vector3(-float(v.yard[3]), 0, float(v.yard[2]))
 		await t.put(t.ground(s.x + side.x * 6.5 - float(v.yard[2]) * 2.0, s.z + side.z * 6.5 - float(v.yard[3]) * 2.0) + Vector3(0, 0.4, 0))
 		await t.aim(s + Vector3(0, 0.5, 0))
+		await t.till(func() -> bool: return not (v.queue as Array).is_empty(), 60.0)  # чертёж судна считает рабочий поток
 		var n0: int = v.queue.size()
 		(v.crew as Crew).pile = 24.0
 		if i == 0:
