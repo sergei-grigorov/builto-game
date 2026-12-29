@@ -209,25 +209,13 @@ func fine() -> Mesh:
 
 ## Тело в этой позе гранями, по три точки. m - подробное или простое тело тех же костей.
 func still(m: Mesh) -> PackedVector3Array:
-	return Limbs.cast(Limbs.lists(m), stance())
-
-
-## Где сейчас кости: с этим позу лепят и в другом потоке.
-func stance() -> Array[Transform3D]:
 	settle()
+	var out := PackedVector3Array()
 	var to: Array[Transform3D] = []
 	for b in names.size():
 		to.append(get_bone_global_pose(b) * Transform3D(Basis.IDENTITY, -joints[b]))
-	return to
-
-
-static func lists(m: Mesh) -> Array:
-	return range(m.get_surface_count()).map(func(s: int) -> Array: return m.surface_get_arrays(s))
-
-
-static func cast(all: Array, to: Array[Transform3D]) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	for a: Array in all:
+	for s in m.get_surface_count():
+		var a := m.surface_get_arrays(s)
 		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
 		var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]

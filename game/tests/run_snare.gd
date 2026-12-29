@@ -386,27 +386,12 @@ func _village(_seed: int) -> void:
 	G.snares.grip(mine[0], "rabbit")
 	v.food = Larder.food(v) - 8.0  # полный амбар больше не вместит
 	var food := Larder.food(v)
-	var hide := int(v.stock.get("hide", 0))
 	mine[0].r.seen = G.sky.time - 0.9
 	man.assign(Trapper.village(crew, man))
 	Engine.time_scale = 3.0
-	# Снятый силок насторожен заново, и пока зверя несут и жарят, в него мог попасться другой: смотрим, как снял и донёс первого.
-	var took := [false, false]
-	var log_ := []
-	var t0 := Time.get_ticks_msec()
-	var brought: bool = await T.till(func() -> bool:
-		var now_: String = "%s, силок %s, тревога %s" % [man._steps.map(func(d: Dictionary) -> String: return str(d.do) + (" к добыче" if d.get("prey", false) else "")), mine[0].r.s, man.alarm.get("do", "-")]
-		if log_.is_empty() or (log_[-1] as String).get_slice(" с: ", 1) != now_:
-			log_.append("%.1f с: %s" % [(Time.get_ticks_msec() - t0) / 1000.0, now_])
-		took[0] = took[0] or mine[0].r.s != "held"
-		took[1] = took[1] or took[0] and man._load.visible and not man._steps.is_empty() and man._steps[0].get("prey", false)
-		# Донёс - значит, шкура в лавке, а мясо в припасах или жарится у него же на вертеле: оттуда оно идёт в припас по куску.
-		return took[1] and int(v.stock.get("hide", 0)) > hide and (Larder.food(v) > food or man._steps.any(func(d: Dictionary) -> bool: return d.do == "cook")) and not man._steps.any(func(d: Dictionary) -> bool: return d.get("prey", false)), 60.0)
+	await T.till(func() -> bool: return mine[0].r.s != "held" and man._steps.is_empty(), 60.0)  # большая деревня и сама прибавляет: ждём именно его ношу
 	Engine.time_scale = 1.0
-	if not brought:
-		for l: String in log_:
-			print("      ", l)
-	T.ok(brought, "добычу снял и отнёс в припас: %.1f -> %.1f, силок %s, дела %s, до силка %.0f м" % [food, Larder.food(v), mine[0].r.s, man._steps.map(func(d: Dictionary) -> String: return str(d.do)), man.global_position.distance_to(mine[0].global_position)])
+	T.ok(mine[0].r.s == "set" and Larder.food(v) > food, "добычу снял и отнёс в припас: %.1f -> %.1f, силок %s, дела %s, до силка %.0f м" % [food, Larder.food(v), mine[0].r.s, man._steps.map(func(d: Dictionary) -> String: return str(d.do)), man.global_position.distance_to(mine[0].global_position)])
 	# Обчистить чужой - кража, если видели.
 	var rep := int(v.rep)
 	G.snares.grip(mine[0], "rabbit")

@@ -513,8 +513,6 @@ func place(p: Piece, calm := false) -> int:
 	if not p.dealt:
 		Build._deal(p, dp, p.id)
 	parts[p.id] = p
-	if data.has("keel") or data.get("form", "") == "keel":
-		Yard.changed(p, true)
 	if not _packs.has(p.id >> 5):
 		_packs[p.id >> 5] = Pack.new()
 	p.pack = _packs[p.id >> 5]
@@ -3085,8 +3083,6 @@ func remove(id: int, burnt := false) -> void:
 	elif p.den != p.rk and not p.hid:
 		_hush(d)
 	parts.erase(id)
-	if p.data.has("keel") or p.data.get("form", "") == "keel":
-		Yard.changed(p, false)
 	p.pack.ids.erase(id)
 	p.pack.inner = []
 	p.pack.stale = true

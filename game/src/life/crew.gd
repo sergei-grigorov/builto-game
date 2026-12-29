@@ -215,9 +215,6 @@ func drop(i: int) -> void:
 
 ## Шаги для этого жителя: куда идти, что делать, сколько и чем кончить. Пусто - дела нет.
 func next(q: Person) -> Array:
-	var prey := Trapper.first(q)
-	if not prey.is_empty():
-		return prey
 	if v.has("tear"):
 		return _prying()
 	if v.has("pit") and not _curb():

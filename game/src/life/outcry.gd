@@ -29,10 +29,10 @@ var _fires := {}
 
 
 ## k - что делает: hew, loosen, crash, fire, hearth, dig, steal, enter, flee. q - по чему бьёт. Звать до того, как детали не стало.
-func deed(k: String, at: Vector3, q: Build.Piece = null, info := {}, of := {}) -> Dictionary:
+func deed(k: String, at: Vector3, q: Build.Piece = null, info := {}) -> Dictionary:
 	if q != null and (q.v != null or q.folk <= 0 or q.data.has("trek")):
 		return {}
-	var v := of if not of.is_empty() else G.folk.at(at, 90.0)
+	var v := G.folk.at(at, 90.0)
 	if v.is_empty() or v.has("empty") or not G.folk._live.has(v.id) or G.player.dead:
 		return {}
 	var whose := _whose(v, at)
