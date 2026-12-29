@@ -84,6 +84,7 @@ static func box(b: Node3D, z := 0.0) -> Array:
 	if b is LogRaft:
 		return [LogRaft.HALF.x, LogRaft.HALF.y, LogRaft.DECK]
 	if _shell.is_empty():
+		Laps.asked(&"борт шлюпки")
 		var m := Squad.boat_mesh()
 		var a := m.get_aabb()
 		var top := 0.0

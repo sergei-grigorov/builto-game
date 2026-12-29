@@ -1771,6 +1771,7 @@ static func steps(im: ImporterMesh, near: Array[PackedInt32Array] = [], size := 
 ## Готовая ступень модели отдельной сеткой: вещам, которых на судне десятки, полная подробность ни к чему, а сами ступени в общей
 ## сетке на полсотни мест включаются по самому ближнему.
 static func lean(m: ArrayMesh, step: int) -> ArrayMesh:
+	Laps.asked(&"ступень вещи")
 	var d := RenderingServer.mesh_get_surface(m.get_rid(), 0)
 	var l: Array = d.get("lods", [])
 	if l.is_empty():

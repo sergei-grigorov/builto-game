@@ -372,7 +372,8 @@ func _apply() -> void:
 	var sun := (Vector3(1.03, 1.00, 0.96) - shade).lerp(Vector3(0.86, 0.52, 0.26), low * 0.85) * (1.0 - over * 0.78)
 	shade = shade.lerp(Vector3(0.050, 0.070, 0.150), night)
 	shade = shade.lerp(shade * Vector3(0.72, 0.75, 0.78), gale * (1.0 - night))
-	sun = Vector3(0.060, 0.085, 0.150) * (1.0 - over * 0.6) if moon else sun * up
+	# Луна сменяет солнце на той же темноте, но светить начинает понемногу: разом на закате синели бы и стены, и трюм.
+	sun = Vector3(0.060, 0.085, 0.150) * (1.0 - over * 0.6) * smoothstep(MOON, 0.85, night) if moon else sun * up
 	if season() == 3 and not moon:
 		sun *= 0.94
 	shade += Vector3.ONE * _flash * 0.8

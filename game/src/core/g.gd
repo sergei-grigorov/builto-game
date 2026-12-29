@@ -722,6 +722,7 @@ static func meshes() -> Array:
 static func shared(m: Mesh) -> Mesh:
 	if not m is ArrayMesh or m.get_surface_count() != 1 or (m as ArrayMesh).surface_get_format(0) & (Mesh.ARRAY_FORMAT_INDEX | Mesh.ARRAY_FORMAT_CUSTOM0):
 		return m
+	Laps.asked(&"сшить грани")
 	var a := m.surface_get_arrays(0)
 	if a.is_empty() or not a[Mesh.ARRAY_VERTEX] is PackedVector3Array or (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() < 9:
 		return m
@@ -857,6 +858,7 @@ static func kinds(m: Mesh) -> Dictionary:
 	var had: Variant = noted(m, "kinds")
 	if had != null:
 		return had
+	Laps.asked(&"виды поверхностей")
 	_note(m, range(m.get_surface_count()).map(func(s: int) -> Array: return m.surface_get_arrays(s)))
 	return noted(m, "kinds")
 

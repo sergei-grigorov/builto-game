@@ -305,7 +305,7 @@ static func flag(foot: Vector3, h: float, c: String) -> Array:
 static func _merlons(a: Vector3, b: Vector3, th: float) -> Array:
 	var out := []
 	var l := a.distance_to(b)
-	var n := maxi(2, roundi(l / 2.0))
+	var n := maxi(1 if l < 2.4 else 2, roundi(l / 2.0))  # на коротком - один: два камня в метр шириной въехали бы друг в друга
 	var yaw := atan2(-(b - a).z, (b - a).x)
 	for i in n:
 		var at := a.lerp(b, (i + 0.5) / n)

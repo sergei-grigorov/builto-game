@@ -2680,6 +2680,7 @@ static func _husk(mesh: Mesh) -> Array:
 	var had: Variant = G.noted(mesh, "husk")
 	if had != null:
 		return had
+	Laps.asked(&"силуэт детали")
 	var out := [[0.0, mesh.get_faces()]]
 	if mesh.get_surface_count() == 1:
 		var d := RenderingServer.mesh_get_surface(mesh.get_rid(), 0)

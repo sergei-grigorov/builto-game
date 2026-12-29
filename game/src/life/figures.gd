@@ -183,6 +183,7 @@ static func wear(mm: MultiMesh, body: Variant, low: bool) -> void:
 
 ## Вместо весов у вершины две главные кости и доля второй. low - издали. Считает и рабочий поток.
 static func _shape(src: Mesh, low: bool) -> Array:
+	Laps.asked(&"тело толпы")
 	var a := src.surface_get_arrays(0)
 	var bones: Variant = a[Mesh.ARRAY_BONES]
 	var heft: Variant = a[Mesh.ARRAY_WEIGHTS]

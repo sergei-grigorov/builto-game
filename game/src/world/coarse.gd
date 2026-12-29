@@ -21,6 +21,7 @@ static func mesh(name: String, from: float) -> Mesh:
 static func _cut(full: Mesh, edge: float) -> Mesh:
 	var out := ArrayMesh.new()
 	var less := false
+	Laps.asked(&"ступень вдали")
 	for s in full.get_surface_count():
 		var a := full.surface_get_arrays(s)
 		var raw := RenderingServer.mesh_get_surface(full.get_rid(), s)

@@ -8,6 +8,8 @@ const PAINT := 1.4  # после смены краски: первое врем�
 const LONG := 1.1
 const STAY := 6.0  # с: подолгу стоим, прежде чем побежать
 var _long: Dictionary = {}  # долгий замер -> кадры, мс: у них важны худшие, а не только средний
+var _worst: Dictionary = {}  # долгий замер -> самые длинные кадры: [мс, физика, шагов, расчёты, ждали отрисовку, [части, вставленное]]
+var _held := 0.0  # мс: сколько главный поток ждал отрисовки в прошлом кадре
 var _last := 0
 var _same := ""  # «как есть»: повторяется в начале, в середине и в конце, телефон греется, и кадр дорожает сам
 var _empty := ""
@@ -117,6 +119,8 @@ func _ready() -> void:
 		[Lang.t("мебель и вещи одним цветом"), func() -> Callable: return _flat(GOODS), PAINT],
 		[Lang.t("растения одним цветом"), func() -> Callable: return _flat(PLANTS), PAINT],
 		[Lang.t("деревья и кусты: только вершины"), func() -> Callable: return _bony(LEAVES), PAINT],  # остальное - точки листвы и отброшенные у самых глаз
+		[Lang.t("прежние краски"), _former, PAINT * 3.0],  # какими они были до 2.283: свет считала каждая точка
+		[_same, func() -> Callable: return Callable(), PAINT],
 		[Lang.t("все предметы одним цветом"), func() -> Callable: return _flat(WALLS + GOODS + PLANTS + ["person"]), PAINT],
 		[_empty, func() -> Callable: return _hide(_all())],
 		[_empty + Lang.t(", чёткость 50%"), func() -> Callable:
@@ -238,6 +242,20 @@ func _recut(names: Array, change: Callable) -> Callable:
 	return func() -> void:
 		for n: String in was:
 			G.mat(n).shader = was[n]
+
+
+## Краски, какими они были, пока свет считался в каждой точке: лежат рядом, пока телефон не подтвердит, что новые дешевле.
+static func _former() -> Callable:
+	const WAS := "res://shaders/was/"
+	var own := {}
+	for m: ShaderMaterial in G._mats.values():
+		var f := m.shader.resource_path.get_file()
+		if ResourceLoader.exists(WAS + f):
+			own[m] = m.shader
+			m.shader = load(WAS + f)
+	return func() -> void:
+		for m: ShaderMaterial in own:
+			m.shader = own[m]
 
 
 ## Земля ниже моря - одним цветом, выше - как была.
@@ -378,6 +396,8 @@ func _pre() -> void:
 		_logic += (_done if _apart else now) - _at
 		if _apart:
 			_draw += now - _done
+	_held = (now - _done) / 1000.0 if _apart else 0.0
+	if _t > _ready_at:
 		_beat += 1
 		if _i >= 0 and (_asked == 0 or _beat % 5 == 0):
 			_ask()
@@ -398,7 +418,9 @@ func _post() -> void:
 
 
 func _exit_tree() -> void:
-	G.player.spare(false)
+	Laps.on = false
+	if G.player:  # игру закрыли посреди замера - игрока уже нет
+		G.player.spare(false)
 	RenderingServer.frame_pre_draw.disconnect(_pre)
 	RenderingServer.frame_post_draw.disconnect(_post)
 
@@ -407,8 +429,11 @@ func _process(dt: float) -> void:
 	_t += dt
 	var now := Time.get_ticks_usec()
 	if _i >= 0 and _i < _steps.size() and _t > _ready_at:
-		if _n > 0 and _long.has(_steps[_i][0]):
-			_long[_steps[_i][0]].append((now - _last) / 1000.0)
+		if _long.has(_steps[_i][0]):
+			var parts := Laps.take()
+			if _n > 0:
+				_long[_steps[_i][0]].append((now - _last) / 1000.0)
+				_keep_worst(_steps[_i][0], [(now - _last) / 1000.0, _phys_now.x, int(_phys_now.y), (now - _at) / 1000.0, _held, parts])
 		_last = now
 		_n += 1
 		_phys += _phys_now
@@ -434,6 +459,7 @@ func _process(dt: float) -> void:
 		_finish()
 		return
 	_ready_at = _steps[_i][2] if (_steps[_i] as Array).size() > 2 else SETTLE
+	Laps.on = _long.has(_steps[_i][0])  # чем занят главный поток, пишем только там, где ищем рывки
 	_label.text = Lang.t("Замер %d из %d: %s. Не трогай экран") % [_i + 1, _steps.size(), _steps[_i][0]]
 	_undo = _steps[_i][1].call()
 
@@ -513,11 +539,38 @@ func _ran(r: Array) -> String:
 	ms.sort()
 	while ms.size() < 3:
 		ms.append(0.0)
-	return Lang.t("%s: средний %.1f мс, девять из десяти %.1f, худшие %.1f, %.1f и %.1f; видеочип %.1f, расчёты %.1f, физика %.1f, шагов на кадр %.1f") % [r[0], r[1], ms[int(ms.size() * 0.9)], ms[-1], ms[-2], ms[-3], r[2], r[4], r[8], r[9]]
+	return Lang.t("%s: средний %.1f мс, девять из десяти %.1f, худшие %.1f, %.1f и %.1f; видеочип %.1f, расчёты %.1f, физика %.1f, шагов на кадр %.1f") % [r[0], r[1], ms[int(ms.size() * 0.9)], ms[-1], ms[-2], ms[-3], r[2], r[4], r[8], r[9]] + _blame(r[0])
+
+
+## Три самых длинных кадра этого замера.
+func _keep_worst(name: String, f: Array) -> void:
+	var all: Array = _worst.get_or_add(name, [])
+	if all.size() >= 3 and f[0] <= all[-1][0]:
+		return
+	all.append(f)
+	all.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	all.resize(mini(all.size(), 3))
+
+
+## Из чего сложился длинный кадр: на машине прогонов нет ни видеочипа, ни отдельного потока отрисовки, и такие кадры видны только здесь.
+func _blame(name: String) -> String:
+	var out := ""
+	for f: Array in _worst.get(name, []):
+		var parts: Dictionary = f[5][0]
+		var made: Dictionary = f[5][1]
+		var keys := parts.keys().filter(func(k: StringName) -> bool: return int(parts[k]) >= 1000)
+		keys.sort_custom(func(a: StringName, b: StringName) -> bool: return parts[a] > parts[b])
+		out += "\n   " + Lang.t("%.1f мс: физика %.1f (шагов %d), расчёты %.1f, ждали отрисовку %.1f") % [f[0], f[1], f[2], f[3], f[4]]
+		for k: StringName in keys.slice(0, 9):
+			out += ", %s %.1f" % [k, int(parts[k]) / 1000.0]
+		for k: StringName in made:
+			out += ", %s x%d" % [k, made[k]]
+	return out
 
 
 func _finish() -> void:
 	set_process(false)
+	Laps.on = false
 	G.player.spare(false)
 	var win := DisplayServer.window_get_size()
 	var text := Lang.t("Замер Builto %s, %s, %dx%d, качество %d, вызовов %d, треугольников %d тыс.\n") % [ProjectSettings.get_setting("application/config/version"), RenderingServer.get_video_adapter_name(), win.x, win.y, int(G.opt.quality), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000]

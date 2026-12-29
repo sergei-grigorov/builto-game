@@ -598,6 +598,7 @@ func _on_plank() -> bool:
 	return false
 
 
+const TREAD := 0.15  # настолько пловец с прыжком держится выше обычного
 const PULL := 1.8  # м/с, так подтягиваются на руках
 const HAUL_UP := 0.6  # и во столько медленнее лезут, пока висят за бортом мокрые
 
@@ -748,9 +749,10 @@ func _swim(dir: Vector3, dt: float, over: float) -> void:
 	var depth := l - (global_position.y + 1.45)
 	var vy := clampf(depth * 2.4, -1.2, 1.4) - over * 2.2
 	if want_jump:
-		vy = 2.3
+		vy = clampf((depth + TREAD) * 6.0, -1.2, 2.3)  # всплывает и держится повыше, а не выскакивает по пояс раз за разом
 		if depth < 0.12 and _wall_ahead():
 			vy = 4.4  # выбраться на берег или борт
+			velocity.y = maxf(velocity.y, 3.0)
 	if want_crouch:
 		vy = -2.2
 	elif underwater and pitch < -0.4 and stick.y < -0.3:
@@ -845,7 +847,7 @@ func _shove() -> void:
 ## него только выбрасывал по пояс, раз за разом: на него лезут по трапу или по вантам.
 func _wall_ahead() -> bool:
 	var f := Vector3(-sin(yaw), 0, -cos(yaw))
-	for h: float in [1.0, 0.4]:
+	for h: float in [1.75, 1.4, 1.0, 0.4]:  # от ног: край у самой воды, под ней и дно
 		var c := global_position + Vector3(0, h, 0)
 		var hit := G.ray(c, c + f * 0.8, G.SOLID)
 		if not hit.is_empty():

@@ -195,6 +195,7 @@ static func _raw(key: String) -> Array:
 		return had
 	var out := []
 	var m: ArrayMesh = Quarter.model(key)[3]
+	Laps.asked(&"дом вдали")
 	for s in m.get_surface_count() if G.noted(m, "soil") == null else 0:
 		var a := m.surface_get_arrays(s)
 		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]

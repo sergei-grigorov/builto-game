@@ -11,6 +11,7 @@ static var _arr: Dictionary = {}  # сетка -> её списки: видео�
 ## Списки сетки для резки: [точки, нормали, цвета, вид, контур, номера].
 static func lists(m: Mesh) -> Array:
 	if not _arr.has(m):
+		Laps.asked(&"списки для резки")
 		var a := m.surface_get_arrays(0)
 		var n := (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(n))

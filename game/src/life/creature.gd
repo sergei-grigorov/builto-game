@@ -1173,6 +1173,7 @@ static var _hides: Dictionary = {}  # вид -> грани простого те
 
 static func hide_of(k: String) -> TriangleMesh:
 	if not _hides.has(k):
+		Laps.asked(&"шкура")
 		_hides[k] = G.people("a_" + k + "_far").generate_triangle_mesh()
 	return _hides[k]
 
@@ -1399,6 +1400,7 @@ static var _trunks: Dictionary = {}
 ## Середина туловища, без ног, шеи и хвоста: сюда входит вертел.
 static func trunk(k: String) -> Vector3:
 	if not _trunks.has(k):
+		Laps.asked(&"туловище")
 		var a := G.people("a_" + k).surface_get_arrays(0)
 		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		var b: PackedInt32Array = a[Mesh.ARRAY_BONES]

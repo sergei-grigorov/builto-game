@@ -1216,15 +1216,20 @@ class Kit_:
 				put("beam", at + Vector3(s * (w * 0.5 - 0.17), y + 0.06, 0.85), Vector3(1.5, 0.12, 0.05), PI * 0.5, {"paint": IRON, "nail": true})
 
 	func curtain(w: float, d: float, h: float) -> void:
-		# Две облицовки: с улицы и изнутри, у подошвы - скос.
-		for i in 2:
-			for k in 3:
+		# Две облицовки: с улицы и изнутри, у подошвы - скос. Камень лежит, а не стоит торчком: узкое звено - в один камень шириной и
+		# рядами пониже, иначе высокие камни считались бы столбиками, которым одной подошвы мало.
+		var wide := 2 if w > 2.6 else 1
+		var rows := 3 if w > 2.6 else 4
+		var one := w / wide
+		var row := h / rows
+		for i in wide:
+			var x := (i + 0.5) * one - w * 0.5
+			for k in rows:
 				for s: float in [-1.0, 1.0]:
-					put("ashlar", Vector3((i - 0.5) * w * 0.5, (k + 0.5) * h / 3.0, s * (d - 0.5) * 0.25), Vector3(w * 0.5, h / 3.0, (d - 0.5) * 0.5), 0.0, {"out": int(s)})
-			put("ashlar", Vector3((i - 0.5) * w * 0.5, h / 6.0, -d * 0.5 + 0.10), Vector3(w * 0.5, h / 3.0, 0.5), 0.0, {"out": -1})
-		for s: float in [-1.0, 1.0]:
-			for i in 2:
-				put("ashlar", Vector3((i - 0.5) * w * 0.5, h + 0.12, s * d * 0.25), Vector3(w * 0.5, 0.24, d * 0.5))
+					put("ashlar", Vector3(x, (k + 0.5) * row, s * (d - 0.5) * 0.25), Vector3(one, row, (d - 0.5) * 0.5), 0.0, {"out": int(s)})
+			put("ashlar", Vector3(x, row * 0.5, -d * 0.5 + 0.10), Vector3(one, row, 0.5), 0.0, {"out": -1})
+			for s: float in [-1.0, 1.0]:
+				put("ashlar", Vector3(x, h + 0.12, s * d * 0.25), Vector3(one, 0.24, d * 0.5))
 		put("ashlar", Vector3(0, h + 0.52, -d * 0.5 + 0.25), Vector3(w, 0.56, 0.42), 0.0, {"out": -1})
 		out.append_array(Port._merlons(Vector3(-w * 0.5, h + 0.78, -d * 0.5 + 0.25), Vector3(w * 0.5, h + 0.78, -d * 0.5 + 0.25), 0.42))
 		rails(Vector3(-w * 0.5 + 0.06, h + 0.24, d * 0.5 - 0.1), Vector3(w * 0.5 - 0.06, h + 0.24, d * 0.5 - 0.1), "slat", 0)

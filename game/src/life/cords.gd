@@ -190,6 +190,7 @@ static func girth(sk: Limbs) -> PackedFloat32Array:
 		out.resize(20)
 		var own := [sk.names.find("armR"), sk.names.find("foreR"), sk.names.find("handR")]
 		for f in m.get_surface_count():
+			Laps.asked(&"толщина руки")
 			var a := m.surface_get_arrays(f)
 			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 			var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]

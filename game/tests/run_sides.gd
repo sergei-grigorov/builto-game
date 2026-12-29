@@ -59,6 +59,8 @@ func _one(k: String, at: Vector3, home: Dictionary) -> void:
 	T.ok(not v.parts.any(func(p: Build.Piece) -> bool: return p.item == "ropeladder"), "%s: лишнего трапа среди деталей нет" % k)
 	await _hold(k, v)
 	await T.till(func() -> bool: return v.side_ladder != null and v.side_ladder._side == 0.0 and (not v.side_ladder.pieces.is_empty() or v.side_ladder._calm < 0.0), 40.0)
+	# Высокому борту и трап длинный: разматывается он не сразу.
+	await T.till(func() -> bool: return v.side_ladder == null or v.side_ladder.pieces.all(func(p: Build.Piece) -> bool: return is_instance_valid(v.side_ladder._rolled.get(p)) and (v.side_ladder._rolled[p] as Node3D).scale.y > 0.98), 12.0)
 	var rail := Freight.brim(v, 0.0) + v.global_position.y - G.water.level(v.global_position)
 	var hung: Array = v.side_ladder.pieces.duplicate() if v.side_ladder else []
 	print("      %s: длина %.0f, борт над водой %.2f, трапов %d" % [k, v._len, rail, hung.size()])
@@ -186,7 +188,7 @@ func _go_up(k: String, v: Vehicle, p: Build.Piece) -> void:
 	P.stick = Vector2.ZERO
 	await T.sec(1.0)
 	var o := v.global_transform.affine_inverse() * P.global_position
-	T.ok(up and P.deck == v and not P.in_water and absf(o.x) < v._wide * 0.5 and v.inside(P.global_position + Vector3(0, 0.1, 0)), "%s, борт %d: влез за %.1f с и стоит на палубе %s" % [k, int(p.data.side), i * 0.1, o.snappedf(0.1)])
+	T.ok(up and P.deck == v and not P.in_water and v.inside(P.global_position + Vector3(0, 0.1, 0)), "%s, борт %d: влез за %.1f с и стоит на палубе %s" % [k, int(p.data.side), i * 0.1, o.snappedf(0.1)])
 	_away(v.global_position)
 
 

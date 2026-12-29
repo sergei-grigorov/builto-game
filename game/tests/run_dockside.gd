@@ -725,6 +725,7 @@ func _saved(w: Dictionary) -> void:
 	await _once(w)
 	hush.call()
 	var list := []
+	var made := []
 	for plan: String in ["brig", "ketch", "k/galliot"]:
 		var c := Traders.of(plan)
 		var spot := D.place(w, c.l, c.wide, c.deep)
@@ -735,7 +736,13 @@ func _saved(w: Dictionary) -> void:
 		Dockside.still(s)
 		var t := D._trip(D._owner(w), w, s, plan, spot)
 		t.load = {"salt": 7}
-		list.append([plan, s._len, s.parts.size(), s.global_position, int(t.id)])
+		list.append([plan, s._len, 0, s.global_position, int(t.id)])
+		made.append(s)
+	# Сходни и концы на берег судно подаёт не в первый миг: считаем, когда всё подано, иначе после загрузки их было бы «больше».
+	await T.sec(3.0)
+	for i in list.size():
+		list[i][2] = (made[i] as Vehicle).parts.size()
+		list[i].append(_kinds(made[i]))
 	var away := D._trip(D._owner(w), w, null, "galleon", {"slot": "", "sea": true, "at": G.arr(w.p + Vector3(2000, 0, 0)), "yaw": 0.0}, w.p + Vector3(2000, 0, 0))
 	G.folk.harbor.trips.erase(away)
 	D.far.append(away)
@@ -755,6 +762,10 @@ func _saved(w: Dictionary) -> void:
 		if got.size() != 1 or not is_instance_valid(got[0].ship) or here != 1:
 			T.ok(false, "%s после загрузки: рейсов с этим номером %d, корпусов на его месте %d, рейсы %s" % [q[0], got.size(), here, G.folk.harbor.trips.map(func(t: Dictionary) -> Array: return [t.id, t.get("plan", ""), t.leg, (t.ship as Vehicle).global_position if is_instance_valid(t.ship) else null])])
 			continue
+		var now := _kinds(got[0].ship)
+		for k: String in now.merged(q[5]):
+			if int(now.get(k, 0)) != int((q[5] as Dictionary).get(k, 0)):
+				print("      %s: «%s» было %d, стало %d" % [q[0], k, int((q[5] as Dictionary).get(k, 0)), int(now.get(k, 0))])
 		print("      %s: длина %.2f было %.2f, деталей %d было %d, сдвиг %.2f м, соль %s" % [q[0], (got[0].ship as Vehicle)._len, float(q[1]), (got[0].ship as Vehicle).parts.size(), int(q[2]), (got[0].ship as Vehicle).global_position.distance_to(q[3]), got[0].load.get("salt", 0)])
 		T.ok(got.size() == 1 and absf((got[0].ship as Vehicle)._len - float(q[1])) < 0.1 and (got[0].ship as Vehicle).parts.size() == int(q[2]) and (got[0].ship as Vehicle).global_position.distance_to(q[3]) < 1.5 and int(got[0].load.get("salt", 0)) == 7, "%s после загрузки тот же: длина %.1f, деталей %d" % [q[0], q[1], q[2]])
 	T.ok(D.far.any(func(t: Dictionary) -> bool: return t.plan == "galleon"), "галеон прежней записи за горизонтом остался галеоном")
@@ -1308,3 +1319,12 @@ func _over(w: Dictionary) -> void:
 	D._reckon(s)
 	var run := G.flat(G.vec(s.at)).distance_to(G.flat(way[0]))
 	T.ok(run > 40.0 and run < 125.0, "за 40 с прошло по прямой %.0f м, груз при нём: %s" % [run, s.load])
+
+
+## Чего и сколько в судне: деталь и её вид -> число.
+static func _kinds(v: Vehicle) -> Dictionary:
+	var out := {}
+	for p in v.parts:
+		var k := "%s %s" % [p.item, p.data.get("form", p.fix)]
+		out[k] = int(out.get(k, 0)) + 1
+	return out

@@ -132,15 +132,16 @@ vec2 wash(vec2 p, float n) {
 		float run = clamp(v * 0.28, 0.0, 1.0);
 		// Полоса вдоль борта: и у стоящего судна вода у обшивки бурлит. На ходу шире, у носа - бурун.
 		float nose = exp(-max(past, 0.0) / (1.2 + z.z * (0.5 + run)));
-		float band = 0.35 + 0.020 * z.x + run * (0.35 + nose * (0.6 + z.z * 0.45));
-		float ring = 1.0 - st(0.55, 0.85, gap / band + rag);
+		float band = 0.22 + 0.014 * z.x + run * (0.48 + 0.006 * z.x + nose * (0.6 + z.z * 0.45));
+		// У стоящего полоса узкая, рваная и бледная; под самим корпусом пены нет.
+		float ring = (1.0 - st(0.55, 0.85, gap / band + rag * (1.6 - 0.6 * run))) * st(-0.40, -0.05, gap);
 		// Усы расходятся от носа и тают.
 		float arm = q - z.z * 0.55 - past * 0.27;
 		float legs = run * (1.0 - st(0.45, 0.95, abs(arm) / (0.45 + past * 0.055) + rag)) * exp(-past / (4.0 + (z.x + z.y) * (0.5 + run))) * step(0.0, past);
 		// За кормой - взбитая дорожка.
 		float aft = -a - z.y;
 		float tail = aft > 0.0 ? run * (1.0 - st(0.55, 0.95, q / (z.z * 0.70 + aft * 0.10) + rag * 1.3)) * exp(-aft / (3.0 + v * 4.0)) : 0.0;
-		got.x = max(got.x, max(ring * (0.75 + 0.25 * run), max(legs * 0.85, tail)));
+		got.x = max(got.x, max(ring * (0.42 + 0.58 * run), max(legs * 0.85, tail)));
 		got.y = max(got.y, 1.0 - st(0.0, 0.8 + z.z * 0.9, gap));
 	}
 	return got;

@@ -128,6 +128,7 @@ static func hull(m: Mesh, k: float) -> ConvexPolygonShape3D:
 		Laps.made(&"форма глыбы в кадре")  # должна была поспеть в рабочем потоке, см. Player._boulders
 	var pts: Variant = G.noted(m, "hull")
 	if pts == null:
+		Laps.asked(&"оболочка глыбы")
 		var form := m.create_convex_shape(true, true)
 		pts = form.points if form else PackedVector3Array()
 		if pts.size() >= 4:

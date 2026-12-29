@@ -106,6 +106,7 @@ static func faces(m: Mesh) -> Array:
 	if m == null:
 		return []
 	if not _tri.has(m):
+		Laps.asked(&"грани для взгляда")
 		_tri[m] = [m.generate_triangle_mesh(), m.get_aabb().grow(0.02)]
 	return _tri[m]
 
@@ -121,31 +122,51 @@ static func warm(until: int) -> bool:
 		for id: String in Items.all:
 			var d: Dictionary = Items.all[id]
 			if d.has("part") and d.part.get("real", false):
-				names[d.part.mesh] = true
+				names[d.part.mesh] = ""
 		for d in FloraDefs.LIST:
 			if d.t in ["bush", "berry", "pick"] or d.t == "rock" and not d.has("h"):
 				for i in int(d.get("v", 1)):
 					var n := "%s%d" % [d.get("m", ""), i]
-					names[n + "_l0" if G.has_mesh(n + "_l0") else n] = true
-		names["f_fire"] = true
+					names[n + "_l0" if G.has_mesh(n + "_l0") else n] = ""
+			elif d.t == "tree":
+				# Не грани, а то, докуда достаёт хвоя: первое дерево у самых глаз останавливало кадр, см. Flora._skirt.
+				for i in int(d.get("v", 1)):
+					var n := "%s%d" % [d.get("m", ""), i]
+					names[n + "_l0" if G.has_mesh(n + "_l0") else n] = "хвоя"
+		names["f_fire"] = ""
 		for q in Oven.LIST:
-			names["f_" + str(q.id)] = true
-		_ask = names.keys()
+			names["f_" + str(q.id)] = ""
+		for n: String in G._people:
+			if n.begins_with("a_") and n.ends_with("_far"):
+				names[n] = "шкура"  # по ней ищут место раны, см. Creature.hide_of
+		_ask = names.keys().map(func(n: String) -> Array: return [n, names[n]])
 	while not (_ask as Array).is_empty():
 		if Time.get_ticks_usec() > until:
 			return false
-		var m := G.mesh((_ask as Array).pop_back())
-		if m == null or _tri.has(m):
+		var q: Array = (_ask as Array).pop_back()
+		var name: String = q[0]
+		var what: String = q[1]
+		var m := G.mesh(name) if what != "шкура" else G.people(name)
+		if m == null or what == "" and _tri.has(m) or what == "хвоя" and Flora._skirts.has(name) or what == "шкура" and Creature._hides.has(name.trim_prefix("a_").trim_suffix("_far")):
 			continue
 		var lists := []
 		for s in m.get_surface_count():
 			lists.append(m.surface_get_arrays(s))
 		G.job(func() -> void:
-			var got := shell(_corners(lists))
-			(func() -> void:
-				if _ask != null and not _tri.has(m) and not got.is_empty():
-					_tri[m] = got).call_deferred(), true, Vector3.INF, false)
+			var got: Variant = Flora.skirt_of(lists[0]) if what == "хвоя" else shell(_corners(lists))
+			_warmed.call_deferred(m, name, what, got), true, Vector3.INF, false)
 	return true
+
+
+static func _warmed(m: Mesh, name: String, what: String, got: Variant) -> void:
+	if _ask == null or got.is_empty():
+		return
+	if what == "хвоя":
+		Flora._skirts[name] = got
+	elif what == "шкура":
+		Creature._hides.get_or_add(name.trim_prefix("a_").trim_suffix("_far"), got[0])
+	elif not _tri.has(m):
+		_tri[m] = got
 
 
 ## Углы всех граней. Свой счёт, а не Mesh.get_faces: та запоминает ответ в самой сетке, и двум потокам разом её звать нельзя.

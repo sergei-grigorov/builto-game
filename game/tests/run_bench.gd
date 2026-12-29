@@ -27,6 +27,7 @@ func run(t: Node, seed_v: int) -> void:
 	var told := b._told()
 	print("\n".join(told))
 	t.ok(b._rows.size() == b._steps.size() and told.any(func(s: String) -> bool: return s.begins_with("Дороже всего")) and (not Jog.can() or told[0].begins_with("стоя, подолгу") and told[1].begins_with("на бегу")), "замер дошёл до конца и назвал самое дорогое")
+	t.ok(not Jog.can() or b._worst.size() == 2 and b._worst.values().all(func(l: Array) -> bool: return l.size() == 3 and l.all(func(f: Array) -> bool: return not (f[5][0] as Dictionary).is_empty())) and not Laps.on, "у длинных кадров видно, из чего они: %s" % [b._worst.keys()])
 	t.ok(G.player.global_position.distance_to(at) < 1.5 and G.player.stick == Vector2.ZERO, "набегался и стоит, где стоял: %.1f м" % G.player.global_position.distance_to(at))
 	t.ok(not G.player.spared and range(well.size()).all(func(i: int) -> bool: return absf(float(G.player.get(Player.VITAL[i])) - float(well[i])) < 1.0), "замер игрока не ранит и не уморил: %s" % [Player.VITAL.map(func(k: String) -> String: return "%s %.0f" % [k, G.player.get(k)])])
 	t.ok(was.keys().all(func(n: String) -> bool: return G.mat(n).shader == was[n]) and G.build.visible and G.folk.visible and Cover.on and Lens.view().use_occlusion_culling, "картинка вернулась")

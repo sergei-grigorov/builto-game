@@ -66,6 +66,17 @@ static func made(what: StringName, n := 1) -> void:
 		_made[what] = int(_made.get(what, 0)) + n
 
 
+static var stalls := {}  # чего главный поток ждал от видеосервера уже в игре -> сколько раз: на телефоне это простой до конца кадра
+
+
+## Сейчас спросим у видеосервера числа сетки. Рабочему потоку можно, а главный на телефоне стоит, пока тот не дорисует: без экрана этого не
+## видно, поэтому считаем сами вопросы.
+static func asked(what: StringName) -> void:
+	if on and G.player != null and G.player.active and OS.get_thread_caller_id() == OS.get_main_thread_id():
+		stalls[what] = int(stalls.get(what, 0)) + 1
+		made(StringName("спросили видеосервер: " + what))
+
+
 ## Забрать накопленное за кадр: [части, вставленное].
 static func take() -> Array:
 	var out := [_sum, _made]
@@ -87,3 +98,19 @@ static func told(name: String, frames: Array, most := 4) -> void:
 		keys.sort_custom(func(a: StringName, b: StringName) -> bool: return parts[a] > parts[b])
 		var made_: Dictionary = f[1][1]
 		print("ДОЛГИЙ %s: %.1f мс = %s; движок и отложенное %.1f; вставлено: %s%s" % [name, f[0], ", ".join(keys.map(func(k: StringName) -> String: return "%s %.1f" % [k, parts[k] / 1000.0])), left, ", ".join(made_.keys().map(func(k: StringName) -> String: return "%s %d" % [k, made_[k]])), f[2] if f.size() > 2 else ""])
+
+
+## Сколько каждая часть занимает в среднем за кадр: по самым долгим кадрам не видно, что считается всегда. frames - как у told.
+static func mean(name: String, frames: Array, most := 60) -> void:
+	var sum := {}
+	var top := {}
+	var hits := {}
+	for f: Array in frames:
+		for k: StringName in f[1][0]:
+			var us := int(f[1][0][k])
+			sum[k] = int(sum.get(k, 0)) + us
+			top[k] = maxi(int(top.get(k, 0)), us)
+			hits[k] = int(hits.get(k, 0)) + 1
+	var keys := sum.keys()
+	keys.sort_custom(func(a: StringName, b: StringName) -> bool: return sum[a] > sum[b])
+	print("СРЕДНЕЕ %s, мкс на кадр (худший; в скольких кадрах из %d): %s" % [name, frames.size(), ", ".join(keys.slice(0, most).map(func(k: StringName) -> String: return "%s %d (%d; %d)" % [k, sum[k] / maxi(1, frames.size()), top[k], hits[k]]))])

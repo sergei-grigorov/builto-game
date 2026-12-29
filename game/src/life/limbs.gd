@@ -222,6 +222,7 @@ func stance() -> Array[Transform3D]:
 
 
 static func lists(m: Mesh) -> Array:
+	Laps.asked(&"точки тела")
 	return range(m.get_surface_count()).map(func(s: int) -> Array: return m.surface_get_arrays(s))
 
 

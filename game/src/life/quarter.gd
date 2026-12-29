@@ -74,6 +74,9 @@ class Town:
 	var fresh := {}  # двор -> готовая сетка, которая встанет в ближайшей перерисовке города
 	var molding := {}  # дворы, чью сетку сейчас лепят
 	var rising := {}  # дома, чья подробная модель ещё проступает поверх простой: пока рисуем обе
+	var calm := false  # в прошлый полный обход раскрытых домов делать было нечего: ни строить, ни вносить, ни менять вид
+	var calm_at := Vector3.INF  # где тогда стоял игрок
+	var calm_f := 0  # и в каком кадре это было
 
 
 # --- какие бывают дома
@@ -729,7 +732,10 @@ static func _roof_ends(v: PackedVector3Array, n: PackedVector3Array, c: PackedCo
 ## Точки сетки. Каждый раз спрашивать у видеочипа долго.
 static func _lists(m: Mesh) -> Array:
 	var a: Variant = G.peek(_arrays, m)
-	return a if a != null else G.keep(_arrays, m, m.surface_get_arrays(0))
+	if a != null:
+		return a
+	Laps.asked(&"точки сетки")
+	return G.keep(_arrays, m, m.surface_get_arrays(0))
 
 
 static func _add(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, m: Mesh, t: Transform3D, turn: Basis, tint: Color) -> void:
@@ -786,6 +792,7 @@ static func _cover(key: String) -> ArrayOccluder3D:
 
 ## Силуэт модели для снимка теней: одни точки, сросшиеся, со ступенями. Кладка и рамы в тени не видны, а граней у них больше половины.
 static func _husk(m: Mesh) -> ArrayMesh:
+	Laps.asked(&"силуэт дома")
 	var v := m.get_faces()
 	if v.is_empty():
 		return ArrayMesh.new()
@@ -2210,6 +2217,9 @@ static func _foot(key: String) -> Vector2:
 	return Vector2(6.48, 5.08) if Ruins.plain(key).ends_with("3") else Vector2(float([4.6, 5.2, 5.8][int(key.right(1)) % 3]) + 0.48, 4.68)
 
 
+const LULL := 8  # кадров: дольше раскрытые дома без присмотра не оставляем
+
+
 func _work(t: Town, me: Vector3) -> void:
 	var lap := Laps.open()
 	if not t.sorting.is_empty():
@@ -2227,10 +2237,18 @@ func _work(t: Town, me: Vector3) -> void:
 		G.cost(&"город", u)
 	Laps.shut(&"люди: quarter, картинка", lap)
 	lap = Laps.open()
+	# Всё разложено, внесено и показано, а игрок стоит, где стоял, - нового здесь не найти: расстояния те же. Заново обходим, когда он сдвинется,
+	# когда у города что-то сменится (calm снимают на месте) и на всякий случай раз в восемь кадров. Очаги и дома, что пора спрятать, - в свой кадр.
+	var frame := Engine.get_process_frames()
+	var idle: bool = t.calm and frame < t.calm_f + LULL and me.distance_squared_to(t.calm_at) < 0.09 and t.drop.is_empty() and t.shed.is_empty() and (t.drafts == _drawings or t.near.is_empty())
+	var waits := false  # кто-то ждёт подмены или обвеса
 	# Дом разложен - просим сменить модель деталями: целиком и в одном кадре, см. Build.Swap.
 	for i: int in t.real:
+		if idle and frame % 20 != i % 20:
+			continue
 		var r: Dictionary = t.real[i]
-		if Engine.get_process_frames() % 20 == i % 20:
+		waits = waits or r.has("extras") or r.has("asked") and not r.get("seen", false)
+		if frame % 20 == i % 20:
 			_stoke(t, i, me)
 			if r.get("must", true) == false and r.get("seen", false):
 				r.erase("must")  # дверь закроют - дом можно снова спрятать, см. _disguise
@@ -2246,9 +2264,11 @@ func _work(t: Town, me: Vector3) -> void:
 					_ask_swap(t, i, r)
 					if _gap(t.v.lots[i], me) < 4.6:
 						G.build.swap_now(r.ids)
-			elif Engine.get_process_frames() % 20 == i % 20 and not _close_up(t, i, me):
+			elif frame % 20 == i % 20 and not _close_up(t, i, me):
 				_disguise(t, i, r)
 	Laps.shut(&"люди: quarter, дома", lap)
+	if idle and t.calm and not waits:
+		return
 	lap = Laps.open()
 	if t.drafts != _drawings and not t.near.is_empty() and (_pressing(t, me) or G.room(&"дом", _began)):
 		var u := Time.get_ticks_usec()
@@ -2270,6 +2290,9 @@ func _work(t: Town, me: Vector3) -> void:
 	var rush: bool = not order.is_empty() and _turn(t.v.lots[order[0]], me) < CLOSE
 	var some: bool = not t.drop.is_empty() or not t.shed.is_empty() or order.any(func(i: int) -> bool: return not t.real[i].has("plan")) or t.real.keys().any(func(i: int) -> bool: return _craves(t, i, me))
 	Laps.shut(&"люди: quarter, очередь", lap)
+	t.calm = not waits and not some and order.is_empty()
+	t.calm_at = me
+	t.calm_f = frame
 	if not some or not G.turn(&"дом", 3.0 if rush else 1.0, rush):
 		return
 	# Игрок уже внутри (вернулся к жизни, перенесли), а вокруг него ещё модель: тут не до порций, их и так задерживают долгие кадры.
@@ -2433,6 +2456,7 @@ func show(lot: String, fire := false) -> void:
 	var t: Town = towns.get(lot.get_slice(":", 0))
 	var i := int(lot.get_slice(":", 1))
 	if t and t.real.has(i):
+		t.calm = false
 		t.real[i].must = fire or t.real[i].get("must", false)
 
 
@@ -2723,6 +2747,7 @@ func _keep(t: Town, i: int) -> void:
 		_kept(t, i)
 		return
 	r.keep = true
+	t.calm = false
 	r.rest = r.rest + r.loft
 	r.loft = []
 
@@ -3034,6 +3059,7 @@ static var _low: ArrayMesh = null
 ## Камни цоколя с той же тенью у земли, что у всей модели, см. _nook.
 static func _stones() -> ArrayMesh:
 	if _low == null:
+		Laps.asked(&"камни цоколя")
 		var a := G.mesh("p_curb_l").surface_get_arrays(0)
 		var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
 		_nook(a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_NORMAL], c, 99.0)
@@ -3080,6 +3106,7 @@ static func _put_in(groups: Dictionary, name: String, i: int, at: Transform3D) -
 
 ## Дом сменил вид: недоложенная раскладка уже врёт, начинаем её заново.
 static func _upset(t: Town) -> void:
+	t.calm = false
 	t.sorting = {}
 	t.dirty = true
 

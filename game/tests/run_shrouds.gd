@@ -132,17 +132,22 @@ func _climb(t: Node, v: Vehicle, name: String, side: float) -> void:
 	var over: float = (foot.call() as Vector3).y - G.water.level(P.global_position)
 	P.stick = Vector2(0, -1)
 	var t0 := 0.0
+	var way := []
 	for i in 60:
 		_face(P, foot.call() - P.global_position)
 		await t.sec(0.1)
 		if P.climbing and P._held.get("net", false):
 			t0 = maxf(t0, float(P._held.t))
+		if i % 6 == 5:
+			way.append("%s %.2f%s" % [_at(v).snappedf(0.01), float(P._held.get("t", -1.0)), " снаружи" if P._held.get("out", false) else ""])
 		if t0 > 0.5:
 			break
 	if over > 1.35:
 		print("    %s: руслень в %.2f м над водой, рукой не достать - нужен трап; доля %.2f" % [tag, over, t0])
 		P.stick = Vector2.ZERO
 		return
+	if t0 <= 0.5:
+		print("      путь через 0,6 с, в осях судна: ", way)
 	t.ok(t0 > 0.5, "%s: из воды поднялся по вантам, руслень в %.2f м над водой, доля пути %.2f" % [tag, over, t0])
 	P.stick = Vector2(0, 1)
 	for i in 80:

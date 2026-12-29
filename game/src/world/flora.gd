@@ -113,15 +113,17 @@ func _process(dt: float) -> void:
 
 func _each_frame(dt: float) -> void:
 	var began := Time.get_ticks_usec()
+	var since := Laps.open()
 	if _lawn != null:
 		_lawn.flush()
+	since = Laps.cut(&"лес: карта дёрна", since)
 	var held := _held
 	_held = []
 	for f: Callable in held:
 		f.call()
 	if not _swaps.is_empty():
 		_step_swaps(dt)
-	var since := Laps.open()
+	since = Laps.cut(&"лес: ждало ямы", since)
 	var quota := 1 if G.player and G.player.active else 6
 	var play: bool = G.player != null and G.player.active
 	var some: bool = not _steps.is_empty() or not _grown.is_empty() or not _stale.is_empty()
@@ -165,11 +167,12 @@ func _each_frame(dt: float) -> void:
 	Laps.shut(&"лес: даль", since)
 	since = Laps.open()
 	_fall(dt)
-	Laps.shut(&"лес: падает дерево", since)
+	since = Laps.cut(&"лес: падает дерево", since)
 	_veil_t -= dt
 	if _veil_t < 0.0 and G.player != null:
 		_veil_t = 0.12
 		_veil(G.player.eye())
+	since = Laps.cut(&"лес: деревья у глаз", since)
 	if not _fresh.is_empty():
 		_fresh_t -= dt
 		if _fresh_t < 0.0:
@@ -183,6 +186,7 @@ func _each_frame(dt: float) -> void:
 	if _look < 0.0:
 		_look = 0.12
 		_regrass()
+	since = Laps.cut(&"лес: трава", since)
 	_tick -= dt
 	if _tick < 0.0:
 		_tick = 2.0
@@ -190,6 +194,7 @@ func _each_frame(dt: float) -> void:
 		_rows = crops.keys()
 	_grow_rows(Time.get_ticks_usec() + G.us(250))
 	_draw_crops()
+	Laps.shut(&"лес: грядки", since)
 	G.spent(began)
 
 
@@ -683,22 +688,37 @@ const SKIRT := 0.25
 ## Как далеко от ствола достаёт хвоя на этой высоте, в мерках модели.
 static func _skirt(name: String, y: float) -> float:
 	if not _skirts.has(name):
-		var a := G.mesh(name).surface_get_arrays(0)
-		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-		var kind: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
-		var out := PackedFloat32Array()
-		out.resize(80)
-		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v.size()))
-		for t in range(0, idx.size(), 3):
-			if roundi(kind[idx[t]].x) < 1 or roundi(kind[idx[t]].x) > 3:
-				continue
-			var p := [v[idx[t]], v[idx[t + 1]], v[idx[t + 2]]]
-			var far := maxf(Vector2(p[0].x, p[0].z).length(), maxf(Vector2(p[1].x, p[1].z).length(), Vector2(p[2].x, p[2].z).length()))
-			for k in range(clampi(floori(minf(p[0].y, minf(p[1].y, p[2].y)) / SKIRT), 0, 79), clampi(floori(maxf(p[0].y, maxf(p[1].y, p[2].y)) / SKIRT), 0, 79) + 1):
-				out[k] = maxf(out[k], far)
-		_skirts[name] = out
+		# Обычно уже посчитано за дощечкой загрузки, см. Sight.warm: перебор граней и ожидание видеосервера в кадре - это рывок.
+		Laps.asked(&"хвоя")
+		_skirts[name] = skirt_of(G.mesh(name).surface_get_arrays(0))
 	var k := floori(y / SKIRT)
 	return _skirts[name][k] if k >= 0 and k < 80 else 0.0
+
+
+## a - списки точек модели. Считает и рабочий поток.
+static func skirt_of(a: Array) -> PackedFloat32Array:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var kind: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var out := PackedFloat32Array()
+	out.resize(80)
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v.size()))
+	for t in range(0, idx.size(), 3):
+		if roundi(kind[idx[t]].x) < 1 or roundi(kind[idx[t]].x) > 3:
+			continue
+		var p := [v[idx[t]], v[idx[t + 1]], v[idx[t + 2]]]
+		var far := maxf(Vector2(p[0].x, p[0].z).length(), maxf(Vector2(p[1].x, p[1].z).length(), Vector2(p[2].x, p[2].z).length()))
+		for k in range(clampi(floori(minf(p[0].y, minf(p[1].y, p[2].y)) / SKIRT), 0, 79), clampi(floori(maxf(p[0].y, maxf(p[1].y, p[2].y)) / SKIRT), 0, 79) + 1):
+			out[k] = maxf(out[k], far)
+	return out
+
+
+const BOUGH := 8.0  # дальше этого от глаз ни одна крона до них не достаёт
+
+## Деревья клетки. Растений в ней сотня, деревьев - единицы, а меняются они, только когда клетку сажают заново.
+static func _trees_of(cell_: Dictionary) -> Array:
+	if not cell_.has("trees"):
+		cell_.trees = (cell_.items as Array).filter(func(it: Dictionary) -> bool: return FloraDefs.LIST[it.k].t == "tree")
+	return cell_.trees
 
 
 ## Деревья, до кроны которых рукой подать, рисует свой материал: у него листва вплотную к глазам тает, и в ель можно зайти.
@@ -709,9 +729,11 @@ func _veil(eye: Vector3) -> void:
 	for dx in range(-1, 2):
 		for dz in range(-1, 2):
 			var k := c + Vector2i(dx, dz)
-			for it: Dictionary in _near.get(k, {}).get("items", []):
+			if not _near.has(k) or _gap(k, 1, eye).x > BOUGH:
+				continue
+			for it: Dictionary in _trees_of(_near[k]):
 				var d: Dictionary = FloraDefs.LIST[it.k]
-				if d.t != "tree" or _hacked(it.id):
+				if _hacked(it.id):
 					continue
 				var far := G.flat(it.p - eye).length() - float(CROWN.get(d.m, 1.5)) * float(it.s)
 				if far < 1.6 and absf(it.p.y - eye.y) < 12.0:
