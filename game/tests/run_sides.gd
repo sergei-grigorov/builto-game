@@ -186,6 +186,8 @@ func _go_up(k: String, v: Vehicle, p: Build.Piece) -> void:
 		up = P.deck == v and P.is_on_floor() and not P.climbing and not P.in_water
 		i += 1
 	P.stick = Vector2.ZERO
+	if not up:
+		print("      не влез: силы %.0f, в воде %s, осел на %.2f, держится %s, до опоры %s" % [P.energy, P.in_water, P._level - P.global_position.y - 1.45, P._held.get("t", -1.0), Climb.find(P.global_position + Vector3(0, 0.9, 0), false, true).get("d", -1.0)])
 	await T.sec(1.0)
 	var o := v.global_transform.affine_inverse() * P.global_position
 	T.ok(up and P.deck == v and not P.in_water and v.inside(P.global_position + Vector3(0, 0.1, 0)), "%s, борт %d: влез за %.1f с и стоит на палубе %s" % [k, int(p.data.side), i * 0.1, o.snappedf(0.1)])

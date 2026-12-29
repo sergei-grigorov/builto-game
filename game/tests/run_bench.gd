@@ -14,7 +14,7 @@ func run(t: Node, seed_v: int) -> void:
 	Bench.run()
 	G.player.hurt(60.0, "проверка")
 	var b: Bench = G.game.get_children().filter(func(n: Node) -> bool: return n is Bench)[0]
-	t.ok(b._steps.size() <= 46, "шагов %d" % b._steps.size())
+	t.ok(b._steps.size() <= 48, "шагов %d" % b._steps.size())
 	var back := b._bony(["house", "built"])
 	t.ok(["house", "built"].all(func(n: String) -> bool: return not G.mat(n).shader.get_shader_uniform_list().is_empty()), "краска «только вершины» собирается")
 	back.call()

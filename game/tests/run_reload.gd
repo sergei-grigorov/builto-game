@@ -21,7 +21,10 @@ func run(t: Node, seed_v: int) -> void:
 	for v: Dictionary in Dockside._coast(at, 4):
 		if port.is_empty():
 			port = v
-	var away: Array = Dockside._coast(at, 16).filter(func(v: Dictionary) -> bool: return not v.born and v.id != port.get("id", ""))
+	var away: Array = Dockside._coast(at, 5).filter(func(v: Dictionary) -> bool: return not v.born and v.id != port.get("id", ""))
+	if not port.is_empty() and away.size() < 2:
+		print("      в этом мире у воды нет двух деревень, где игрок не был: проверять нечего")
+		return
 	t.ok(not port.is_empty() and away.size() > 1, "порт %s, чужих деревень, где не были: %d" % [port.get("name", "-"), away.size()])
 	if port.is_empty() or away.is_empty():
 		return

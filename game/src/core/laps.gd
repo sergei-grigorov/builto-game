@@ -72,7 +72,7 @@ static var stalls := {}  # чего главный поток ждал от ви
 ## Сейчас спросим у видеосервера числа сетки. Рабочему потоку можно, а главный на телефоне стоит, пока тот не дорисует: без экрана этого не
 ## видно, поэтому считаем сами вопросы.
 static func asked(what: StringName) -> void:
-	if on and G.player != null and G.player.active and OS.get_thread_caller_id() == OS.get_main_thread_id():
+	if on and not Mill.lending and G.player != null and G.player.active and OS.get_thread_caller_id() == OS.get_main_thread_id():
 		stalls[what] = int(stalls.get(what, 0)) + 1
 		made(StringName("спросили видеосервер: " + what))
 

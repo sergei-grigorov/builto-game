@@ -2570,7 +2570,6 @@ func _baffled() -> void:
 	_hand = -_hand
 
 
-static var _simple := {}  # вид -> простое тело массивами: у видеокарты его просят один раз
 var _form: Array = []
 var _form_at := -100
 
@@ -2581,15 +2580,12 @@ func shows(a: Vector3, b: Vector3) -> bool:
 	var now := Engine.get_physics_frames()
 	if now - _form_at > 6 or _form.is_empty():
 		_form_at = now
-		var kind := _sk._name + "_far"
-		if not _simple.has(kind):
-			var m := G.people(kind)
-			if m == null:
-				return true
-			if _simple.size() > 80:
-				_simple.clear()
-			_simple[kind] = Limbs.lists(m)
-		_form = Sight.shell(Limbs.cast(_simple[kind], _sk.stance()))
+		var m := G.people(_sk._name + "_far")
+		var all := Limbs.known(m) if m != null else []
+		if all.is_empty():
+			_form_at = -100
+			return true
+		_form = Sight.shell(Limbs.cast(all, _sk.stance()))
 	if _form.is_empty():
 		return true
 	var side := (b - a).cross(Vector3.UP).normalized() * 0.045

@@ -207,9 +207,9 @@ func fine() -> Mesh:
 	return G.people(_name)
 
 
-## Тело в этой позе гранями, по три точки. m - подробное или простое тело тех же костей.
+## Тело в этой позе гранями, сразу: прогонам. В игре - known, она главный поток не держит.
 func still(m: Mesh) -> PackedVector3Array:
-	return Limbs.cast(Limbs.lists(m), stance())
+	return Limbs.cast(range(m.get_surface_count()).map(func(s: int) -> Array: return m.surface_get_arrays(s)), stance())
 
 
 ## Где сейчас кости: с этим позу лепят и в другом потоке.
@@ -221,9 +221,27 @@ func stance() -> Array[Transform3D]:
 	return to
 
 
-static func lists(m: Mesh) -> Array:
-	Laps.asked(&"точки тела")
-	return range(m.get_surface_count()).map(func(s: int) -> Array: return m.surface_get_arrays(s))
+static var _known := {}  # тело -> его точки, кости и веса; null - их ещё спрашивают
+
+
+## Точки тела, если они уже есть. Нет - их спросит рабочий поток: главный ждал бы видеосервер до конца кадра.
+static func known(m: Mesh) -> Array:
+	var had: Variant = _known.get(m)
+	if had != null:
+		return had
+	if not _known.has(m):
+		if _known.size() > 120:
+			_known.clear()
+		_known[m] = null
+		G.job(func() -> void:
+			var got := range(m.get_surface_count()).map(func(s: int) -> Array: return m.surface_get_arrays(s))
+			_told.call_deferred(m, got), false, Vector3.INF, false)
+	return []
+
+
+static func _told(m: Mesh, got: Array) -> void:
+	if _known.has(m):
+		_known[m] = got
 
 
 static func cast(all: Array, to: Array[Transform3D]) -> PackedVector3Array:

@@ -18,6 +18,7 @@ static var _over := false
 static var _at := 0  # сколько потоков сейчас с делом в руках
 static var _halt := false  # новых дел не брать
 static var _alone := false  # игра без экрана, см. _step
+static var lending := false  # сейчас он делает чужую работу: на телефоне это были бы рабочие потоки
 static var lone := 0  # и сколько мкс это у него отняло: прогоны вычитают, на телефоне это рабочие потоки
 static var _own: Array[Array] = []  # что тогда делает главный поток: [нужда, дело...]
 static var tally: Variant = null  # словарь - считать, что сколько занимает: место в коде -> [раз, мкс, самое долгое, ждали]; только для проверок
@@ -100,7 +101,9 @@ static func _take() -> Array:
 ## падения, поэтому там всё, что лепит, делает главный поток, понемногу каждый кадр. На телефоне и в окне так не бывает.
 static func _step() -> void:
 	var from := BuiltoStructure.cpu_time()
+	lending = true
 	_stint()
+	lending = false
 	lone += BuiltoStructure.cpu_time() - from
 
 

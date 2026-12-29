@@ -28,6 +28,9 @@ jobs:
       - name: Версия одна во всех файлах
         run: python3 tools/version.py check
 
+      - name: Поля и цена красок
+        run: python3 tools/paint/fields.py
+
       - name: Переводы на месте
         run: python3 tools/lang.py check
 

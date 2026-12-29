@@ -658,6 +658,8 @@ static func bye() -> void:
 	Fitted._wait.clear()
 	LooseItem._flat = null
 	Sight._tri.clear()
+	Sight._due.clear()
+	Limbs._known.clear()
 	Sight._ask = null
 	Shaped._moulds.clear()
 	Shaped._baked.clear()

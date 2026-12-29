@@ -113,12 +113,12 @@ jobs:
           echo "$HOME/godot" >> "$GITHUB_PATH"
           waits=()
           if [[ "$ART" != true ]]; then
-            (sudo apt-get update -q && sudo apt-get install -y -q mesa-vulkan-drivers xvfb ffmpeg libxkbcommon0 libsm6 libxi6 libxfixes3 libgl1) > /tmp/apt.log 2>&1 & waits+=($!)
+            (for i in 1 2 3; do sudo timeout -k 5 150 apt-get update -q && sudo timeout -k 5 240 apt-get install -y -q mesa-vulkan-drivers xvfb ffmpeg libxkbcommon0 libsm6 libxi6 libxfixes3 libgl1 && exit 0; sudo dpkg --configure -a; done; exit 1) > /tmp/apt.log 2>&1 & waits+=($!)
           fi
           packs=(fonttools brotli)
           [[ "$ART" == true ]] || packs+=(numpy opencv-python-headless)
           [[ "$ART" == true || "$BASE" == true ]] || packs+=(bpy==5.3.1 scipy scikit-image cairocffi)
-          python3 -m venv ~/py && ~/py/bin/pip install -q "${packs[@]}" & waits+=($!)
+          python3 -m venv ~/py && { timeout 200 ~/py/bin/pip install -q "${packs[@]}" || timeout 300 ~/py/bin/pip install -q "${packs[@]}"; } & waits+=($!)
           echo "$HOME/py/bin" >> "$GITHUB_PATH"
           cmake --preset bridge-linux
           cmake --build --preset bridge-linux
@@ -191,7 +191,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: |
-          command -v ninja || (sudo apt-get update -q && sudo apt-get install -y -q ninja-build)
+          command -v ninja || (for i in 1 2 3; do sudo timeout -k 5 150 apt-get update -q && sudo timeout -k 5 240 apt-get install -y -q ninja-build && exit 0; sudo dpkg --configure -a; done; exit 1)
           cmake --preset core
           cmake --build --preset core
           ctest --preset core --output-on-failure
@@ -238,7 +238,7 @@ jobs:
       - name: Экран для меню
         if: contains(matrix.m.jobs, 'menu,')
         run: |
-          (sudo apt-get update -q && sudo apt-get install -y -q mesa-vulkan-drivers xvfb libxkbcommon0 libsm6 libxi6 libxfixes3 libgl1 imagemagick fonts-dejavu-core) > /tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; exit 1; }
+          (for i in 1 2 3; do sudo timeout -k 5 150 apt-get update -q && sudo timeout -k 5 240 apt-get install -y -q mesa-vulkan-drivers xvfb libxkbcommon0 libsm6 libxi6 libxfixes3 libgl1 imagemagick fonts-dejavu-core && exit 0; sudo dpkg --configure -a; done; exit 1) > /tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; exit 1; }
 
       - name: Прогоны
         env:
@@ -300,7 +300,7 @@ jobs:
       - name: Экран
         if: startsWith(matrix.p.what, 'shoot ')
         run: |
-          (sudo apt-get update -q && sudo apt-get install -y -q mesa-vulkan-drivers xvfb libxkbcommon0 libsm6 libxi6 libxfixes3 libgl1 imagemagick fonts-dejavu-core) > /tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; exit 1; }
+          (for i in 1 2 3; do sudo timeout -k 5 150 apt-get update -q && sudo timeout -k 5 240 apt-get install -y -q mesa-vulkan-drivers xvfb libxkbcommon0 libsm6 libxi6 libxfixes3 libgl1 imagemagick fonts-dejavu-core && exit 0; sudo dpkg --configure -a; done; exit 1) > /tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; exit 1; }
 
       - name: Замер
         env:
@@ -358,7 +358,7 @@ jobs:
 
       - name: Экран
         run: |
-          (sudo apt-get update -q && sudo apt-get install -y -q mesa-vulkan-drivers xvfb libxkbcommon0 libsm6 libxi6 libxfixes3 libgl1 imagemagick fonts-dejavu-core) > /tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; exit 1; }
+          (for i in 1 2 3; do sudo timeout -k 5 150 apt-get update -q && sudo timeout -k 5 240 apt-get install -y -q mesa-vulkan-drivers xvfb libxkbcommon0 libsm6 libxi6 libxfixes3 libgl1 imagemagick fonts-dejavu-core && exit 0; sudo dpkg --configure -a; done; exit 1) > /tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; exit 1; }
 
       - name: Съёмка
         env:
@@ -445,7 +445,7 @@ jobs:
       - name: Экран и сборщик
         run: |
           sudo sysctl -w vm.mmap_rnd_bits=28
-          (sudo apt-get update -q && sudo apt-get install -y -q clang lld llvm ninja-build mesa-vulkan-drivers xvfb libxkbcommon0 libsm6 libxi6 libxfixes3 libgl1) > /tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; exit 1; }
+          (for i in 1 2 3; do sudo timeout -k 5 150 apt-get update -q && sudo timeout -k 5 240 apt-get install -y -q clang lld llvm ninja-build mesa-vulkan-drivers xvfb libxkbcommon0 libsm6 libxi6 libxfixes3 libgl1 && exit 0; sudo dpkg --configure -a; done; exit 1) > /tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; exit 1; }
       - name: Ядро
         run: bash tools/ci/shoot/san/core.sh "${{ matrix.s.kind }}" > /tmp/core.log 2>&1 || { tail -60 /tmp/core.log; exit 1; }
       - name: Заход

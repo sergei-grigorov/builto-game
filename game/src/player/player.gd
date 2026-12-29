@@ -487,7 +487,9 @@ func _move(dt: float) -> void:
 	_let_go -= dt
 	var grip := {}
 	if _let_go <= 0.0:
-		grip = Climb.next(global_position + Vector3(0, 0.9, 0), _held, stick, not is_on_floor() or deck != null, in_water)
+		# Уставший пловец сидит в воде глубже, а рука у него та же: тянется от поверхности, а не от того места, куда осел.
+		var sunk := _level - global_position.y - 1.45
+		grip = Climb.next(global_position + Vector3(0, 0.9 + (sunk if in_water and sunk > 0.0 and sunk < 0.6 else 0.0), 0), _held, stick, not is_on_floor() or deck != null, in_water)
 		# С земли или палубы - только если идём к опоре, иначе мимо неё не пройти.
 		if not grip.is_empty() and is_on_floor() and (dir.dot(-(grip.n as Vector3)) < 0.3 or grip.has("along")):
 			grip = {}

@@ -118,10 +118,16 @@ func look() -> Array:
 		return []  # поза ещё складывается: грани, снятые раньше, так и остались бы не там, где туша
 	var key := hash([skinned, meat_left])
 	if key != _form_key:
+		var far: Array = []
+		if meat_left > 0 or not skinned:
+			far = Limbs.known(G.people(_sk._name + "_far"))
+			var fine := Limbs.known(_sk.fine())
+			if far.is_empty() or fine.is_empty():
+				return []  # точки тела ещё спрашивают: пока годится и тело для столкновений
 		_form_key = key
 		_form = []
-		if meat_left > 0 or not skinned:
-			_form.append([Sight.shell(_sk.still(G.people(_sk._name + "_far"))), _sk])
+		if not far.is_empty():
+			_form.append([Sight.shell(Limbs.cast(far, _sk.stance())), _sk])
 			_finer(key)
 		var bones := _sk.get_node_or_null("Bones") as MeshInstance3D
 		if bones:
@@ -132,7 +138,7 @@ func look() -> Array:
 ## Простое тело тоньше того, что игрок видит вблизи: уши, копыта и край спины торчали за него, и взгляд туда попадал в землю. Подробные
 ## грани лепит рабочий поток, а до тех пор служат простые.
 func _finer(key: int) -> void:
-	var all := Limbs.lists(_sk.fine())
+	var all := Limbs.known(_sk.fine())
 	var to := _sk.stance()
 	var id := get_instance_id()
 	G.job(func() -> void:

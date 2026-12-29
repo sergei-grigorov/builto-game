@@ -49,6 +49,28 @@ void vertex() {
 	}
 }
 
+/// Круглый бок, как у лепного валика. В вершинах свет готов для ровного места, а бок клонится почти отвесно: солнца на нём больше или
+/// меньше, неба меньше всегда, у самой земли темнее. Отдаёт то же, что pressed; spark - блик.
+vec2 banked(vec3 bend, float low, float s, vec3 look, inout mediump vec3 spark) {
+	mediump vec3 n = normalize(vec3(bend.x * bend.z, 1.12 - bend.z, bend.y * bend.z));
+	mediump float ao = mix(0.72, 1.0, st(0.0, 0.8, low));
+	mediump float flat_ = clamp(sun_dir.y * 0.76923 + 0.23077, 0.05, 1.0);
+	flat_ *= flat_ * (3.0 - 2.0 * flat_);
+	mediump float d = clamp(dot(n, sun_dir.xyz) * 0.76923 + 0.23077, 0.0, 1.0);
+	d *= d * (3.0 - 2.0 * d);
+	mediump float sun = (0.14 + 0.86 * s) * mix(0.72, 1.0, ao) * d / flat_;
+	mediump float up = n.y * 0.5 + 0.5;
+	mediump float sky = low_a.g + low_d.g;
+	mediump float less = (low_a.g + low_d.g * (up * up * (3.0 - 2.0 * up))) * (0.051 + 0.949 * (ao * ao * (3.0 - 2.0 * ao))) * (0.42 + 0.58 * ao);
+	mediump float beam = day_key.g * flat_ * sun;
+	mediump float deep = pow((less + beam + 0.0001) / (sky + beam + 0.0001), 0.8); // кривая света гасит разницу: степень снята с неё
+	mediump float h = max(dot(n, sun_dir.xyz) + dot(n, look), 0.0);
+	h *= h / (2.0 * dot(look, sun_dir.xyz) + 2.0002);
+	h *= h * h;
+	spark = day_key.rgb * (h * h * 0.10 * bend.z * s);
+	return vec2((sun - 0.14) * 1.16279, deep);
+}
+
 void fragment() {
 	vec3 bend = vec3(0.0); // куда клонится круглый бок дёрна, z - насколько
 	vec2 top_at = place.xz;
@@ -73,17 +95,16 @@ void fragment() {
 	mediump vec3 dim = lawn ? dusk.rgb : sand ? dry_dusk * sandy_ : dry_dusk;
 	vec2 at = lawn ? place.xz : place.xz * 1.15 + 3.7;
 	mediump vec4 way = vec4(lean.xyz, lean.w * (lawn ? 0.55 : sand ? 0.60 : 0.85));
-	mediump vec3 c;
-	if (bend.z > 0.0) {
-		// Круглый бок, как у лепного валика: к солнцу светлее и с бликом, у самой земли темнее.
-		mediump float side = dot(bend.xy, lean.xy) * bend.z * 0.8;
-		c = mix(dim, sun_, max(s + side * (s + 0.16), 0.0)) * mix(0.80, 1.0, low) * (1.0 + 0.30 * s * max(side, 0.0));
-	} else c = kneaded(dim, sun_, s, at, way);
+	mediump vec3 spark = vec3(0.0);
+	mediump vec2 lit;
+	if (bend.z > 0.0) lit = banked(bend, low, s, normalize(CAMERA_POSITION_WORLD - place), spark);
+	else lit = pressed(s, at, way);
+	mediump vec3 c = mix(dim, sun_, lit.x) * lit.y;
 	c = over(c, textureLod(ground, vec3(top_at * TILE, lawn ? 0.0 : sand ? 5.0 : 1.0), max(shade.w, SOFT)).rgb, lawn ? MEADOW : sand ? DUNE : SOIL);
 	if (!lawn) {
 		c *= mix(vec3(0.42, 0.22, 0.24), vec3(1.0), dark);
 		if (place.y < -0.15) c += c * veins(place, TIME) * 1.8;
 	}
-	if (season_b.x > 0.01) c = mix(c, kneaded(frore, icy, s, at, way), snow_lies(season_b.x, (textureLod(noise_map, place.xz * 0.055, 3.0).g - 0.5) * 0.7, 0.06));
-	ALBEDO = c;
+	if (season_b.x > 0.01) c = mix(c, mix(frore, icy, lit.x) * lit.y, snow_lies(season_b.x, (textureLod(noise_map, place.xz * 0.055, 3.0).g - 0.5) * 0.7, 0.06));
+	ALBEDO = c + spark;
 }

@@ -131,16 +131,21 @@ float dent_of(float level, float deep) {
 	return clamp(2.2475 - 0.55 * level, 0.0, 1.0) * deep;
 }
 
-/// Земля на вмятине. s - сколько солнца дошло, at - место, lean - см. Clay, w - сила вмятин.
-vec3 kneaded(vec3 dusk_in, vec3 bright_in, float s_in, vec2 at, vec4 lean_in) {
-	mediump vec3 dusk = dusk_in;
-	mediump vec3 bright = bright_in;
+/// Как вмятина меняет готовый цвет: x - сколько брать от цвета на солнце, y - во сколько раз темнее закрытое от неба.
+/// s - сколько солнца дошло, at - место, lean - см. Clay, w - сила вмятин.
+vec2 pressed(float s_in, vec2 at, vec4 lean_in) {
 	mediump float s = s_in;
 	mediump vec4 lean = lean_in;
-	if (lean.w < 0.02) return mix(dusk, bright, s);
+	if (lean.w < 0.02) return vec2(s, 1.0);
 	mediump vec3 a = textureLod(dents, at / 16.5, 0.0).rgb;
 	mediump float side = dot(a.xy * 3.2 - 1.6, lean.xy) * lean.w;
-	return mix(dusk, bright, max(s + side * (s + 0.16), 0.0)) * (1.0 + (a.z - 0.69) * lean.z * lean.w);
+	return vec2(max(s + side * (s + 0.16), 0.0), 1.0 + (a.z - 0.69) * lean.z * lean.w);
+}
+
+/// Земля на вмятине.
+vec3 kneaded(vec3 dusk, vec3 bright, float s, vec2 at, vec4 lean) {
+	mediump vec2 k = pressed(s, at, lean);
+	return mix(dusk, bright, k.x) * k.y;
 }
 
 /// Простой цвет земли для firmly: оттенок породы под небом и солнцем, без рисунка.

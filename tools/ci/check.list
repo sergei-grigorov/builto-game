@@ -237,7 +237,7 @@ sides trade 4
 sides war 4
 sides line 4
 sides m 1.5
-reload - 3
+reload - 3 @11
 ports or 1.1
 ports f 0.7
 ports cws 1.8

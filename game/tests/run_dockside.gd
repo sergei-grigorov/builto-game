@@ -736,6 +736,7 @@ func _saved(w: Dictionary) -> void:
 		Dockside.still(s)
 		var t := D._trip(D._owner(w), w, s, plan, spot)
 		t.load = {"salt": 7}
+		G.folk.harbor._cargo(s, t.load)  # груз лежит в трюме и до записи
 		list.append([plan, s._len, 0, s.global_position, int(t.id)])
 		made.append(s)
 	# Сходни и концы на берег судно подаёт не в первый миг: считаем, когда всё подано, иначе после загрузки их было бы «больше».

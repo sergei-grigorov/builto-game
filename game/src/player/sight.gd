@@ -101,14 +101,27 @@ static func _cells(p: Vector3, r: float) -> Dictionary:
 	return out
 
 
-## Грани сетки, готовые к проверке лучом: [грани, коробка]. На каждую сетку считается один раз.
+## Грани сетки, готовые к проверке лучом: [грани, коробка]. На каждую сетку считается один раз, и считает рабочий поток: главный ждал бы
+## видеосервер до конца кадра, и первый взгляд на новую вещь дёргал картинку. Пока не готово - пусто, это кадр-другой.
 static func faces(m: Mesh) -> Array:
 	if m == null:
 		return []
-	if not _tri.has(m):
-		Laps.asked(&"грани для взгляда")
-		_tri[m] = [m.generate_triangle_mesh(), m.get_aabb().grow(0.02)]
-	return _tri[m]
+	if _tri.has(m):
+		return _tri[m]
+	if not _due.has(m):
+		_due[m] = true
+		G.job(func() -> void:
+			var lists := range(m.get_surface_count()).map(func(s: int) -> Array: return m.surface_get_arrays(s))
+			_faced.call_deferred(m, shell(_corners(lists))), false, Vector3.INF, false)
+	return []
+
+
+static var _due := {}  # чьи грани сейчас считают
+
+
+static func _faced(m: Mesh, got: Array) -> void:
+	if _due.erase(m):
+		_tri[m] = got
 
 
 static var _ask: Variant = null  # чьи точки ещё не спросили: имена сеток

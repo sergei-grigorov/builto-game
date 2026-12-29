@@ -139,7 +139,9 @@ func _climb(t: Node, v: Vehicle, name: String, side: float) -> void:
 		if P.climbing and P._held.get("net", false):
 			t0 = maxf(t0, float(P._held.t))
 		if i % 6 == 5:
-			way.append("%s %.2f%s" % [_at(v).snappedf(0.01), float(P._held.get("t", -1.0)), " снаружи" if P._held.get("out", false) else ""])
+			var c := P.global_position + Vector3(0, 0.9, 0)
+			var near := Climb.find(c, false, true)
+			way.append("%s %.2f%s силы %.0f, вода %s %.2f, до вант %.2f, медлит %.1f %.1f" % [_at(v).snappedf(0.01), float(P._held.get("t", -1.0)), " снаружи" if P._held.get("out", false) else "", P.energy, P.in_water, P._level - P.global_position.y - 1.45, float(near.get("d", -1.0)), P._ashore, P._let_go])
 		if t0 > 0.5:
 			break
 	if over > 1.35:
