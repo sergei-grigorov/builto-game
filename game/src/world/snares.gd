@@ -616,7 +616,7 @@ func _theft(q: Snare) -> void:
 	if v.is_empty() or G.folk.elder.heads(v):
 		return
 	var cost := float(Folk.price("rope")) + (float(Folk.price("meat")) * int(Species.ALL[q.r.k].get("meat", 1)) if q.r.s == "held" else 0.0)
-	G.folk.gossip.spoil(q.global_position, "steal", 5, {"cost": cost})
+	G.folk.gossip.spoil(q.global_position, "steal", 5, {"cost": cost}, v)
 
 
 # --- запись

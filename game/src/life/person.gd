@@ -2570,6 +2570,36 @@ func _baffled() -> void:
 	_hand = -_hand
 
 
+static var _simple := {}  # вид -> простое тело массивами: у видеокарты его просят один раз
+var _form: Array = []
+var _form_at := -100
+
+
+## Пересекает ли взгляд самого человека, а не столбик столкновений вокруг него: тот шире ног и шеи, и вещь сбоку от человека было
+## не выбрать. Чуть мимо тоже считается.
+func shows(a: Vector3, b: Vector3) -> bool:
+	var now := Engine.get_physics_frames()
+	if now - _form_at > 6 or _form.is_empty():
+		_form_at = now
+		var kind := _sk._name + "_far"
+		if not _simple.has(kind):
+			var m := G.people(kind)
+			if m == null:
+				return true
+			if _simple.size() > 80:
+				_simple.clear()
+			_simple[kind] = Limbs.lists(m)
+		_form = Sight.shell(Limbs.cast(_simple[kind], _sk.stance()))
+	if _form.is_empty():
+		return true
+	var side := (b - a).cross(Vector3.UP).normalized() * 0.045
+	var up := side.cross(b - a).normalized() * 0.045
+	for off: Vector3 in [Vector3.ZERO, side, -side, up, -up]:
+		if not Sight.cross(a + off, b + off, _form, _sk.global_transform).is_empty():
+			return true
+	return false
+
+
 static var _body: CapsuleShape3D = null
 
 
@@ -3363,6 +3393,15 @@ func wave() -> void:
 
 
 func _plan() -> void:
+	if role == "hunter" and _steps.is_empty():
+		var prey := Trapper.first(self)
+		if not prey.is_empty():
+			if _lying:
+				_get_up()
+			_steps = prey
+			_on = false
+			_left = 0.0
+			return
 	if _t > 0.0:
 		return
 	_t = G.rng.randf_range(6.0, 14.0)

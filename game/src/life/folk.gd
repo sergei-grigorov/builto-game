@@ -2284,7 +2284,9 @@ func _hearths(v: Dictionary, from := 0, us := 0) -> int:
 			var home_in := -1  # есть ли кто дома: спрашивают, только когда пора зажигать
 			for id in G.build.structure.near(G.vec(v.plots[i]) + Vector3(0, 1.2, 0), 5.2 if v.done[i] == "pub" else 3.4):
 				var q: Build.Piece = G.build.parts.get(id)
-				if q and q.folk > 0 and q.fix == "lamp":
+				# Фонарь у двери, за которым смотрят, горит до рассвета и живёт по своим часам, см. Fixture. Здесь его гасили в одиннадцать,
+				# он тут же звал фонарщика, и тот всю ночь ходил от двери к двери вместо сна.
+				if q and q.folk > 0 and q.fix == "lamp" and not q.data.get("watch", false):
 					var lit := dark and (h > 17.0 and h < 23.0 or h < 6.5 and h > 5.0)
 					if lit != bool(q.data.get("on", false)):
 						# Свечу зажигает и гасит тот, кто дома; пустой дом на виду стоит тёмным.
@@ -2484,7 +2486,7 @@ static func _can_light(p: Person) -> bool:
 		return false
 	if p.brain is Throng.Stroll or p.brain is Lampman:
 		return true
-	return p.brain == null and p.village.get("crew") != null and not p.guest and not p._on and not p._load.visible and not p._steps.any(func(s: Dictionary) -> bool: return s.has("ride") or s.has("here") or s.has("high") or s.has("hearth") or s.has("track"))
+	return p.brain == null and p.village.get("crew") != null and not p.guest and not p._on and not p._load.visible and not p._steps.any(func(s: Dictionary) -> bool: return s.has("ride") or s.has("here") or s.has("high") or s.has("hearth") or s.has("track") or s.get("prey", false))
 
 
 func _someone(at: Vector3, r: float) -> bool:
@@ -2531,6 +2533,7 @@ func _water_work(v: Dictionary, k: String) -> void:
 		var t := Transform3D(Basis(Vector3.UP, yaw), p - Vector3(cos(a), 0, sin(a)) * 2.0)
 		for q: Array in list:
 			q[1] = t * (q[1] as Transform3D)
+			_drive_pile(q)
 		v.queue = list
 		v.site = p - Vector3(cos(a), 0, sin(a)) * 3.0
 	elif k in ["port", "wharf"]:
@@ -2558,12 +2561,49 @@ func _port_side(v: Dictionary) -> float:
 	return -1.0 if not y.is_empty() and (t.affine_inverse() * Vector3(y[0], t.origin.y, y[1])).x > 0.0 else 1.0
 
 
+## Свая доходит до дна: чертёж даёт ей 3.8 м, а у конца мостков бывает глубже. Не достав до дна, она висела ни на чём и падала.
+static func _drive_pile(q: Array) -> void:
+	var t: Transform3D = q[1]
+	var size: Vector3 = q[2]
+	if q[0] != "log" or absf(t.basis.x.normalized().y) < 0.9 or t.origin.y > G.world.water_level(t.origin.x, t.origin.z):
+		return  # не свая: бревно лежит или стоит на настиле, как столб крана
+	var top := t.origin.y + size.x * 0.5
+	var low := minf(G.world.height(t.origin.x, t.origin.z) - 0.6, t.origin.y - size.x * 0.5)
+	q[1] = Transform3D(t.basis, Vector3(t.origin.x, (top + low) * 0.5, t.origin.z))
+	q[2] = Vector3(top - low, size.y, size.z)
+
+
+## Где идёт деревенская пристань: [по какую сторону от причала, где по каждому её пролёту начинается вода]. Считают один раз: по этой
+## линии её и строят, и обходят, см. Dockside._built.
+func _quay_line(v: Dictionary) -> Array:
+	if v.has("quay"):
+		return v.quay
+	var t := _shore_xf(v)
+	var side := _port_side(v)
+	var edge := []
+	var was := 0.0
+	for i in 8:
+		var got := 99.0
+		var z := 7.0
+		while z > -9.0:
+			var p := t * Vector3(side * (2.9 + i * 3.0), 0, z)
+			var l := G.world.water_level(p.x, p.z)
+			if l > -900.0 and G.world.height(p.x, p.z) < l - 0.2:
+				got = z
+				break
+			z -= 0.5
+		if got > 90.0:
+			break  # берег ушёл в сторону: дальше набережной нет
+		was = got if i == 0 else clampf(got, was - 1.0, was + 1.0)
+		edge.append(was)
+	var out := [side, edge]
+	if OS.get_thread_caller_id() == OS.get_main_thread_id():
+		v.quay = out
+	return out
+
+
 ## Набережная с той стороны от причала, где нет стапеля. У большого города - каменный порт, у остальных - мостки.
 func _quay(v: Dictionary, t: Transform3D, grand := false) -> void:
-	var y := _yard(v)
-	var side := 1.0
-	if not y.is_empty() and (t.affine_inverse() * Vector3(y[0], t.origin.y, y[1])).x > 0.0:
-		side = -1.0
 	if grand:
 		var q: Dictionary = v.get("port_site", {})
 		v.erase("port_site")
@@ -2583,27 +2623,16 @@ func _quay(v: Dictionary, t: Transform3D, grand := false) -> void:
 			v.queue = Port.plan(v, q)
 			v.site = f * Vector3(0, 0, 5.0)
 			return
-	var edge := []
-	var was := 0.0
-	for i in 8:
-		var got := 99.0
-		var z := 7.0
-		while z > -9.0:
-			var p := t * Vector3(side * (2.9 + i * 3.0), 0, z)
-			var l := G.world.water_level(p.x, p.z)
-			if l > -900.0 and G.world.height(p.x, p.z) < l - 0.2:
-				got = z
-				break
-			z -= 0.5
-		if got > 90.0:
-			break  # берег ушёл в сторону: дальше набережной нет
-		was = got if i == 0 else clampf(got, was - 1.0, was + 1.0)
-		edge.append(was)
+	v.erase("quay")
+	var line := _quay_line(v)
+	var side: float = line[0]
+	var edge: Array = line[1]
 	# Из чего мостки: у кого что под рукой - брёвна, доски или камень.
 	var mats: Array = ["log", "plank", "block"] if v.style in ["wood", "stone"] else ["plank", "log"]
 	var list := Blueprint.port(edge, side, wharf_of if wharf_of != "" else "block" if v.style == "stone" and Ages.crafts(v) > 1 else mats[absi(hash(str(v.id) + "wharf")) % mats.size()])
 	for q: Array in list:
 		q[1] = t * (q[1] as Transform3D)
+		_drive_pile(q)
 		if q[0] == "block" and (q[2] as Vector3).y > 3.0:
 			# Каменный столб доходит до дна.
 			var o: Vector3 = (q[1] as Transform3D).origin

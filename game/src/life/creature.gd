@@ -114,18 +114,33 @@ var _form_key := 0
 ## Видимая туша: [[грани, где она], ...]. Лежит она не там, где столбик столкновений, поэтому взгляд ищет её по самим граням.
 ## Пока падает, граней нет: годится и тело для столкновений.
 func look() -> Array:
-	if _t < 1.5:
-		return []
+	if _lain < 1.5:
+		return []  # поза ещё складывается: грани, снятые раньше, так и остались бы не там, где туша
 	var key := hash([skinned, meat_left])
 	if key != _form_key:
 		_form_key = key
 		_form = []
 		if meat_left > 0 or not skinned:
 			_form.append([Sight.shell(_sk.still(G.people(_sk._name + "_far"))), _sk])
+			_finer(key)
 		var bones := _sk.get_node_or_null("Bones") as MeshInstance3D
 		if bones:
 			_form.append([Sight.faces(bones.mesh), bones])
 	return _form.map(func(q: Array) -> Array: return [q[0], (q[1] as Node3D).global_transform])
+
+
+## Простое тело тоньше того, что игрок видит вблизи: уши, копыта и край спины торчали за него, и взгляд туда попадал в землю. Подробные
+## грани лепит рабочий поток, а до тех пор служат простые.
+func _finer(key: int) -> void:
+	var all := Limbs.lists(_sk.fine())
+	var to := _sk.stance()
+	var id := get_instance_id()
+	G.job(func() -> void:
+		var got := Sight.shell(Limbs.cast(all, to))
+		(func() -> void:
+			var c := instance_from_id(id) as Creature
+			if c and c._form_key == key and not got.is_empty():
+				c._form[0][0] = got).call_deferred(), true, Vector3.INF, false)
 
 
 ## Где голова: туда бьют сильнее.
@@ -1253,6 +1268,8 @@ func _die() -> void:
 
 func _lie(dt: float) -> void:
 	_t += dt
+	if _form_key == 0 and _lain >= 1.5 and global_position.distance_squared_to(G.player.global_position) < 144.0:
+		look()  # грани готовят заранее, а не в тот миг, когда на тушу взглянули
 	_lain += dt
 	if _laid and _lain > 4.0 and _t < Sky3D.DAY * 1.2 and is_on_floor():
 		return  # улёгся: кости и бок уже на месте
