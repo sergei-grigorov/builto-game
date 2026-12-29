@@ -32,7 +32,6 @@ func run(t: Node, seed_v: int) -> void:
 		# Сперва дождаться самой земли: иначе игрок проваливается сквозь неё, и в стене ничего не видно.
 		P.set_physics_process(false)
 		P.global_position = c + Vector3(0, -0.6, 0)
-		P._seen_at = P.global_position  # сюда его ставит проверка, а не провал: наверх не поднимать
 		P.reset_physics_interpolation()
 		for i in 120:
 			await t.sec(0.25)

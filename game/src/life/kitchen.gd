@@ -11,8 +11,7 @@ const CLEAR := 2.0  # от построек и вещей
 const HEAT := 150.0  # дров на одну готовку, секунд
 const FUEL: Array[String] = ["firewood", "stick", "log", "plank"]
 const FULL_ASH := 2  # больше - уже гора: сперва выгребают
-const COMPANY := 12.0  # игрок ближе - огонь ещё его
-const WARM := 5.0  # а свой греется, только если сел у самого огня: сторож в десяти шагах его не держит
+const COMPANY := 12.0  # кто ближе, тот ещё греется
 
 
 ## Время ли готовить: номер приёма пищи или -1.
@@ -56,8 +55,7 @@ static func _at(f: Fire) -> Array:
 	var out := []
 	for e: Array in f.get_meta("cooks", []):
 		var q := instance_from_id(int(e[0])) as Person
-		# Занят чем угодно другим - у этого огня его уже нет.
-		if q != null and not q.is_queued_for_deletion() and not q.dead and q._steps.any(func(s: Dictionary) -> bool: return s.get("do", "") in ["cook", "cut", "rake"]):
+		if q != null and not q.is_queued_for_deletion() and not q._steps.is_empty():
 			out.append(e)
 	return out
 
@@ -184,7 +182,10 @@ static func cook(q: Person, home: Vector3, reach: float, raw: String, n: int, mi
 		var got := _off_fire(it, q.pname)
 		if got > 0 and o.has("back"):
 			(o.back as Callable).call(got)
-		_leave(it, q, s, own)  # бросил готовку - зальёт первый, кто свободен
+		if own and s == null:
+			douse(it)  # бросил готовку - костёр без присмотра не оставляют
+		elif not needed(it, q, s):
+			(it as Fire).fuel = minf((it as Fire).fuel, 25.0)
 	var steps := []
 	if own:
 		steps.append(_raise(p, box, s, me, n))
@@ -218,8 +219,8 @@ static func cook(q: Person, home: Vector3, reach: float, raw: String, n: int, mi
 				fn.call(got)
 			if own and s == null or not needed(it, q, s):
 				q._steps.append_array(finish(q, it, s, own))
-			else:
-				_leave(it, q, s)})  # у огня ещё греются или готовят: зальют, когда разойдутся, см. embers
+			elif s:
+				it.set_meta("spent", true)})  # у огня ещё греются: зальёт, когда отойдут, см. tidy
 	return steps
 
 
@@ -371,8 +372,6 @@ static func roast(q: Person, f: Fire, p: Vector3, st: Dictionary, s: Squad, bite
 		if not box.on:
 			lay.call()
 			return
-		if is_instance_valid(box.f):
-			_leave(box.f, q, s)
 		if not is_instance_valid(box.f) or (box.f as Fire).slots.is_empty() or not (box.f as Fire).slots[0].st.has("kind"):
 			return
 		# Бросил на полдороге: жареное доедят и без него, сырое ляжет рядом.
@@ -445,8 +444,8 @@ static func roast(q: Person, f: Fire, p: Vector3, st: Dictionary, s: Squad, bite
 					s.add("bone", maxi(1, int(Species.ALL[st.kind].get("bone", 1))))
 			if not needed(it, q, s):
 				q._steps.append_array(finish(q, it, s))
-			else:
-				_leave(it, q, s)})
+			elif s:
+				it.set_meta("spent", true)})
 	return steps
 
 
@@ -483,49 +482,6 @@ static func share(v: Dictionary, part: String, cook_: Person) -> bool:
 # --- после готовки
 
 
-## Заняты ли огнём прямо сейчас: на нём еда, у него повар, или его разжёг игрок и стоит рядом.
-static func held(f: Fire) -> bool:
-	return not f.slots.is_empty() or f.pot.get("water", false) or not _at(f).is_empty() or f.has_meta("hero") and f.global_position.distance_to(G.player.global_position) < COMPANY
-
-
-## Повар уходит, а огонь ещё горит: отстряпал при людях, бросил на полдороге, отвлекли, погиб. Помечает: дальше огонь ничей, и зальёт
-## его любой свободный, см. embers.
-static func _leave(f: Fire, q: Person, s: Squad, own := false) -> void:
-	if f.boxed() or not f.lit and f.coals <= 0.0:
-		return
-	f.set_meta("spent", true)
-	if own and s == null:
-		f.set_meta("lone", true)
-	if not needed(f, q, s):
-		f.fuel = minf(f.fuel, 90.0)  # никто не придёт - долго один гореть не будет
-
-
-## Готовка кончена, а огонь горит, и у него никого: первый свободный подходит и заливает. s - отряд, пусто - деревня.
-static func embers(q: Person, s: Squad = null) -> Array:
-	var now := Time.get_ticks_msec()
-	for f in G.fires.list:
-		if not f.has_meta("spent") or f.host != null or f.is_queued_for_deletion() or f.boxed():
-			continue
-		var p := f.global_position
-		if s == null and G.flat(p).distance_to(G.flat(q.village.fire)) > 34.0 or s != null and (f.folk or p.distance_to(q.global_position) > 45.0):
-			continue
-		var h := G.sky.hour()
-		if not f.lit and f.coals <= 0.0 or s == null and not f.has_meta("lone") and (h > 17.0 or h < 6.3):
-			f.remove_meta("spent")  # погас сам, или настал вечер и это общий огонь деревни
-			continue
-		if int(f.get_meta("dousing", 0)) > now or (held(f) if f.has_meta("lone") else needed(f, q, s)):
-			continue
-		if s and str((q.brain as Mate).m.job) == "follow" and G.player.global_position.distance_to(p) > 30.0:
-			continue  # все уже ушли за игроком: назад не бегут
-		f.set_meta("dousing", now + 40000)
-		var out := finish(q, f, s, f.has_meta("lone"))
-		out[0].go = p
-		for e: Dictionary in out:
-			e.embers = true
-		return out
-	return []
-
-
 ## Нужен ли этот огонь ещё кому-нибудь: на нём еда, рядом греются, темно или холодно.
 static func needed(f: Fire, q: Person, s: Squad = null) -> bool:
 	if not f.lit:
@@ -539,31 +495,16 @@ static func needed(f: Fire, q: Person, s: Squad = null) -> bool:
 	var by := p.distance_to(G.player.global_position) < COMPANY
 	if s == null:
 		return by and f.has_meta("hero")  # разжёг игрок - ему и гасить, пока он тут
-	if by or chef(s) and not _raw(s).is_empty() and s.mates.any(func(m: Dictionary) -> bool:
-			var o := s.person(m)
-			return o != null and str(m.role if s.sea else m.get("trade", "")) == "cook" and o.global_position.distance_to(p) < 3.0 * REACH):
-		return true  # сырое ещё есть: повар сейчас положит следующее
-	return s.mates.any(func(m: Dictionary) -> bool:
+	return by or s.mates.any(func(m: Dictionary) -> bool:
 		var o := s.person(m)
-		return o != null and o != q and not o.dead and o._steps.is_empty() and (o.state in ["sit", "sleep"] or o._dine > 0.0) and o.global_position.distance_to(p) < WARM)
+		return o != null and o != q and o.global_position.distance_to(p) < COMPANY)
 
 
 ## Погасить и прибрать за собой.
 static func finish(q: Person, f: Fire, s: Squad = null, own := false) -> Array:
 	var out := [quench(q, f)]
-	var box := {"f": f}
-	var end: Callable = out[0].fn
-	out[0].fn = func() -> void:
-		if is_instance_valid(box.f):
-			(box.f as Fire).remove_meta("spent")
-			(box.f as Fire).remove_meta("dousing")
-		end.call()
-	out[0].undo = func() -> void:
-		if is_instance_valid(box.f):
-			(box.f as Fire).remove_meta("dousing")
-			_leave(box.f, q, s, own)  # отвлекли с ведром в руках: зальёт другой
 	if own and s == null:
-		out[0].fn = func() -> void: douse(box.f)
+		out[0].fn = func() -> void: douse(f)
 	elif not f.boxed():
 		out.append(rake(q, f, s))
 	return out
@@ -630,6 +571,13 @@ static func rake(_q: Person, f: Fire, s: Squad = null, undo := Callable()) -> Di
 ## Прибрать кострища, где зола уже горой. Пусто - всё чисто.
 static func tidy(q: Person, home: Vector3, reach: float, mine: Callable, s: Squad = null) -> Array:
 	for f in fires(home, reach, mine):
+		if not f.lit and f.has_meta("spent"):
+			f.remove_meta("spent")  # потух: снова разожгут - это уже другой огонь
+		if s and f.lit and f.has_meta("spent") and not f.boxed() and not needed(f, q, s):
+			# Отстряпал, а у огня тогда ещё сидели: теперь разошлись. Без этого он горел один, пока не выйдут дрова.
+			var out := finish(q, f, s)
+			out[0].go = f.global_position
+			return out
 		if f.ash >= FULL_ASH and not f.lit and f.coals <= 0.0 and not f.boxed():
 			var e := rake(q, f, s)
 			e.go = f.global_position
@@ -656,9 +604,6 @@ static func village(q: Person, now := false) -> Array:
 	var v := q.village
 	if q.kid or q.brain != null or not G.folk._live.has(v.id):
 		return []
-	var left := embers(q) if not now else []
-	if not left.is_empty():
-		return left
 	var mine := func(f: Fire) -> bool: return f.folk or f.global_position.distance_to(v.fire) < 2.0
 	var m := meal() if not now else maxi(meal(), 0)
 	if m < 0:

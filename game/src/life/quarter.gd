@@ -951,14 +951,6 @@ static var _cold: Array = []  # чего ещё не спросили: [сетк
 static var _warm := false
 
 
-## Какая часть сеток уже забрана у видеосервера.
-static func warmed() -> float:
-	return 0.0 if not _warm else 1.0 - float(_cold.size()) / maxf(1.0, _cold_all)
-
-
-static var _cold_all := 1.0
-
-
 ## Спросить числа всех строительных сеток и простых тел для толпы на экране загрузки: видеочип отвечает не сразу, и в игре это был рывок на каждую. Правда - спросили все.
 static func warm(us: int) -> bool:
 	if not _warm:
@@ -986,7 +978,6 @@ static func warm(us: int) -> bool:
 		for k: String in Build.PEEL + ["p_awn0", "p_awn1", "p_awn2", "p_arc", "p_course", "p_cobble", "p_boards", "p_belt", "p_quoin", "p_plank2", "p_block_mid", "p_adobe_mid", "p_brick_mid"]:
 			for e: String in ["", "0", "1", "_l", "_r"]:
 				_cold.append([k + e, k + e])
-		_cold_all = _cold.size()
 	var until := Time.get_ticks_usec() + us
 	while not _cold.is_empty():
 		if Time.get_ticks_usec() > until:

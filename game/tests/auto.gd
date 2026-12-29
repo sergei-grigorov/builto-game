@@ -133,7 +133,6 @@ func calm(a: Vector3, b := Vector3.INF) -> void:
 
 func put(p: Vector3) -> void:
 	P.global_position = p
-	P._seen_at = Vector3.INF  # перенесла проверка, а не занесло: см. Player._slipped
 	P.velocity = Vector3.ZERO
 	P.reset_physics_interpolation()
 	await get_tree().physics_frame

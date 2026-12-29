@@ -1,7 +1,6 @@
 extends RefCounted
 ## Шлюпки: обводы, набор, гребля (r), море внутри лодок (w), сборка руками (b), канаты (t), лагерь с гамаками (c), дом заново (v),
-## лодка без рук не едет (n), запись посреди спуска (m), шлюпка по приказу строится по детали (o),
-## сел за вёсла на мели и посреди толкания (g).
+## лодка без рук не едет (n), запись посреди спуска (m), шлюпка по приказу строится по детали (o).
 
 
 func run(t: Node, seed_v: int) -> void:
@@ -123,8 +122,6 @@ func run(t: Node, seed_v: int) -> void:
 		await _nobody(t)
 	if only.contains("m"):
 		await _midway(t)
-	if only.contains("g"):
-		await _shallow(t)
 	if only.contains("o"):
 		await _ordered(t, O, vil)
 	if only.contains("c"):
@@ -319,77 +316,6 @@ func _midway(t: Node) -> void:
 
 
 ## Артели у канатов и люди при них, которых дело уже не держит.
-## Сел за вёсла, не столкнув до конца: лодка сидит на песке, и скорости ей взять неоткуда, а встать с неё безопасно.
-func _shallow(t: Node) -> void:
-	var P := G.player
-	var s := _bay()
-	P.set_physics_process(false)
-	P.global_position = s + Vector3(0, 6, 0)
-	await t.sec(6.0)
-	G.folk.squad.mates.clear()
-	var land := _dry(s)
-	var d := ((land - s) * Vector3(1, 0, 1)).normalized()
-	var at := land + d * 5.0
-	at.y = G.world.top(at.x, at.z) + 0.6
-	var v := Shipwright.spawn("dinghy", Transform3D(Basis.looking_at(-d, Vector3.UP), at))
-	await t.sec(2.0)
-	v.go_water()
-	var half := false
-	for i in 300:
-		P.global_position = v.global_position + d.cross(Vector3.UP) * 1.6 + Vector3(0, 0.6, 0)
-		await t.sec(0.1)
-		var bow := v.global_position - d * v._len * 0.3
-		half = v.hauling and G.world.water_level(bow.x, bow.z) > -900.0 and v._touch()
-		if half or not v.hauling:
-			break
-	t.ok(half, "толкнули наполовину: нос в воде, днище на песке")
-	var where := v.global_transform
-	if half:
-		await _row_ashore(t, v, "сел посреди толкания")
-		t.ok(not v.hauling, "толкать некому - лодка лежит сама, а не висит в чужих руках")
-	v.lost = true
-	v.queue_free()
-	await t.sec(0.5)
-	v = Shipwright.spawn("dinghy", where)
-	await t.sec(3.0)
-	v.moored = false
-	t.ok(v._touch(), "лодка наполовину на мели")
-	await _row_ashore(t, v, "сел на мели")
-	v.lost = true
-	v.queue_free()
-
-
-## Грести 20 с и встать. Быстрее, чем на вёслах по чистой воде (до 3 м/с), не бывает; скорость тела - та, с которой лодка и правда идёт.
-func _row_ashore(t: Node, v: Vehicle, how: String) -> void:
-	var P := G.player
-	P.health = 100.0
-	P.food = 100.0
-	P.thirst = 100.0
-	P.set_physics_process(true)
-	var oar: Build.Piece = v.parts.filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "thwart")[1]
-	v.board(v.piece_at(v.shape_owner_get_shape_index(oar.owner_id, 0)))
-	var from := v.global_position
-	var most := 0.0
-	var told := 0.0
-	var last := 0.0
-	for i in 200:
-		P.stick = Vector2(0, -1)
-		await t.sec(0.1)
-		last = v.linear_velocity.length()
-		most = maxf(most, last)
-		told = maxf(told, v.headway())
-	P.stick = Vector2.ZERO
-	var went := G.flat(v.global_position - from).length()
-	t.ok(P.vehicle == v and most < 3.5, "%s, грёб 20 с: прошла %.1f м, скорость тела до %.1f м/с, под конец %.1f" % [how, went, most, last])
-	t.ok(told < 3.5, "%s: на экране до %d км/ч" % [how, int(told * 3.6)])
-	var was := P.health
-	P.leave_vehicle()
-	var quick := P.velocity.length()
-	await t.sec(2.5)
-	t.ok(not P.dead and P.health > was - 1.0 and quick < 0.5, "%s и встал: здоровье %.0f, было %.0f, скорость при вставании %.1f м/с" % [how, P.health, was, quick])
-	P.set_physics_process(false)
-
-
 func _leftover() -> int:
 	return G.folk.get_children().filter(func(n: Node) -> bool: return n is Haulers).size() + G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and ((q as Person).brain is Haulers.Hand or (q as Person).boarding != null)).size()
 

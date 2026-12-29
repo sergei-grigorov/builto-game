@@ -649,7 +649,7 @@ func _arrest(c: Dictionary, o: Dictionary, what: String, days: int) -> void:
 	if G.player.rest != "":
 		G.player.stand_up()
 	var who := _boss(c)
-	var where: String = {"hold": Lang.t("в трюм"), "mast": Lang.t("к мачте"), "rope": Lang.t("к огню, под присмотр") if s.court.convoy.hearth(G.player.global_position) else Lang.t("под присмотр")}[me.held.how]
+	var where: String = {"hold": Lang.t("в трюм"), "mast": Lang.t("к мачте"), "rope": Lang.t("к огню, под присмотр")}[me.held.how]
 	match what:
 		"sit":
 			G.say(Lang.t("%s: пойдёшь %s, дней: %d") % [who, where, days], "bad")
@@ -726,7 +726,7 @@ func _entered(s: Squad, h: Dictionary, step: String) -> void:
 			h.erase("loose")
 			h.erase("pin")
 			_bolt = 0.0
-			G.say({"hold": Lang.t("%s: иди в трюм. Сам, без глупостей"), "mast": Lang.t("%s: ступай к мачте"), "rope": Lang.t("%s: руки давай. Теперь иди, куда ведут") if not h.get("here", false) else Lang.t("%s: руки давай. Огня нет, садись тут")}[h.how] % by, "bad")
+			G.say({"hold": Lang.t("%s: иди в трюм. Сам, без глупостей"), "mast": Lang.t("%s: ступай к мачте"), "rope": Lang.t("%s: руки давай. Теперь иди, куда ведут")}[h.how] % by, "bad")
 		"in":
 			G.snd.at("door_close" if h.how == "hold" else "creak1", G.player.global_position, -3.0)
 			if h.what == "sit":

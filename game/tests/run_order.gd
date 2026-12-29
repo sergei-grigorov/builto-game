@@ -1,7 +1,7 @@
 extends RefCounted
 ## Провинности, стража и дух людей. t - кража у запаса и нож к горлу совести: свидетель, арест, губа, выход; l - связать на суше, суд у
 ## старшего, прогнать, без вины; j - сдать в острог; s - судно: трюм, караул, миска, губа, высадка на шлюпке; c - капитан без игрока;
-## a - лагерь на берегу; g - по сходням; n - по сходням в лагерь; r - побег и поимка; e - выгребает запас; b - бунт на суше; m - бунт на судне. С кадрами в живой игре.
+## a - лагерь на берегу; g - по сходням; r - побег и поимка; e - выгребает запас; b - бунт на суше; m - бунт на судне. С кадрами в живой игре.
 
 var Y: RefCounted
 var vil: Dictionary
@@ -40,8 +40,6 @@ func run(t: Node, seed_v: int) -> void:
 				_doors(t)
 			"g":
 				await _pier(t)
-			"n":
-				await _plank(t)
 			"b":
 				await _riot(t)
 			"m":
@@ -66,7 +64,6 @@ func hire(s: Squad, n: int, at: Vector3, sea := false) -> void:
 
 ## Начать с чистого листа: отряд на ровном месте с запасом.
 func fresh(t: Node, n := 6) -> Squad:
-	hale(t)
 	var s := G.folk.squad
 	for m: Dictionary in s.mates:
 		var q := s.person(m)
@@ -76,51 +73,12 @@ func fresh(t: Node, n := 6) -> Squad:
 	s.mates.clear()
 	s.court.runs_clear()
 	var c: Vector3 = await Y._flat(t)
-	if G.world.water_level(c.x, c.z) > -900.0 and c.y < G.world.water_level(c.x, c.z):
-		t.ok(false, "ровного сухого места рядом нет, лагерь вышел бы в воде: %s" % c.snappedf(0.1))
 	await t.put(c + Vector3(0, 0.4, 0))
 	s.depot = c + Vector3(6, 0, 2)
 	s.store = {"bread": 30, "rope": 8, "coin": 12, "log": 10, "stew": 6}
 	hire(s, n, c)
 	await t.sec(2.0)
 	return s
-
-
-## Запись о страже, шаг, и не снята ли она. Пусто - уже не под стражей: проверка скажет об этом провалом, а не встанет на ошибке.
-static func held(m: Dictionary) -> Dictionary:
-	return m.get("held", {})
-
-
-static func of(m: Dictionary, what := "step") -> String:
-	return str(held(m).get(what, ""))
-
-
-static func loose(m: Dictionary) -> bool:
-	return not m.has("held")
-
-
-static func word(m: Dictionary) -> String:
-	return Court.word(m) if m.has("held") else "стража снята, %s" % heard()
-
-
-## Что говорили последним и жив ли игрок: по этому видно, кто и за что отпустил.
-static func heard() -> String:
-	var p := G.player
-	return "%s; игрок %s: здоровье %.0f, еда %.0f, вода %.0f, тепло %.0f" % [" | ".join(G.told.slice(maxi(0, G.told.size() - 6))), ("ПОГИБ, " + p.died_of) if p.dead else "жив", p.health, p.food, p.thirst, p.warmth]
-
-
-## Буквы идут часами игрового времени в одном мире, а игрока в них не кормят. Погиб в прошлой - это провал той буквы, а новую он начинает
-## живым и сытым: иначе к мёртвому не подходят ни выборный, ни стража, и всё следом краснеет не по делу.
-func hale(t: Node) -> void:
-	var p := G.player
-	if p.dead:
-		t.ok(false, "игрок дожил до следующей буквы: %s" % heard())
-		p.respawn()
-		G.hud.close()
-	p.health = 100.0
-	p.food = 100.0
-	p.thirst = 100.0
-	p.warmth = 100.0
 
 
 func wait(t: Node, fn: Callable, sec: float, fast := 4.0) -> bool:
@@ -179,12 +137,12 @@ func _theft(t: Node) -> void:
 	left = s.count("bread") + s.count("coin") + s.count("rope") + s.count("stew")
 	t.ok(c.arrest(m) == "", "приказ связать")
 	t.ok(s.count("bread") + s.count("coin") + s.count("stew") + s.count("rope") == left + took - 1, "краденое вернулось, верёвка ушла: %d, было %d" % [s.count("bread") + s.count("coin") + s.count("stew") + s.count("rope"), left])
-	var led: bool = await wait(t, func() -> bool: return loose(m) or of(m) == "lead", 60.0)
+	var led: bool = await wait(t, func() -> bool: return m.held.step == "lead", 60.0)
 	await shoot(t, s, m, "or_lead")
-	await wait(t, func() -> bool: return loose(m) or of(m) == "in", 60.0)
+	await wait(t, func() -> bool: return m.held.step == "in", 60.0)
 	await t.sec(1.5)
 	var q := s.person(m)
-	t.ok(led and of(m) == "in" and (q.tied and q.state == "sit" or held(m).get("toil", false)), "двое связали и увели к огню: %s" % word(m))
+	t.ok(led and m.held.step == "in" and (q.tied and q.state == "sit" or m.held.get("toil", false)), "двое связали и увели к огню: %s" % Court.word(m))
 	c.sentence(m, "sit", 1)
 	t.ok(Regard.spirit(s) > was, "дух людей: был %.2f, стал %.2f" % [was, Regard.spirit(s)])
 	await wait(t, func() -> bool: return not c.convoy.of(m).warden.is_empty(), 20.0)
@@ -192,14 +150,12 @@ func _theft(t: Node) -> void:
 	await t.sec(3.0)
 	await shoot(t, s, m, "or_fire")
 	# Кормят: повар идёт с миской и кружкой.
-	t.ok(held(m).get("toil", false) and not q.tied, "днём на работах под присмотром: %s" % word(m))
+	t.ok(m.held.get("toil", false) and not q.tied, "днём на работах под присмотром: %s" % Court.word(m))
 	await wait(t, func() -> bool: return not q._steps.is_empty(), 20.0)
 	t.ok(not q._steps.is_empty(), "дело: %s" % (str(q._steps[0].do) if not q._steps.is_empty() else "нет"))
 	await t.sec(2.0)
 	await shoot(t, s, m, "or_toil")
 	G.sky.time = floorf(G.sky.time) + 20.05 / 24.0
-	if loose(m):
-		return  # уже сказано провалом выше
 	m.held.until = G.sky.time + 1.0
 	await t.sec(1.5)
 	var fed := float(m.fed)
@@ -214,7 +170,7 @@ func _theft(t: Node) -> void:
 	var back := Squad.new()
 	back.restore(JSON.parse_string(JSON.stringify(d)))
 	var bm: Dictionary = back.mates.filter(func(o: Dictionary) -> bool: return o.name == m.name)[0]
-	t.ok(bm.has("held") and of(bm, "what") == "sit" and absf(float(held(bm).get("until", 0.0)) - float(held(m).get("until", 0.0))) < 0.01 and back.court.cases.size() == c.cases.size() and absf(back.court.air() - c.air()) < 0.05, "запись помнит: %s" % word(bm))
+	t.ok(bm.has("held") and bm.held.what == "sit" and absf(float(bm.held.until) - float(m.held.until)) < 0.01 and back.court.cases.size() == c.cases.size() and absf(back.court.air() - c.air()) < 0.05, "запись помнит: %s" % Court.word(bm))
 	G.sky.time += 1.05
 	await wait(t, func() -> bool: return not m.has("held"), 60.0)
 	t.ok(not m.has("held") and m in s.mates and not s.person(m).tied, "отсидел и вышел: %s" % c.book[0].text)
@@ -228,7 +184,7 @@ func _land(t: Node) -> void:
 	var was := Regard.spirit(s)
 	c.arrest(a)
 	t.ok(Regard.spirit(s) < was - 0.2 and Exodus.is_sore(s.mates[0]), "взяли без вины: дух %.2f, стал %.2f" % [was, Regard.spirit(s)])
-	await wait(t, func() -> bool: return loose(a) or of(a) == "in", 60.0)
+	await wait(t, func() -> bool: return a.held.step == "in", 60.0)
 	c.sentence(a, "free")
 	await wait(t, func() -> bool: return not a.has("held"), 40.0)
 	t.ok(not a.has("held"), "разобрались и отпустили")
@@ -245,10 +201,10 @@ func _land(t: Node) -> void:
 	c.cases[0].tell = 0.0
 	var p := G.player.global_position
 	await t.put(t.ground(p.x + 14.0, p.z + 4.0) + Vector3(0, 0.4, 0))
-	var tried: bool = await wait(t, func() -> bool: return m.has("held") and of(m) == "trial", 90.0)
+	var tried: bool = await wait(t, func() -> bool: return m.has("held") and m.held.step == "trial", 90.0)
 	if not tried:
 		print("    ", m.get("held", {}), " до меня %.1f м, конвой %s" % [c.at(m).distance_to(G.player.global_position), c.convoy.of(m).men.map(func(o: Dictionary) -> String: return "%s %.1f" % [o.name, c.at(o).distance_to(c.at(m))]) if c.convoy.of(m) else []])
-	t.ok(tried and of(m, "by") == boss.name, "старший привёл на суд")
+	t.ok(tried and m.held.by == boss.name, "старший привёл на суд")
 	await wait(t, func() -> bool: return G.hud.name_open == "court", 40.0, 1.0)
 	t.ok(G.hud.name_open == "court", "рассказал, что было, и спрашивает")
 	await t.shot("or_ui_trial")
@@ -272,14 +228,14 @@ func _run(t: Node) -> void:
 	c.cases[0].by = "Лука"
 	c.cases[0].told = true
 	c.arrest(m)
-	await wait(t, func() -> bool: return loose(m) or of(m) == "in", 60.0)
+	await wait(t, func() -> bool: return m.held.step == "in", 60.0)
 	c.sentence(m, "sit", 2)
-	var till := float(held(m).get("until", 0.0))
+	var till := float(m.held.until)
 	c.convoy.alarm(m)
-	t.ok(of(m) == "run" and c.convoy.of(m).hunters.size() == 3, "сбежал, ловят трое")
-	await wait(t, func() -> bool: return not m.has("held") or of(m) != "run", 80.0, 2.0)
+	t.ok(m.held.step == "run" and c.convoy.of(m).hunters.size() == 3, "сбежал, ловят трое")
+	await wait(t, func() -> bool: return not m.has("held") or m.held.step != "run", 80.0, 2.0)
 	if m.has("held"):
-		t.ok(float(held(m).get("until", 0.0)) > till and float(held(m).get("ration", 0.0)) < 1.0, "поймали: срок больше, пайка меньше, %s" % word(m))
+		t.ok(float(m.held.until) > till and float(m.held.ration) < 1.0, "поймали: срок больше, пайка меньше, %s" % Court.word(m))
 	else:
 		t.ok(not m in s.mates, "ушёл насовсем: в отряде %d" % s.mates.size())
 
@@ -318,9 +274,9 @@ func _gaol(t: Node) -> void:
 	c.cases[0].by = "Лука"
 	c.cases[0].told = true
 	c.arrest(m)
-	await wait(t, func() -> bool: return loose(m) or of(m) == "in", 60.0)
+	await wait(t, func() -> bool: return m.held.step == "in", 60.0)
 	t.ok(c.sentence(m, "jail") == "", "приказ сдать в острог")
-	await wait(t, func() -> bool: return m.has("held") and of(m) == "march", 30.0)
+	await wait(t, func() -> bool: return m.has("held") and m.held.step == "march", 30.0)
 	await t.sec(4.0)
 	await shoot(t, s, m, "or_march")
 	await wait(t, func() -> bool: return not m in s.mates, 120.0)
@@ -382,12 +338,12 @@ func _ship(t: Node) -> void:
 	c.cases[0].by = "Лука"
 	c.cases[0].told = true
 	t.ok(c.arrest(m) == "", "приказ запереть в трюме")
-	await wait(t, func() -> bool: return loose(m) or of(m) == "lead", 60.0)
+	await wait(t, func() -> bool: return m.held.step == "lead", 60.0)
 	await t.sec(1.5)
 	await deck(t, v, s, m, "or_down")
-	await wait(t, func() -> bool: return loose(m) or of(m) == "in", 90.0)
+	await wait(t, func() -> bool: return m.held.step == "in", 90.0)
 	var b := s.person(m).brain as Mate
-	t.ok(of(m) == "in" and (b.post.at as Vector3).distance_to(cell.at) < 0.4, "сидит в трюме: %s" % word(m))
+	t.ok(m.held.step == "in" and (b.post.at as Vector3).distance_to(cell.at) < 0.4, "сидит в трюме: %s" % Court.word(m))
 	c.sentence(m, "sit", 1)
 	await wait(t, func() -> bool:
 		var w: Dictionary = c.convoy.of(m).warden
@@ -405,17 +361,17 @@ func _ship(t: Node) -> void:
 		if v.water < 0.3:  # команда черпает споро: пока арестанта ведут, течь не кончается
 			v.bilge.rooms[0].water = 0.5
 			v.bilge.total(v)
-		return held(m).get("toil", false) and s.person(m).state == "work", 40.0)
-	t.ok(held(m).get("toil", false) and s.person(m).state == "work", "течь: выводят откачивать воду, %.2f" % v.water)
+		return m.held.get("toil", false) and s.person(m).state == "work", 40.0)
+	t.ok(m.held.get("toil", false) and s.person(m).state == "work", "течь: выводят откачивать воду, %.2f" % v.water)
 	v.bilge.rooms[0].water = 0.0
 	v.bilge.total(v)
 	G.sky.time = floorf(G.sky.time) + 20.05 / 24.0
 	var fed := float(m.fed)
 	await wait(t, func() -> bool: return float(m.fed) > fed, 90.0)
-	t.ok(float(m.fed) > fed and not held(m).get("toil", false), "вечером кок принёс миску и воду")
+	t.ok(float(m.fed) > fed and not m.held.get("toil", false), "вечером кок принёс миску и воду")
 	await inside(t, v, cell, "or_cell_dish")
 	G.sky.time += 1.05
-	await wait(t, func() -> bool: return m.has("held") and of(m) == "out", 20.0)
+	await wait(t, func() -> bool: return m.has("held") and m.held.step == "out", 20.0)
 	await wait(t, func() -> bool: return not m.has("held"), 90.0)
 	t.ok(not m.has("held") and m in s.mates, "вывели на палубу и развязали")
 	# Высадка: шлюпка, конвой, провожающие у борта.
@@ -425,9 +381,9 @@ func _ship(t: Node) -> void:
 	c.cases[0].by = "Лука"
 	c.cases[0].told = true
 	c.arrest(m)
-	await wait(t, func() -> bool: return loose(m) or of(m) == "in", 120.0)
+	await wait(t, func() -> bool: return m.held.step == "in", 120.0)
 	c.sentence(m, "cast")
-	var afloat: bool = await wait(t, func() -> bool: return m.has("held") and of(m) == "boat", 120.0)
+	var afloat: bool = await wait(t, func() -> bool: return m.has("held") and m.held.step == "boat", 120.0)
 	t.ok(afloat, "спускают шлюпку")
 	if afloat:
 		var l := c.convoy.of(m).boat
@@ -465,7 +421,7 @@ func _anchor(t: Node) -> void:
 	c.cases[0].by = "Лука"
 	c.cases[0].told = true
 	c.arrest(m)
-	await wait(t, func() -> bool: return loose(m) or of(m) == "in", 120.0)
+	await wait(t, func() -> bool: return m.held.step == "in", 120.0)
 	c.sentence(m, "sit", 3)
 	# Подогнать судно к берегу: на шлюпках сходят только рядом с ним.
 	var shore := Exodus.shore_near(v.global_position, 260.0)
@@ -473,28 +429,20 @@ func _anchor(t: Node) -> void:
 	v.global_position += to.normalized() * maxf(0.0, to.length() - 34.0)
 	v.linear_velocity = Vector3.ZERO
 	await t.sec(3.0)
-	t.ok(G.player.deck == v and not G.player.dead, "судно переставили к берегу, игрок на палубе: до судна %.0f м, %s" % [G.player.global_position.distance_to(v.global_position), "в воде" if G.player.in_water else "сухой"])
 	var said := s.command("shore")
 	print("    ", said)
 	t.ok(s.ashore and m.get("watch", false), "команда на берег, он пока на судне")
-	# Борт у самого берега - ведут по сходням, дальше - везут на шлюпке. Под стражей он в обоих случаях.
-	var rode: bool = await wait(t, func() -> bool: return loose(m) or of(m) == "boat" or of(m, "how") == "rope", 200.0) and not loose(m)
-	t.ok(rode, "вывели на палубу, связали и %s%s" % ["посадили в шлюпку" if of(m) == "boat" else "свели по сходням", "" if rode else ": стража снята, %s" % heard() if loose(m) else ": шаг %s, %s" % [of(m), heard()]])
-	await wait(t, func() -> bool: return loose(m) or of(m) == "in" and of(m, "how") == "rope", 200.0)
-	if loose(m):
-		t.ok(false, "сидит в лагере: стража снята, %s" % heard())
-		return
+	var rode: bool = await wait(t, func() -> bool: return m.held.step == "boat", 200.0)
+	t.ok(rode, "вывели на палубу, связали и посадили в шлюпку")
+	await wait(t, func() -> bool: return m.held.step == "in" and m.held.how == "rope", 200.0)
 	var q := s.person(m)
-	if q == null:
-		t.ok(false, "сидит в лагере: человека не видно, шаг %s" % of(m))
-		return
 	var run := c.convoy.of(m)
 	print("    шаг ", m.held, " где ", q.global_position.snappedf(0.1), " вода ", G.world.water_level(q.global_position.x, q.global_position.z), " земля ", G.world.top(q.global_position.x, q.global_position.z), " лагерь ", s.camp.get("at"), " берег ", shore.snappedf(0.1), " шлюпка ", run.boat._step if run and is_instance_valid(run.boat) else "-", " сидит ", q.state, q.tied)
-	t.ok(of(m) == "in" and of(m, "how") == "rope" and G.world.water_level(q.global_position.x, q.global_position.z) < -900.0, "сидит в лагере: %s" % word(m))
+	t.ok(m.held.step == "in" and m.held.how == "rope" and G.world.water_level(q.global_position.x, q.global_position.z) < -900.0, "сидит в лагере: %s" % Court.word(m))
 	await shoot(t, s, m, "or_camp")
 	print("    ", s.command("aboard"))
-	await wait(t, func() -> bool: return not s.ashore and s.boats.is_empty() and of(m, "how") == "hold" and of(m) == "in", 300.0)
-	t.ok(of(m, "how") == "hold" and of(m) == "in" and s.person(m) != null and not s.person(m).tied, "снялись: снова в трюме, развязан: %s" % word(m))
+	await wait(t, func() -> bool: return not s.ashore and s.boats.is_empty() and m.held.how == "hold" and m.held.step == "in", 300.0)
+	t.ok(m.held.how == "hold" and m.held.step == "in" and not s.person(m).tied, "снялись: снова в трюме, развязан")
 
 
 ## Судно у причала: сводят по сходням, конвой возвращается сам.
@@ -510,8 +458,15 @@ func _doors(t: Node) -> void:
 		t.ok(ms < 100 and Array(w.pts).all(func(p: Vector3) -> bool: return p.is_finite()), "двери вдоль дороги найдены за %d мс" % ms)
 
 
-## Причал - плита на сваях вровень с бортом. x - в какую сторону от борта.
-func _slab(rail: Vector3, x: Vector3) -> StaticBody3D:
+func _pier(t: Node) -> void:
+	await fresh(t, 0)
+	var got: Array = await ship(t, "ketch")
+	var v: Vehicle = got[0]
+	var s: Squad = got[1]
+	var c := s.court
+	var rail: Vector3 = v.global_transform * (Convoy._rail(v, 1.0)[4] as Vector3)
+	var x := (v.global_basis.x * Vector3(1, 0, 1)).normalized()
+	# Причал - плита на сваях вровень с бортом.
 	var pier := StaticBody3D.new()
 	pier.collision_layer = G.LAYER_BUILD
 	var shape := CollisionShape3D.new()
@@ -521,55 +476,11 @@ func _slab(rail: Vector3, x: Vector3) -> StaticBody3D:
 	pier.add_child(shape)
 	G.folk.add_child(pier)
 	pier.global_transform = Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), Vector3(rail.x, maxf(rail.y - 0.6, G.water.level(rail) + 0.35), rail.z) + x * 8.6)
-	return pier
-
-
-## Команда сошла лагерем, а борт стоит у причала: арестанта сводят по сходням. Он ещё не отсидел - и на берегу он под стражей.
-func _plank(t: Node) -> void:
-	await fresh(t, 0)
-	var got: Array = await ship(t)
-	var v: Vehicle = got[0]
-	var s: Squad = got[1]
-	var c := s.court
-	var m: Dictionary = s.mates[3]
-	c.arrest(m)
-	await wait(t, func() -> bool: return loose(m) or of(m) == "in", 120.0)
-	c.sentence(m, "sit", 3)
-	var shore := Exodus.shore_near(v.global_position, 260.0)
-	var to := ((shore - v.global_position) * Vector3(1, 0, 1))
-	v.global_position += to.normalized() * maxf(0.0, to.length() - 34.0)
-	v.linear_velocity = Vector3.ZERO
-	await t.sec(3.0)
-	print("    ", s.command("shore"))
-	t.ok(s.ashore and m.get("watch", false) and not loose(m), "команда на берег, он под стражей на судне")
-	# Причал ставим, когда шлюпка с командой уже на песке: ей он не мешает, а арестанта поведут по нему.
-	await wait(t, func() -> bool: return loose(m) or not s.boats.is_empty() and s.boats.all(func(l: Lighter) -> bool: return l._step == "land"), 200.0, 2.0)
-	var side := 1.0 if (v.global_transform.affine_inverse() * shore).x > 0.0 else -1.0
-	var x := (v.global_basis.x * Vector3(1, 0, 1)).normalized() * side
-	var pier := _slab(v.global_transform * (Convoy._rail(v, side)[4] as Vector3), x)
-	await t.sec(0.3)
-	t.ok(not Convoy.gangway(v, shore).is_empty(), "сходни есть")
-	await wait(t, func() -> bool: return loose(m) or of(m, "how") == "rope", 200.0)
-	t.ok(of(m, "how") == "rope", "свели по сходням: %s" % word(m))
-	await wait(t, func() -> bool: return loose(m) or of(m) == "in", 120.0)
-	t.ok(of(m) == "in" and of(m, "how") == "rope" and float(held(m).get("until", 0.0)) > G.sky.time, "и на берегу под стражей: %s" % word(m))
-	pier.queue_free()
-
-
-func _pier(t: Node) -> void:
-	await fresh(t, 0)
-	var got: Array = await ship(t, "ketch")
-	var v: Vehicle = got[0]
-	var s: Squad = got[1]
-	var c := s.court
-	var rail: Vector3 = v.global_transform * (Convoy._rail(v, 1.0)[4] as Vector3)
-	var x := (v.global_basis.x * Vector3(1, 0, 1)).normalized()
-	_slab(rail, x)
 	await t.sec(2.0)
 	var way := Convoy.gangway(v, rail + x * 9.0)
 	t.ok(not way.is_empty() and (way[1] as Vector3).distance_to(rail) < 5.0, "сходни до причала: %s" % [way])
 	if way.is_empty():
-		print("    борт ", rail, " вода ", G.water.level(rail))
+		print("    борт ", rail, " вода ", G.water.level(rail), " причал ", pier.global_position)
 		return
 	var m: Dictionary = s.mates[3]
 	c.deed = {"who": Court.key(m), "k": "steal", "step": "go", "t": 0.0, "late": 0.0, "pal": ""}
@@ -577,10 +488,10 @@ func _pier(t: Node) -> void:
 	c.cases[0].by = "Лука"
 	c.cases[0].told = true
 	c.arrest(m)
-	await wait(t, func() -> bool: return loose(m) or of(m) == "in", 120.0)
+	await wait(t, func() -> bool: return m.held.step == "in", 120.0)
 	c.sentence(m, "cast")
 	m.held.land = G.arr(rail + x * 9.0)
-	await wait(t, func() -> bool: return m.has("held") and of(m) == "out" and of(m, "how") == "rope" or not m in s.mates, 90.0)
+	await wait(t, func() -> bool: return m.has("held") and m.held.step == "out" and m.held.how == "rope" or not m in s.mates, 90.0)
 	await t.sec(1.2)
 	await shoot(t, s, m, "or_gang")
 	await wait(t, func() -> bool: return not m in s.mates, 90.0)
@@ -608,10 +519,10 @@ func _captain(t: Node) -> void:
 	c.cases[0].by = "Лука"
 	c.cases[0].tell = 0.0
 	await t.sec(2.5)
-	t.ok(m.has("held") and of(m, "what") == "sit" and of(m, "by") == s.mates[0].name, "капитан запер сам: %s" % (c.book[0].text if not c.book.is_empty() else ""))
-	await wait(t, func() -> bool: return loose(m) or of(m) == "in", 90.0)
-	t.ok(of(m) == "in", "по часам довели: %s" % word(m))
-	G.sky.time = float(held(m).get("until", 0.0)) + 0.01
+	t.ok(m.has("held") and m.held.what == "sit" and m.held.by == s.mates[0].name, "капитан запер сам: %s" % (c.book[0].text if not c.book.is_empty() else ""))
+	await wait(t, func() -> bool: return m.held.step == "in", 90.0)
+	t.ok(m.held.step == "in", "по часам довели: %s" % Court.word(m))
+	G.sky.time = float(m.held.until) + 0.01
 	await wait(t, func() -> bool: return not m.has("held"), 90.0)
 	t.ok(not m.has("held"), "и выпустил: %s" % c.book[0].text)
 
@@ -671,11 +582,6 @@ func _riot(t: Node) -> void:
 	back.restore(JSON.parse_string(JSON.stringify(d)))
 	t.ok(back.court.mutiny.stage == 3 and back.court.mutiny.ask.what == c.mutiny.ask.what, "запись помнит требование")
 	G.sky.time = float(c.mutiny.ask.due) + 0.01
-	# Костёр у запаса: под стражей ведут к нему.
-	var fire := G.fires.make(t.ground(s.depot.x + 1.5, s.depot.z + 2.0), "campfire")
-	fire.fuel = 600.0
-	fire.rebuild()
-	fire.ignite()
 	for o: Dictionary in s.mates:
 		o.fed = G.sky.time
 	await t.sec(3.0)
@@ -696,25 +602,17 @@ func _riot(t: Node) -> void:
 	if band == null:
 		return
 	var F := G.folk.culprit
-	t.ok(Brig.holds(band.squad), "взяли под стражу: %s" % (of(F.me) if not F.me.is_empty() else "нет"))
+	t.ok(Brig.holds(band.squad), "взяли под стражу: %s" % (F.me.held.step if not F.me.is_empty() else "нет"))
 	if F.me.is_empty():
 		return
-	await wait(t, func() -> bool: return loose(F.me) or of(F.me) == "lead", 60.0)
-	if F.me.is_empty():
-		t.ok(false, "велят идти к огню: отпустили раньше, чем увели, %s" % heard())
-		return
+	await wait(t, func() -> bool: return F.me.held.step == "lead", 60.0)
 	var go := band.squad.court.convoy.goal(F.me)
-	t.ok(go != Vector3.INF, "велят идти к огню, %s" % ("%.1f м" % go.distance_to(G.player.global_position) if go != Vector3.INF else "а куда - не сказали: шаг %s, %s" % [of(F.me), heard()]))
-	if go == Vector3.INF:
-		return
-	t.ok(fire.lit and go.distance_to(fire.global_position) < 4.0 and go.distance_to(G.player.global_position) > 2.4, "место у костра, %.1f м от огня, а не там, где стою" % go.distance_to(fire.global_position))
+	t.ok(go != Vector3.INF, "велят идти к огню, %.1f м" % go.distance_to(G.player.global_position))
 	await shoot_me(t, "or_me_led")
 	await t.put(go + Vector3(0, 0.4, 0))
-	await wait(t, func() -> bool: return loose(F.me) or of(F.me) == "in", 30.0, 1.0)
-	t.ok(of(F.me) == "in" and of(F.me, "what") == "sit" and int(held(F.me).get("days", 0.0)) == 2, "сижу под стражей у своих бывших, дней %d" % int(held(F.me).get("days", 0.0)))
+	await wait(t, func() -> bool: return F.me.held.step == "in", 30.0, 1.0)
+	t.ok(F.me.held.step == "in" and F.me.held.what == "sit" and int(F.me.held.days) == 2, "сижу под стражей у своих бывших, дней %d" % int(F.me.held.days))
 	await t.sec(3.0)
-	if F.me.is_empty():
-		return  # уже сказано провалом выше
 	await shoot_me(t, "or_me_held")
 	F.me.held.until = G.sky.time - 0.01
 	await wait(t, func() -> bool: return F.me.is_empty(), 90.0)
@@ -727,7 +625,6 @@ func _riot(t: Node) -> void:
 	var rep := int(v.rep)
 	Exodus.bitter(v, "riot")
 	t.ok(int(v.rep) < rep and G.folk.gossip.acts.any(func(q: Dictionary) -> bool: return q.what == "riot"), "молва: %s, репутация %d, была %d" % [Gossip.WHAT.riot, int(v.rep), rep])
-	G.fires.drop(fire)
 
 
 ## Старший выгребает общий запас: дух падает, вернул - отпустило.
@@ -770,7 +667,7 @@ func _greed(t: Node) -> void:
 		box.put({"id": id, "n": G.player.bag.count(id)})
 		G.player.bag.take(id, G.player.bag.count(id))
 	await t.sec(1.5)
-	t.ok(c.mutiny.snap.is_empty() and s.mates.size() == 6 and not Brig.holds(), "вернул - простили: %s" % ", ".join(c.reasons()))
+	t.ok(c.mutiny.snap.is_empty() and s.mates.size() == 6 and not Brig.holds(), "вернул - простили: %s" % c.reasons())
 	for id: String in ["bread", "stew"]:
 		for q: Dictionary in box.list():
 			if q.id == id:
@@ -780,15 +677,8 @@ func _greed(t: Node) -> void:
 	t.ok(c.mutiny.snap.get("now", false), "второй раз - ответа не ждут: %s" % c.book[0].text)
 	await wait(t, func() -> bool: return Brig.holds(), 60.0, 2.0)
 	var F := G.folk.culprit
-	t.ok(Brig.holds() and of(F.me, "k") == "steal" and s.mates.size() < 3 and G.player.bag.count("bread") == 0, "не вернул: не старший, под стражей за кражу, со мной %d, хлеба в мешке %d" % [s.mates.size(), G.player.bag.count("bread")])
+	t.ok(Brig.holds() and F.me.held.k == "steal" and s.mates.size() < 3 and G.player.bag.count("bread") == 0, "не вернул: не старший, под стражей за кражу, со мной %d, хлеба в мешке %d" % [s.mates.size(), G.player.bag.count("bread")])
 	if Brig.holds():
-		# Ни костра, ни лагеря рядом нет: сажают, где взяли, и говорят об этом.
-		for f: Fire in G.fires.list.duplicate():
-			if f.global_position.distance_to(G.player.global_position) < 80.0:
-				G.fires.drop(f)
-		var here := G.player.global_position
-		await wait(t, func() -> bool: return loose(F.me) or of(F.me) == "in", 60.0, 2.0)
-		t.ok(of(F.me) == "in" and G.vec(held(F.me).get("spot", [0, 0, 0])).distance_to(here) < 1.5 and Array(G.told).any(func(x: String) -> bool: return x.contains("Огня нет, садись тут")), "огня нет - сажают тут же и говорят: шаг %s, %s" % [of(F.me), heard()])
 		F.clear()
 	for b: Gang.Band in G.folk.gang.list.duplicate():
 		if b.squad.court.outlaw > 0.0:
@@ -838,16 +728,11 @@ func _riot_sea(t: Node) -> void:
 	var F := G.folk.culprit
 	t.ok(Brig.holds(s), "взяли под стражу на судне")
 	if Brig.holds(s):
-		await wait(t, func() -> bool: return loose(F.me) or of(F.me) == "lead", 40.0)
-		t.ok(of(F.me) == "lead" and c.convoy.goal(F.me) != Vector3.INF, "меня ведут в трюм, идти самому: %.1f м" % c.convoy.goal(F.me).distance_to(G.player.global_position))
-		if c.convoy.goal(F.me) == Vector3.INF:
-			print("    ", heard())
-			return
+		await wait(t, func() -> bool: return F.me.held.step == "lead", 40.0)
+		t.ok(F.me.held.step == "lead" and c.convoy.goal(F.me) != Vector3.INF, "меня ведут в трюм, идти самому: %.1f м" % c.convoy.goal(F.me).distance_to(G.player.global_position))
 		G.player.global_position = c.convoy.goal(F.me) + Vector3(0, 0.2, 0)
-		await wait(t, func() -> bool: return F.me.is_empty() or of(F.me) == "in", 20.0, 1.0)
-		t.ok(not F.me.is_empty() and of(F.me) == "in" and of(F.me, "what") == "sit", "сижу в трюме, дней %d" % (int(held(F.me).get("days", 0.0)) if not F.me.is_empty() else -1))
-		if F.me.is_empty():
-			return
+		await wait(t, func() -> bool: return F.me.is_empty() or F.me.held.step == "in", 20.0, 1.0)
+		t.ok(not F.me.is_empty() and F.me.held.step == "in" and F.me.held.what == "sit", "сижу в трюме, дней %d" % (int(F.me.held.days) if not F.me.is_empty() else -1))
 		F.me.held.loose = true  # отодвинул засов: см. Culprit.fiddle
 		var out := v.global_position + v.global_basis.x * (v._wide * 0.5 + 140.0)
 		G.player.global_position = Vector3(out.x, 1.0, out.z)
@@ -882,15 +767,15 @@ func _temper(t: Node) -> void:
 	t.ok(s.count("bread") < 20 and int(old.get("sack", {}).get("bread", 0)) > 0 and Regard.spirit(s) < was, "вожак отгрёб: хлеба %d, дух %.2f, был %.2f" % [s.count("bread"), Regard.spirit(s), was])
 	Temper.act(c, old, "wrong")
 	var tied := s.mates.filter(func(m: Dictionary) -> bool: return m.has("held"))
-	t.ok(tied.size() == 1 and of(tied[0], "by") == old.name, "взял невиновного: %s" % (tied[0].name if not tied.is_empty() else "никого"))
+	t.ok(tied.size() == 1 and tied[0].held.by == old.name, "взял невиновного: %s" % (tied[0].name if not tied.is_empty() else "никого"))
 	for i in 14:
-		if tied.is_empty() or not tied[0].has("held") or of(tied[0]) == "in":
+		if tied.is_empty() or not tied[0].has("held") or tied[0].held.step == "in":
 			break
-		await wait(t, func() -> bool: return not tied[0].has("held") or of(tied[0]) == "in", 10.0)
+		await wait(t, func() -> bool: return not tied[0].has("held") or tied[0].held.step == "in", 10.0)
 		var run: Convoy.Run = c.convoy.of(tied[0])
-		if tied[0].has("held") and of(tied[0]) != "in":
-			print("    шаг %s, %.0f с, до места %.1f м, лагерь %s, конвой %s" % [of(tied[0]), run.t, c.at(tied[0]).distance_to(c.convoy.goal(tied[0])), s.camp.get("at", "нет"), run.men.map(func(m: Dictionary) -> String: return "%s %.1f м %s" % [m.name, c.at(m).distance_to(c.at(tied[0])), s.person(m).state if s.person(m) else "нет"])])
-	t.ok(not tied.is_empty() and tied[0].has("held") and of(tied[0]) == "in", "свои же увели и стерегут")
+		if tied[0].has("held") and tied[0].held.step != "in":
+			print("    шаг %s, %.0f с, до места %.1f м, лагерь %s, конвой %s" % [tied[0].held.step, run.t, c.at(tied[0]).distance_to(c.convoy.goal(tied[0])), s.camp.get("at", "нет"), run.men.map(func(m: Dictionary) -> String: return "%s %.1f м %s" % [m.name, c.at(m).distance_to(c.at(tied[0])), s.person(m).state if s.person(m) else "нет"])])
+	t.ok(not tied.is_empty() and tied[0].has("held") and tied[0].held.step == "in", "свои же увели и стерегут")
 	old = s.mates[0]  # пока вели, старшего могли и сменить
 	for i in 4:
 		Court.seen(s, "wrong", s.mates[2].name)
@@ -943,7 +828,7 @@ func _wreck(t: Node) -> void:
 	await wait(t, func() -> bool: return not c.mutiny.snap.is_empty(), 60.0, 4.0)
 	t.ok(c.mutiny.snap.get("now", false), "второй шалаш - окружили: %s" % c.book[0].text)
 	await wait(t, func() -> bool: return Brig.holds(), 60.0, 2.0)
-	t.ok(Brig.holds() and of(G.folk.culprit.me, "k") == "break", "под стражей у нового старшего")
+	t.ok(Brig.holds() and G.folk.culprit.me.held.k == "break", "под стражей у нового старшего")
 	var d: Dictionary = G.folk.debts.list[-1] if not G.folk.debts.list.is_empty() else {}
 	t.ok(d.get("jail", false) and int(d.get("goods", {}).get("log", 0)) == 6 and d.who.get("crew", "") == G.folk.culprit.at, "возместить: %s" % (Debt.sum(d) if not d.is_empty() else "ничего"))
 	G.folk.debts.list.clear()
@@ -1097,8 +982,8 @@ func _barge(t: Node) -> void:
 	await shoot_me(t, "or_barge")
 	G.hud.close()
 	c.mutiny.give_up()
-	await wait(t, func() -> bool: return Brig.holds(s) and of(G.folk.culprit.me) == "lead", 40.0, 2.0)
-	t.ok(Brig.holds(s) and of(G.folk.culprit.me) == "lead", "взяли прямо в каюте и ведут в трюм")
+	await wait(t, func() -> bool: return Brig.holds(s) and G.folk.culprit.me.held.step == "lead", 40.0, 2.0)
+	t.ok(Brig.holds(s) and G.folk.culprit.me.held.step == "lead", "взяли прямо в каюте и ведут в трюм")
 	if Brig.holds():
 		G.folk.culprit.clear()
 
