@@ -67,7 +67,7 @@ func _ready() -> void:
 			_step_at = Time.get_ticks_usec())
 	get_tree().process_frame.connect(func() -> void:
 		_at = Time.get_ticks_usec()
-		_phys_now = Vector2((_at - _step_at) / 1000.0 if _step_n > 0 else 0.0, _step_n)
+		_phys_now = Vector2((_at - _step_at - (Mill.lone - _lone if Mill.lone > 0 else 0)) / 1000.0 if _step_n > 0 else 0.0, _step_n)
 		_step_n = 0)
 	RenderingServer.frame_pre_draw.connect(_pre)
 	RenderingServer.frame_post_draw.connect(_post)
@@ -431,9 +431,13 @@ func _process(dt: float) -> void:
 	if _i >= 0 and _i < _steps.size() and _t > _ready_at:
 		if _long.has(_steps[_i][0]):
 			var parts := Laps.take()
+			_painted(parts[1])
+			# Без экрана главный поток делает и чужую работу, см. Mill._step: в счёт она не идёт, у телефона её делают рабочие.
+			var ms := (now - _last - (Mill.lone - _lone)) / 1000.0
 			if _n > 0:
-				_long[_steps[_i][0]].append((now - _last) / 1000.0)
-				_keep_worst(_steps[_i][0], [(now - _last) / 1000.0, _phys_now.x, int(_phys_now.y), (now - _at) / 1000.0, _held, parts])
+				_long[_steps[_i][0]].append(ms)
+				_keep_worst(_steps[_i][0], [ms, _phys_now.x, int(_phys_now.y), (now - _at) / 1000.0, _held, parts])
+			_lone = Mill.lone
 		_last = now
 		_n += 1
 		_phys += _phys_now
@@ -462,6 +466,20 @@ func _process(dt: float) -> void:
 	Laps.on = _long.has(_steps[_i][0])  # чем занят главный поток, пишем только там, где ищем рывки
 	_label.text = Lang.t("Замер %d из %d: %s. Не трогай экран") % [_i + 1, _steps.size(), _steps[_i][0]]
 	_undo = _steps[_i][1].call()
+
+
+var _lone := 0  # мкс чужой работы к прошлому кадру
+var _pots: Array = [0.0, 0.0]
+
+
+## Сколько красок видеочип собрал с прошлого кадра. Собирает он их при первом показе, и если не загодя, кадр стоит.
+func _painted(made: Dictionary) -> void:
+	var now := [Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW), Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE)]
+	if _n > 0 and now[0] > _pots[0]:
+		made[&"краски при рисовании"] = int(now[0] - _pots[0])
+	if _n > 0 and now[1] > _pots[1]:
+		made[&"краски загодя"] = int(now[1] - _pots[1])
+	_pots = now
 
 
 ## Счёт главного вида, без карт теней и надписей.

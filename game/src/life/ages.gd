@@ -186,7 +186,8 @@ static func found(v: Dictionary, most := 100000) -> void:
 			return
 		var c := Laps.open()
 		F._start_next(v)
-		Laps.shut(&"люди: впрок: заложить", c)
+		if Laps.on:
+			Laps.shut(StringName("люди: впрок: заложить: " + str((v.done as Array).back() if not (v.done as Array).is_empty() else "")), c)
 	clock = -1.0
 	var kin := Laps.open()
 	# Место, которому выпала стройка, застают на последнем доме. Позже ждать нечего: хутор уже в своём потолке, новому дому не бывать.

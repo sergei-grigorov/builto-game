@@ -66,6 +66,9 @@ func walk(t: Node, from: Vector3, to: Vector3) -> Array:
 		q.set_process(false)
 	var way := from.distance_to(to)
 	var pipes := _pipes()
+	var seen := pipes
+	var since := Time.get_ticks_usec()
+	Laps.on = true
 	var sum := {}
 	var worst := {}
 	var slow := []
@@ -116,6 +119,12 @@ func walk(t: Node, from: Vector3, to: Vector3) -> Array:
 				tm = us
 				top = k
 		n += 1
+		var got := _pipes()
+		var made: Dictionary = Laps.take()[1]
+		if got != seen:
+			print("  краски на %d м (сетка, поверхность, при рисовании, уточнение): %s, кадр %.0f мс, вставлено %s" % [int(at), range(4).map(func(i: int) -> int: return got[i] - seen[i]), (Time.get_ticks_usec() - since) / 1000.0, made])
+			seen = got
+		since = Time.get_ticks_usec()
 		if n % 400 == 0:
 			print("  ", n, " кадров, ", int(at), " из ", int(way), " м, ", Time.get_ticks_msec())
 		if all > 4000.0:
@@ -125,6 +134,7 @@ func walk(t: Node, from: Vector3, to: Vector3) -> Array:
 		print("@@ конец")
 	t.get_tree().physics_frame.disconnect(tail.begin)
 	tail.queue_free()
+	Laps.on = false
 	print("красок собрано за проход (сетка, поверхность, при рисовании, уточнение): ", range(4).map(func(i: int) -> int: return _pipes()[i] - pipes[i]), ", до него ", pipes)
 	print("кадров %d, дольше 4 мс: %d, дольше 8 мс: %d, дольше 16 мс: %d, дольше 25 мс: %d" % ([n, slow.size()] + [8000.0, 16000.0, 25000.0].map(func(e: float) -> int: return slow.filter(func(q: Array) -> bool: return q[0] > e).size())))
 	var keys := sum.keys()
