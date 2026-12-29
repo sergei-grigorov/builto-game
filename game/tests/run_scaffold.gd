@@ -1,6 +1,7 @@
 extends RefCounted
 ## Строительные леса: чертёж, корпус не задет, игрок доходит до верха и на палубу, отряд ставит, шьёт с настила и разбирает, спуск, запись.
-## Буквы: a - чертёж и вид, b - игрок поднимается, c - отряд ставит и разбирает, d - наращивание, спуск и запись.
+## Буквы: a - чертёж и вид, b - игрок поднимается, c - отряд ставит и разбирает, d - наращивание, спуск и запись,
+## e - приказан один спуск, а леса стоят: отряд сам их разбирает и спускает (отдельным прогоном: остов уходит на воду).
 
 var S: RefCounted
 var O: RefCounted
@@ -34,6 +35,9 @@ func run(t: Node, seed_v: int) -> void:
 	var sh := yard(s, 13.0)
 	t.ok(sh != null and sh.ribs.size() >= 7, "остов 13 м на стапеле, шпангоутов %d" % (sh.ribs.size() if sh else 0))
 	if sh == null:
+		return
+	if only.contains("e"):
+		await _down(t, s, sh)
 		return
 	if only.contains("a"):
 		await _shape(t, sh)
@@ -430,6 +434,67 @@ func _crew(t: Node, s: Squad, sh: Yard.Ship) -> void:
 		var q := s.person(m)
 		if q:
 			t.ok((q.brain as Mate).high.is_empty() and q.global_position.y < G.world.top(q.global_position.x, q.global_position.z) + 0.8, "%s на земле" % m.name)
+
+
+## Игрок велел спустить, а вокруг корпуса леса: разобрать их - дело отряда, а не игрока.
+func _down(t: Node, s: Squad, sh: Yard.Ship) -> void:
+	print("  --- спуск, когда стоят леса")
+	print("    обшито ", frame(s, "skin"), ", леса: ", Scaffold.build(sh, {}).why)
+	sh = s.ship()
+	var rid := sh.rid
+	var n := all(rid).size()
+	t.ok(n > 20, "леса стоят: деталей %d" % n)
+	var back := {}
+	for p in all(rid):
+		var got := Scaffold.back(p)
+		for id: String in got:
+			back[id] = int(back.get(id, 0)) + int(got[id])
+	s.store = {"log": 40, "plank": 80, "stick": 60, "rope": 40, "bread": 60}
+	var had := s.store.duplicate()
+	var y := s.yard
+	y.take(sh.keel)
+	y.line.clear()
+	await t.sec(1.0)
+	var boats: Array = G.game.vehicles.get_children()
+	y.want("launch")
+	t.ok(y._why_launch() == "", "спуску ничего, кроме лесов, не мешает: %s" % y._why_launch())
+	var made := func() -> Array: return G.game.vehicles.get_children().filter(func(q: Node) -> bool: return not q in boats and (q as Vehicle).folk == "")
+	var early := false
+	var high := 0
+	var seen := false
+	Engine.time_scale = 5.0
+	for i in 520:
+		await t.sec(2.0)
+		_day()
+		var left := all(rid).size()
+		high = maxi(high, s.mates.filter(func(m: Dictionary) -> bool: return s.person(m) != null and not (s.person(m).brain as Mate).high.is_empty()).size())
+		if left > 0 and left < n * 0.7 and not seen:
+			seen = true
+			Engine.time_scale = 1.0
+			await Y._look(t, sh.xf.origin + Vector3(0, 1.5, 0), sh.xf.basis.z * 11.0 + sh.xf.basis.x * 6.0 + Vector3(0, 4.0, 0), "sc_down")
+			Engine.time_scale = 5.0
+		if i % 20 == 0:
+			print("      %d с: лесов %d, очередь %s, стоят %s, дела %s" % [i * 2, left, y.line, y.halt, s.mates.map(func(m: Dictionary) -> String: return "%s %s" % [m.job, s.person(m)._steps[0].do if s.person(m) and not s.person(m)._steps.is_empty() else "-"])])
+		if not (made.call() as Array).is_empty():
+			early = left > 0
+			print("    разобрали и спустили за ", i * 2, " с, поднималось людей ", high)
+			break
+	Engine.time_scale = 1.0
+	t.ok(not (made.call() as Array).is_empty(), "отряд спустил судно сам, лесов осталось %d, говорят %s" % [all(rid).size(), G.told.slice(-3)])
+	t.ok(not early and all(rid).is_empty(), "сперва убрали леса")
+	var lost := []
+	for id: String in back:
+		if s.count(id) < int(had.get(id, 0)) + int(back[id]):
+			lost.append("%s: было %d, с лесов %d, стало %d" % [id, int(had.get(id, 0)), int(back[id]), s.count(id)])
+	t.ok(lost.is_empty(), "дерево с лесов в запасе %s %s" % [back, lost])
+	for m: Dictionary in s.mates:
+		var q := s.person(m)
+		if q:
+			t.ok((q.brain as Mate).high.is_empty(), "%s слез с лесов" % m.name)
+	for v: Vehicle in made.call():
+		v.lost = true
+		v.queue_free()
+	await t.sec(1.0)
 
 
 func _loose(sh: Yard.Ship) -> int:

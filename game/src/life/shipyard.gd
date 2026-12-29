@@ -993,7 +993,7 @@ func _work(q: Person) -> Array:
 		if st == "launch":
 			if line[0] != "launch" and line.any(func(k: String) -> bool: return k != "launch" and not lack.has(k)):
 				continue  # спускают, когда всё остальное сделано
-			return _push_off(q)
+			return _clear_woods(q) if _woods() else _push_off(q)
 		var r := _stage(q, st)
 		if not r.is_empty():
 			return r
@@ -1529,9 +1529,25 @@ func _why_launch() -> String:
 		return Lang.t("сначала обшивка борта, иначе зальёт")
 	if y.len() > Vehicle.BOAT and not slipped():
 		return Lang.t("сначала стапель до воды")
-	if not Scaffold.standing(y.rid, y.xf.origin, y.len()).is_empty():
-		return Lang.t("сперва убери леса")
 	return ""
+
+
+## Леса у корпуса, кто бы их ни ставил: перед спуском их разбирают.
+func _woods() -> bool:
+	var y := ship()
+	return y != null and not Scaffold.standing(y.rid, y.xf.origin, y.len()).is_empty()
+
+
+## Спускать мешают леса. Приказ о спуске есть - разбирают их сами: тем же этапом, что и по приказу, сверху вниз, материал в запас.
+func _clear_woods(q: Person) -> Array:
+	var y := ship()
+	(o.get_or_add("off", {}) as Dictionary).scaf = false
+	s.scaf = {"rid": y.rid, "at": y.xf.origin, "l": y.len()}
+	if not "scaf" in line:
+		line.insert(line.find("launch"), "scaf")
+	ver += 1
+	G.say(Lang.t("%s: перед спуском разбираем леса") % s.word())
+	return Scaffold.stage(s, q)
 
 
 func _push_off(q: Person) -> Array:
@@ -1548,6 +1564,8 @@ func _push_off(q: Person) -> Array:
 ## Подпорки прочь: все отходят, судно идёт на воду ровно таким, каким его собрали.
 func launch() -> String:
 	var why := _why_launch()
+	if why == "" and _woods():
+		why = Lang.t("сперва убери леса")
 	if why != "":
 		return why
 	var k := keel()
@@ -2028,6 +2046,8 @@ func _stall() -> void:
 	if not _refused or s.seeking() or not s.trips.list.is_empty():
 		return
 	_refused = false
+	if "scaf" in line and (o.get("off", {}) as Dictionary).has("scaf"):
+		return  # ждут, пока с яруса слезут: это не простой
 	_quiet += 1
 	if _quiet < 5:
 		return

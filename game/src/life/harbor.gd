@@ -1431,14 +1431,50 @@ func _hands(v: Dictionary, s: Vehicle, j: Dictionary) -> void:
 		pier = Boarding.gate(v, s)  # судно на плаву: работают с причала
 		if pier.is_empty():
 			return
+	var foot := Vector3.INF if pier.is_empty() else pier.foot as Vector3
+	var gang := 0
+	var free: Person = null
+	var spare: Person = null  # занят другим, но рук у него не полно: его зовут, когда у судна нет никого
 	for q in G.folk.people:
-		if is_instance_valid(q) and q.village == v and q.brain == null and not q.kid and q._steps.is_empty() and q.state in ["idle", "work", "walk"]:
-			var side := s.global_basis.x * (1.0 if G.rng.randf() < 0.5 else -1.0) * (s._wide * 0.5 + 0.7)
-			var p: Vector3 = s.global_position + side - s.global_basis.z * G.rng.randf_range(-0.3, 0.3) * s._len if pier.is_empty() else pier.foot
-			q._steps = [{"go": p, "r": 1.3, "do": "cut" if j.why in ["scrape", "strip"] else "dig" if j.why == "dig" else "build", "t": 40.0 if j.why != "dig" else 9.0, "face": s.global_position, "carry": "", "fn": Callable()}]
-			q._on = false
-			q._left = 0.0
-			return
+		if not is_instance_valid(q) or not is_same(q.village, v) or q.brain != null or q.kid or q.dead or q.guest:
+			continue
+		if not q._steps.is_empty():
+			if is_same(q._steps[0].get("hull"), j):
+				gang += 1
+			elif not q._on and str(q._steps[0].get("carry", "")) == "" and not q._steps[0].has("ride") and not q._steps[0].has("due") and q.role != "hunter" and q.alarm.is_empty() and (spare == null or q.global_position.distance_squared_to(s.global_position) < spare.global_position.distance_squared_to(s.global_position)):
+				spare = q
+		elif free == null and q.state in ["idle", "work", "walk"]:
+			free = q
+	if free != null:
+		if j.stage != "strip" or gang < GANG:
+			_put_to(free, s, j, foot)
+		return
+	if j.stage == "strip" and gang < 1 and spare != null and _by_day():
+		spare._drop_steps()  # начатое доводят: разобранное наполовину судно важнее новой ходки за бревном
+		_put_to(spare, s, j, foot)
+
+
+const GANG := 4  # столько рук разбирают одно судно
+
+
+static func _by_day() -> bool:
+	var h := G.sky.hour()
+	return (h > 6.0 and h < 12.0 or h > 13.0 and h < 18.4) and not Folk.storm()
+
+
+## Поставить человека к борту. Отработал своё, а судно ещё не разобрали - остаётся при нём до обеда или до вечера, а не уходит строить.
+func _put_to(q: Person, s: Vehicle, j: Dictionary, foot: Vector3) -> void:
+	q._steps = [_task(q, s, j, foot)]
+	q._on = false
+	q._left = 0.0
+
+
+func _task(q: Person, s: Vehicle, j: Dictionary, foot: Vector3) -> Dictionary:
+	var side := s.global_basis.x * (1.0 if G.rng.randf() < 0.5 else -1.0) * (s._wide * 0.5 + 0.7)
+	var p := s.global_position + side - s.global_basis.z * G.rng.randf_range(-0.3, 0.3) * s._len if foot == Vector3.INF else foot
+	return {"hull": j, "go": p, "r": 1.3, "do": "cut" if j.why in ["scrape", "strip"] else "dig" if j.why == "dig" else "build", "t": 40.0 if j.why != "dig" else 9.0, "face": s.global_position, "carry": "", "fn": func() -> void:
+		if j.stage == "strip" and _by_day() and is_instance_valid(j.ship) and not (j.ship as Vehicle).lost and jobs.any(func(o: Dictionary) -> bool: return is_same(o, j)):
+			q._steps.append(_task(q, j.ship, j, foot))}
 
 
 # --- запись

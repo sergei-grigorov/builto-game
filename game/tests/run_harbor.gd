@@ -189,7 +189,7 @@ func run(t: Node, seed_v: int) -> void:
 		for i in 120:
 			await t.sec(3.0)
 			if i % 12 == 0:
-				print("    разбор: деталей ", ship.parts.size() if is_instance_valid(ship) else -1, " получено ", H.jobs[0].got if not H.jobs.is_empty() else -1.0, " живая ", F._live.has(v.id), " люди ", G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and is_same((q as Person).village, v) and not (q as Person)._steps.is_empty() and is_instance_valid(ship)).map(func(q: Person) -> String: return "%.0f м %s %s" % [q.global_position.distance_to(ship.global_position), q._steps[0].do, q._on]))
+				print("    разбор: деталей ", ship.parts.size() if is_instance_valid(ship) else -1, " получено ", H.jobs[0].got if not H.jobs.is_empty() else -1.0, " живая ", F._live.has(v.id), " час %.1f" % G.sky.hour(), " у судна ", G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and not (q as Person)._steps.is_empty() and (q as Person)._steps[0].has("hull")).size(), " люди ", G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and is_same((q as Person).village, v) and not (q as Person)._steps.is_empty() and is_instance_valid(ship)).map(func(q: Person) -> String: return "%.0f м %s %s" % [q.global_position.distance_to(ship.global_position), q._steps[0].do, q._on]))
 			if H.jobs.is_empty():
 				break
 		Engine.time_scale = 1.0

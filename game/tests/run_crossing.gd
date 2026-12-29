@@ -1,5 +1,6 @@
 extends RefCounted
-## Переправа за добычей: прикидка ходок (e), артель деревни за лесом (c), отряд за камнем (s), запись (p), связка в одиночку (o).
+## Переправа за добычей: прикидка ходок (e), артель деревни за лесом (c), отряд за камнем (s), запись (p), связка в одиночку (o),
+## застрявший с бревном доли не держит (l).
 
 var T: Node
 
@@ -7,7 +8,7 @@ var T: Node
 func run(t: Node, seed_v: int) -> void:
 	T = t
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "ecspo"
+	var only: String = a[3] if a.size() > 3 else "ecspol"
 	if only.contains("e"):
 		_reckon()
 	await t.begin(seed_v)
@@ -22,6 +23,47 @@ func run(t: Node, seed_v: int) -> void:
 		await _saved()
 	if only.contains("o"):
 		await _solo()
+	if only.contains("l"):
+		_stuck()
+
+
+class Home extends RefCounted:
+	var gave := 0
+	var at := Vector3.ZERO
+
+	func raft_way(what: String, _id: String, n: int) -> Variant:
+		if what == "give":
+			gave += n
+		return {"home": at, "take": true, "word": ""}.get(what, 0)
+
+
+## Не хватает одного бревна, а кто за него взялся - застрял: ждут его недолго, и бревно несёт другой.
+func _stuck() -> void:
+	var p := G.player.global_position
+	var h := Home.new()
+	h.at = p
+	var c := Crossing.new()
+	c.host = h
+	var r := {"id": 1, "a": G.arr(p), "b": G.arr(p + Vector3(20, 0, 0)), "la": G.arr(p), "lb": G.arr(p + Vector3(20, 0, 0)), "side": 0, "k": 0.0, "yaw": 0.0, "n": LogRaft.LOGS - 1, "tie": 0, "load": {}}
+	c.rafts = [r]
+	c.trip = {"what": "log", "at": G.arr(p), "stage": "build", "t": 0.0, "men": 2, "use": [1], "turn": 0, "got": 0}
+	var q := Brain.spawn(G.folk.around(p, 3)[0], 72, "hunter", p + Vector3(1, 0.2, 0), Brain.new(), true)
+	var one := c._lay(q)
+	T.ok(one[0].do == "lift", "первый взял бревно: %s" % one[0].do)
+	(one[0].fn as Callable).call()
+	T.ok(c._lay(q)[0].do == "wait", "пока он идёт, второй ждёт")
+	for i in 200:
+		c._now += 1.0
+	var two := c._lay(q)
+	T.ok(two[0].do == "lift", "застрял - бревно несёт второй: %s" % two[0].do)
+	(two[0].fn as Callable).call()
+	(two[1].fn as Callable).call()
+	T.ok(int(r.n) == LogRaft.LOGS and c._lay(q)[0].do == "tie", "брёвен довольно, вяжут")
+	(one[1].fn as Callable).call()
+	(one[1].undo as Callable).call()
+	T.ok(int(r.n) == LogRaft.LOGS and h.gave == 1, "первый дошёл - лишнее бревно в запас: %d" % h.gave)
+	G.folk.people.erase(q)
+	q.queue_free()
 
 
 ## Один на связке: доплыл или отозвали посреди реки - сходит через борт, а не висит там, где была связка.

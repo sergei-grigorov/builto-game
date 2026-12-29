@@ -21,8 +21,12 @@ var rafts: Array = []  # {id, a, b, la, lb, side, k, yaw, n, tie, load}: a и b 
 var trip := {}  # {what, at, stage, t, men, use, turn, got}
 var _nodes := {}  # номер плота -> LogRaft
 var _men := {}  # номер человека -> {q, raft, seat, on, idle, seen}
-var _laying := 0  # брёвна, которые уже несут к плоту
-var _tying := false
+const CARRY := 35.0  # с: дольше этого, да ещё дорогу туда и обратно, ноши не ждут
+
+var _laying: Array[Array] = []  # кто взялся нести бревно: [до какого времени ждут]
+var _tying: Array[Array] = []  # и кто вяжет
+var _moving: Array[Array] = []  # и кто несёт с плота в кучу
+var _now := 0.0  # с: сколько идёт эта ходка
 var _clock := 0.0
 
 
@@ -142,8 +146,9 @@ func open(what: String, at: Vector3, q: Person) -> Array:
 	var use := mini(mini(mine.size(), top), maxi(1, ceili(full))) + fresh.size()
 	trip = {"what": what, "at": G.arr(at), "stage": "build", "t": 0.0, "men": mini(many, use * MEN), "use": (mine + fresh).slice(mine.size() + fresh.size() - use if fresh.size() > 0 else 0).slice(0, use).map(func(r: Dictionary) -> int: return int(r.id)), "turn": 0, "got": 0}
 	_men.clear()
-	_laying = 0
-	_tying = false
+	_laying.clear()
+	_tying.clear()
+	_moving.clear()
 	return next(q)
 
 
@@ -268,6 +273,29 @@ func next(q: Person) -> Array:
 	return []
 
 
+## Взялся за дело: до какого времени на него рассчитывают.
+func _claim(list: Array[Array], t: float) -> Array:
+	var mine := [_now + t]
+	list.append(mine)
+	return mine
+
+
+## Сколько рук занято. Кто взялся и пропал - застрял в дороге, отвлёкся, - того не ждут: его долю берёт другой.
+func _busy(list: Array[Array]) -> int:
+	var n := 0
+	for e in list:
+		n += int(float(e[0]) > _now)
+	return n
+
+
+## Отдал или бросил свою долю. Сравнивают саму запись: числа у двоих бывают одинаковы.
+static func _let(list: Array[Array], mine: Array) -> void:
+	for i in list.size():
+		if is_same(list[i], mine):
+			list.remove_at(i)
+			return
+
+
 ## Плот вяжут на глазах: бревно за бревном, потом две жерди верёвкой.
 func _lay(q: Person) -> Array:
 	var r: Dictionary = {}
@@ -280,15 +308,15 @@ func _lay(q: Person) -> Array:
 	var at := shore(r, 0)
 	var spot := at.lerp(place(r), 0.35)
 	spot.y = G.world.top(spot.x, spot.z)
-	if int(r.n) + _laying < LogRaft.LOGS:
+	if int(r.n) + _busy(_laying) < LogRaft.LOGS:
 		var from: Vector3 = _ask("home")
-		_laying += 1
+		var mine := _claim(_laying, CARRY + minf(G.flat(from - q.global_position).length() + G.flat(from - spot).length(), 90.0))
 		var due := {}  # бревно в руках: см. Squad.in_hand
 		var box := [true]
 		var free := func() -> void:
 			if box[0]:
 				box[0] = false
-				_laying -= 1
+				_let(_laying, mine)
 				if due.has("log"):
 					due.clear()
 					_ask("give", "log", 1)
@@ -299,16 +327,19 @@ func _lay(q: Person) -> Array:
 					q._drop_steps.call_deferred()
 				G.snd.at("place_wood2", from, -8.0)},
 			{"go": spot, "r": 1.7, "do": "drop", "t": 0.9, "face": place(r), "carry": "log", "due": due, "undo": free, "fn": func() -> void:
+				if int(r.n) >= LogRaft.LOGS:
+					free.call()  # пока шёл, его бревно положил другой: это снова в запас
+					return
 				due.clear()
 				free.call()
 				r.n = mini(LogRaft.LOGS, int(r.n) + 1)
 				G.snd.at("place_wood", place(r), -3.0)
 				G.snd.any("splash", 3, place(r), -12.0)}]
-	if int(r.n) >= LogRaft.LOGS and not _tying:
-		_tying = true
-		return [{"go": spot, "r": 1.6, "do": "tie", "t": 6.0, "face": place(r), "carry": "", "undo": func() -> void: _tying = false, "fn": func() -> void:
-			_tying = false
-			r.tie = int(r.tie) + 1
+	if int(r.n) >= LogRaft.LOGS and _busy(_tying) < 1:
+		var knot := _claim(_tying, 25.0)
+		return [{"go": spot, "r": 1.6, "do": "tie", "t": 6.0, "face": place(r), "carry": "", "undo": func() -> void: _let(_tying, knot), "fn": func() -> void:
+			_let(_tying, knot)
+			r.tie = mini(2, int(r.tie) + 1)
 			G.snd.any("creak", 3, place(r), -6.0)
 			if int(r.tie) >= 2:
 				G.snd.any("splash", 3, place(r), -4.0)}]
@@ -504,17 +535,16 @@ func _carry(q: Person) -> Array:
 			if n < 1:
 				continue
 			r.load[what] = int(r.load[what]) - n
-			trip.moving = int(trip.get("moving", 0)) + 1
 			var from := shore(r, 0)
 			var to: Vector3 = _ask("home")
+			var mine := _claim(_moving, CARRY + minf(G.flat(from - q.global_position).length() + G.flat(from - to).length(), 90.0))
 			var box := [true]
 			var due := {what: n}
 			var done := func() -> void:
 				if box[0]:
 					due.clear()
 					box[0] = false  # донёс или бросил по дороге - подберут; второй раз не считаем
-					if not trip.is_empty():
-						trip.moving = int(trip.get("moving", 0)) - 1
+					_let(_moving, mine)
 					_ask("give", what, n)
 			var carry: String = {"log": "log", "bamboo": "bamboo", "stone": "block", "block": "block", "meat": "carcass"}.get(what, "sack")
 			return [{"go": from, "r": 1.9, "do": "lift", "t": 0.9, "face": place(r), "carry": "", "due": due, "undo": done, "fn": func() -> void: G.snd.at("place_wood2", from, -8.0)},
@@ -537,6 +567,7 @@ func tick(dt: float) -> void:
 
 func _run(dt: float) -> void:
 	trip.t = float(trip.t) + dt
+	_now += dt
 	for id: int in _men.keys():
 		var m: Dictionary = _men[id]
 		m.seen = float(m.seen) + dt
@@ -578,7 +609,7 @@ func _run(dt: float) -> void:
 			if ready and _men.values().all(func(m: Dictionary) -> bool: return (m.q as Person)._steps.is_empty() or (m.q as Person)._steps[0].get("do", "") == "wait") or float(trip.t) > 540.0:
 				_stage("back")
 		"unload":
-			if int(trip.get("moving", 0)) <= 0 and all.all(func(r: Dictionary) -> bool: return LogRaft.weight(r.load) < 1.0):
+			if _busy(_moving) < 1 and all.all(func(r: Dictionary) -> bool: return LogRaft.weight(r.load) < 1.0):
 				trip.turn = int(trip.turn) + 1
 				if float(_ask("need", trip.what)) * float(LogRaft.KG[trip.what]) > 150.0 and int(trip.got) > 0 and int(trip.turn) < RUNS and G.sky.hour() < 15.0:
 					trip.got = 0
