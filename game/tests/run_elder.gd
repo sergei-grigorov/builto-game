@@ -790,7 +790,7 @@ func _helm() -> void:
 		await T.sec(1.0)
 		G.sky.wind = 0.45
 		if E.voyage.pilot.is_empty():
-			print("      рейс кончился на %d с: велено идти %s, бунт %s, людей %d, на приколе %s, потоплено %s, сел %s, вода %.2f из %.1f, течи %d, тревога «%s», задача «%s»" % [i, c.go, not c.court.mutiny.riot.is_empty(), c.mates.size(), _ship.moored, _ship.sunk, _ship.stuck, _ship.water, _ship._room, Hole._survey(_ship).size(), c.alert, c.task])
+			print("      рейс кончился на %d с: велено идти %s, бунт %s, людей %d, на приколе %s, потоплено %s, сел %s, вода %.2f из %.1f, дыр %s, крен %.2f, через борт %s, касается %s, тревога «%s», задача «%s»" % [i, c.go, not c.court.mutiny.riot.is_empty(), c.mates.size(), _ship.moored, _ship.sunk, _ship.stuck, _ship.water, _ship._room, _ship.bilge.holes.slice(0, 3), _ship.global_basis.y.y, Time.get_ticks_msec() - _ship._over < 2000, Pilot.touched(_ship), c.alert, c.task])
 			break
 		if i % 10 == 0:
 			var a: Vector3 = E.voyage.pilot.way[0]

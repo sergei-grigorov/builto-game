@@ -1611,7 +1611,7 @@ func _shoal(want: float, fw: Vector3, dt: float) -> float:
 	var way := maxf(0.0, ship.linear_velocity.dot(fw))
 	var far := ship._len * 0.5 + 12.0 + way * clampf(ship._len * 0.6, 7.0, 16.0)
 	var here := _deep(Vector3.ZERO, 0.0)
-	s.lee = here >= need and _deep(fw, ship._len * 0.5 + 6.0 + way * 5.0, 4.0) < need
+	s.lee = here >= need and (_deep(fw, ship._len * 0.5 + 6.0 + way * 5.0, 4.0) < need or _planks(fw, ship._len * 0.5 + 4.0 + way * 4.0))
 	if here < need or _clear(want, far) >= need:
 		_alt = INF
 		return want  # уже на мелком: выводит Pilot или паруса
@@ -1655,7 +1655,27 @@ func _shoal(want: float, fw: Vector3, dt: float) -> float:
 ## Самое мелкое место на этом курсе и чуть по сторонам от него.
 func _clear(yaw: float, far: float) -> float:
 	var d := Vector3(-sin(yaw), 0, -cos(yaw))
+	if _planks(d, far):
+		return -1.0
 	return minf(_deep(d, far), minf(_deep(d.rotated(Vector3.UP, 0.2), far), _deep(d.rotated(Vector3.UP, -0.2), far)))
+
+
+## Стоит ли на этом пути что-то над водой: мостки, причал, мост, валун. Корпус широк, поэтому смотрят от обоих бортов.
+func _planks(d: Vector3, far: float) -> bool:
+	var p := ship.global_position
+	var l := G.water.level(p)
+	if l < -900.0:
+		return false
+	var way := Pilot._way_of(self)
+	if way.size() == 1:
+		far = minf(far, G.flat((way[0] as Vector3) - p).length())  # за местом, куда идут, причал и есть
+	var side := d.cross(Vector3.UP) * (ship._wide * 0.5 + 0.5)
+	for e: float in [-1.0, 1.0]:
+		for h: float in [0.25, 0.9]:
+			var a := Vector3(p.x, l + h, p.z) + side * e
+			if not G.ray(a, a + d * far, Pilot.STILL).is_empty():
+				return true
+	return false
 
 
 ## Пускает ли туда ветер: на вёслах - куда угодно.

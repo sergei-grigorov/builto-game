@@ -76,6 +76,8 @@ func steer(b: Mate, dt: float) -> bool:
 		_pin = 0.0
 		_away = Vector3.ZERO
 	_away_t = maxf(0.0, _away_t - dt)
+	if G.flat(v.linear_velocity).length() > 0.8:
+		_came = (v.linear_velocity * Vector3(1, 0, 1)).normalized()
 	if stage == "fend":
 		_fend(b, dt)
 		return true
@@ -123,6 +125,7 @@ var _pin := 0.0  # сколько уже прижато и ни с места
 var _away := Vector3.ZERO  # куда от стенки
 var _away_t := 0.0  # и сколько ещё помнят, что она там
 var _pushed := 0.0
+var _came := Vector3.ZERO  # куда шли, пока не упёрлись
 var _tired := 0.0
 
 
@@ -130,6 +133,8 @@ var _tired := 0.0
 func _side_of_wall() -> Vector3:
 	var out := Vector3.ZERO
 	var body := PhysicsServer3D.body_get_direct_state(v.get_rid())
+	if body == null:
+		return out  # судна сейчас нет в пространстве
 	for i in body.get_contact_count():
 		var o := body.get_contact_collider_object(i) as CollisionObject3D
 		if o == null or not (o is StaticBody3D and o.collision_layer & STILL != 0 or o is Vehicle and (o as Vehicle).moored):
@@ -157,6 +162,9 @@ func _pinned(dt: float) -> bool:
 
 func _push_off(b: Mate) -> void:
 	stage = "fend"
+	if _came != Vector3.ZERO and _came.dot(_away) < 0.5:
+		_away = (_away - _came * 1.2).normalized()  # откуда пришли, там точно чисто: под мостки и меж свай дальше не лезут
+	_came = Vector3.ZERO
 	lane = []
 	_free()
 	_pin = 0.0
@@ -214,10 +222,14 @@ func clear_of(yaw: float) -> float:
 static func touched(s: Vehicle) -> Array[String]:
 	var out: Array[String] = []
 	var body := PhysicsServer3D.body_get_direct_state(s.get_rid())
+	if body == null:
+		return out  # судна сейчас нет в пространстве
 	for i in body.get_contact_count():
 		var o := body.get_contact_collider_object(i) as CollisionObject3D
 		var at := body.get_contact_collider_position(i)
 		var what := "?"
+		if o and o.collision_layer & s.collision_mask == 0:
+			continue  # люди и звери в касаниях числятся, но судна не держат и не толкают
 		if o is Vehicle:
 			what = "судно %.0f м, чьё «%s»" % [(o as Vehicle)._len, (o as Vehicle).folk]
 		elif o is Person:
@@ -1066,6 +1078,8 @@ func _lead(b: Mate, dt: float) -> void:
 func _off_wall() -> Vector3:
 	var out := Vector3.ZERO
 	var body := PhysicsServer3D.body_get_direct_state(v.get_rid())
+	if body == null:
+		return out  # судна сейчас нет в пространстве
 	for i in body.get_contact_count():
 		if body.get_contact_collider_object(i) is CharacterBody3D:
 			continue

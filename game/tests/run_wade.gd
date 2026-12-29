@@ -265,8 +265,14 @@ func _bridge(t: Node, v: Dictionary) -> void:
 				t.ok(there and swam > 0, "моста нет - вплавь" + (" с бревном" if heavy else ""))
 			G.folk.people.erase(q)
 			q.queue_free()
+		# Листы настила без свай расходятся на доски с новыми номерами: убирают целиком и всё, иначе мост остаётся и «моста нет» идут по нему.
+		G.build.lifting = true
 		for id: int in ids:
 			G.build.remove(id)
+		G.build.lifting = false
+		if off > 0.0:
+			await t.sec(0.5)
+			t.ok(not Ford.decked((a + b) * 0.5 + s * off), "мост убран целиком")
 
 
 func _men(v: Dictionary) -> Array:
@@ -411,6 +417,16 @@ func _beg(t: Node, v: Dictionary) -> void:
 	t.ok(near > 0.95, "гонец не лезет в лицо: ближе всего %.2f м" % near)
 	await t.sec(1.5)
 	var r := G.flat(g.global_position - G.player.global_position).length()
+	if r <= 1.35:
+		# Прижат ли к стене и что его держит: на ровном месте он отступает за полсекунды.
+		var hit := []
+		for i in 12:
+			var from := g.global_position + Vector3(0, 0.6, 0)
+			var h := G.ray(from, from + Vector3(cos(i * PI / 6.0), 0, sin(i * PI / 6.0)) * 0.7, g.collision_mask, [g.get_rid()])
+			var part: Build.Piece = G.build.piece_at(h.collider, h.shape) if not h.is_empty() else null
+			hit.append("-" if h.is_empty() else part.item if part else str(h.collider.name))
+		var out := (g.global_position - G.player.global_position) * Vector3(1, 0, 1)
+		print("      гонец: игрок с ним под углом %.0f, вокруг через 30 градусов %s, %s, отходит %s, воля %s, говорит %.1f, на палубе %s, игрок сидит «%s», скорости %.1f и %.1f, место %s" % [rad_to_deg(atan2(-out.z, -out.x)), hit, g.state, g._aside, g.brain != null, g._talk, G.player.deck != null, G.player.rest, G.flat(g.velocity).length(), G.flat(G.player.velocity).length(), g.global_position.snappedf(0.1)])
 	t.ok(r > 1.35 and r < 3.4, "стоит в двух шагах: %.2f м" % r)
 	await t.shot("wade_envoy")
 	G.folk.people.erase(g)

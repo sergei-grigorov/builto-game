@@ -205,7 +205,10 @@ func _built(k: String) -> void:
 	y.now = false
 	if y.keel() == null:
 		return
+	var sh := y.ship()
+	var n := 1 + sh.skins.size() + sh.ribs.size() + sh.decks.size() + sh.masts.size() + sh.other.size()
 	var v: Vehicle = Y.lift(y.keel())
+	T.ok(v.parts.size() >= n, "%s: на воду идёт всё, что собрали: %d из %d" % [k, v.parts.size(), n])
 	v.freeze = true
 	v.held = true  # как на подпорках: без них корпус, пока ждали, сползал с берега и черпал воду ещё до спуска
 	var sea: Vector3 = Y._sea()

@@ -400,7 +400,8 @@ static func glide(n: CharacterBody3D, dir: Vector3, sp: float, yaw: float, dt: f
 	if p.y < n.global_position.y - 0.6:
 		p.y = maxf(p.y, n.global_position.y - 6.0 * dt)  # с уступа сходит, а не проваливается
 	var l := G.water.level(p)
-	if l > -900.0 and l - bed > draft:
+	# И где уже мелко, а он выше дна: идёт по доскам, и у того берега они не кончаются, иначе брёл под мостом.
+	if l > -900.0 and (l - bed > draft or bed < l and n.global_position.y > bed + 0.45):
 		# Мост ищут по глубине под ним, а не по тому, насколько уже провалился: иначе сходил с досок вниз и всплывал посреди реки.
 		var dry := n.global_position.y > l - 0.3
 		var deck := G.ray(Vector3(p.x, minf(l + 3.0, n.global_position.y + 1.0) if dry else l + 3.0, p.z), Vector3(p.x, l - 0.5, p.z), G.LAYER_BUILD)

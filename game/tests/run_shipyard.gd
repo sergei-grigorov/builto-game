@@ -131,17 +131,19 @@ func _build(t: Node, l: float) -> void:
 	var n := sh.skins.size() + sh.ribs.size() + sh.decks.size() + sh.other.size() + sh.masts.size() + 1
 	# Спуск.
 	P.set_physics_process(false)
-	y.want("launch")
-	var ships: int = G.game.vehicles.get_child_count()
+	var had: Array = G.game.vehicles.get_children()  # считать мало: чужие суда вдали тем временем уходят из мира
+	var why := y.want("launch")
+	var made := func() -> Array: return G.game.vehicles.get_children().filter(func(q: Node) -> bool: return not q in had and (q as Vehicle).folk == "")
 	Engine.time_scale = 3.0
-	await t.till(func() -> bool: return G.game.vehicles.get_child_count() > ships, 60.0)
-	t.ok(G.game.vehicles.get_child_count() > ships, "спущено")
-	if G.game.vehicles.get_child_count() <= ships:
+	await t.till(func() -> bool: return not (made.call() as Array).is_empty(), 60.0)
+	if (made.call() as Array).is_empty():
+		print("      не спускают: %s | %s, час %.1f, очередь %s, лесов осталось %d, в руках %s, люди %s, говорят %s" % [why, y._why_launch(), G.sky.hour(), y.line, Scaffold.standing(sh.rid, sh.xf.origin, sh.len()).size(), y._flight.keys(), s.mates.map(func(m: Dictionary) -> String: return "%s %s %s" % [m.job, s.person(m).state if s.person(m) else "нет", s.person(m)._steps[0].do if s.person(m) and not s.person(m)._steps.is_empty() else "-"]), G.told.slice(-4)])
+	t.ok(not (made.call() as Array).is_empty(), "спущено")
+	if (made.call() as Array).is_empty():
 		return
 	# Вместе с большим судном на воду ставят и шлюпку: смотрим то, что строили.
-	var v: Vehicle = G.game.vehicles.get_child(ships)
-	for i in range(ships, G.game.vehicles.get_child_count()):
-		var o := G.game.vehicles.get_child(i) as Vehicle
+	var v: Vehicle = made.call()[0]
+	for o: Vehicle in made.call():
 		print("   спущено на воду: длина %.1f, деталей %d, мачт %d" % [o._len, o.parts.size(), o.parts.filter(func(p: Build.Piece) -> bool: return p.item == "mast").size()])
 		if o.parts.size() > v.parts.size():
 			v = o

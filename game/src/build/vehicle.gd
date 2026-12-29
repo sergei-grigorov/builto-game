@@ -1999,6 +1999,7 @@ func _ease_in(dt: float) -> void:
 	global_basis = global_basis.slerp(Basis(Vector3.UP, global_rotation.y), 1.0 - exp(-dt)).orthonormalized()
 
 
+var _over := -10000  # когда вода последний раз шла через планширь
 var _slid := false  # съехало в воду, а на плаву ещё не считалось
 
 
@@ -2154,9 +2155,13 @@ func _buoy(dt: float) -> float:
 			if depth > side and float(r.water) < float(r.room):
 				r.water += a * sqrt(depth - side) * 0.55 * dt
 				bilge.leaking = 1.0
+				_over = Time.get_ticks_msec()
 	if bilge.leaking > 0.0 and water < _room * 0.98 and _leak_say < Time.get_ticks_msec() and (G.player.deck == self or G.player.vehicle == self):
 		_leak_say = Time.get_ticks_msec() + 9000
-		G.say(Lang.t("Течь! Черпай ведром и заделывай дыру"), "bad")
+		if Time.get_ticks_msec() - _over < 1000 and bilge.inrush <= 0.0:
+			G.say(Lang.t("Вода идёт через борт: судно завалило или придавило. Выровняй его и вычерпывай"), "bad")
+		else:
+			G.say(Lang.t("Течь! Черпай ведром и заделывай дыру"), "bad")
 		G.snd.at("bubble", o)
 	if wet > 0.0:
 		if bilge.keel:

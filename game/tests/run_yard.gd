@@ -278,6 +278,6 @@ func _sea() -> Vector3:
 ## Готовый корпус сразу в судно, без стапеля.
 func lift(q: Build.Piece) -> Vehicle:
 	var ids: Array[int] = []
-	for id in G.build.structure.cluster(q.id, 6000):
+	for id in G.build.structure.cluster(q.id, Slip.LIMIT):  # как при настоящем спуске: у линкора за восемь тысяч деталей
 		ids.append(id)
 	return Vehicle.from_pieces(ids, null)

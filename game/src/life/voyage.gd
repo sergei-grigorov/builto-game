@@ -393,6 +393,38 @@ func put_in(c: Squad, v: Dictionary) -> void:
 		sail_to(c, at, Lang.t("на порт %s") % v.name, str(v.id))  # причал мелок - на рейд
 
 
+const PLANK := 1.5  # м: мельче доски на воде не различают
+
+
+## Что стоит на воде у этой дороги: причалы и порты, стоящие суда, а у деревень вблизи - и всякий настил, какой там есть.
+static func _walls(from: Vector3, to: Vector3, but: Vehicle) -> Array:
+	var spots := [from, (from + to) * 0.5, to]
+	var about := G.folk.dockside._about(spots, but)
+	var out: Array = about[0] + about[1]
+	var seen := {}
+	for id: String in G.folk._live:
+		var v: Dictionary = G.folk.villages.get(id, {})
+		if v.get("shore") == null or not spots.any(func(p: Vector3) -> bool: return G.flat(p).distance_to(G.flat(v.p)) < 460.0):
+			continue
+		for k in G.build.structure.near(G.folk._shore_xf(v).origin, 34.0):
+			var p: Build.Piece = G.build.parts.get(k)
+			if p == null or p.v != null:
+				continue
+			var o := p.xf.origin
+			var l := G.world.water_level(o.x, o.z)
+			if l < -900.0 or absf(o.y - l - 0.6) > 1.6:
+				continue
+			# Длинная доска - несколько клеток.
+			var n := ceili(p.size.x / PLANK)
+			for i in n:
+				var q := p.xf * Vector3((float(i) + 0.5) / n * p.size.x - p.size.x * 0.5, 0, 0)
+				var c := Vector2i(roundi(q.x / PLANK), roundi(q.z / PLANK))
+				if not seen.has(c):
+					seen[c] = true
+					out.append(Dockside._box(Vector3(c.x * PLANK, 0, c.y * PLANK), 0.0, PLANK, PLANK))
+	return out
+
+
 static func _long(from: Vector3, way: Array) -> float:
 	var n := 0.0
 	for p: Vector3 in way:
@@ -411,7 +443,15 @@ func sail_to(c: Squad, to: Vector3, name: String, id := "") -> void:
 	var job := {"way": null, "crew": c, "to": id, "name": name}
 	_path = job
 	stopped = null
+	var walls := _walls(from, to, c.vessel)
+	var wide := c.vessel._wide * 0.5 + 1.0
 	G.ask(job, "way", func() -> Array:
+		# Сперва мимо причалов, мостков и стоящих судов. Не обойти их вовсе - по воде, как она есть: встанет перед ними рулевой.
+		if not walls.is_empty():
+			for more: float in [1.4, 0.4, 0.0]:
+				var past := Harbor.fairway(from, to, need + more, walls, wide, true)
+				if not past.is_empty():
+					return past
 		# Судно уже в море, а не у причала: мель рядом с ним - такая же мель, через неё курс не берут. Нет иного пути - как от причала.
 		for more: float in [0.4, 0.0]:
 			var clear := Harbor.fairway(from, to, need + more, [], 0.0, true)
