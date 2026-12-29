@@ -3136,7 +3136,8 @@ func _draw(t: Town) -> void:
 	var reach := FINE[clampi(G.opt.get("quality", 1), 0, 2)]
 	var until := Time.get_ticks_usec() + G.us(SORT)
 	for i in range(j.i, lots.size()):
-		if i % 8 == 7 and i > int(j.i) and G.player.active and Time.get_ticks_usec() > until:
+		# Смотрим на часы у каждого дома: заслон и модель нового вида заводятся тут же, и восемь таких подряд занимали треть кадра.
+		if i > int(j.i) and G.player.active and Time.get_ticks_usec() > until:
 			j.i = i
 			return
 		var l: Array = lots[i]

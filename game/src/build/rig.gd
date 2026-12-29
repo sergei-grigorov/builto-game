@@ -632,7 +632,7 @@ func _nodes() -> void:
 		n.multimesh = MultiMesh.new()
 		n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		n.multimesh.use_colors = true
-		n.multimesh.mesh = [_mesh_of("tube"), _mount("block"), Shaped.lean(G.mesh("rope"), 1), _mesh_of("tube")][i]
+		n.multimesh.mesh = [_mesh_of("tube"), _mount("block"), coil(), _mesh_of("tube")][i]
 		n.material_override = G.mat("multi:built")
 		Shade.cast(n, i == 0)
 		Shaped.ranged(n, 0.0, THIN)
@@ -1199,6 +1199,11 @@ func _wind() -> Vector3:
 	if h is Vehicle:
 		w -= (h as Vehicle).linear_velocity * 0.4  # полный учёт хода не дал бы большому судну разогнаться по ветру
 	return h.global_basis.inverse() * w
+
+
+## Бухта верёвки попроще, одна на все суда. Первый раз за ней ходят к видеосерверу, поэтому заводят её за дощечкой загрузки.
+static func coil() -> ArrayMesh:
+	return G.once("rope_lean", func() -> Mesh: return Shaped.lean(G.mesh("rope"), 1))
 
 
 func _process(dt: float) -> void:

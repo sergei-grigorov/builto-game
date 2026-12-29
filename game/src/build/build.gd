@@ -807,7 +807,11 @@ func _swap_step() -> void:
 				gap = minf(gap, _flat_gap(k))
 			wait.append([gap, s])
 	wait.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var until := Time.get_ticks_usec() + G.us(1500)
+	var turned_ := 0
 	for q: Array in wait:
+		if turned_ > 0 and G.player.active and Time.get_ticks_usec() > until:
+			break  # у края города меняется сразу несколько домов: остальные - со следующего кадра, ближние первыми
 		var s: Swap = q[1]
 		var shut := func(k: Vector3i) -> bool: return _regions[k].has("swap") or s.on and not _open_to(_regions[k])
 		if s.rough.any(shut):
@@ -815,6 +819,7 @@ func _swap_step() -> void:
 		s.rough = _last(s.ids).keys()  # пока ждал, детали могли прибавиться или пропасть
 		if s.rough.any(shut):
 			continue
+		turned_ += 1
 		if _from_stash(s):
 			continue
 		s.begun = true
@@ -2625,9 +2630,10 @@ func _mould_shade(k: Vector3i, cast: Dictionary) -> void:
 	r.cast_key = key
 	var list := []
 	for m: Mesh in cast:
-		list.append([_husk(m), cast[m]])
+		list.append([m, cast[m]])
 	G.job(func() -> void:
-		var mesh := _fuse(list)
+		# Силуэт новой детали спрашивают у видеосервера: главный поток ждал бы, пока тот дорисует кадр.
+		var mesh := _fuse(list.map(func(q: Array) -> Array: return [_husk(q[0]), q[1]]))
 		(func() -> void:
 			if not is_instance_valid(self) or not is_same(_regions.get(k), r) or r.get("cast_key", 0) != key:
 				return
@@ -3742,6 +3748,7 @@ func _each_frame(dt: float) -> void:
 		open_eye(_panes.pop_front())
 	_swap_step()
 	Laps.shut(&"постройки: подмена", part)
+	part = Laps.open()
 	# Смену подробности разносим по кадрам: у деревни разом меняется десяток участков, и кадр вставал колом.
 	var next: Variant = null
 	var best := INF
@@ -3780,6 +3787,7 @@ func _each_frame(dt: float) -> void:
 		_drop_held(k)
 		r.calm = false
 		_redraw(k)
+	Laps.shut(&"постройки: сбор участка: чья очередь", part)
 	Laps.shut(&"постройки: сбор участка: очередь", mark)
 	var part_ := Laps.open()
 	if next != null and _slow.is_empty():

@@ -251,6 +251,7 @@ func _each_frame(dt: float) -> void:
 	if _load:
 		G.deliver()
 		G.snd.warm()
+		Rig.coil()
 		var k := G.terrain.progress()
 		if _warm == null and not _again and not Warm.shown:
 			_warm = Warm.new()

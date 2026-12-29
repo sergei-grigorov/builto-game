@@ -25,19 +25,57 @@ func _turned(names: Array, _on: bool) -> void:
 		_match(id, G.player.global_position)
 
 
+var _line: Array[String] = []  # деревни, до которых в этом обходе ещё не дошло
+var _house := 0  # и до какого дома в последней из них
+var _stage := 0
+
+
+## Раз в полсекунды обойти всё вдали. Рощи, их сетка, список деревень и каждая деревня - свой кадр: разом это выходило дольше всего
+## остального кадра.
 func _process(dt: float) -> void:
 	if G.world == null or G.player == null or not visible:
 		return
 	_t -= dt
+	var p := G.player.global_position
+	if not _line.is_empty():
+		var id: String = _line[-1]
+		if _homes.has(id):
+			var c := Laps.open()
+			_house = _heed(id, p, _house, Time.get_ticks_usec() + G.us(1500))
+			c = Laps.cut(&"даль: дома на виду", c)
+			if _house > 0:
+				return  # дворов у города сотня: остальные - в следующем кадре
+			_match(id, p)
+			Laps.shut(&"даль: модель или детали", c)
+		_house = 0
+		_line.pop_back()
+		return
 	if _t > 0.0:
 		return
-	_t = 0.5
-	if not G.build.turned.is_connected(_turned):
-		G.build.turned.connect(_turned)
-	var p := G.player.global_position
-	_woods_around(p)
-	_field.flush(_woods, self, p, 0.5)
-	_villages(p)
+	if not G.player.active:
+		_stage = 0  # за дощечкой загрузки - всё сразу
+		_step(p)
+		_step(p)
+	_step(p)
+
+
+func _step(p: Vector3) -> void:
+	var c := Laps.open()
+	match _stage:
+		0:
+			if not G.build.turned.is_connected(_turned):
+				G.build.turned.connect(_turned)
+			_woods_around(p)
+			Laps.shut(&"даль: рощи", c)
+		1:
+			_field.flush(_woods, self, p, 0.5)
+			Laps.shut(&"даль: сетка рощ", c)
+		_:
+			_villages(p)
+			Laps.shut(&"даль: деревни", c)
+	_stage = (_stage + 1) % 3
+	if _stage == 0:
+		_t = 0.5
 
 
 func _woods_around(p: Vector3) -> void:
@@ -92,7 +130,7 @@ func _plant(k: Vector2i, b: PackedFloat32Array) -> void:
 	_field.touch()
 
 
-## Одна деревня за раз: чья очередь - ту и сверяем.
+## Какие деревни вдали есть. Дома в них сверяют следом, по деревне за кадр.
 func _villages(p: Vector3) -> void:
 	var near := {}
 	for v: Dictionary in G.folk.around(p, 2, true, true):
@@ -119,19 +157,28 @@ func _villages(p: Vector3) -> void:
 						_whose.erase(had.names[i])
 					else:
 						_homes[id].casts[j] = had.casts[i]  # вырос соседний двор, а не этот
-		_heed(id, p)
-		_match(id, p)
+				_heed(id, p)  # прежние модели уже убраны: новые - в этом же кадре
+				_match(id, p)
+	_line.assign(near.keys())
+	if not G.player.active:
+		# За дощечкой загрузки ждать нечего.
+		for id: String in _line:
+			_heed(id, p)
+			_match(id, p)
+		_line.clear()
 
 
 const HEED := SHAPE  # ближе следим, на каких участках стоят детали дома: просыпаются они метрах в восьмидесяти
 const STILL := 40.0  # дом, который ломают или чинят у нас на глазах, лепим заново, когда отойдём
 
 
-## Какие участки занимает каждый дом: по ним Build меняет его с моделью целиком.
-func _heed(id: String, p: Vector3) -> void:
+## Какие участки занимает каждый дом: по ним Build меняет его с моделью целиком. Возвращает, с какого дома продолжить: 0 - все.
+func _heed(id: String, p: Vector3, from := 0, until := 0) -> int:
 	var h: Dictionary = _homes[id]
 	var one := false
-	for i in (h.spots as Array).size():
+	for i in range(from, (h.spots as Array).size()):
+		if until > 0 and i > from and Time.get_ticks_usec() > until:
+			return i
 		var d := G.flat(h.spots[i]).distance_to(G.flat(p))
 		if d > HEED:
 			if d > HEED * 1.7 and h.walls[i] >= 0:
@@ -157,6 +204,7 @@ func _heed(id: String, p: Vector3) -> void:
 		if int(cast.get("n", -1)) != n and (d > STILL or cast.is_empty()) and (G.build.opened(h.names[i]) >= 0 or h.late.get(i, false)) and not one and not _rising(h.v, h.spots[i]):
 			_cast(id, h, i, n, f, s, tall)
 			one = true  # перебор деталей: по дому за обход
+	return 0
 
 
 ## Этот дом сейчас и кладут.

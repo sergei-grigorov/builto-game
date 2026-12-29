@@ -1757,33 +1757,92 @@ func by_body(body: Node, shape: int) -> Dictionary:
 
 ## Живые деревья дальше тех, что нарисованы: по нескольку клеток за вызов, чтобы не запинаться. s - память поиска:
 ## {c - откуда ищем, i - сколько клеток прошли, best}. Готово, когда s.done.
-func scout(s: Dictionary, taken: Dictionary, steps := 5, far := 170.0, test := Callable()) -> void:
+func scout(s: Dictionary, taken: Dictionary, steps := 60, far := 170.0, test := Callable()) -> void:
 	var c: Vector3 = s.c
-	var k0 := cell(c)
 	var rings := int(far / CELL)
 	var n := (rings * 2 + 1) * (rings * 2 + 1)
-	for step in steps:
-		if int(s.i) >= n:
+	var until := Time.get_ticks_usec() + G.us(2000)
+	if not s.has("ask"):
+		if int(s.i) == 0:
+			_scout_sown(s, taken, test)
+		if int(s.i) >= n or _ring(s.i) > int(s.get("stop", 9999)):
 			s.done = true
 			return
-		# Клетки по спирали: сперва ближние.
-		var r := ceili((sqrt(float(s.i) + 1.0) - 1.0) * 0.5)
-		var o := int(s.i) - (2 * r - 1) * (2 * r - 1) if r > 0 else 0
-		var e := maxi(1, 2 * r)
-		var a := o % e
-		var k: Vector2i = k0 + ([Vector2i(-r + a, -r), Vector2i(r, -r + a), Vector2i(r - a, r), Vector2i(-r, r - a)][(o / e) % 4] if r > 0 else Vector2i.ZERO)
-		s.i = int(s.i) + 1
+		_ask(s, mini(steps, n - int(s.i)), not test.is_valid())
+		return
+	var got: Variant = s.ask[0]
+	if got == null:
+		return
+	while int(s.ask[1]) < (got as Array).size():
+		var r := _ring(s.i)
 		if r > int(s.get("stop", 9999)):
+			s.erase("ask")
 			s.done = true
 			return
-		for it: Dictionary in items_of(k):
-			var d: Dictionary = FloraDefs.LIST[it.k]
-			if (not test.call(d, it) if test.is_valid() else d.t != "tree" or float(d.len) <= 0.0 or d.log == "") or taken.has(it.id) or it.get("young", false) or absf((it.p as Vector3).y - c.y) > 24.0:
+		if int(s.ask[1]) > 0 and Time.get_ticks_usec() > until:
+			return
+		for it: Dictionary in got[s.ask[1]]:
+			if gone.has(it.id) and (gone[it.id] == 0 or G.sky.day() < gone[it.id]):
 				continue
-			var l := (it.p as Vector3).distance_to(c)
-			if (s.best as Dictionary).is_empty() or l < (s.best.p as Vector3).distance_to(c):
-				s.best = it
-				s.stop = r + 1
+			_scout_one(s, it, r, taken, test)
+		s.i = int(s.i) + 1
+		s.ask[1] = int(s.ask[1]) + 1
+	s.erase("ask")
+	if int(s.i) >= n:
+		s.done = true
+
+
+## На каком кольце спирали стоит клетка с этим номером.
+static func _ring(i: int) -> int:
+	return ceili((sqrt(float(i) + 1.0) - 1.0) * 0.5)
+
+
+## Что растёт в следующих клетках спирали: считает рабочий поток. В кадре каждая клетка стоила до миллисекунды, а отряд брал их по
+## шестьдесят за раз.
+func _ask(s: Dictionary, count: int, trees: bool) -> void:
+	var box := [null, 0]
+	s.ask = box
+	var w := G.world
+	var k0 := cell(s.c)
+	var from := int(s.i)
+	G.job(func() -> void:
+		var out: Array[Array] = []
+		for i in range(from, from + count):
+			# Клетки по спирали: сперва ближние.
+			var r := _ring(i)
+			var o := i - (2 * r - 1) * (2 * r - 1) if r > 0 else 0
+			var e := maxi(1, 2 * r)
+			var a := o % e
+			var k: Vector2i = k0 + ([Vector2i(-r + a, -r), Vector2i(r, -r + a), Vector2i(r - a, r), Vector2i(-r, r - a)][(o / e) % 4] if r > 0 else Vector2i.ZERO)
+			var raw: Variant = w.scatter(k.x, k.y, CELL)
+			var here := _items(raw, _ids(raw), {})
+			out.append(here.filter(func(it: Dictionary) -> bool: return _timber(FloraDefs.LIST[it.k])) if trees else here)
+		(func() -> void: box[0] = out).call_deferred(), false, s.c, false)
+
+
+static func _timber(d: Dictionary) -> bool:
+	return d.t == "tree" and float(d.len) > 0.0 and d.log != ""
+
+
+func _scout_one(s: Dictionary, it: Dictionary, r: int, taken: Dictionary, test: Callable) -> void:
+	var c: Vector3 = s.c
+	var d: Dictionary = FloraDefs.LIST[it.k]
+	if (not test.call(d, it) if test.is_valid() else not _timber(d)) or taken.has(it.id) or it.get("young", false) or absf((it.p as Vector3).y - c.y) > 24.0:
+		return
+	var l := (it.p as Vector3).distance_to(c)
+	if (s.best as Dictionary).is_empty() or l < (s.best.p as Vector3).distance_to(c):
+		s.best = it
+		s.stop = r + 1
+
+
+## Посаженное руками клетки не знают: его смотрят один раз, до них.
+func _scout_sown(s: Dictionary, taken: Dictionary, test: Callable) -> void:
+	var k0 := cell(s.c)
+	for id: String in planted:
+		var q: Dictionary = planted[id]
+		var k := cell(q.p)
+		var age: float = G.sky.time - float(q.day)
+		_scout_one(s, {"k": q.k, "id": id, "p": q.p, "s": clampf(0.12 + age / 4.0, 0.12, 1.0), "a": (q.p as Vector3).x * 7.0, "t": 0.5, "young": age < 3.0}, maxi(absi(k.x - k0.x), absi(k.y - k0.y)), taken, test)
 
 
 ## Дерево далеко от игрока, его клетка не нарисована: рубят без зарубок, оно просто пропадёт.

@@ -160,14 +160,19 @@ func _call(dt: float) -> void:
 
 
 func _process(dt: float) -> void:
+	var c := Laps.open()
 	_call(dt)
+	c = Laps.cut(&"артель: позвать", c)
 	if not _seek.is_empty() and not _seek.has("done"):
 		G.flora.scout(_seek, _taken)
+		c = Laps.cut(&"артель: дерево поодаль", c)
 	if v.has("site") and _spot_at != v.site and heap.amount() > 0:
 		place()
 	v.pile = pile
 	heap.show_pile(raw(), pile)
+	c = Laps.cut(&"артель: куча", c)
 	over.tick(dt)
+	Laps.shut(&"артель: переправа", c)
 	if _crash > 0.0:
 		_crash -= dt
 		if _crash <= 0.0:

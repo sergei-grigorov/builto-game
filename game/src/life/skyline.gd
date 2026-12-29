@@ -22,8 +22,8 @@ static func show_at(t: Dictionary, old: Skyline) -> Skyline:
 		Shade.cast(n, false)
 		G.folk.add_child(n)
 	if n._tag != t.plan:
-		n._tag = t.plan
 		n.mesh = _of(t.plan)
+		n._tag = t.plan if n.mesh != null else ""
 	return n
 
 
@@ -40,10 +40,25 @@ func follow(p: Vector3, yaw: float, dt: float) -> void:
 	global_transform = Transform3D(Basis(Vector3.UP, _yaw) * Basis(Vector3.BACK, sin(tm * 0.7) * 0.015), _p)
 
 
+static var _asked := {}  # чертёж -> его лепит рабочий поток
+
+
+## null - ещё лепят: на четырёх сотнях метров парус покажется кадром позже, а в кадре он стоил рывка.
 static func _of(plan: String) -> ArrayMesh:
 	if _made.has(plan):
 		return _made[plan]
-	var c := Traders.of(plan)
+	if not _asked.has(plan):
+		_asked[plan] = true
+		var c := Traders.of(plan)
+		G.job(func() -> void:
+			var m := _form(c)
+			(func() -> void:
+				_made[plan] = m
+				_asked.erase(plan)).call_deferred())
+	return null
+
+
+static func _form(c: Dictionary) -> ArrayMesh:
 	var s := Shaped.Soup.new()
 	var l := float(c.l)
 	var w := float(c.wide) * 0.5
@@ -107,8 +122,7 @@ static func _of(plan: String) -> ArrayMesh:
 			if i == 0 and rig != "topgaff":
 				for e2: float in [1.0, -1.0]:
 					s.tri(g, o, u, Vector3(e2, 0.1, 0), Color("e2d4b4"), 15.0, Vector3(-e2 * 3.0, lo, at))
-	_made[plan] = Shaped.to_mesh(s)
-	return _made[plan]
+	return Shaped.to_mesh(s)
 
 
 static func _quad(s: Shaped.Soup, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, col: Color) -> void:

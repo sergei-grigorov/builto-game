@@ -777,8 +777,11 @@ static func toward(b: Dictionary, q: Person, to: Vector3, memo: Dictionary) -> V
 
 
 func tick(dt: float) -> void:
+	var mark := Laps.open()
 	_build()
+	mark = Laps.cut(&"люди: dockside: сборка судна", mark)
 	_horizon(dt)
+	Laps.shut(&"люди: dockside: паруса вдали", mark)
 	_hired = maxi(0, _hired - 1)
 	if not _hire.is_empty() and _hired == 0:
 		_hired = 3
@@ -801,8 +804,11 @@ func tick(dt: float) -> void:
 		_count_t = 3.0
 		for t: Dictionary in far.duplicate():
 			_reckon(t)
+	var lap := Laps.open()
 	_back()
+	lap = Laps.cut(&"люди: dockside: вернулись", lap)
 	_passing()
+	lap = Laps.cut(&"люди: dockside: мимо", lap)
 	var me := G.player.global_position
 	for id: String in craft.keys():
 		var c: Craft = craft[id]
@@ -819,20 +825,25 @@ func tick(dt: float) -> void:
 			(craft[id] as Craft).d = d
 		if dead(v):
 			continue
+		lap = Laps.open()
 		if d < FILL and (port or v.get("town", false)):
 			_populate(v)
+			lap = Laps.cut(&"люди: dockside: заселить", lap)
 		if d > REACH + 60.0:
 			continue
 		if d < REACH:
 			if not craft.has(id) and not _raising(v):
 				craft[id] = Craft.new(self, v, d)
+				lap = Laps.cut(&"люди: dockside: лодки", lap)
 		if port:
 			_sweep(v)
 			if _port(v).has("len") and not _raising(v):
 				Mouth.look(v, _mouths)
 			_porters(v, d)
+			lap = Laps.cut(&"люди: dockside: порт", lap)
 		if craft.has(id):
 			(craft[id] as Craft).tick()
+			Laps.shut(&"люди: dockside: причал", lap)
 
 
 var _mouths := {}  # порт -> вопрос о входе в гавань, см. Mouth.look

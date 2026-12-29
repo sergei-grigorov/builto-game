@@ -20,12 +20,17 @@ class Tail:
 	var after := 0.0  # отложенные вызовы и картинка после неё
 	var _kind := 0
 
+	var lone := 0  # без экрана главный поток лепит и за рабочих, см. Mill._step: это не кадр игры
+
 	func since() -> float:
-		return float(BuiltoStructure.cpu_time() - from)
+		var other := Mill.lone - lone
+		lone = Mill.lone
+		return maxf(0.0, float(BuiltoStructure.cpu_time() - from - other))
 
 	func begin() -> void:
 		close()
 		_kind = 1
+		lone = Mill.lone
 		from = BuiltoStructure.cpu_time()
 
 	func _physics_process(_dt: float) -> void:
@@ -72,6 +77,7 @@ func walk(t: Node, from: Vector3, to: Vector3) -> Array:
 	var sum := {}
 	var worst := {}
 	var slow := []
+	var calls := {}  # узел -> его долгие вызовы
 	var n := 0
 	var at := 0.0
 	var tail := Tail.new()
@@ -112,6 +118,13 @@ func walk(t: Node, from: Vector3, to: Vector3) -> Array:
 			q.call("_process", dt)
 			var us := BuiltoStructure.cpu_time() - a
 			var k: String = (q.get_script() as Script).resource_path.get_file()
+			var laps := Laps.take()
+			if us > 1500:
+				# Долгий вызов: из чего он, по засечкам.
+				var by: Dictionary = laps[0]
+				var names := by.keys()
+				names.sort_custom(func(x: StringName, y: StringName) -> bool: return by[x] > by[y])
+				(calls.get_or_add(k, []) as Array).append([us, int(at), ", ".join(names.slice(0, 9).map(func(x: StringName) -> String: return "%s %.1f" % [x, by[x] / 1000.0])), laps[1]])
 			sum[k] = float(sum.get(k, 0.0)) + us
 			worst[k] = maxf(float(worst.get(k, 0.0)), us)
 			all += us
@@ -120,7 +133,13 @@ func walk(t: Node, from: Vector3, to: Vector3) -> Array:
 				top = k
 		n += 1
 		var got := _pipes()
-		var made: Dictionary = Laps.take()[1]
+		var took := Laps.take()
+		var made: Dictionary = took[1]
+		if tail.rest > 2500.0:
+			var by: Dictionary = took[0]
+			var names := by.keys()
+			names.sort_custom(func(x: StringName, y: StringName) -> bool: return by[x] > by[y])
+			(calls.get_or_add("узлы, кадр", []) as Array).append([tail.rest, int(at), ", ".join(names.slice(0, 9).map(func(x: StringName) -> String: return "%s %.1f" % [x, by[x] / 1000.0])), made])
 		if got != seen:
 			print("  краски на %d м (сетка, поверхность, при рисовании, уточнение): %s, кадр %.0f мс, вставлено %s" % [int(at), range(4).map(func(i: int) -> int: return got[i] - seen[i]), (Time.get_ticks_usec() - since) / 1000.0, made])
 			seen = got
@@ -144,6 +163,12 @@ func walk(t: Node, from: Vector3, to: Vector3) -> Array:
 	slow.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	for q: Array in slow.slice(0, 25):
 		print("    %6.0f мкс: %s %.0f, на %d м" % q)
+	for k: String in calls:
+		var list: Array = calls[k]
+		list.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
+		print("ДОЛГИЕ ВЫЗОВЫ ", k, ": ", list.size())
+		for q: Array in list.slice(0, 12):
+			print("      %.1f мс на %d м: %s; вставлено %s" % [q[0] / 1000.0, q[1], q[2], q[3]])
 	t.ok(true, "замер")
 	for q in parts:
 		if is_instance_valid(q):

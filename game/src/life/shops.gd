@@ -187,8 +187,11 @@ func tick(dt: float) -> void:
 	_slow -= dt
 	if _t > 0.0:
 		return
+	if _caught_up():
+		return  # прожитое без игрока считают по лавке за кадр: у города их полдюжины, и разом это был рывок
 	_t = 1.0
 	var me := G.player.global_position
+	var came := false
 	for id: String in _men.keys():
 		if not G.folk._live.has(id) or G.folk.villages[id].has("empty"):
 			for q: Variant in (_men[id] as Dictionary).values():
@@ -202,11 +205,10 @@ func tick(dt: float) -> void:
 			var shop: Dictionary = v.shops[i]
 			if not stands(v, shop):
 				continue
-			# Долго не видели или проспали ночь: прожитое считаем числом. Пока мы здесь, всё делают руками.
-			if G.sky.time - float(shop.get("last", 0.0)) > 0.35:
-				settle(v, shop, G.sky.time - float(shop.get("last", 0.0)))
 			shop.last = G.sky.time
-			_man(v, i, shop)
+			if not came and _man(v, i, shop):
+				came = true  # лавочники выходят по одному, остальные - через миг
+				_t = 0.05
 			_show(v, i, shop, me)
 			_wheel(v, shop)
 			if _slow < 0.0 and open_now():
@@ -219,6 +221,20 @@ func tick(dt: float) -> void:
 			if is_instance_valid(w):
 				(w as Node).queue_free()
 			_views.erase(k)
+
+
+## Долго не видели или проспали ночь: прожитое считаем числом. Пока мы здесь, всё делают руками. Правда - одну лавку сейчас сочли.
+func _caught_up() -> bool:
+	for id: String in G.folk._live:
+		var v: Dictionary = G.folk.villages[id]
+		if v.has("empty") or not v.has("shops"):
+			continue
+		for shop: Dictionary in v.shops:
+			var away := G.sky.time - float(shop.get("last", 0.0))
+			if away > 0.35 and stands(v, shop):
+				settle(v, shop, away)
+				return true
+	return false
 
 
 ## Прожить без игрока: сырьё пошло в дело, со склада подвезли, что-то раскупили.
@@ -515,17 +531,17 @@ func _theft() -> void:
 
 
 ## Лавочник: один и тот же человек. Утром идёт из дома, вечером домой; игрок только подошёл к деревне - он уже на месте.
-func _man(v: Dictionary, i: int, shop: Dictionary) -> void:
+func _man(v: Dictionary, i: int, shop: Dictionary) -> bool:
 	var men: Dictionary = _men.get_or_add(v.id, {})
 	var h := G.sky.hour()
 	var want := h > OPEN - 0.35 and h < CLOSE
 	var q: Variant = men.get(i)
 	if is_instance_valid(q) and not (q as Person).dead and (q as Person).brain is Vendor:
 		((q as Person).brain as Vendor).closing = not want
-		return
+		return false
 	men.erase(i)
 	if not want or G.sky.time < float(shop.get("shut", -1.0)):
-		return
+		return false
 	var t := frame(shop)
 	var b := Vendor.new()
 	b.house = self
@@ -539,6 +555,7 @@ func _man(v: Dictionary, i: int, shop: Dictionary) -> void:
 	if far:
 		b.sit(p)
 	men[i] = p
+	return true
 
 
 ## Где живёт лавочник: крыльцо одного из домов.

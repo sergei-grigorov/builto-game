@@ -39,6 +39,8 @@ var _collar := 0.0
 var _healed := false
 var _tick := 0.0
 var _slow := 0.0
+var _gap := 0.25  # с какого запаса пошёл отсчёт _tick
+var _even := false  # первый обход уже был
 const SOAK := 75.0  # столько открытый огонь держится под грозой
 var made := ""  # из чего сложена, если печь бывает разной
 var host: Vehicle = null  # плот или лодка, на которой стоит огонь
@@ -334,13 +336,17 @@ func _process(dt: float) -> void:
 	_tick -= dt
 	if _tick > 0.0:
 		return
-	var step := 0.25 - _tick
-	_tick = 0.25
+	var since := Laps.open()
+	var step := _gap - _tick
+	# Очаги деревни загораются в один миг: с одинаковым шагом они и дальше считали бы все в одном кадре.
+	_gap = 0.25 if _even else 0.05 + randf() * 0.2
+	_tick = _gap
 	var near := G.player.global_position.distance_to(global_position) < 48.0
 	_slow -= step
 	if _slow < 0.0:
-		_slow = 3.0
+		_slow = 3.0 if _even else 0.5 + randf() * 2.5
 		_survey()
+	_even = true
 	blow = maxf(0.0, blow - step * 0.25)
 	if not lit and coals > 0.0:
 		# Угли: жара меньше, зато ровный. Под дождём гаснут быстро.
@@ -380,6 +386,7 @@ func _process(dt: float) -> void:
 	_show(near)
 	if lit and G.player.global_position.distance_to(global_position + Vector3(0, 0.2, 0)) < 0.55:
 		G.player.hurt(5.0 * step, Lang.t("обожгло огнём"))
+	Laps.shut(&"очаги", since)
 
 
 ## Прежние записи: дерево у камина успело обуглиться, хотя огонь стоит в кладке.

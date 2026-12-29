@@ -30,9 +30,17 @@ class Tick:
 	var steps := 0  # сколько шагов физики легло в кадр
 	var _first := 0  # когда начался первый из них
 
+	var end: End
+	var cut := [0, 0, 0, 0]  # мкс: узлы в кадре, после них до физики, узлы в физике, за ними движок и отложенное
+
 	func _physics_process(_dt: float) -> void:
+		var c := BuiltoStructure.cpu_time()
 		if steps == 0:
-			_first = BuiltoStructure.cpu_time()
+			_first = c
+			cut[1] += c - end.at
+		else:
+			cut[3] += c - end.at
+		end.from = c
 		steps += 1
 
 	func _ready() -> void:
@@ -42,13 +50,22 @@ class Tick:
 		_cpu = BuiltoStructure.cpu_time()
 		_wall = Time.get_ticks_usec()
 		_lone = Mill.lone
+		end = End.new()
+		end.host = self
+		end.process_mode = Node.PROCESS_MODE_ALWAYS
+		end.process_priority = 100000
+		end.process_physics_priority = 100000
+		add_child(end)
 
 	func _process(_dt: float) -> void:
 		var c := BuiltoStructure.cpu_time()
+		cut[3 if steps > 0 else 1] += c - end.at - (Mill.lone - _lone)
 		var w := Time.get_ticks_usec()
 		var other := Mill.lone - _lone
 		_lone = Mill.lone
+		host.cut = cut
 		host.frame((c - _cpu - other) / 1000.0, (w - _wall - other) / 1000.0, steps)
+		cut = [0, 0, 0, 0]
 		host.step_us += c - _first - other if steps > 0 else 0
 		host.step_n += steps
 		steps = 0
@@ -58,8 +75,26 @@ class Tick:
 		host.watch_parts()
 		_cpu = BuiltoStructure.cpu_time()
 		_wall = Time.get_ticks_usec()
+		end.from = _cpu
 
 
+## Последний в очереди: здесь кончаются узлы и начинается движок.
+class End:
+	extends Node
+	var host: Tick
+	var from := 0
+	var at := 0
+
+	func _process(_dt: float) -> void:
+		at = BuiltoStructure.cpu_time()
+		host.cut[0] += at - from
+
+	func _physics_process(_dt: float) -> void:
+		at = BuiltoStructure.cpu_time()
+		host.cut[2] += at - from
+
+
+var cut := [0, 0, 0, 0]
 var _nodes := 0
 var _objects := 0
 var step_us := 0  # счёт всех шагов физики вместе с движком
@@ -87,7 +122,7 @@ func frame(cpu: float, wall: float, steps: int) -> void:
 	# Ограничитель частоты спит до 16.7 мс, это не остановка. Дольше - главный поток чего-то ждал.
 	var ms := maxf(cpu, wall if wall > 34.0 else 0.0)
 	all[now].append(ms)
-	(marks.get_or_add(now, []) as Array).append([cpu, took, "; ждал %.0f, шагов %d, %s" % [maxf(wall - cpu, 0.0), steps, more]])
+	(marks.get_or_add(now, []) as Array).append([cpu, took, "; ждал %.0f, шагов %d, %s; узлы %.1f, после них %.1f, узлы физики %.1f, движок физики %.1f" % [maxf(wall - cpu, 0.0), steps, more, cut[0] / 1000.0, cut[1] / 1000.0, cut[2] / 1000.0, cut[3] / 1000.0]])
 	if (marks[now] as Array).size() > 64:
 		# Держим только худшие: прогон долгий.
 		(marks[now] as Array).sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])

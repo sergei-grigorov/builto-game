@@ -595,9 +595,31 @@ func _timed(dt: float) -> void:
 	Laps.shut(&"люди: shore", c)
 
 
+var _apart := false
+
+
+## Службы заводятся разом, а обходят своё кто раз в полсекунды, кто раз в секунду: не разведи их, и они сходились бы в одном кадре снова и
+## снова. Сдвигаем начало каждой на свою долю секунды, шаг у них прежний.
+func _spread() -> void:
+	_apart = true
+	var n := 0
+	for q: Dictionary in (get_script() as Script).get_script_property_list():
+		if int(q.type) != TYPE_OBJECT:
+			continue
+		var s: Variant = get(q.name)
+		if not is_instance_valid(s) or (s as Object).get_script() == null:
+			continue
+		for k: String in ["_t", "_tick"]:
+			if k in s and s.get(k) is float:
+				n += 1
+				s.set(k, float(s.get(k)) + fmod(n * 0.618, 1.0) * 0.5)
+
+
 func _each_frame(dt: float) -> void:
 	if G.player == null or not G.player.active:
 		return
+	if not _apart:
+		_spread()
 	var c := Laps.open()
 	Rim.tick(dt)
 	Detour.tick()
