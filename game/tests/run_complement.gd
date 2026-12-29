@@ -279,16 +279,29 @@ func _screen() -> void:
 func _roadstead(kind: String, n: int) -> Vector3:
 	var best := Vector3.INF
 	var from: Vector3 = (load("res://tests/run_yard.gd").new() as RefCounted)._sea()
+	var deep := func(q: Vector3) -> bool:
+		return range(8).all(func(k: int) -> bool: return Seaway.depth(q + Vector3(cos(k * TAU / 8.0), 0, sin(k * TAU / 8.0)) * 12.0) > 2.2)
 	var shore := Exodus.shore_near(from, 900.0)
 	T.ok(shore != Vector3.INF, "берег есть")
 	for r in range(26, 90, 4):
 		for i in 24:
 			var q := shore + Vector3(cos(i * TAU / 24.0), 0, sin(i * TAU / 24.0)) * r
-			var ok := true
-			for k in 8:
-				ok = ok and Seaway.depth(q + Vector3(cos(k * TAU / 8.0), 0, sin(k * TAU / 8.0)) * 12.0) > 2.2
-			if ok and best == Vector3.INF:
+			if best == Vector3.INF and deep.call(q):
 				best = q
+	# У ближнего берега бывает одна отмель: тогда идут вдоль и ищут глубокое место, от которого до суши не дальше высадки.
+	for r in range(12, 900, 12):
+		if best != Vector3.INF:
+			break
+		for i in maxi(12, r / 6):
+			var a := i * TAU / maxi(12, r / 6)
+			var q := from + Vector3(cos(a), 0, sin(a)) * r
+			if Seaway.depth(q) < 2.2 or not deep.call(q):
+				continue
+			var land := Exodus.shore_near(q, 62.0)
+			if land != Vector3.INF and G.flat(land - q).length() > 22.0:
+				best = q
+				shore = land
+				break
 	T.ok(best != Vector3.INF, "рейд нашёлся")
 	if best == Vector3.INF:
 		return best
@@ -387,15 +400,21 @@ func _voyage(n: int) -> void:
 	var was := {}
 	var leap := 0.0
 	var t := 0
+	var top := 0
+	var few := 99  # сколько оставалось на борту, пока шлюпка ходила, если там уже было трое и больше
 	while t < 900 and (_where()[0] < n or not c.boats.is_empty()):
 		await T.sec(1.0)
 		t += 1
 		leap = maxf(leap, _leap(was))
+		if top > 2:
+			few = mini(few, _where()[0])
+		top = maxi(top, _where()[0])
 		if t % 60 == 0:
 			print("    %d с: %s шлюпок %d" % [t, _where(), c.boats.size()])
 		if t % 20 == 0 and t < 700:
 			_state(c)
 	T.ok(_where()[0] == n and s.mates.is_empty(), "на борту %d из %d за %d с" % [_where()[0], n, t])
+	T.ok(few > 0, "вахта с борта вся не уходит: меньше всего оставалось %d" % few)
 	print("    ", c.command("shore"))
 	T.ok(c.ashore and not c.boats.is_empty(), "шлюпки пошли к берегу: %d" % c.boats.size())
 	t = 0
