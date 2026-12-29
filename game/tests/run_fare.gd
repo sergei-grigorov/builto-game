@@ -59,12 +59,6 @@ func _drop(id: String, n: int, p: Vector3) -> void:
 		G.loose.drop({"id": id, "n": 1}, p + Vector3(0.18 * i, 0.4, 0))
 
 
-## Кто чем занят и далеко ли от места: в журнал, когда не дождались.
-func _who(v: Dictionary, p: Vector3) -> void:
-	for q in _men(v):
-		print("      %s, %s, %s, до места %.1f м, шаги %s, разговор %.1f, отскок %.1f, испуг %.1f, тревога %s" % [q.pname, q.role, q.state, q.global_position.distance_to(p), q._steps.map(func(e: Dictionary) -> String: return str(e.get("do", ""))), q._talk, q._leap, q._scare, q.alarm.get("do", "-")])
-
-
 func _left(ids: Array) -> int:
 	return G.loose.get_children().filter(func(n: Node) -> bool: return n is LooseItem and not n.is_queued_for_deletion() and (n as LooseItem).st.id in ids).size()
 
@@ -114,13 +108,7 @@ func _s(t: Node, v: Dictionary) -> void:
 		_drop(id, 1, p + Vector3(G.rng.randf_range(-0.6, 0.6), 0, G.rng.randf_range(-0.6, 0.6)))
 	var ids := ["bread", "meat", "fish_cod", "carrot", "mushroom", "grain"]
 	var t0 := Time.get_ticks_msec()
-	var all: bool = await t.till(func() -> bool: return _left(ids) == 0, 40.0)
-	if not all:
-		for n: Node in G.loose.get_children():
-			if n is LooseItem and (n as LooseItem).st.id in ids:
-				print("    лежит ", n.st.id, ", от костра %.1f м, занято %s" % [n.global_position.distance_to(v.fire), v.crew.taken(n.get_instance_id())])
-		_who(v, p)
-	t.ok(all, "сытые: забрали хлеб, мясо, рыбу, овощи, грибы и зерно за %.1f с" % ((Time.get_ticks_msec() - t0) / 1000.0))
+	t.ok(await t.till(func() -> bool: return _left(ids) == 0, 40.0), "сытые: забрали хлеб, мясо, рыбу, овощи, грибы и зерно за %.1f с" % ((Time.get_ticks_msec() - t0) / 1000.0))
 	t.ok(float(v.food) > was + 1.6 and int(v.rep) > 0 and int(v.rep) < 8, "припасы %.1f -> %.1f, имя %d" % [was, float(v.food), int(v.rep)])
 	await t.till(func() -> bool: return (v.feast as Array).size() > 3, 30.0)
 	t.ok((v.feast as Array).size() > 3, "донесли до стола: %d блюд" % (v.feast as Array).size())
@@ -204,7 +192,6 @@ func _m(t: Node, v: Dictionary) -> void:
 
 func _o(t: Node, v: Dictionary) -> void:
 	v.food = 0.0
-	t.calm(v.fire)  # при набеге кабана собеседник бежит защищать деревню, и отдавать тушу некому
 	await t.stand(_spot(t, v, 1.5, 6.0) + Vector3(0, 0.4, 0))
 	var q: Person = _men(v).filter(func(o: Person) -> bool: return not o.kid)[0]
 	for kind: String in ["one", "all", "beast"]:
@@ -240,11 +227,7 @@ func _o(t: Node, v: Dictionary) -> void:
 				t.ok(await t.till(func() -> bool: return q._load.visible, 14.0), "понёс к столу")
 			"beast":
 				await t.do("Отдать тушу")
-				var gave: bool = G.player.bag.hand().is_empty()
-				t.ok(gave, "туша с плеча")
-				if not gave:
-					_who(v, G.player.global_position)
-					continue  # туша не отдана: прибавка в припасах была бы от хлеба
+				t.ok(G.player.bag.hand().is_empty(), "туша с плеча")
 				Engine.time_scale = 3.0
 				var ate: bool = await t.till(func() -> bool: return float(v.food) > food + 1.5, 70.0)
 				Engine.time_scale = 1.0

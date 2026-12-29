@@ -1020,7 +1020,7 @@ func _canvas_due() -> bool:
 
 ## Сколько этого паруса нужно сейчас. Круто к ветру прямые паруса только толкают назад: их убирают и идут под косыми.
 func _cloth(p: Build.Piece) -> float:
-	if not s.go or s.lee or G.folk.elder.voyage.holds(s) or ship.pilot and ship.pilot.held() or ship.oars_till > Time.get_ticks_msec():
+	if not s.go or s.lee or ship.pilot and ship.pilot.held() or ship.oars_till > Time.get_ticks_msec():
 		return 0.0
 	var want := s.canvas if G.sky.wind < 0.85 else minf(s.canvas, 0.35)
 	if p.fix == "yard":
@@ -1565,10 +1565,6 @@ func _steer(q: Person, dt: float) -> void:
 	if not s.go:
 		ship.throttle = move_toward(ship.throttle, 0.0, dt)
 		return
-	if G.folk.elder.voyage.holds(s):
-		ship.moored = true
-		ship.throttle = move_toward(ship.throttle, 0.0, dt)
-		return
 	ship.moored = false
 	if not ship.led and (ship._afloat or ship.beached()):
 		if ship.pilot == null:
@@ -1620,9 +1616,6 @@ func _shoal(want: float, fw: Vector3, dt: float) -> float:
 	var need := ship.draft() + (0.35 if not Pilot._way_of(self).is_empty() else clampf(0.35 + (ship._len - 7.0) * 0.05, 0.35, 0.6))
 	var way := maxf(0.0, ship.linear_velocity.dot(fw))
 	var far := ship._len * 0.5 + 12.0 + way * clampf(ship._len * 0.6, 7.0, 16.0)
-	if not Pilot._way_of(self).is_empty():
-		# По дороге капитана смотрят до её поворота: дальше прямо всё равно не пойдут, а берег за поворотом уводил с дороги к другому берегу.
-		far = minf(far, maxf(G.flat((Pilot._way_of(self)[0] as Vector3) - ship.global_position).length(), ship._len))
 	var here := _deep(Vector3.ZERO, 0.0)
 	if ship.pilot and not Pilot._way_of(self).is_empty() and _rams(fw, way):
 		s.lee = true  # паруса долой, дальше шестами

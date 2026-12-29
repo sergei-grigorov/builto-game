@@ -18,8 +18,6 @@ func run(node: Node, seed_v: int) -> void:
 	rng.seed = 5
 	var a := OS.get_cmdline_user_args()
 	var only: String = a[3] if a.size() > 3 else "cblfow"
-	_home = G.folk.around(P.global_position, 1)[0]
-	await _away()
 	var o: Vector3 = await Y._flat(t)
 	P.set_physics_process(false)
 	await t.put(o + Vector3(0, 0.3, 6.0))
@@ -37,40 +35,8 @@ func run(node: Node, seed_v: int) -> void:
 		await _well()
 
 
-var _home := {}
-var _veiled := 0  # лучей, что честно упёрлись в стоящего ближе человека
-
-
-## Ровное место подальше от деревень: у околицы люди ходят прямо между глазом и предметом.
-func _away() -> void:
-	var at := P.global_position
-	for i in 700:
-		var q := at + Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * sqrt(i) * 12.0
-		var h := G.world.height(q.x, q.z)
-		if h < 2.0 or G.folk.around(q, 1).any(func(v: Dictionary) -> bool: return G.flat(v.p - q).length() < 120.0):
-			continue
-		var bad := 0.0
-		for k in 12:
-			bad = maxf(bad, absf(G.world.height(q.x + cos(k * TAU / 12.0) * 6.0, q.z + sin(k * TAU / 12.0) * 6.0) - h))
-		if bad < 0.22:
-			await t.put(Vector3(q.x, h + 1.0, q.z))
-			return
-	print("    ровного места вдали от деревень нет: смотрим у околицы")
-
-
-## Видно ли на этом луче самого человека раньше предмета: подробное тело, то, что на экране, а не столбик столкновений.
-func _covers(q: Person, eye: Vector3, dir: Vector3, near: float) -> bool:
-	var form := Sight.shell(q._sk.still(q._sk.fine()))
-	var side := dir.cross(Vector3.UP).normalized() * 0.05
-	var up := side.cross(dir).normalized() * 0.05
-	for off: Vector3 in [Vector3.ZERO, side, -side, up, -up]:
-		if not Sight.cross(eye + off, eye + off + dir * near, form, q._sk.global_transform).is_empty():
-			return true
-	return false
-
-
 ## Сколько лучей в видимые грани нашли то, что нужно. meshes - [[сетка или грани, где]], right - узнаёт ответ.
-func _shoot(meshes: Array, right: Callable, n := 26, side := INF) -> Array:
+func _shoot(meshes: Array, right: Callable, n := 26) -> Array:
 	var all := 0
 	var good := 0
 	var wrong := {}
@@ -99,7 +65,7 @@ func _shoot(meshes: Array, right: Callable, n := 26, side := INF) -> Array:
 			continue
 		var k := (rng.randi() % (f.size() / 3)) * 3
 		var p: Vector3 = (q[1] as Transform3D) * ((f[k] + f[k + 1] + f[k + 2]) / 3.0)
-		var a := rng.randf() * TAU if side == INF else side + rng.randf_range(-0.2, 0.2)
+		var a := rng.randf() * TAU
 		var eye := Vector3(c.x + cos(a) * 1.9, G.world.top(c.x, c.z) + 1.62, c.z + sin(a) * 1.9)
 		var dir := (p - eye).normalized()
 		# Что видно на этом луче первым: своя грань. Если её закрыла земля - точка не считается.
@@ -113,11 +79,8 @@ func _shoot(meshes: Array, right: Callable, n := 26, side := INF) -> Array:
 		var g := G.ray(eye, eye + dir * near, G.LAYER_TERRAIN)
 		if not g.is_empty():
 			continue
-		var got: Dictionary = P.acts.see(eye, dir)
-		if got.get("collider") is Person and _covers(got.collider, eye, dir, near):
-			_veiled += 1  # человек и правда стоит ближе, и видно его
-			continue
 		all += 1
+		var got: Dictionary = P.acts.see(eye, dir)
 		if right.call(got):
 			good += 1
 		else:
@@ -276,7 +239,7 @@ func _plants() -> void:
 
 
 func _well() -> void:
-	var v: Dictionary = _home
+	var v: Dictionary = G.folk.around(P.global_position, 1)[0]
 	var i: int = (v.done as Array).find("well")
 	t.ok(i >= 0, "в деревне есть колодец")
 	if i < 0:
@@ -309,38 +272,3 @@ func _well() -> void:
 	us = Time.get_ticks_usec() - us
 	print("      один взгляд: %.2f мс" % (us / 360000.0))
 	t.ok(us / 360000.0 < 3.0, "взгляд считается быстро")
-	await _past(v)
-
-
-## Бочка за спиной у стоящего человека: видно её сбоку от него - взгляд берёт её, видно его самого - его.
-func _past(v: Dictionary) -> void:
-	var sum := [0, 0]
-	var men := 0
-	_veiled = 0
-	var s: Vector3 = Items.get_def("barrel").part.size
-	for q: Person in G.folk.people.duplicate():
-		if men >= 4:
-			break
-		if not is_instance_valid(q) or q.village != v or q.kid or q.brain != null or not q.state in ["idle", "walk", "work"] or not q._way.is_empty() or q.global_position.distance_to(P.global_position) > 45.0:
-			continue
-		for k in 8:
-			var a := k * TAU / 8.0
-			var at := q.global_position - Vector3(cos(a), 0, sin(a)) * 0.75
-			at.y = G.world.top(at.x, at.z)
-			if absf(at.y - q.global_position.y) > 0.25 or not Person.fits(at) or not Person.fits(at + Vector3(cos(a), 0, sin(a)) * 1.9):
-				continue
-			men += 1
-			q.set_physics_process(false)
-			var pid := G.build.add("barrel", Transform3D(Basis.IDENTITY, at + Vector3(0, s.y * 0.5, 0)), s, {})
-			var p: Build.Piece = G.build.parts.get(pid)
-			await t.get_tree().physics_frame
-			await t.get_tree().physics_frame
-			var r := _shoot([[G.mesh(p.mesh), G.build.visual_xf(p)]], func(h: Dictionary) -> bool: return h.has("collider") and G.build.piece_at(h.collider, h.get("shape", 0)) == p, 40, a)
-			sum[0] += r[0]
-			sum[1] += r[1]
-			if r[0] < r[1]:
-				print("      мимо %s: %s" % [q.pname, r])
-			G.build.remove(pid)
-			q.set_physics_process(true)
-			break
-	t.ok(men > 0 and sum[1] > 20 and float(sum[0]) / maxf(1.0, sum[1]) >= 0.97, "мимо стоящего видно бочку за ним: людей %d, лучей %d, верных %d, заслонил собой %d" % [men, sum[1], sum[0], _veiled])

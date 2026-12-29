@@ -416,9 +416,7 @@ func _fetch(at: Vector3, n: int, shuttle := false) -> void:
 	var real := s._stowed()
 	var men := _rowers()
 	var more := aboard()
-	# Вахта на борту не уходит вся: двое на вёсла с каждой шлюпкой, а кто-то остаётся, если есть кому.
-	var most := maxi(1, (men.size() + more.size() - 1) / 2)
-	for k in mini(mini(n, 8), mini(_craft(), most)):
+	for k in mini(mini(n, 8), _craft()):
 		var who := men.slice(k * 2, k * 2 + 2)
 		if who.size() < 2:
 			who = []

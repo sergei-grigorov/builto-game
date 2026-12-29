@@ -123,7 +123,7 @@ func aim(p: Vector3) -> void:
 func calm(a: Vector3, b := Vector3.INF) -> void:
 	b = a if b == Vector3.INF else b
 	for q: Variant in G.fauna.list.duplicate():
-		if is_instance_valid(q) and q is Creature and not q is Person and not (q as Creature).dead and (q as Creature).d.get("mood", "") in ["wild", "angry"]:
+		if is_instance_valid(q) and q is Creature and not q is Person and not (q as Creature).dead and (q as Creature).d.has("warn"):
 			var o := (q as Creature).global_position
 			if G.flat(Geometry3D.get_closest_point_to_segment(o, a, b) - o).length() < 45.0:
 				print("    рядом %s, до места %.0f м: убран" % [(q as Creature).d.n, G.flat(o - b).length()])

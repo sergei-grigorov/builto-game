@@ -533,7 +533,6 @@ func replan() -> void:
 		_done(d, r if not brief else d, real, rid)
 	else:
 		G.job(work_, true)
-		Yard.touch()  # этот остов читает рабочий поток: себе главный соберёт другой
 
 
 var now := false  # считать сразу, а не в рабочем потоке: так просят проверки
@@ -1652,6 +1651,7 @@ func exec(e: Dictionary) -> bool:
 		_finished("keel")
 		replan()
 		return true
+	Yard.touch()
 	var y := ship()
 	if y == null:
 		return false

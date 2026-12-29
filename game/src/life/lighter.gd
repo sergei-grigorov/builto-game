@@ -120,34 +120,12 @@ func _beside(v: Vehicle, from: Vector3, k: float) -> Vector3:
 	return p
 
 
-const SHOAL := 0.55  # м: мельче этого шлюпка садится на песок
-const NEAR := 4.5  # м: отсюда в неё уже лезут
-const CALL := 14.0  # м: а отсюда к ней добираются вброд, когда ждать больше некого
-
-
-## Подойти к месту у борта и развернуться вдоль него, а не оказаться там разом: вместе со шлюпкой переставляло и людей. true - уже там.
-func _nestle(to: Vector3, yaw: float, dt: float) -> bool:
-	var there := global_position.distance_to(to) < 0.25 and absf(angle_difference(global_rotation.y, yaw)) < 0.06
-	if there or _t > 9.0:
-		return true
-	global_transform = Transform3D(Basis(Vector3.UP, rotate_toward(global_rotation.y, yaw, dt * 0.9)), global_position.move_toward(to, dt * 1.2))
-	return false
-
-
 func _shore() -> Vector3:
 	var w := Squad.bank_of(land, 40.0)
 	if w == Vector3.INF:
 		w = land
 	var d := ((land - s.vessel.global_position) * Vector3(1, 0, 1)).normalized()
-	var p := w + d.cross(Vector3.UP) * (slot * 3.2 - 1.6)
-	# Место рядом бывает и по грудь, и глубже: к песку подходят, пока под шлюпкой есть вода, иначе к ней пришлось бы плыть.
-	var up := (land - p) * Vector3(1, 0, 1)
-	for i in int(minf(up.length(), 14.0) / 0.5):
-		var o := p + up.normalized() * 0.5
-		if Seaway.depth(o) < SHOAL:
-			break
-		p = o
-	return p
+	return w + d.cross(Vector3.UP) * (slot * 3.2 - 1.6)
 
 
 func recall() -> void:
@@ -237,7 +215,6 @@ func haul(who: Array) -> void:
 	recall()
 
 
-var _calls := 0  # сколько раз ждали заново, когда у шлюпки не было никого
 var _alone := false  # грести некому
 
 
@@ -273,10 +250,6 @@ func _physics_process(dt: float) -> void:
 				_step = "lower"
 				_t = 0.0
 		"swap":
-			if not _moored:
-				_moored = _nestle(_beside(mate, s.vessel.global_position, 0.0), mate.global_rotation.y, dt)
-				_t = _t if not _moored else 0.0
-				return
 			_put(_beside(mate, s.vessel.global_position, 0.0), mate.global_rotation.y)
 			if _t > 3.5:
 				if errand.fetch:
@@ -334,17 +307,7 @@ func _physics_process(dt: float) -> void:
 				if not trip and errand.is_empty():
 					# Кто не дошёл, того возьмут следующей ходкой: по воздуху в шлюпку не попадают.
 					var all := men.size()
-					var by := func(far: float) -> Array: return men.filter(func(m: Dictionary) -> bool: return s.person(m) == null or m.has("held") or s.person(m).boarding == null and s.person(m).global_position.distance_to(global_position) < far)
-					var here_: Array = by.call(NEAR)
-					# Гребцы ушли бы к судну одни, а люди стоят в десяти шагах по грудь в воде: такие лезут в шлюпку оттуда, см. Boarding.join.
-					if here_.size() < all:
-						here_ = by.call(CALL)
-					if here_.is_empty() and all > 0 and not me and _calls < 4:
-						_calls += 1
-						_t = 0.0  # пустой не уходит: на судне никого не прибавится, а гребцы останутся на берегу
-						return
-					_calls = 0
-					men = here_
+					men = men.filter(func(m: Dictionary) -> bool: return s.person(m) == null or m.has("held") or s.person(m).boarding == null and s.person(m).global_position.distance_to(global_position) < 4.5)
 					s.passage.late = s.passage.late or men.size() < all
 				if me and G.player.global_position.distance_to(global_position) < 25.0:
 					_take_me()
@@ -359,10 +322,6 @@ func _physics_process(dt: float) -> void:
 			_way[-1] = _side(0.0)
 			_move(_way[0], dt)
 		"raise":
-			if not _moored:
-				_moored = _nestle(_side(0.0), s.vessel.global_rotation.y, dt)
-				_t = _t if not _moored else 0.0
-				return
 			_put(_side(smoothstep(0.0, HANG, _t)), s.vessel.global_rotation.y)
 			if _t > HANG:
 				if trip:
@@ -390,13 +349,9 @@ func _physics_process(dt: float) -> void:
 		p.reset_physics_interpolation()
 
 
-var _moored := false  # уже стоит вдоль борта
-
-
 func _go(step: String, to: Vector3) -> void:
 	_step = step
 	_t = 0.0
-	_moored = false
 	# По воде в обход мыса, а если рядом - напрямик.
 	_way = Seaway.path(global_position, to, 0.5) if global_position.distance_to(to) > 14.0 else []
 	if _way.is_empty() or (_way[-1] as Vector3).distance_to(to) > 1.0:

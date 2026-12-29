@@ -134,82 +134,29 @@ static func ship_of(t: Build.Piece) -> Ship:
 		if int(p.data.get("rid", 0)) == rid and p.data.get("form", "") == "keel":
 			s.keel = p
 		elif int(p.data.get("keel", 0)) == rid:
-			_list_of(s, p).append(p)
+			match str(p.data.get("form", "mast")):
+				"rib":
+					s.ribs.append(p)
+				"skin", "port":
+					s.skins.append(p)
+				"inner":
+					s.inner.append(p)
+				"trim":
+					s.trims.append(p)
+				"bulk":
+					s.bulks.append(p)
+				"net", "hang", "rudder", "ballast", "bag", "grate", "coam", "figure", "nest", "balcony", "turret", "galley", "mech", "flag", "leaf", "cap", "thwart", "lock", "oars", "chart", "kit", "skid", "boat", "stern", "joinery":
+					s.other.append(p)
+				"deck":
+					s.decks.append(p)
+				_:
+					s.masts.append(p)
 	if s.keel == null:
 		return null
 	s.xf = s.keel.xf if s.host == null else s.host.global_transform * s.keel.xf
 	_stations(s)
 	_seen = {"rid": rid, "t": now + 400, "ship": s}
 	return s
-
-
-## В каком списке остова эта деталь.
-static func _list_of(s: Ship, p: Build.Piece) -> Array[Build.Piece]:
-	match str(p.data.get("form", "mast")):
-		"rib":
-			return s.ribs
-		"skin", "port":
-			return s.skins
-		"inner":
-			return s.inner
-		"trim":
-			return s.trims
-		"bulk":
-			return s.bulks
-		"net", "hang", "rudder", "ballast", "bag", "grate", "coam", "figure", "nest", "balcony", "turret", "galley", "mech", "flag", "leaf", "cap", "thwart", "lock", "oars", "chart", "kit", "skid", "boat", "stern", "joinery":
-			return s.other
-		"deck":
-			return s.decks
-	return s.masts
-
-
-## Деталь судна на берегу прибили или сняли. Остов помнят, и из-за одной доски его не собирают заново: у линкора деталей восемь тысяч, и
-## каждый гвоздь стоил двух таких обходов. Прежний остов не трогают - по нему могут идти циклом: новый отличается от него одним списком.
-static func changed(p: Build.Piece, here: bool) -> void:
-	var rid := int(p.data.get("keel", 0))
-	if p.data.get("form", "") == "keel":
-		rid = int(p.data.get("rid", 0))
-	if rid == 0 or _seen.rid != rid:
-		return
-	var old: Ship = _seen.ship
-	if old == null or old.host != null or p.data.get("form", "") in ["rib", "keel"]:
-		_seen.rid = -1  # от шпангоутов зависят обводы: остов собирают целиком
-		return
-	var s := Ship.new()
-	s.keel = old.keel
-	s.xf = old.xf
-	s.rid = old.rid
-	s.ribs = old.ribs
-	s.skins = old.skins
-	s.decks = old.decks
-	s.inner = old.inner
-	s.trims = old.trims
-	s.bulks = old.bulks
-	s.other = old.other
-	s.masts = old.masts
-	s.stations = old.stations
-	s.knots = old.knots
-	var was := _list_of(old, p)
-	var list := was.duplicate()
-	if here:
-		list.append(p)
-	else:
-		list.erase(p)
-	if is_same(was, old.skins):
-		s.skins = list
-	elif is_same(was, old.decks):
-		s.decks = list
-	elif is_same(was, old.inner):
-		s.inner = list
-	elif is_same(was, old.trims):
-		s.trims = list
-	elif is_same(was, old.bulks):
-		s.bulks = list
-	elif is_same(was, old.other):
-		s.other = list
-	else:
-		s.masts = list
-	_seen.ship = s
 
 
 ## Все детали судна, что строится на берегу. Длина его не ограничена, поэтому круг растёт, пока не накроет весь киль.
@@ -2084,9 +2031,7 @@ static func gaps(s: Ship) -> Array:
 
 ## Первый шпангоут задал обводы: киль их запоминает и получает штевни под стать борту.
 static func placed(item: String, data: Dictionary, t: Build.Piece) -> void:
-	# Простую доску на берегу остов уже учёл сам, см. changed.
-	if t == null or t.v != null or item == "rib" or data.get("form", "") in ["port", "coam", "balcony", "turret"]:
-		touch()
+	touch()
 	if data.get("form", "") == "port":
 		clear(t, data)
 	if data.get("form", "") == "coam":

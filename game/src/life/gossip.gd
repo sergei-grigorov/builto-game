@@ -218,14 +218,13 @@ func _mates(v: Dictionary, what: String) -> bool:
 
 
 ## Чужую вещь тронули: считается, только если это видел кто-то из жителей.
-## whose - чьё это, если известно: силки деревня ставит и дальше шестидесяти метров, и там кражу не замечал никто. Пусто - чья земля.
-func spoil(p: Vector3, what: String, k: int, info := {}, whose := {}) -> void:
-	var v := whose if not whose.is_empty() else G.folk.at(p, 60.0)
+func spoil(p: Vector3, what: String, k: int, info := {}) -> void:
+	var v := G.folk.at(p, 60.0)
 	if v.is_empty():
 		return
 	info.at = p
 	if what == "steal":
-		G.folk.outcry.deed("steal", p, null, {}, whose)
+		G.folk.outcry.deed("steal", p)
 		for id: String in info.get("things", {}):
 			Outcry.rob(v, id, int(info.things[id]))
 	if what == "break" and not info.has("parts"):
