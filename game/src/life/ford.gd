@@ -57,19 +57,12 @@ static func _ashore(x: float, y: float, z: float) -> float:
 		flat += int(not G.ray(o + Vector3(0, 0.12, 0), o - Vector3(0, 0.12, 0), G.LAYER_BUILD).is_empty())
 	if flat < 3:
 		return -1000.0
-	return top if by_water(x, z) else -1000.0
-
-
-## Есть ли вода здесь или в семи метрах вокруг.
-static func by_water(x: float, z: float) -> bool:
-	if G.world.water_level(x, z) > -900.0:
-		return true
 	for r: float in [3.0, 7.0]:
 		for d in NEAR:
 			var o := Vector2(d).normalized() * r
 			if G.world.water_level(x + o.x, z + o.y) > -900.0:
-				return true
-	return false
+				return top
+	return -1000.0
 
 
 ## Перейдёт ли с одной высоты на другую. По земле - хоть в горку, на настил - только с такого же уровня.

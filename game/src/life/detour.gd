@@ -290,8 +290,8 @@ static func box(n: Node3D, cs: CollisionShape3D) -> Array:
 ## Отобрать те, что рядом с дорогой и на той же высоте.
 static func _sift(out: Array, all: Array, a: Vector2, b: Vector2, y: float) -> void:
 	for r: Array in all:
-		if r.is_empty() or r.size() > 7 and y > float(r[7]) - 0.5:
-			continue  # это сваи под настилом, а он идёт по настилу
+		if r.is_empty():
+			continue
 		var c := G.flat((r[3] as Transform3D).origin)
 		var far := 7.0 + maxf(r[1], r[2])
 		if c.distance_squared_to(Geometry2D.get_closest_point_to_segment(c, a, b)) < far * far and absf(float(r[6]) - y) < (3.0 if r[5] == "ship" else 1.7):
@@ -349,35 +349,7 @@ static func _region(ids: Array) -> Array:
 
 
 static func _joined(foot: Array) -> Array:
-	var piles := foot.filter(func(r: Array) -> bool: return r.size() > 7)
-	if piles.is_empty():
-		return _lump(foot) if foot.size() <= MANY else _raster(foot)
-	# Сваи моста сливают отдельно от прочего: тому, кто на мосту, они не преграда.
-	var rest := foot.filter(func(r: Array) -> bool: return r.size() <= 7)
-	var out := _lump(rest) if rest.size() <= MANY else _raster(rest)
-	for r: Array in _lump(piles.duplicate()):
-		var top := INF
-		for q: Array in piles:
-			if Route.gap(r, (q[3] as Transform3D).origin) < 0.05:
-				top = minf(top, float(q[7]))
-		out.append(r.slice(0, 7) + [top])
-	return out
-
-
-## Верх настила, что лежит на этой свае. -INF - не свая.
-static func _deck_on(p: Build.Piece, top: float) -> float:
-	var o := p.xf.origin
-	if not Ford.by_water(o.x, o.z):
-		return -INF
-	for id in G.build.structure.near(Vector3(o.x, top, o.z), 0.7):
-		var q: Build.Piece = G.build.parts.get(id)
-		if q == null or q == p or absf(q.xf.basis.y.y) < 0.9 or q.size.y > 0.3 or q.size.x * q.size.z < 0.4 or q.fix != "":
-			continue
-		var l := q.xf.affine_inverse() * Vector3(o.x, q.xf.origin.y, o.z)
-		var up := q.xf.origin.y + q.size.y * 0.5
-		if absf(l.x) < q.size.x * 0.5 + 0.15 and absf(l.z) < q.size.z * 0.5 + 0.15 and up > top - 0.05 and up < top + 0.45:
-			return up
-	return -INF
+	return _lump(foot) if foot.size() <= MANY else _raster(foot)
 
 
 ## След одной детали. Пусто - через неё перешагивают, проходят под ней или по ней ходят.
@@ -398,9 +370,7 @@ static func _foot(p: Build.Piece) -> Array:
 	var hx := (absf(b.x.dot(x)) * p.size.x + absf(b.y.dot(x)) * p.size.y + absf(b.z.dot(x)) * p.size.z) * 0.5
 	var hz := (absf(b.x.dot(z)) * p.size.x + absf(b.y.dot(z)) * p.size.y + absf(b.z.dot(z)) * p.size.z) * 0.5
 	var tent: bool = p.data.has("tent") or p.data.has("halt") or p.data.has("trek") or p.item in ["bough", "bough_fir"]
-	var foot := _slab(Transform3D(Basis(x, Vector3.UP, z), Vector3(o.x, g, o.z)), hx, hz, "hut" if tent else "")
-	var deck := _deck_on(p, o.y + hy) if not tent else -INF
-	return foot + [deck] if deck > -INF else foot
+	return _slab(Transform3D(Basis(x, Vector3.UP, z), Vector3(o.x, g, o.z)), hx, hz, "hut" if tent else "")
 
 
 ## Соседние детали - одно целое, если вместе они занимают немногим больше, чем порознь: шалаш - один след, а угол изгороди - два.

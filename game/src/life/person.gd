@@ -766,18 +766,6 @@ func hull() -> Vehicle:
 
 
 var boarding: Boarding = null  # перебирается через борт
-## Верх земли, на которой стоял бы тот, чьи ноги на высоте y. Сами ноги уже в толще - верх той земли, что над ними.
-static func _soil(x: float, z: float, y: float) -> float:
-	var up := y + 1.2
-	if G.world.density(Vector3(x, y + 0.3, z)) > 0.0:
-		up = y + 0.3
-		for i in 60:
-			up += 0.25
-			if G.world.density(Vector3(x, up, z)) <= 0.0:
-				break
-	return G.world.surface(x, z, up)
-
-
 var _thin := 0.0  # с: столько не доверяет сетке земли
 
 
@@ -1350,9 +1338,8 @@ func _each_step(dt: float) -> void:
 	if is_on_floor() and not is_on_wall() and sp > 0.0:
 		_coast = Creature.coast(self, global_position - was, _span, INF if led else maxf(sp, G.flat(velocity).length()), _tilt)
 	_face()
-	if (global_position.y < was.y - 0.05 or velocity.y < -2.5) and not is_on_floor():
-		# Считают от того места, где он был до шага: после загрузки один шаг бывает длинным, и за него уходил в землю на три метра.
-		var y := _soil(global_position.x, global_position.z, was.y)
+	if velocity.y < -2.5 and not is_on_floor():
+		var y := G.world.surface(global_position.x, global_position.z, global_position.y + 1.2)
 		if global_position.y < y - 0.2 and G.world.density(global_position + Vector3(0, 0.1, 0)) > 0.0:
 			# Земля здесь есть, а сетки под ногами ещё нет: дальше идёт по высотам, а не падает сквозь неё.
 			global_position.y = y + 0.03
