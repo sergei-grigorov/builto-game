@@ -159,26 +159,6 @@ func run(t: Node, seed_v: int) -> void:
 			if not lost.is_empty():
 				print("    упало: ", lost.slice(0, 12))
 			t.ok(up == list.size(), "мостки %s: деталей %d, стоит %d" % [m, list.size(), up])
-			# Суда обходят пристань по Dockside._built: там должна быть вся она, какой построена, и ничего лишнего.
-			var bare := {"id": "wharf_test", "shore": w.shore, "yard": w.get("yard", []), "done": ["pier", "wharf"]}
-			var known := Dockside._built(bare)
-			var out := []
-			var used := {}
-			for q: Array in list:
-				var o: Vector3 = (q[1] as Transform3D).origin
-				if o.y - tr.origin.y > 1.2:
-					continue  # кран и бочки выше борта лодки
-				var at := G.flat(o)
-				var hit := -1
-				for i in known.size():
-					var d := at - (known[i][0] as Vector2)
-					if absf(d.dot(known[i][1])) < float(known[i][3]) + 0.35 and absf(d.dot(known[i][2])) < float(known[i][4]) + 0.35:
-						hit = i
-						used[i] = true
-				if hit < 0:
-					out.append([q[0], (tr.affine_inverse() * o).snappedf(0.1)])
-			t.ok(out.is_empty(), "мостки %s: суда знают их все, мимо %d %s" % [m, out.size(), out.slice(0, 6)])
-			t.ok(used.size() >= known.size() - 1, "мостки %s: и лишнего не обходят, участков %d, с досками %d" % [m, known.size(), used.size()])
 			await _see(t, Y, tr * Vector3(F._port_side(w) * 10.0, 0.6, -2.0), tr.basis * Vector3(F._port_side(w) * -9.0, 3.5, -10.0), "pt_wharf_" + m)
 	if only.contains("c"):
 		if w.has("lots"):

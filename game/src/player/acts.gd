@@ -533,24 +533,6 @@ func _scan() -> void:
 ## землю под ней, взгляд в колодец - ворот с ведром. Взялся за куст - в ответе он сам (plant), а место - на его листве.
 func see(from: Vector3, dir: Vector3) -> Dictionary:
 	var skip: Array[RID] = [G.player.get_rid()]
-	var got := _see(from, dir, skip)
-	var beside := {}
-	for i in 3:
-		var one: Variant = got.get("collider")
-		if not one is Person or (one as Person).shows(from, from + dir * REACH):
-			break
-		if beside.is_empty():
-			beside = got
-		skip.append((one as Person).get_rid())
-		got = _see(from, dir, skip)
-	# Мимо человека смотрят на вещь за ним. А когда там одна земля или пусто - на него самого.
-	if not beside.is_empty() and (got.is_empty() or got.get("collider") is CollisionObject3D and (got.collider as CollisionObject3D).collision_layer & G.LAYER_TERRAIN):
-		return beside
-	return got
-
-
-func _see(from: Vector3, dir: Vector3, skip: Array[RID]) -> Dictionary:
-	skip = skip.duplicate()
 	var h := G.ray(from, from + dir * REACH, G.SOLID | G.LAYER_BODY | G.LAYER_LOOSE, skip)
 	var lying := {}
 	for i in 4:

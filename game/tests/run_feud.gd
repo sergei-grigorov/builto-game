@@ -62,7 +62,6 @@ func _feud(t: Node, v: Dictionary) -> void:
 	t.ok(is_instance_valid(bad), "вредитель вышел: %s, %.0f м" % [bad.pname if bad else "-", bad.global_position.distance_to(c) if bad else 0.0])
 	Engine.time_scale = 2.0
 	for i in 60:
-		t.calm(P.global_position)
 		await t.sec(1.0)
 		if i % 6 == 0 and is_instance_valid(bad) and bad.brain:
 			print("      ", i, " до цели ", snappedf(Brain.to(bad, bad.brain.spot).length(), 0.1), " ударов ", bad.brain.hits, " осталось ", bad.brain.quota, " скор ", snappedf(bad.velocity.length(), 0.1), " бежит ", bad.brain.run, " замечен ", snappedf(bad.brain.noticed, 0.1), " задача ", bad.brain.task, " ", bad.state)
@@ -160,15 +159,7 @@ func _trek(t: Node, v: Dictionary) -> void:
 	var men: Array = G.folk.trek._men.get(tr.id, [])
 	var was := float(tr.at)
 	t.ok(men.size() == 3, "идут трое")
-	var way := []
-	for i in 6:
-		await t.sec(1.0)
-		if not men.is_empty() and is_instance_valid(men[0]):
-			var m: Person = men[0]
-			way.append("%d с: прошли %.1f, стоит %s, %s, ход %.1f, до игрока %.1f, упирался %.1f, отвернул %.1f, разговор %.1f, тревога %s, шаги %d" % [i + 1, float(tr.at) - was, m.global_position.snappedf(0.1), m.state, G.flat(m.velocity).length(), m.global_position.distance_to(P.global_position), m._stuck, m._veer, m._talk, m.alarm.get("do", "-"), m._steps.size()])
-	if float(tr.at) <= was + 4.0:
-		for l: String in way:
-			print("      ", l)
+	await t.sec(6.0)
 	t.ok(float(tr.at) > was + 4.0, "прошли %.1f м" % (float(tr.at) - was))
 	await t.put(G.folk.trek.place(tr) + Vector3(4.5, 0.5, 4))
 	await t.aim((men[0] as Person).global_position + Vector3(0, 1, 0))
@@ -184,6 +175,5 @@ func _trek(t: Node, v: Dictionary) -> void:
 		await t.sec(1.0)
 		await t.shot("v_camp")
 	G.sky.time = floorf(G.sky.time) + 1.28
-	# Перед дорогой костёр заливают: на это путникам даётся до пятнадцати секунд, см. Trek._leave.
-	await t.till(func() -> bool: return not G.folk.trek._camps.has(tr.id), 22.0)
+	await t.sec(3.0)
 	t.ok(not G.folk.trek._camps.has(tr.id), "утром снялись")
