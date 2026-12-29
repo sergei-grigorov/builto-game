@@ -260,6 +260,10 @@ func _fend(b: Mate, dt: float) -> void:
 	if _was_led:
 		_rest = 0.0
 		_asked = true
+	if gone <= 1.0 and _retrace(b):
+		_rest = 0.0
+		_away_t = 0.0
+		return  # вбок не пускает - назад, как вошли
 	if gone <= 1.0:
 		_asked = true
 		_tired = 60.0  # так не выйти: дают поискать дорогу, а не хватаются за шесты снова
@@ -994,9 +998,12 @@ func _outward(b: Mate) -> float:
 		return b.s.course
 	var best: float = b.s.course
 	var most := -1e9
+	var home := (_at - _goal) * Vector3(1, 0, 1)  # откуда только что вывели: туда, меж причалов, под парусами не возвращаются
+	home = home.normalized() if home.length() > v._len else Vector3.ZERO
 	for i in 24:
 		var a: float = b.s.course + i * TAU / 24.0
 		var score := _reach(a) - absf(angle_difference(b.s.course, a)) * 4.0 - (0.0 if b._sails_to(a) else 90.0)  # носом к ветру на канате оставить - паруса не возьмут
+		score -= maxf(0.0, Vector3(-sin(a), 0, -cos(a)).dot(home) - 0.2) * 150.0
 		if score > most:
 			most = score
 			best = a

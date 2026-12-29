@@ -2558,12 +2558,37 @@ func _port_side(v: Dictionary) -> float:
 	return -1.0 if not y.is_empty() and (t.affine_inverse() * Vector3(y[0], t.origin.y, y[1])).x > 0.0 else 1.0
 
 
+## Где идёт деревенская пристань: [по какую сторону от причала, где по каждому её пролёту начинается вода]. Считают один раз: по этой
+## линии её и строят, и обходят, см. Dockside._built.
+func _quay_line(v: Dictionary) -> Array:
+	if v.has("quay"):
+		return v.quay
+	var t := _shore_xf(v)
+	var side := _port_side(v)
+	var edge := []
+	var was := 0.0
+	for i in 8:
+		var got := 99.0
+		var z := 7.0
+		while z > -9.0:
+			var p := t * Vector3(side * (2.9 + i * 3.0), 0, z)
+			var l := G.world.water_level(p.x, p.z)
+			if l > -900.0 and G.world.height(p.x, p.z) < l - 0.2:
+				got = z
+				break
+			z -= 0.5
+		if got > 90.0:
+			break  # берег ушёл в сторону: дальше набережной нет
+		was = got if i == 0 else clampf(got, was - 1.0, was + 1.0)
+		edge.append(was)
+	var out := [side, edge]
+	if OS.get_thread_caller_id() == OS.get_main_thread_id():
+		v.quay = out
+	return out
+
+
 ## Набережная с той стороны от причала, где нет стапеля. У большого города - каменный порт, у остальных - мостки.
 func _quay(v: Dictionary, t: Transform3D, grand := false) -> void:
-	var y := _yard(v)
-	var side := 1.0
-	if not y.is_empty() and (t.affine_inverse() * Vector3(y[0], t.origin.y, y[1])).x > 0.0:
-		side = -1.0
 	if grand:
 		var q: Dictionary = v.get("port_site", {})
 		v.erase("port_site")
@@ -2583,22 +2608,10 @@ func _quay(v: Dictionary, t: Transform3D, grand := false) -> void:
 			v.queue = Port.plan(v, q)
 			v.site = f * Vector3(0, 0, 5.0)
 			return
-	var edge := []
-	var was := 0.0
-	for i in 8:
-		var got := 99.0
-		var z := 7.0
-		while z > -9.0:
-			var p := t * Vector3(side * (2.9 + i * 3.0), 0, z)
-			var l := G.world.water_level(p.x, p.z)
-			if l > -900.0 and G.world.height(p.x, p.z) < l - 0.2:
-				got = z
-				break
-			z -= 0.5
-		if got > 90.0:
-			break  # берег ушёл в сторону: дальше набережной нет
-		was = got if i == 0 else clampf(got, was - 1.0, was + 1.0)
-		edge.append(was)
+	v.erase("quay")
+	var line := _quay_line(v)
+	var side: float = line[0]
+	var edge: Array = line[1]
 	# Из чего мостки: у кого что под рукой - брёвна, доски или камень.
 	var mats: Array = ["log", "plank", "block"] if v.style in ["wood", "stone"] else ["plank", "log"]
 	var list := Blueprint.port(edge, side, wharf_of if wharf_of != "" else "block" if v.style == "stone" and Ages.crafts(v) > 1 else mats[absi(hash(str(v.id) + "wharf")) % mats.size()])

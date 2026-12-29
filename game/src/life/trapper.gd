@@ -45,7 +45,7 @@ static func _round(own: String, q: Person, taken: Dictionary, fn: Callable, all 
 	var i := best.get_instance_id()
 	var box := {"sn": best}  # снимут, пока идёт, - замыкание не споткнётся
 	taken[i] = true
-	return [{"go": best.global_position, "r": 1.2, "do": "lift", "t": 2.2, "face": best.global_position, "carry": "", "wait": 160.0, "undo": func() -> void: taken.erase(i), "fn": func() -> void:
+	return [{"go": best.global_position, "r": 1.2, "do": "lift", "t": 2.2, "face": best.global_position, "carry": "", "wait": 160.0, "snare": true, "prey": best.r.s == "held", "undo": func() -> void: taken.erase(i), "fn": func() -> void:
 		taken.erase(i)
 		if is_instance_valid(box.sn) and not (box.sn as Node).is_queued_for_deletion() and q.global_position.distance_to((box.sn as Node3D).global_position) < 4.0:
 			fn.call(box.sn)}]

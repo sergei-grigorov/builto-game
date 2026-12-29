@@ -237,6 +237,9 @@ func _full(b: Dictionary, near: Vector3, but := {}) -> Array:
 	return out
 
 
+const WHARF := 11.0  # м: мостки деревенской пристани
+
+
 ## Что построено над водой: пирсы с площадками, склады на сваях, деревенские мостки.
 static func _built(b: Dictionary) -> Array:
 	var out := []
@@ -245,6 +248,16 @@ static func _built(b: Dictionary) -> Array:
 		if b.get("shore") != null and "pier" in b.get("done", []):
 			var w := G.folk._shore_xf(b)
 			out.append(_box(w * Vector3(0, 0, -float(Folk.PIER) * 0.5), w.basis.get_euler().y, float(Folk.PIER), 1.9))
+			if "wharf" in b.done:
+				# Пристань вдоль берега, и от каждого третьего пролёта - свои мостки в воду, см. Blueprint.port.
+				var line := G.folk._quay_line(b)
+				var yaw := w.basis.get_euler().y
+				for i in (line[1] as Array).size():
+					var x := float(line[0]) * (2.9 + i * 3.0)
+					var z := float(line[1][i])
+					out.append(_box(w * Vector3(x, 0, z - 0.85), yaw, 3.1, 3.0))
+					if i % 3 == 1:
+						out.append(_box(w * Vector3(x, 0, z - 2.75 - WHARF * 0.5), yaw, WHARF, 1.9))
 		return out
 	var piers := _piers(p)
 	for i in piers.size():

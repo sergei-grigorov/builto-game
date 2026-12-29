@@ -521,8 +521,14 @@ func _draft(t: Node, l: float) -> void:
 func _instant(y: Shipyard, only: Array) -> Dictionary:
 	var made := {}
 	y.brief = true
+	var since := Time.get_ticks_msec()
+	var spent := {"план": 0, "детали": 0}  # куда ушло время: у линкора деталей восемь тысяч
+	var told := since
 	for round in 80:
+		var t0 := Time.get_ticks_msec()
 		y.replan()
+		spent["план"] += Time.get_ticks_msec() - t0
+		t0 = Time.get_ticks_msec()
 		var did := 0
 		for st: String in only:
 			if Draft.why(st, y.ship(), y.o) != "":
@@ -539,6 +545,10 @@ func _instant(y: Shipyard, only: Array) -> Dictionary:
 					made[st] = int(made.get(st, 0)) + 1
 			if did > 0:
 				break
+		spent["детали"] += Time.get_ticks_msec() - t0
+		if Time.get_ticks_msec() - told > 20000:
+			told = Time.get_ticks_msec()
+			print("      собирают %d с, заход %d, поставлено %d, мс %s" % [(told - since) / 1000, round, made.values().reduce(func(a: int, b: int) -> int: return a + b, 0), spent])
 		if did == 0:
 			break
 	y.brief = false
