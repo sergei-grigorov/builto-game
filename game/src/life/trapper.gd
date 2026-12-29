@@ -40,12 +40,14 @@ static func _round(own: String, q: Person, taken: Dictionary, fn: Callable, all 
 			continue
 		if best == null or sn.global_position.distance_to(q.global_position) < best.global_position.distance_to(q.global_position):
 			best = sn
-	if best == null:
-		return []
+	return [] if best == null else _to(best, q, taken, fn)
+
+
+static func _to(best: Snares.Snare, q: Person, taken: Dictionary, fn: Callable) -> Array:
 	var i := best.get_instance_id()
 	var box := {"sn": best}  # снимут, пока идёт, - замыкание не споткнётся
 	taken[i] = true
-	return [{"go": best.global_position, "r": 1.2, "do": "lift", "t": 2.2, "face": best.global_position, "carry": "", "wait": 160.0, "undo": func() -> void: taken.erase(i), "fn": func() -> void:
+	return [{"go": best.global_position, "r": 1.2, "do": "lift", "t": 2.2, "face": best.global_position, "carry": "", "wait": 160.0, "snare": true, "prey": best.r.s == "held", "undo": func() -> void: taken.erase(i), "fn": func() -> void:
 		taken.erase(i)
 		if is_instance_valid(box.sn) and not (box.sn as Node).is_queued_for_deletion() and q.global_position.distance_to((box.sn as Node3D).global_position) < 4.0:
 			fn.call(box.sn)}]
@@ -295,7 +297,35 @@ static func village(c: Crew, q: Person) -> Array:
 			G.snd.at("creak", p, -10.0, 0.3)}]
 
 
+const TRIES := 3  # столько раз подряд идут к одной петле, а потом полторы минуты заняты другим: вдруг к ней не подойти
+
+
+## Добыча уже в петле, и за ней никто не идёт: это раньше охоты, стряпни, стройки и фонарей.
+static func first(q: Person) -> Array:
+	var c: Variant = q.village.get("crew")
+	if q.role != "hunter" or q.brain != null or q.guest or q.kid or q.state == "sleep" or not is_instance_valid(c) or Folk.storm():
+		return []
+	var h := G.sky.hour()
+	if h < 5.9 or h > 19.5:
+		return []
+	var own := str(q.village.id)
+	var crew := c as Crew
+	var now := Time.get_ticks_msec()
+	for sn: Snares.Snare in G.snares.list:
+		if sn.r.own != own or sn.r.s != "held" or crew._taken.has(sn.get_instance_id()) or not due(sn.r) or int(sn.get_meta("rest", 0)) > now or not G.terrain.loaded(sn.global_position):
+			continue
+		if crew.over.holds(q):
+			return []  # уплыл с артелью
+		var n := int(sn.get_meta("tries", 0)) + 1
+		sn.set_meta("tries", n % TRIES)
+		if n >= TRIES:
+			sn.set_meta("rest", now + 90000)
+		return _to(sn, q, crew._taken, func(o: Snares.Snare) -> void: _check(q.village, q, o))
+	return []
+
+
 static func _check(v: Dictionary, q: Person, sn: Snares.Snare) -> void:
+	sn.remove_meta("tries")
 	var r := sn.r
 	r.seen = G.sky.time
 	var st := Snares.load_of(r) if r.s == "held" and not sn.rotten() else {}
@@ -305,7 +335,12 @@ static func _check(v: Dictionary, q: Person, sn: Snares.Snare) -> void:
 	if st.is_empty():
 		return
 	var n := maxi(1, int(st.meat))
-	q._steps.assign([{"go": v.fire, "r": 2.6, "do": "drop", "t": 0.8, "face": v.fire, "carry": "beast" if Kitchen.fits(st.kind) else "carcass", "beast": st, "wait": 160.0, "fn": func() -> void:
+	# Отвлекли по дороге - туша ложится там, где он стоял, а не пропадает; подберут её как свою, см. Fare._due.
+	var lay := func() -> void:
+		var o := q.global_position + q.global_basis.z * -0.8
+		G.fauna.lay(st, Vector3(o.x, G.world.top(o.x, o.z) + 0.05, o.z))
+		(G.fauna.list[-1] as Creature).set_meta("free", true)
+	q._steps.assign([{"go": v.fire, "r": 2.6, "do": "drop", "t": 0.8, "face": v.fire, "carry": "beast" if Kitchen.fits(st.kind) else "carcass", "beast": st, "wait": 160.0, "prey": true, "late": true, "undo": lay, "fn": func() -> void:
 		if not Kitchen.feast(q, v, st if Kitchen.fits(st.kind) else {}):
 			Larder.add(v, n * 0.8)
 		v.stock["hide"] = int(v.stock.get("hide", 0)) + int(Species.ALL[st.kind].get("hide", 0))
