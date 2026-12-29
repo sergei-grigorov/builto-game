@@ -5,7 +5,6 @@ extends Brain
 ## прыгает: стоит на палубе, пока судно на виду. См. Person.depart.
 
 const LONG := 240.0  # с: дольше к одному месту не идут
-const MOST := 14  # больше уходящих сразу не держим: лишние - самые дальние, на кого не смотрят
 
 var goal := Vector3.INF
 var out := false
@@ -26,7 +25,7 @@ var _in := false  # уже у порога или за ним
 
 ## Кому уходить пешком: кто на виду. Сидящих в лодке уводит сама лодка.
 static func wants(q: Person) -> bool:
-	if q.dead or not q.is_inside_tree() or not G.player.active or Rim.hidden(q.global_position):
+	if q.dead or not q.is_inside_tree() or not G.player.active or Rim.covered(q.global_position):
 		return false
 	return q._afloat or not Comings.aboard(q.global_position) or _deck(q) != null
 
@@ -38,7 +37,6 @@ static func _deck(q: Person) -> Vehicle:
 
 ## out - прочь из деревни, а не в дом.
 static func send(q: Person, out := false) -> void:
-	_thin()
 	var b := Leaver.new()
 	b.ghost = true
 	b.polite = true
@@ -94,22 +92,6 @@ func _aim(q: Person) -> void:
 	goal = q.global_position + d * 400.0
 
 
-## Уходящих слишком много: дальние и те, на кого не смотрят, уходят раньше.
-static func _thin() -> void:
-	var all := G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.brain is Leaver)
-	if all.size() < MOST:
-		return
-	var best: Person = null
-	var bd := 20.0
-	for q: Person in all:
-		var d := q.global_position.distance_to(G.player.global_position)
-		if d > bd and not Brain.seen(q.global_position + Vector3(0, 1, 0), Rim.MAN):
-			bd = d
-			best = q
-	if best:
-		best.brain.done = true
-
-
 ## Свободные доски рядом: не в банке, не в люке и не там, где уже стоит другой уходящий.
 func _clear_spot() -> void:
 	_to = _spot
@@ -134,7 +116,7 @@ func drive(q: Person, dt: float) -> Array:
 	_look -= dt
 	if _look < 0.0:
 		_look = 0.5
-		if Rim.hidden(q.global_position):
+		if Rim.covered(q.global_position):
 			done = true
 			return [Vector3.ZERO, 0.0]
 		_low = Boarding.sole(q.global_position) if deck == null and not _in and q._way.is_empty() else INF

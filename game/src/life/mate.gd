@@ -925,6 +925,12 @@ func _aboard(q: Person, dt: float) -> Array:
 			return _embark(q, a)
 		afoot = false
 		_trek = 0.0
+		if not walks and _over_deck(a) and not q.newborn() and not Rim.blind(q.global_position):
+			# Стоит на палубе на виду: место ему дали новое, и он до него идёт, а не оказывается там через всё судно.
+			var on := Mate.on_deck(ship, a)
+			if absf(on.y - a.y) < 1.2:
+				a = on
+				walks = true
 		post = _station()
 		_goal = {}
 		_post = {}
@@ -1612,9 +1618,11 @@ func _shoal(want: float, fw: Vector3, dt: float) -> float:
 	var far := ship._len * 0.5 + 12.0 + way * clampf(ship._len * 0.6, 7.0, 16.0)
 	var here := _deep(Vector3.ZERO, 0.0)
 	s.lee = here >= need and (_deep(fw, ship._len * 0.5 + 6.0 + way * 5.0, 4.0) < need or _planks(fw, ship._len * 0.5 + 4.0 + way * 4.0))
-	if here < need or _clear(want, far) >= need:
+	if here < need:
+		return _brink(want, fw, here, way)
+	if _clear(want, far) >= need:
 		_alt = INF
-		return want  # уже на мелком: выводит Pilot или паруса
+		return want
 	if _alt != INF and _clear(_alt, far) >= need and _sails_to(_alt):
 		return _alt
 	# Сперва туда, куда несут паруса, но не назад; потом против ветра на вёслах, если есть кому грести: носом к ветру под парусами судно стоит.
@@ -1649,6 +1657,31 @@ func _shoal(want: float, fw: Vector3, dt: float) -> float:
 	s.go = false
 	_alt = INF
 	G.say(Lang.t("%s: кругом мель, дальше не пойдём! Ложимся в дрейф") % m.name, "bad")
+	return want
+
+
+## Уже на мелком, но ещё на плаву: к берегу и к мосткам на нём не прут, а берут ближайший курс, где не мельче, чем здесь. Такого для
+## парусов нет - по дороге капитана ведут шестами. На грунте или мимо дороги выводит Pilot или паруса, как придётся.
+func _brink(want: float, fw: Vector3, here: float, way: float) -> float:
+	_alt = INF
+	if here < ship.draft() + 0.05 or Pilot._way_of(self).is_empty():
+		return want
+	var far := ship._len * 0.5 + 5.0 + way * 4.0
+	var road := Pilot._way_of(self)
+	if road.size() == 1:
+		far = minf(far, G.flat((road[0] as Vector3) - ship.global_position).length())  # за местом, куда идут, и берег, и причал
+	var free := func(d: Vector3) -> bool: return _deep(d, far, 3.0) >= here - 0.1 and not _planks(d, far)
+	s.lee = not free.call(fw)
+	for i in 12:
+		for side: float in [1.0, -1.0]:
+			var yaw := wrapf(want + side * i * 0.2, -PI, PI)
+			if _sails_to(yaw, false) and free.call(Vector3(-sin(yaw), 0, -cos(yaw))):
+				if s.lee and absf(angle_difference(ship.global_rotation.y, yaw)) > 0.9 and ship.pilot and ship.pilot.beg():
+					return want  # под берегом круто не развернуться
+				_alt = yaw if i > 0 else INF
+				return yaw
+	if ship.pilot and ship.pilot.beg():
+		s.lee = true
 	return want
 
 

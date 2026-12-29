@@ -200,6 +200,10 @@ func _hut(t: Node) -> void:
 	for p: Build.Piece in V.parts.duplicate():
 		if p.item == "trestle":
 			V._free_part(p)
+	# Доски привязаны там, куда упали, - бывает, что и под вторыми козелками: на груз их не ставят. Освобождаем место, как сделал бы игрок.
+	for p: Build.Piece in V.parts.duplicate():
+		if p.item == "lashed" and Vector2(p.xf.origin.x + 0.55, p.xf.origin.z + 0.6).length() < p.size.length() * 0.5 + 0.7:
+			V._free_part(p)
 	await stand(0.9, 0.0)
 	for z: float in [1.6, -0.6]:
 		var n := has("trestle")

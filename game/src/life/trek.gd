@@ -178,6 +178,9 @@ func _step(t: Dictionary, dt: float) -> void:
 	var on := _men.has(t.id) or _camps.has(t.id)
 	# На виду никто не появляется: пока игрок смотрит, путник идёт по часам. Посреди реки его тоже не ставят.
 	var from := Rim.entry(p) if not on and float(t.stay) <= 0.0 and Seaway.depth(p) < 0.4 else p
+	if _thinned(t):
+		_drop(t)  # погибли в дороге все: идти некому
+		return
 	var near := Rim.near(p, true) if on else from != Vector3.INF and Seaway.depth(p) < 0.4 and Rim.near(p, true)
 	var gone := maxf(0.0, G.sky.time - float(t.get("last", G.sky.time)))
 	t.last = G.sky.time
@@ -265,6 +268,26 @@ static func _sum(a: Dictionary, b: Dictionary) -> Dictionary:
 			if int(d[id]) > 0:
 				out[id] = int(out.get(id, 0)) + int(d[id])
 	return out
+
+
+## Погибших в дороге вычёркивают, и вперёд встаёт следующий: шёл первым один, и без него отряд до самого ухода игрока топтался на
+## месте. true - не осталось никого.
+func _thinned(t: Dictionary) -> bool:
+	if not _men.has(t.id):
+		return false
+	var men: Array = _men[t.id]
+	var live := men.filter(func(q: Variant) -> bool: return is_instance_valid(q) and not (q as Person).is_queued_for_deletion())
+	if live.size() == men.size():
+		return false
+	t.n = int(t.n) - (men.size() - live.size())
+	_came[t.id][0] = int(_came[t.id][0]) - (men.size() - live.size())
+	var left: Array[Person] = []
+	left.assign(live)
+	_men[t.id] = left
+	for i in left.size():
+		if left[i].brain is Walker:
+			(left[i].brain as Walker).i = i
+	return int(t.n) <= 0
 
 
 func _show(t: Dictionary, p: Vector3, a: Dictionary) -> void:

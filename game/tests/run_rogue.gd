@@ -87,7 +87,13 @@ func _folks() -> Array:
 
 
 func _seen(p: Vector3) -> bool:
-	return not Rim.unseen(p) and p.distance_to(P.global_position) < 30.0 and G.ray(P.eye(), p + Vector3(0, 1.2, 0), G.LAYER_TERRAIN | G.LAYER_BUILD).is_empty()
+	# Тем же взглядом, что и сама игра: дома, свёрнутые в модель, тоже заслоняют, а спящий не видит ничего.
+	return p.distance_to(P.global_position) < 30.0 and not Rim.covered(p)
+
+
+## Погиб: тело лежит на месте, см. Farewell.
+func _fallen(name_: String) -> bool:
+	return F.farewell.list.any(func(r: Variant) -> bool: return is_instance_valid(r) and r.who == name_)
 
 
 ## Кто из них мой: стража, суд, соседи. Остальных пришлых ведёт ветка деревни, о них только сообщают.
@@ -128,9 +134,9 @@ func _guard() -> void:
 		for id: int in _near:
 			if not now.has(id) and _near[id][2] and not _mine(_near[id]):
 				print("    чужой пропал на глазах: ", _near[id])
-			elif not now.has(id) and _near[id][2]:
+			elif not now.has(id) and _near[id][2] and not Rim.covered(_near[id][1]) and not _fallen(_near[id][0]):
 				_blame("пропал на глазах %s" % [_near[id]])
-			elif now.has(id) and _near[id][2] and (now[id][2] or P.global_position.distance_to(_at) < 1.0) and (now[id][1] as Vector3).distance_to(_near[id][1]) > 4.5:
+			elif now.has(id) and _near[id][2] and not Rim.covered(_near[id][1]) and (now[id][2] or P.global_position.distance_to(_at) < 1.0) and (now[id][1] as Vector3).distance_to(_near[id][1]) > 4.5:
 				_blame("перенёсся %s" % [now[id]])
 		if not _near.is_empty():
 			for id: int in now:

@@ -86,6 +86,24 @@ static func blind(p: Vector3) -> bool:
 	return true
 
 
+## Можно ли человеку пропасть здесь: далеко или за преградой. Одного «за спиной» мало: игрок обернётся, а там никого.
+static func covered(p: Vector3) -> bool:
+	if _fresh > 0.0 or G.player.asleep:
+		return true
+	var eye := G.player.camera.global_position
+	var d := eye.distance_to(p + Vector3(0, 1.0, 0))
+	if d > LEAP:
+		return true
+	if d < 3.2:
+		return false
+	if hill(eye, p + Vector3(0, 1.65, 0)):
+		return true
+	for h: float in [1.65, 1.0, 0.4]:
+		if G.ray(eye, p + Vector3(0, h, 0), G.LAYER_TERRAIN | G.LAYER_BUILD | G.LAYER_WARD | G.LAYER_VEHICLE).is_empty():
+			return false
+	return true
+
+
 ## Переставить с места на место: не должно быть видно ни того, ни другого.
 static func leap(a: Vector3, b: Vector3) -> bool:
 	return blind(a) and blind(b)

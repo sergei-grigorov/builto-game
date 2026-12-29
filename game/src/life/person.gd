@@ -1982,7 +1982,7 @@ func _give_way(dir: Vector3, sp: float) -> Array:
 	if sp > 0.0 and u != Vector3.ZERO:
 		_aside = false
 		if _press > 0.0:
-			if r > 0.8 or u.dot(out) > 0.0:
+			if r > (0.8 if busy or not _gate.is_empty() else 1.0) or u.dot(out) > 0.0:  # без дела и на улице ближе шага не протискиваются
 				return [dir, sp * 0.8, Vector3.ZERO]
 			if (me + dir).length() < 0.8:
 				return [Vector3.ZERO, 0.0, Vector3.ZERO]  # игрок стоит на самом месте: ближе уже некуда
@@ -2040,7 +2040,9 @@ func _give_way(dir: Vector3, sp: float) -> Array:
 		var q := step.rotated(Vector3.UP, a)
 		var c := global_position + Vector3(0, 0.6, 0)
 		var at := global_position + q * 0.8
-		if q.dot(out) > -0.3 and G.world.water_level(at.x, at.z) < G.world.surface(at.x, at.z, global_position.y + 1.0) + 0.7 and G.ray(c, c + q * 0.7, collision_mask, [get_rid()]).is_empty():
+		# Щупают по ширине плеч: луч из середины проходил мимо угла стены, а тело упиралось в него, и он стоял вплотную.
+		var arm := Vector3.UP.cross(q) * 0.26
+		if q.dot(out) > -0.3 and G.world.water_level(at.x, at.z) < G.world.surface(at.x, at.z, global_position.y + 1.0) + 0.7 and [Vector3.ZERO, arm, -arm].all(func(o: Vector3) -> bool: return G.ray(c + o, c + o + q * 0.7, collision_mask, [get_rid()]).is_empty()):
 			_aside = true
 			_yaw = lerp_angle(_yaw, atan2(me.x, me.z), lag(0.12))
 			return [q, clampf(run.length() * lerpf(1.25, 0.95, near), 1.2, 3.2), q]

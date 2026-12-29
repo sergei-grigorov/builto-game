@@ -1021,10 +1021,14 @@ func _lead(b: Mate, dt: float) -> void:
 		_from = to
 		if lane[0][2]:
 			b.s.course = wrapf(yaw, -PI, PI)
+		var turned: bool = lane[0][2]
 		lane.pop_front()
 		_best = 1e9
 		_vain = 0.0
 		_moor(false)
+		if lane.is_empty() and not turned and not _route.is_empty() and v._len < 24.0 and absf(angle_difference(v.global_rotation.y, b.s.course)) > 0.3:
+			lane.append([c, b.s.course, true])  # в протоке паруса ставят, когда нос уже по дороге: разворот на ходу кончается на другом берегу
+			return
 		if lane.is_empty():
 			if _log:
 				print("      РУЛЬ вышли, место ", c.snappedf(0.1), ", курс %d°, чисто %.0f м" % [int(rad_to_deg(b.s.course)), _reach(b.s.course)])
