@@ -174,6 +174,11 @@ func _kitchen(t: Node, Y: RefCounted, v: Dictionary) -> void:
 		t.ok(busy.size() > 0 and meat > 1, "готовят: поваров %d, на вертеле %d куска" % [busy.size(), meat])
 		if not many:
 			t.ok(own.is_empty(), "мест хватает - нового костра нет")
+			if hearth.lit or hearth.coals > 0.0 or hearth.fuel <= 0.0:
+				print("    горит %s, угли %.0f, дров %.0f, зола %d, занят %s, брошен %s, у огня %s" % [hearth.lit, hearth.coals, hearth.fuel, hearth.ash, Kitchen.held(hearth), hearth.has_meta("spent"), Kitchen._at(hearth)])
+				for q in G.folk.people:
+					if is_instance_valid(q) and q.village == v and q.global_position.distance_to(v.fire) < 15.0:
+						print("      %s: %s, до огня %.1f м, дела %s" % [q.pname, q.state, q.global_position.distance_to(v.fire), q._steps.map(func(e: Dictionary) -> String: return str(e.get("do", "")))])
 			t.ok(acts.has("quench") and not hearth.lit and hearth.coals <= 0.0, "после готовки огонь залили")
 			t.ok(acts.has("rake") and hearth.ash == 0, "и золу выгребли")
 			t.ok(hearth.fuel > 0.0 and hearth.ignite(), "разжечь можно снова")

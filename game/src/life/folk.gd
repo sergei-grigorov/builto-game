@@ -2274,7 +2274,7 @@ func _hearths(v: Dictionary, from := 0, us := 0) -> int:
 				f.ignite()
 			elif want:
 				f.fuel = maxf(f.fuel, 120.0)
-			elif f.lit and f.fuel > 20.0:
+			elif f.lit and f.fuel > 20.0 and not Kitchen.held(f):  # в обед на нём готовят: он гас под поваром и дотлевал ничей
 				f.fuel = 20.0
 	var dark := h > 17.5 or h < 6.5
 	for i in range(from, mini((v.done as Array).size(), (v.plots as Array).size())):
