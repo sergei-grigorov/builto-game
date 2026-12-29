@@ -79,6 +79,7 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(back >= 1, "ходили за лесом и вернулись: %d" % back)
 	t.ok(brought >= Lumber.EACH, "принесли брёвен: %.0f" % brought)
 	t.ok((v.done as Array).size() > done, "деревня растёт: построек было %d, стало %d" % [done, (v.done as Array).size()])
+	gone = gone.slice(mini(gone.size(), F.defend.lost.filter(func(e: Dictionary) -> bool: return e.v == v.id).size()))  # кого задрал зверь, того лес не губил: этим занят defend
 	t.ok(gone.all(func(g: Array) -> bool: return float(g[1]) >= Kin.LAST and not g[2]) and int(v.pop) >= 4, "никто не сгинул в лесу и до срока: было %d, стало %d, не стало %d" % [pop, int(v.pop), gone.size()])
 	t.ok(close > 40.0, "возвращаются издали: ближе %.0f м не появлялись" % close)
 	var twice := {}

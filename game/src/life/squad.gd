@@ -1702,9 +1702,21 @@ func _camped() -> void:
 				m.job = "make"  # крыша есть - назад к заготовкам
 
 
+## Ближайшее сухое место, где вокруг хватит земли на костёр и шалаши. INF - до берега далеко.
+static func _ashore(at: Vector3) -> Vector3:
+	for r in range(4, 21, 2):
+		for i in 16:
+			var p := at + Vector3(cos(i * TAU / 16.0), 0, sin(i * TAU / 16.0)) * r
+			if range(8).all(func(k: int) -> bool: return G.world.water_level(p.x + cos(k * TAU / 8.0) * 4.0, p.z + sin(k * TAU / 8.0) * 4.0) < -900.0) and G.world.water_level(p.x, p.z) < -900.0:
+				return Vector3(p.x, G.world.top(p.x, p.z), p.z)
+	return Vector3.INF
+
+
 func make_camp(at: Vector3) -> String:
 	if G.world.water_level(at.x, at.z) > -900.0:
-		return Lang.t("Здесь вода, лагерь ставят на берегу")
+		at = _ashore(at)  # стоя по щиколотку в воде, показывают на берег рядом
+		if at == Vector3.INF:
+			return Lang.t("Здесь вода, лагерь ставят на берегу")
 	if not camp.is_empty():
 		return Lang.t("Лагерь уже стоит. Сними его, потом ставь новый")
 	# Костёр игрока рядом - лагерь ставят вокруг него, второго не разводят.
