@@ -178,17 +178,21 @@ func _go_up(k: String, v: Vehicle, p: Build.Piece) -> void:
 	await T.put(Vector3(low.x, G.water.level(low) - 1.35, low.z))
 	var up := false
 	var i := 0
+	var pushed := 0
 	while i < 250 and not up:
 		var o := v.global_transform.affine_inverse() * P.global_position
 		var d := v.global_transform * Vector3(0, o.y, p.xf.origin.z) - P.global_position
 		P.yaw = atan2(-d.x, -d.z)
 		P.pitch = 0.2
-		P.stick = Vector2.ZERO if P.deck == v and not P.climbing and not P.in_water and absf(o.x) < absf((p.xf * Vector3(0, p.size.y * 0.5, 0)).x) else Vector2(0, -1)
+		P.stick = Vector2.ZERO if P.deck == v and not P.climbing and not P.in_water and absf(o.x) < absf((p.xf * Vector3(0, p.size.y * 0.5, 0)).x) - 0.7 else Vector2(0, -1)
 		await T.sec(0.1)
+		pushed += int(P._hull != null)
 		up = P.deck == v and P.is_on_floor() and not P.climbing and not P.in_water
 		i += 1
 	P.stick = Vector2.ZERO
+	T.ok(pushed == 0, "%s: судно на якоре пловца от трапа не отодвигает: раз %d из %d" % [k, pushed, i])
 	if not up:
+		print("      судно толкает %s, его ход %s" % [P._hull != null, v.linear_velocity.snappedf(0.01)])
 		print("      не влез: силы %.0f, в воде %s, осел на %.2f, держится %s, до опоры %s" % [P.energy, P.in_water, P._level - P.global_position.y - 1.45, P._held.get("t", -1.0), Climb.find(P.global_position + Vector3(0, 0.9, 0), false, true).get("d", -1.0)])
 	await T.sec(1.0)
 	var o := v.global_transform.affine_inverse() * P.global_position

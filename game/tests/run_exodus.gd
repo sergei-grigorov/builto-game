@@ -117,7 +117,7 @@ func _house(t: Node, v: Dictionary) -> void:
 		d.erase("folk")
 		G.build.add(q[0], Transform3D(Basis.IDENTITY, at) * (q[1] as Transform3D), q[2], d, true)
 	G.folk.deeds._t = 0.0
-	await t.sec(0.3)
+	await t.till(func() -> bool: return G.folk.deeds.mine.has(v.id), 10.0)  # в городе тысячи деталей, смотрят их порциями по кадрам
 	t.ok(G.folk.deeds.mine.has(v.id), "хозяина помнят")
 	G.folk.deeds.mine[v.id].t = G.sky.time - 12.0
 	G.folk.deeds.claim(v)

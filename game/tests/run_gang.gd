@@ -158,7 +158,7 @@ func run(t: Node, seed_v: int) -> void:
 		N.list.clear()
 		await t.sec(1.0)
 		N.restore(keep)
-		b = N.list[0]
+		b = N.list.filter(func(q: Variant) -> bool: return q.me)[0]  # ватаг бывает две, наша - где игрок свой
 		t.ok(b.me and b.squad.mates.size() == n and b.squad.host == b and b.job.what == "wood", "сохранение: людей %d" % b.squad.mates.size())
 		await t.put(b.at + Vector3(7, 1.0, 7))
 		# Вожак мог отстать при переходе: доходит сам.

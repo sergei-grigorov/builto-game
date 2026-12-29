@@ -995,7 +995,7 @@ func _populate(v: Dictionary) -> void:
 		_lay(plan, str(_owner(v).id), _pose(spot, plan), func(s: Vehicle) -> void:
 			var t := _trip(_owner(v), v, s, plan, spot)
 			t.t = G.rng.randf_range(0.15, STAY)
-			_stock(t, s)
+			_stock(t, s, false)  # уложат один раз, без снятого
 			for id: String in (t.load as Dictionary).keys():
 				if G.rng.randf() < 0.4:
 					t.load.erase(id)  # это уже снято
@@ -1259,10 +1259,11 @@ func _found() -> void:
 
 
 ## Пустым в порт не ходят.
-func _stock(t: Dictionary, s: Vehicle) -> void:
+func _stock(t: Dictionary, s: Vehicle, show := true) -> void:
 	if (t.load as Dictionary).is_empty():
 		t.load = {["plank", "cloth", "salt", "rope"][G.rng.randi() % 4]: 10, "stone": 4}
-		G.folk.harbor._cargo(s, t.load)
+		if show:
+			G.folk.harbor._cargo(s, t.load)
 
 
 # --- постройка вне глаз

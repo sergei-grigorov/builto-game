@@ -239,6 +239,10 @@ func _crew() -> void:
 	# Второй раз плот уже есть: не вяжут, а сразу плывут.
 	G.sky.time = floorf(G.sky.time) + 0.33
 	var pile := C.pile
+	for q: Variant in men:
+		if is_instance_valid(q) and not (q as Person).dead:
+			q0 = q  # пока плавали, первый мог уйти из мира: у отпущенного движок падает на первом же вызове
+			break
 	q0._drop_steps()
 	q0._steps = C.over.open("log", at, q0)
 	var tied := int(C.over.rafts[0].tie)
