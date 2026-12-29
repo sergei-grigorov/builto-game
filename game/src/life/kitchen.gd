@@ -218,7 +218,9 @@ static func cook(q: Person, home: Vector3, reach: float, raw: String, n: int, mi
 			if got > 0:
 				fn.call(got)
 			if own and s == null or not needed(it, q, s):
-				q._steps.append_array(finish(q, it, s, own))})
+				q._steps.append_array(finish(q, it, s, own))
+			elif s:
+				it.set_meta("spent", true)})  # у огня ещё греются: зальёт, когда отойдут, см. tidy
 	return steps
 
 
@@ -441,7 +443,9 @@ static func roast(q: Person, f: Fire, p: Vector3, st: Dictionary, s: Squad, bite
 				if s:
 					s.add("bone", maxi(1, int(Species.ALL[st.kind].get("bone", 1))))
 			if not needed(it, q, s):
-				q._steps.append_array(finish(q, it, s))})
+				q._steps.append_array(finish(q, it, s))
+			elif s:
+				it.set_meta("spent", true)})
 	return steps
 
 
@@ -567,6 +571,13 @@ static func rake(_q: Person, f: Fire, s: Squad = null, undo := Callable()) -> Di
 ## Прибрать кострища, где зола уже горой. Пусто - всё чисто.
 static func tidy(q: Person, home: Vector3, reach: float, mine: Callable, s: Squad = null) -> Array:
 	for f in fires(home, reach, mine):
+		if not f.lit and f.has_meta("spent"):
+			f.remove_meta("spent")  # потух: снова разожгут - это уже другой огонь
+		if s and f.lit and f.has_meta("spent") and not f.boxed() and not needed(f, q, s):
+			# Отстряпал, а у огня тогда ещё сидели: теперь разошлись. Без этого он горел один, пока не выйдут дрова.
+			var out := finish(q, f, s)
+			out[0].go = f.global_position
+			return out
 		if f.ash >= FULL_ASH and not f.lit and f.coals <= 0.0 and not f.boxed():
 			var e := rake(q, f, s)
 			e.go = f.global_position

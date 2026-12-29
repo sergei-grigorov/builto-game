@@ -480,7 +480,7 @@ func _hoist(l: Dictionary, up: bool) -> void:
 func hand(q: Person, i: int, dt: float) -> Array:
 	var last := i == _need - 1 or i == 2
 	if last and _step in ["give", "take"] and is_instance_valid(ship) and (_climb_k > 0.0 or _wants_aloft()):
-		return _on_board(q, dt)
+		return _on_board(q, i, dt)
 	if not q._steps.is_empty():
 		# Пока лодка у берега, гребцы и сами носят.
 		q.collision_layer = G.LAYER_BODY
@@ -636,7 +636,7 @@ func _wants_aloft() -> bool:
 	return o.hands == 0 and not o.hatch.flat and not G.folk.freight.deck_job(o, true).is_empty()
 
 
-func _on_board(q: Person, dt: float) -> Array:
+func _on_board(q: Person, i: int, dt: float) -> Array:
 	var rail := (ship.global_transform.affine_inverse() * global_position)
 	var edge := Vector3(signf(rail.x) * ship._wide * 0.30, (o.hatch.deck as Vector3).y, clampf(rail.z, -ship._len * 0.3, ship._len * 0.3))
 	if _aloft == null:
@@ -646,7 +646,7 @@ func _on_board(q: Person, dt: float) -> Array:
 		_climb_k = clampf(_climb_k + dt / (-1.6 if _down else 1.6), 0.0, 1.0)
 		if _down and _climb_k <= 0.0:
 			_home_from_deck()
-		var a: Vector3 = seat(2 if _need > 2 else 1)[0]
+		var a: Vector3 = seat(i)[0]  # со своего места: когда гребцов двое, старший всё равно сидит на корме, а лез он с чужой банки в двух метрах
 		var b := ship.global_transform * edge
 		var p := a.lerp(b, smoothstep(0.55, 1.0, _climb_k))
 		p.y = lerpf(a.y, maxf(a.y, b.y) + 0.1, smoothstep(0.0, 0.7, _climb_k))

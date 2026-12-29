@@ -12,7 +12,6 @@ var O: Outcry
 var W: RefCounted  # ходьба из run_jail
 var v: Dictionary
 var _on := false
-var _near := {}
 var _at := Vector3.INF
 var _moved := 0
 var _bad := {}
@@ -96,11 +95,6 @@ func _fallen(name_: String) -> bool:
 	return F.farewell.list.any(func(r: Variant) -> bool: return is_instance_valid(r) and r.who == name_)
 
 
-## Кто из них мой: стража, суд, соседи. Остальных пришлых ведёт ветка деревни, о них только сообщают.
-func _mine(q: Array) -> bool:
-	return not q[3] in ["", "чужой разум"]
-
-
 static func _kind(b: Brain) -> String:
 	if b == null:
 		return ""
@@ -116,35 +110,54 @@ func _blame(what: String) -> void:
 	_bad[what] = int(_bad.get(what, 0)) + 1
 
 
+## Не пропал ли кто на глазах, не возник ли и не перескочил. Смотрит каждый шаг физики: за полсекунды человек успевал зайти за угол, и
+## то, что было с ним там, игрока уже не касалось, а записывали это как прыжок на виду.
+func _eyes() -> void:
+	var was := {}
+	while _on and is_instance_valid(T):
+		await T.get_tree().physics_frame
+		if not is_instance_valid(P) or G.player != P:
+			return
+		if not _on or _moved > 0:
+			was.clear()
+			continue
+		var now := {}
+		for q: Variant in F.people:
+			if is_instance_valid(q) and not (q as Person).dead and not (q as Person).is_queued_for_deletion() and (q as Person).is_inside_tree():
+				now[(q as Person).get_instance_id()] = [(q as Person).pname, (q as Person).global_position, _kind((q as Person).brain)]
+		for id: int in was:
+			var e: Array = was[id]
+			if not now.has(id):
+				if _seen(e[1]) and not _fallen(e[0]):
+					_tell("пропал на глазах", e)
+			elif (now[id][1] as Vector3).distance_to(e[1]) > 2.0 and (_seen(e[1]) or _seen(now[id][1])):
+				_blame("перенёсся на %.1f м %s" % [(now[id][1] as Vector3).distance_to(e[1]), now[id]])
+		if not was.is_empty():
+			for id: int in now:
+				if not was.has(id) and _seen(now[id][1]):
+					_tell("возник на глазах", now[id])
+		was = now
+
+
+## Своих - стражу, суд, соседей - в вину, а о чужих, которых ведёт ветка деревни, только сообщают.
+func _tell(what: String, e: Array) -> void:
+	if e[2] in ["", "чужой разум"]:
+		print("    чужой %s: " % what, e)
+	else:
+		_blame("%s %s" % [what, e])
+
+
 func _guard() -> void:
 	_on = true
+	_eyes()
 	while _on and is_instance_valid(T):
 		await T.sec(0.5)
 		if not is_instance_valid(P) or G.player != P:
 			return
 		if not _on or _moved > 0:
 			_moved = maxi(0, _moved - 1)
-			_near.clear()
 			_at = P.global_position
 			continue
-		var now := {}
-		for q: Person in F.people:
-			if is_instance_valid(q) and not q.dead and not q.is_queued_for_deletion():
-				now[q.get_instance_id()] = [q.pname, q.global_position, _seen(q.global_position), _kind(q.brain)]
-		for id: int in _near:
-			if not now.has(id) and _near[id][2] and not _mine(_near[id]):
-				print("    чужой пропал на глазах: ", _near[id])
-			elif not now.has(id) and _near[id][2] and not Rim.covered(_near[id][1]) and not _fallen(_near[id][0]):
-				_blame("пропал на глазах %s" % [_near[id]])
-			elif now.has(id) and _near[id][2] and not Rim.covered(_near[id][1]) and (now[id][2] or P.global_position.distance_to(_at) < 1.0) and (now[id][1] as Vector3).distance_to(_near[id][1]) > 4.5:
-				_blame("перенёсся %s" % [now[id]])
-		if not _near.is_empty():
-			for id: int in now:
-				if not _near.has(id) and now[id][2] and not _mine(now[id]):
-					print("    чужой возник на глазах: ", now[id])
-				elif not _near.has(id) and now[id][2]:
-					_blame("возник на глазах %s" % [now[id]])
-		_near = now
 		if _at != Vector3.INF and _at.distance_to(P.global_position) > 6.0:
 			_blame("игрока перенесли на %.1f" % _at.distance_to(P.global_position))
 		_at = P.global_position
@@ -239,7 +252,6 @@ func _calm() -> void:
 				q._get_up()
 				q.state = "idle"
 	G.told.clear()
-	_near.clear()
 	_moved = 8
 
 

@@ -108,7 +108,8 @@ func run(t: Node, seed_v: int) -> void:
 			if not is_instance_valid(o) or not is_same((o as Person).village, v):
 				continue
 			var q_ := o as Person
-			if q_.brain != null or q_._on or q_._steps.is_empty() or not q_._steps[0].get("do", "") in ["lift", "drop", "build"]:
+			# Прячутся от зверя - стоят с ношей, пока он рядом: это не топтание, и время тревоги не в счёт.
+			if q_.brain != null or not q_.alarm.is_empty() or q_._on or q_._steps.is_empty() or not q_._steps[0].get("do", "") in ["lift", "drop", "build"]:
 				spots.erase(q_)
 			elif not spots.has(q_) or G.flat(q_.global_position - (spots[q_][0] as Vector3)).length() > 3.0:
 				spots[q_] = [q_.global_position, i * 2]
