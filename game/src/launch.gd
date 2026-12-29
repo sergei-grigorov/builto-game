@@ -84,7 +84,8 @@ func _process(_dt: float) -> void:
 	var ready_ := _ready_n
 	_lock.unlock()
 	var t := float(Time.get_ticks_msec() - _from)
-	_bar.set("value", 0.96 * maxf(1.0 - exp(-2.2 * t / _last), 0.5 * ready_ / _wait.size()))
+	# Половина шкалы - по прочитанному, половина - по времени прошлого запуска: ровно, а не быстро вначале и ползком в конце.
+	_bar.set("value", 0.97 * (0.5 * ready_ / _wait.size() + 0.5 * minf(t / _last, 1.0)))
 	if ready_ < _wait.size():
 		return
 	for r in _readers:

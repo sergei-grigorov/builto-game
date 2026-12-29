@@ -668,6 +668,11 @@ func _riot(t: Node) -> void:
 	back.restore(JSON.parse_string(JSON.stringify(d)))
 	t.ok(back.court.mutiny.stage == 3 and back.court.mutiny.ask.what == c.mutiny.ask.what, "запись помнит требование")
 	G.sky.time = float(c.mutiny.ask.due) + 0.01
+	# Костёр у запаса: под стражей ведут к нему.
+	var fire := G.fires.make(t.ground(s.depot.x + 1.5, s.depot.z + 2.0), "campfire")
+	fire.fuel = 600.0
+	fire.rebuild()
+	fire.ignite()
 	for o: Dictionary in s.mates:
 		o.fed = G.sky.time
 	await t.sec(3.0)
@@ -699,6 +704,7 @@ func _riot(t: Node) -> void:
 	t.ok(go != Vector3.INF, "велят идти к огню, %s" % ("%.1f м" % go.distance_to(G.player.global_position) if go != Vector3.INF else "а куда - не сказали: шаг %s, %s" % [of(F.me), heard()]))
 	if go == Vector3.INF:
 		return
+	t.ok(fire.lit and go.distance_to(fire.global_position) < 4.0 and go.distance_to(G.player.global_position) > 2.4, "место у костра, %.1f м от огня, а не там, где стою" % go.distance_to(fire.global_position))
 	await shoot_me(t, "or_me_led")
 	await t.put(go + Vector3(0, 0.4, 0))
 	await wait(t, func() -> bool: return loose(F.me) or of(F.me) == "in", 30.0, 1.0)
@@ -718,6 +724,7 @@ func _riot(t: Node) -> void:
 	var rep := int(v.rep)
 	Exodus.bitter(v, "riot")
 	t.ok(int(v.rep) < rep and G.folk.gossip.acts.any(func(q: Dictionary) -> bool: return q.what == "riot"), "молва: %s, репутация %d, была %d" % [Gossip.WHAT.riot, int(v.rep), rep])
+	G.fires.drop(fire)
 
 
 ## Старший выгребает общий запас: дух падает, вернул - отпустило.
@@ -772,6 +779,13 @@ func _greed(t: Node) -> void:
 	var F := G.folk.culprit
 	t.ok(Brig.holds() and of(F.me, "k") == "steal" and s.mates.size() < 3 and G.player.bag.count("bread") == 0, "не вернул: не старший, под стражей за кражу, со мной %d, хлеба в мешке %d" % [s.mates.size(), G.player.bag.count("bread")])
 	if Brig.holds():
+		# Ни костра, ни лагеря рядом нет: сажают, где взяли, и говорят об этом.
+		for f: Fire in G.fires.list.duplicate():
+			if f.global_position.distance_to(G.player.global_position) < 80.0:
+				G.fires.drop(f)
+		var here := G.player.global_position
+		await wait(t, func() -> bool: return loose(F.me) or of(F.me) == "in", 60.0, 2.0)
+		t.ok(of(F.me) == "in" and G.vec(held(F.me).get("spot", [0, 0, 0])).distance_to(here) < 1.5 and Array(G.told).any(func(x: String) -> bool: return x.contains("Огня нет, садись тут")), "огня нет - сажают тут же и говорят: шаг %s, %s" % [of(F.me), heard()])
 		F.clear()
 	for b: Gang.Band in G.folk.gang.list.duplicate():
 		if b.squad.court.outlaw > 0.0:

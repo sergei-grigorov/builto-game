@@ -223,10 +223,16 @@ func _play(w: Dictionary) -> void:
 	add_child(cover)
 	_ui.queue_free()
 	_ui = null
+	var plan: Array[String] = ["сборка", "земля", "сетки", "краски", "лес", "дома"]
+	if not _ready_art:
+		plan.push_front("модели")
+	Pace.begin(str(w.dir) if str(w.dir) != "" else "new", plan)
+	var had := art
 	while not _ready_art:
-		(board.get_meta("bar") as Fence).value = art * Game.ART
+		Pace.put("модели", minf(0.99, (art - had) / maxf(0.01, 1.0 - had)))
+		(board.get_meta("bar") as Fence).value = Pace.value()
 		await get_tree().process_frame
-	(board.get_meta("bar") as Fence).value = Game.ART
+	Pace.put("модели", 1.0)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_game = Game.new()

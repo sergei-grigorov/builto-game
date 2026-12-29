@@ -171,6 +171,10 @@ func _step(r: Run, to: String) -> void:
 	if to != "march" and to != "part":
 		r.trail.clear()
 		r.lead.clear()
+	if to == "lead" and r.m.has("me") and r.m.held.how == "rope" and not r.m.held.has("spot"):
+		# Место выбирают сразу, как повели. Без него цель - там, где игрок стоит, и дело решал случай: успел конвойный выбрать место
+		# раньше счёта - вели, не успел - сажали где стоял, а сказано было идти.
+		r.m.held.spot = G.arr(_spot(r))
 	if to in ["seize", "lead", "out", "bring", "boat", "toil"]:
 		_man(r)
 
@@ -331,8 +335,9 @@ func _mind_me(r: Run, dt: float) -> void:
 			if _close(r, G.player, 1.8) or r.t > 25.0:
 				_arrived(r)
 		"lead":
-			if h.how == "rope" and not h.has("spot"):
+			if h.how == "rope" and not h.has("spot"):  # такая запись осталась от прежней сборки
 				h.spot = G.arr(_spot(r))
+				to = G.vec(h.spot)
 			# У костра точное место не важно: сел рядом - и ладно.
 			if p.distance_to(to) < (2.4 if h.how == "rope" else 1.5):
 				_arrived(r)
@@ -1571,15 +1576,32 @@ func _settled(r: Run, front: Person) -> bool:
 	return r.ready > 5.0
 
 
+## Есть ли куда вести игрока: горящий костёр или лагерь. Нет ни того, ни другого - сажают, где взяли.
+func hearth(p: Vector3) -> bool:
+	return not c.s.camp.is_empty() and (c.s.camp.at as Vector3).distance_to(p) < 60.0 or _blaze(p) != null
+
+
+func _blaze(p: Vector3) -> Fire:
+	var f: Fire = G.fires.near_lit(c.s.depot, 20.0) if c.s.depot != Vector3.INF and c.s.depot.distance_to(p) < 60.0 else null
+	return f if f else G.fires.near_lit(p, 30.0)
+
+
 ## Куда посадить: к огню, а нет его - рядом с запасом или там, где стоят.
 func _spot(r: Run) -> Vector3:
 	var p := c.at(r.m)
+	if r.m.has("me"):
+		r.m.held.erase("here")
+		if not hearth(p) and Exodus.land(p.x, p.z):
+			r.m.held.here = true  # скажут, что садиться тут
+			return p
 	var o: Vector3 = p
 	if str(r.m.get("job", "")) != "follow" and c.s.depot != Vector3.INF and c.s.depot.distance_to(p) < 60.0:
 		o = c.s.depot
 	if not c.s.camp.is_empty() and (c.s.camp.at as Vector3).distance_to(p) < 60.0:
 		o = c.s.camp.at
 	var f := G.fires.near_lit(o, 20.0)
+	if f == null and r.m.has("me") and c.s.camp.is_empty():
+		f = _blaze(p)
 	if f:
 		o = f.global_position
 	for i in 12:
