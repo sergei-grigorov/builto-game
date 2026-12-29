@@ -32,6 +32,12 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 			small = v
 		if port.is_empty() and v.has("port") and v.get("shore") != null:
 			port = v
+	if port.is_empty():
+		var D: RefCounted = load("res://tests/run_dockside.gd").new()
+		D.T = t
+		D.Y = load("res://tests/run_yard.gd").new()
+		port = await D._city()
+		G.sky.time = floorf(G.sky.time) + 1.40
 	for v: Dictionary in [small, port]:
 		if v.is_empty():
 			print("НЕТ МЕСТА")
@@ -60,6 +66,7 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 			var s := n as Vehicle
 			if s and not s.lost and s._len > 14.0 and (ship == null or s.global_position.distance_to(P.global_position) < ship.global_position.distance_to(P.global_position)):
 				ship = s
+		print("СУДНО ", ship != null, " ", G.game.vehicles.get_child_count())
 		if ship:
 			var x := ship.global_transform
 			var side := x.basis.x.normalized()

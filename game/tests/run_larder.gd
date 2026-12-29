@@ -363,7 +363,7 @@ func _talk(t: Node, v: Dictionary) -> void:
 	F.gossip.acts[0].t = G.sky.time - 0.1
 	F.gossip.acts[0].k = 10
 	for q in G.folk.people:
-		if q.village == v and not q.guest:
+		if q.village == v and not q.guest and q.state != "sleep":  # спящему не проболтаешься
 			for m: Dictionary in s.mates:
 				m.saw = {"steal": G.sky.time}
 				if s.person(m):

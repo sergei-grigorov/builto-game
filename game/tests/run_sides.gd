@@ -59,6 +59,8 @@ func _one(k: String, at: Vector3, home: Dictionary) -> void:
 	T.ok(not v.parts.any(func(p: Build.Piece) -> bool: return p.item == "ropeladder"), "%s: лишнего трапа среди деталей нет" % k)
 	await _hold(k, v)
 	await T.till(func() -> bool: return v.side_ladder != null and v.side_ladder._side == 0.0 and (not v.side_ladder.pieces.is_empty() or v.side_ladder._calm < 0.0), 40.0)
+	# Корпус лепит рабочий поток, а время здесь ускорено: пока он не готов, судна не видно целиком.
+	await T.till(func() -> bool: return v.visible and v.formed(), 90.0)
 	# Высокому борту и трап длинный: разматывается он не сразу.
 	await T.till(func() -> bool: return v.side_ladder == null or v.side_ladder.pieces.all(func(p: Build.Piece) -> bool: return is_instance_valid(v.side_ladder._rolled.get(p)) and (v.side_ladder._rolled[p] as Node3D).scale.y > 0.98), 12.0)
 	var rail := Freight.brim(v, 0.0) + v.global_position.y - G.water.level(v.global_position)

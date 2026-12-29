@@ -124,6 +124,12 @@ func run(t: Node, seed_v: int) -> void:
 	await t.put(c + Vector3(-16, 0.6, 0))
 	s.order({}, "follow", true)
 	var up: bool = await t.till(func() -> bool: return s.mates.all(func(m: Dictionary) -> bool: return s.person(m) and s.person(m).global_position.distance_to(P.global_position) < 7.0), 30.0)
+	if not up:
+		var near := G.fires.near_lit(P.global_position, 16.0)
+		print("      огонь рядом: ", "нет" if near == null else "%.1f м, %s" % [near.global_position.distance_to(P.global_position), near.kind])
+		for m: Dictionary in s.mates:
+			var q := s.person(m)
+			print("      ", m.name, " ", "нет тела" if q == null else "%s, до игрока %.1f, шаги %s, на судне %s" % [q.state, q.global_position.distance_to(P.global_position), q._steps.map(func(x: Dictionary) -> String: return str(x.get("do", "?"))), is_instance_valid((q.brain as Mate).ship)])
 	t.ok(up, "ночью встали и пришли")
 
 

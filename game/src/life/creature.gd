@@ -124,14 +124,17 @@ func look() -> Array:
 			var fine := Limbs.known(_sk.fine())
 			if far.is_empty() or fine.is_empty():
 				return []  # точки тела ещё спрашивают: пока годится и тело для столкновений
+		var bones := _sk.get_node_or_null("Bones") as MeshInstance3D
+		var bare := Sight.faces(bones.mesh) if bones else []
+		if bones and bare.is_empty():
+			return []  # и кости тоже: запомни их пустыми - остов так и пропускал бы взгляд в землю
 		_form_key = key
 		_form = []
 		if not far.is_empty():
 			_form.append([Sight.shell(Limbs.cast(far, _sk.stance())), _sk])
 			_finer(key)
-		var bones := _sk.get_node_or_null("Bones") as MeshInstance3D
 		if bones:
-			_form.append([Sight.faces(bones.mesh), bones])
+			_form.append([bare, bones])
 	return _form.map(func(q: Array) -> Array: return [q[0], (q[1] as Node3D).global_transform])
 
 

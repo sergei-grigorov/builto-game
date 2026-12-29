@@ -122,7 +122,7 @@ func _climb(t: Node, v: Vehicle, name: String, side: float) -> void:
 	print("      начал спуск в %.1f м от судна, теперь %s в осях судна, держится %s" % [far, _at(v).snappedf(0.01), P._held])
 	t.ok(not P.in_water and P.deck == v and _at(v).y < y0 + 1.6, "%s: спустился на судно, высота %.1f над палубой" % [tag, _at(v).y - y0])
 	# Из воды: подплыл к вантам, ухватился под русленем, поднялся и перелез внутрь.
-	var out: Vector3 = v.global_basis.z * side
+	var out: Vector3 = v.global_basis.x * side
 	P.deck = null
 	P.global_position = foot.call() + out * 1.0
 	P.global_position.y = G.water.level(P.global_position) - 1.45
@@ -135,7 +135,7 @@ func _climb(t: Node, v: Vehicle, name: String, side: float) -> void:
 	var way := []
 	for i in 60:
 		# Смотрит на борт: сами ванты у него над головой, и у пузатого судна их низ дальше от борта, чем пловец.
-		_face(P, (foot.call() as Vector3) - v.global_basis.z * side * 2.5 - P.global_position)
+		_face(P, (foot.call() as Vector3) - out * 2.5 - P.global_position)
 		await t.sec(0.1)
 		if P.climbing and P._held.get("net", false):
 			t0 = maxf(t0, float(P._held.t))
