@@ -87,3 +87,19 @@ static func told(name: String, frames: Array, most := 4) -> void:
 		keys.sort_custom(func(a: StringName, b: StringName) -> bool: return parts[a] > parts[b])
 		var made_: Dictionary = f[1][1]
 		print("ДОЛГИЙ %s: %.1f мс = %s; движок и отложенное %.1f; вставлено: %s%s" % [name, f[0], ", ".join(keys.map(func(k: StringName) -> String: return "%s %.1f" % [k, parts[k] / 1000.0])), left, ", ".join(made_.keys().map(func(k: StringName) -> String: return "%s %d" % [k, made_[k]])), f[2] if f.size() > 2 else ""])
+
+
+## Сколько каждая часть занимает в среднем за кадр: по самым долгим кадрам не видно, что считается всегда. frames - как у told.
+static func mean(name: String, frames: Array, most := 60) -> void:
+	var sum := {}
+	var top := {}
+	var hits := {}
+	for f: Array in frames:
+		for k: StringName in f[1][0]:
+			var us := int(f[1][0][k])
+			sum[k] = int(sum.get(k, 0)) + us
+			top[k] = maxi(int(top.get(k, 0)), us)
+			hits[k] = int(hits.get(k, 0)) + 1
+	var keys := sum.keys()
+	keys.sort_custom(func(a: StringName, b: StringName) -> bool: return sum[a] > sum[b])
+	print("СРЕДНЕЕ %s, мкс на кадр (худший; в скольких кадрах из %d): %s" % [name, frames.size(), ", ".join(keys.slice(0, most).map(func(k: StringName) -> String: return "%s %d (%d; %d)" % [k, sum[k] / maxi(1, frames.size()), top[k], hits[k]]))])

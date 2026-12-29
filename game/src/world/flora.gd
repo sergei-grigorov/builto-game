@@ -113,15 +113,17 @@ func _process(dt: float) -> void:
 
 func _each_frame(dt: float) -> void:
 	var began := Time.get_ticks_usec()
+	var since := Laps.open()
 	if _lawn != null:
 		_lawn.flush()
+	since = Laps.cut(&"лес: карта дёрна", since)
 	var held := _held
 	_held = []
 	for f: Callable in held:
 		f.call()
 	if not _swaps.is_empty():
 		_step_swaps(dt)
-	var since := Laps.open()
+	since = Laps.cut(&"лес: ждало ямы", since)
 	var quota := 1 if G.player and G.player.active else 6
 	var play: bool = G.player != null and G.player.active
 	var some: bool = not _steps.is_empty() or not _grown.is_empty() or not _stale.is_empty()
@@ -165,11 +167,12 @@ func _each_frame(dt: float) -> void:
 	Laps.shut(&"лес: даль", since)
 	since = Laps.open()
 	_fall(dt)
-	Laps.shut(&"лес: падает дерево", since)
+	since = Laps.cut(&"лес: падает дерево", since)
 	_veil_t -= dt
 	if _veil_t < 0.0 and G.player != null:
 		_veil_t = 0.12
 		_veil(G.player.eye())
+	since = Laps.cut(&"лес: деревья у глаз", since)
 	if not _fresh.is_empty():
 		_fresh_t -= dt
 		if _fresh_t < 0.0:
@@ -183,6 +186,7 @@ func _each_frame(dt: float) -> void:
 	if _look < 0.0:
 		_look = 0.12
 		_regrass()
+	since = Laps.cut(&"лес: трава", since)
 	_tick -= dt
 	if _tick < 0.0:
 		_tick = 2.0
@@ -190,6 +194,7 @@ func _each_frame(dt: float) -> void:
 		_rows = crops.keys()
 	_grow_rows(Time.get_ticks_usec() + G.us(250))
 	_draw_crops()
+	Laps.shut(&"лес: грядки", since)
 	G.spent(began)
 
 
