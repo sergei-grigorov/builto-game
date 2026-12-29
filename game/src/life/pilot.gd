@@ -120,6 +120,7 @@ func steer(b: Mate, dt: float) -> bool:
 
 
 const HOLD := 2.5  # с: столько стоят в касании, прежде чем отпихиваться
+const LED_HOLD := 12.0  # а когда ведут шестами по найденной дороге, борт и так трётся о соседа: из-за касания дорогу не бросают
 
 var _pin := 0.0  # сколько уже прижато и ни с места
 var _away := Vector3.ZERO  # куда от стенки
@@ -127,6 +128,7 @@ var _away_t := 0.0  # и сколько ещё помнят, что она та�
 var _pushed := 0.0
 var _came := Vector3.ZERO  # куда шли, пока не упёрлись
 var _tired := 0.0
+var _was_led := false  # отпихиваются посреди дороги, по которой вели: потом её ищут снова, а не ставят паруса в тесноте
 
 
 ## Куда от того неподвижного, чего касается борт. Дно не в счёт, люди в воде - тоже. Ничего не касается - ноль.
@@ -155,12 +157,13 @@ func _pinned(dt: float) -> bool:
 		if w != Vector3.ZERO:
 			_away = w
 			_pin += dt
-			return _pin > HOLD
+			return _pin > (LED_HOLD if stage == "go" else HOLD)
 	_pin = maxf(0.0, _pin - dt * 0.5)
 	return false
 
 
 func _push_off(b: Mate) -> void:
+	_was_led = stage in ["go", "path"]
 	stage = "fend"
 	if _came != Vector3.ZERO and _came.dot(_away) < 0.5:
 		_away = (_away - _came * 1.2).normalized()  # откуда пришли, там точно чисто: под мостки и меж свай дальше не лезут
@@ -200,6 +203,9 @@ func _fend(b: Mate, dt: float) -> void:
 	_still = 0.0
 	_away_t = 25.0
 	_rest = 6.0 if gone > 1.0 else 0.0  # ставят паруса; а не пустило - дорогу ищут всем корпусом, см. _begin
+	if _was_led:
+		_rest = 0.0
+		_asked = true
 	if gone <= 1.0:
 		_asked = true
 		_tired = 60.0  # так не выйти: дают поискать дорогу, а не хватаются за шесты снова
