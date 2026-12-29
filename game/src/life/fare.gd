@@ -93,6 +93,9 @@ func _process(dt: float) -> void:
 	var busy := 0
 	for q: Person in G.folk.people:
 		if is_instance_valid(q) and q.village == v and not q._steps.is_empty() and q._steps[0].has("fare"):
+			if not q._on and q._steps[0].has("item") and not is_instance_id_valid(int(q._steps[0].item)):
+				q._drop_steps()  # пока шёл, всё унёс тот, кто подбежал первым
+				continue
 			busy += 1
 	for b in _due():
 		if busy >= RUNNERS:
@@ -186,7 +189,7 @@ func fetch(q: Person, b: LooseItem) -> Array:
 	var p := b.global_position
 	crew.take(i)
 	# Замыкание держит вещь по номеру: её могли уже унести вместе с соседней.
-	return [{"go": p, "r": 1.3, "wait": 6.0 + p.distance_to(q.global_position), "fare": true, "haste": needy(v), "late": true, "do": "lift", "t": 0.6, "face": p, "carry": "", "undo": crew.drop.bind(i), "fn": func() -> void:
+	return [{"go": p, "item": i, "r": 1.3, "wait": 6.0 + p.distance_to(q.global_position), "fare": true, "haste": needy(v), "late": true, "do": "lift", "t": 0.6, "face": p, "carry": "", "undo": crew.drop.bind(i), "fn": func() -> void:
 		crew.drop(i)
 		var it := instance_from_id(i) as LooseItem
 		if it == null or it.is_queued_for_deletion():
@@ -199,7 +202,15 @@ func fetch(q: Person, b: LooseItem) -> Array:
 		q._steps.assign(_serve(q, _lift(it)))}]
 
 
-## Собрать в охапку всё съестное рядом. {list: [[вещь, штук, свежесть]], box: в чём несут, tare: пустая тара}
+## За этой вещью сейчас идёт за едой кто-то из своих, а не держит её другое дело.
+func _fetched(i: int) -> bool:
+	for q: Person in G.folk.people:
+		if is_instance_valid(q) and q.village == v and not q._steps.is_empty() and q._steps[0].has("fare") and int(q._steps[0].get("item", 0)) == i:
+			return true
+	return false
+
+
+## Собрать в охапку всё съестное рядом. Кто подошёл первым, берёт и то, за чем ещё идут другие: иначе кучка ждала самого дальнего. {list: [[вещь, штук, свежесть]], box: в чём несут, tare: пустая тара}
 func _lift(b: LooseItem) -> Dictionary:
 	if Cargo.is_cargo(b.st.id):
 		return _unload(b)
@@ -208,13 +219,14 @@ func _lift(b: LooseItem) -> Dictionary:
 	var all: Array[LooseItem] = [b]
 	for n: Node in G.loose.get_children():
 		var o := n as LooseItem
-		if o and o != b and not o.is_queued_for_deletion() and not o.has_meta("own") and edible(o.st.id) and o.global_position.distance_to(b.global_position) < GRAB and not crew.taken(o.get_instance_id()):
+		if o and o != b and not o.is_queued_for_deletion() and not o.has_meta("own") and edible(o.st.id) and o.global_position.distance_to(b.global_position) < GRAB and (not crew.taken(o.get_instance_id()) or _fetched(o.get_instance_id())):
 			all.append(o)
 	for o in all:
 		var w := Items.weight(o.st)
 		if kg > 0.0 and kg + w > WEIGHT:
 			continue
 		kg += w
+		crew.drop(o.get_instance_id())
 		(out.list as Array).append([o.st.id, int(o.st.get("n", 1)), Food.fresh(o.st)])
 		o.queue_free()
 	return out

@@ -2284,7 +2284,9 @@ func _hearths(v: Dictionary, from := 0, us := 0) -> int:
 			var home_in := -1  # есть ли кто дома: спрашивают, только когда пора зажигать
 			for id in G.build.structure.near(G.vec(v.plots[i]) + Vector3(0, 1.2, 0), 5.2 if v.done[i] == "pub" else 3.4):
 				var q: Build.Piece = G.build.parts.get(id)
-				if q and q.folk > 0 and q.fix == "lamp":
+				# Фонарь у двери, за которым смотрят, горит до рассвета и живёт по своим часам, см. Fixture. Здесь его гасили в одиннадцать,
+				# он тут же звал фонарщика, и тот всю ночь ходил от двери к двери вместо сна.
+				if q and q.folk > 0 and q.fix == "lamp" and not q.data.get("watch", false):
 					var lit := dark and (h > 17.0 and h < 23.0 or h < 6.5 and h > 5.0)
 					if lit != bool(q.data.get("on", false)):
 						# Свечу зажигает и гасит тот, кто дома; пустой дом на виду стоит тёмным.
