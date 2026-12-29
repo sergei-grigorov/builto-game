@@ -781,14 +781,37 @@ func _helm() -> void:
 		await T.sec(0.25)
 		if not E.voyage.pilot.is_empty():
 			break
-	var far := G.flat(_ship.global_position).distance_to(G.flat(dock))
+	# Протока петляет: путь меряют по дороге рейса, а не по прямой, и времени на него дают по его длине - шестами 0.7 м/с.
+	var plan: Array = E.voyage.pilot.get("way", [])
+	var far := Voyage._long(_ship.global_position, plan)
+	var left := far
+	var gone := 0.0  # пройдено по дороге; дорогу могли измерить заново - тогда счёт идёт дальше уже по новой
+	var stood := 0.0  # с: сколько ни с места
+	var worst := 0.0
+	var spot := _ship.global_position
+	var turn := _ship.global_rotation.y
 	OS.set_environment("BUILTO_HELM", "1")
 	if _ship.pilot:
 		_ship.pilot._log = true
 	Engine.time_scale = 4.0
-	for i in 120:
+	for i in int(far / 0.6) + 90:
 		await T.sec(1.0)
 		G.sky.wind = 0.45
+		var now: Array = E.voyage.pilot.get("way", [])
+		var rest := Voyage._long(_ship.global_position, now)
+		if is_same(now, plan):
+			gone += left - rest
+		plan = now
+		left = rest
+		if spot.distance_to(_ship.global_position) > 1.0 or absf(angle_difference(turn, _ship.global_rotation.y)) > 0.25:
+			spot = _ship.global_position
+			turn = _ship.global_rotation.y
+			stood = 0.0
+		# Дорогу корпусу ищут по часам, а не по игровому времени: на ускорении эта секунда идёт за четверть.
+		stood += 0.25 if _ship.pilot and _ship.pilot.stage in ["wide", "back", "path"] else 1.0
+		worst = maxf(worst, stood)
+		if stood > 40.0 or gone > far * 0.5:
+			break
 		if E.voyage.pilot.is_empty():
 			print("      рейс кончился на %d с: велено идти %s, бунт %s, людей %d, на приколе %s, потоплено %s, сел %s, вода %.2f из %.1f, дыр %s, крен %.2f, через борт %s, касается %s, тревога «%s», задача «%s»" % [i, c.go, not c.court.mutiny.riot.is_empty(), c.mates.size(), _ship.moored, _ship.sunk, _ship.stuck, _ship.water, _ship._room, _ship.bilge.holes.slice(0, 3), _ship.global_basis.y.y, Time.get_ticks_msec() - _ship._over < 2000, Pilot.touched(_ship), c.alert, c.task])
 			break
@@ -798,8 +821,8 @@ func _helm() -> void:
 			print("      до точки %.0f м из %d, курс %.2f нос %.2f, ход %.1f, паруса %.1f, поднято %s, вода %.2f, люди %s, мель у носа %s, глубина %.1f, осадка %.1f, лоцман %s, ведут %s, отрезков %d" % [G.flat(a - _ship.global_position).length(), E.voyage.pilot.way.size(), c.course, _ship.global_rotation.y, _ship.linear_velocity.length(), c.canvas, _ship.rig.spars.map(func(p: Build.Piece) -> float: return snappedf(p.data.get("up", -1.0), 0.1)), _ship.water, act, c.lee, Seaway.depth(_ship.global_position), _ship.draft(), _ship.pilot.stage if _ship.pilot else "-", _ship.pilot.shove.snappedf(0.1) if _ship.pilot else "-", _ship.pilot.lane.size() if _ship.pilot else 0])
 	Engine.time_scale = 1.0
 	OS.unset_environment("BUILTO_HELM")
-	var left := G.flat(_ship.global_position).distance_to(G.flat(dock))
-	T.ok(left < far * 0.7, "подошли: было %.0f м, стало %.0f, на якоре %s" % [far, left, _ship.moored])
+	T.ok(gone > far * 0.5 or _ship.moored and G.flat(_ship.global_position).distance_to(G.flat(dock)) < 30.0, "идёт по дороге рейса: было %.0f м, прошли %.0f, осталось %.0f, на якоре %s, место %s" % [far, gone, left, _ship.moored, _ship.global_position.snappedf(0.1)])
+	T.ok(worst < 40.0, "нигде не застряло: дольше всего ни с места %.0f с" % worst)
 	var off := Vector2(v.shore[0], v.shore[1]).distance_to(G.flat(_ship.global_position))
 	T.ok(off <= Voyage.HOME or E.voyage.give_back() != "", "вдали от дома не вернёшь: до него %.0f м" % off)
 	_ship.global_transform = at

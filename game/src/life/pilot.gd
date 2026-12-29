@@ -60,6 +60,57 @@ func beg() -> bool:
 	return true
 
 
+## Впереди по ходу стена, и под парусами от неё уже не отвернуть: дальше ведут люди, сколько бы лоцман ни отдыхал.
+func seize() -> void:
+	if stage == "":
+		_rest = 0.0
+		_asked = true
+
+
+const TRAIL := 30.0  # м: столько своего следа помнят
+
+var _trail: Array[Array] = []  # откуда пришли: [место, куда смотрел нос], через метр
+
+
+func _track() -> void:
+	var p := v.global_position
+	var far := G.flat(p - (_trail[-1][0] as Vector3)).length() if not _trail.is_empty() else 0.0
+	if far > 6.0:
+		_trail.clear()  # судно переставили
+	if _trail.is_empty() or far >= 1.0:
+		_trail.append([p, v.global_rotation.y])
+		if _trail.size() > TRAIL:
+			_trail.pop_front()
+
+
+## Корпусу никуда не пройти, а сюда он как-то вошёл: тем же следом и выходят, кормой вперёд. false - следа нет.
+func _retrace(b: Mate) -> bool:
+	if _trail.size() < 6 or v._len >= 24.0 or G.flat(v.global_position - (_trail[0][0] as Vector3)).length() < 4.0:
+		return false
+	lane = []
+	for i in range(_trail.size() - 1, -1, -1):
+		if i % 3 == 0 and G.flat((_trail[i][0] as Vector3) - v.global_position).length() > 0.8:
+			lane.append([_trail[i][0], _trail[i][1], false])
+	_trail.clear()
+	if lane.is_empty():
+		return false
+	if _log:
+		print("      РУЛЬ назад своим следом, точек %d, место %s" % [lane.size(), v.global_position.snappedf(0.1)])
+	stage = "go"
+	_back = true
+	_aim = 0
+	_from = v.global_position
+	_best = 1e9
+	_vain = 0.0
+	tries = 0
+	shove = _dir(lane[0][0])
+	G.say(Lang.t("%s: дальше не пролезть, отходим назад, как вошли") % b.m.name)
+	return true
+
+
+var _back := false  # идут назад своим следом
+
+
 ## Рулевой на вахте, велено идти. true - судном занят лоцман, а не паруса.
 func steer(b: Mate, dt: float) -> bool:
 	var now := Time.get_ticks_msec()
@@ -76,6 +127,7 @@ func steer(b: Mate, dt: float) -> bool:
 		_pin = 0.0
 		_away = Vector3.ZERO
 	_away_t = maxf(0.0, _away_t - dt)
+	_track()
 	if G.flat(v.linear_velocity).length() > 0.8:
 		_came = (v.linear_velocity * Vector3(1, 0, 1)).normalized()
 	if stage == "fend":
@@ -111,6 +163,8 @@ func steer(b: Mate, dt: float) -> bool:
 			_keep(dt)
 			if _search():
 				_set_off(b)
+			elif stage == "" and _rest > 40.0 and _retrace(b):
+				_rest = 0.0
 		"go":
 			_lead(b, dt)
 	return stage != ""
@@ -367,6 +421,7 @@ static func depth(p: Vector3) -> float:
 
 func _begin() -> void:
 	stage = "wide"
+	_back = false
 	lane = []
 	_at = v.global_position
 	_yaw = v.global_rotation.y
@@ -1012,7 +1067,7 @@ func _lead(b: Mate, dt: float) -> void:
 	_ripe -= dt
 	if _ripe <= 0.0:
 		_ripe = 1.0
-		if _sails_now(b):
+		if not _back and _sails_now(b):
 			_fail("дальше под парусами", 20.0)
 			tries = 0
 			return
@@ -1027,7 +1082,7 @@ func _lead(b: Mate, dt: float) -> void:
 		_from = to
 		if lane[0][2]:
 			b.s.course = wrapf(yaw, -PI, PI)
-		var turned: bool = lane[0][2]
+		var turned: bool = lane[0][2] or _back
 		lane.pop_front()
 		_best = 1e9
 		_vain = 0.0
@@ -1042,6 +1097,10 @@ func _lead(b: Mate, dt: float) -> void:
 			shove = Vector3.ZERO
 			tries = 0
 			_rest = 8.0
+			if _back:
+				_rest = 0.0  # вышли назад: отсюда дорогу ищут заново
+				_asked = true
+				_back = false
 			_free()
 			_moor(true)
 		return

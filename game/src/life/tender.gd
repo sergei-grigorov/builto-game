@@ -285,9 +285,14 @@ func work(dt: float) -> void:
 
 
 ## Спустить с борта или поднять на борт. true - готово.
-func hang(_dt: float, up: bool) -> bool:
+func hang(dt: float, up: bool) -> bool:
 	if not is_instance_valid(ship):
 		return true
+	if up and _launched and _t < HANG * 0.5 and absf(angle_difference(global_rotation.y, ship.global_rotation.y)) > 0.05:
+		# Подошла носом в другую сторону: сперва разворачивается на воде вдоль борта. Иначе с ней разом переносило и того, кто на корме.
+		_t = 0.0
+		_put(_side(0.0), rotate_toward(global_rotation.y, ship.global_rotation.y, dt * 0.9))
+		return false
 	var k := smoothstep(0.0, HANG, _t)
 	_put(_side(k if up else 1.0 - k), ship.global_rotation.y)
 	return _t > HANG

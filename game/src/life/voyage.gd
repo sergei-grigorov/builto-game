@@ -406,7 +406,7 @@ static func _walls(from: Vector3, to: Vector3, but: Vehicle) -> Array:
 		var v: Dictionary = G.folk.villages.get(id, {})
 		if v.get("shore") == null or not spots.any(func(p: Vector3) -> bool: return G.flat(p).distance_to(G.flat(v.p)) < 460.0):
 			continue
-		for k in G.build.structure.near(G.folk._shore_xf(v).origin, 34.0):
+		for k in G.build.structure.near(G.folk._shore_xf(v).origin, 44.0):
 			var p: Build.Piece = G.build.parts.get(k)
 			if p == null or p.v != null:
 				continue
@@ -434,14 +434,15 @@ static func _long(from: Vector3, way: Array) -> float:
 
 
 ## То же к любому месту на воде.
-func sail_to(c: Squad, to: Vector3, name: String, id := "") -> void:
+func sail_to(c: Squad, to: Vector3, name: String, id := "", again := false) -> void:
 	if not is_instance_valid(c.vessel):
 		return
 	var from := c.vessel.global_position
 	# Рулевой у мели отворачивает раньше, чем коснётся дна: и дорогу ищут с тем же запасом, а нет такой - впритык.
 	var need := c.vessel.draft() + 0.2
-	var job := {"way": null, "crew": c, "to": id, "name": name}
+	var job := {"way": null, "crew": c, "to": id, "name": name, "again": again}
 	_path = job
+	_shores = _coast(from)
 	stopped = null
 	var walls := _walls(from, to, c.vessel)
 	var wide := c.vessel._wide * 0.5 + 1.0
@@ -462,6 +463,32 @@ func sail_to(c: Squad, to: Vector3, name: String, id := "") -> void:
 			return deep if not deep.is_empty() and _long(from, deep) < _long(from, clear) * 1.3 else clear
 		var way := Harbor.fairway(from, to, need + 0.4)
 		return way if not way.is_empty() else Harbor.fairway(from, to, need))
+
+
+var _shores := ""  # что стояло на берегах, когда меряли дорогу
+var _shores_t := 0.0
+
+
+## Что построено у воды вокруг: деревню за поворотом мир достраивает, только когда к ней подойдут, и пристань встаёт поперёк уже выбранной дороги.
+static func _coast(p: Vector3) -> String:
+	var out := []
+	for id: String in G.folk._live:
+		var v: Dictionary = G.folk.villages.get(id, {})
+		if v.get("shore") != null and G.flat(p).distance_to(Vector2(v.shore[0], v.shore[1])) < 260.0:
+			var done: Array = v.get("done", [])
+			out.append("%s%s%s%s" % [id, "pier" in done, "wharf" in done, "port" in done])
+	out.sort()
+	return " ".join(out)
+
+
+## Берега изменились - дорогу меряют снова, от того места, где судно. Пока ищут, идут по прежней.
+func _look_again(c: Squad, dt: float) -> void:
+	_shores_t -= dt
+	if _shores_t > 0.0 or not _path.is_empty():
+		return
+	_shores_t = 2.0
+	if _coast(c.vessel.global_position) != _shores:
+		sail_to(c, (pilot.way as Array)[-1], "", str(pilot.to), true)
 
 
 var stopped: Squad = null  # кому старший отменил этот путь своим приказом
@@ -494,6 +521,10 @@ func _steer(_dt: float) -> void:
 		var j := _path
 		_path = {}
 		var c: Squad = j.crew
+		if j.get("again", false):
+			if not pilot.is_empty() and is_same(pilot.crew, c) and is_instance_valid(c.vessel) and not (j.way as Array).is_empty():
+				pilot = {"crew": c, "to": j.to, "way": j.way, "from": c.vessel.global_position}
+			return
 		if (j.way as Array).is_empty() or not is_instance_valid(c.vessel):
 			G.say(Lang.t("%s: туда не подойти, мелко") % _voice(c), "bad")
 			return
@@ -514,6 +545,7 @@ func _steer(_dt: float) -> void:
 	if not c.go:
 		pilot = {}
 		return
+	_look_again(c, _dt)
 	var way: Array = pilot.way
 	var p := c.vessel.global_position
 	while way.size() > 1 and G.flat((way[0] as Vector3) - p).length() < maxf(10.0, c.vessel._len * 0.7):

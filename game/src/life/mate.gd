@@ -1617,6 +1617,11 @@ func _shoal(want: float, fw: Vector3, dt: float) -> float:
 	var way := maxf(0.0, ship.linear_velocity.dot(fw))
 	var far := ship._len * 0.5 + 12.0 + way * clampf(ship._len * 0.6, 7.0, 16.0)
 	var here := _deep(Vector3.ZERO, 0.0)
+	if ship.pilot and not Pilot._way_of(self).is_empty() and _rams(fw, way):
+		s.lee = true  # паруса долой, дальше шестами
+		_alt = INF
+		ship.pilot.seize()
+		return want
 	s.lee = here >= need and (_deep(fw, ship._len * 0.5 + 6.0 + way * 5.0, 4.0) < need or _planks(fw, ship._len * 0.5 + 4.0 + way * 4.0))
 	if here < need:
 		return _brink(want, fw, here, way)
@@ -1702,13 +1707,26 @@ func _planks(d: Vector3, far: float) -> bool:
 	var way := Pilot._way_of(self)
 	if way.size() == 1:
 		far = minf(far, G.flat((way[0] as Vector3) - p).length())  # за местом, куда идут, причал и есть
-	var side := d.cross(Vector3.UP) * (ship._wide * 0.5 + 0.5)
-	for e: float in [-1.0, 1.0]:
-		for h: float in [0.25, 0.9]:
-			var a := Vector3(p.x, l + h, p.z) + side * e
-			if not G.ray(a, a + d * far, Pilot.STILL).is_empty():
-				return true
-	return false
+	if far < 0.5:
+		return false
+	# Весь корпус, а не лучи: между сваями луч проходит, а борта нет.
+	if _hull == null:
+		_hull = PhysicsShapeQueryParameters3D.new()
+		_hull.shape = BoxShape3D.new()
+		_hull.collision_mask = Pilot.STILL
+	(_hull.shape as BoxShape3D).size = Vector3(ship._wide + 0.5, 1.7, far)
+	_hull.transform = Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z)), Vector3(p.x, l + 0.5, p.z) + d * far * 0.5)
+	return not ship.get_world_3d().direct_space_state.intersect_shape(_hull, 1).is_empty()
+
+
+var _hull: PhysicsShapeQueryParameters3D = null
+
+
+## Доски прямо по ходу, ближе, чем судно встанет. Смотрят и по носу, и туда, куда его несёт на самом деле: на повороте это не одно и то же.
+func _rams(fw: Vector3, way: float) -> bool:
+	var go := ship.linear_velocity * Vector3(1, 0, 1)
+	var far := ship._len * 0.5 + 2.0
+	return _planks(fw, far + way * 4.0) or go.length() > 0.4 and _planks(go.normalized(), far + go.length() * 4.0)
 
 
 ## Пускает ли туда ветер: на вёслах - куда угодно.
