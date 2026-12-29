@@ -555,7 +555,9 @@ func _arrived(r: Run) -> void:
 			if h.has("camp") and _at_sea(r.m):
 				h.land = h.camp
 				_launch(r)
-			elif _at_sea(r.m) and (h.what in ["cast", "jail"] or h.get("tent", false)) and h.has("land"):
+			elif h.get("tent", false) and h.what in ["sit", ""] and not c.on_ship(r.m):
+				_to_camp(r)  # свели по сходням: он ещё не отсидел, на берегу его ждёт то же место у костра
+			elif (_at_sea(r.m) and h.what in ["cast", "jail"] or h.get("tent", false) and h.what in ["sit", ""]) and h.has("land"):
 				if q:
 					q.tied = true  # руки вяжут уже на палубе
 				_launch(r)
@@ -569,6 +571,24 @@ func _arrived(r: Run) -> void:
 					var p := c.s.person(o)
 					if p:
 						_back_to_post(p)
+
+
+## Сошёл на берег вслед за командой, на шлюпке или по сходням: к костру, и сидит там связанный, пока не снимутся.
+func _to_camp(r: Run) -> void:
+	var h: Dictionary = r.m.held
+	for o: Dictionary in [r.m] + r.men:
+		o.erase("watch")
+	h.erase("tent")
+	h.erase("land")
+	h.erase("spot")
+	h.how = "rope"
+	r.boat = null
+	r.gang = []
+	r.m.job = "own"
+	var q := c.s.person(r.m)
+	if q:
+		q.tied = true
+	_step(r, "lead" if h.what != "free" else "out")  # простили, пока везли, - развяжут на берегу
 
 
 ## Снимаются с лагеря: арестанта к шлюпке ведут двое. Возвращает его и конвойных - им садиться вместе.
@@ -1474,16 +1494,7 @@ func _land_held(r: Run, b: Mate, q: Person, dt: float) -> Array:
 			# Шлюпка легла на песок - дальше пешком.
 			if is_instance_valid(r.boat) and r.boat._step == "land":
 				if h.get("tent", false):
-					# Приехали в лагерь: к костру, и сидит там связанный, пока не снимутся.
-					for o: Dictionary in [r.m] + r.men:
-						o.erase("watch")
-					h.erase("tent")
-					h.erase("land")
-					h.erase("spot")
-					h.how = "rope"
-					r.boat = null
-					r.m.job = "own"
-					_step(r, "lead")
+					_to_camp(r)
 				elif h.what == "cast":
 					h.how = "rope"
 					_step(r, "out")
