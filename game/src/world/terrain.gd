@@ -332,6 +332,15 @@ const KINDS: Array[String] = ["turf", "bare", "edge", "rock", "terrain"]
 const PAINTED: Array[String] = ["turf", "bare", "edge", "rock", "terrain", "turf:fine", "bare:fine", "edge:fine", "rock:fine", "terrain:fine"]
 
 
+## Складки у стены нет, точка на своём месте: у всей земли тот же склад вершин, что у мелкой сетки у ног (Bumps).
+## На снимках с телефона мелкая трава была зелёной, а сплошная, с тем же шейдером, но другим складом, - чёрной.
+static func _flat(n: int) -> PackedByteArray:
+	var out := PackedInt32Array()
+	out.resize(n)
+	out.fill(0x8000)
+	return out.to_byte_array()
+
+
 ## Из одной сетки ядра - по поверхности на каждый вид земли. Имена материалов лежат в метке.
 static func _mesh(parts: Array) -> ArrayMesh:
 	var m := ArrayMesh.new()
@@ -348,13 +357,14 @@ static func _mesh(parts: Array) -> ArrayMesh:
 		arr[Mesh.ARRAY_TEX_UV] = a[3]
 		arr[Mesh.ARRAY_TEX_UV2] = a[5]
 		arr[Mesh.ARRAY_CUSTOM0] = a[6]
+		arr[Mesh.ARRAY_CUSTOM1] = _flat((a[0] as PackedVector3Array).size())
 		arr[Mesh.ARRAY_INDEX] = a[8] if a.size() > 8 else a[4]  # те же треугольники, но соседние подряд: видеочип не считает общие вершины заново
 		var far := {}
 		if a.size() > 7:
 			for k in (a[7] as Array).size():
 				if (a[7][k] as PackedInt32Array).size() < (a[4] as PackedInt32Array).size():
 					far[THIN[k]] = a[7][k]
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], far, TURF)
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], far, TURF | Bumps.NEW)
 		mats.append(KINDS[i])
 	m.set_meta("mats", mats)
 	return m

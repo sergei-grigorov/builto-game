@@ -179,7 +179,8 @@ var _again := false  # дощечка легла посреди игры: кра
 
 ## Игрока перенесло далеко: пока вокруг не поднялся новый мир, глаза закрывает та же дощечка, что при входе.
 func cover(from: Vector3) -> void:
-	if _load or auto or G.flat(from).distance_to(G.flat(G.player.global_position)) < 60.0:
+	var p := G.player.global_position
+	if _load or auto or G.flat(from).distance_to(G.flat(p)) < 60.0 and G.terrain.loaded(p) and G.terrain.loaded(p - Vector3(0, 1.5, 0)):
 		return
 	_again = true
 	_shown = 0
@@ -289,7 +290,7 @@ func _show_stats(dt: float) -> void:
 
 func _begin() -> void:
 	var p := G.player
-	if not _again and _data.is_empty() or p.vehicle == null and not _data.is_empty() and p.global_position.y < G.world.surface(p.global_position.x, p.global_position.z, p.global_position.y + 2.0):
+	if not _again and (_data.is_empty() or p.vehicle == null and p.global_position.y < G.world.surface(p.global_position.x, p.global_position.z, p.global_position.y + 2.0)):
 		p.global_position.y = G.world.surface(p.global_position.x, p.global_position.z, p.global_position.y + 2.5) + 0.3
 		p.reset_physics_interpolation()
 	if _warm:
@@ -340,7 +341,8 @@ func sleep(q: Build.Piece, room := false) -> void:
 	if q:
 		if q.fix == "bed":
 			Berth.claim(q)
-		p.home = q.xf.origin + Vector3(0, 0.6, 0) + q.xf.basis.x * 0.9
+		var on: Vehicle = p.deck if p.deck and is_instance_valid(p.deck) and q.id <= 0 else null
+		p.settle_home(q, on)
 	var h := G.sky.hour()
 	var night := h > 18.5 or h < 5.5
 	if not night and p.fresh > 70.0:

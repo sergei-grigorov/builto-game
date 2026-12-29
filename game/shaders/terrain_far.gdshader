@@ -18,6 +18,7 @@ varying float cold; // вечный снег или зима
 varying mediump vec4 done; // готовый цвет вместе с туманом: там, где земля одного рода, точка кладёт на него только рисунок; w - сила рисунка
 varying mediump vec4 pure; // какого рода здесь земля наверняка: трава, скала, песок, голая; у треугольника из разных вершин единицы не выйдет
 varying mediump float hill; // 0 - склон пологий, 1 - наверняка скала; между ними край рваный, его считает точка
+varying mediump vec3 spare; // готовый простой цвет, см. firmly
 varying float sunk; // спрятана под подробной землёй: в устье пещеры сквозь неё видна только темнота
 
 void vertex() {
@@ -44,6 +45,7 @@ void vertex() {
 	float away = clamp((dist - 60.0) * 0.008, 0.0, 1.0);
 	float bluff = (0.78 - NORMAL.y) * 7.0 + 0.3; // крутизна без рваного края: он сдвигает её не больше чем на 0,77
 	hill = away <= 0.0 || bluff < -0.77 ? 0.0 : bluff > 1.77 ? 1.0 : 0.5;
+	spare = firmly(shine((UV.x > 0.5 ? MEADOW : UV.y > 0.5 ? CRAG : UV2.x > 0.4 ? DUNE : SOIL) * paint, form, kind.z * 0.90), MEADOW * MEADOW);
 	pure = vec4(0.0);
 	done = vec4(0.0);
 	if (cold < 0.01 && sunk <= 0.0 && (away <= 0.0 || place.y < 37.0) && UV.y + UV2.x <= 1.06 && UV.x + UV2.x <= 1.06) {
@@ -69,7 +71,7 @@ void fragment() {
 	if (sort > 0.99 && abs(hill - 0.5) > 0.49) {
 		mediump vec3 mean = pure.x > 0.5 ? MEADOW : pure.y > 0.5 ? CRAG : pure.z > 0.5 ? DUNE : SOIL;
 		mediump vec3 pic = textureLod(ground, vec3(place.xz * 0.094, pure.x > 0.5 ? 0.0 : pure.y > 0.5 ? 4.0 : pure.z > 0.5 ? 5.0 : 1.0), kind.w).rgb;
-		ALBEDO = mix(done.rgb, over(done.rgb, pic, mean), done.w);
+		ALBEDO = firmly(mix(done.rgb, over(done.rgb, pic, mean), done.w), spare);
 	} else {
 	mediump float rag = textureGrad(noise_map, rag_at, rag_x, rag_y).g - 0.5;
 	// Снег ложится и тает теми же пятнами, что вблизи.
@@ -98,6 +100,6 @@ void fragment() {
 	mediump float steep = clamp((0.78 - n.y + rag * 0.22) * 7.0 + 0.3, 0.0, 1.0) * far;
 	c = mix(c, vec3(0.62, 0.58, 0.60), steep * step(layer, 4.5));
 	c = mix(c, vec3(0.93, 0.96, 1.0), st(-6.0, 6.0, place.y - 62.0 + rag * 38.0) * far);
-	ALBEDO = mix(shine(c, max(light, vec3(0.0)), kind.z * 0.90), lin(vec3(0.17, 0.12, 0.12)), st(0.02, 0.3, sunk));
+	ALBEDO = mix(firmly(shine(c, max(light, vec3(0.0)), kind.z * 0.90), spare), lin(vec3(0.17, 0.12, 0.12)), st(0.02, 0.3, sunk));
 	}
 }

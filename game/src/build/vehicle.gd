@@ -922,6 +922,7 @@ func go_water(slip := false, shores: Array = []) -> void:
 		G.say(Lang.t("Путь к воде закрыт: убери деревья и постройки %s, воды там %d м") % [side_of(w.d), int(w.r)], "bad")
 		return
 	hauling = true
+	_speed_in = Vector3.ZERO
 	_down = 2 if rails else 1
 	_led = folk != "" and berth != Vector3.INF
 	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
@@ -969,6 +970,8 @@ func go_water(slip := false, shores: Array = []) -> void:
 		sp = move_toward(sp, (1.4 + minf(2.2, gone * 0.12)) * (hands if hands >= 1.0 or gone > 3.0 else hands * 0.7), dt * (1.2 if hands > 0.0 else 3.0))
 		hauled = sp
 		idle = idle + dt if hands <= 0.0 else 0.0
+		if driven and not rails and not swims and idle > 0.4:
+			break  # толкал сам и сел в неё: дальше она лежит, где бросил, своим весом
 		if idle > 20.0:
 			# Все ушли: лодка осталась лежать, где бросили. Своей - сказать, иначе хозяин ждёт её на воде.
 			if folk == "":
@@ -1080,6 +1083,7 @@ func haul_out() -> void:
 	freeze = true
 	moored = false
 	hauling = true
+	_speed_in = Vector3.ZERO
 	var rise := (on - from.origin) * Vector3(1, 0, 1)
 	rise = rise.normalized() if rise.length() > 0.5 else x
 	if rise.dot(x) * rise.dot(x) < 0.5:
@@ -2587,7 +2591,12 @@ func _crash(shape: int, v: float, where: Vector3) -> void:
 func board(q: Build.Piece) -> void:
 	held = false
 	driven = true
-	freeze = false
+	# Пока его катят или везут, место ему каждый шаг ставят, а воду и силы не считают. Отпусти тело здесь - вес разгонял бы его на
+	# месте: лодка стоит, а скорость растёт на десять метров в секунду за секунду.
+	if is_physics_processing() and stowed == null:
+		freeze = false
+	_went = 0.0
+	_went_at = global_position
 	var link := helm_link()
 	if link != "":
 		G.say(Lang.t("Штурвал крутится впустую: %s") % link, "bad")
@@ -2644,7 +2653,18 @@ func _pair_at(z: float) -> int:
 	return best
 
 
+var _went := 0.0  # м/с, с которой судно и правда идёт: по пройденному месту
+var _went_at := Vector3.ZERO
+
+
+## Ход для глаз, м/с: не больше того, что судно прошло на самом деле.
+func headway() -> float:
+	return _went if freeze else minf(_went, G.flat(linear_velocity).length())
+
+
 func drive(stick: Vector2, dt: float) -> void:
+	_went = lerpf(_went, G.flat(global_position - _went_at).length() / maxf(dt, 0.001), 1.0 - exp(-dt * 5.0))
+	_went_at = global_position
 	_steer = move_toward(_steer, stick.x, dt * 3.0)
 	throttle = move_toward(throttle, clampf(-stick.y, -0.5, 1.0), dt * 0.8)
 
@@ -2807,7 +2827,7 @@ func options(a: Acts) -> void:
 				G.say(w))))
 	if G.folk.seas.open:
 		a.list.append(Rank.low(Acts.act(Lang.t("Обычный ход") if G.folk.seas.long else Lang.t("Дальний ход"), "compass", "", 0.0, func() -> void: G.folk.seas.toggle())))
-	var s := Lang.t("%d км/ч") % int(linear_velocity.length() * 3.6)
+	var s := Lang.t("%d км/ч") % int(headway() * 3.6)
 	if _sail > 0.0 or not rig.spars.is_empty():
 		var d := -global_basis.z
 		var k := d.dot(wind_dir())

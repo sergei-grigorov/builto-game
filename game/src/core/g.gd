@@ -904,7 +904,7 @@ static func mat(name: String) -> ShaderMaterial:
 		match name:
 			"multi:built":
 				m.set_shader_parameter("roofed", 1.0)
-			"turf:fine", "bare:fine", "edge:fine", "rock:fine", "terrain:fine":
+			"turf", "turf:fine", "bare:fine", "edge:fine", "rock:fine", "terrain:fine":
 				m.set_shader_parameter("fine", 1.0)
 			"solid:ship", "multi:ship":
 				m.set_shader_parameter("tide", 1.0)
