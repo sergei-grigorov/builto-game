@@ -1716,10 +1716,21 @@ func _planks(d: Vector3, far: float) -> bool:
 		_hull.collision_mask = Pilot.STILL
 	(_hull.shape as BoxShape3D).size = Vector3(ship._wide + 0.5, 1.7, far)
 	_hull.transform = Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z)), Vector3(p.x, l + 0.5, p.z) + d * far * 0.5)
-	return not ship.get_world_3d().direct_space_state.intersect_shape(_hull, 1).is_empty()
+	if Time.get_ticks_msec() > _own_at:
+		# Короб начинается от середины судна, а в ней его собственные двери и крышки пушечных портов: это не стена.
+		_own_at = Time.get_ticks_msec() + 5000
+		var own: Array[RID] = []
+		for o: Node in ship.find_children("*", "CollisionObject3D", true, false):
+			own.append((o as CollisionObject3D).get_rid())  # у брига таких десятки: в счёт задетого им не место, иначе за ними не видно чужого
+		_hull.exclude = own
+	for h: Dictionary in ship.get_world_3d().direct_space_state.intersect_shape(_hull, 4):
+		if not ship.is_ancestor_of(h.collider):
+			return true
+	return false
 
 
 var _hull: PhysicsShapeQueryParameters3D = null
+var _own_at := 0  # мс: когда снова пересчитать, что на судне своё
 
 
 ## Доски прямо по ходу, ближе, чем судно встанет. Смотрят и по носу, и туда, куда его несёт на самом деле: на повороте это не одно и то же.
