@@ -45,11 +45,21 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 	G.sky.time = floorf(G.sky.time) + 0.42
 	var c := P.global_position
 	var at := Vector3.INF
-	for r: float in [300.0, 500.0, 800.0, 1200.0, 1700.0]:
-		for i in 24:
-			var p := c + Vector3(cos(i * TAU / 24.0), 0, sin(i * TAU / 24.0)) * r
-			if at == Vector3.INF and Dockside._floats(p, 0.0, 90.0, 60.0) and Dockside._floats(p, PI * 0.5, 90.0, 60.0):
+	# Самое просторное глубокое место поблизости: корабль в полсотни метров и ещё место обойти его кругом.
+	var most := 0
+	for r: float in [200.0, 300.0, 450.0, 650.0, 900.0, 1200.0, 1600.0, 2100.0]:
+		for i in 32:
+			var p := c + Vector3(cos(i * TAU / 32.0), 0, sin(i * TAU / 32.0)) * r
+			if G.world.height(p.x, p.z) > -7.5:
+				continue
+			var n := 0
+			for k in 60:
+				var q := p + Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * (6.0 + k * 1.6)
+				n += int(G.world.height(q.x, q.z) < (-6.5 if k < 20 else -1.5))
+			if n > most + int(r / 700.0):
+				most = n
 				at = Vector3(p.x, G.world.water_level(p.x, p.z), p.z)
+	print("ЛИНКОР простор ", most, " из 60")
 	print("ЛИНКОР место ", at)
 	P.set_physics_process(false)
 	P.global_position = at + Vector3(45, 9, 45)
