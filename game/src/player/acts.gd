@@ -1699,15 +1699,18 @@ func _dig(at: Vector3, n: Vector3, hard: float, pw: float) -> void:
 	G.folk.graves.mine = true
 	var d := G.terrain.dig(c, r, hard, 1.0 if n.y < 0.6 else 1.15)
 	# Точки земли стоят через полметра: малая горсть между ними не снимала ничего, и яма дальше не углублялась.
-	while Array(d.removed).max() <= 0.02 and int(d.get("blocked", 0)) == 0 and r < 0.6:
+	# Осыпавшиеся с краёв крошки не в счёт: из-за них яма стояла, а горсть за горстью сыпались в рюкзак.
+	var rem: PackedFloat32Array = d.removed
+	while float(d.cut) <= 0.02 and int(d.blocked) == 0 and r < 0.6:
 		r += 0.09
 		d = G.terrain.dig(at - n * r * 0.42, r, hard, 1.0 if n.y < 0.6 else 1.15)
+		for m in rem.size():
+			rem[m] += d.removed[m]
 	G.folk.graves.mine = false
 	_tire({"shovel": 1.1, "pick": 1.8}.get(k, 1.5))
 	p.bag.wear_hand()
 	var main := 0
 	var top := 0.0
-	var rem: PackedFloat32Array = d.removed
 	for m in rem.size():
 		if rem[m] > top:
 			top = rem[m]

@@ -132,8 +132,22 @@ func _sort(dt: float) -> void:
 				continue
 			_mix[id] = int(_mix.get(id, 0)) + 1
 			_rest -= c
-		staples.lay("site", v.site, _mix, gifts.find)
+		staples.lay("site", v.site, _mix, _beside)
 	staples.tick()
+
+
+## Место под новый штабель - рядком с кучей стройки. Не вышло - где угодно вокруг неё, но искать так дорого.
+func _beside(id: String) -> Transform3D:
+	var o := place()
+	var f := SitePile.foot(id)
+	var out := (o.basis.z * Vector3(1, 0, 1)).normalized()
+	var step := (SitePile.foot(raw()).y + f.y) * 0.5 + 0.55
+	for k in 4:
+		for e: float in [1.0, -1.0]:
+			var xf := gifts._seat(o.origin + out * e * (step + k * 1.7), out, f)
+			if G.flat(xf.origin - gifts.site()).length() > gifts._core() + f.y * 0.5 + 0.4 and gifts._score(xf, f, true) >= 0.0:
+				return xf
+	return gifts.find(id)
 
 
 ## Сколько ещё нужно на всю стройку сверх того, что подарено.

@@ -1000,6 +1000,28 @@ Ring ring_of(const World& w, float px, float pz, float r) {
 }
 } // namespace
 
+TEST_CASE("Горсть за горстью яма углубляется, где бы ни встал между точками земли: крошки с краёв её не держат") {
+    for (int k = 0; k < 9; ++k) {
+        World w(7, 7);
+        w.set_soft(true);
+        const float x = 75.71442F, z = 45.7617F, px = x + 0.17F * static_cast<float>(k % 3),
+                    pz = z + 0.17F * static_cast<float>(k / 3);
+        for (int i = 0; i < 5; ++i)
+            (void)w.pour({x, w.top(x, z) + 0.1F, z}, 0.5F, M_DIRT);
+        const float was = w.top(px, pz);
+        int hits = 0;
+        for (; hits < 40 && w.top(px, pz) > was - 1.2F; ++hits) {
+            const float y = w.top(px, pz);
+            EditResult e;
+            for (float r = 0.3456F; e.cut <= 0.02F && e.blocked == 0 && r < 0.69F; r += 0.09F)
+                e = w.dig({px, y - r * 0.42F, pz}, r, 0.2F, 1.15F);
+        }
+        CAPTURE(k);
+        CAPTURE(was - w.top(px, pz));
+        CHECK(hits < 40);
+    }
+}
+
 TEST_CASE("Край ямы - замкнутое кольцо: и у выкопанной руками на стыке плиток, и у траншеи") {
     // Те же удары, что в прогоне dig до кадров d_edge: яма лежит поперёк границы плиток z = 32.
     World w(7, 7);

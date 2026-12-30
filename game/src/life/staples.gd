@@ -43,12 +43,17 @@ func lay(key: String, by: Vector3, want: Dictionary, seat := Callable()) -> void
 		if int(want.get(id, 0)) < 1:
 			(piles[id] as Node).queue_free()
 			piles.erase(id)
+	var laid := false
 	for id: String in want:
 		if int(want[id]) < 1:
 			continue
 		if not piles.has(id):
+			if laid:
+				e.sign = 0  # место под штабель ищут дорого: по одному за раз, остальные - в следующий
+				continue
 			if piles.size() >= KINDS:
 				continue
+			laid = true
 			var xf: Transform3D = seat.call(id) if seat.is_valid() else _near(by, id)
 			if xf.origin == Vector3.INF:
 				continue

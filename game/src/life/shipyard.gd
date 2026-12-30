@@ -1244,20 +1244,26 @@ func _guns(q: Person, e: Dictionary, list: Array) -> Array:
 	return _fix(q, e, list)
 
 
+var _wants := {}  # чего требует нынешний этап
+var _wants_t := 0
+
+
 ## Материал нынешнего этапа подвозят к самому борту, см. Front.
 func _stack(q: Person) -> Array:
 	if at == Vector3.INF:
 		return []
-	for st: String in line:
-		if done(st):
-			continue
-		var need := {}
-		for e: Dictionary in todo.get(st, []):
-			if e.op in ["add", "reclad"]:
-				for id: String in e.need:
-					need[id] = int(need.get(id, 0)) + int(e.need[id])
-		return s.front.supply(q, "yard", aside(at, s.depot, 2.6), need) if not need.is_empty() else []
-	return []
+	if Time.get_ticks_msec() > _wants_t:
+		_wants_t = Time.get_ticks_msec() + 3000
+		_wants = {}
+		for st: String in line:
+			if done(st):
+				continue
+			for e: Dictionary in todo.get(st, []):
+				if e.op in ["add", "reclad"]:
+					for id: String in e.need:
+						_wants[id] = int(_wants.get(id, 0)) + int(e.need[id])
+			break
+	return s.front.supply(q, "yard", aside(at, s.depot, 2.6), _wants) if not _wants.is_empty() else []
 
 
 ## Мелкое: взять со склада, поднести к борту и прибить. Досок - охапкой, рядом лежащие места разом.

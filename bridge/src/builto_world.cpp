@@ -182,6 +182,7 @@ Dictionary to_dict(const EditResult& r) {
     d["removed"] = vol;
     d["chunks"] = chunks;
     d["blocked"] = r.blocked;
+    d["cut"] = r.cut;
     return d;
 }
 
