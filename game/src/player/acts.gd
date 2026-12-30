@@ -570,6 +570,8 @@ func _see(from: Vector3, dir: Vector3, skip: Array[RID]) -> Dictionary:
 			h = {"collider": beast, "position": beast.global_position + Vector3(0, beast.height(), 0), "normal": -dir, "shape": 0, "rid": beast.get_rid()}
 	var far := REACH if h.is_empty() else from.distance_to(h.position) + (0.02 if h.collider.collision_layer & G.LAYER_TERRAIN else -0.01)
 	var q := Sight.first(from, from + dir * far)
+	if q.is_empty() and lying.is_empty() and (h.is_empty() or h.collider.collision_layer & G.LAYER_TERRAIN):
+		q = Sight.fruit(from, from + dir * far)
 	if q.is_empty():
 		return lying if not lying.is_empty() and (h.is_empty() or h.collider.collision_layer & G.LAYER_TERRAIN) else h
 	if q.has("beast"):
@@ -967,6 +969,9 @@ func _o_pick(it: Dictionary) -> void:
 		return
 	if d.t == "bush":
 		_o_plant(it)
+		return
+	if d.t == "tree":
+		list.append(act(Lang.t("Сорвать"), d.fruit, "take", 0.5, func() -> void: G.flora.take_fruit(it)))
 		return
 	var n := Lang.t("Собрать")
 	if d.n in [Lang.t("Палка"), Lang.t("Кремень"), Lang.t("Галька"), Lang.t("Ракушка")]:

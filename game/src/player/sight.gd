@@ -48,6 +48,31 @@ static func first(a: Vector3, b: Vector3) -> Dictionary:
 	return best
 
 
+## Крона, с которой есть что сорвать. Ствол у яблони тонкий, а смотрят на яблоки: по одному стволу кнопки было не найти.
+static func fruit(a: Vector3, b: Vector3) -> Dictionary:
+	var best := {}
+	var mid := (a + b) * 0.5
+	for k: Vector2i in _cells(mid, a.distance_to(b) * 0.5 + 1.6):
+		for it: Dictionary in G.flora._near.get(k, {}).get("items", []):
+			var d: Dictionary = FloraDefs.LIST[it.k]
+			if d.m != "apple" or not G.flora.has_fruit(it):
+				continue
+			var c: Vector3 = (it.p as Vector3) + Vector3(0, 2.3 * float(it.s), 0)
+			var r := 1.3 * float(it.s)
+			var at := a.lerp(b, 0.15)
+			if a.distance_to(c) > r:
+				var h := Geometry3D.segment_intersects_sphere(a, b, c, r)
+				if h.is_empty():
+					continue
+				at = h[0]
+			elif b.y < a.y:
+				continue  # стоит под кроной и смотрит под ноги
+			var far := a.distance_to(at)
+			if best.is_empty() or far < float(best.d):
+				best = {"position": at, "normal": (at - c).normalized(), "d": far, "plant": it}
+	return best
+
+
 ## Вид этой вещи не совпадает с её бруском: у мебели, ворота, козел и прочего, что нарисовано своей моделью.
 static func solid_lies(p: Build.Piece) -> bool:
 	return p.fix != "" and not p.data.has("poly") and not p.data.has("form") and Items.get_def(p.item).part.get("real", false)

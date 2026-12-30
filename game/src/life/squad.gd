@@ -12,7 +12,7 @@ static var TRADES: Dictionary = Lang.deep({"cook": "повар", "guard": "ох�
 const USE: Dictionary = {"sail": [["rope", "sailcloth", "fiber"], 1.5], "carp": [["plank", "log"], 1.0], "guard": [["arrow", "stick"], 1.0], "gun": [["stone", "gunpowder"], 2.0], "wood": [["stone", "flint"], 1.5], "mine": [["stick", "log"], 1.5], "build": [["plank", "log"], 1.5], "hunt": [["rope", "fiber"], 1.5]}
 # Моряк на берегу занят тем же, чем похожее сухопутное ремесло.
 const LIKE: Dictionary = {"cook": "cook", "carp": "build", "sail": "hunt", "guard": "guard", "gun": "mine", "look": "hunt", "helm": "hunt", "": "hunt"}
-static var JOBS: Dictionary = Lang.deep({"follow": "идёт за тобой", "stay": "ждёт на месте", "log": "рубит лес", "plant": "сажает лес", "stone": "добывает камень", "food": "собирает еду", "snare": "ставит силки", "unsnare": "собирает силки", "fiber": "собирает волокно", "plank": "пилит доски", "house": "строит дом", "keel": "закладывает киль", "ribs": "ставит шпангоуты", "skin": "обшивает корпус", "deck": "стелет палубу", "guard": "охраняет", "stock": "делает запасы", "own": "занят своим ремеслом", "make": "готовит материал", "slip": "строит стапель", "boats": "готовит шлюпки", "raft": "вяжет плот", "load": "грузит судно", "freight": "носит купленный и проданный груз", "trade": "торгует для отряда", "strike": "снимает лагерь", "scrape": "чистит днище", "mine": "копает шахту", "craft": "мастерит", "ship": "строит судно", "timber": "готовит лес под судно", "furnish": "обставляет дом", "scaffold": "ставит леса", "unscaf": "разбирает леса", "mend": "заделывает пробоины", "strip": "разбирает судно"})
+static var JOBS: Dictionary = Lang.deep({"follow": "идёт за тобой", "cutter": "в шлюпке", "stow": "носит груз", "stay": "ждёт на месте", "log": "рубит лес", "plant": "сажает лес", "stone": "добывает камень", "food": "собирает еду", "snare": "ставит силки", "unsnare": "собирает силки", "fiber": "собирает волокно", "plank": "пилит доски", "house": "строит дом", "keel": "закладывает киль", "ribs": "ставит шпангоуты", "skin": "обшивает корпус", "deck": "стелет палубу", "guard": "охраняет", "stock": "делает запасы", "own": "занят своим ремеслом", "make": "готовит материал", "slip": "строит стапель", "boats": "готовит шлюпки", "raft": "вяжет плот", "load": "грузит судно", "freight": "носит купленный и проданный груз", "trade": "торгует для отряда", "strike": "снимает лагерь", "scrape": "чистит днище", "mine": "копает шахту", "craft": "мастерит", "ship": "строит судно", "timber": "готовит лес под судно", "furnish": "обставляет дом", "scaffold": "ставит леса", "unscaf": "разбирает леса", "mend": "заделывает пробоины", "strip": "разбирает судно"})
 const EAT: Array[String] = ["bread", "stew", "meat_cooked", "poultry_cooked", "fish_cooked", "meat_smoked", "fish_smoked", "berries", "carrot", "apple", "potato", "corn", "banana", "mushroom", "coconut"]
 # Что умеют готовить впрок: [из чего, сколько выходит]. Пусто - добывают.
 const CRAFT: Dictionary = {"log": [], "stone": [], "fiber": [], "food": [], "beam": [{"log": 1}, 1], "plank": [{"log": 1}, 6], "stick": [{"log": 1}, 12], "wedge": [{"stick": 1}, 6], "firewood": [{"log": 1}, 6], "rope": [{"fiber": 4}, 1], "cloth": [{"fiber": 6}, 1], "sailcloth": [{"cloth": 2, "rope": 1}, 2], "bale": [{"cloth": 2, "rope": 1}, 1], "arrow": [{"stick": 1, "stone": 1}, 8]}
@@ -57,6 +57,8 @@ var _leave := false  # вывезут запас - и все на борт
 var _told: Dictionary = {}  # о чём уже предупредили
 var _check := 5.0
 var tug: Tug = null  # тянут лодку
+var rowers := Rowers.new(self)  # сидят в шлюпке игрока
+var stowing: Dictionary = {}  # что грузят по приказу: {v, out, full}, см. Stowage
 var yard := Shipyard.new(self)  # судно, которое строят
 var stock := Magazine.new(self)  # ядра, порох и вода на палубе
 var strip := Strip.new(self)  # разобрать судно
@@ -496,6 +498,8 @@ func tick(dt: float) -> void:
 	court.tick(1.0)
 	trade.tick()
 	halt.tick()
+	rowers.resume()
+	Stowage.tick(self)
 	if sea:
 		_watch_vessel()
 		_watch_orders()
@@ -791,6 +795,9 @@ func work(q: Person, job: String) -> Array:
 		var box := _storage(q)
 		if not box.is_empty():
 			return box
+		var lie := tidy(q)
+		if not lie.is_empty():
+			return lie
 	if job in BY_RAFT:
 		var by := over.next(q)
 		if not by.is_empty():
@@ -817,13 +824,16 @@ func work(q: Person, job: String) -> Array:
 		"load":
 			return _loading(q) if vessel else []
 		"ship":
-			return yard.work(q)
+			var by := yard.work(q)
+			return by if not by.is_empty() else tidy(q)
 		"timber":
 			return yard.hoard(q)
 		"freight":
 			return G.folk.freight.help(self, q)
 		"scrape":
 			return _scrape(q)
+		"stow":
+			return Stowage.work(self, q)
 		"mine":
 			return Mine.work(self, q)
 		"log":
@@ -1059,7 +1069,7 @@ func _afar(q: Person, what: String, test := Callable()) -> Dictionary:
 
 ## Лежащее рядом подбирают раньше, чем валят лес или бьют камень.
 const NEARBY := 45.0
-const PICK: Array[String] = ["log", "plank", "beam", "stick", "stone", "block", "fiber", "rope", "cloth", "sailcloth", "clay", "sand", "lime", "resin", "wedge", "bone", "fat", "hide"]
+const PICK: Array[String] = ["log", "plank", "beam", "stick", "firewood", "bamboo", "charcoal", "bark", "stone", "block", "fiber", "rope", "cloth", "sailcloth", "clay", "sand", "lime", "resin", "wedge", "bone", "fat", "hide"]
 
 
 ## Одно и то же дело берёт любое бревно: берёзовое и ошкуренное не хуже соснового.
@@ -1102,11 +1112,54 @@ func lying(q: Person, what: String, far := NEARBY) -> LooseItem:
 	return best
 
 
+const TIDY := 28.0  # от склада: всё полезное ближе этого отряд прибирает, даже если запаса хватает
+const IDLE := 12000  # мс: столько оно лежит нетронутым. Положил себе под руку - не выхватывают
+var _lain := {}  # вещь -> когда её заметили лежащей
+var _tidied := 0
+
+
+## Брошенное у лагеря - в запас: брёвна, доски, палки, дрова. То, возле чего стоит игрок, полежит минуту: он из этого строит.
+func tidy(q: Person) -> Array:
+	var now := Time.get_ticks_msec()
+	if host or depot == Vector3.INF or now < _tidied:
+		return []
+	if G.folk.people.filter(func(o: Variant) -> bool: return is_instance_valid(o) and not (o as Person)._steps.is_empty() and (o as Person)._steps[0].has("tidy") and is_same((o as Person)._steps[0].tidy, _lain)).size() >= 2:
+		return []
+	var best := ""
+	var it: LooseItem = null
+	var bd := INF
+	for n: Node in G.loose.get_children():
+		var b := n as LooseItem
+		if b == null or b.is_queued_for_deletion() or _taken.has(b.get_instance_id()):
+			continue
+		var what := "log" if same(b.st.id, "log") else str(b.st.id)
+		var d := G.flat(b.global_position - depot).length()
+		if d > TIDY or d < 2.4 or not what in PICK or not ours(b):
+			continue
+		var since := int(_lain.get_or_add(b.get_instance_id(), now))
+		var by_me := b.global_position.distance_to(G.player.global_position) < 5.0
+		if now - since < (60000 if by_me else IDLE):
+			continue
+		if d < bd:
+			bd = d
+			best = what
+			it = b
+	if _lain.size() > 400:
+		_lain.clear()
+	if best == "":
+		_tidied = now + 3000
+		return []
+	var steps := _fetch(q, best, it)
+	for s: Dictionary in steps:
+		s.tidy = _lain
+	return steps
+
+
 ## Подойти, взять охапку таких же и отнести в запас.
-func _fetch(q: Person, what: String) -> Array:
+func _fetch(q: Person, what: String, one: LooseItem = null) -> Array:
 	if host or depot == Vector3.INF or not what in PICK:
 		return []
-	var b := lying(q, what)
+	var b := one if one != null else lying(q, what)
 	if b == null:
 		return []
 	var i := b.get_instance_id()
@@ -1126,7 +1179,9 @@ func _fetch(q: Person, what: String) -> Array:
 					got[0] = float(got[0]) + maxf(0.34, Gifts.pieces(o.st))
 					o.queue_free()
 			G.loose.stir(at, 2.6)},
-		{"go": _by_depot(q), "r": 1.6, "do": "drop", "t": 0.6, "face": depot, "carry": what if what in ["log", "plank"] else "block", "fn": func() -> void:
+		{"go": _by_depot(q), "r": 1.6, "do": "drop", "t": 0.6, "face": depot, "carry": what if what in ["log", "plank", "stick", "firewood", "beam", "bamboo"] else "block", "undo": func() -> void:
+			if float(got[0]) > 0.0 and is_instance_valid(q) and q.is_inside_tree():
+				G.loose.drop({"id": what, "n": maxi(1, roundi(float(got[0])))}, q.global_position + Vector3(0, 0.7, 0)), "fn": func() -> void:
 			gain(q, what, maxi(1, roundi(float(got[0]))))
 			G.snd.at("place_wood" if what in ["log", "plank", "beam", "stick"] else "place_stone", depot, -5.0)}]
 
@@ -2234,7 +2289,7 @@ func _beached() -> Array[Vehicle]:
 	var c := depot if depot != Vector3.INF else G.player.global_position
 	for n: Node in G.game.vehicles.get_children():
 		var v := n as Vehicle
-		if v and v.folk == "" and not v.lost and not v.sunk and not v.driven and v.stowed == null and v != vessel and v != G.player.deck and v._len < 6.6 and v._afloat and not v.hauling and v.rig.spars.is_empty() and not v.laden() and minf(v.global_position.distance_to(c), v.global_position.distance_to(G.player.global_position)) < 45.0:
+		if v and v.folk == "" and not v.lost and not v.sunk and not v.driven and v.stowed == null and v != vessel and v != G.player.deck and v != rowers.v and v != rowers.raft and v._len < 6.6 and v._afloat and not v.hauling and v.rig.spars.is_empty() and not v.laden() and minf(v.global_position.distance_to(c), v.global_position.distance_to(G.player.global_position)) < 45.0:
 			out.append(v)
 	return out
 
@@ -2948,6 +3003,15 @@ func _spare(id: String, all: bool) -> int:
 	if not Items.has(id):
 		return 0
 	return maxi(0, count(id) - (0 if all else 14 if id in EAT else 12 if id in ["log", "plank"] else 0))
+
+
+## Сколько всего вещей можно погрузить.
+func spare_all() -> int:
+	var n := 0
+	for id: String in store:
+		if not id in ["boat", "raft"]:
+			n += _spare(id, true)
+	return n
 
 
 func spare_weight() -> float:

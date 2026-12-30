@@ -321,6 +321,10 @@ func _drive(q: Person, dt: float) -> Array:
 		var down := Scaffold.tend(self, q, dt)
 		if not down.is_empty():
 			return down
+	if not s.rowers.men.is_empty():
+		var a := s.rowers.drive(self, q, dt)
+		if not a.is_empty():
+			return a
 	if s.afloat and m.job == "follow":
 		var a := s.seat(m, dt)
 		if not a.is_empty():

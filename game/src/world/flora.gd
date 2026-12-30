@@ -226,7 +226,7 @@ func _lost(ids: PackedStringArray) -> Array:
 				no[id] = true
 			else:
 				gone.erase(id)
-		if gone.has("b" + id):
+		if gone.has("b" + id) or G.sky.day() < int(gone.get("f" + id, 0)):
 			bare[id] = true
 	return [no, bare]
 
@@ -260,7 +260,7 @@ func _mesh_name(d: Dictionary, it: Dictionary, lod: int) -> String:
 
 ## Что это за растение: имя модели без ступени подробности.
 func _kin(d: Dictionary, it: Dictionary) -> String:
-	return _kin_of(d, it, d.t == "berry" and (not _season_ok(d) or gone.has("b" + str(it.id))))
+	return _kin_of(d, it, d.t == "berry" and (not _season_ok(d) or gone.has("b" + str(it.id))) or d.m == "apple" and G.sky.day() < int(gone.get("f" + str(it.id), 0)))
 
 
 static func _kin_of(d: Dictionary, it: Dictionary, bare: bool) -> String:
@@ -268,7 +268,7 @@ static func _kin_of(d: Dictionary, it: Dictionary, bare: bool) -> String:
 	match str(d.t):
 		"tree", "rock", "bush", "berry":
 			if bare:
-				return "bush0"
+				return "bush0" if d.t == "berry" else "%s_bare%d" % [d.m, v]
 			return "%s%d" % [d.m, v]
 		"deco":
 			return "%s%d" % [d.m, v]
@@ -822,7 +822,15 @@ func _asides(k: Vector2i, ids: PackedStringArray) -> Dictionary:
 	for id: Variant in chops:
 		if _hacked(id):
 			cut[id] = true
-	return {"no": lost[0], "bare": lost[1], "sown": _sown(k), "cut": cut, "floors": _floors(k), "season": G.sky.season()}
+	# Дерево с зарубкой стоит, даже если рядом уже строят дом: иначе ствол виден, а топор проходит сквозь него в дёрн.
+	return {"no": lost[0], "bare": lost[1], "sown": _sown(k), "cut": cut, "held": _held_ids(), "floors": _floors(k), "season": G.sky.season()}
+
+
+func _held_ids() -> Dictionary:
+	var out := {}
+	for id: Variant in chops:
+		out[id] = true
+	return out
 
 
 static func _reckon(w: BuiltoWorld, k: Vector2i, raw: Variant, ids: PackedStringArray, by: Dictionary) -> Dictionary:
@@ -843,11 +851,11 @@ static func _reckon(w: BuiltoWorld, k: Vector2i, raw: Variant, ids: PackedString
 			it.p.y = _ground(w, it.p)
 			if it.p.y < -900:
 				continue
-		if _covered(Vector2(it.p.x, it.p.z), by.floors, float(WIDE.get(d.t, 0.0)) * float(it.s), float(CROWN.get(d.m, 1.5)) * float(it.s) if d.t == "tree" else 0.0):
+		if not by.held.has(it.id) and _covered(Vector2(it.p.x, it.p.z), by.floors, float(WIDE.get(d.t, 0.0)) * float(it.s), float(CROWN.get(d.m, 1.5)) * float(it.s) if d.t == "tree" else 0.0):
 			continue  # на полу дома, на фундаменте и вплотную к стене ничего не растёт
 		keep.append(it)
 		if not by.cut.has(it.id):
-			var n := _kin_of(d, it, d.t == "berry" and (not now or by.bare.has(it.id)))
+			var n := _kin_of(d, it, d.t == "berry" and (not now or by.bare.has(it.id)) or d.m == "apple" and by.bare.has(it.id))
 			if not sets.has(n):
 				sets[n] = PackedFloat32Array()
 			var a := cos(it.a) * float(it.s)
@@ -2597,6 +2605,8 @@ func take_fruit(it: Dictionary) -> void:
 	var d: Dictionary = FloraDefs.LIST[it.k]
 	gone["f" + str(it.id)] = G.sky.day() + 4
 	G.player.bag.gain({"id": d.fruit, "n": int(d.fruit_n)}, it.p)
+	if d.m == "apple":
+		rebuild_at(it.p)  # сняли - на ветках их больше нет
 
 
 func plant_tree(kind: String, p: Vector3) -> void:

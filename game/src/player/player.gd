@@ -442,8 +442,11 @@ func _move(dt: float) -> void:
 	_crawl_t -= dt
 	if _crawl_t < 0.0:
 		_crawl_t = 0.25
-		_low = _crouch > 0.5 and Camp.low_near(global_position)
-		_crept = _crept and _low
+		var near := (_crouch > 0.5 or _crept) and Camp.low_near(global_position)
+		_low = _crouch > 0.5 and near
+		_crept = _crept and near
+		if not _crept and not want_crouch and not in_water and stick.length() > 0.3 and not Hands.on_shoulder(bag.hand()):
+			_crept = Camp.at_door(global_position, Vector3(-sin(yaw), 0, -cos(yaw)) * -stick.y + Vector3(cos(yaw), 0, -sin(yaw)) * stick.x)
 	_crawl = move_toward(_crawl, 1.0 if _low and _crouch > 0.5 else 0.0, dt * 6.0)
 	var wide := 0.30 - _crawl * 0.12
 	var tall := 1.76 - _crouch * 0.66 - _crawl * 0.52

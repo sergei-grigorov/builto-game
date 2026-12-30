@@ -336,13 +336,38 @@ static func hut(t: Build.Piece) -> Vector3:
 	return host.global_transform * at if host else at
 
 
+## Перекладины шалашей рядом: и тех, что игрок сложил сам, и тех, что поставил отряд, путники или жители.
+static func _ridges(p: Vector3) -> Array[Build.Piece]:
+	var out: Array[Build.Piece] = []
+	for q in _pool(p, 7.0):
+		if q.data.get("camp", "") == "ridge" or q.item == "stick" and q.size.x > 2.4 and absf(q.xf.basis.x.normalized().y) < 0.3 and (q.data.has("tent") or q.data.has("trek") or q.data.has("halt")):
+			out.append(q)
+	return out
+
+
 ## Рядом шалаш: в нём ползают, а не ходят.
 static func low_near(p: Vector3) -> bool:
 	host = G.player.deck if is_instance_valid(G.player.deck) and G.player.deck.parts.size() < 160 else null
 	if host:
 		p = host.global_transform.affine_inverse() * p
-	for r in _camp(p, "ridge"):
+	for r in _ridges(p):
 		if G.flat(r.xf.origin - p).length() < r.size.x * 0.5 + 1.3:
+			return true
+	return false
+
+
+## Идёт ли он прямо во вход: у торца перекладины и вдоль неё. Тогда пригибается сам, кнопку «присесть» искать не надо.
+static func at_door(p: Vector3, way: Vector3) -> bool:
+	host = G.player.deck if is_instance_valid(G.player.deck) and G.player.deck.parts.size() < 160 else null
+	if host:
+		p = host.global_transform.affine_inverse() * p
+		way = host.global_basis.inverse() * way
+	for r in _ridges(p):
+		var x := (r.xf.basis.x * Vector3(1, 0, 1)).normalized()
+		var d := (p - r.xf.origin) * Vector3(1, 0, 1)
+		var along := d.dot(x)
+		var gap := absf(along) - r.size.x * 0.5
+		if r.xf.origin.y - p.y > 0.4 and r.xf.origin.y - p.y < 1.8 and gap > -0.5 and gap < 0.75 and (d - x * along).length() < 0.6 and way.dot(x) * signf(along) < -0.75:
 			return true
 	return false
 

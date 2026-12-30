@@ -563,6 +563,17 @@ func _step_out(dt: float) -> void:
 		_tended = true
 
 
+## Касается ли судна или телеги: такая опора уедет, и сегодняшняя проверка завтра ничего не стоит.
+func _by_ship() -> bool:
+	var u := PhysicsShapeQueryParameters3D.new()
+	var b := BoxShape3D.new()
+	b.size = _size + Vector3.ONE * 0.12
+	u.shape = b
+	u.transform = global_transform.orthonormalized()
+	u.collision_mask = G.LAYER_VEHICLE
+	return not get_world_3d().direct_space_state.intersect_shape(u, 1).is_empty()
+
+
 ## Лежит, а держит ли его что: см. Loose._tend. Застрявшее в стене выкладываем наружу.
 func tend() -> void:
 	if not _way.is_empty():
@@ -579,7 +590,8 @@ func tend() -> void:
 			set_physics_process(true)
 			return
 	if held() and not (absf(along().normalized().y) > 0.9 and _uneasy()):
-		_lain = global_position
+		if not _by_ship():
+			_lain = global_position
 	else:
 		wake()
 		_tended = true

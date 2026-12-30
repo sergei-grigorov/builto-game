@@ -373,6 +373,10 @@ static func boom_y(s: Yard.Ship, x: float, deck: float, room := INF) -> float:
 	for st in s.stations:
 		if st.has("p") and float(st.x) < x and float(st.x) > x - room - 0.3:
 			y = maxf(y, minf(float(st.top[0]), float(st.top[1])) + Shaped.KEEL.x * 0.5 + 1.2)
+	# На юте и у штурвала под гиком стоят в рост: по одной кромке борта он ходил там на уровне шеи.
+	for p in s.decks:
+		if float(p.data.at[0]) < x and float(p.data.at[1]) > x - room - 0.3:
+			y = maxf(y, float(p.data.y) + Shaped.KEEL.x * 0.5 + 1.95)
 	return y
 
 
@@ -485,7 +489,7 @@ static func running(q: Build.Piece) -> Array:
 				out.append(_make(Lang.t("Фал ") + tier, {"p": p, "e": Vector3(0 if p.fix == "yard" else -p.size.x * 0.5 + 0.1, 0, 0)}, deck))
 		if p.fix == "boom":
 			if not rig.has_role(p, "sheet"):
-				var deck := _deck(s, sx, x - p.size.x * 0.8)
+				var deck := _deck(s, sx, sheet_x(s, x, p.size.x, _wheel(q, s, sx)))
 				if not deck.is_empty():
 					out.append(_make(Lang.t("Шкот гика"), {"p": p, "e": Vector3(p.size.x * 0.44, 0, 0)}, deck))
 			continue
@@ -505,6 +509,26 @@ static func running(q: Build.Piece) -> Array:
 			var g := 1 if z > 0.0 else 0
 			out.append(_make(Lang.t("Брас %s, %s") % [tier, Lang.t("правый") if z > 0.0 else Lang.t("левый")], tip, {"p": r, "e": Vector3(0, float(r.data.top[g]) - r.size.y * 0.5 - 0.03, Shaped.breadth(r.data, float(r.data.top[g])) * z)}))
 	return out
+
+
+## Где на палубе крепят шкот гика длиной l у мачты x: под его ноком, но не там, где стоят за штурвалом wheel. Нок позади штурвала - крепят
+## за спиной рулевого, у самой кормы, а впереди - перед штурвалом: иначе канат шёл сквозь него.
+static func sheet_x(s: Yard.Ship, x: float, l: float, wheel: float) -> float:
+	var end := -s.len() * 0.5 + 0.35
+	var tx := maxf(x - l * 0.94, end)
+	if wheel != INF and tx > wheel - 1.0 and tx < wheel + 0.9:
+		tx = maxf(wheel - 1.05, end) if x - l * 0.94 < wheel + 0.1 else wheel + 1.0
+	return tx
+
+
+## Где штурвал судна по оси киля. INF - его нет.
+static func _wheel(q: Build.Piece, s: Yard.Ship, sx: Transform3D) -> float:
+	var all: Array = q.v.parts if q.v else Array(G.build.structure.near(s.xf * Vector3(-s.len() * 0.4, 2.5, 0), maxf(6.0, s.len() * 0.3)))
+	for e: Variant in all:
+		var p: Build.Piece = e if e is Build.Piece else G.build.parts.get(int(e))
+		if p and p.item == "helm":
+			return (sx.affine_inverse() * p.xf.origin).x
+	return INF
 
 
 static func _xf(p: Build.Piece) -> Transform3D:

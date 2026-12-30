@@ -3635,7 +3635,13 @@ var _lying := false
 var _indoors := false
 var lodging: Variant = null  # своё место для сна, если оно не дома: шалаш, гамак
 var hearth := Vector3.INF  # из отряда, а ночует у себя дома в деревне: см. Lodger
-var tied := false  # руки связаны: см. Convoy
+var tied := false:  # руки связаны: см. Convoy
+	set(on):
+		tied = on
+		if not on and _cord:
+			# Развязали лежачего: позу ему уже не считают, и верёвка так и висела бы над ним.
+			_cord.get_parent().queue_free()
+			_cord = null
 var tray := false  # несёт миску и кружку перед собой
 var rolled := false  # на этом месте кровати нет: стелет свою лежанку
 

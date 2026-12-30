@@ -542,10 +542,20 @@ static func _pea(k: Ink, o: Vector3, tall: float, col: Color, r: float, young: b
 		_leaf(k, root, h + side * s * 0.30, h - side * s * 0.30, root + d * s * (0.86 + 0.12 * sin(i * 1.9 + r * 5.0)) + Vector3(0, tall * (0.36 + 0.20 * t), 0), (Vector3.UP + side * 0.45 - d * 0.2).normalized(), (Vector3.UP - side * 0.45 - d * 0.2).normalized(), d, deep, leaf, tip)
 
 
-## Лист: от корня вверх, край отогнут наружу и вниз. Четыре точки, две грани.
+## Лист: от корня вверх, край отогнут наружу и вниз. Плечи у кончика скругляют его: из двух граней выходил ромб с острыми углами.
 static func _leaf(k: Ink, root: Vector3, l: Vector3, g: Vector3, end: Vector3, nl: Vector3, ng: Vector3, d: Vector3, deep: Color, leaf: Color, tip: Color) -> void:
+	var mid := (l + g) * 0.5
+	var out := (end - mid) * 0.66 + Vector3(0, (mid.y - end.y) * 0.22 + mid.distance_to(end) * 0.06, 0)
+	var ll := mid + (l - mid) * 0.74 + out
+	var gg := mid + (g - mid) * 0.74 + out
+	var brim := leaf.lerp(tip, 0.6)
+	var nll := (nl.normalized() + d * 0.45).normalized()
+	var ngg := (ng.normalized() + d * 0.45).normalized()
+	# У корня лист узкий, самый широкий посередине.
 	_face(k, [root, l, g], [Vector3.UP, nl, ng], [deep, leaf, leaf])
-	_face(k, [l, g, end], [nl, ng, d + Vector3.UP * 0.6], [leaf, leaf, tip])
+	_face(k, [l, g, ll], [nl, ng, nll], [leaf, leaf, brim])
+	_face(k, [g, ll, gg], [ng, nll, ngg], [leaf, brim, brim])
+	_face(k, [ll, gg, end], [nll, ngg, d + Vector3.UP * 0.6], [brim, brim, tip])
 
 
 ## Грань с мягким светом: у каждого угла своя нормаль и свой цвет.
@@ -609,7 +619,8 @@ const SLOPE := 0.55  # длина ската на конце
 
 
 static func _ridge(k: Ink, f: Transform3D, a: Array, x: float, long: float, half: float, tall: float, col: Color, bump: float) -> void:
-	var n := maxi(4, ceili(long / 1.8))
+	const ROUND: Array[Vector2] = [Vector2(-1.0, -1.0), Vector2(-0.84, 0.42), Vector2(-0.46, 0.86), Vector2(0.0, 1.0), Vector2(0.46, 0.86), Vector2(0.84, 0.42), Vector2(1.0, -1.0)]  # поперёк: доля ширины и высоты
+	var n := maxi(4, ceili(long / 1.3))
 	var last: Array[Vector3] = []
 	var lean: Array[Vector3] = []
 	for i in n + 1:
@@ -623,16 +634,16 @@ static func _ridge(k: Ink, f: Transform3D, a: Array, x: float, long: float, half
 		var fat := half * (1.0 - bump * (0.40 if i % 2 == 1 else 0.0)) * (0.7 if end else 1.0)
 		var row: Array[Vector3] = []
 		var out: Array[Vector3] = []
-		for e in 4:
-			var t: float = [-1.0, -0.62, 0.62, 1.0][e]
-			var top := e in [1, 2]
-			row.append(o + f.basis.x * t * fat + Vector3(0, h + (0.95 * up if top else -FOOT), 0))
-			out.append((f.basis.x * t * 0.8 + Vector3(0, 1.25 if top else 0.35, 0)).normalized())
+		for e in ROUND.size():
+			var q := ROUND[e]
+			row.append(o + f.basis.x * q.x * fat + Vector3(0, h + (-FOOT if q.y < 0.0 else up * q.y if not end else -FOOT), 0))
+			out.append((f.basis.x * q.x * 1.15 + Vector3(0, 0.40 if q.y < 0.0 else 0.35 + q.y, 0)).normalized())
 		if not last.is_empty():
 			var shade := col * (0.90 + 0.18 * r)
 			shade.a = 1.0
-			for e in 3:
-				k.soft(last[e], last[e + 1], row[e], row[e + 1], shade * Color(0.86, 0.86, 0.86) if e != 1 else shade, lean[e], lean[e + 1])
+			for e in ROUND.size() - 1:
+				var low := e == 0 or e == ROUND.size() - 2
+				k.soft(last[e], last[e + 1], row[e], row[e + 1], shade * Color(0.84, 0.84, 0.84) if low else shade, lean[e], lean[e + 1])
 		last = row
 		lean = out
 

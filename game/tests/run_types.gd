@@ -39,6 +39,19 @@ func run(t: Node, seed_v: int) -> void:
 			for k: String in Kinds.LIST:
 				_plan(k)
 				await t.get_tree().process_frame
+			for k: String in Shipwright.PLANS:
+				if float(Shipwright.PLANS[k].l) >= OPEN:
+					var open := stern(_ship(Shipwright.parts(k)))
+					t.ok(open >= 0.4, "%s: ограда за кормой %.2f м над палубой" % [k, open])
+				var list := Shipwright.parts(k)
+				var sh := _ship(list)
+				var more := list.filter(func(p: Build.Piece) -> bool: return not p.data.has("keel") and p.item != "keel" and p.item != "mast")
+				var bad := []
+				for q: Dictionary in Draft.rooms(Shipwright._order(Shipwright.PLANS[k]), sh.len(), true):
+					if q.st == "aft":
+						for w: String in way_in(sh, more, float(q.low), float(q.b)):
+							bad.append("ярус %d: %s" % [int(q.k), w])
+				t.ok(bad.is_empty(), "%s: в кормовую каюту проход есть %s" % [k, bad])
 		return
 	for k: String in only.split(","):
 		print("=== ", k)
@@ -169,9 +182,147 @@ func _plan(k: String) -> void:
 	for p: Build.Piece in s.skins:
 		if p.data.form == "port" and not p.data.has("pane"):
 			low = minf(low, p.xf.origin.y)
+	var open := stern(s)
+	if float(o.l) >= OPEN and open < 0.4:  # у рыбаков и хойи борт кругом по колено, но и за кормой он тот же
+		why.append("корма открыта: ограда %.2f м над палубой" % open)
+	for q: Dictionary in Draft.rooms(m.d.o, s.len(), true):
+		if q.st == "aft":
+			for w: String in way_in(s, m.d.more, float(q.low), float(q.b)):
+				why.append("ярус %d: %s" % [int(q.k), w])
 	if low < m.deep + 0.3:
 		why.append("порты в %.2f м над водой" % (low - m.deep))
 	T.ok(why.is_empty(), "%s: %.1f x %.1f м, мачт %d, пушек %d, осадка %.2f%s" % [k, s.len(), _wide(s), _masts(s), m.guns, m.deep, "" if why.is_empty() else " | " + "; ".join(why)])
+
+
+static func _ship(list: Array) -> Yard.Ship:
+	var s := Yard.Ship.new()
+	for p: Build.Piece in list:
+		if p.item == "keel":
+			s.keel = p
+			s.rid = int(p.data.get("rid", 0))
+		elif p.data.has("keel"):
+			Yard._list_of(s, p).append(p)
+	Yard._stations(s)
+	return s
+
+
+## Насколько ограда за кормой выше палубы, по которой к ней подходят: самое низкое место посередине и по сторонам. Доски транца, венец,
+## перила или галерея - что стоит, то и держит.
+static func stern(s: Yard.Ship) -> float:
+	var x0 := float(s.stations[0].x)
+	var floor_ := -INF
+	for p in s.decks:
+		if p.xf.origin.x - p.size.x * 0.5 < x0 + 0.8:
+			floor_ = maxf(floor_, float(p.data.y))
+	if floor_ == -INF:
+		return INF
+	var low := INF
+	for part: float in [-0.7, -0.35, 0.0, 0.35, 0.7]:
+		var z := Shaped.breadth(s.stations[0], floor_ + 0.3) * part
+		var up := -INF
+		for p: Build.Piece in s.skins + s.other:
+			var d := p.data
+			var form := str(d.get("form", ""))
+			if form == "balcony":
+				var c := Balcony.path(s, float(d.y))
+				var hit := false
+				for i in 41:
+					var q := Balcony.at(c, lerpf(float(d.a), float(d.b), i / 40.0))
+					hit = hit or not d.has("x") and q.x < x0 + 0.6 and absf(q.z - z) < 0.35
+				if hit:
+					up = maxf(up, float(d.y) + float(d.get("h", Balcony.HIGH)))
+			elif d.has("e") and (form == "skin" and int(d.side) == 0 or d.has("crest")):
+				var e: Array = d.e
+				var pts := []
+				for i in range(0, e.size() - 2, 3):
+					pts.append(p.xf * Vector3(e[i], e[i + 1], e[i + 2]))
+				# Доска транца прямая, хватает её концов; венец дугой - берём ближнюю точку.
+				var reach: float = pts.reduce(func(w: float, q: Vector3) -> float: return maxf(w, absf(q.z)), 0.0)
+				var by: Array = pts if form == "skin" else pts.filter(func(q: Vector3) -> bool: return absf(q.z - z) < 0.35)
+				if absf(z) <= reach and (form != "skin" or absf(p.xf.origin.z) < 0.1 or absf(z - p.xf.origin.z) < p.size.x * 0.5):
+					for q: Vector3 in by:
+						up = maxf(up, q.y - Shaped.KEEL.x * 0.5)
+		low = minf(low, up - floor_)
+	return low
+
+
+## Пройдёт ли человек от двери кормовой каюты к её середине и к койке: клетки по десять сантиметров, плечи тридцать в обе стороны.
+## Возвращает список бед: до чего не дойти. low - пол каюты, edge - где она кончается.
+static func way_in(s: Yard.Ship, more: Array, low: float, edge: float) -> Array:
+	var wall: Build.Piece = null
+	for p in s.bulks:
+		if absf(float(p.data.y0) - low) < 0.5 and not Shaped.doors_of(p.data).is_empty() and absf(float(p.data.x) - edge) < 1.0 and (wall == null or absf(float(p.data.x) - edge) < absf(float(wall.data.x) - edge)):
+			wall = p
+	if wall == null:
+		return []
+	var front := float(wall.data.x)
+	var hard: Array[Rect2] = []
+	var beds := []
+	var y0 := low + Shaped.KEEL.x * 0.5
+	for p: Build.Piece in more + s.other + s.masts:
+		if p.item in ["rug", "line", "sail", "candlestick"] or Lamps.has(p.item) or p.data.get("form", "") in ["balcony", "chart", "cap", "flag", "net", "nest", "hang", "coam", "grate"]:
+			continue
+		var box := p.xf * AABB(-p.size * 0.5, p.size)
+		if p.item == "mast":
+			if p.data.get("step", "") == "bow":
+				continue
+			var r := p.size.y * 0.5
+			box = AABB(Vector3(p.xf.origin.x - r, y0, p.xf.origin.z - r), Vector3(r * 2.0, 2.0, r * 2.0))
+		if box.end.y < y0 + 0.35 or box.position.y > y0 + 1.6:
+			continue
+		if p.item == "ladder" and p.data.get("form", "") != "steps":
+			continue
+		hard.append(Rect2(box.position.x, box.position.z, box.size.x, box.size.z))
+		if p.item == "bed" and box.position.x < front and box.position.y > y0 - 0.3 and box.position.y < y0 + 0.5:
+			beds.append(hard[-1])
+	for p in s.bulks:
+		if absf(float(p.data.y0) - low) < 0.5:
+			var from := -9.0
+			for d: float in Shaped.doors_of(p.data) + [99.0]:
+				if d - Shaped.DOOR.x * 0.5 - from > 0.02:
+					hard.append(Rect2(float(p.data.x) - 0.1, from, 0.2, d - Shaped.DOOR.x * 0.5 - from))
+				from = d + Shaped.DOOR.x * 0.5
+	const CELL := 0.1
+	const ARM := 0.30
+	var back := float(s.stations[0].x) + Shaped.fore(s.stations[0], low) + 0.2
+	var free := func(q: Vector2) -> bool:
+		if q.x < back + ARM:
+			return false
+		var st := s.stations[Yard._segment(s, q.x)]
+		if absf(q.y) + ARM > minf(Shaped.breadth(st, low + 0.3), Shaped.breadth(st, low + 1.3)) - 0.12:
+			return false
+		return not hard.any(func(r: Rect2) -> bool: return q.distance_to(q.clamp(r.position, r.end)) < ARM)
+	var seen := {}
+	var line: Array[Vector2i] = []
+	for d: float in Shaped.doors_of(wall.data):
+		for k in 12:
+			var q := Vector2i(roundi((front + 0.2 + k * 0.1) / CELL), roundi(d / CELL))
+			if free.call(Vector2(q) * CELL) and not seen.has(q):
+				seen[q] = true
+				line.append(q)
+	while not line.is_empty():
+		var q: Vector2i = line.pop_back()
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var w := q + d
+			if not seen.has(w) and w.x * CELL < front + 1.6 and free.call(Vector2(w) * CELL):
+				seen[w] = true
+				line.append(w)
+	if OS.has_environment("MAP"):
+		for z: int in range(-45, 46, 2):
+			var row := ""
+			for x: int in range(roundi(back / CELL), roundi((front + 1.6) / CELL), 1):
+				row += "o" if seen.has(Vector2i(x, z)) or seen.has(Vector2i(x, z + 1)) else "." if free.call(Vector2(x, z) * CELL) else "#"
+			print("      ", row)
+	var in_ := 0
+	for q: Vector2i in seen:
+		in_ += 1 if q.x * CELL < front - 0.45 else 0
+	var why := []
+	if in_ < 12:
+		why.append("в каюту не войти: свободных клеток %d" % in_)
+	for r: Rect2 in beds:
+		if not seen.keys().any(func(q: Vector2i) -> bool: return (Vector2(q) * CELL).distance_to((Vector2(q) * CELL).clamp(r.position, r.end)) < 0.75):
+			why.append("к койке не подойти")
+	return why
 
 
 ## Построить всё заказанное, как это делает отряд, и спустить на воду.

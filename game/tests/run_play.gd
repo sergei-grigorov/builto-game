@@ -137,9 +137,10 @@ func _tally() -> Dictionary:
 
 
 ## Детали, которые поставил игрок или его люди. Стоянка путников тоже ничья деревенская, но своей от этого не стала: её ставят и снимают они.
+## Снятое, но ещё не унесённое помечено packed: загрузка его уже не застанет.
 func _own_parts() -> Array:
 	var camps: Array = G.folk.gang.list.filter(func(b: Gang.Band) -> bool: return not b.squad.camp.is_empty() and not b.me).map(func(b: Gang.Band) -> Vector3: return b.squad.camp.at)
-	return G.build.parts.values().filter(func(p: Build.Piece) -> bool: return p.folk == 0 and p.v == null and not ((p.data.has("tent") or p.item == "hammock") and camps.any(func(c: Vector3) -> bool: return G.flat(c - p.xf.origin).length() < 20.0)))
+	return G.build.parts.values().filter(func(p: Build.Piece) -> bool: return p.folk == 0 and p.v == null and not p.data.has("packed") and not ((p.data.has("tent") or p.item == "hammock") and camps.any(func(c: Vector3) -> bool: return G.flat(c - p.xf.origin).length() < 20.0)))
 
 
 ## То же по видам и местам: вид -> [сколько, где первые].
@@ -670,16 +671,19 @@ func _sloop() -> void:
 		P.yaw = atan2(-(sea - P.global_position).x, -(sea - P.global_position).z)
 	var ships := _mine()
 	var y := s.yard
-	# Неровно или тесно - игрок отойдёт вдоль берега и попробует снова.
-	for i in 6:
+	# Неровно или тесно - игрок отойдёт вдоль берега и попробует снова: у самой воды стоит его же лагерь.
+	var was := P.global_position
+	for i in 9:
 		y.choose("boat7")
 		await _order("Судно...", ["Построить целиком"])
 		if not y.line.is_empty():
 			break
 		var side := P.global_basis.z.cross(Vector3.UP).normalized() if sea == Vector3.INF else ((sea - P.global_position) * Vector3(1, 0, 1)).normalized().cross(Vector3.UP)
-		var q := P.global_position + side * 9.0
+		var q := was + side * (12.0 + i * 7.0) * (1.0 if i % 2 == 0 else -1.0)
 		var b := Squad.bank_of(q, 40.0)
-		await _go(b if b != Vector3.INF else q, 2.0, 25.0)
+		q = b if b != Vector3.INF else q
+		if not await _go(q, 2.0, 40.0):
+			await T.stand(T.ground(q.x, q.z) + Vector3(0, 0.6, 0))
 	T.ok(not y.line.is_empty(), "очередь работ: %d" % y.line.size())
 	Engine.time_scale = 6.0
 	var from := G.sky.time

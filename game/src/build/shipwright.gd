@@ -760,7 +760,7 @@ static func _house(out: Array, s: Yard.Ship, c: Dictionary, d: Draft, rooms: Arr
 			continue
 		var hall := d.hall_x(q) if first else INF
 		if hall != INF:
-			d._bulk("cabin", hall, float(q.low), true)
+			d._bulk("cabin", hall, float(q.low), true, 0, d.hall_door(hall))
 		var goods := d.furnish(q, hall if hall != INF else d._edge(q), first)
 		var charted := false
 		for e: Array in goods:
@@ -856,6 +856,15 @@ static func _rails(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 				_fit(out, s, Balcony.build(s, p, {"y": y, "a": m.min(), "b": m.max(), "dep": 0.1, "shape": 0, "style": 6 if net else 0, "only": true, "h": 0.42 if y > foot + 0.1 or not z[2] else 0.86}))
 		if not z[2]:
 			continue
+		# По самой корме: под резным венцом борт и так выше пояса, а без венца там была пустота - шагнул назад и за борт.
+		if from < -s.len() * 0.5 and Yard.transom(s) and not c.get("crest", s.len() > 16.0):
+			var back := float(here[0].x) + Shaped.fore(here[0], y) - Shaped.RIB.x * 0.5
+			var m: Array[float] = []
+			for u: float in p.marks:
+				if Balcony.at(p, u).x < back:
+					m.append(u)
+			if m.size() > 1:
+				_fit(out, s, Balcony.build(s, p, {"y": y, "a": m.min(), "b": m.max(), "dep": 0.1, "shape": 0, "style": 6 if net else 0, "only": true, "h": 0.42 if y > foot + 0.1 else 0.86}))
 		# Поперёк: там, где палуба обрывается уступом вниз.
 		if from > -s.len() * 0.5:
 			var q := Balcony.cross(s, x0, foot - 0.15, 9.0)
@@ -1056,10 +1065,7 @@ static func _spanker(out: Array, s: Yard.Ship, p: Build.Piece, deck: Callable, k
 		var pa := boom.xf * ea
 		out.append(_piece("line", Transform3D(Basis.IDENTITY, (pa + near.xf * eb) * 0.5), Vector3(pa.distance_to(near.xf * eb), 0.04, 0.04), {"a": [boom.data.rid, ea.x, 0, 0], "b": [near.data.rid, eb.x, eb.y, eb.z], "ropes": 2}))
 	# Шкот - на настил под самым ноком гика: так он не режет уступ палубы. Штурвал стоит у кормы, его обходят.
-	var hx := -s.len() * 0.5 + 1.4
-	var tx := maxf(x - l * 0.90, -s.len() * 0.5 + 0.55)
-	if s.len() > 9.5 and absf(tx - hx) < 0.9:
-		tx = hx + 1.0
+	var tx := Rigging.sheet_x(s, x, l, -s.len() * 0.5 + 1.4 if s.len() > 9.5 else INF)
 	var under: float = deck.call(tx)
 	for d in s.decks:
 		if tx > float(d.data.at[0]) - 0.05 and tx < float(d.data.at[1]) + 0.05 and absf(d.xf.origin.z) < 1.0 and absf(float(d.data.y) + Shaped.KEEL.x * 0.5 - under) < 0.3:

@@ -79,6 +79,13 @@ static func art_steps() -> Array[Callable]:
 			if _models.has(n):
 				_models[n + "_far"] = _prism(_models[n], 7))
 	out.append(func() -> void: _models["p_mast"] = Rig._mesh_of("mast"))
+	for n: String in ["p_curb0", "p_curb1", "p_curb_l"]:
+		out.append(func() -> void:
+			if _models.has(n):
+				_models[n] = _backed(_models[n]))
+	out.append(func() -> void:
+		for i in 3:
+			_models["apple_bare0_l%d" % i] = _without(_models["apple0_l%d" % i], 21.0))  # яблоня, с которой яблоки уже сняли
 	out.append(Flooring.bake)
 	out.append(Snares.keep)
 	out.append(Stock.keep)
@@ -205,6 +212,87 @@ static func _plain(m: Mesh, kind: float) -> ArrayMesh:
 	for i in uv.size():
 		uv[i].x = kind
 	a[Mesh.ARRAY_TEX_UV] = uv
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return out
+
+
+## Камням цоколя - спина: слеплены они без задней стенки, и пока на фундаменте нет пола, изнутри их было видно насквозь.
+static func _backed(m: Mesh) -> Mesh:
+	var a := m.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v.size()))
+	var back := INF
+	for p in v:
+		back = minf(back, p.z)
+	# Край дыры - рёбра, у которых грань только с одной стороны.
+	var once := {}
+	for t in range(0, idx.size(), 3):
+		for e in 3:
+			var i := idx[t + e]
+			var j := idx[t + (e + 1) % 3]
+			var there := [v[j].snappedf(0.001), v[i].snappedf(0.001)]
+			if once.has(there):
+				once.erase(there)
+			else:
+				once[[v[i].snappedf(0.001), v[j].snappedf(0.001)]] = [i, j]
+	var rim: Array = once.values().filter(func(q: Array) -> bool: return v[q[0]].z < back + 0.16 and v[q[1]].z < back + 0.16)
+	if rim.is_empty():
+		return m
+	# У каждого камня своя дыра: точки края, связанные рёбрами.
+	var own := {}
+	var root := func(k: Vector3) -> Vector3:
+		while own[k] != k:
+			k = own[k]
+		return k
+	for q: Array in rim:
+		for i: int in q:
+			var k := v[i].snappedf(0.001)
+			if not own.has(k):
+				own[k] = k
+		own[root.call(v[q[0]].snappedf(0.001))] = root.call(v[q[1]].snappedf(0.001))
+	var mid := {}
+	for q: Array in rim:
+		var k: Vector3 = root.call(v[q[0]].snappedf(0.001))
+		var had: Array = mid.get(k, [Vector3.ZERO, 0])
+		mid[k] = [(had[0] as Vector3) + v[q[0]], int(had[1]) + 1]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	for q: Array in rim:
+		var had: Array = mid[root.call(v[q[0]].snappedf(0.001))]
+		var o := (had[0] as Vector3) / float(had[1])
+		o.z = minf(o.z, back)
+		for p: Array in [[v[q[1]], q[1]], [v[q[0]], q[0]], [o, q[0]]]:
+			idx.append(v.size())
+			v.append(p[0])
+			n.append((Vector3(0, 0.25, -1.0) + (n[p[1]] as Vector3) * 0.5).normalized())
+			c.append(c[p[1]])
+			uv.append(uv[p[1]])
+	var all := []
+	all.resize(Mesh.ARRAY_MAX)
+	all[Mesh.ARRAY_VERTEX] = v
+	all[Mesh.ARRAY_NORMAL] = n
+	all[Mesh.ARRAY_COLOR] = c
+	all[Mesh.ARRAY_TEX_UV] = uv
+	all[Mesh.ARRAY_INDEX] = idx
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all)
+	return out
+
+
+## Та же модель без граней одного вида.
+static func _without(m: Mesh, kind: float) -> Mesh:
+	var a := m.surface_get_arrays(0)
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var was: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(uv.size()))
+	var ids := PackedInt32Array()
+	for i in range(0, was.size(), 3):
+		if roundf(uv[was[i]].x) != kind:
+			ids.append_array(was.slice(i, i + 3))
+	if ids.size() == was.size():
+		return m
+	a[Mesh.ARRAY_INDEX] = ids
 	var out := ArrayMesh.new()
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	return out

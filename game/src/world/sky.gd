@@ -449,7 +449,7 @@ func _apply() -> void:
 	var lamp := shade * 1.3 + sun * 0.5
 	RenderingServer.global_shader_parameter_set("lamp", Vector4(minf(1.0, lamp.x), minf(1.0, lamp.y), minf(1.0, lamp.z), 1.0))
 	var au := autumn()
-	RenderingServer.global_shader_parameter_set("season_a", Vector4(0.80, 0.42, 0.14, au))
+	RenderingServer.global_shader_parameter_set("season_a", Vector4(1.0 if season() in [1, 2] else 0.0, 0.42, 0.14, au))  # x - поспели ли яблоки, см. FloraDefs
 	G.snow(snow_cover >= 0.01)
 	RenderingServer.global_shader_parameter_set("season_b", Vector4(snow_cover, bare(), wind, night))
 	Fx.light(1.0 - night, _cave)

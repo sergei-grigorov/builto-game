@@ -107,6 +107,15 @@ static func launch(q: Build.Piece) -> void:
 	for id in ids:
 		if (G.build.parts[id] as Build.Piece).data.get("form", "") == "keel":
 			keel = maxf(keel, (G.build.parts[id] as Build.Piece).size.x)
+	# Доска судна, которая к соседним не приросла, осталась бы висеть над берегом: своё уходит всё.
+	var own := Yard.ship_of(q) if q.data.get("form", "") == "keel" or q.data.has("keel") else null
+	if own != null and own.host == null:
+		var had := {}
+		for id in ids:
+			had[id] = true
+		for p in Yard._kin(own.keel.xf.origin, own.rid):
+			if not had.has(p.id) and not p.data.has("scaf"):
+				ids.append(p.id)
 	if keel > BOAT and not slip:
 		G.say(Lang.t("Киль %s м: такое судно спускают только со стапеля. Уложи секции под киль до самой воды: они делаются из кучи в 3 бревна") % G.fmt(keel), "bad")
 		return
@@ -1807,6 +1816,24 @@ func _physics_process(dt: float) -> void:
 	Laps.shut(&"шаг судов", since)
 
 
+var _lay_at := Vector3.INF  # где судно стояло
+
+
+## Стояло и двинулось: кто лежал на нём или был к нему прислонён, просыпается и падает. Иначе доска, что стояла у борта шлюпки на
+## стапеле, так и висела над песком, когда шлюпку спустили.
+func _uncover() -> void:
+	if _lay_at == Vector3.INF:
+		if linear_velocity.length_squared() < 0.0025:
+			_lay_at = global_position
+		return
+	if _lay_at.distance_squared_to(global_position) < 0.16:
+		return
+	var half := Vector3(_len * 0.5 + 0.4, _len * 0.3 + 1.0, _len * 0.5 + 0.4)
+	for q in G.loose.lying(AABB(_lay_at - half, half * 2.0)):
+		q.wake()
+	_lay_at = Vector3.INF
+
+
 func _each_step(dt: float) -> void:
 	if parts.is_empty():
 		return
@@ -1820,6 +1847,8 @@ func _each_step(dt: float) -> void:
 		_nap = false
 		linear_velocity = Vector3.ZERO  # покачивание, пока её вели, телу толчком не достаётся
 		angular_velocity = Vector3.ZERO
+	if (Engine.get_physics_frames() + get_instance_id()) % 16 == 0:
+		_uncover()
 	if adrift == null and Battery.rough():
 		adrift = Adrift.new(self)
 	if adrift:
@@ -1835,7 +1864,7 @@ func _each_step(dt: float) -> void:
 		for r in rows:
 			if is_instance_valid(r):
 				r.active = false  # судно замерло или встало: вёсла укладывают вдоль борта
-	if not G.terrain.loaded(global_position):
+	if not G.terrain.loaded(global_position) and not (coxed > Time.get_ticks_msec() and Pilot.depth(global_position) > 1.0):  # на глубине гребцам дно не нужно
 		freeze = true
 		if not tow.is_empty():
 			_slide_in(dt)
@@ -2671,6 +2700,8 @@ func headway() -> float:
 func drive(stick: Vector2, dt: float) -> void:
 	_went = lerpf(_went, G.flat(global_position - _went_at).length() / maxf(dt, 0.001), 1.0 - exp(-dt * 5.0))
 	_went_at = global_position
+	if coxed > Time.get_ticks_msec() and stick.length() < 0.3:
+		return  # правит и гребёт отряд, а игрок сидит
 	_steer = move_toward(_steer, stick.x, dt * 3.0)
 	throttle = move_toward(throttle, clampf(-stick.y, -0.5, 1.0), dt * 0.8)
 
@@ -2696,6 +2727,7 @@ func oar_call() -> Array:
 	return range(rows.size()).filter(func(i: int) -> bool: return i != _mine) if _call > 0.0 else []
 
 
+var coxed := 0  # до какого мига лодку ведёт отряд: см. Rowers
 var oars_till := 0  # до какого мига команда идёт на вёслах, убрав паруса
 
 
@@ -2728,7 +2760,7 @@ func _rowing(dt: float) -> void:
 		for i in rows.size():
 			rows[i].active = i == 0
 		return
-	var mine := driven and _afloat and not moored and G.player.vehicle == self and _mine >= 0
+	var mine := driven and _afloat and not moored and G.player.vehicle == self and _mine >= 0 and coxed <= Time.get_ticks_msec()
 	_ask -= dt
 	_call = maxf(0.0, _call - dt)
 	if _ask < 0.0:

@@ -1283,6 +1283,10 @@ func _fix(q: Person, e: Dictionary, list: Array) -> Array:
 		cost = {}
 	var steps := []
 	var carry := {"plank": "plank", "plank_dark": "plank_dark", "beam": "beam", "ladder": "plank", "rope": "block"}.get(e.item, "block") as String
+	if e.op in ["paint", "canvas"]:
+		carry = "paint_%s" % str(e.tone).trim_prefix("#")  # с доской на плече маляр выглядел так, будто борт обшивают заново
+		if not Items.has(carry):
+			carry = "bucket"
 	var by := aside((e.xf as Transform3D).origin, q.global_position if absf(float(e.z)) < 0.3 else (e.xf as Transform3D).origin, 0.9 + 0.35 * (q.seed_v % 3))
 	by += axis() * ((q.seed_v % 5) * 0.22 - 0.44)
 	by.y = G.world.top(by.x, by.z)

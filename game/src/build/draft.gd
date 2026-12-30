@@ -2138,6 +2138,21 @@ func _stairs(q: Dictionary, x: float, low: float, spots: Array) -> void:
 		drop(q.st, p, -1)  # двери переехали, и лестница на прежнем месте мешает
 
 
+## Мачты судна по оси киля: и стоящие, и те, что ещё поставят. Стены, двери и мебель собирают раньше мачт, и пока мачта была только в
+## чертеже, дверь каюты вставала прямо перед ней.
+func mast_xs() -> Array[float]:
+	var out_: Array[float] = []
+	for p in s.masts:
+		if p.item == "mast" and p.data.get("step", "") != "bow":
+			out_.append(p.xf.origin.x)
+	if s.ribs.size() > 2 and not (o.none as Array).has("masts"):
+		for q: Array in o.masts:
+			var x := mast_x(float(q[0]) * s.len())
+			if not out_.any(func(m: float) -> bool: return absf(m - x) < 1.2):
+				out_.append(x)
+	return out_
+
+
 ## Где в передней стене двери и лестницы наверх: {doors, twin - двойная, stairs, sides и three - есть ли место для входов у бортов}.
 ## Дверь не ближе тридцати сантиметров к борту и не за мачтой, лестница не закрывает двери.
 func doors_of(q: Dictionary, set_: Dictionary, low: float) -> Dictionary:
@@ -2149,7 +2164,7 @@ func doors_of(q: Dictionary, set_: Dictionary, low: float) -> Dictionary:
 	var half := minf(Shaped.breadth(st, low + 0.35), Shaped.breadth(st, minf(low + 1.95, float(q.roof)))) - 0.12
 	var lim := half - Shaped.DOOR.x * 0.5 - 0.30
 	var front := 1.0 if q.st == "aft" else -1.0
-	var mast := s.masts.any(func(p: Build.Piece) -> bool: return p.item == "mast" and p.data.get("step", "") != "bow" and (p.xf.origin.x - x) * front > -1.15 and (p.xf.origin.x - x) * front < 1.1)
+	var mast := mast_xs().any(func(m: float) -> bool: return (m - x) * front > -1.15 and (m - x) * front < 1.1)
 	var mid := minf(0.80, lim) if mast and lim > 0.55 else 0.0
 	var side := clampf(half * 0.55, 0.72, maxf(lim, 0.72))
 	var able := lim >= 0.72
@@ -2345,6 +2360,7 @@ func _rails() -> void:
 	var c := _c()
 	if int(o.rail) >= 0 and c.has("zones"):
 		var list := []
+		c.crest = bool(o.get("crest", false)) or s.other.any(func(p: Build.Piece) -> bool: return p.data.has("crest"))
 		Shipwright._rails(list, s, c)
 		for p: Build.Piece in list:
 			p.data.style = int(o.rail)
@@ -3019,7 +3035,7 @@ func _cabins() -> void:
 			continue  # пола ещё нет: мебели стоять не на чем
 		var hall := hall_x(q) if n == 1 and is_same(q, list[0]) else INF
 		if hall != INF:
-			_bulk("cabin", hall, float(q.low), true)
+			_bulk("cabin", hall, float(q.low), true, 0, hall_door(hall))
 		var goods := furnish(q, hall if hall != INF else front, is_same(q, list[0]))
 		var seen := {}
 		for e: Array in goods:
@@ -3042,11 +3058,16 @@ func hall_x(q: Dictionary) -> float:
 	var best := INF
 	for p in s.ribs:
 		var x := float(p.data.x)
-		if x < back + 3.6 or x > edge - 2.4 or s.masts.any(func(m: Build.Piece) -> bool: return m.item == "mast" and m.data.get("step", "") != "bow" and absf(m.xf.origin.x - x) < 0.8):
+		if x < back + 3.6 or x > edge - 2.4 or mast_xs().any(func(m: float) -> bool: return absf(m - x) < 0.8):
 			continue
 		if best == INF or absf(x - back - 4.8) < absf(best - back - 4.8):
 			best = x
 	return best
+
+
+## Где в этой переборке дверь: посередине, а за мачтой - в стороне от неё.
+func hall_door(x: float) -> Array:
+	return [0.80] if mast_xs().any(func(m: float) -> bool: return absf(m - x) < 1.5) else [0.0]
 
 
 ## Вся мебель яруса: каюта капитана, а перед ней, за переборкой или просто в передней половине большой каюты, стол с лавками.
@@ -3087,9 +3108,8 @@ func furniture(q: Dictionary, front: float, captain: bool, from := INF) -> Array
 				shut.append(Rect2(in_, Vector2.ZERO).expand(in_ + n * 1.35).grow(0.48))
 			if p.data.has("walls"):
 				shut.append(Rect2(back - 1.0, -0.7, 1.7, 1.4))  # проход в галерею
-	for p in s.masts:
-		if p.item == "mast" and p.data.get("step", "") != "bow":
-			shut.append(Rect2(p.xf.origin.x - 0.3, -0.3, 0.6, 0.6))
+	for m in mast_xs():
+		shut.append(Rect2(m - 0.3, -0.3, 0.6, 0.6))
 	var out_ := []
 	if captain:
 		# Рундуки во всю корму под окнами: расступаются у двери на балкон и у прохода в галерею.

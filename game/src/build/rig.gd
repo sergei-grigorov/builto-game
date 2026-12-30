@@ -64,6 +64,7 @@ func refresh(slow := false) -> void:
 	dirty = false
 	_tall_of = -1
 	_by.clear()
+	_horse.clear()
 	spars.clear()
 	lines.clear()
 	crane.pulleys.clear()
@@ -443,6 +444,8 @@ func path(p: Build.Piece) -> Array:
 		"brace", "sheet":
 			var o := pivot(s)
 			hi = sheet_end(s, p)
+			if s.fix == "boom" and form == "deck":
+				lo = _under(p, o, lo, hi)
 			var led := _led(s, hi)
 			if not led.is_empty():
 				return led
@@ -493,6 +496,31 @@ func path(p: Build.Piece) -> Array:
 				bl.append(q1)
 			return [out, bl, []]
 	return [[[[a, b], 0.040]], [], []]
+
+
+## Нижний блок шкота ходит поперёк палубы по погону вслед за гиком: канат стоит почти отвесно под его ноком, а не тянется через всю
+## палубу от середины к борту. Дальше борта не уходит.
+func _under(p: Build.Piece, o: Vector3, lo: Vector3, hi: Vector3) -> Vector3:
+	var fore := ((o - lo) * Vector3(1, 0, 1)).normalized()
+	var side := fore.cross(Vector3.UP)
+	if not _horse.has(p):
+		var best := 0.4
+		var near := INF
+		var host := get_parent() as Vehicle
+		var list: Array = host.parts if host else Array(G.build.structure.near(lo, 4.0))
+		for e: Variant in list:
+			var q: Build.Piece = e if e is Build.Piece else G.build.parts.get(int(e))
+			if q and str(q.data.get("form", "")) == "rib":
+				var at := q.xf.affine_inverse() * lo
+				var d := absf((q.xf.origin - lo).dot(fore))
+				if d < near and at.y + q.size.y * 0.5 > 0.0:
+					near = d
+					best = Shaped.breadth(q.data, at.y + q.size.y * 0.5) - 0.55
+		_horse[p] = maxf(best, 0.0)
+	return lo + side * clampf((hi - lo).dot(side), -float(_horse[p]), float(_horse[p]))
+
+
+var _horse := {}  # канат -> на сколько его нижний блок отходит от середины палубы
 
 
 ## Откуда начинается шкот или брас: нок реи, гика, а у паруса без гика - шкотовый угол.

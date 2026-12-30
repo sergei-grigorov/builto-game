@@ -11,9 +11,12 @@ const WORTH: Dictionary = {"log": 1.0, "log_clean": 1.0, "log_birch": 1.0, "beam
 	"ashlar": 0.5, "block": 0.25, "stone": 0.1, "limestone": 0.1, "basalt": 0.1,
 	"plaster": 0.3, "adobe": 0.2, "brick": 0.1, "brick_raw": 0.06, "clay": 0.05,
 	"thatch": 0.2, "shingle": 0.1, "tiles": 0.1, "tile": 0.03, "tile_raw": 0.03}
+## Чем топят: это несут не на стройку, а к общему огню. Число - сколько стоит в доброе имя, бревно - единица.
+const FUEL: Dictionary = {"firewood": 0.12, "charcoal": 0.12, "coal": 0.2, "bark": 0.03, "resin": 0.06, "fat": 0.05}
 const SLOW: Array[String] = ["stick", "stone", "clay", "limestone", "basalt"]  # это часто лежит под рукой для поделок
 const FAME := 2.5  # столько очков доброго имени за бревно
-const REACH := 30.0  # дальше от огня чужое не подбирают
+const REACH := 30.0  # от огня: здесь деревня подбирает всё нужное
+const YARD := 15.0  # а в городе - ещё и у любого дома: от площади до окраины там сотня метров
 const NEAR := 14.0  # штабель ближе этого - у стройки
 const PORTERS := 4  # больше сразу не носят
 const WEIGHT := 46.0  # кг за одну ходку
@@ -76,8 +79,38 @@ static func sound(id: String) -> String:
 static func wants(id: String, at: Vector3) -> bool:
 	if not WORTH.has(id):
 		return false
-	var v := G.folk.at(at, REACH + 20.0)
-	return not v.is_empty() and v.get("crew") != null and at.distance_to(v.fire) < REACH and not _his(at)
+	for k: String in G.folk._live:
+		var v: Dictionary = G.folk.villages.get(k, {})
+		if v.get("crew") != null and v.has("fire") and not v.has("empty") and home(v, at):
+			return not _his(at)
+	return false
+
+
+## Здесь ли живёт эта деревня: у огня, у стройки или у чьего-нибудь дома.
+static func home(v: Dictionary, p: Vector3) -> bool:
+	if p.distance_to(v.fire) < REACH or v.has("site") and G.flat(p - (v.site as Vector3)).length() < YARD:
+		return true
+	if G.flat(p - (v.p as Vector3)).length() > 160.0:
+		return false
+	for q: Array in v.plots:
+		if Vector2(float(q[0]) - p.x, float(q[2]) - p.z).length() < YARD:
+			return true
+	for l: Array in v.get("lots", []):
+		if Vector2(float(l[0]) - p.x, float(l[2]) - p.z).length() < YARD:
+			return true
+	return false
+
+
+var _zone := {}  # вещь -> [где лежала, деревенская ли это земля]: домов в городе сотня, а лежит она на месте
+
+
+func _here(b: LooseItem) -> bool:
+	var i := b.get_instance_id()
+	var had: Array = _zone.get(i, [])
+	if had.is_empty() or (had[0] as Vector3).distance_squared_to(b.global_position) > 1.0:
+		had = [b.global_position, home(v, b.global_position)]
+		_zone[i] = had
+	return had[1]
 
 
 # --- где чему лежать
@@ -358,11 +391,15 @@ func _show() -> void:
 ## Принятое засчитано деревне игрока ради: имя растёт сразу, и дело для материала находится сразу. from - кто взял.
 func accept(id: String, n: float, from: Person = null) -> void:
 	n = G.folk.outcry.honest(v, id, n)  # своё же выломанное за подарок не сойдёт
-	var worth := float(WORTH.get(id, 0.0)) * n
+	var burns := FUEL.has(id)
+	var worth := float(FUEL[id] if burns else WORTH.get(id, 0.0)) * n
 	if worth <= 0.0:
 		return
-	crew.owe(worth)
-	var begun := G.folk.use_gift(v)
+	if burns:
+		G.folk.thanks(v, worth * FAME * clampf(1.0 - int(v.rep) / 140.0, 0.3, 1.3), "stuff")
+	else:
+		crew.owe(worth)
+	var begun := G.folk.use_gift(v) if not burns else false
 	if from != null and Time.get_ticks_msec() - _thanked > 5000:
 		G.snd.say(from, "hi")
 		from.wave()
@@ -440,9 +477,10 @@ func _due() -> Array[LooseItem]:
 	if _seen.size() > 300:
 		_seen.clear()
 		_shun.clear()
+		_zone.clear()
 	for n: Node in G.loose.get_children():
 		var b := n as LooseItem
-		if b == null or b.is_queued_for_deletion() or not WORTH.has(b.st.id) or b.global_position.distance_to(v.fire) > REACH:
+		if b == null or b.is_queued_for_deletion() or not (WORTH.has(b.st.id) or FUEL.has(b.st.id)) or not _here(b):
 			continue
 		var i := b.get_instance_id()
 		if b.linear_velocity.length() > 0.4 or b._wet or b.towed or not b.notch.is_empty() or not b._cut.is_empty() or G.player.acts.target == b and G.player.hands.busy:
@@ -525,7 +563,24 @@ func fetch(q: Person, b: LooseItem) -> Array:
 			o.queue_free()
 		if owed > 0.0:
 			accept(id, owed, q)
-		q._steps.assign(_bring(q, id, n))}]
+		q._steps.assign(_to_fire(q, id, n) if FUEL.has(id) else _bring(q, id, n))}]
+
+
+## Дрова и уголь - к общему огню. Не донёс - лежат там, где оставил.
+func _to_fire(q: Person, id: String, n: float) -> Array:
+	var f: Vector3 = v.fire
+	var out := (q.global_position - f) * Vector3(1, 0, 1)
+	var at := f + (out.normalized() if out.length() > 0.5 else Vector3.RIGHT) * 1.7
+	at.y = G.world.top(at.x, at.z)
+	return [{"go": at, "r": 1.1, "do": "drop", "t": 0.5, "face": f, "carry": id, "undo": func() -> void:
+			if is_instance_valid(q) and q.is_inside_tree() and G.terrain.loaded(q.global_position):
+				G.loose.drop({"id": id, "n": maxi(1, roundi(n))}, q.global_position + Vector3(0, 0.7, 0)).set_meta("own", true), "fn": func() -> void:
+			for o: Fire in G.fires.list:
+				if G.flat(o.global_position - f).length() < 2.5:
+					o.fuel = minf(o.fuel + n * float(Items.get_def(id).get("fuel", 60.0)), 3600.0)
+					o.rebuild()
+					break
+			G.snd.at("place_wood", f, -5.0)}]
 
 
 ## Штабель остался у прежней стройки: перенести к новой.

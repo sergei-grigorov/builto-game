@@ -226,6 +226,23 @@ static func outboard(v: Vehicle, p: Build.Piece) -> bool:
 	return true
 
 
+## Без дна трюма под открытым люком: на палубном судне оно ниже всего, и через борт попадали сразу туда. Такой пол виден из редких мест,
+## а дно открытой лодки - почти отовсюду, его не трогают.
+static func _off_hatch(spots: Array[Vector3]) -> Array[Vector3]:
+	var on := {}  # полметра высоты -> сколько мест
+	for o in spots:
+		var k := roundi(o.y * 2.0)
+		on[k] = int(on.get(k, 0)) + 1
+	var main := 0
+	for k: int in on:
+		if int(on[k]) > int(on.get(main, 0)):
+			main = k
+	var few := func(o: Vector3) -> bool:
+		var k := roundi(o.y * 2.0)
+		return o.y < main * 0.5 - 0.9 and int(on[k]) + int(on.get(k - 1, 0)) + int(on.get(k + 1, 0)) < spots.size() * 0.15
+	return spots.filter(func(o: Vector3) -> bool: return not few.call(o))
+
+
 ## Куда встать на борту: ближайшее к игроку свободное место на полу или палубе. INF - некуда.
 static func berth(v: Vehicle) -> Vector3:
 	var space := v.get_world_3d().direct_space_state
@@ -243,6 +260,7 @@ static func berth(v: Vehicle) -> Vector3:
 			var y := v._floor(o, -0.04)
 			if y > -900.0 and absf(o.x) < maxf(0.15, v._wide * 0.5 - 0.35):
 				spots.append(Vector3(o.x, y, o.z))
+	spots = _off_hatch(spots)
 	# Сперва низкие и ближние: на дно лодки, а не на банку и не на планширь.
 	spots.sort_custom(func(a: Vector3, b: Vector3) -> bool: return G.flat(a - me).length() + a.y * 5.0 < G.flat(b - me).length() + b.y * 5.0)
 	var sh := CapsuleShape3D.new()

@@ -116,6 +116,21 @@ static func look_over(t: Node, v: Vehicle, id: String) -> void:
 	for p in r.spars:
 		if p.fix == "boom" and r._reach.has(p):
 			t.ok(float(r._reach[p]) > 0.33, "%s: гик ходит до вант: %.2f" % [id, r._reach[p]])
+	# За штурвалом стоят: канаты, кроме привода руля, обходят это место.
+	for w: Build.Piece in v.parts:
+		if w.item != "helm":
+			continue
+		var man := w.xf.origin + Vector3(0, -0.7, 0.55)  # у судна корма в +z, рулевой лицом к носу
+		var hit := []
+		for l: Build.Piece in r.lines:
+			if l.data.role == "steer":
+				continue
+			for q: Array in r.path(l)[0]:
+				for i in (q[0] as Array).size() - 1:
+					var c := Geometry3D.get_closest_points_between_segments(q[0][i], q[0][i + 1], man + Vector3(0, 0.1, 0), man + Vector3(0, 1.75, 0))
+					if c[0].distance_to(c[1]) < 0.38:
+						hit.append([l.data.role, snappedf(c[0].distance_to(c[1]), 0.01), (q[0][i] - man).snappedf(0.01), (q[0][i + 1] - man).snappedf(0.01)])
+		t.ok(hit.is_empty(), "%s: канаты не проходят сквозь рулевого: %s" % [id, hit.slice(0, 3)])
 
 
 ## Верхний настил под этим местом: {x - полуширина борта, y - высота, z - насколько место в стороне от киля}. Осей две: судна и киля.

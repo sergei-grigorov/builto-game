@@ -149,6 +149,9 @@ func _board(t: Node, s: Vector3) -> void:
 	await t.sec(1.5)
 	await t.aim(Vector3(big.global_position.x, G.water.level(w) + 1.0, big.global_position.z))
 	t.ok(t.has_act("Забраться на борт") < 0 and P.acts.label.contains(Lang.t("Борт высокий, и трап не спущен")), "высокий борт без трапа: %s" % t.names())
+	# Осевшее судно берут и через борт: встают на палубу, а не на дно трюма под люком.
+	var in_ := big.global_transform.affine_inverse() * Climb.berth(big)
+	t.ok(in_.y > 2.0, "через борт палубного судна - на палубу: %.2f" % in_.y)
 	# Трап до воды: верх у кромки борта.
 	var y0 := G.water.level(w)
 	var top := -1e9

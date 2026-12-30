@@ -24,7 +24,7 @@ float sway(inout vec3 v, inout vec4 col, vec2 uv, mat4 mm, float k, float time) 
 		col.rgb = mix(col.rgb, c * (0.35 + 0.65 * dot(col.rgb, vec3(0.6, 0.9, 0.4))), a);
 		return 1.0 - st(own * 0.80, own * 0.80 + 0.10, season_b.y - 0.02);
 	}
-	if (k == 21.0) return 1.0 - step(0.02, season_b.y); // плоды висят, пока есть листва
+	if (k == 21.0) return step(0.5, season_a.x) * (1.0 - step(0.02, season_b.y)); // плоды висят, когда поспели, и пока есть листва
 	return 1.0;
 }
 

@@ -70,6 +70,8 @@ func run(t: Node, seed_v: int) -> void:
 					Engine.time_scale = 3.0
 			if shot:  # до выстрела в котёл приносили только рыбу
 				got = maxf(got, float(v.food) - had)
+			else:
+				v.food = minf(float(v.food), 1.0)  # рыбаки наполнят котёл раньше, и охотиться будет незачем
 			had = float(v.food)
 			if got > 1.0:
 				break

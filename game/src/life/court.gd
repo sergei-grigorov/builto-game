@@ -854,9 +854,7 @@ func sentence(m: Dictionary, what: String, days := 2, by := "") -> String:
 		h.felt = what != "sit"
 		if h.just:
 			_approve(m, what)
-	for c: Dictionary in cases:
-		if int(c.no) == int(h.no):
-			c.shut = true
+	_all_told(m, int(h.no))
 	if what == "repay":
 		_owe(m, by)
 		h.what = "free"
@@ -873,6 +871,16 @@ func sentence(m: Dictionary, what: String, days := 2, by := "") -> String:
 		G.say(Lang.t("%s: сдадут в острог, деревня %s") % [m.name, v.name], "ok")
 	convoy.judged(m)
 	return ""
+
+
+## Судят один раз и за всё, что за ним накопилось: иначе он выходил из-под стражи, а в списке висел такой же прошлый случай, и его
+## приходилось вязать снова.
+func _all_told(m: Dictionary, no: int) -> void:
+	for c: Dictionary in cases:
+		if no > 0 and int(c.no) == no or c.who == key(m) and not c.shut:
+			if not (c.got as Dictionary).is_empty() and int(c.no) != no:
+				give_back(c)
+			c.shut = true
 
 
 # --- возместить
@@ -937,6 +945,7 @@ func pardon(m: Dictionary) -> void:
 			c.let = just  # помнят, кого отпустили: см. Mutiny
 			for id: String in c.got:
 				many += int(c.got[id])
+	_all_told(m, no)
 	if m.has("held"):
 		m.held.what = "free"
 		m.held.until = 0.0
