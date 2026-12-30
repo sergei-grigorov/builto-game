@@ -135,13 +135,14 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(not town.real.has(no), "издалека снова модель: до дома %.0f м, раскрыто %d" % [G.flat(G.player.global_position).distance_to(Vector2(pick[0], pick[2])), town.real.size()])
 	var at: Vector3 = Quarter.xf(pick) * Vector3(0, 2.0, 0)
 	var from: Vector3 = Quarter.xf(pick) * Vector3(1.2, 2.2, -10.0)  # издалека на пути мог оказаться чужой дом или дерево
-	var n0: int = G.build.parts.size()
+	# Дом-модель от ядра становится битой моделью, см. Cannonade.batter, а раскрытый ломается по деталям.
+	var hit := func(l: Array) -> bool: return int(l[6]) == 2 or Ruins.stage(l[4]) >= 1
 	Shot.fire(from, (Quarter.xf(pick) * Vector3(1.2, 2.2, 0) - from).normalized() * 60.0, "ball", 40.0, G.player)
 	for i in 20:
 		await t.sec(0.5)
-		if i > 4 and (w.lots as Array).any(func(l: Array) -> bool: return int(l[6]) == 2):
+		if i > 4 and (w.lots as Array).any(hit):
 			break
-	t.ok((w.lots as Array).any(func(l: Array) -> bool: return int(l[6]) == 2), "ядро раскрыло и пробило дом, деталей %d -> %d" % [n0, G.build.parts.size()])
+	t.ok((w.lots as Array).any(hit), "ядро пробило дом: %s" % [w.lots[no]])
 	await Y._look(t, at, Quarter.xf(pick).basis * Vector3(4.0, 1.0, -10.0), "ci_hole")
 	# Рост: новый дом по одной детали.
 	await t.put(c + Vector3(4, 1.0, 4))

@@ -108,6 +108,7 @@ func _each_frame(dt: float) -> void:
 		return
 	if not _lent.is_empty():
 		_give_back()
+	Gunlaying.follow(dt)
 	_reload = maxf(0.0, _reload - dt)
 	_wait -= dt
 	_tick -= dt
@@ -2857,7 +2858,7 @@ func _o_fixture(q: Build.Piece) -> void:
 					var m := q.v.battery.lay.barrel(g) if g else Gunlaying.mouth(q.xf, Gunlaying.aim_of(q))
 					G.snd.at("boom", m[0], 6.0)
 					p.shake(0.8)
-					Fx.dust(m[0], 2.2, Color("d8d4cc"))
+					G.folk.cannonade.muzzle(m[0], m[1])
 					Shot.fire(m[0], m[1] * Gunlaying.SPEED, "ball", 260.0, null).mine = true
 					if q.v:
 						RaftGun.recoil(q.v, q.xf.origin, m[1])

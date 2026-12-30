@@ -45,7 +45,8 @@ func volley(n: int) -> void:
 		near = [[pf_at.x + G.rng.randf_range(-40, 40), 0.0, pf_at.z + G.rng.randf_range(-10, 10), 0.0, near[0][4], 0.0, 1]]
 	near.sort_custom(func(a: Array, b: Array) -> bool: return Vector2(a[0] - o.x, a[2] - o.z).length() < Vector2(b[0] - o.x, b[2] - o.z).length())
 	for k in n:
-		var from: Vector3 = o + Vector3(G.rng.randf_range(-60, 60), 5, G.rng.randf_range(-20, 20))
+		var side: Vector3 = S.ship.global_basis.x * signf((S.ship.global_basis.x as Vector3).dot(pf_at - o))
+		var from: Vector3 = o + S.ship.global_basis.z * G.rng.randf_range(-60, 60) + side * 12.0 + Vector3(0, 5, 0)  # от борта, а не из-за спины: сквозь своё судно не бьют
 		var l: Array = near[G.rng.randi() % mini(near.size(), 14)]
 		var at := Quarter.xf(l).origin + Vector3(G.rng.randf_range(-3, 3), G.rng.randf_range(1.0, 3.5), G.rng.randf_range(-3, 3))
 		var a := Gunlaying.solve(Transform3D(Basis.IDENTITY, from), at)
@@ -96,7 +97,7 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 	print("ОБСТРЕЛ судно ", o.snappedf(0.1), " палуба ", snappedf(top, 0.1), " до цели ", snappedf(pick.distance_to(o), 1.0))
 	P.body.visible = false
 	var aim := pick + Vector3(0, 3, 0)
-	var spots := {"a": aft - to * (half * 0.45) + Vector3(0, 0.7, 0), "b": o - along * 10.0 - to * (half * 0.6) + Vector3(0, top + 2.6, 0), "c": o - along * 4.0 - to * (half - 0.6) + Vector3(0, top + 1.4, 0)}
+	var spots := {"a": aft - to * (half * 0.5) + along * 1.6 + Vector3(0, 0.75, 0), "b": o - along * 10.0 - to * (half * 0.6) + Vector3(0, top + 2.6, 0), "c": aft - to * (half * 0.1) + along * 4.5 + Vector3(0, 0.5, 0)}
 	# Второй корабль эскадры впереди по борту.
 	var mate2 := Shipwright.spawn("frigate28", ship.global_transform.translated(along * 62.0 + to * 6.0), 5)
 	mate2.freeze = true
@@ -124,13 +125,18 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 	print("ОБСТРЕЛ пушек в ряду ", most.size())
 	var last: Vector3 = Battery.flat(most[0]).origin
 	var side := signf(last.x)
-	var in0 := ship.global_transform * Vector3(last.x - side * 3.0, last.y + 1.05, last.z + 0.9)
+	var in0 := ship.global_transform * Vector3(last.x - side * 2.3, last.y + 1.0, last.z + 0.15)
 	var in1 := ship.global_transform * Vector3(last.x - side * 0.3, last.y + 0.25, last.z - 6.5)
 	await eye(t, in0, in1, "g_ready", 74.0, 14.0)
 	S.load_all()
 	S.mate.fire_all({"at": pick, "foe": null, "far": pick.distance_to(P.eye()), "sky": false})
-	for i in 12:
-		await eye(t, in0, in1, "g_fire%d" % i, 74.0, 0.45)
+	await t.till(func() -> bool: return G.folk.cannonade._clouds.size() > 3, 8.0)
+	Engine.time_scale = 0.12
+	for i in 6:
+		await eye(t, in0, in1, "g_fire%d" % i, 74.0, 0.1)
+	Engine.time_scale = 1.0
+	for i in 4:
+		await eye(t, in0, in1, "g_load%d" % i, 74.0, 1.5)
 	S.load_all()
 	ship.battery.order("open")
 	await t.sec(5.0)
@@ -139,15 +145,27 @@ func go(t: Node, _f: Vector3, _Y: RefCounted) -> void:
 	for g in mate2.battery.guns:
 		g.data.load = true
 	mate2.battery.salvo({"at": pick, "foe": null, "far": 100.0, "sky": false}, to, 99)
-	volley(8)
-	for i in 10:
-		await eye(t, spots[["a", "b", "c"][i % 3]], aim, "d_fire%d" % i, 70.0, 0.25)
+	# Раскат длится пару секунд, а здесь кадр рисуется долго: ждём первый дым и растягиваем время.
+	P.global_position = spots.a - Vector3(0, P._eye, 0)
+	await t.till(func() -> bool: return G.folk.cannonade._clouds.size() > 7, 8.0)
+	Engine.time_scale = 0.12
+	for i in 14:
+		if i == 5:
+			volley(8)
+		await eye(t, spots[["a", "c", "b"][i % 3]], aim, "d_fire%d" % i, 66.0, 0.1)
+	await eye(t, o + to * 9.0 - along * (ship._len * 0.5 + 9.0) + Vector3(0, 9.0, 0), o + to * 6.0 + along * 14.0 + Vector3(0, 4.0, 0), "d_board", 62.0, 0.1)
+	Engine.time_scale = 1.0
 	for k in 44:
 		volley(9)
 		await t.sec(0.6)
 	for i in 4:
+		S.load_all()
+		ship.battery.order("open")
+		await t.sec(4.0)
+		S.load_all()
+		S.mate.fire_all({"at": pick, "foe": null, "far": pick.distance_to(P.eye()), "sky": false})
 		volley(6)
-		await eye(t, spots[["a", "b", "c", "b"][i]], aim, "d_mid%d" % i, [70.0, 66.0, 66.0, 46.0][i], 1.5)
+		await eye(t, spots[["a", "c", "b", "a"][i]], aim, "d_mid%d" % i, 66.0, 1.2)
 	await eye(t, o - to * 34.0 - along * 26.0 + Vector3(0, 17, 0), aim, "d_side", 52.0, 2.0)
 	await eye(t, o + to * 6.0 + along * 38.0 + Vector3(0, 12, 0), pick + Vector3(0, 4, 0), "d_front", 60.0, 1.0)
 	print("ОБСТРЕЛ по стадиям ", (S.v.lots as Array).map(func(l: Array) -> int: return Ruins.stage(l[4])).reduce(func(d: Dictionary, n: int) -> Dictionary: d[n] = int(d.get(n, 0)) + 1; return d, {}))

@@ -318,12 +318,15 @@ func _night(t: Node, i: int) -> void:
 	await t.sec(1.0)
 	var good := 0
 	var pads := 0
+	var away := 0
 	for m: Dictionary in s.mates:
 		var q := s.person(m)
 		var b := s.bed_of(m)
 		var home := q != null and q._lying and not s.cabins.room_at(q.global_position).is_empty()
 		if home and b != null and b.item in ["bed", "bedroll"] and q.global_position.distance_to(b.xf.origin) < 0.6:
 			good += 1
+		elif m.has("abed") and q._lying and q.hearth != Vector3.INF:
+			away += 1  # дом стоит у его родной деревни: ночует у своих, см. Lodger
 		elif home and q._pad != null and q._pad.visible:
 			pads += 1
 		else:
@@ -331,7 +334,7 @@ func _night(t: Node, i: int) -> void:
 			var way := (q.brain as Mate).trip if q else null
 			print("      ", m.name, ": ", q.state if q else "нет", ", кровать ", (inv * b.xf.origin).snappedf(0.01) if b else "нет", ", сам ", (inv * q.global_position).snappedf(0.01) if q else Vector3.ZERO, ", толкался ", snappedf((q.brain as Mate)._toss, 0.1) if q else 0.0, " с, заходов ", (q.brain as Mate)._tries if q else 0, ", дорога ", (q.brain as Mate).road.size() if q else 0, ", дорожка ", Array(way.pts.slice(way._i)).map(func(v: Vector3) -> Vector3: return (inv * v).snappedf(0.01)) if way else "-")
 	Engine.time_scale = 1.0
-	t.ok(good == mini(s.mates.size(), s.cabins.beds().size()) and good + pads == s.mates.size(), "спят в кроватях %d из %d, на лежанках %d, без ничего %d" % [good, s.mates.size(), pads, s.mates.size() - good - pads])
+	t.ok(good == mini(s.mates.size() - away, s.cabins.beds().size()) and good + pads + away == s.mates.size(), "спят в кроватях %d из %d, на лежанках %d, у родни в деревне %d, без ничего %d" % [good, s.mates.size(), pads, away, s.mates.size() - good - pads - away])
 	await _shoot(t, i, "hs_night%d" % i, true)
 	Engine.time_scale = 4.0
 	G.sky.time = 4.0 + 8.0 / 24.0

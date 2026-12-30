@@ -52,7 +52,7 @@ func _plough(at: Vector3) -> void:
 	else:
 		G.folk.cannonade.puff(at, 2.2, Color("8a6a48"))
 	G.snd.at("dig1", at, 4.0)
-	var v := G.folk.at(at, 90.0) if d < 480.0 else {}
+	var v := Cannonade.whose(at, 90.0) if d < 480.0 else {}
 	if not v.is_empty():
 		G.folk.cannonade.alarm(v, at, self)
 
@@ -158,7 +158,7 @@ func _physics_process(dt: float) -> void:
 		Fx.dust(h.position, 2.0)
 		G.snd.at("collapse", h.position, 2.0)
 		G.build.blast(h.position, 1.5, 320.0)
-		var v := G.folk.at(h.position, 120.0) if not c is Vehicle and _nearest(h.position) != null and _nearest(h.position).folk > 0 else {}
+		var v := Cannonade.whose(h.position, 120.0) if not c is Vehicle and _nearest(h.position) != null and _nearest(h.position).folk > 0 else {}
 		if not v.is_empty():
 			G.folk.cannonade.alarm(v, h.position, self)
 		if c is Vehicle:

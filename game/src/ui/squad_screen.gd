@@ -1495,8 +1495,11 @@ func _fire() -> void:
 func _volley(r: Dictionary, squad := false) -> void:
 	var n := int(r.get("n", 0))
 	var k := int(r.get("wait", 0))
+	var ours := int(r.get("ours", 0))
 	if n + k == 0:
-		if r.is_empty() or int(r.get("off", 0)) == 0:
+		if ours > 0:
+			_say(Lang.t("На линии огня своё судно: разведи эскадру"), "bad")
+		elif r.is_empty() or int(r.get("off", 0)) == 0:
 			_say(Lang.t("С этого борта заряженных пушек нет"), "bad")
 		else:
 			_say((Lang.t("Люк не пускает: доверни судно влево градусов на %d") if float(r.turn) > 0.0 else Lang.t("Люк не пускает: доверни судно вправо градусов на %d")) % maxi(1, ceili(rad_to_deg(absf(r.turn)))), "bad")
@@ -1506,6 +1509,8 @@ func _volley(r: Dictionary, squad := false) -> void:
 		out = Lang.t("%s. Ещё %d ударят, как только выкатят") % [out, k] if n > 0 else Lang.t("Открыть люки, пушки к борту! Заряженных: %d, ударят, как только выкатят") % k
 	if r.short:
 		out += Lang.t(". До цели %d м, не долетит: подойди ближе") % roundi(r.far)
+	if ours > 0:
+		out += Lang.t(". Молчат, на линии огня свои: %d") % ours
 	_say(out, "ok")
 
 

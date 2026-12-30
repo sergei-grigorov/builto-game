@@ -24,6 +24,7 @@ func run(t: Node, seed_v: int) -> void:
 		return
 	if only.contains("a"):
 		await _aims()
+		await _between()
 	if only.contains("h"):
 		await _by_hand()
 	if only.contains("c"):
@@ -215,6 +216,35 @@ func _aims() -> void:
 	T.ok(n == 0 and int(mate.last.off) > 0 and float(mate.last.turn) > 0.3, "цель за краем люка: не бьют, довернуть влево на %.0f°" % rad_to_deg(float(mate.last.turn)))
 
 
+## Своё судно вошло под выстрел: пушки молчат, а в пустую воду и мимо него бьют.
+func _between() -> void:
+	print("  свои на линии огня")
+	var L := ship.battery.lay
+	var side := _side(v.fire)
+	var g: Build.Piece = side[side.size() / 2]
+	var o := ship.global_transform * Battery.flat(g)
+	var at := o.origin - o.basis.z * 90.0
+	at.y = 2.0
+	var own := Shipwright.spawn("sloop", Transform3D(ship.global_basis, (o.origin - o.basis.z * 30.0) * Vector3(1, 0, 1) + Vector3(0, ship.global_position.y, 0)), 4)
+	own.freeze = true
+	await T.sec(1.0)
+	load_all()
+	await face(at)
+	var free := mate.fire_all({"at": at, "foe": null, "far": 90.0, "sky": false})
+	T.ok(L.ours(g, at) == null and free + int(mate.last.wait) > 0, "чужое судно не помеха: бьют %d" % free)
+	await T.till(func() -> bool: return ship.battery._moves.is_empty() and L.goals.is_empty(), 25.0)
+	load_all()
+	P.vehicle = own  # на нём сам игрок: теперь судно своё
+	var was := L.ours(g, at)
+	var aside := L.ours(g, o.origin - o.basis.z * 12.0)
+	mate.fire_all({"at": at, "foe": null, "far": 90.0, "sky": false})
+	P.vehicle = null
+	T.ok(was == own and aside == null, "видит своё судно на линии, а не дошло до него - не помеха")
+	T.ok(int(mate.last.ours) > 0, "молчат, чтобы не попасть в своих: %d" % int(mate.last.ours))
+	own.queue_free()
+	await T.till(func() -> bool: return ship.battery._moves.is_empty() and L.goals.is_empty(), 25.0)
+
+
 func _by_hand() -> void:
 	print("  наводит игрок")
 	var L := ship.battery.lay
@@ -222,14 +252,19 @@ func _by_hand() -> void:
 	var g: Build.Piece = side[side.size() / 2]
 	var o := ship.global_transform * Battery.flat(g)
 	P.global_position = o * Vector3(0, -0.4, 1.5)
+	load_all()
+	ship.battery.order("open")
+	await T.till(func() -> bool: return Battery.is_out(g) and ship.battery._moves.is_empty(), 60.0)
 	g.data.load = true
 	Gunlaying.take(ship, g)
 	var r := L.room(g)
-	var d := (o.basis * -Vector3.BACK).rotated(Vector3.UP, r.x * 0.5) + Vector3(0, 0.02, 0)
-	P.yaw = atan2(-d.x, -d.z)
-	P.pitch = asin(d.normalized().y)
-	await T.sec(3.0)
-	T.ok(Gunlaying.held() and absf(Gunlaying.aim_of(g).x - r.x * 0.5) < 0.08, "ствол идёт за взглядом: %.1f° при %.1f°" % [rad_to_deg(Gunlaying.aim_of(g).x), rad_to_deg(r.x * 0.5)])
+	# В обе стороны: одну можно угадать по прежней наводке.
+	for k: float in [-0.6, 0.6]:
+		var d := (o.basis * -Vector3.BACK).rotated(Vector3.UP, r.x * k) + Vector3(0, 0.02, 0)
+		P.yaw = atan2(-d.x, -d.z)
+		P.pitch = asin(d.normalized().y)
+		await T.sec(4.0)
+		T.ok(Gunlaying.held() and absf(Gunlaying.aim_of(g).x - r.x * k) < 0.08, "ствол идёт за взглядом: %.1f° при %.1f°" % [rad_to_deg(Gunlaying.aim_of(g).x), rad_to_deg(r.x * k)])
 	var names := P.acts.list.map(func(a: Dictionary) -> String: return str(a.n))
 	print("    ", names, " ", P.acts.label.replace("\n", " | "))
 	T.ok(names.size() > 0 and names[0] == Lang.t("Выстрелить") and Lang.t("Хватит наводить") in names, "кнопки: выстрелить, хватит наводить")
@@ -278,7 +313,8 @@ func _town() -> void:
 	for l: Array in v.lots:
 		st[Ruins.stage(l[4])] = int(st.get(Ruins.stage(l[4]), 0)) + 1
 	print("    ядер %d, попаданий %s, по стадиям %s, разрушено %s, погибло %s" % [balls, v.get("shelled", {}).values().map(func(q: Array) -> int: return q[0]), st, u.get("down"), u.get("dead")])
-	T.ok(_whole() < was, "целых домов %d -> %d" % [was, _whole()])
+	# С близкого рейда дома стоят из деталей: такие считает само дело, см. Cannonade._fallen.
+	T.ok(_whole() < was or int(u.get("down", 0)) > 0, "целых домов %d -> %d, разрушено %s" % [was, _whole(), u.get("down")])
 	T.ok(int(v.rep) < rep - 20, "имя рухнуло: %d -> %d" % [rep, v.rep])
 	C.under[v.id].until = 0
 	await T.sec(1.0)

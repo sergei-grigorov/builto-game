@@ -454,7 +454,7 @@ func aim(q: Dictionary) -> void:
 func salvo(to: Dictionary, look: Vector3, most: int) -> Dictionary:
 	hot = true
 	facing = signf((v.global_transform.affine_inverse() * (to.at as Vector3)).x)
-	var out := {"n": 0, "held": 0, "off": 0, "turn": 0.0, "short": false, "wait": 0}
+	var out := {"n": 0, "held": 0, "off": 0, "turn": 0.0, "short": false, "wait": 0, "ours": 0}
 	var at: Vector3 = to.at
 	var all: Array[Build.Piece] = []
 	var mid := Vector3.ZERO
@@ -480,6 +480,9 @@ func salvo(to: Dictionary, look: Vector3, most: int) -> Dictionary:
 		var q := slot_of(g)
 		var set_ := q.is_empty() or ready(q)
 		if set_ and not g.data.get("load", false):
+			continue
+		if lay.ours(g, at) != null:
+			out.ours += 1
 			continue
 		if set_ and int(out.n) >= most:
 			out.held += 1

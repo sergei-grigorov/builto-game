@@ -159,6 +159,11 @@ func point(g: Build.Piece, to: Dictionary, fire := false, wait := 0.0, off := Ve
 
 ## Куда ей встать сейчас: и своё судно идёт и качается, и чужое не стоит на месте.
 func _want(g: Build.Piece, j: Dictionary) -> Vector3:
+	return solve(b.v.global_transform * Battery.flat(g), _mark(g, j))
+
+
+## Где цель пушки прямо сейчас.
+func _mark(g: Build.Piece, j: Dictionary) -> Vector3:
 	var o := b.v.global_transform * Battery.flat(g)
 	var at: Vector3 = j.at
 	if j.foe != null:
@@ -170,7 +175,28 @@ func _want(g: Build.Piece, j: Dictionary) -> Vector3:
 			var f: Vehicle = j.foe
 			at = f.global_transform * at
 			at += f.linear_velocity * Vector3(1, 0, 1) * (at.distance_to(o.origin) / SPEED)
-	return solve(o, at)
+	return at
+
+
+## Своё судно между пушкой и целью: сквозь него не бьют. У команды игрока свои - вся эскадра и то, на чём он сам.
+func ours(g: Build.Piece, to: Vector3) -> Vehicle:
+	var all: Array = []
+	if G.folk.fleet.of(b.v) != null:
+		all = G.folk.fleet.crews().map(func(s: Squad) -> Variant: return s.vessel)
+		all.append(G.player.vehicle)
+		all.append(G.player.deck)
+	elif b.v.folk != "":
+		all = G.game.vehicles.get_children().filter(func(n: Node) -> bool: return n is Vehicle and (n as Vehicle).folk == b.v.folk)
+	var from := (b.v.global_transform * Battery.flat(g)).origin
+	for n: Variant in all:
+		if not is_instance_valid(n) or n == b.v or not n is Vehicle or (n as Vehicle).sunk:
+			continue
+		var o := n as Vehicle
+		var back := o.global_transform.affine_inverse()
+		var s := Vector3(o._wide + 1.5, 12.0, o._len + 2.0)
+		if AABB(-s * Vector3(0.5, 0.35, 0.5), s).intersects_segment(back * from, back * to) != null:
+			return o
+	return null
 
 
 ## Насколько цель за краем люка: 0 - достаёт, плюс - цель левее, минус - правее, в радианах.
@@ -215,6 +241,10 @@ func tick(dt: float) -> void:
 			var q := b.slot_of(g)
 			if not g.data.get("load", false):
 				j.fire = false
+			elif ours(g, _mark(g, j)) != null:
+				j.fire = false  # пока наводили, под выстрел вошло своё судно
+				if not q.is_empty():
+					q.fire = false
 			elif q.is_empty():
 				goals.erase(g)
 				g.data.load = false

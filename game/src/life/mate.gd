@@ -1937,7 +1937,7 @@ static func _bang(v: Vehicle, p: Build.Piece, wait: float) -> void:
 		return
 	var m := v.battery.lay.barrel(p)
 	G.snd.at("boom", m[0], 6.0)
-	Fx.dust(m[0], 2.2, Color("d8d4cc"))
+	G.folk.cannonade.muzzle(m[0], m[1])
 	Shot.fire(m[0], m[1] * Gunlaying.SPEED, "ball", 260.0, null).mine = v.folk == "" and G.folk.fleet.of(v) != null and G.folk.fleet.of(v).host == null
 	RaftGun.recoil(v, m[0], m[1])
 	v.battery.recoil(p)

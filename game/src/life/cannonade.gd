@@ -12,7 +12,7 @@ const AWAY := 62.0  # на столько отбегают от места, ку
 const RUN := 4.9
 const SHED := 5  # деталей избы за кадр
 const WAKE := 2  # людей за кадр поднимаем на бег
-const PUFFS := 40  # клубов вдали сразу
+const PUFFS := 64  # клубов сразу
 const REEK := 80.0  # с: столько над развалиной стоит дым
 const CELL := 8.0
 
@@ -175,7 +175,7 @@ func crack(p: Build.Piece, at: Vector3, s: Shot) -> void:
 	if p.folk <= 0:
 		G.build.blast(at, 1.5, 320.0)
 		return
-	var v := G.folk.at(at, 120.0)
+	var v := whose(at, 120.0)
 	if v.is_empty():
 		G.build.blast(at, 1.5, 320.0)
 		return
@@ -187,6 +187,10 @@ func crack(p: Build.Piece, at: Vector3, s: Shot) -> void:
 		if n >= 9:
 			break
 	if i < 0:
+		# Причал, склад, стена: занимается то, что из дерева, но не от каждого ядра.
+		if p.stuff == "wood" and G.rng.randf() < 0.3:
+			wreck.kindle(Transform3D(Basis.IDENTITY, at - Vector3(0, 0.6, 0)), Vector2(3.0, 3.0), 1.4, 0.5)
+			_embers.append([at, REEK * 0.6])
 		return
 	var key := "%s %d" % [v.id, i]
 	_plots[key] = int(_plots.get(key, 0)) + 1
@@ -205,6 +209,18 @@ func crack(p: Build.Piece, at: Vector3, s: Shot) -> void:
 			_doom(v, id, i)
 	wreck.kindle(Transform3D(Basis.IDENTITY, o), Vector2(6, 6), tall * 0.7)
 	_fallen(v, at)
+
+
+## Чья это земля. Деревня просыпается, когда игрок в сотне метров от неё, а ядро долетает втрое дальше: ищем и среди спящих.
+static func whose(at: Vector3, r: float) -> Dictionary:
+	var best := {}
+	var bd := r
+	for v in G.folk.around(at, 1, true):
+		var d := G.flat(v.p).distance_to(G.flat(at))
+		if d < bd:
+			bd = d
+			best = v
+	return best
 
 
 func _doom(v: Dictionary, id: int, i: int) -> bool:
@@ -374,7 +390,7 @@ func tick(dt: float) -> void:
 		e[1] = float(e[1]) - _puff_t * _embers.size()
 		if float(e[1]) < 0.0:
 			_embers.remove_at(_ember)
-		elif _clouds.size() < PUFFS - 8:
+		elif _clouds.size() < PUFFS - 28:
 			puff((e[0] as Vector3) + Vector3(G.rng.randf_range(-1.5, 1.5), 1.0, G.rng.randf_range(-1.5, 1.5)), 1.5, Color("6b655e"), 7.0)
 	var now := Time.get_ticks_msec()
 	for id: String in under.keys():
@@ -449,10 +465,17 @@ func _boom(at: Vector3, r: float) -> void:
 	puff(at, r * 1.5, Color("b9a68a"))
 
 
-func puff(at: Vector3, r: float, c: Color, rise := 2.2) -> void:
+## Выстрел: вспышка у дула и клуб порохового дыма, что виден и над бортом.
+func muzzle(at: Vector3, dir: Vector3) -> void:
+	puff(at + dir * 0.5, 0.8, Color(1.0, 0.72, 0.30), 0.2, 0.16)
+	puff(at + dir * 1.8, 1.5, Color("e4e0d8"), 1.8)
+	puff(at + dir * 3.6 + Vector3(0, 0.3, 0), 1.1, Color("d6d2ca"), 1.4)
+
+
+func puff(at: Vector3, r: float, c: Color, rise := 2.2, life := 0.0) -> void:
 	if _clouds.size() >= PUFFS:
 		_clouds.pop_front()
-	_clouds.append({"at": at, "r": r, "t": 0.0, "life": G.rng.randf_range(2.4, 3.6) * (1.0 if rise < 3.0 else 1.7), "c": c, "rise": rise, "turn": G.rng.randf() * TAU})
+	_clouds.append({"at": at, "r": r, "t": 0.0, "life": life if life > 0.0 else G.rng.randf_range(2.4, 3.6) * (1.0 if rise < 3.0 else 1.7), "c": c, "rise": rise, "turn": G.rng.randf() * TAU})
 
 
 func _drift(dt: float) -> void:
