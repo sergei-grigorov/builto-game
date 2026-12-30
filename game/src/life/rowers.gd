@@ -247,11 +247,12 @@ func row_to(p: Vector3, ashore := false) -> String:
 		return Lang.t("Вёсел на шлюпке нет: грести нечем")
 	if not range(men.size()).any(func(i: int) -> bool: return int(_place[_sit[i]].row) >= 0):
 		return Lang.t("За вёслами никого: посади туда людей")
-	# До самого берега шлюпке не дойти: встанет там, где ещё не сядет на дно.
+	# До самого берега шлюпке не дойти: встанет там, где ещё не сядет на дно. Гружёная сидит глубже пустой.
+	var need := maxf(DEEP, v.draft() + 0.15)
 	var d := (v.global_position - p) * Vector3(1, 0, 1)
 	var far := d.length()
 	var k := 0.0
-	while k < far and Pilot.depth(p + d.normalized() * k) < DEEP:
+	while k < far and Pilot.depth(p + d.normalized() * k) < need:
 		k += 0.7
 	if k >= far:
 		return Lang.t("Мы уже на месте")
@@ -624,6 +625,9 @@ func _row(dt: float) -> void:
 			return
 		d = ((_way[0] as Vector3) - v.global_position) * Vector3(1, 0, 1)
 	_stuck = _stuck + dt if v.linear_velocity.length() < 0.25 else maxf(0.0, _stuck - dt * 2.0)
+	if _stuck > 1.6 and landing and v._touch() and Boarding.landing(v.global_position, 14.0, 0.6) != Vector3.INF:
+		_arrive()  # уткнулась в отмель у самого берега: дальше пешком, а не взад-вперёд по дну
+		return
 	if _stuck > 1.6 and v._touch():
 		# Сидит носом или кормой на песке: отталкиваются вёслами туда, где глубже.
 		_stuck = 0.0
