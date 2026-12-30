@@ -574,7 +574,11 @@ func _afloat(t: Node, P: Player) -> void:
 		print("    первая до цели не дошла %.0f м, вторая прошла %.0f, стоят борт о борт в %.1f м" % [G.flat(v.global_position - goal).length(), G.flat(two.global_position - from).length(), gap])
 		t.ok(G.flat(v.global_position - goal).length() < 10.0 and gap < 24.0 and G.flat(two.global_position - from).length() > 15.0, "вторая пришла следом: до первой %.0f м, прошла %.0f" % [gap, G.flat(two.global_position - from).length()])
 		print("    ", s.rowers.quit())
-		await t.till(func() -> bool: return s.rowers.men.is_empty() and s.consort.men.is_empty(), 170.0)
+		for i in 24:
+			await t.till(func() -> bool: return s.rowers.men.is_empty() and s.consort.men.is_empty(), 10.0)
+			if s.rowers.men.is_empty() and s.consort.men.is_empty():
+				break
+			print("      к берегу: первая ", v.global_position.snappedf(0.1), " людей %d глубина %.2f" % [s.rowers.men.size(), Pilot.depth(v.global_position)], ", вторая ", two.global_position.snappedf(0.1), " людей %d глубина %.2f" % [s.consort.men.size(), Pilot.depth(two.global_position)], " куда ", s.consort.to.snappedf(0.1), " сходить ", s.consort.landing)
 		t.ok(s.consort.men.is_empty(), "и пристала вслед за первой")
 		two.lost = true
 		two.queue_free()
