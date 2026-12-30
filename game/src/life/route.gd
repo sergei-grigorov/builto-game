@@ -131,8 +131,6 @@ static func stacks(v: Dictionary) -> Array:
 	for g: Dictionary in v.get("given", []):
 		if float(g.n) > 0.5:
 			out.append(_rect(G.arr_xf(g.xf), SitePile.foot(g.id)))
-	for r: Array in (c as Crew).staples.rects():
-		out.append(_rect(r[0], r[1]))
 	return out
 
 

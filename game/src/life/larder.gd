@@ -150,7 +150,7 @@ static func hunt(q: Person, home: Vector3, reach: float, fn: Callable) -> Array:
 				G.snd.at("bow", from)
 				it.hurt(it.hp + 1.0 if G.rng.randf() < 0.55 else it.hp * 0.6, from, q)})
 	var last := {"go": home, "r": 2.6, "do": "drop", "t": 0.8, "face": home, "carry": "carcass"}
-	steps.append({"go": at, "track": prey, "r": 1.9, "do": "cut", "tool": "knife", "t": 5.0, "face": at, "carry": "", "undo": free, "fn": func() -> void:
+	steps.append({"go": at, "track": prey, "r": 1.9, "do": "cut", "t": 5.0, "face": at, "carry": "", "undo": free, "fn": func() -> void:
 		if is_instance_valid(box.it) and (box.it as Creature).dead:
 			var it := box.it as Creature
 			q.set_meta("catch", maxi(1, int(it.d.meat)))

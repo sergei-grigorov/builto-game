@@ -67,8 +67,6 @@ func hail(q: Person) -> void:
 	_wait = 0.0
 	_far = 1e9
 	_late = 0.0
-	if not board.is_empty():
-		s.feast.leave(self, q)
 	m.erase("wait")
 	q.lodging = null
 	if q.state in ["sleep", "sit"]:
@@ -114,8 +112,6 @@ func label(q: Person) -> String:
 		t += Lang.t(", бывший сиделец")
 	if _rest > 0.0:
 		t = Lang.t("отдыхает")
-	if not board.is_empty():
-		t = Lang.t("ест за общим столом")
 	if q.state == "sleep":
 		t = Lang.t("спит")
 	return "%s, %s" % [m.name, t]
@@ -384,11 +380,8 @@ func _drive(q: Person, dt: float) -> Array:
 	if job == "follow" and _haste > 0.0:
 		return _run(q, dt)
 	_haste = 0.0
-	var table := s.feast.drive(self, q, dt)
-	if not table.is_empty():
-		return table
-	if not q._on and not q._load.visible and G.sky.time - float(m.fed) > s.meal() * (1.6 if job != "guard" and s.feast.waits() and s.feast.near(q) else 1.0) and _peckish(dt):
-		_eat(q)  # сперва донесёт или доделает: с доской на плече за еду не садятся
+	if G.sky.time - float(m.fed) > s.meal() and _peckish(dt):
+		_eat(q)
 	if not s.gifts.is_empty() and q._steps.is_empty():
 		q._steps.assign(Workshop.bring(s, q))
 		q._on = false
@@ -408,14 +401,14 @@ func _drive(q: Person, dt: float) -> Array:
 		q._steps = s.forage(q)
 		q._on = false
 		q._left = 0.0
-	if late() and job != "guard" and not (job == "follow" and s.halt.marching()):
+	var h := G.sky.hour()
+	if (h > 22.0 or h < 5.4) and job != "guard" and not (job == "follow" and s.halt.marching()):
 		if not s.camp.is_empty() and job != "follow" and G.folk.defend.on_watch(s, m) and G.flat(q.global_position - (s.camp.at as Vector3)).length() < 45.0:
 			s._free(q)
 			if q.state in ["sleep", "sit"]:
 				q.lodging = null
 			return G.folk.defend.patrol(self, q, s.camp.at)
 		return _night(q, dt)
-	s.den = Vector3.INF
 	_toss = 0.0
 	_nap = 0.0
 	_tries = 0
@@ -500,8 +493,6 @@ func _drive(q: Person, dt: float) -> Array:
 			q._steps = [] if gone else _to_camp() if away else Fare.camp(s, q)
 			if q._steps.is_empty() and not gone:
 				q._steps = s._camp_step(q)
-			if q._steps.is_empty() and not gone:
-				q._steps = s.feast.build(q)
 			if q._steps.is_empty():
 				q._steps = s.work(q, job)
 			if q._steps.is_empty() and not gone and job == "own" and not s.sea and not s.camp.is_empty() and G.flat(q.global_position - (s.camp.at as Vector3)).length() > 24.0:
@@ -684,8 +675,6 @@ func _to_bag(q: Person, dt: float) -> Array:
 	return [Vector3.ZERO, 0.0]
 
 
-var board := {}  # место за общим столом, пока идёт к нему и ест, см. Feast
-var board_t := 0.0
 var _gut := 0.0
 
 
@@ -703,15 +692,6 @@ var _near_bed := INF  # ближе этого к кровати ещё не по
 var _near_road := INF  # и сколько ещё оставалось идти вокруг дома до двери
 var _nap := 0.0  # с: лежит не на своём месте
 var _tries := 0
-
-
-const BED := 21.4  # в этот час ложатся, даже если летом ещё светло
-
-
-## Стемнело - дела кончены: посидят у огня и спать. Прежде работали до десяти, и зимой половина ночи уходила на беготню с досками.
-static func late() -> bool:
-	var h := G.sky.hour()
-	return h < 5.4 or h > BED or h > 19.0 and G.sky.dark()
 
 
 ## Ночь: спят у костра рядом с игроком или у места работы. Место занято или загорожено - ложится, где пришлось, а не топчется до утра.
@@ -734,27 +714,19 @@ func _night(q: Person, dt: float) -> Array:
 			road.clear()
 			q._get_up()
 			q.state = "walk"
-	var how := "sit" if G.sky.hour() < BED and G.sky.hour() > 12.0 else "sleep"
+	var how := "sit" if G.sky.hour() < 22.6 and G.sky.hour() > 12.0 else "sleep"
 	var own := Lodger.drive(self, q, dt, how)
 	if not own.is_empty():
 		return own
-	var me := G.player.global_position
-	# Лагерь под боком - спутник ложится в шалаше, а не на землю у ног игрока.
-	var home: bool = not s.camp.is_empty() and (m.job != "follow" or G.flat((s.camp.at as Vector3) - me).length() < 45.0)
-	if home or s.cabins.lives():
-		var b := s.bed_of(m) if home else s.cabins.bed_of(m)
+	if m.job != "follow" and not s.camp.is_empty() or s.cabins.lives():
+		var b := s.bed_of(m) if m.job != "follow" else s.cabins.bed_of(m)
 		if b and (_toss < 45.0 or q.lodging != null):
 			return _to_bed(q, b, how)
 		var n: Variant = s.cabins.nook(m)
 		if n != null and not b:
 			return _to_floor(q, n, how)
 	q.lodging = null
-	var c: Vector3 = me if m.job == "follow" or s.depot == Vector3.INF else s.depot
-	if m.job == "follow":
-		# Игрок ночью ходит и строит рядом: ложатся один раз, а не перебегают за ним с места на место до утра.
-		if s.den == Vector3.INF or G.flat(s.den - me).length() > 28.0:
-			s.den = me
-		c = s.den
+	var c: Vector3 = G.player.global_position if m.job == "follow" or s.depot == Vector3.INF else s.depot
 	var f := G.fires.near_lit(c, 16.0)
 	if f:
 		c = f.global_position
@@ -769,7 +741,7 @@ func _night(q: Person, dt: float) -> Array:
 		return [v.normalized(), 1.8 if v.length() < 12.0 else 4.0]
 	if q.state != "sleep" and here:
 		q.home = q.global_position
-		q.state = how
+		q.state = "sit" if G.sky.hour() < 23.0 and G.sky.hour() > 12.0 else "sleep"
 	return [Vector3.ZERO, 0.0]
 
 

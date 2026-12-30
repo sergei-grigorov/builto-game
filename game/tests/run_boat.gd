@@ -421,7 +421,7 @@ func _ordered(t: Node, O: RefCounted, vil: Dictionary) -> void:
 	t.ok(not q.skiff.is_empty(), "приказ: %s" % r)
 	if q.skiff.is_empty():
 		return
-	t.ok(q.count("plank") == 24, "доски лежат на складе, пока их не унесли к килю")
+	t.ok(q.count("plank") == 0, "материал взяли из запаса")
 	var o := q.skiff
 	var all := BoatOrder.parts(o).size()
 	var last := 0

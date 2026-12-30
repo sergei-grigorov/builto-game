@@ -1558,15 +1558,6 @@ static func _raise(sq: Squad, q: Person) -> Array:
 			j.erase("parts")
 			return []
 		return _end(sq, "scaffold", Lang.t("леса стоят. По лестницам теперь до самого верха"))
-	var rest := {}
-	for e: Dictionary in parts:
-		if not (j.busy as Dictionary).has(e.key):
-			for id: String in e.need:
-				rest[id] = int(rest.get(id, 0)) + int(e.need[id])
-	var z := s.xf.basis.z
-	var way := sq.front.supply(q, "scaf", s.xf.origin + z * (5.5 if (sq.depot - s.xf.origin).dot(z) >= 0.0 else -5.5), rest)
-	if not way.is_empty():
-		return way
 	var some: Array = []
 	var lv := int(parts[0].lv)
 	for e: Dictionary in parts:
@@ -1603,7 +1594,7 @@ static func _raise(sq: Squad, q: Person) -> Array:
 	if not sq.spend(need):
 		return []
 	var carry := "plank" if some[0].item == "plank" else "beam"
-	var steps := [sq.front.lift(q, need)]
+	var steps := [{"go": sq._by_depot(q), "r": 1.6, "do": "lift", "t": 0.6, "face": sq.depot, "carry": "", "fn": Callable()}]
 	var high := {}
 	var told := [false]  # бросают всю охапку разом, а не далась только та деталь, за которую взялись
 	for i in some.size():

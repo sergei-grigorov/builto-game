@@ -20,8 +20,8 @@ static func begin(q: Person, s: Dictionary) -> bool:
 	if s.has("track"):
 		# Дошёл, а зверь жив и отбегает: разделывать некого.
 		return s.do != "cut" or not s.track is Creature or (s.track as Creature).dead
-	if face == Vector3.INF or s.do == "dig" or s.has("flesh"):
-		return true  # тушу режут там, где лежит или жарится: козлы с бревном под неё не ставят
+	if face == Vector3.INF or s.do == "dig":
+		return true
 	if s.get("bench", false):
 		_bench(q, str(s.do), face)  # мастерит вещь: она перед ним, а не штабель рядом
 		return true
@@ -54,7 +54,7 @@ static func beat(q: Person, s: Dictionary) -> bool:
 			Fx.burst(at + Vector3(0, 0.8, 0), Color("e3b878"), 4, 0.7, 0.02)
 		"forge":
 			Fx.burst(at + Vector3(0, 0.85, 0), Color("ffb040"), 5, 1.6, 0.015, 1.4)
-	if s.has("track") or s.has("flesh") or not s.has("face") or _own(q) != null:
+	if s.has("track") or not s.has("face") or _own(q) != null:
 		return true
 	return something(q, s.face, s.do == "saw", s.do != "build")
 
@@ -129,8 +129,6 @@ static func short(q: Person, s: Dictionary) -> float:
 		# Туша лежит ниже груди, луч проходит над ней: меряем по её длине.
 		var c := s.track as Creature
 		return maxf(0.0, to.length() - ARM - c.length() * 0.3) if c and c.dead else 0.0
-	if s.has("flesh"):
-		return maxf(0.0, to.length() - ARM - float(s.flesh) * 0.3)
 	if to.length() < ARM:
 		return 0.0
 	var a := q.global_position + Vector3(0, 0.75, 0)

@@ -69,22 +69,19 @@ func _orders() -> void:
 		var was := _all(s)
 		Engine.time_scale = 3.0
 		if q[1] == "boats":
-			# Материал лежит на складе, пока его не взяли, и уходит ровно на то, что прибито.
+			# Материал уходит в саму стройку сразу: сверяем запас с тем, что лежит у шлюпки.
+			was = _all(s, false)
 			var no := BoatOrder.lay(s, w)
 			var got: bool = no == "" and not s.skiff.is_empty()
 			print("      приказ на шлюпку: ", no if no != "" else "взялись")
-			T.ok(got and BoatOrder.NEED.keys().all(func(id: String) -> bool: return s.count(id) == int(was.get(id, 0))), "шлюпка: заложена, материал ещё на складе")
-			if not got:
-				continue
-			var o := s.skiff
-			await T.till(func() -> bool: return int(o.on) > 12, 90.0)
+			var spent: Array = BoatOrder.NEED.keys().filter(func(id: String) -> bool: return s.count(id) != int(was.get(id, 0)) - int(BoatOrder.NEED[id]))
+			T.ok(got and spent.is_empty(), "шлюпка: заложена, из запаса ушло ровно по чертежу %s" % [spent])
+			var part := float(s.skiff.get("on", 0)) / maxf(1.0, BoatOrder.parts(s.skiff).size()) if got else 1.0
 			s.order({}, "stay", true)
-			await T.sec(0.3)
-			var used := BoatOrder.cost(o, BoatOrder._standing(o).keys())
-			var now := _all(s, true)
-			T.ok(int(o.on) > 2 and BoatOrder.NEED.keys().all(func(id: String) -> bool: return int(now[id]) == int(was[id]) - int(used.get(id, 0))), "шлюпка: прибито %d, ушло ровно %s: было %s, стало %s" % [int(o.on), used, was, now])
 			BoatOrder.drop(s)
-			T.ok(s.skiff.is_empty(), "шлюпку бросили, остаток на складе")
+			await T.sec(0.3)
+			var lost: Array = BoatOrder.NEED.keys().filter(func(id: String) -> bool: return s.count(id) < int(was.get(id, 0)) - ceili(int(BoatOrder.NEED[id]) * part) or s.count(id) > int(was.get(id, 0)))
+			T.ok(lost.is_empty() and s.skiff.is_empty(), "шлюпка: бросили - вернулось всё, чего ещё не прибили %s" % [lost])
 			continue
 		var had: bool = await T.till(func() -> bool: return not s.in_hand().is_empty(), 25.0)
 		if q[1] == "raft":

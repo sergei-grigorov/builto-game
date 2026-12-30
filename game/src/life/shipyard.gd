@@ -966,9 +966,6 @@ func _work(q: Person) -> Array:
 	var stores := _keep_up(q)
 	if not stores.is_empty():
 		return stores
-	var way := _stack(q)
-	if not way.is_empty():
-		return way
 	for st: String in line:
 		if done(st):
 			replan.call_deferred()
@@ -1187,7 +1184,7 @@ func _hunt(q: Person, id: String) -> Array:
 				Shot.fire(from + (it.global_position - from).normalized() * 0.6, (it.global_position + Vector3(0, 0.7, 0) - from).normalized() * 30.0, "arrow", 40.0, q)
 				G.snd.at("bow", from)
 				it.hurt(80.0, from, q)},
-		{"track": it, "go": it.global_position, "r": 2.0, "do": "cut", "tool": "knife", "t": 5.0, "face": it.global_position, "carry": "", "fn": func() -> void:
+		{"track": it, "go": it.global_position, "r": 2.0, "do": "cut", "t": 5.0, "face": it.global_position, "carry": "", "fn": func() -> void:
 			if is_instance_valid(it) and it.dead:
 				for k: String in ["meat", "bone", "fat", "hide"]:
 					if int(it.d.get(k, 0)) > 0:
@@ -1244,28 +1241,6 @@ func _guns(q: Person, e: Dictionary, list: Array) -> Array:
 	return _fix(q, e, list)
 
 
-var _wants := {}  # чего требует нынешний этап
-var _wants_t := 0
-
-
-## Материал нынешнего этапа подвозят к самому борту, см. Front.
-func _stack(q: Person) -> Array:
-	if at == Vector3.INF:
-		return []
-	if Time.get_ticks_msec() > _wants_t:
-		_wants_t = Time.get_ticks_msec() + 3000
-		_wants = {}
-		for st: String in line:
-			if done(st):
-				continue
-			for e: Dictionary in todo.get(st, []):
-				if e.op in ["add", "reclad"]:
-					for id: String in e.need:
-						_wants[id] = int(_wants.get(id, 0)) + int(e.need[id])
-			break
-	return s.front.supply(q, "yard", aside(at, s.depot, 2.6), _wants) if not _wants.is_empty() else []
-
-
 ## Мелкое: взять со склада, поднести к борту и прибить. Досок - охапкой, рядом лежащие места разом.
 func _fix(q: Person, e: Dictionary, list: Array) -> Array:
 	var some: Array = [e]
@@ -1318,7 +1293,7 @@ func _fix(q: Person, e: Dictionary, list: Array) -> Array:
 	if e.op == "steer" or e.op == "boat" and at != Vector3.INF:
 		by = aside((e.xf as Transform3D).origin, q.global_position)
 	if not e.op in ["drop", "unrig"]:
-		steps.append(s.front.lift(q, cost, 0.5))
+		steps.append({"go": s._by_depot(q), "r": 1.6, "do": "lift", "t": 0.5, "face": s.depot, "carry": "", "fn": Callable()})
 	# Высокое - с лесов: по лестнице на настил, к самому месту. Нет их - с земли, как и раньше.
 	if up.is_empty():
 		steps.append({"go": by, "r": 1.5, "do": "drop", "t": 0.3, "face": (e.xf as Transform3D).origin, "carry": carry if not e.op in ["drop", "unrig"] else "", "wait": 16.0, "fn": Callable()})

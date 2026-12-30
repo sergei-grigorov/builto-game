@@ -52,12 +52,8 @@ func run(t: Node, seed_v: int) -> void:
 			if z < 0:
 				print("    ", t.names())
 				await t.shot("h_post%d" % int(x))
-			var had := v.parts.size()
-			var see: Array = P.acts.names() if P.acts.has_method("names") else [t.names()]
 			await t.do("Поставить")
 			await t.sec(0.2)
-			if v.parts.size() <= had:
-				print("    не встала: стою ", kx.call(Vector3.ZERO).distance_to(P.global_position), " м от середины, на полу ", P.is_on_floor(), ", цель ", kx.call(Vector3(x + 0.05, top + 0.12, z)).distance_to(P.eye()), " м, было в подсказке ", see, ", теперь ", t.names(), ", брусьев ", P.bag.slots[0], ", занят ", P.hands.busy)
 	var posts := v.parts.filter(func(q: Build.Piece) -> bool: return q.data.get("beam", "") == "post")
 	t.ok(posts.size() == 4, "стоек %d" % posts.size())
 	for q: Build.Piece in posts:

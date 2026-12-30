@@ -1359,14 +1359,12 @@ EditResult World::dig(Vec3 p, float r, float max_hard, float squash) {
                 if (now >= old - 0.01F)
                     continue;
                 const Mat m = point_m(x, y, z, &c);
-                const float occ_old = clamp01(old / VOX + 0.5F),
-                            occ_new = clamp01(now / VOX + 0.5F);
                 if (old > 0 && material_hardness(m) > max_hard) {
-                    // Твёрдое в глубине, куда удар и не доставал, ему не помеха: иначе на рыхлом поверх камня яма встаёт.
-                    out.blocked += occ_new < occ_old ? 1.0F : 0.0F;
+                    out.blocked += 1;
                     continue;
                 }
-                out.cut += (occ_old - occ_new) * VOX * VOX * VOX;
+                const float occ_old = clamp01(old / VOX + 0.5F),
+                            occ_new = clamp01(now / VOX + 0.5F);
                 out.removed[plain(m)] += (occ_old - occ_new) * VOX * VOX * VOX;
                 set_point(x, y, z, now, m, out);
             }

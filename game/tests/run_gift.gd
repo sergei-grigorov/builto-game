@@ -111,7 +111,6 @@ func _logs(t: Node, v: Dictionary) -> void:
 
 ## Подобрал своё обратно, положил снова: имя не растёт, пока никто не взял. И что житель выронил, второй раз не в счёт.
 func _again(t: Node, v: Dictionary, c: Crew) -> void:
-	G.sky.time = floorf(G.sky.time) + 0.40  # до обеда далеко: с полудня до часу чужого не носят
 	var r0 := int(v.rep)
 	var p: Vector3 = t.open(v.fire + Vector3(5, 0, 5))
 	p.y = G.world.top(p.x, p.z) + 0.3
@@ -161,7 +160,6 @@ func _why(v: Dictionary, at: Vector3) -> void:
 
 ## Своё у своей постройки не трогают, а как разобрал её - забирают.
 func _mine(t: Node, v: Dictionary) -> void:
-	G.sky.time = floorf(G.sky.time) + 0.40
 	var p: Vector3 = v.fire + Vector3(-6, 0, 6)
 	p.y = G.world.top(p.x, p.z)
 	var id: int = G.build.add("log", Transform3D(Basis.IDENTITY, p + Vector3(0, 0.16, 0)), Vector3(4, 0.32, 0.32), {}, true)

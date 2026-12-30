@@ -255,7 +255,7 @@ func _rects() -> Array:
 		out.append([crew.place(), SitePile.foot(crew.raw())])
 	for g: Dictionary in v.get("given", []):
 		out.append([G.arr_xf(g.xf), SitePile.foot(g.id)])
-	return out + (crew.staples.rects() if crew.staples else [])
+	return out
 
 
 ## Встать у штабеля сбоку, а не на нём.

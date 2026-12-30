@@ -205,10 +205,7 @@ func _h() -> void:
 	var ship: Vehicle = tr.ship
 	G.folk.harbor._aboard(tr, false)
 	await T.till(func() -> bool: return P.deck == ship and P.is_on_floor(), 16.0)
-	var out: bool = await T.till(func() -> bool: return (G.folk.harbor._men.get(tr.id, []) as Array).size() > 0, 12.0)
-	T.ok(out, "команда на палубе: до судна %.0f м, игрок на палубе %s, рейс %s" % [ship.global_position.distance_to(P.global_position), P.deck == ship, tr.keys()])
-	if not out:
-		return
+	await T.till(func() -> bool: return (G.folk.harbor._men.get(tr.id, []) as Array).size() > 0, 12.0)
 	var q: Person = G.folk.harbor._men[tr.id][0]
 	P.acts.list.clear()
 	q.brain.options(P.acts, q)

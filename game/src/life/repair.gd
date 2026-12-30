@@ -1657,14 +1657,6 @@ func work(q: Person) -> Array:
 		woods = true
 		G.say(Lang.t("%s: пробоины высоко, сперва ставим леса") % s.word(), "ok")
 		return Scaffold._raise(s, q)
-	var need := 0
-	for l: Dictionary in list:
-		need += boards(l) if not _busy.has(l.key) else 0
-	if need > 0:
-		var out := (y.xf.basis.z * float(list[0].side) if int(list[0].side) != 0 else -y.xf.basis.x) * Vector3(1, 0, 1)
-		var way := s.front.supply(q, "mend", y.xf * (list[0].at as Vector3) + out.normalized() * 3.6, {"plank": need})
-		if not way.is_empty():
-			return way
 	for l: Dictionary in list:
 		if _busy.has(l.key):
 			continue
@@ -1701,7 +1693,7 @@ func _shore(q: Person, y: Yard.Ship, l: Dictionary) -> Array:
 	var out := (y.xf.basis.z * float(l.side) if int(l.side) != 0 else -y.xf.basis.x) * Vector3(1, 0, 1)
 	var by := at + out.normalized() * 1.0
 	by.y = G.world.top(by.x, by.z)
-	var steps := [s.front.lift(q, {"plank": n})]
+	var steps := [{"go": s._by_depot(q), "r": 1.6, "do": "lift", "t": 0.6, "face": s.depot, "carry": "", "fn": Callable()}]
 	var up := Scaffold.stand(y, at)
 	if up.is_empty():
 		steps.append({"go": by, "r": 1.3, "do": "drop", "t": 0.2, "face": at, "carry": "plank", "fn": Callable()})

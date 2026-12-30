@@ -163,11 +163,6 @@ func dusk() -> bool:
 	return hour() > 13.0 and smoothstep(4.0, -9.0, _sun(hour() + 1.5)) > 0.12
 
 
-## Солнце село, и уже темно: зимой в семь, летом в половине десятого.
-func dark() -> bool:
-	return _sun(hour()) < -4.0
-
-
 func day() -> int:
 	return floori(time)
 

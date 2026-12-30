@@ -102,7 +102,6 @@ func _ready() -> void:
 		[Lang.t("без построек"), func() -> Callable: return _hide([G.build, G.fires])],
 		[Lang.t("без домов вдали"), func() -> Callable: return _hide(_homes())],
 		[Lang.t("без мебели и вещей"), func() -> Callable: return _hide(_goods())],
-		[Lang.t("без огней и дыма"), func() -> Callable: return _hide([G.fires])],
 		[Lang.t("без окон и дверей"), func() -> Callable: return _hide(_sashes())],
 		[Lang.t("без судов"), func() -> Callable: return _hide([G.game.vehicles])],
 		[_same, func() -> Callable: return Callable()],
@@ -332,9 +331,9 @@ func _living() -> Array:
 	return [G.fauna] + G.folk.get_children().filter(func(n: Node) -> bool: return n is Node3D and not homes.has(n))
 
 
-## Всё, что стоит и висит в домах. Очаги и дым - отдельно: вместе они прятали, что из них дороже.
+## Всё, что стоит и висит в домах.
 func _goods() -> Array:
-	var out: Array = [G.loose]
+	var out: Array = [G.fires, G.loose]
 	for r: Dictionary in G.build._regions.values():
 		out.append(r.get("room"))
 		for m: String in r.mm:

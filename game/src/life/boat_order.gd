@@ -1,14 +1,13 @@
 class_name BoatOrder
 ## Приказ отряду построить шлюпку. На сухом берегу кладут два бревна под киль, потом с кучи носят доски и ставят по детали: киль,
 ## шпангоуты, пояса обшивки, банки. Готовую толкают в воду сами, см. Haulers. Недостроенное хранит Squad.skiff.
-## Приказ один: чего в запасе нет, добывают по ходу дела, материал лежит штабелем у киля, см. Front.
 
 const NEED := {"plank": 24, "log": 2, "rope": 2}
 const KIND := "dinghy"
 const HANDS := 5  # больше вокруг шлюпки не встанет
 
 
-## Приказ. Пусто - взялись, иначе почему нельзя.
+## Приказ. Пусто - взялись, иначе почему нельзя. Материал уже должен быть в запасе.
 static func lay(s: Squad, near: Vector3) -> String:
 	if not s.skiff.is_empty():
 		return ""
@@ -18,7 +17,9 @@ static func lay(s: Squad, near: Vector3) -> String:
 	var at := _spot(w)
 	if at.origin == Vector3.INF:
 		return Lang.t("Здесь тесно или круто: найди берег поровнее")
-	s.skiff = {"at": at, "on": 0, "key": Rig.fresh(), "busy": {}, "pay": true}
+	if not s.spend(NEED):
+		return Lang.t("Материала мало")
+	s.skiff = {"at": at, "on": 0, "key": Rig.fresh(), "busy": {}}
 	if s.depot == Vector3.INF or s.depot.distance_to(at.origin) > 60.0:
 		s.depot = at.origin + at.basis.x * 5.0
 		s.depot.y = G.world.top(s.depot.x, s.depot.z)
@@ -78,33 +79,6 @@ static func parts(o: Dictionary) -> Array:
 	return out
 
 
-## Сколько материала уходит на первые i деталей: два бревна под киль, доски поровну на всё остальное, верёвка под конец.
-static func used(o: Dictionary, i: int) -> Dictionary:
-	var all := parts(o).size()
-	return {"log": mini(i, 2), "plank": int(NEED.plank) * maxi(0, i - 2) / maxi(1, all - 2), "rope": int(NEED.rope) if i >= all - 1 else 0}
-
-
-## И на эти детали.
-static func cost(o: Dictionary, pick: Array) -> Dictionary:
-	var out := {}
-	for i: int in pick:
-		var a := used(o, i)
-		var b := used(o, i + 1)
-		for id: String in b:
-			if int(b[id]) > int(a[id]):
-				out[id] = int(out.get(id, 0)) + int(b[id]) - int(a[id])
-	return out
-
-
-## Чего и сколько ещё нужно до спуска: непоставленное и то, что не в руках.
-static func rest(o: Dictionary, up: Dictionary) -> Dictionary:
-	var left := []
-	for i in parts(o).size():
-		if not up.has(i) and not (o.busy as Dictionary).has(i):
-			left.append(i)
-	return cost(o, left)
-
-
 static func _standing(o: Dictionary) -> Dictionary:
 	var out := {}
 	for id in G.build.structure.near((o.at as Transform3D).origin + Vector3(0, 0.6, 0), 4.5):
@@ -139,16 +113,9 @@ static func work(s: Squad, q: Person) -> Array:
 				_put(all[i])
 	if o.get("done", false):
 		return []
-	var up := _standing(o)
-	var pay: bool = o.get("pay", false)
-	var need := rest(o, up) if pay else {}
-	if pay:
-		# Штабели - со стороны берега, в стороне от того, где её потащат к воде.
-		var way := s.front.supply(q, "skiff%d" % int(o.key), c + (o.at as Transform3D).basis.x * 4.6, need)
-		if not way.is_empty():
-			return way
 	if busy.size() >= HANDS:
-		return _fetch(s, q, need)
+		return []
+	var up := _standing(o)
 	var pick := []
 	var step := -1
 	for i in all.size():
@@ -162,23 +129,15 @@ static func work(s: Squad, q: Person) -> Array:
 		if busy.is_empty():
 			o.done = true
 			_launch(s, up)
-		return _fetch(s, q, need)
+		return []
 	# Обшивку и палубу не начнут, пока ставят киль: каждый шаг опирается на прежний.
 	if not busy.is_empty() and step > 0 and busy.keys().any(func(i: int) -> bool: return int(all[i][4]) < step and int(all[i][4]) < 2):
 		return []
-	var due := cost(o, pick) if pay else {}
-	if not s.spend(due):
-		return _fetch(s, q, due)
 	for i: int in pick:
 		busy[i] = true
-	var held := [true]  # отменяют все шаги разом, а материал вернуть надо один раз
 	var free := func() -> void:
 		for i: int in pick:
 			busy.erase(i)
-		if held[0]:
-			held[0] = false
-			for id: String in due:
-				s.add(id, int(due[id]))
 	var to: Vector3 = (all[pick[0]][1] as Transform3D).origin
 	var x: Vector3 = (o.at as Transform3D).basis.x
 	var e := signf((to - c).dot(x)) if absf((to - c).dot(x)) > 0.1 else (1.0 if q.seed_v % 2 else -1.0)
@@ -187,10 +146,8 @@ static func work(s: Squad, q: Person) -> Array:
 	by.y = G.world.top(by.x, by.z)
 	var item := str(all[pick[0]][0])
 	var what := "log" if item == "log" or step == 1 else "plank"
-	var lift := s.front.lift(q, due if not due.is_empty() else {what: 0}, 0.9, free)
-	lift.due = due
-	return [lift, {"go": by, "r": 1.3, "do": "build", "t": 2.6 + pick.size() * 0.8, "face": to, "carry": what, "wait": 60.0, "undo": free, "due": due, "fn": func() -> void:
-			held[0] = false
+	return [{"go": s._by_depot(q), "r": 1.8, "do": "lift", "t": 0.9, "face": s.depot, "carry": "", "undo": free, "fn": func() -> void: G.snd.at("place_wood2", s.depot, -8.0)},
+		{"go": by, "r": 1.3, "do": "build", "t": 2.6 + pick.size() * 0.8, "face": to, "carry": what, "wait": 60.0, "undo": free, "fn": func() -> void:
 			free.call()
 			if not is_same(s.skiff, o):
 				return
@@ -200,14 +157,6 @@ static func work(s: Squad, q: Person) -> Array:
 					_put(all[i])
 			o.on = maxi(int(o.on), pick.max() + 1)
 			G.snd.at("nail", to, -3.0)}]
-
-
-## Чего не хватает на складе, то добывают, пока другие строят.
-static func _fetch(s: Squad, q: Person, need: Dictionary) -> Array:
-	for id: String in ["plank", "log", "rope"]:
-		if s.count(id) < int(need.get(id, 0)):
-			return s._craft(q, id)
-	return []
 
 
 ## Всё на месте: выбивают брёвна из-под киля и толкают в воду.
@@ -241,7 +190,7 @@ static func drop(s: Squad) -> void:
 	if s.skiff.is_empty():
 		return
 	var k := 1.0 - float(s.skiff.on) / maxf(1.0, parts(s.skiff).size())
-	for id: String in NEED if not s.skiff.get("pay", false) else {}:
+	for id: String in NEED:
 		if floori(int(NEED[id]) * k) > 0:
 			s.add(id, floori(int(NEED[id]) * k))
 	for p: Build.Piece in _standing(s.skiff).values():
@@ -253,8 +202,8 @@ static func drop(s: Squad) -> void:
 
 
 static func save(s: Squad) -> Dictionary:
-	return {"at": G.xf_arr(s.skiff.at), "on": s.skiff.on, "key": s.skiff.key, "pay": s.skiff.get("pay", false)} if not s.skiff.is_empty() else {}
+	return {"at": G.xf_arr(s.skiff.at), "on": s.skiff.on, "key": s.skiff.key} if not s.skiff.is_empty() else {}
 
 
 static func load_(d: Dictionary) -> Dictionary:
-	return {"at": G.arr_xf(d.at), "on": int(d.on), "key": int(d.key), "busy": {}, "pay": d.get("pay", false)} if not d.is_empty() else {}
+	return {"at": G.arr_xf(d.at), "on": int(d.on), "key": int(d.key), "busy": {}} if not d.is_empty() else {}
