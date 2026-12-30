@@ -82,7 +82,7 @@ static func apply() -> void:
 	_fit(s <= 0.0)
 	if s > 0.0:
 		Lens.share = s
-	Lens.fine = Lens.even()
+	Lens.fine = 1.0
 	Lens.fit()
 	Snd.apply_volume()
 	if G.sky:

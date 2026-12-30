@@ -7,16 +7,8 @@ extends SubViewport
 
 static var on := true  # прежний путь остался для сравнения в замере, см. Bench
 static var share: float = ProjectSettings.get_setting("rendering/scaling_3d/scale", 1.0)  # чёткость: какая доля экрана рисуется
-static var fine := 1.0  # во сколько раз грубее брать сетки
+static var fine := 1.0  # погрешность сеток в точках экрана; грубее одной нельзя: при двух круглые брёвна сруба уже в пятнадцати метрах - плоские доски
 static var kind := 1  # сглаживание, см. Options.smooth
-
-
-## Погрешность сеток в точках экрана. Грубее точки нельзя: круглые брёвна и камни сруба становились плоскими досками уже в пятнадцати
-## метрах. Только на «Легко» скорость важнее.
-static func even() -> float:
-	return 2.0 if int(G.opt.quality) == 0 else 1.0
-
-
 static var _one: Lens
 static var _put := Vector2(-1.0, 0.0)  # что главному окну задано в прошлый раз: масштаб и показывает ли мир оно само
 
