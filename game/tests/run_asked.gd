@@ -261,6 +261,7 @@ func _tidy(t: Node, P: Player) -> void:
 			var q := s.person(m)
 			print("    %s: %s" % [m.name, q._steps.map(func(e: Dictionary) -> String: return "%s %s" % [e.do, e.get("carry", "")]) if q else null])
 	t.ok(left.call() == 0, "у лагеря прибрано: осталось %d" % left.call())
+	await t.till(func() -> bool: return int(s.store.get("firewood", 0)) >= 3, 40.0)  # подняли, а до запаса ещё несут
 	for id: String in ["log", "plank", "stick", "firewood"]:
 		print("    ", id, " ", was.get(id, 0), " -> ", s.store.get(id, 0))
 	t.ok(int(s.store.get("firewood", 0)) >= 3, "дрова в запасе: %d" % int(s.store.get("firewood", 0)))

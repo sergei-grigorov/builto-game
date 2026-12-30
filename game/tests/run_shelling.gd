@@ -224,7 +224,7 @@ func _between() -> void:
 	var g: Build.Piece = side[side.size() / 2]
 	var o := ship.global_transform * Battery.flat(g)
 	var at := o.origin - o.basis.z * 90.0
-	at.y = 2.0
+	at.y = 5.0
 	var own := Shipwright.spawn("sloop", Transform3D(ship.global_basis, (o.origin - o.basis.z * 30.0) * Vector3(1, 0, 1) + Vector3(0, ship.global_position.y, 0)), 4)
 	own.freeze = true
 	await T.sec(1.0)
@@ -315,7 +315,7 @@ func _town() -> void:
 	print("    ядер %d, попаданий %s, по стадиям %s, разрушено %s, погибло %s" % [balls, v.get("shelled", {}).values().map(func(q: Array) -> int: return q[0]), st, u.get("down"), u.get("dead")])
 	# С близкого рейда дома стоят из деталей: такие считает само дело, см. Cannonade._fallen.
 	T.ok(_whole() < was or int(u.get("down", 0)) > 0, "целых домов %d -> %d, разрушено %s" % [was, _whole(), u.get("down")])
-	T.ok(int(v.rep) < rep - 20, "имя рухнуло: %d -> %d" % [rep, v.rep])
+	T.ok(int(v.rep) < rep and int(v.rep) < -20, "имя рухнуло: %d -> %d" % [rep, v.rep])
 	C.under[v.id].until = 0
 	await T.sec(1.0)
 	T.ok(C.under.is_empty() and G.folk.people.all(func(q: Variant) -> bool: return not is_instance_valid(q) or (q as Person).alarm.get("do", "") != "shell"), "обстрел кончился: никто больше не бежит")

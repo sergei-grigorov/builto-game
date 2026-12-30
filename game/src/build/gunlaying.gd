@@ -193,8 +193,9 @@ func ours(g: Build.Piece, to: Vector3) -> Vehicle:
 			continue
 		var o := n as Vehicle
 		var back := o.global_transform.affine_inverse()
-		var s := Vector3(o._wide + 1.5, 12.0, o._len + 2.0)
-		if AABB(-s * Vector3(0.5, 0.35, 0.5), s).intersects_segment(back * from, back * to) != null:
+		# Вверх - с фальшбортом и низом мачт: верхняя палуба фрегата на восемь метров выше начала судна.
+		var s := Vector3(o._wide + 1.5, clampf(o._hi.y + 2.0, 8.0, 16.0) + 4.0, o._len + 2.0)
+		if AABB(Vector3(-s.x * 0.5, -4.0, -s.z * 0.5), s).intersects_segment(back * from, back * to) != null:
 			return o
 	return null
 
