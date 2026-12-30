@@ -109,7 +109,7 @@ func _physics_process(_dt: float) -> void:
 				if not ship and (seen(w[0]) or seen(p)):
 					if _start.has(id) and p.distance_to(_start[id]) > JUMP and minf(p.distance_to(me), (w[0] as Vector3).distance_to(me)) < CLOSE:
 						near.append("%s на %.1f м в %.0f м" % [who(o), p.distance_to(w[0]), minf(p.distance_to(me), (w[0] as Vector3).distance_to(me))])
-					_note("прыжок", "%s на %.1f м, до игрока %.0f м, %s -> %s" % [who(o), p.distance_to(w[0]), p.distance_to(me), (w[0] as Vector3).snappedf(0.1), p.snappedf(0.1)])
+					_note("прыжок", "%s на %.1f м, до игрока %.0f м, %s -> %s, %s %s, путь %s, пробой %s, лежит %s" % [who(o), p.distance_to(w[0]), p.distance_to(me), (w[0] as Vector3).snappedf(0.1), p.snappedf(0.1), o.state, o._steps.map(func(e: Dictionary) -> String: return str(e.do)), o._way.slice(0, 3), o._gate, o._lying])
 		elif not first and not swaps(o.brain) and not o.has_meta("swap") and seen(p):
 			_note("появился", "%s в %.0f м" % [who(o), p.distance_to(me)])
 		var on_ := o.hull()

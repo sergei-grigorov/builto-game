@@ -241,12 +241,14 @@ func _tidy(t: Node, P: Player) -> void:
 	await t.sec(8.0)
 	# Запаса хватает: раньше такое лежало бы вечно.
 	var o := c + Vector3(-11, 0, -4)
+	var put := []
 	for q: Array in [["log", 2], ["plank", 6], ["stick", 4], ["firewood", 3]]:
 		for i in int(q[1]):
 			o.x += 0.35
-			G.loose.spawn({"id": q[0], "n": 1}, Transform3D(Basis(Vector3.UP, PI * 0.5), t.ground(o.x, o.z) + Vector3(0, 0.3, 0)), Vector3.ZERO)
+			put.append(G.loose.spawn({"id": q[0], "n": 1}, Transform3D(Basis(Vector3.UP, PI * 0.5), t.ground(o.x, o.z) + Vector3(0, 0.3, 0)), Vector3.ZERO))
 	var was := s.store.duplicate()
-	var left := func() -> int: return G.loose.get_children().filter(func(n: Node) -> bool: return n is LooseItem and not n.is_queued_for_deletion() and (n as LooseItem).st.id in ["log", "plank", "stick", "firewood"] and (n as LooseItem).global_position.distance_to(c) < 28.0).size()
+	# Только положенное: сучья от своей рубки падают и потом, и их прибирают следом.
+	var left := func() -> int: return put.filter(func(n: Variant) -> bool: return is_instance_valid(n) and not (n as Node).is_queued_for_deletion()).size()
 	await t.till(func() -> bool:
 		for m: Dictionary in s.mates:
 			m.job = "own"

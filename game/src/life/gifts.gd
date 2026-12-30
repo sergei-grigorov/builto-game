@@ -13,12 +13,13 @@ const WORTH: Dictionary = {"log": 1.0, "log_clean": 1.0, "log_birch": 1.0, "beam
 	"thatch": 0.2, "shingle": 0.1, "tiles": 0.1, "tile": 0.03, "tile_raw": 0.03}
 ## Чем топят: это несут не на стройку, а к общему огню. Число - сколько стоит в доброе имя, бревно - единица.
 const FUEL: Dictionary = {"firewood": 0.12, "charcoal": 0.12, "coal": 0.2, "bark": 0.03, "resin": 0.06, "fat": 0.05}
-const SLOW: Array[String] = ["stick", "stone", "clay", "limestone", "basalt"]  # это часто лежит под рукой для поделок
+const SLOW: Array[String] = ["stick", "stone", "clay", "limestone", "basalt", "bark"]  # это часто лежит под рукой для поделок
 const FAME := 2.5  # столько очков доброго имени за бревно
 const REACH := 30.0  # от огня: здесь деревня подбирает всё нужное
 const YARD := 15.0  # а в городе - ещё и у любого дома: от площади до окраины там сотня метров
 const NEAR := 14.0  # штабель ближе этого - у стройки
 const PORTERS := 4  # больше сразу не носят
+const STOKERS := 2  # а дрова к огню - вдвоём: остальные нужны на стройке
 const WEIGHT := 46.0  # кг за одну ходку
 
 var crew: Crew
@@ -421,9 +422,13 @@ func _process(dt: float) -> void:
 	if not _work():
 		return
 	var busy := (v.get("hands", []) as Array).size()
+	var warm := _stoking()
 	for b in _due():
 		if busy >= PORTERS:
 			return
+		var burns := FUEL.has(b.st.id)
+		if burns and warm >= STOKERS:
+			continue
 		var q := _free(b.global_position, b.get_instance_id())
 		if q == null:
 			if _shun.has(b.get_instance_id()):
@@ -431,6 +436,7 @@ func _process(dt: float) -> void:
 			return
 		q.assign(fetch(q, b))
 		busy += 1
+		warm += int(burns)
 	var far := _astray()
 	if busy == 0 and not far.is_empty():
 		var q := _free(G.arr_xf(far.xf).origin)
@@ -448,10 +454,20 @@ func _work() -> bool:
 func job(q: Person) -> Array:
 	if not _work() or (v.get("hands", []) as Array).size() >= PORTERS:
 		return []
+	var warm := _stoking()
 	for b in _due():
-		if not _shuns(q, b.get_instance_id()):
+		if not _shuns(q, b.get_instance_id()) and not (warm >= STOKERS and FUEL.has(b.st.id)):
 			return fetch(q, b)
 	return []
+
+
+## Сколько людей уже носят дрова.
+func _stoking() -> int:
+	var n := 0
+	for q: Person in G.folk.people:
+		if is_instance_valid(q) and q.village == v and not q._steps.is_empty() and q._steps[0].has("burn"):
+			n += 1
+	return n
 
 
 ## Он к ней уже шёл и не пробился: пусть зайдёт другой.
@@ -480,8 +496,10 @@ func _due() -> Array[LooseItem]:
 		_zone.clear()
 	for n: Node in G.loose.get_children():
 		var b := n as LooseItem
-		if b == null or b.is_queued_for_deletion() or not (WORTH.has(b.st.id) or FUEL.has(b.st.id)) or not _here(b):
+		if b == null or b.is_queued_for_deletion() or not (WORTH.has(b.st.id) or FUEL.has(b.st.id)):
 			continue
+		if b.has_meta("own") and not b.has_meta("left") and (FUEL.has(b.st.id) or b.global_position.distance_to(v.fire) > REACH) or not _here(b):
+			continue  # щепа и сучья от своей же рубки: за ними по всему городу не бегают, иначе строить некому
 		var i := b.get_instance_id()
 		if b.linear_velocity.length() > 0.4 or b._wet or b.towed or not b.notch.is_empty() or not b._cut.is_empty() or G.player.acts.target == b and G.player.hands.busy:
 			_seen.erase(i)  # падает, плывёт или её как раз рубят
@@ -542,7 +560,7 @@ func fetch(q: Person, b: LooseItem) -> Array:
 	var half := b.global_basis.x.normalized() * maxf(0.0, G.loose.size_of(b.st).x * 0.5 - 0.3)
 	var p := Geometry3D.get_closest_point_to_segment(q.global_position, b.global_position - half, b.global_position + half)
 	crew.take(i)
-	return [{"go": p, "r": 1.4, "wait": 5.0 + p.distance_to(q.global_position), "do": "lift", "t": 0.6, "face": p, "carry": "", "undo": crew.drop.bind(i), "vain": _missed.bind(q.get_instance_id(), i), "fn": func() -> void:
+	var step := {"go": p, "r": 1.4, "wait": 5.0 + p.distance_to(q.global_position), "do": "lift", "t": 0.6, "face": p, "carry": "", "undo": crew.drop.bind(i), "vain": _missed.bind(q.get_instance_id(), i), "fn": func() -> void:
 		crew.drop(i)
 		var it := instance_from_id(i) as LooseItem  # шаг помнит номер, а не саму вещь: её могли уже забрать
 		if it == null or it.is_queued_for_deletion():
@@ -563,7 +581,10 @@ func fetch(q: Person, b: LooseItem) -> Array:
 			o.queue_free()
 		if owed > 0.0:
 			accept(id, owed, q)
-		q._steps.assign(_to_fire(q, id, n) if FUEL.has(id) else _bring(q, id, n))}]
+		q._steps.assign(_to_fire(q, id, n) if FUEL.has(id) else _bring(q, id, n))}
+	if FUEL.has(b.st.id):
+		step.burn = true
+	return [step]
 
 
 ## Дрова и уголь - к общему огню. Не донёс - лежат там, где оставил.
@@ -572,9 +593,11 @@ func _to_fire(q: Person, id: String, n: float) -> Array:
 	var out := (q.global_position - f) * Vector3(1, 0, 1)
 	var at := f + (out.normalized() if out.length() > 0.5 else Vector3.RIGHT) * 1.7
 	at.y = G.world.top(at.x, at.z)
-	return [{"go": at, "r": 1.1, "do": "drop", "t": 0.5, "face": f, "carry": id, "undo": func() -> void:
+	return [{"go": at, "r": 1.1, "do": "drop", "t": 0.5, "face": f, "carry": id, "burn": true, "undo": func() -> void:
 			if is_instance_valid(q) and q.is_inside_tree() and G.terrain.loaded(q.global_position):
-				G.loose.drop({"id": id, "n": maxi(1, roundi(n))}, q.global_position + Vector3(0, 0.7, 0)).set_meta("own", true), "fn": func() -> void:
+				var b := G.loose.drop({"id": id, "n": maxi(1, roundi(n))}, q.global_position + Vector3(0, 0.7, 0))
+				b.set_meta("own", true)  # спасибо за неё уже сказали
+				b.set_meta("left", true), "fn": func() -> void:
 			for o: Fire in G.fires.list:
 				if G.flat(o.global_position - f).length() < 2.5:
 					o.fuel = minf(o.fuel + n * float(Items.get_def(id).get("fuel", 60.0)), 3600.0)
@@ -627,7 +650,9 @@ func _bring(q: Person, id: String, n: float) -> Array:
 					var st := {"id": id, "n": 1 if n <= 8.0 else roundi(n)}
 					if n < 0.95 and SitePile.size_of(id).x > 1.05:
 						st.l = snappedf(SitePile.size_of(id).x * n, 0.05)
-					G.loose.drop(st, q.global_position + Vector3(0, 0.7 + i * 0.25, 0)).set_meta("own", true)
+					var b := G.loose.drop(st, q.global_position + Vector3(0, 0.7 + i * 0.25, 0))
+					b.set_meta("own", true)
+					b.set_meta("left", true)
 			else:
 				store(id, n), "fn": func() -> void:
 			if _let(h, g):

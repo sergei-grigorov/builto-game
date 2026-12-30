@@ -344,6 +344,17 @@ func _buttons(n: Node, out: Array) -> void:
 			_buttons(c, out)
 
 
+## Кнопка с такой надписью на открытом экране; all - все, что на нём есть.
+func _find(what: String, all: Array) -> Button:
+	all.clear()
+	_buttons(G.hud.screen, all)
+	var hit: Button = null
+	for q: Array in all:
+		if q[0] == Lang.t(what) or hit == null and (q[0] as String).contains(Lang.t(what)):
+			hit = q[1]
+	return hit
+
+
 ## Нажать кнопку экрана. Погашенную или отсутствующую игрок не нажмёт - это провал. Точная надпись важнее похожей.
 func _tap(what: String, must := true) -> bool:
 	await T.sec(0.3)
@@ -352,11 +363,16 @@ func _tap(what: String, must := true) -> bool:
 			T.ok(false, "экран закрыт, а нужна «%s»" % what)
 		return false
 	var all := []
-	_buttons(G.hud.screen, all)
-	var hit: Button = null
-	for q: Array in all:
-		if q[0] == Lang.t(what) or hit == null and (q[0] as String).contains(Lang.t(what)):
-			hit = q[1]
+	var hit := _find(what, all)
+	if hit == null and G.hud.screen is SquadScreen:
+		# Приказы лежат по вкладкам: открываем одну за другой, как игрок.
+		for kind: String in SquadScreen.TOPICS:
+			for k: String in SquadScreen.TOPICS[kind]:
+				if hit != null or SquadScreen._topic[kind] == k or not all.any(func(q: Array) -> bool: return q[0] == SquadScreen.TOPICS[kind][k]):
+					continue
+				_find(SquadScreen.TOPICS[kind][k], all).pressed.emit()
+				await T.sec(0.2)
+				hit = _find(what, all)
 	if hit == null:
 		if must:
 			T.ok(false, "нет кнопки «%s», есть: %s" % [what, ", ".join(all.map(func(q: Array) -> String: return q[0])).left(500)])

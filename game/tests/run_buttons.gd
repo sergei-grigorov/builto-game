@@ -412,6 +412,8 @@ func _water() -> void:
 	await T.sec(4.0)
 	P.set_physics_process(false)
 	await T.put(T.ground(q.x, q.z) + Vector3(0, 0.05, 0))
+	await T.calm(q)
+	await T.sec(0.2)
 	await see("на берегу, река", Vector3(q.x, l, q.z) + d * 2.0)
 	# По пояс: дно на метр ниже воды.
 	var w := q

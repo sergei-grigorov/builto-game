@@ -162,11 +162,11 @@ func _polar(t: Node, s: Vector3) -> void:
 			if float(line[i]) > most * 0.16:
 				near = 30 + i * 10
 				break
-		got[id] = [near, line[-1], line[3], most]
+		got[id] = [near, line[-1], line[3], most, roundi(line[2] / most * 100.0)]
 		print("    %s: с %d градусов; %s" % [id, near, line.map(func(q: float) -> int: return roundi(q / most * 100.0))])
 		gone(v)
 		await t.sec(0.2)
-	t.ok(got.schooner[0] < got.ship[0] and got.cutter[0] < got.brig[0], "косые идут круче к ветру: шхуна %d, тендер %d, бриг %d, корабль %d" % [got.schooner[0], got.cutter[0], got.brig[0], got.ship[0]])
+	t.ok(got.schooner[4] > got.ship[4] * 2 and got.cutter[4] > got.brig[4] * 2, "косые идут круче к ветру, тяга на 50 градусах из ста: шхуна %d, тендер %d, бриг %d, корабль %d" % [got.schooner[4], got.cutter[4], got.brig[4], got.ship[4]])
 	t.ok(got.carrack[0] >= got.ship[0], "каракка к ветру хуже корабля: %d и %d" % [got.carrack[0], got.ship[0]])
 	t.ok(got.brig[1] > got.schooner[1] * 1.15, "по ветру прямые тянут сильнее: %.0f и %.0f" % [got.brig[1], got.schooner[1]])
 
