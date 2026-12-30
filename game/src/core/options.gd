@@ -52,9 +52,21 @@ static func save() -> void:
 static func speak(k: String) -> void:
 	G.opt.lang = k
 	save()
-	Lang.pick(k)
-	Mill.pause(Items.rename)  # названия тех же предметов читают и рабочие потоки
+	if _turning:  # коснулись другого, пока меняется первый: возьмут последний, а мы его дождёмся
+		while _turning:
+			await G.tree.process_frame
+		return
+	_turning = true
+	while Lang.code != G.opt.lang:
+		var next: String = G.opt.lang
+		await Lang.turn(next, Items.rename)  # названия тех же предметов читают и рабочие потоки
+		if Lang.code != next:
+			break  # такого перевода нет
+	_turning = false
 	Kit.refont()
+
+
+static var _turning := false
 
 
 ## Кадр, что не успел к обновлению экрана, при обычной синхронизации ждёт следующего: 22 мс работы превращаются в 33, и вместо 45
@@ -70,10 +82,9 @@ static func apply() -> void:
 	_fit(s <= 0.0)
 	if s > 0.0:
 		Lens.share = s
-	Lens.fine = 1.0
+	Lens.fine = Lens.even()
 	Lens.fit()
-	if G.snd:
-		G.snd.apply_volume()
+	Snd.apply_volume()
 	if G.sky:
 		G.sky.apply_quality()
 	if G.terrain:

@@ -8,6 +8,8 @@ var _world := ""
 var _ready_art := false
 var art := 0.0  # сколько моделей готово, 0..1
 var kept: Array[Resource] = []  # прочитано заранее, см. launch.gd
+var _leaving: Game  # мир, из которого вышли: ещё разбирается
+var _touched := -1000  # когда последний раз касались экрана, мс
 
 
 func _ready() -> void:
@@ -33,8 +35,14 @@ func _ready() -> void:
 		steps.append_array(G.art_steps())
 		steps.append_array(Warm.paints())
 		steps.append(func() -> void: Kit.loading(" ").free())  # буквы и дощечки готовы заранее
+		for q: Array in Lang.all():
+			steps.append(_ink.bind(str(q[1])))
 		var until := Time.get_ticks_usec() + 14000
 		for i in steps.size():
+			# Палец на экране или только что был: ответить ему важнее, модели подождут.
+			while _ui and Time.get_ticks_msec() - _touched < 400:
+				await get_tree().process_frame
+				until = Time.get_ticks_usec() + 8000
 			steps[i].call()
 			art = float(i + 1) / steps.size()
 			if Time.get_ticks_usec() > until:
@@ -43,6 +51,9 @@ func _ready() -> void:
 	Options.apply()
 	G.job(Dinghy.warm, true, Vector3.INF, true)
 	kept.clear()
+	if _well:
+		_well.queue_free()
+		_well = null
 	_ready_art = true
 	if a.has("--auto"):
 		add_child((load("res://tests/auto.gd") as GDScript).new())
@@ -51,7 +62,28 @@ func _ready() -> void:
 		add_child((load("res://tests/menu.gd") as GDScript).new())
 
 
+func _input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch or e is InputEventScreenDrag or e is InputEventMouseButton:
+		_touched = Time.get_ticks_msec()
+
+
+var _well: CanvasLayer
+
+
+## Написать слово за краем экрана: буквы чужого языка движок рисует при первом показе, и список языков открывался бы с заминкой.
+func _ink(word: String) -> void:
+	if _well == null:
+		_well = G.sheet(1)
+		add_child(_well)
+	var b := Kit.button(word, func() -> void: pass)
+	b.theme = _root.theme if is_instance_valid(_root) else Kit.theme()
+	b.add_theme_font_size_override("font_size", 18)
+	b.position = Vector2(-4000, 0)
+	_well.add_child(b)
+
+
 func _menu() -> void:
+	get_viewport().disable_3d = _game != null or _leaving != null  # за картинкой меню мира не видно, и рисовать его незачем
 	_ui = G.sheet(1)
 	add_child(_ui)
 	_root = Control.new()
@@ -164,11 +196,7 @@ func _worlds() -> void:
 		t.custom_minimum_size = Vector2(160, 74)
 		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		var f := "%s/%s/shot.jpg" % [Saver.DIR, w.dir]
-		if FileAccess.file_exists(f):
-			var im := Image.load_from_file(f)
-			if im:
-				t.texture = ImageTexture.create_from_image(im)
+		_shot(t, str(w.dir), int(w.get("at", 0)))
 		h.add_child(t)
 		var b := Kit.button(Lang.t("%s\nдень %d, сид %d") % [w.name, int(w.get("day", 1)), int(w.seed)], _play.bind(w))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -180,12 +208,34 @@ func _worlds() -> void:
 		x.pressed.connect(func() -> void:
 			if x.text == Lang.t("Точно?"):
 				Saver.erase(w.dir)
-				_worlds()
+				h.queue_free()  # только своя строка: список на месте и не прыгает к началу
 			else:
 				x.text = Lang.t("Точно?"))
 		x.custom_minimum_size = Vector2(120, 74)
 		h.add_child(x)
 	v.add_child(Kit.button(Lang.t("Назад"), _home))
+
+
+var _shots: Dictionary = {}  # папка мира и время сохранения -> снимок
+
+
+## Снимок мира в списке. Читает его рабочий поток: с десятком миров список открывался бы полсекунды.
+func _shot(t: TextureRect, dir: String, at: int) -> void:
+	var key := "%s:%d" % [dir, at]
+	if _shots.has(key):
+		t.texture = _shots[key]
+		return
+	var f := "%s/%s/shot.jpg" % [Saver.DIR, dir]
+	var id := t.get_instance_id()
+	G.job(func() -> void:
+		var im := Image.load_from_file(f) if FileAccess.file_exists(f) else null
+		if im == null:
+			return
+		im.resize(320, maxi(1, 320 * im.get_height() / im.get_width()), Image.INTERPOLATE_BILINEAR)
+		(func() -> void:
+			_shots[key] = ImageTexture.create_from_image(im)
+			if is_instance_id_valid(id):
+				(instance_from_id(id) as TextureRect).texture = _shots[key]).call_deferred(), false, Vector3.INF, false)
 
 
 func _new() -> void:
@@ -223,6 +273,10 @@ func _play(w: Dictionary) -> void:
 	add_child(cover)
 	_ui.queue_free()
 	_ui = null
+	while _leaving != null:
+		_leaving.hurry = true
+		await get_tree().process_frame
+	get_viewport().disable_3d = false
 	var plan: Array[String] = ["сборка", "земля", "сетки", "краски", "лес", "дома", "показ"]
 	if Warm.shown:
 		plan.erase("сетки")  # за этот запуск уже забраны и показаны
@@ -246,10 +300,11 @@ func _play(w: Dictionary) -> void:
 
 
 func _back() -> void:
-	var g := _game
+	_leaving = _game
 	_game = null
 	_menu()
-	await g.dispose()
+	await _leaving.dispose(true)
+	_leaving = null
 
 
 func _exit_tree() -> void:

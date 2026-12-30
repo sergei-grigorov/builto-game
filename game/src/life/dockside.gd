@@ -3307,7 +3307,7 @@ static func moorings(v: Dictionary, used: Array) -> Array:
 			for r in range(-6, 26):
 				var c := o + side * k + d * r
 				if _deep(c) > 0.35 and _deep(c + d * 2.8) > 0.5:
-					if free.call(c + d * 1.4, 1.3):
+					if free.call(c + d * 1.4, 1.3) and same_bank(v, c + d * 1.4):
 						put.call(c + d * 1.4, atan2(d.x, d.z))
 					break
 		return out
@@ -3383,6 +3383,7 @@ static func moorings(v: Dictionary, used: Array) -> Array:
 					x += 3.0
 				x += 1.5
 	# Выходят в море с первых мест: там, куда до лодки идти посуху, а не плыть.
+	out = out.filter(func(q: Array) -> bool: return same_bank(v, q[0]))
 	var near_ := out.filter(func(q: Array) -> bool: return at_hand(v, q[0]))
 	return near_ + out.filter(func(q: Array) -> bool: return not at_hand(v, q[0]))
 
@@ -3390,6 +3391,26 @@ static func moorings(v: Dictionary, used: Array) -> Array:
 ## Дотянется ли до этой лодки гребец с берега или настила.
 static func at_hand(v: Dictionary, at: Vector3) -> bool:
 	return G.flat(step_out(v, at)).distance_to(G.flat(at)) < 6.0
+
+
+## Наш ли это берег: от набережной или деревенского схода сюда доходят посуху или вброд. Река петляет, и линия набережной, если её
+## продлить, выходит на другую сторону: там вставали лодки, а груз от них к штабелю грузчики несли вплавь.
+static func same_bank(v: Dictionary, at: Vector3) -> bool:
+	var land := step_out(v, at)
+	var from: Vector3
+	if _port(v).is_empty():
+		var a := float(v.shore[2])
+		from = Vector3(v.shore[0], 0, v.shore[1]) - Vector3(cos(a), 0, sin(a)) * 4.0
+	else:
+		from = bank(v, land)
+	var n := ceili(G.flat(land - from).length() / 1.5)
+	var wet := 0
+	for i in range(1, n):
+		var o := from.lerp(land, float(i) / n)
+		wet = wet + 1 if _deep(o) > 0.95 else 0
+		if wet > 1:
+			return false
+	return true
 
 
 ## Суда вокруг порта для разметки: [точка, радиус].

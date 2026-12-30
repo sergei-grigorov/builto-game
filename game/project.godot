@@ -4,13 +4,13 @@ config_version=5
 [application]
 
 config/name="Builto"
-config/version="2.291.959"
+config/version="2.295.963"
 run/main_scene="res://src/launch.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 boot_splash/show_image=true
-boot_splash/image="res://assets/splash.png"
+boot_splash/image="res://assets/first.png"
 boot_splash/stretch_mode=4
-boot_splash/bg_color=Color(0.13, 0.17, 0.14, 1)
+boot_splash/bg_color=Color(0.9333, 0.9569, 0.9686, 1)
 config/icon="res://icon.png"
 
 [debug]

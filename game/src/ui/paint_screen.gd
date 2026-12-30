@@ -80,6 +80,7 @@ func _show() -> void:
 				b.text = str(ready)
 				b.alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			b.pressed.connect(func() -> void:
+				Kit.click()
 				pick = q[0]
 				_group = i
 				_show())

@@ -13,12 +13,14 @@ namespace {
 constexpr float HARD =
     0.30F; // с какой твёрдости земля считается каменистой; ту же границу знает шейдер
 
+bool stony_at(const MeshData& m, std::size_t v) {
+    return m.uv[v * 2 + 1] > HARD && m.uv[v * 2] < 0.7F;
+}
+
 bool rocky(const MeshData& m, std::size_t t) {
-    for (std::size_t k = 0; k < 3; ++k) {
-        const auto v = static_cast<std::size_t>(m.idx[t * 3 + k]);
-        if (m.uv[v * 2 + 1] > HARD && m.uv[v * 2] < 0.7F)
+    for (std::size_t k = 0; k < 3; ++k)
+        if (stony_at(m, static_cast<std::size_t>(m.idx[t * 3 + k])))
             return true;
-    }
     return false;
 }
 
@@ -164,6 +166,19 @@ Relief relief(const MeshData& m, Vec3 lo, Vec3 hi, Fine fine, Vec3 origin,
     Relief got;
     MeshData& out = got.mesh;
     std::unordered_map<Seam, std::int32_t, SeamHash> seams;
+    struct Mine {
+        std::size_t t;
+        int n;
+        bool rim;
+    };
+    std::vector<Mine> mine; // свои треугольники: на сколько частей делить и не у стены ли
+    std::unordered_map<Seam, int, SeamHash> shared; // ребро и деление -> сколько таких при нём
+    const auto edge = [&](const Mine& x, std::size_t k) {
+        const auto a = static_cast<std::uint32_t>(m.idx[x.t * 3 + k]),
+                   b = static_cast<std::uint32_t>(m.idx[x.t * 3 + (k + 1) % 3]);
+        return Seam{(std::uint64_t{std::min(a, b)} << 32) | std::max(a, b),
+                    static_cast<std::uint32_t>(x.n * 2 + (x.rim ? 1 : 0))};
+    };
     for (std::size_t t = 0; t < m.idx.size() / 3; ++t) {
         const Vec3 c = middle(m, t);
         if (c.x < lo.x || c.y < lo.y || c.z < lo.z || c.x >= hi.x || c.y >= hi.y || c.z >= hi.z)
@@ -176,19 +191,44 @@ Relief relief(const MeshData& m, Vec3 lo, Vec3 hi, Fine fine, Vec3 origin,
         const int n = rim ? fine.rim : rocky(m, t) ? fine.hard : fine.soft;
         if (n < 1)
             continue;
+        mine.push_back({t, n, rim});
+        for (std::size_t k = 0; k < 3; ++k)
+            ++shared[edge(mine.back(), k)];
+    }
+    for (const Mine& x : mine) {
+        const auto [t, n, rim] = x;
         const std::array<std::size_t, 3> v{static_cast<std::size_t>(m.idx[t * 3]),
                                            static_cast<std::size_t>(m.idx[t * 3 + 1]),
                                            static_cast<std::size_t>(m.idx[t * 3 + 2])};
+        // Камень делится мельче земли. Ребро без единой каменной вершины у них общее, и делит его
+        // земля: камень ставит на него свои точки туда же, куда она, - лишние сходятся в одну.
+        // Иначе две ломаные шли рядом, и между ними темнела щель.
+        auto parts = [&](std::size_t a, std::size_t b) {
+            return !rim && n > fine.soft && fine.soft > 0 && !stony_at(m, a) && !stony_at(m, b)
+                       ? fine.soft
+                       : n;
+        };
+        const std::array<int, 3> cut{parts(v[0], v[1]), parts(v[1], v[2]), parts(v[2], v[0])};
         // Вершины на общих рёбрах у соседей одни и те же: повторов в сетке втрое больше, чем точек.
         std::vector<std::int32_t> grid;
         grid.reserve(static_cast<std::size_t>((n + 1) * (n + 2) / 2));
         for (int i = 0; i <= n; ++i)
             for (int j = 0; j <= n - i; ++j) {
                 const auto here = static_cast<std::int32_t>(out.pos.size() / 3);
+                float b = static_cast<float>(i) / static_cast<float>(n),
+                      d = static_cast<float>(j) / static_cast<float>(n);
                 if (i == 0 || j == 0 || i + j == n) {
-                    const Seam at = i == 0   ? seam(v[0], v[2], j, n, rim)
-                                    : j == 0 ? seam(v[0], v[1], i, n, rim)
-                                             : seam(v[1], v[2], j, n, rim);
+                    const std::size_t side = i == 0 ? 2 : j == 0 ? 0 : 1;
+                    const int of = cut[side];
+                    const int k = side == 0 ? i : j, to = of == n ? k : (k * of * 2 + n) / (n * 2);
+                    const float part = static_cast<float>(to) / static_cast<float>(of);
+                    if (of != n) {
+                        b = side == 0 ? part : side == 1 ? 1 - part : 0;
+                        d = side == 0 ? 0 : part;
+                    }
+                    const Seam at = side == 2   ? seam(v[0], v[2], to, of, rim)
+                                    : side == 0 ? seam(v[0], v[1], to, of, rim)
+                                                : seam(v[1], v[2], to, of, rim);
                     const auto [it, fresh] = seams.try_emplace(at, here);
                     grid.push_back(it->second);
                     if (!fresh)
@@ -196,8 +236,7 @@ Relief relief(const MeshData& m, Vec3 lo, Vec3 hi, Fine fine, Vec3 origin,
                 } else {
                     grid.push_back(here);
                 }
-                const float b = static_cast<float>(i) / static_cast<float>(n),
-                            d = static_cast<float>(j) / static_cast<float>(n), a = 1 - b - d;
+                const float a = 1 - b - d;
                 auto mix = [&](const std::vector<float>& from, std::vector<float>& to,
                                std::size_t w) {
                     for (std::size_t k = 0; k < w; ++k)
@@ -265,12 +304,63 @@ Relief relief(const MeshData& m, Vec3 lo, Vec3 hi, Fine fine, Vec3 origin,
         auto at = [&](int i, int j) {
             return grid[static_cast<std::size_t>(i * (n + 1) - i * (i - 1) / 2 + j)];
         };
+        // За краем - другая клетка, другая краска или другое деление, а реже они становятся каждая
+        // в свой миг. Поэтому край у всех ступеней один и тот же, частый: иначе между ними
+        // открывалась щель, и по земле шла тёмная ломаная черта. Редеет только середина.
+        const std::array<bool, 3> open{shared[edge(x, 0)] < 2, shared[edge(x, 1)] < 2,
+                                       shared[edge(x, 2)] < 2};
         auto lace = [&](std::vector<std::int32_t>& idx, int k) {
+            auto tri = [&](std::int32_t a, std::int32_t b, std::int32_t d) {
+                if (a != b && b != d && d != a)
+                    idx.insert(idx.end(), {a, b, d});
+            };
+            // Уголок a-b-d: вдоль a-b и a-d точек много, а b-d прямое.
+            auto wedge = [&](auto ab, auto ad) {
+                tri(ab(0), ab(1), ad(1));
+                for (int s = 1; s < k; ++s) {
+                    tri(ab(s), ab(s + 1), ad(s));
+                    tri(ab(s + 1), ad(s + 1), ad(s));
+                }
+            };
             for (int i = 0; i < n; i += k)
                 for (int j = 0; j < n - i; j += k) {
-                    idx.insert(idx.end(), {at(i, j), at(i + k, j), at(i, j + k)});
                     if (j < n - i - k)
-                        idx.insert(idx.end(), {at(i + k, j), at(i + k, j + k), at(i, j + k)});
+                        tri(at(i + k, j), at(i + k, j + k), at(i, j + k));
+                    auto ab = [&](int s) { return at(i + s, j); };
+                    auto bd = [&](int s) { return at(i + k - s, j + s); };
+                    auto da = [&](int s) { return at(i, j + k - s); };
+                    auto back = [&](auto side) {
+                        return [=](int s) { return side(k - s); };
+                    };
+                    const bool p = k > 1 && open[0] && j == 0,
+                               q = k > 1 && open[1] && i + j + k == n,
+                               r = k > 1 && open[2] && i == 0;
+                    if (p && q && r) {
+                        for (int u = 0; u < k; ++u)
+                            for (int w = 0; w < k - u; ++w) {
+                                tri(at(i + u, j + w), at(i + u + 1, j + w), at(i + u, j + w + 1));
+                                if (w < k - u - 1)
+                                    tri(at(i + u + 1, j + w), at(i + u + 1, j + w + 1),
+                                        at(i + u, j + w + 1));
+                            }
+                    } else if (p && q) {
+                        wedge(bd, back(ab));
+                    } else if (q && r) {
+                        wedge(da, back(bd));
+                    } else if (r && p) {
+                        wedge(ab, back(da));
+                    } else if (p || q || r) {
+                        for (int s = 0; s < k; ++s) {
+                            if (p)
+                                tri(ab(s), ab(s + 1), da(0));
+                            else if (q)
+                                tri(bd(s), bd(s + 1), ab(0));
+                            else
+                                tri(da(s), da(s + 1), bd(0));
+                        }
+                    } else {
+                        tri(ab(0), ab(k), da(0));
+                    }
                 }
         };
         lace(out.idx, 1);

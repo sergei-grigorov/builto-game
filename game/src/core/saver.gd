@@ -14,7 +14,9 @@ static func worlds() -> Array[Dictionary]:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	for d in DirAccess.get_directories_at(DIR):
 		var f := "%s/%s/info.json" % [DIR, d]
-		if FileAccess.file_exists(f):
+		if d.ends_with(".gone"):
+			G.job(func() -> void: _wipe("%s/%s" % [DIR, d]), false, Vector3.INF, false)  # в прошлый раз не успели
+		elif FileAccess.file_exists(f):
 			var j: Variant = JSON.parse_string(FileAccess.get_file_as_string(f))
 			if j is Dictionary:
 				j.dir = d
@@ -30,8 +32,17 @@ static func create(name: String, seed_v: int) -> String:
 	return d
 
 
+## Из списка мир пропадает сразу, а сами файлы рабочий поток удаляет следом: на телефоне десятки мегабайт уходят не мгновенно.
 static func erase(d: String) -> void:
 	var p := "%s/%s" % [DIR, d]
+	var gone := "%s/%s.gone" % [DIR, d]
+	if DirAccess.rename_absolute(p, gone) != OK:
+		gone = p
+	DirAccess.remove_absolute(gone + "/info.json")
+	G.job(func() -> void: _wipe(gone), false, Vector3.INF, false)
+
+
+static func _wipe(p: String) -> void:
 	for f in DirAccess.get_files_at(p):
 		DirAccess.remove_absolute(p + "/" + f)
 	DirAccess.remove_absolute(p)

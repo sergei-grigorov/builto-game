@@ -1,9 +1,14 @@
 extends Node
 ## Самая первая сцена. В ней нет ни одного чужого имени: назови тут любой класс игры - и движок прочтёт их все до первого кадра, а
-## игрок будет смотреть на неподвижную заставку. Здесь та же картинка и живая шкала, остальное читают рабочие потоки.
+## игрок будет смотреть на неподвижную заставку. Сперва «сделано на Godot» (эту картинку движок держит на экране, пока просыпается) и
+## живой знак студии, потом картинка игры и живая шкала. Всё это время остальное читают рабочие потоки, поэтому запуск дольше не стал.
 
 const NEXT := "res://src/boot.tscn"
 const ALSO: Array[String] = ["res://assets/title.jpg", "res://assets/models/models.res", "res://assets/models/people.res", "res://assets/fonts/BuiltoPixel-Regular.ttf", "res://assets/fonts/BuiltoPixel-Bold.ttf", "res://assets/fonts/Montserrat.ttf", "res://assets/ui/boards.png"]
+## Что показать до загрузки, сколько секунд, с каким звуком и кто это рисует. Картинки делает tools/make_studio.gd.
+const CARDS: Array = [["res://assets/first.png", 1.3, "", ""], ["res://assets/studio.png", 3.3, "res://assets/audio/studio.ogg", "res://src/ui/studio.gd"]]
+const SAVED := "user://options.json"  # как в Options: звать его отсюда нельзя, см. выше
+const MELT := 0.35  # одна тает в другую, с
 const NOTE := "user://launch.txt"  # сколько чтение заняло в прошлый раз, мс: по нему идёт шкала, пока движок молчит о готовности
 
 var _bar: Control
@@ -15,6 +20,7 @@ var _next := 0  # что читать следующим
 var _ready_n := 0  # сколько прочитано
 var _from := 0
 var _last := 6000.0
+var _cards: Array = []  # [картинка, сколько ей осталось, с, звук]
 
 
 func _ready() -> void:
@@ -34,6 +40,23 @@ func _ready() -> void:
 	_bar.offset_top = -140.0
 	_bar.offset_bottom = -48.0
 	over.add_child(_bar)
+	# Верхняя картинка показывается первой. Прогоны и повторный вход из игры ждать их не должны.
+	var auto := OS.get_cmdline_user_args().has("--auto") or OS.get_cmdline_user_args().has("--menu")
+	for i in range(CARDS.size() - 1, -1, -1):
+		if auto or not ResourceLoader.exists(CARDS[i][0]):
+			continue
+		var card: Control
+		if CARDS[i][3] != "":
+			card = (load(CARDS[i][3]) as GDScript).new()
+		else:
+			var still := TextureRect.new()
+			still.texture = load(CARDS[i][0])
+			still.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			still.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			still.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			card = still
+		over.add_child(card)
+		_cards.push_front([card, float(CARDS[i][1]), CARDS[i][2]])
 	if FileAccess.file_exists(NOTE):
 		_last = clampf(FileAccess.get_file_as_string(NOTE).to_float(), 500.0, 60000.0)
 	get_tree().root.add_child.call_deferred((load("res://src/core/crash.gd") as GDScript).new())
@@ -77,7 +100,48 @@ func _read() -> void:
 		_lock.unlock()
 
 
-func _process(_dt: float) -> void:
+## Коснулись экрана - картинка сразу уступает следующей.
+func _input(e: InputEvent) -> void:
+	if not _cards.is_empty() and (e is InputEventScreenTouch and e.pressed or e is InputEventMouseButton and e.pressed or e is InputEventKey and e.pressed):
+		_cards[0][1] = minf(float(_cards[0][1]), MELT)
+
+
+func _turn(dt: float) -> void:
+	if _cards.is_empty():
+		return
+	var q: Array = _cards[0]
+	q[1] = float(q[1]) - minf(dt, 0.1)  # долгий первый кадр картинку не съедает
+	if str(q[2]) != "":
+		(q[0] as Node).call("begin", _play(str(q[2])))
+		q[2] = ""
+	(q[0] as CanvasItem).modulate.a = clampf(float(q[1]) / MELT, 0.0, 1.0)
+	if float(q[1]) <= 0.0:
+		(q[0] as Node).queue_free()
+		_cards.pop_front()
+
+
+## Звук знака доигрывает и тогда, когда картинку уже пролистнули. Громкость - та, что игрок выбрал в настройках.
+func _play(path: String) -> AudioStreamPlayer:
+	if not ResourceLoader.exists(path):
+		return null
+	var loud := 0.9
+	if FileAccess.file_exists(SAVED):
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVED))
+		if d is Dictionary:
+			loud = float((d as Dictionary).get("sound", loud))
+	if loud < 0.01:
+		return null
+	var a := AudioStreamPlayer.new()
+	a.stream = load(path)
+	a.volume_db = linear_to_db(loud) - 3.0
+	a.finished.connect(a.queue_free)
+	get_tree().root.add_child(a)
+	a.play()
+	return a
+
+
+func _process(dt: float) -> void:
+	_turn(dt)
 	if _readers.is_empty():
 		return
 	_lock.lock()
@@ -86,7 +150,7 @@ func _process(_dt: float) -> void:
 	var t := float(Time.get_ticks_msec() - _from)
 	# Половина шкалы - по прочитанному, половина - по времени прошлого запуска: ровно, а не быстро вначале и ползком в конце.
 	_bar.set("value", 0.97 * (0.5 * ready_ / _wait.size() + 0.5 * minf(t / _last, 1.0)))
-	if ready_ < _wait.size():
+	if ready_ < _wait.size() or not _cards.is_empty():
 		return
 	for r in _readers:
 		r.wait_to_finish()

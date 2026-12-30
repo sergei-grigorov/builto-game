@@ -56,6 +56,9 @@ func _ready() -> void:
 			_todo.append(_body.bind("", i, shape))
 	_todo.append(_body.bind("person:hand", 0))
 	_todo.append(_body.bind("solid:skin", 0))
+	_todo.append(func() -> void:
+		if G.sky and G.sky._dome:
+			G.sky._dome.layers |= LAYER)  # небо - своё, настоящее: крошкой его не показать
 	_todo.reverse()  # берут с конца
 	_all = _todo.size()
 

@@ -228,8 +228,31 @@ func _show_pile() -> void:
 	Cargo.tied(_pile, freight + ([["keg", wet]] if wet > 0 else []), clampi(ceili(weight() / 90.0) + wet, 1, 5), Cargo.MANNED)
 
 
-## Отвезти груз на судно: гребут двое-трое, остальные продолжают носить.
-func haul(who: Array) -> void:
+## Взять из шлюпки на берегу.
+func pick(id: String, n: int) -> void:
+	for q: Array in freight:
+		if q[0] == id:
+			q[1] = int(q[1]) - n
+	freight = freight.filter(func(q: Array) -> bool: return int(q[1]) > 0)
+
+
+var _bring := false  # идёт за грузом с судна, а не с грузом
+
+
+## Набрать с судна в шлюпку, сколько поднимет.
+func _draw() -> void:
+	var all := Stowage.things(s.vessel)
+	for id: String in all:
+		var n := mini(int(all[id]), int((LOAD - weight()) / maxf(0.05, Items.weight({"id": id, "n": 1}))))
+		if n > 0 and Hold.take(s.vessel, id, n):
+			put(id, n)
+	Hold._seen.erase(s.vessel.get_instance_id())
+	G.snd.at("place_wood2", global_position, -4.0)
+
+
+## Отвезти груз на судно или, bring, привезти оттуда: гребут двое-трое, остальные продолжают носить.
+func haul(who: Array, bring := false) -> void:
+	_bring = bring
 	_all = men
 	men = who
 	trip = true
@@ -375,7 +398,10 @@ func _physics_process(dt: float) -> void:
 			# Подняли вместе с грузом: сносят в трюм.
 			_put(_side(1.0), s.vessel.global_rotation.y)
 			if _t > 5.0:
-				_stow_freight()
+				if _bring:
+					_draw()
+				else:
+					_stow_freight()
 				_step = "lower"
 				_t = 0.0
 				back = false

@@ -1288,6 +1288,10 @@ func _stow(out: bool) -> void:
 	if bad != "":
 		_say(bad, "bad")
 		return
+	if not out and _s.stowing.get("boats", false):
+		_s.stowing = {}
+		_order("load")  # у команды свои шлюпки на песке: запас возят они
+		return
 	_order("stow")
 
 

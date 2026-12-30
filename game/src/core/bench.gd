@@ -93,10 +93,10 @@ func _ready() -> void:
 		[Lang.t("без заслонов"), _bared],
 		[Lang.t("прежний порядок рисования"), _backwards],
 		[Lang.t("сетки вчетверо грубее"), func() -> Callable:
-			Lens.fine = 4.0
+			Lens.fine = 4.0 * Lens.even()
 			Lens.fit()
 			return func() -> void:
-				Lens.fine = 1.0
+				Lens.fine = Lens.even()
 				Lens.fit()],
 		[Lang.t("без травы и растений"), func() -> Callable: return _hide(G.flora._grass.values() + _plants() + [G.flora.field.node])],
 		[Lang.t("без построек"), func() -> Callable: return _hide([G.build, G.fires])],

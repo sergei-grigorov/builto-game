@@ -9,6 +9,13 @@ static var on := true  # прежний путь остался для срав�
 static var share: float = ProjectSettings.get_setting("rendering/scaling_3d/scale", 1.0)  # чёткость: какая доля экрана рисуется
 static var fine := 1.0  # во сколько раз грубее брать сетки
 static var kind := 1  # сглаживание, см. Options.smooth
+
+
+## Погрешность сеток в точках экрана. Две точки на телефоне - восьмая доля миллиметра, глазу не видно, а граней в городе на пятую часть меньше.
+static func even() -> float:
+	return 2.6 if int(G.opt.quality) == 0 else 2.0
+
+
 static var _one: Lens
 static var _put := Vector2(-1.0, 0.0)  # что главному окну задано в прошлый раз: масштаб и показывает ли мир оно само
 

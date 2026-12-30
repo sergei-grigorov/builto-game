@@ -947,7 +947,7 @@ static func _docks(v: Dictionary) -> Array:
 			used.append([q[0], 1.6])
 		for k in c.boats:
 			used.append([k.spot[0], 1.6])
-	var free := func(p: Vector3) -> bool: return used.all(func(q: Array) -> bool: return G.flat(q[0]).distance_to(G.flat(p)) > float(q[1]) + 1.5)
+	var free := func(p: Vector3) -> bool: return used.all(func(q: Array) -> bool: return G.flat(q[0]).distance_to(G.flat(p)) > float(q[1]) + 1.5) and Dockside.same_bank(v, p)
 	var p := Dockside._port(v)
 	if not p.is_empty():
 		var b := Dockside.beach(v)
@@ -1073,11 +1073,12 @@ static func bank_at(o: Order, p: Vector3) -> Vector3:
 		return b
 	var to := ((o.pile.origin - p) * Vector3(1, 0, 1)).normalized()
 	var land := -Vector3(cos(float(o.v.shore[2])), 0, sin(float(o.v.shore[2])))
+	# Подают в лодку вброд, у самого борта: с сухого до неё было четыре шага, и ноша перелетала к ней по воздуху.
 	for d: Vector3 in [(to + land).normalized(), land, to]:
-		for i in 26:
+		for i in range(4, 26):
 			var c := p + d * i * 0.5
 			var l := G.world.water_level(c.x, c.z)
-			if l < -900.0 or l - G.world.height(c.x, c.z) < 0.22:
+			if l < -900.0 or l - G.world.height(c.x, c.z) < 0.7:
 				return Vector3(c.x, G.world.top(c.x, c.z), c.z)
 	return o.pile.origin
 
@@ -1088,22 +1089,19 @@ static func bank_at(o: Order, p: Vector3) -> Vector3:
 ## Чем деревня может возить: свободные лодки у причала, шлюпки судна, свои мелкие суда. Чужих и лодку игрока без спроса не берут.
 func crafts(o: Order) -> Array:
 	var out := []
-	var far := []
 	var D := G.folk.dockside
 	if D.craft.has(o.v.id):
 		var c: Dockside.Craft = D.craft[o.v.id]
 		if c._mm:
 			for i in c._idle.size():
-				if not c.lent.has(i) and not c._out.has(i) and not c._real.has(i):
-					# К стоящей на якоре гребцам только вплавь: берут её, когда другой нет.
-					(out if Dockside.at_hand(o.v, c._idle[i][0]) else far).append({"kind": "idle", "c": c, "i": i, "at": c._idle[i][0], "kg": BOAT_KG})
-			if out.is_empty():
-				out = far
+				# К стоящей на якоре не подойти: и гребцы, и грузчики с ношей добирались бы вплавь. Лучше связать плот.
+				if not c.lent.has(i) and not c._out.has(i) and not c._real.has(i) and Dockside.at_hand(o.v, c._idle[i][0]):
+					out.append({"kind": "idle", "c": c, "i": i, "at": c._idle[i][0], "kg": BOAT_KG})
 	elif not Dockside.dead(o.v) and o.v.get("shore") != null:
 		for i in Dockside.boats_of(o.v).y:
 			out.append({"kind": "far", "at": gate(o.v), "kg": BOAT_KG})
 	for s: Vehicle in Harbor.ships_of(o.v):
-		if s != o.ship and s._len < 6.6 and s._afloat and not s.has_meta("lent") and G.folk.harbor._idle(s) and s.global_position.distance_to(gate(o.v)) < 90.0:
+		if s != o.ship and s._len < 6.6 and s._afloat and not s.has_meta("lent") and G.folk.harbor._idle(s) and s.global_position.distance_to(gate(o.v)) < 90.0 and Dockside.at_hand(o.v, s.global_position) and Dockside.same_bank(o.v, s.global_position):
 			out.append({"kind": "own", "ship": s, "at": s.global_position, "kg": BOAT_KG})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return G.flat(a.at).distance_to(G.flat(o.pile.origin)) < G.flat(b.at).distance_to(G.flat(o.pile.origin)))
 	var own := []

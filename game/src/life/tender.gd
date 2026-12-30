@@ -37,7 +37,7 @@ var _unseen := false  # спрятана вместе с судном, см. Veh
 
 func start() -> void:
 	dress()
-	_put(_side(1.0), ship.global_rotation.y)
+	_put(_side(1.0), ship.global_rotation.y, 1.0)
 	for i in 3:
 		man_up(G.folk.villages[t.from], i)
 	chart(_side(0.0), _quay())
@@ -139,11 +139,27 @@ func _quay_yaw() -> float:
 
 
 ## Дальше полутора метров за раз лодку не переставляют, когда это видно: догребает. С ней перескакивали и люди.
-func _put(p: Vector3, yaw: float) -> void:
+## lift - насколько поднята на талях: на воде 0, у палубы 1. На воде её качает вместе с волной: на ровном месте гребень накрывал лодку,
+## и гребцы с тюками будто плыли сами.
+func _put(p: Vector3, yaw: float, lift := 0.0) -> void:
 	if _launched and is_inside_tree():
 		p = Tender.glide(global_position, p, get_physics_process_delta_time())
 	_launched = true
-	global_transform = Transform3D(Basis(Vector3.UP, yaw), p)
+	var turn := Basis(Vector3.UP, yaw)
+	var l := G.world.water_level(p.x, p.z)
+	if l > -900.0 and lift < 0.35:
+		var sea := absf(l) < 0.01
+		p.y = lerpf(l - 0.12 + (G.water.wave(p.x, p.z) if sea else 0.0), p.y, smoothstep(0.0, 0.35, lift))
+		p.y = maxf(p.y, G.world.top(p.x, p.z) + 0.02)  # между волнами на отмели садится на песок, а не уходит в него
+		if sea and lift == 0.0:
+			# Носом и бортом ложится на склон волны.
+			var a := turn.x * 0.7
+			var b_ := turn.z * 1.6
+			var over := a * 2.0 + Vector3.UP * (G.water.wave(p.x + a.x, p.z + a.z) - G.water.wave(p.x - a.x, p.z - a.z))
+			var aft := (b_ * 2.0 + Vector3.UP * (G.water.wave(p.x + b_.x, p.z + b_.z) - G.water.wave(p.x - b_.x, p.z - b_.z))).normalized()
+			var up := aft.cross(over).normalized()
+			turn = Basis(up.cross(aft), up, aft)
+	global_transform = Transform3D(turn, p)
 
 
 func seat(i: int) -> Array:
@@ -294,7 +310,7 @@ func hang(dt: float, up: bool) -> bool:
 		_put(_side(0.0), rotate_toward(global_rotation.y, ship.global_rotation.y, dt * 0.9))
 		return false
 	var k := smoothstep(0.0, HANG, _t)
-	_put(_side(k if up else 1.0 - k), ship.global_rotation.y)
+	_put(_side(k if up else 1.0 - k), ship.global_rotation.y, k if up else 1.0 - k)
 	return _t > HANG
 
 

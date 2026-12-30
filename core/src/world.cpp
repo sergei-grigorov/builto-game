@@ -175,6 +175,7 @@ std::uint64_t edge_key(std::int32_t a, std::int32_t b) {
 /// Скруглить кромки: рёбра, через которые проходит край травы, насыпи или резкий перегиб, делятся
 /// пополам по правилу Лупа. Ломаная из отрезков в четверть метра становится гладкой дугой, а ровные
 /// места остаются как были. own - чьи это треугольники, side - край куска у вершины.
+constexpr float BEND = 0.94F; // двадцать градусов: вблизи гранью видно и такой перегиб
 void soften(MeshData& m, std::vector<bool>& own, std::vector<std::array<std::int8_t, 3>>& side) {
     struct Edge {
         std::array<std::int32_t, 2> far{-1, -1};
@@ -187,7 +188,7 @@ void soften(MeshData& m, std::vector<bool>& own, std::vector<std::array<std::int
         const bool heap = (m.uv2[a * 2 + 1] - 0.5F) * (m.uv2[b * 2 + 1] - 0.5F) < 0;
         const float bend = m.nrm[a * 3] * m.nrm[b * 3] + m.nrm[a * 3 + 1] * m.nrm[b * 3 + 1] +
                            m.nrm[a * 3 + 2] * m.nrm[b * 3 + 2];
-        return turf || heap || bend < 0.80F;
+        return turf || heap || bend < BEND;
     };
     std::vector<bool> move(count), rim(count);
     for (std::size_t i = 0; i < m.idx.size(); i += 3)
@@ -1295,6 +1296,45 @@ void World::settle(std::int32_t ix, std::int32_t iz, std::int32_t iy0, std::int3
     }
 }
 
+/// Мягкая земля не держит острых гребней, перемычек и козырьков между двумя соседними выемками: они осыпаются, и край ямы
+/// выходит округлым. Ровное и вогнутое остаётся как есть, прибавиться земле неоткуда.
+void World::crumble(ChunkKey lo, ChunkKey hi, EditResult& out) {
+    const std::int32_t nx = hi.x - lo.x + 3, ny = hi.y - lo.y + 3, nz = hi.z - lo.z + 3;
+    const auto id = [&](std::int32_t x, std::int32_t y, std::int32_t z) {
+        return static_cast<std::size_t>((y * nz + z) * nx + x);
+    };
+    std::vector<float> d(static_cast<std::size_t>(nx) * static_cast<std::size_t>(ny) *
+                         static_cast<std::size_t>(nz));
+    for (std::int32_t z = 0; z < nz; ++z)
+        for (std::int32_t x = 0; x < nx; ++x) {
+            const Column c = gen_.column(fl(lo.x - 1 + x) * VOX, fl(lo.z - 1 + z) * VOX);
+            for (std::int32_t y = 0; y < ny; ++y)
+                d[id(x, y, z)] =
+                    std::clamp(point_d(lo.x - 1 + x, lo.y - 1 + y, lo.z - 1 + z, &c), -1.0F, 1.0F);
+        }
+    for (std::int32_t y = 1; y + 1 < ny; ++y)
+        for (std::int32_t z = 1; z + 1 < nz; ++z)
+            for (std::int32_t x = 1; x + 1 < nx; ++x) {
+                const float here = d[id(x, y, z)];
+                if (here < -0.1F || here > 0.45F)
+                    continue; // пусто или в глубине
+                const float mean = (d[id(x - 1, y, z)] + d[id(x + 1, y, z)] + d[id(x, y, z - 1)] +
+                                    d[id(x, y, z + 1)] + d[id(x, y - 1, z)] + d[id(x, y + 1, z)]) /
+                                   6;
+                if (mean > here - 0.06F)
+                    continue;
+                const std::int32_t px = lo.x - 1 + x, py = lo.y - 1 + y, pz = lo.z - 1 + z;
+                const Mat m = point_m(px, py, pz);
+                // Дёрн держат корни: пока под ним земля, край срезан ровно. Висит без опоры - обваливается с ней.
+                if (material_hardness(m) > 0.3F || (m == M_TURF && d[id(x, y - 1, z)] > 0.2F))
+                    continue;
+                const float now = here - (here - mean - 0.06F) * 0.7F;
+                out.removed[plain(m)] +=
+                    (clamp01(here / VOX + 0.5F) - clamp01(now / VOX + 0.5F)) * VOX * VOX * VOX;
+                set_point(px, py, pz, now, m == M_TURF ? M_DIRT : m, out);
+            }
+}
+
 EditResult World::dig(Vec3 p, float r, float max_hard, float squash) {
     EditResult out;
     const std::unique_lock lock(mutex_);
@@ -1336,6 +1376,7 @@ EditResult World::dig(Vec3 p, float r, float max_hard, float squash) {
                     if (point_m(x, y, z, &c) == M_TURF)
                         set_point(x, y, z, point_d(x, y, z, &c), M_DIRT, out);
         }
+    crumble({x0, y0, z0}, {x1, y1, z1}, out);
     for (std::int32_t z = z0 + 1; z < z1; ++z)
         for (std::int32_t x = x0 + 1; x < x1; ++x) {
             const std::int32_t mid = near_point(p.y);
@@ -1819,13 +1860,14 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
                         v = (z0 + fl(j) * LSTEP) / VOX - fl(bz);
             const int iu = std::clamp(static_cast<int>(std::lround(u)), 1, V - 2),
                       iv = std::clamp(static_cast<int>(std::lround(v)), 1, V - 2);
-            float w = 0, most = 0, dug = 0, gold = 0, crumbs = 0, broad = 0;
+            float w = 0, most = 0, dug = 0, gold = 0, crumbs = 0, broad = 0, heap = 0;
             bool near = false, wild = true;
             for (int q = iv - 1; q <= iv + 1; ++q)
                 for (int r = iu - 1; r <= iu + 1; ++r) {
                     const float one = spline(fl(r) - u) * spline(fl(q) - v);
                     w += one * live[vid(r, q)];
                     broad += one * wide[vid(r, q)];
+                    heap += hit[vid(r, q)] && sunk[vid(r, q)] < -0.04F ? one : 0.0F;
                     if (hit[vid(r, q)]) {
                         dug += one;
                         gold += one * sand[vid(r, q)];
@@ -1885,9 +1927,12 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
                             0.34F * smooth(0, 0.25F, crumbs) * smooth(0.02F, 0.10F, down) *
                                 noise2((x0 + fl(i) * LSTEP) / 0.60F, (z0 + fl(j) * LSTEP) / 0.60F,
                                        gen_.seed() + 139));
-            // А где у ямы лежит насыпь, дёрна не видно: земля там выше прежней.
-            if (down < -0.05F)
-                kept[lid(i, j)] = std::min(kept[lid(i, j)], clamp01(0.5F + (0.13F + down) / 0.16F));
+            // А где лежит насыпь, дёрна не видно: она поверх него. Край - у самой её кромки: пока траву рисовали и на ладони
+            // насыпанной земли, казалось, что вспучился сам дёрн.
+            if (heap > 0.02F && down < 0)
+                kept[lid(i, j)] =
+                    std::min(kept[lid(i, j)],
+                             clamp01(0.5F + (0.018F + down) / 0.05F + 1 - std::min(heap * 6, 1.0F)));
         }
     // Размытие отнимет у края клетку, и тонкая кромка над входом осталась бы голой плитой: отдаём
     // клетку заранее.

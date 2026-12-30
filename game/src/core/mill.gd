@@ -190,6 +190,23 @@ static func pause(fn: Callable) -> void:
 	_bell.post(_hands.size())
 
 
+## То же, но кадры идут: ждём, пока потоки доделают начатое, не останавливая игры.
+static func lull(fn: Callable) -> void:
+	if _hands.is_empty():
+		fn.call()
+		return
+	_lock.lock()
+	_halt = true
+	_lock.unlock()
+	while _taken() > 0:
+		await G.tree.process_frame
+	fn.call()
+	_lock.lock()
+	_halt = false
+	_lock.unlock()
+	_bell.post(_hands.size())
+
+
 static func _taken() -> int:
 	_lock.lock()
 	var n := _at

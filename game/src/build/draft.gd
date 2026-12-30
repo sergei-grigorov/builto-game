@@ -1437,9 +1437,12 @@ func _ports() -> void:
 	var sea := 0.0 if small else waterline() + 0.5
 	var rows := []
 	var bak := rooms(o, L, true).filter(func(q: Dictionary) -> bool: return q.st == "fore")
+	var hut := rooms(o, L, true).filter(func(q: Dictionary) -> bool: return q.st == "aft")
 	for i in (o.decks as Array).size():
 		var want := int(o.ports[i]) if i < (o.ports as Array).size() else 0
-		rows.append({"key": "deck%d" % i, "y": float(o.decks[i]), "n": want, "on": on(o, "ports"), "st": "ports", "a": -L, "b": float(bak[0].a) if not bak.is_empty() and i == (o.decks as Array).size() - 1 else L})
+		# У короткого судна каюта тесная: с пушкой в ней к койке не пройти, и бьют только с открытой палубы.
+		var from := -L if hut.is_empty() or L > 18.0 or absf(float(hut[0].low) - float(o.decks[i])) > 0.5 else float(hut[0].b) + 0.3
+		rows.append({"key": "deck%d" % i, "y": float(o.decks[i]), "n": want, "on": on(o, "ports"), "st": "ports", "a": from, "b": float(bak[0].a) if not bak.is_empty() and i == (o.decks as Array).size() - 1 else L})
 	for q: Dictionary in z:
 		if q.st == "aft" and q.flat and storeys(o, "aft")[q.k].has("lip"):
 			# Шканцы за высоким бортом: лёгкие пушки под открытым небом.

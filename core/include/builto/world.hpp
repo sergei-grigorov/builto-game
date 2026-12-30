@@ -199,6 +199,7 @@ private:
                               const Column* c = nullptr) const;
     void set_point(std::int32_t ix, std::int32_t iy, std::int32_t iz, float d, Mat m,
                    EditResult& r);
+    void crumble(ChunkKey lo, ChunkKey hi, EditResult& out);
     void spread(std::int32_t ix, std::int32_t iy, std::int32_t iz, EditResult* r);
     [[nodiscard]] bool split_nl(ChunkKey c) const;
     void settle(std::int32_t ix, std::int32_t iz, std::int32_t iy0, std::int32_t iy1,

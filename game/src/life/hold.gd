@@ -85,13 +85,15 @@ static func put(v: Vehicle, id: String, n: int, own := false) -> int:
 
 ## Погрузить всё: не хватает тары - матросы сколачивают ещё и крепят. Возвращает, что не влезло.
 static func stow(v: Vehicle, id: String, n: int) -> int:
-	# В шлюпке каждый ящик отнимает место у людей: сперва набивают тот, что стоит, чем бы он ни был занят.
+	# В шлюпке каждый ящик отнимает место у людей: пока свободны нос и корма, груз кладут в свою тару - еду в бочонок, мягкое в тюк, -
+	# а дальше набивают ту, что уже стоит, чем бы она ни была занята.
 	var open := not benches(v).is_empty() or v.is_raft()
-	n = put(v, id, n, not open)
+	var tight := open and v.parts.filter(func(p: Build.Piece) -> bool: return p.fix == "lashed").size() >= 3
+	n = put(v, id, n, not tight)
 	for i in 6:
-		if n <= 0 or not more(v, "crate" if open else Cargo.box_for(id, boxes(v).size())):
+		if n <= 0 or not more(v, Cargo.box_for(id, 0 if open else boxes(v).size())):
 			break
-		n = put(v, id, n, not open)
+		n = put(v, id, n, not tight)
 	return put(v, id, n) if n > 0 else 0
 
 
@@ -296,7 +298,7 @@ static func more(v: Vehicle, id := "bale") -> bool:
 	if best.is_empty():
 		return false
 	var turn := Basis.IDENTITY if id == "keg" or best.across else Basis(Vector3.UP, PI * 0.5)
-	v.attach("lashed", v.global_transform * Transform3D(turn, best.at), size, {"st": {"id": id, "n": 1, "load": []}, "ropes": 1})
+	v.attach("lashed", v.global_transform * Transform3D(turn, best.at), size, {"st": {"id": id, "n": 1, "load": []}, "ropes": 1}.merged({"made": 1} if v.is_raft() or not benches(v).is_empty() else {}))
 	_seen.erase(v.get_instance_id())
 	return true
 

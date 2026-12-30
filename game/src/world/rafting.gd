@@ -362,6 +362,17 @@ static func _bank(p: Vector3, to: Vector3, far: float) -> Vector3:
 	return best
 
 
+## Ноша на дне ялика, за спиной гребца: везут её, а не держат в руках.
+static func _laden(n: Node3D, pack: String) -> void:
+	var m := MeshInstance3D.new()
+	m.mesh = Beach.mesh(pack) if pack in Beach.CARRY else SitePile.look(pack)[0]
+	m.material_override = G.mat("solid")
+	n.add_child(m)
+	if m.mesh:
+		var a := m.mesh.get_aabb()
+		m.position = Vector3(0.95, 0.14, 0.0) - (a.position + a.size * Vector3(0.5, 0.0, 0.5))
+
+
 ## Перегон: житель стоит на корме связки и правит рулевым веслом. Возвращает шаг для Person.
 static func ride(a: Vector3, b: Vector3, n := 3) -> Dictionary:
 	var box := {"n": null, "k": 0.0, "a": a, "b": b, "q": null, "on": false}
@@ -387,6 +398,9 @@ static func ride(a: Vector3, b: Vector3, n := 3) -> Dictionary:
 					var m := Squad.boat_node()
 					m.rotation.y = -PI * 0.5
 					(box.n as Node3D).add_child(m)
+					var pack := str(q._steps[0].get("pack", "")) if not q._steps.is_empty() else ""
+					if pack != "":
+						_laden(box.n, pack)
 				G.loose.get_parent().add_child(box.n)
 				G.snd.any("splash", 3, a, -4.0)
 			box.q = q

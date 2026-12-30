@@ -28,12 +28,12 @@ var _data: Dictionary = {}
 
 ## Под дощечкой - кадр на вдох между тяжёлыми шагами, чтобы шкала шла. Без неё (прогоны) всё в один приём.
 ## what - что делали с прошлого вдоха: долгое попадёт в журнал загрузки по имени.
-func _breathe(what := "") -> void:
+func _breathe(what := "", now := false) -> void:
 	Pace.step(what, Time.get_ticks_msec() - _step_at)
 	if board:
 		Pace.guess("сборка")
 		(board.get_child(0).get_meta("bar") as Fence).value = Pace.value()
-		if Time.get_ticks_msec() - _breath > 14:  # мелкие шаги идут подряд: иначе каждый стоил бы целого кадра ожидания
+		if now or Time.get_ticks_msec() - _breath > 14:  # мелкие шаги идут подряд: иначе каждый стоил бы целого кадра ожидания
 			await get_tree().process_frame
 			_breath = Time.get_ticks_msec()
 	_step_at = Time.get_ticks_msec()
@@ -111,11 +111,27 @@ func start(dir: String, name: String, seed_v: int, rules := Saver.NEW_WORLD) -> 
 	spawn = await _aside(_find_spawn)
 	var face: float = await _aside(_nice_yaw.bind(spawn))
 	await _breathe("начало пути")
+	if board:
+		# Первый объёмный кадр движок собирает долго, даже пустой. Пусть это будет отдельный кадр, а не довесок к игроку и небу.
+		var eye := Camera3D.new()
+		eye.cull_mask = 0
+		add_child(eye)
+		eye.make_current()
+		await _breathe("первый объёмный кадр", true)
+		await _breathe("первый объёмный кадр", true)
+		eye.queue_free()
 	for n: Node in [G.terrain, G.flora, G.water, G.build, G.loose, G.fires, vehicles, G.player, G.sky, G.fauna, G.snares, G.folk]:
 		if n != G.player and n != vehicles and n != G.loose and n != G.fauna and n != G.folk:
 			n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(n)
-		await _breathe((n.get_script() as Script).resource_path.get_file() if n.get_script() else "суда")
+		if n == G.player and board:
+			# За дощечкой мира не видно. Иначе первый же кадр с глазами собирал краски всего, что уже стоит, разом: шкала замирала
+			# на первой дощечке секунд на пять. По одной их покажет Warm.
+			_mask = G.player.camera.cull_mask
+			G.player.camera.cull_mask = 0
+		# Каждой части - свой кадр: сама она заводится мигом, а краски и сетки её принимает поток отрисовки, и вместе с соседями выходило
+		# несколько секунд одним кадром.
+		await _breathe((n.get_script() as Script).resource_path.get_file() if n.get_script() else "суда", true)
 	add_child(G.hud)
 	await _breathe("экран")
 	G.player.global_position = spawn
@@ -198,7 +214,8 @@ func _loading() -> void:
 		add_child(cl)
 	_bar = _load.get_meta("bar")
 	# Мир за дощечкой всё равно не виден, а рисовать его дорого: шкала шла рывками. Включим, когда всё готово.
-	_mask = G.player.camera.cull_mask
+	if G.player.camera.cull_mask != 0:
+		_mask = G.player.camera.cull_mask
 	G.player.camera.cull_mask = 0
 
 
@@ -625,7 +642,8 @@ func leave() -> void:
 
 
 ## Разобрать мир: рабочие потоки могут ещё считать куски, поэтому ждём их.
-func dispose() -> void:
+## soft - меню уже на экране: мир уходит понемногу, не мешая пальцу.
+func dispose(soft := false) -> void:
 	G.player.active = false
 	set_process(false)
 	for n: Node in get_children():
@@ -647,7 +665,26 @@ func dispose() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 	G.clear()
+	if soft:
+		await _melt(self)
 	queue_free()
+
+
+var hurry := false  # ждут под дощечкой: разбирать быстрее
+var _till := 0
+
+
+## Разобрать мир по кусочку: в нём десятки тысяч узлов, и разом они уходили бы секунду-другую, а меню всё это время не слышало пальца.
+func _melt(n: Node) -> void:
+	while n.get_child_count() > 0:
+		var c := n.get_child(n.get_child_count() - 1)
+		if c.get_child_count() > 4:
+			await _melt(c)
+		if is_instance_valid(c):
+			c.free()
+		if Time.get_ticks_usec() > _till:
+			await get_tree().process_frame
+			_till = Time.get_ticks_usec() + (30000 if hurry else 5000)
 
 
 func _notification(what: int) -> void:

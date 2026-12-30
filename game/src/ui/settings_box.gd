@@ -67,17 +67,24 @@ func _show() -> void:
 			_langs()
 
 
-## Язык включается сразу, как коснёшься, и запоминается.
+## Язык включается, как коснёшься, и запоминается.
 func _langs() -> void:
 	var g := GridContainer.new()
 	g.columns = 3
 	g.add_theme_constant_override("h_separation", 8)
 	g.add_theme_constant_override("v_separation", 8)
 	_box.add_child(g)
+	var all: Array[Button] = []
 	for q: Array in Lang.all():
-		var b := Kit.button(q[1], func() -> void:
-			Options.speak(q[0])
-			relang.emit(), q[0] == Lang.code)
+		var b := Kit.button(q[1], func() -> void: pass, q[0] == Lang.code)
+		all.append(b)
+		b.pressed.connect(func() -> void:
+			for x in all:
+				Kit.mark(x, x == b)  # кнопка отзывается сразу, слова сменятся через миг
+			var here := is_inside_tree()
+			await Options.speak(q[0])
+			if here and is_inside_tree() and G.opt.lang == q[0]:
+				relang.emit())
 		b.custom_minimum_size = Vector2(0, 50)
 		b.add_theme_font_size_override("font_size", 18)
 		b.size_flags_horizontal = SIZE_EXPAND_FILL

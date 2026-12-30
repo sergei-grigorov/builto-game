@@ -68,6 +68,7 @@ pictures() {
     python3 "$root/tools/tex_import.py" "$root/game"
     screen --script res://tools/make_icons.gd
     screen --script res://tools/make_app_icon.gd
+    screen --script res://tools/make_studio.gd
     "$godot" --headless --path "$root/game" --import
     screen -- --auto title 7
     cp "$root/game/assets/title.jpg" "$src/title.jpg"

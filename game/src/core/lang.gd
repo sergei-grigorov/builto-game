@@ -49,8 +49,29 @@ static func pick(k: String) -> void:
 	# Таблицы со словами рабочие потоки читают без замка: пока их переписываем, пусть постоят.
 	Mill.pause(func() -> void:
 		_read(k)
-		for q in _made:
-			_renew(q[0], q[1]))
+		_again())
+
+
+## То же, но не задержав кадра: словарь читает рабочий поток, а своей очереди переписать таблицы ждём, пока остальные доделают начатое.
+## Судно в чертежах лепится секунду-другую, и столько же меню не слышало пальца. also - что ещё переписать за ту же остановку.
+static func turn(k: String, also: Callable) -> void:
+	if not _set:
+		_start()
+	if k == code or not _has(k):
+		return
+	var q := {}
+	G.ask(q, "words", _parse.bind(k), false, false)
+	while not q.has("words"):
+		await G.tree.process_frame
+	await Mill.lull(func() -> void:
+		_adopt(k, q.words)
+		_again()
+		also.call())
+
+
+static func _again() -> void:
+	for q in _made:
+		_renew(q[0], q[1])
 
 
 static func _renew(from: Variant, to: Variant) -> void:
@@ -69,6 +90,10 @@ static func _renew(from: Variant, to: Variant) -> void:
 ## Чертежи и суда считают в рабочих потоках, и слова им нужны тоже. Поэтому новый словарь собираем в стороне и меняем разом под замком:
 ## иначе смена языка в меню выдёргивала таблицу из-под потока, который её читал, и игра падала.
 static func _read(want: String) -> void:
+	_adopt(want, _parse(want))
+
+
+static func _parse(want: String) -> Dictionary:
 	var fresh := {}
 	if want != "ru":
 		var a := FileAccess.get_file_as_string(DIR + "ru.txt").split("\n")
@@ -76,6 +101,10 @@ static func _read(want: String) -> void:
 		for k in mini(a.size(), b.size()):
 			if a[k] != "" and b[k] != "":
 				fresh[a[k].c_unescape()] = b[k].c_unescape()
+	return fresh
+
+
+static func _adopt(want: String, fresh: Dictionary) -> void:
 	_lock.lock()
 	var old := _tr  # прежний отпускаем уже без замка
 	_tr = fresh

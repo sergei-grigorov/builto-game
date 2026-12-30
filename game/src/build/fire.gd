@@ -520,15 +520,27 @@ func put(st: Dictionary) -> bool:
 	if slots.size() >= capacity() or not slots.is_empty() and (st.has("kind") or slots[0].st.has("kind")):
 		return false
 	slots.append({"st": st, "p": 0.0})
-	_draw_slots()
+	_redraw()
 	return true
 
 
 func take(i: int) -> Dictionary:
 	var st: Dictionary = slots[i].st
 	slots.remove_at(i)
-	_draw_slots()
+	_redraw()
 	return st
+
+
+var _later := false  # еду на огне перерисуют в конце кадра
+
+
+## Повар кладёт и снимает по шесть кусков разом: рисуем их один раз, а не после каждого.
+func _redraw() -> void:
+	if not _later:
+		_later = true
+		(func() -> void:
+			_later = false
+			_draw_slots()).call_deferred()
 
 
 func _show(near: bool) -> void:

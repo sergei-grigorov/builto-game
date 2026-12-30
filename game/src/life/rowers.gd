@@ -2,7 +2,8 @@ class_name Rowers
 extends RefCounted
 ## Отряд в настоящей шлюпке: садится с игроком на свободные места, гребёт вместе с ним или без него, куда велено, и сходит на берег.
 ## На вёсла садятся столько, сколько пар, остальные - на банки. Кому и грузу не хватило места, те едут на плоту: он привязан к шлюпке
-## и идёт следом. Вторую шлюпку ради одного человека не строят.
+## и идёт следом. Вторую шлюпку ради одного человека не строят, а ради большого груза - строят: на её вёслах свои люди (second), и идёт
+## она за первой сама.
 
 const NEAR := 45.0  # дальше своей шлюпки не ищут, м
 const ROPE := 3.4  # длина буксира, м
@@ -15,6 +16,7 @@ var raft: Vehicle = null  # плот на буксире
 var men: Array = []  # кто едет
 var to := Vector3.INF  # куда гребут по приказу
 var landing := false  # дойдя, сойти на берег
+var second := false  # это вторая шлюпка с грузом: держится за первой
 
 var _place: Array = []  # места: {on, at, yaw, row}
 var _key := -1  # от какого вида лодки они посчитаны
@@ -33,8 +35,13 @@ var _stuck := 0.0
 var _line: MeshInstance3D = null
 
 
-func _init(squad: Squad) -> void:
+var _trail := 0.0
+var _sailed := false  # уже отходили от берега вслед за первой
+
+
+func _init(squad: Squad, behind := false) -> void:
 	s = squad
+	second = behind
 
 
 # --- выбор лодки и мест
@@ -49,12 +56,12 @@ static func fits(o: Vehicle, q: Squad) -> bool:
 static func craft(q: Squad, far := NEAR) -> Vehicle:
 	var p := G.player
 	for o: Vehicle in [p.vehicle, p.deck]:
-		if fits(o, q):
+		if fits(o, q) and o != q.consort.v:
 			return o
 	var best: Vehicle = null
 	for n: Node in G.game.vehicles.get_children():
 		var o := n as Vehicle
-		if o and o.global_position.distance_to(p.global_position) < (far if best == null else best.global_position.distance_to(p.global_position)) and fits(o, q):
+		if o and o != q.consort.v and o.global_position.distance_to(p.global_position) < (far if best == null else best.global_position.distance_to(p.global_position)) and fits(o, q):
 			best = o
 	return best
 
@@ -151,7 +158,7 @@ func room() -> int:
 	places()
 	var me := _me()
 	var n := range(_place.size()).filter(func(i: int) -> bool: return _free(i, me)).size()
-	return maxi(0, n - (1 if me == Vector3.INF else 0))
+	return maxi(0, n - (1 if me == Vector3.INF and not second else 0))
 
 
 func index(m: Dictionary) -> int:
@@ -178,6 +185,8 @@ func embark(list: Array) -> String:
 	var go: Array = list.filter(func(m: Dictionary) -> bool: return index(m) < 0 and not m.has("held") and not m.get("watch", false))
 	if go.is_empty():
 		return Lang.t("Все уже в шлюпке")
+	if not second and s.stowing.is_empty():
+		go = _crew_second(go)
 	if go.size() > room() and raft == null:
 		raft = _raft_near()  # второй шлюпки ради пары человек не надо
 	var n := mini(go.size(), room())
@@ -194,6 +203,22 @@ func embark(list: Array) -> String:
 	for m: Dictionary in _more:
 		m.job = "raft"
 	return Lang.t("Садимся: %d. На остальных свяжем плот и поведём его за шлюпкой") % n
+
+
+## Рядом вторая шлюпка с грузом: часть людей садится на её вёсла, остальные - сюда.
+func _crew_second(go: Array) -> Array:
+	var r := s.consort
+	if not r.men.is_empty() or go.size() + men.size() < 2:
+		return go
+	r.v = Stowage.other(s, v)
+	if r.v == null or Stowage.things(r.v).is_empty() or r.v.rows.is_empty():
+		r.v = null
+		return go
+	var k := clampi((go.size() + men.size()) / 2, 1, mini(r.v.rows.size(), go.size() - (1 if men.is_empty() else 0)))
+	var team := go.slice(go.size() - k)
+	r.embark(team)
+	G.say(Lang.t("%s: на вёслах второй шлюпки %d, идёт за нами") % [s.word(), r.men.size()], "ok")
+	return go.slice(0, go.size() - k)
 
 
 func _seat_one(m: Dictionary) -> void:
@@ -331,6 +356,7 @@ func _clear() -> void:
 		l.clear()
 	to = Vector3.INF
 	landing = false
+	_sailed = false
 	_let_go()
 
 
@@ -455,11 +481,70 @@ func _step(dt: float) -> void:
 		# Игрок у румпеля, а на первой паре уже сидят: грести им, а не ему.
 		if v._mine == 0 and p._seat.origin.z > v.rows[0].position.z + 0.75 and range(men.size()).any(func(i: int) -> bool: return _in[i] and int(_place[_sit[i]].row) == 0):
 			v._mine = -1
+	if second:
+		_escort(dt)
+		if men.is_empty():
+			return
 	if to != Vector3.INF:
 		_row(dt)
 	elif _led:
 		_let_go()
 	_tow(dt)
+
+
+## Вторая шлюпка держится за кормой первой. Сошли с первой на берег - подходит к нему и выгружает своих гребцов.
+func _escort(dt: float) -> void:
+	_trail -= dt
+	if _trail > 0.0:
+		return
+	_trail = 0.7
+	var a := s.rowers.v
+	if not is_instance_valid(a) or a.lost or a.sunk or landing:
+		return
+	var p := G.player
+	var left := s.rowers.men.is_empty() and p.vehicle != a and p.deck != a
+	var gap := G.flat(a.global_position - v.global_position).length()
+	if left and _sailed and gap < 18.0:
+		if Boarding.landing(v.global_position, 14.0, 0.6) != Vector3.INF:
+			G.say("%s: %s" % [s.word(), quit(true)], "ok")
+		else:
+			row_to(bank(), true)
+		return
+	var end := a.global_position + (a.global_basis.z * Vector3(1, 0, 1)).normalized() * (a._len * 0.5 + v._len * 0.5 + (9.0 if is_instance_valid(s.rowers.raft) else 4.0))
+	# Стояли борт о борт у берега, и вторая первой мешает: пусть сперва отгребёт вперёд и в сторону, см. _yields.
+	if s.rowers.to != Vector3.INF and not left and gap < _room_for(a):
+		var on := ((s.rowers.to - a.global_position) * Vector3(1, 0, 1)).normalized()
+		var off := (v.global_position - a.global_position) * Vector3(1, 0, 1)
+		if to == Vector3.INF and off.dot(on) > -1.0:
+			var side := Vector3.UP.cross(on)
+			side *= 1.0 if side.dot(off) >= 0.0 else -1.0
+			for q: Vector3 in [on * 7.0 + side * 8.0, on * 10.0 - side * 8.0, on * 13.0]:
+				var p1 := v.global_position + q
+				if range(2, 11).all(func(k: int) -> bool: return Pilot.depth(v.global_position.lerp(p1, k / 10.0)) > DEEP):
+					p1.y = G.world.water_level(p1.x, p1.z)
+					to = p1
+					_way = [p1]
+					_ask = {}
+					_sailed = true
+					break
+		if to != Vector3.INF:
+			return
+	# Первая отходит, вторая ждёт, а не лезет ей под нос.
+	if gap < a._len * 0.5 + v._len * 0.5 + 3.0 or gap < 16.0 and (left or G.flat(end - v.global_position).length() < 7.0):
+		if to != Vector3.INF:
+			rest()
+		return
+	if Pilot.depth(end) < DEEP:
+		end = a.global_position
+	end.y = G.world.water_level(end.x, end.z)
+	_sailed = true
+	var from := v.global_position
+	if range(1, 11).all(func(k: int) -> bool: return Pilot.depth(from.lerp(end, k / 10.0)) > DEEP - 0.1):
+		to = end
+		_way = [end]
+		_ask = {}
+	elif to == Vector3.INF or G.flat(to - end).length() > 12.0:
+		row_to(end)
 
 
 ## Раз в полсекунды: место, куда сел игрок, ему уступают; готов плот - садятся остальные.
@@ -487,6 +572,24 @@ func _mind() -> void:
 
 
 ## Гребут по пути к цели. Игрок при этом сидит, ходит по лодке или остался на берегу.
+## Сколько места нужно двум шлюпкам, чтобы разойтись вёслами, м.
+func _room_for(o: Vehicle) -> float:
+	return (o._len + v._len) * 0.5 + 2.0
+
+
+var _polite := 0.0
+
+
+## Вторая стояла вплотную и отходит первой: переждать, но не дольше сорока секунд. Гружёная трогается небыстро.
+func _yields(dt: float) -> bool:
+	var c := s.consort
+	if second or c.men.is_empty() or not is_instance_valid(c.v) or c.to == Vector3.INF or G.flat(c.v.global_position - v.global_position).length() > _room_for(c.v):
+		_polite = 0.0
+		return false
+	_polite += dt
+	return _polite < 40.0
+
+
 func _row(dt: float) -> void:
 	if _way.is_empty():
 		if _ask.is_empty() or _ask.get("way") == null:
@@ -505,6 +608,9 @@ func _row(dt: float) -> void:
 	if range(men.size()).any(func(i: int) -> bool: return not _in[i]):
 		v.coxed = 0
 		return  # ждут, пока сядут все
+	if _yields(dt):
+		v.coxed = 0
+		return
 	_led = true
 	v.moored = false
 	v.sleeping = false
@@ -548,7 +654,7 @@ func _arrive() -> void:
 	_let_go()
 	if out:
 		G.say("%s: %s" % [s.word(), quit(true)], "ok")
-	else:
+	elif not second:
 		G.say(Lang.t("%s: прибыли") % s.word(), "ok")
 
 
@@ -590,7 +696,7 @@ func _tow(dt: float) -> void:
 
 ## Записали, пока сидели в шлюпке: после загрузки садятся снова.
 func resume() -> void:
-	var back := s.mates.filter(func(m: Dictionary) -> bool: return m.job == "cutter" and index(m) < 0)
+	var back := s.mates.filter(func(m: Dictionary) -> bool: return m.job == "cutter" and s.rowers.index(m) < 0 and s.consort.index(m) < 0)
 	if back.is_empty():
 		return
 	v = craft(s, 14.0)
@@ -604,8 +710,17 @@ func resume() -> void:
 		_seat_one(m)
 	for i in _late.size():
 		_late[i] = 99.0
+	back = back.filter(func(m: Dictionary) -> bool: return index(m) < 0)
+	# Остальные сидели на вёслах второй шлюпки: она стоит рядом с первой.
+	var r := s.consort
+	r.v = Stowage.other(s, v) if not back.is_empty() else null
+	if r.v:
+		for m: Dictionary in back.slice(0, r.room()):
+			r._seat_one(m)
+		for i in r._late.size():
+			r._late[i] = 99.0
 	for m: Dictionary in back:
-		if index(m) < 0:
+		if r.index(m) < 0:
 			m.job = "follow"
 
 

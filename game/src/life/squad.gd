@@ -58,6 +58,7 @@ var _told: Dictionary = {}  # о чём уже предупредили
 var _check := 5.0
 var tug: Tug = null  # тянут лодку
 var rowers := Rowers.new(self)  # сидят в шлюпке игрока
+var consort := Rowers.new(self, true)  # гребцы второй шлюпки с грузом, см. Stowage
 var stowing: Dictionary = {}  # что грузят по приказу: {v, out, full}, см. Stowage
 var yard := Shipyard.new(self)  # судно, которое строят
 var stock := Magazine.new(self)  # ядра, порох и вода на палубе
@@ -2289,7 +2290,7 @@ func _beached() -> Array[Vehicle]:
 	var c := depot if depot != Vector3.INF else G.player.global_position
 	for n: Node in G.game.vehicles.get_children():
 		var v := n as Vehicle
-		if v and v.folk == "" and not v.lost and not v.sunk and not v.driven and v.stowed == null and v != vessel and v != G.player.deck and v != rowers.v and v != rowers.raft and v._len < 6.6 and v._afloat and not v.hauling and v.rig.spars.is_empty() and not v.laden() and minf(v.global_position.distance_to(c), v.global_position.distance_to(G.player.global_position)) < 45.0:
+		if v and v.folk == "" and not v.lost and not v.sunk and not v.driven and v.stowed == null and v != vessel and v != G.player.deck and v != rowers.v and v != rowers.raft and v != consort.v and v._len < 6.6 and v._afloat and not v.hauling and v.rig.spars.is_empty() and not v.laden() and minf(v.global_position.distance_to(c), v.global_position.distance_to(G.player.global_position)) < 45.0:
 			out.append(v)
 	return out
 
@@ -3051,7 +3052,7 @@ func _loading(q: Person, all := true) -> Array:
 				_go_aboard(true)
 		return []
 	var n := mini(_spare(id, all), maxi(1, int(38.0 / maxf(0.1, Items.weight({"id": id, "n": 1})))))
-	var carry := "log" if id == "log" else "block"
+	var carry := Wares.look(id, _spare(id, all))
 	if ferry:
 		var l: Lighter = null
 		for b in boats:

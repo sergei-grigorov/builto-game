@@ -29,6 +29,7 @@ static func begin(key: String, plan: Array[String]) -> void:
 	_ends = {}
 	_long = []
 	_steps = []
+	_doing = ""
 	_count = 0
 	_from = Time.get_ticks_msec()
 	_last = _from
@@ -41,7 +42,7 @@ static func _frame() -> void:
 	var t := Time.get_ticks_msec()
 	_count += 1
 	if t - _last > LATE:
-		_long.append([t - _last, stage()])
+		_long.append([t - _last, stage() if _doing == "" else "%s, после дела: %s" % [stage(), _doing]])
 	_last = t
 
 
@@ -73,7 +74,11 @@ static func guess(k: String) -> void:
 static var _steps: Array = []  # [мс, что делали]: дела загрузки дольше LATE, которые не разделить
 
 
+static var _doing := ""  # последнее сделанное: по нему видно, отчего встал кадр, даже когда само дело коротко, а ждала отрисовка
+
+
 static func step(what: String, ms: int) -> void:
+	_doing = what
 	if on and ms > LATE:
 		_steps.append([ms, what])
 

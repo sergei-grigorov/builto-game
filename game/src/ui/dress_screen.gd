@@ -166,7 +166,9 @@ func _show() -> void:
 	for c in Dress.DYES:
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(76, 46)
-		b.pressed.connect(put.bind(_part, c))
+		b.pressed.connect(func() -> void:
+			Kit.click()
+			put(_part, c))
 		var r := ColorRect.new()
 		r.color = Color(c)
 		r.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 4 if str(n[_part]) == c else 9)

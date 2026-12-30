@@ -65,7 +65,8 @@ static func _warm(id: int) -> void:
 				(s as Snd)._cache.merge(got)).call_deferred(), true)
 
 
-func apply_volume() -> void:
+## Громкость из настроек. Шины общие и для меню: там щёлкают кнопки, а самого узла звуков ещё нет.
+static func apply_volume() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), linear_to_db(maxf(0.0001, G.opt.get("music", 0.6))))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("World"), linear_to_db(maxf(0.0001, G.opt.get("sound", 0.9))))
 

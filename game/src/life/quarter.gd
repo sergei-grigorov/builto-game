@@ -355,7 +355,7 @@ static func _opening(v: PackedVector3Array, n: PackedVector3Array, c: PackedColo
 		uv[i].y = 1.0 if i < mid else 2.0
 
 
-const SHEET := 0.03  # мельче этого вблизи только выпуклость окон и дверей: на телефоне они становятся листами метров с двадцати двух
+const SHEET := 0.06  # мельче этого вблизи только выпуклость окон и дверей: на телефоне они становятся листами метров с двадцати двух
 
 
 ## Ступени подробности: сначала своя, потом те, что посчитает движок. Ближнюю он упрощать не должен - упрощаем уже листы.
@@ -975,6 +975,8 @@ static func warm(us: int) -> bool:
 		for n: String in G._people:
 			if n.begins_with("a_") and n.ends_with("_far"):
 				_cold.append(["*", n.trim_prefix("a_").trim_suffix("_far")])
+		for k: String in G.meta.animals:
+			_cold.append(["|", k])
 		for k: String in Build.PEEL + ["p_awn0", "p_awn1", "p_awn2", "p_arc", "p_course", "p_cobble", "p_boards", "p_belt", "p_quoin", "p_plank2", "p_block_mid", "p_adobe_mid", "p_brick_mid"]:
 			for e: String in ["", "0", "1", "_l", "_r"]:
 				_cold.append([k + e, k + e])
@@ -991,6 +993,9 @@ static func warm(us: int) -> bool:
 		if q[0] == "^":
 			Coarse.mesh(q[1], Flock.NEAR)
 			Coarse.mesh(q[1], Flock.FAR)
+			continue
+		if q[0] == "|":
+			Creature.trunk(q[1])  # куда входит вертел: первая же туша на огне стоила главному потоку кадра
 			continue
 		if q[0] == "*":
 			Creature.hide_of(q[1])

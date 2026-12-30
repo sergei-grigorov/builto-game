@@ -65,7 +65,7 @@ static func launch(F: Freight, of: Freight.Order, c: Dictionary) -> Ferry:
 		(c.ship as Vehicle).collision_layer = 0  # вместо неё ходит эта лодка: о невидимую не спотыкаются
 	if c.kind == "ship":
 		f._step = "lower"
-		f._put(f._side(1.0), of.ship.global_rotation.y)
+		f._put(f._side(1.0), of.ship.global_rotation.y, 1.0)
 	else:
 		f._step = "crew"
 		f._put(f._quay(), f._quay_yaw())

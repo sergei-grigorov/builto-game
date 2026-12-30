@@ -229,6 +229,8 @@ func _touch(i: int, p: Vector2) -> void:
 	if w != "":
 		_btn[i] = w
 		_hold[w] = true
+		if not w in ["bag", "main"] and not w.begins_with("slot") and w != "more":
+			Kit.click(-13.0)  # у рюкзака, ячеек и главного дела голос свой
 		match w:
 			"main":
 				_press = 1.0
@@ -258,7 +260,7 @@ func _touch(i: int, p: Vector2) -> void:
 					small.open = 0.0
 				elif w == "more":
 					small.toggle()
-					G.snd.ui("ui", -16.0)
+					Kit.click(-11.0)
 				elif w == "slot0":
 					_swap_left()
 				else:
@@ -271,7 +273,7 @@ func _touch(i: int, p: Vector2) -> void:
 					G.player.acts.held = false
 					G.player.hands.cancel()
 					G.player.bag.touch()
-					G.snd.ui("ui", -16.0)
+					Kit.click(-11.0)
 		return
 	if p.x < size.x * 0.42 and p.y > size.y * 0.30 and _move_id < 0:
 		_move_id = i

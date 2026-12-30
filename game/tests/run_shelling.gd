@@ -225,15 +225,12 @@ func _between() -> void:
 	var o := ship.global_transform * Battery.flat(g)
 	var at := o.origin - o.basis.z * 90.0
 	at.y = 5.0
-	var own := Shipwright.spawn("sloop", Transform3D(ship.global_basis, (o.origin - o.basis.z * 30.0) * Vector3(1, 0, 1) + Vector3(0, ship.global_position.y, 0)), 4)
+	var own := Shipwright.spawn("sloop", Transform3D(ship.global_basis, (o.origin - o.basis.z * 30.0) * Vector3(1, 0, 1) + Vector3(0, 0.3, 0)), 4)  # на воду: ниже оно сразу тонет
 	own.freeze = true
 	await T.sec(1.0)
 	load_all()
 	await face(at)
-	var free := mate.fire_all({"at": at, "foe": null, "far": 90.0, "sky": false})
-	T.ok(L.ours(g, at) == null and free + int(mate.last.wait) > 0, "чужое судно не помеха: бьют %d" % free)
-	await T.till(func() -> bool: return ship.battery._moves.is_empty() and L.goals.is_empty(), 25.0)
-	load_all()
+	T.ok(not own.sunk, "шлюп на плаву")
 	P.vehicle = own  # на нём сам игрок: теперь судно своё
 	var was := L.ours(g, at)
 	var aside := L.ours(g, o.origin - o.basis.z * 12.0)
@@ -241,6 +238,11 @@ func _between() -> void:
 	P.vehicle = null
 	T.ok(was == own and aside == null, "видит своё судно на линии, а не дошло до него - не помеха")
 	T.ok(int(mate.last.ours) > 0, "молчат, чтобы не попасть в своих: %d" % int(mate.last.ours))
+	# Чужое - последним: полный залп его топит.
+	load_all()
+	await face(at)
+	var free := mate.fire_all({"at": at, "foe": null, "far": 90.0, "sky": false})
+	T.ok(L.ours(g, at) == null and free + int(mate.last.wait) > 0, "чужое судно не помеха: бьют %d" % free)
 	own.queue_free()
 	await T.till(func() -> bool: return ship.battery._moves.is_empty() and L.goals.is_empty(), 25.0)
 

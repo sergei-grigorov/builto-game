@@ -165,10 +165,24 @@ static func button(text: String, fn: Callable, main := false) -> Button:
 	if main:
 		mark(b, true)
 	b.pressed.connect(func() -> void:
-		if G.snd:
-			G.snd.ui("ui", -8.0)
+		click()
 		fn.call())
 	return b
+
+
+## Щелчок кнопки. В меню, пока мира нет, нет и звуков игры - там щёлкает свой голос.
+static func click(db := -5.0) -> void:
+	if is_instance_valid(G.snd):
+		G.snd.ui("ui", db, 0.0, randf_range(0.95, 1.06))
+		return
+	var a := AudioStreamPlayer.new()
+	a.stream = load("res://assets/audio/ui%d.ogg" % (1 + randi() % 3))
+	a.bus = "World"
+	a.volume_db = db
+	a.pitch_scale = randf_range(0.95, 1.06)
+	a.finished.connect(a.queue_free)
+	G.tree.root.add_child(a)
+	a.play()
 
 
 ## Выбранная кнопка - золотистая.
@@ -193,9 +207,15 @@ static func loading(title: String) -> ColorRect:
 	back.color = Color("5a3a20")
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	back.theme = theme()
-	var p := Panel.new()
-	p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	p.add_theme_stylebox_override("panel", wood("panel"))
+	# Доски до самых краёв экрана, без рамки. Картинка двойного размера, как у всех дощечек.
+	var p := TextureRect.new()
+	p.texture = load("res://assets/ui/boards.png")
+	p.stretch_mode = TextureRect.STRETCH_TILE
+	p.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	p.modulate = Color(0.88, 0.86, 0.84)
+	p.anchor_right = 2.0
+	p.anchor_bottom = 2.0
+	p.scale = Vector2(0.5, 0.5)
 	back.add_child(p)
 	var c := CenterContainer.new()
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

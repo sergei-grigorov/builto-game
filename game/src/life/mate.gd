@@ -325,6 +325,10 @@ func _drive(q: Person, dt: float) -> Array:
 		var a := s.rowers.drive(self, q, dt)
 		if not a.is_empty():
 			return a
+	if not s.consort.men.is_empty():
+		var a := s.consort.drive(self, q, dt)
+		if not a.is_empty():
+			return a
 	if s.afloat and m.job == "follow":
 		var a := s.seat(m, dt)
 		if not a.is_empty():

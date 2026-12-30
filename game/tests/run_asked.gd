@@ -2,7 +2,8 @@ extends RefCounted
 ## По словам Сергея 30.12: чего нельзя было сделать в игре. Буквы: h - в шалаш отряда заползают и выползают, a - дерево с зарубкой у стройки
 ## остаётся под топором, f - яблоки рвут, глядя в крону, g - деревня уносит дрова к огню, а брёвна и от дальнего дома, t - отряд прибирает
 ## брошенное у лагеря, p - судят один раз за всё, и верёвка не висит над тем, кого развязали, b - отряд садится в шлюпку, гребёт с игроком
-## и сам, куда велено, лишние едут на плоту следом, r - запас носят в шлюпку и обратно, w - доска, что стояла у борта, не висит после спуска,
+## и сам, куда велено, лишние едут на плоту следом, r - запас носят в шлюпку и обратно, v - шлюпку
+## с глубины подводят к берегу на вёслах, под большой груз строят вторую и ведут следом, а судно на рейде грузят шлюпкой, w - доска, что стояла у борта, не висит после спуска,
 ## u - приказы отряду разложены по вкладкам и влезают без прокрутки, s - борт, обшитый игроком, отряд не перешивает, а красит, после
 ## спуска на берегу не остаётся ни одной доски судна, а углы борта не торчат сквозь транец.
 func run(t: Node, seed_v: int) -> void:
@@ -14,7 +15,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.time = floorf(G.sky.time) + 0.45
 	await t.till(func() -> bool: return P._landing == 0.0, 20.0)  # пока не встал на ноги, его держат у начала пути
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "hafgtpbrwus"
+	var only: String = a[3] if a.size() > 3 else "hafgtpbrvwus"
 	if only.contains("h"):
 		await _hut(t, P)
 	if only.contains("a"):
@@ -31,6 +32,8 @@ func run(t: Node, seed_v: int) -> void:
 		await _boat(t, P)
 	if only.contains("r"):
 		await _cargo(t, P)
+	if only.contains("v"):
+		await _afloat(t, P)
 	if only.contains("w"):
 		await _leaning(t, P)
 	if only.contains("u"):
@@ -468,6 +471,149 @@ func _cargo(t: Node, P: Player) -> void:
 	t.ok(Stowage.things(ship).is_empty() and s.count("bread") >= 26, "и обратно на берегу: %s" % s.store)
 	ship.lost = true
 	ship.queue_free()
+	await t.sec(0.5)
+
+
+## Сколько человек сейчас плывут с ношей в руках.
+func _swim(s: Squad) -> int:
+	return s.mates.filter(func(m: Dictionary) -> bool:
+		var q := s.person(m)
+		return q != null and q._load.visible and q.boarding == null and not q.has_meta("dory") and Seaway.depth(q.global_position) > 1.35).size()
+
+
+func _kg(v: Vehicle) -> float:
+	var all := Stowage.things(v)
+	var w := 0.0
+	for id: String in all:
+		w += Items.weight({"id": id, "n": 1}) * int(all[id])
+	return w
+
+
+func _afloat(t: Node, P: Player) -> void:
+	var c := _coast(t, P)
+	if c.is_empty():
+		print("    берега с глубиной рядом нет")
+		return
+	var dry: Vector3 = c[0]
+	var out: Vector3 = c[2]
+	await t.put(dry + Vector3(0, 0.4, 0) - out * 2.0)
+	await t.sec(6.0)
+	# Шлюпка на якоре в стороне от берега.
+	var v := _spawn_boat((c[1] as Vector3) + out * 13.0, out)
+	await t.sec(2.0)
+	v.moored = true
+	var s: Squad = await _crew(t, dry - out * 4.0, 4)
+	s.depot = dry - out * 6.0
+	s.depot.y = G.world.top(s.depot.x, s.depot.z)
+	s.store = {"bread": 30, "rope": 20, "stone": 40}
+	var far := G.flat(v.global_position - dry).length()
+	t.ok(Stowage.lay(s, false) == "", "взялись грузить шлюпку на глубине")
+	s.order({}, "stow", true)
+	var swim := 0
+	var rowed := false
+	for i in 200:
+		await t.sec(1.0)
+		swim = maxi(swim, _swim(s))
+		rowed = rowed or not s.rowers.men.is_empty()
+		if s.stowing.is_empty():
+			break
+	print("    до берега было %.0f м, стало %.0f; в шлюпке %s, %d кг" % [far, G.flat(v.global_position - dry).length(), Stowage.things(v), int(_kg(v))])
+	t.ok(rowed and G.flat(v.global_position - dry).length() < far - 5.0, "шлюпку подвели к берегу на вёслах")
+	t.ok(swim == 0, "с ношей никто не плывёт: %d" % swim)
+	t.ok(s.spare_all() == 0 and _kg(v) > 100.0, "всё в шлюпке, в лагере %d" % s.spare_all())
+	var kinds := {}
+	for p in v.parts:
+		if p.fix == "lashed" and p.data.has("st"):
+			kinds[p.data.st.id] = int(kinds.get(p.data.st.id, 0)) + 1
+	t.ok(kinds.size() >= 2, "груз на виду в своей таре: %s" % str(kinds))
+	# Груза на две шлюпки: вторую строят, на вёсла садятся свои, и она идёт следом.
+	s.store = {"stone": 260, "plank": 24, "log": 2, "rope": 2}
+	G.sky.time = floorf(G.sky.time) + 0.36  # до ночи успеть: в темноте спят, а не грузят
+	var had: int = G.game.vehicles.get_child_count()
+	t.ok(Stowage.lay(s, false) == "", "взялись грузить много: %d кг" % int(Stowage._left(s)))
+	s.order({}, "stow", true)
+	await t.till(func() -> bool: return s.stowing.has("after") or s.stowing.is_empty(), 200.0)
+	t.ok(s.stowing.get("after", {}).get("kind", "") == "boat" and not s.skiff.is_empty(), "остаток %d кг: взялись строить вторую" % int(Stowage._left(s)))
+	# Строят её минут пять (см. crew): тут ставим готовую на то же место, где её столкнули бы в воду.
+	var slip: Vector3 = (s.skiff.at as Transform3D).origin
+	BoatOrder.drop(s)
+	var next := _spawn_boat(Squad.bank_of(slip, 45.0) + out * 1.5, out)
+	for i in 400:
+		await t.sec(1.0)
+		if _swim(s) > swim:
+			for m: Dictionary in s.mates:
+				var q := s.person(m)
+				if q and q._load.visible:
+					print("    с ношей: ", m.job, " глубина ", snappedf(Seaway.depth(q.global_position), 0.01), " шаги ", q._steps.map(func(e: Dictionary) -> String: return "%s %s" % [e.do, e.go]), " сам ", q.global_position)
+		swim = maxi(swim, _swim(s))
+		if s.stowing.is_empty():
+			break
+	var two := Stowage.other(s, v)
+	print("    лодок было %d, стало %d; в первой %d кг, во второй %d, на берегу %d" % [had, G.game.vehicles.get_child_count(), int(_kg(v)), int(_kg(two)) if two else 0, int(Stowage._left(s))])
+	for o: Vehicle in [v, two]:
+		if is_instance_valid(o):
+			print("    стоит в ", o.global_position.snappedf(0.1), ", воды %.2f из %.2f, вес %d, глубина %.2f, уровень %.2f, наклон %.2f" % [o.water, o._room, int(o.mass), Pilot.depth(o.global_position), G.world.water_level(o.global_position.x, o.global_position.z), o.global_basis.y.y])
+	t.ok(two == next and _kg(two) > 100.0, "остаток погрузили во вторую шлюпку")
+	t.ok(swim == 0, "и тут никто не плыл с ношей: %d" % swim)
+	if two:
+		print("    ", s.rowers.embark(s.mates.duplicate()))
+		await t.till(func() -> bool: return s.rowers.men.size() > 0 and s.consort.men.size() > 0 and (s.rowers._in + s.consort._in).all(func(b: bool) -> bool: return b), 60.0)
+		t.ok(s.consort.v == two and s.consort.men.size() >= 1 and s.rowers.men.size() >= 1, "у второй шлюпки свои гребцы: %d и %d" % [s.rowers.men.size(), s.consort.men.size()])
+		var from := two.global_position
+		var goal: Vector3 = v.global_position + out * 45.0
+		print("    ", s.rowers.row_to(goal))
+		for i in 18:
+			await t.till(func() -> bool: return s.rowers.to == Vector3.INF, 10.0)
+			print("      первая ", v.global_position.snappedf(0.1), " воды %.2f из %.2f, вес %d, затонула %s, глубина %.2f, ход " % [v.water, v._room, int(v.mass), v.sunk, Pilot.depth(v.global_position)], v.linear_velocity.snappedf(0.1), ", вторая ", two.global_position.snappedf(0.1), " ход ", two.linear_velocity.snappedf(0.1), " газ %.2f" % two.throttle, " куда ", s.consort.to.snappedf(0.1))
+			if s.rowers.to == Vector3.INF:
+				break
+		await t.sec(14.0)
+		var gap := G.flat(two.global_position - v.global_position).length()
+		print("    первая до цели не дошла %.0f м, вторая прошла %.0f, стоят борт о борт в %.1f м" % [G.flat(v.global_position - goal).length(), G.flat(two.global_position - from).length(), gap])
+		t.ok(G.flat(v.global_position - goal).length() < 10.0 and gap < 24.0 and G.flat(two.global_position - from).length() > 15.0, "вторая пришла следом: до первой %.0f м, прошла %.0f" % [gap, G.flat(two.global_position - from).length()])
+		print("    ", s.rowers.quit())
+		await t.till(func() -> bool: return s.rowers.men.is_empty() and s.consort.men.is_empty(), 170.0)
+		t.ok(s.consort.men.is_empty(), "и пристала вслед за первой")
+		two.lost = true
+		two.queue_free()
+	# Судно на рейде, рядом шлюпка: возят на ней.
+	for o: Vehicle in [v]:
+		o.lost = true
+		o.queue_free()
+	await t.sec(1.0)
+	v = _spawn_boat((c[1] as Vector3) + out * 5.0, out)
+	var ship := Whole.spawn(Kinds.order("sloop"), Transform3D(Basis(Vector3.UP, atan2(-out.x, -out.z) + PI * 0.5), (c[1] as Vector3) + out * 24.0))
+	await t.sec(2.0)
+	ship.moored = true
+	s.vessel = ship
+	for m: Dictionary in s.mates:
+		m.job = "stay"
+	s.store = {"bread": 40, "rope": 30, "stone": 60}
+	G.sky.time = floorf(G.sky.time) + 0.36
+	t.ok(Stowage.lay(s, false) == "" and s.stowing.v == ship, "взялись грузить судно на рейде")
+	s.order({}, "stow", true)
+	var seen := 0.0
+	for i in 400:
+		await t.sec(1.0)
+		swim = maxi(swim, _swim(s))
+		if s.stowing.get("leg", "") == "there":
+			seen = maxf(seen, _kg(v))
+		if s.stowing.is_empty():
+			break
+	t.ok(int(Stowage.things(ship).get("bread", 0)) == 40 and s.spare_all() == 0 and seen > 60.0, "запас на судне: %s, за рейс в шлюпке до %d кг" % [Stowage.things(ship), int(seen)])
+	t.ok(Stowage.lay(s, true) == "", "взялись разгружать судно")
+	s.order({}, "stow", true)
+	for i in 400:
+		await t.sec(1.0)
+		swim = maxi(swim, _swim(s))
+		if s.stowing.is_empty():
+			break
+	t.ok(Stowage.things(ship).is_empty() and Stowage.things(v).is_empty() and s.count("bread") >= 36, "и обратно на берегу: %s" % s.store)
+	t.ok(swim == 0, "с ношей никто не плыл: %d" % swim)
+	s.vessel = null
+	for o: Vehicle in [v, ship]:
+		o.lost = true
+		o.queue_free()
 	await t.sec(0.5)
 
 

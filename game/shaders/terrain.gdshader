@@ -49,6 +49,7 @@ void fragment() {
 	float puff = 0.0; // насколько близко круглый край
 	float knob = 0.0; // каменная стена из валунов
 	float knob_ao = 1.0;
+	float crumb = 0.0; // насколько здесь комья или камень вместо ровной земли с вмятинами
 	float low = 1.0; // высота на боку: у земли 0
 	float ledge_shade = 1.0;
 	float round_in = near.y;
@@ -114,6 +115,7 @@ void fragment() {
 		float bank = rock ? 0.0 : st(0.80, 0.55, face.y) * st(0.4, 0.9, turf.w) * (1.0 - grass);
 		// Копаная земля - из мягких комьев: дно и стенки ямы бугристые, а не гладкая плита.
 		if (!rock && !sand) bank = max(bank, 0.75 * st(0.6, 0.3, turf.w) * st(0.0, 0.03, COLOR.a) * (1.0 - grass));
+		crumb = rock ? 1.0 : bank;
 		if (rock || bank > 0.02) {
 			// Три проекции сходятся плавно, иначе на поворотах стены видны швы.
 			mediump vec3 w = firm * firm;
@@ -142,8 +144,9 @@ void fragment() {
 			tint = vein > 0.04 ? mix(vec3(1.0), pure, 0.16 * clamp(ore / max(fwidth(ore), 0.0001) + 0.5, 0.0, 1.0)) : tint;
 		} else if (rock) {
 			// Рядом с жилой цвет вершин уже рудный, а жилы ещё нет: камень остаётся камнем, а не бирюзовым лоскутом до ребра сетки.
+			// Где жилы нет и рядом, оттенок породы тот же, что рисует rock: иначе дно ямы пестрело квадратами двух цветов.
 			float grey = dot(tint, vec3(0.30, 0.45, 0.25));
-			tint = clamp(tint, vec3(grey * 0.88), vec3(grey * 1.14));
+			tint = mix(tint, clamp(tint, vec3(grey * 0.88), vec3(grey * 1.14)), st(1.0, 1.01, UV.y));
 		} else if (sand) {
 			if (melt || cap || UV2.x > 1.3) q = white;
 		} else if (!rock) {
@@ -176,23 +179,25 @@ void fragment() {
 		light = fill_at(out_n, ao);
 		lit = beam_at(out_n) * mix(0.6, 1.0, ao);
 		wet = gleam_at(out_n, normalize(CAMERA_POSITION_WORLD - place), ao, 0.30) * sun * puff;
-	} else if (grass > 0.5) {
-		mediump vec4 clay = dented(dents, place.xz, firm, near.x - 8.45, mix(0.55, 0.75, clamp(max(season_b.x, -UV2.y), 0.0, 1.0)));
-		light = fill_at(clay.xyz, clay.w);
-		lit = beam_at(clay.xyz);
-	} else if (face.y > 0.45) {
-		// Утоптанная земля и песок тоже не плита: пологие бугры и вмятины.
-		mediump vec4 clay = dented(dents, place.xz * 1.15 + 3.7, firm, near.x - 8.45, UV2.x > 0.5 ? 0.60 : 0.85);
-		light = fill_at(clay.xyz, clay.w);
-		lit = beam_at(clay.xyz) * mix(0.75, 1.0, clay.w);
 	} else {
-		light = fill_at(face, 1.0);
-		lit = beam_at(face);
+		light = fill_at(firm, 1.0);
+		lit = beam_at(firm);
 	}
 	if (nook > 0.0) c *= mix(vec3(1.0), vec3(0.42, 0.30, 0.34), nook);
 	light += glow * (0.35 + 0.75 * knob_ao);
 	// Стенки ямы светят друг на друга: в щелях и под козырьком не чернее этого. Заодно кривой цвета не достанется ни минуса, ни
 	// испорченного числа - на телефоне они выходили чистой синевой и чернотой вместо земли.
-	light = max(light + lit * sun, amb_light.rgb * BOUNCE);
-	ALBEDO = firmly(shine_wet(max(c, vec3(0.0)), light, max(wet, vec3(0.0)), shade.z) + emit, spare);
+	c = max(c, vec3(0.0));
+	mediump vec3 done = shine_wet(c, max(light + lit * sun, amb_light.rgb * BOUNCE), max(wet, vec3(0.0)), shade.z);
+	// Утоптанная земля, песок и ровная трава тоже не плита: пологие бугры и вмятины. Считаем их той же смесью двух готовых цветов, что и
+	// лёгкие соседи (turf, bare, edge), иначе по стыку с ними шла тёмная ломаная черта. К комьям в яме вмятины плавно сходят на нет.
+	float dent = puff > 0.0 ? 0.0 : dent_of(near.x, grass > 0.5 ? mix(0.55, 0.75, clamp(max(season_b.x, -UV2.y), 0.0, 1.0)) : UV2.x > 0.5 ? 0.60 : 0.85) * st(0.45, 0.0, crumb);
+	if (dent > 0.02) {
+		Clay k = clay_of(c, firm, fill_at(firm, 1.0) + glow * 1.1, beam_at(firm), vec3(0.0), shade.z);
+		float s = clamp((sun - 0.14) * 1.16279, 0.0, 1.0);
+		vec3 flat_c = mix(k.dusk, k.bright, s);
+		vec3 worn = kneaded(k.dusk, k.bright, s, grass > 0.5 ? place.xz : place.xz * 1.15 + 3.7, vec4(k.lean, dent));
+		done = knob > 0.0 ? done * worn / max(flat_c, vec3(0.001)) : worn;
+	}
+	ALBEDO = firmly(done + emit, spare);
 }

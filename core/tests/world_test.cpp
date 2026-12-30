@@ -1249,8 +1249,45 @@ TEST_CASE("У стены дома земля поднимается валико
     CHECK(away < 0.01F);
     // Вершины общих рёбер не повторяются, а для дали есть та же сетка пореже.
     CHECK(got.mesh.idx.size() > got.mesh.pos.size() / 3 * 5);
-    CHECK(got.half.size() * 4 == got.mesh.idx.size());
-    CHECK(got.rare.size() * 16 == got.mesh.idx.size());
+    CHECK(got.half.size() * 3 < got.mesh.idx.size());
+    CHECK(got.rare.size() < got.half.size());
+    // Край у всех ступеней один и тот же: соседняя клетка редеет в свой миг, и между ними не должно быть щели.
+    const auto rim_of = [](const std::vector<std::int32_t>& idx) {
+        std::map<std::pair<std::int32_t, std::int32_t>, int> n;
+        for (std::size_t i = 0; i < idx.size(); i += 3)
+            for (std::size_t k = 0; k < 3; ++k)
+                ++n[std::minmax(idx[i + k], idx[i + (k + 1) % 3])];
+        std::erase_if(n, [](const auto& e) { return e.second > 1; });
+        return n;
+    };
+    const auto full = rim_of(got.mesh.idx);
+    const auto thinner = [&](const std::vector<std::int32_t>& idx) {
+        const auto open = rim_of(idx);
+        return std::all_of(full.begin(), full.end(),
+                           [&](const auto& e) { return open.contains(e.first); });
+    };
+    CHECK(thinner(got.half));
+    CHECK(thinner(got.rare));
+    // И лежит редкая сетка ровно там же, где частая: без дыр, нахлёстов и вывернутых кусков.
+    const auto spread = [&](const std::vector<std::int32_t>& idx) {
+        float sum = 0, least = 0;
+        const auto& p = got.mesh.pos;
+        for (std::size_t i = 0; i < idx.size(); i += 3) {
+            const auto a = static_cast<std::size_t>(idx[i]) * 3,
+                       b = static_cast<std::size_t>(idx[i + 1]) * 3,
+                       c = static_cast<std::size_t>(idx[i + 2]) * 3;
+            const float s = (p[b] - p[a]) * (p[c + 2] - p[a + 2]) -
+                            (p[c] - p[a]) * (p[b + 2] - p[a + 2]);
+            sum += s;
+            least = std::min(least, s);
+        }
+        return std::pair{sum, least};
+    };
+    const auto whole = spread(got.mesh.idx);
+    for (const auto* idx : {&got.half, &got.rare}) {
+        CHECK(spread(*idx).first == doctest::Approx(whole.first).epsilon(0.001));
+        CHECK(spread(*idx).second >= whole.second - 1e-5F);
+    }
     // У ствола валик кругом и меньше.
     const std::vector<Wall> trunk{{4, 3, 1, 0, 0, 0, 2.0F, 0.9F, 0.4F, 0.6F}};
     const Relief ring = relief(m, {0, 0, 0}, {6, 6, 6}, {0, 0, 8}, {}, trunk);
