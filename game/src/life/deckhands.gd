@@ -510,9 +510,11 @@ const AROUND: Array[Vector2] = [Vector2(0.72, 0.42), Vector2(-0.72, 0.42), Vecto
 
 ## У пушки: по бокам от лафета, сзади место отката. Одни заряжают, другие на талях.
 func _by_gun(c: Crewed, h: Hand, i: int) -> Dictionary:
-	var guns := c.v.battery.guns
+	var guns := c.v.battery.ranked()
 	if guns.is_empty():
 		return {}
+	if c.v.battery.facing != 0.0:
+		i %= maxi(1, guns.size() / 2)  # бьёт один борт: у другого стоять незачем
 	var ours := c.s != null and c.s.mates.any(func(m: Dictionary) -> bool: return m.role == "gun")
 	for n in guns.size() * 4:
 		var g := guns[(i + n) % guns.size()]
@@ -525,7 +527,7 @@ func _by_gun(c: Crewed, h: Hand, i: int) -> Dictionary:
 		var f := Battery.flat(g)
 		var at := f * Vector3(AROUND[j].x, -g.size.y * 0.5 + 0.02, AROUND[j].y)
 		var w := Berth.breadth(c.lv[_deck(c, at.y)], at.z - 0.2, at.z + 0.2)
-		if at.x < float(w[0]) + 0.25 or at.x > float(w[1]) - 0.25:
+		if at.x < float(w[0]) + 0.25 or at.x > float(w[1]) - 0.25 or Battery.walled(c.lv[_deck(c, at.y)], f.origin.z, at.z):
 			continue
 		if not _clear(c, h, at, 0.45):
 			continue

@@ -362,6 +362,13 @@ func _scan() -> void:
 		_o_kit(p.bag.hand())
 		snack()
 		return
+	if Gunlaying.held():
+		# Наводит взглядом: смотрит он за борт, а под рукой у него пушка.
+		var gun: Build.Piece = Gunlaying.mine.g
+		target = Gunlaying.mine.v
+		label = Items.title(gun.item)
+		_o_fixture((Gunlaying.mine.v as Vehicle).piece_at((Gunlaying.mine.v as Vehicle).shape_owner_get_shape_index(gun.owner_id, 0)))
+		return
 	var from := p.eye()
 	var dir := p.look()
 	var c0 := Laps.open()
@@ -2847,14 +2854,13 @@ func _o_fixture(q: Build.Piece) -> void:
 			if q.data.get("load", false):
 				if fit: list.append(act(Lang.t("Выстрелить"), "cannon", "strike", 0.5, func() -> void:
 					q.data.load = false
-					var f := -q.xf.basis.z
-					G.snd.at("boom", q.xf.origin, 6.0)
+					var m := q.v.battery.lay.barrel(g) if g else Gunlaying.mouth(q.xf, Gunlaying.aim_of(q))
+					G.snd.at("boom", m[0], 6.0)
 					p.shake(0.8)
-					var mouth := q.xf * Mate.MOUTH
-					Fx.dust(mouth, 2.2, Color("d8d4cc"))
-					Shot.fire(mouth, (f + Vector3(0, 0.06, 0)).normalized() * 70.0, "ball", 260.0, null).mine = true
+					Fx.dust(m[0], 2.2, Color("d8d4cc"))
+					Shot.fire(m[0], m[1] * Gunlaying.SPEED, "ball", 260.0, null).mine = true
 					if q.v:
-						RaftGun.recoil(q.v, q.xf.origin, f)
+						RaftGun.recoil(q.v, q.xf.origin, m[1])
 					if g:
 						q.v.battery.recoil(g)))
 			elif b.count("gunpowder") >= 2 and b.count("stone") >= 1:
@@ -2865,6 +2871,12 @@ func _o_fixture(q: Build.Piece) -> void:
 					G.snd.at("metal", q.xf.origin)))
 			else:
 				label += Lang.t(": нужны 2 пороха и камень")
+			var held: bool = g != null and Gunlaying.mine.get("g") == g
+			if g and fit and not held and q.v.battery.lay.room(g) != Vector3.ZERO:
+				list.append(act(Lang.t("Навести"), "@hand", "take", 0.3, func() -> void: Gunlaying.take(q.v, g)))
+			if held:
+				label += Gunlaying.note()
+				list.append(act(Lang.t("Хватит наводить"), "@down", "", 0.0, Gunlaying.leave))
 			if not j.is_empty() and j.port.data.get("open", false):
 				_o_roll(q.v, g)
 

@@ -295,15 +295,24 @@ func command(what: String) -> String:
 	return out
 
 
+## Залп эскадры: все бьют по одному месту - туда, куда смотрит игрок.
 func fire() -> int:
 	var n := 0
+	last = {}
+	var to := Gunlaying.sight(G.player.eye(), G.player.look(), G.player.deck if is_instance_valid(G.player.deck) else null)
 	for s in crews():
 		for m: Dictionary in s.mates:
 			var q := s.person(m)
 			if q and is_instance_valid((q.brain as Mate).ship):
-				n += (q.brain as Mate).fire_all()
+				n += (q.brain as Mate).fire_all(to)
+				var got := (q.brain as Mate).last
+				if last.is_empty() or int(got.n) + int(got.wait) > 0:
+					last = got
 				break
 	return n
+
+
+var last := {}
 
 
 ## Переправить груз между судами шлюпкой. fetch - привезти к себе.

@@ -775,7 +775,8 @@ func _to_bed(q: Person, b: Build.Piece, how: String) -> Array:
 		_near_road = minf(_near_road, left)
 		_toss = 0.0  # идёт, а не топчется: время считают только без толку
 	# В шалаше садятся и ложатся на свою лежанку: кто сел в полутора шагах от неё, тот загородил вход остальным.
-	if v.length() > (2.6 if came.distance_to(b.xf.origin) < 0.1 else 0.5 if b.data.has("tent") and b.fix != "sling" and _toss < 30.0 else 1.55) or absf(q.global_position.y - b.xf.origin.y) > 1.6:
+	# v бывает короткой и посреди дороги: за углом дома до двери ещё идти, а в эту сторону уже дошёл. Ложатся только у самой кровати.
+	if far > 3.4 or v.length() > (2.6 if came.distance_to(b.xf.origin) < 0.1 else 0.5 if b.data.has("tent") and b.fix != "sling" and _toss < 30.0 else 1.55) or absf(q.global_position.y - b.xf.origin.y) > 1.6:
 		q.state = "walk"
 		_bed_at = b.xf.origin
 		return [v.normalized(), 1.8]
@@ -1437,14 +1438,19 @@ func _station() -> Dictionary:
 				var k := n / masts.size()
 				want = p.xf.origin + Vector3((0.7 + 0.5 * (k / 2)) * (1.0 if k % 2 else -1.0), 0, 0.6 + 0.4 * (k / 2))
 		"gun":
-			var guns := ship.parts.filter(func(p: Build.Piece) -> bool: return p.item == "cannon")
+			var guns := ship.battery.ranked()
 			if not guns.is_empty():
 				var p: Build.Piece = guns[n % guns.size()]
 				yaw = p.xf.basis.get_euler().y
 				if not ship.battery.slot_of(p).is_empty():
 					# Сбоку от лафета: назад пушка катится при отдаче и когда её закатывают.
 					var o := Battery.flat(p)
-					return {"at": o * Vector3(0.74, -p.size.y * 0.5 + 0.02, 0.45), "yaw": yaw}
+					var by := o * Vector3(0.74, -p.size.y * 0.5 + 0.02, 0.45)
+					for l: Dictionary in Berth.levels(ship):
+						if absf(float(l.y) - by.y) < 0.4 and Battery.walled(l, o.origin.z, by.z):
+							by = o * Vector3(-0.74, -p.size.y * 0.5 + 0.02, 0.45)
+							break
+					return {"at": by, "yaw": yaw}
 				want = p.xf.origin + p.xf.basis.z * 1.1
 				return {"at": want - Vector3(0, p.size.y * 0.5 - 0.02, 0), "yaw": yaw}
 		"guard":
@@ -1929,41 +1935,27 @@ static func _bang(v: Vehicle, p: Build.Piece, wait: float) -> void:
 		await G.tree.create_timer(wait).timeout
 	if not is_instance_valid(v) or not p in v.parts:
 		return
-	var t := v.global_transform * p.xf
-	var f := -t.basis.z
-	G.snd.at("boom", t.origin, 6.0)
-	Fx.dust(t * MOUTH, 2.2, Color("d8d4cc"))
-	Shot.fire(t * MOUTH, (f + Vector3(0, 0.06, 0)).normalized() * 70.0, "ball", 260.0, null).mine = v.folk == "" and G.folk.fleet.of(v) != null and G.folk.fleet.of(v).host == null
-	RaftGun.recoil(v, t.origin, f)
+	var m := v.battery.lay.barrel(p)
+	G.snd.at("boom", m[0], 6.0)
+	Fx.dust(m[0], 2.2, Color("d8d4cc"))
+	Shot.fire(m[0], m[1] * Gunlaying.SPEED, "ball", 260.0, null).mine = v.folk == "" and G.folk.fleet.of(v) != null and G.folk.fleet.of(v).host == null
+	RaftGun.recoil(v, m[0], m[1])
 	v.battery.recoil(p)
 
 
-## Залп бортом, куда смотрит игрок. Бьют только выкаченные; закрытые люки того борта сперва открывают, пушки накатывают, и они стреляют следом.
-func fire_all() -> int:
-	var n := 0
-	var most := Complement.salvo(s, ship)
-	var held := 0
-	var B := ship.battery
-	B.hot = true
-	for p in ship.parts:
-		if p.item != "cannon":
-			continue
-		var t := ship.global_transform * p.xf
-		var f := -t.basis.z
-		if f.dot(G.player.look()) < 0.2:
-			continue  # этот борт смотрит в другую сторону
-		var j := B.slot_of(p)
-		if not j.is_empty() and not B.ready(j):
-			B.aim(j)
-			continue
-		if not p.data.get("load", false):
-			continue
-		if n >= most:
-			held += 1
-			continue
-		p.data.load = false
-		n += 1
-		_bang(ship, p, n * 0.09)
-	if held > 0:
-		G.say(Lang.t("Людей мало: бьют %d пушек из %d") % [n, n + held], "bad")
-	return n
+## Залп по тому, на что смотрит игрок: пушки того борта наводят по дальности, поворачивают, сколько пускает люк, и бьют раскатом. Закрытые
+## люки сперва открывают. to - уже найденная цель, если стреляет вся эскадра. Подробности залпа остаются в last.
+func fire_all(to := {}) -> int:
+	if to.is_empty():
+		to = Gunlaying.sight(G.player.eye(), G.player.look(), G.player.deck if is_instance_valid(G.player.deck) else ship)
+	var was := ship.battery.facing
+	last = ship.battery.salvo(to, G.player.look(), Complement.salvo(s, ship))
+	last.far = to.far
+	if ship.battery.facing != was and s != null:
+		s._posts()  # бьёт другой борт: люди переходят к его пушкам
+	if int(last.held) > 0:
+		G.say(Lang.t("Людей мало: бьют %d пушек из %d") % [last.n, int(last.n) + int(last.held)], "bad")
+	return last.n
+
+
+var last := {}  # чем кончился последний приказ стрелять, см. Battery.salvo

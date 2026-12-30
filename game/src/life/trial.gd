@@ -388,8 +388,8 @@ func charge(v: Dictionary, what: String, lost: int, info: Dictionary, id: String
 	if not G.folk.jail.on.is_empty() and G.folk.jail.on.v == v.id:
 		_file(v, c)  # уже под стражей: разберут у решётки, см. at_bars
 		return true
-	if what in ["kill", "fire"]:
-		_file(v, c)  # за таким придёт стражник: см. Jail._hunt
+	if what in ["kill", "fire"] or info.get("afar", false):
+		_file(v, c)  # за таким придёт стражник: см. Jail._hunt. А того, кто бьёт с моря, схватят, когда сойдёт на берег
 		return true
 	if v.get("city", false):
 		return false

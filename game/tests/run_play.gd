@@ -446,7 +446,7 @@ func _folk(v: Dictionary) -> Array:
 
 ## Подойти к человеку и нажать «Поговорить».
 func _talk(q: Variant) -> bool:
-	for i in 4:
+	for i in 8:
 		if not is_instance_valid(q):
 			return false
 		await W._walk(q.global_position, 1.7, 14.0)

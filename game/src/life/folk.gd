@@ -65,6 +65,7 @@ var wharf_of := ""  # для проверок: из чего ставить мо
 var _scouting := {}  # деревни, которым сейчас ищут место под порт
 var fate := Fate.new()
 var throng := Throng.new()
+var cannonade := Cannonade.new()  # обстрел с судов: дома вдали и люди под огнём
 var deckhands := Deckhands.new()
 var shore := Shore.new()
 var elder := Elder.new()
@@ -405,6 +406,7 @@ func _each_step(dt: float) -> void:
 func _exit_tree() -> void:
 	Settlers.aboard.clear()
 	throng.clear()
+	cannonade.clear()
 	deckhands.clear()
 	shore.clear()
 
@@ -515,6 +517,9 @@ func _timed(dt: float) -> void:
 	c = Laps.open()
 	throng.tick(dt)
 	Laps.shut(&"люди: throng", c)
+	c = Laps.open()
+	cannonade.tick(dt)
+	Laps.shut(&"люди: cannonade", c)
 	c = Laps.open()
 	Envoy.watch(dt)
 	Laps.shut(&"люди: envoy", c)
@@ -664,6 +669,7 @@ func _each_frame(dt: float) -> void:
 		G.trails.tick(dt)
 		fate.tick(dt)
 		throng.tick(dt)
+		cannonade.tick(dt)
 		Envoy.watch(dt)
 		gossip.tick(dt)
 		grudge.tick(dt)

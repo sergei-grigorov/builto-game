@@ -1041,13 +1041,13 @@ func _fleet_page() -> void:
 	_rows(Lang.t("Команды"), [[Lang.t("Свистать всех наверх"), go.bind("all")], [Lang.t("Все на берег"), go.bind("shore")], [Lang.t("Все на борт"), go.bind("aboard")]])
 	_rows(Lang.t("Бой"), [[Lang.t("К орудиям"), go.bind("guns")], [Lang.t("Огонь!"), func() -> void:
 		var n := F.fire()
-		var k := 0
-		for c in F.crews():
-			k += c.vessel.battery.waiting() if is_instance_valid(c.vessel) else 0
-		if k > 0:
-			_say(Lang.t("Эскадра открывает люки. Залп: %d, ещё %d ударят, как только выкатят") % [n, k])
-			return
-		_say(Lang.t("Залп эскадры: %d") % n if n > 0 else Lang.t("С этого борта заряженных пушек нет"), "ok" if n > 0 else "bad")], [Lang.t("Прекратить огонь"), func() -> void:
+		var r := F.last.duplicate()
+		if not r.is_empty():
+			r.n = n
+			r.wait = 0
+			for c in F.crews():
+				r.wait += c.vessel.battery.waiting() if is_instance_valid(c.vessel) else 0
+		_volley(r, true)], [Lang.t("Прекратить огонь"), func() -> void:
 		var shut := false
 		for c in F.crews():
 			if is_instance_valid(c.vessel):
@@ -1485,14 +1485,28 @@ func _fire() -> void:
 	for m: Dictionary in _s.mates:
 		var q := _s.person(m)
 		if q and m.role == "gun" and is_instance_valid((q.brain as Mate).ship):
-			var n := (q.brain as Mate).fire_all()
-			var k := (q.brain as Mate).ship.battery.waiting()
-			if k > 0:
-				_say(Lang.t("Залп: %d. Ещё %d ударят, как только выкатят") % [n, k] if n > 0 else Lang.t("Открыть люки, пушки к борту! Заряженных: %d, ударят, как только выкатят") % k)
-				return
-			_say(Lang.t("Залп: %d") % n if n > 0 else Lang.t("С этого борта заряженных пушек нет"), "ok" if n > 0 else "bad")
+			(q.brain as Mate).fire_all()
+			_volley((q.brain as Mate).last)
 			return
 	_say(Lang.t("Нет артиллериста"), "bad")
+
+
+## Чем кончился приказ стрелять: сколько ударит, далеко ли цель, а не достали - куда довернуть судно.
+func _volley(r: Dictionary, squad := false) -> void:
+	var n := int(r.get("n", 0))
+	var k := int(r.get("wait", 0))
+	if n + k == 0:
+		if r.is_empty() or int(r.get("off", 0)) == 0:
+			_say(Lang.t("С этого борта заряженных пушек нет"), "bad")
+		else:
+			_say((Lang.t("Люк не пускает: доверни судно влево градусов на %d") if float(r.turn) > 0.0 else Lang.t("Люк не пускает: доверни судно вправо градусов на %d")) % maxi(1, ceili(rad_to_deg(absf(r.turn)))), "bad")
+		return
+	var out := (Lang.t("Залп эскадры: %d") if squad else Lang.t("Залп: %d")) % n if n > 0 else ""
+	if k > 0:
+		out = Lang.t("%s. Ещё %d ударят, как только выкатят") % [out, k] if n > 0 else Lang.t("Открыть люки, пушки к борту! Заряженных: %d, ударят, как только выкатят") % k
+	if r.short:
+		out += Lang.t(". До цели %d м, не долетит: подойди ближе") % roundi(r.far)
+	_say(out, "ok")
 
 
 func _take() -> void:

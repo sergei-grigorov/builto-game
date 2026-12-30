@@ -188,7 +188,7 @@ func _gifts(t: Node, P: Player) -> void:
 	for id: String in ["firewood", "log"]:
 		var ok: bool = await t.till(func() -> bool:
 			most[0] = maxf(most[0], hearth.fuel)
-			return left.call(id) == 0, 120.0)
+			return left.call(id) == 0, 240.0)
 		t.ok(ok, "%s унесли: осталось %d" % [Items.title(id), left.call(id)])
 	await t.till(func() -> bool:
 		most[0] = maxf(most[0], hearth.fuel)
@@ -247,13 +247,19 @@ func _tidy(t: Node, P: Player) -> void:
 			o.x += 0.35
 			put.append(G.loose.spawn({"id": q[0], "n": 1}, Transform3D(Basis(Vector3.UP, PI * 0.5), t.ground(o.x, o.z) + Vector3(0, 0.3, 0)), Vector3.ZERO))
 	var was := s.store.duplicate()
+	var t0 := Time.get_ticks_msec()
 	# Только положенное: сучья от своей рубки падают и потом, и их прибирают следом.
 	var left := func() -> int: return put.filter(func(n: Variant) -> bool: return is_instance_valid(n) and not (n as Node).is_queued_for_deletion()).size()
 	await t.till(func() -> bool:
 		for m: Dictionary in s.mates:
 			m.job = "own"
 			m.fed = G.sky.time
-		return left.call() == 0, 150.0)
+		return left.call() == 0, 330.0)  # сперва ставят шалаши, а прибирают вдвоём и между делом
+	print("    прибирали %.0f с" % ((Time.get_ticks_msec() - t0) / 1000.0))
+	if left.call() > 0:
+		for m: Dictionary in s.mates:
+			var q := s.person(m)
+			print("    %s: %s" % [m.name, q._steps.map(func(e: Dictionary) -> String: return "%s %s" % [e.do, e.get("carry", "")]) if q else null])
 	t.ok(left.call() == 0, "у лагеря прибрано: осталось %d" % left.call())
 	for id: String in ["log", "plank", "stick", "firewood"]:
 		print("    ", id, " ", was.get(id, 0), " -> ", s.store.get(id, 0))

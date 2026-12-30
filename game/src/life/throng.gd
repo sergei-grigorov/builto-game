@@ -58,14 +58,14 @@ class Stroll extends Brain:
 		var to := Brain.to(q, w.way[w.k])
 		if to.length() < 0.7:
 			w.k += 1
-			return [to, 1.35]
+			return [to, 4.9 if crowd.hurried() else 1.35]
 		_slow += dt
 		if _slow > 1.5:
 			if _was != Vector3.INF and _was.distance_to(w.at) < 0.4:
 				w.k += 1  # упёрся: к следующему углу
 			_was = w.at
 			_slow = 0.0
-		return [to, 1.35]
+		return [to, 4.9 if crowd.hurried() else 1.35]
 
 	## Обидели - дальше он обычный житель деревни, со всеми последствиями.
 	func hurt(q: Person, _who: Node3D) -> void:
@@ -358,7 +358,7 @@ static func _cuts(a: Vector3, b: Vector3, h: Vector2) -> bool:
 ## Сколько народу на улицах в этот час.
 func want() -> int:
 	var v := town.v
-	if v.has("empty") or _star == null:
+	if v.has("empty") or _star == null or hurried():
 		return 0
 	var h := G.sky.hour()
 	var k := 1.0 if h > 7.0 and h < 19.0 else 0.6 if h > 5.6 and h < 21.5 else 0.10
@@ -369,9 +369,47 @@ func want() -> int:
 	return int(minf(MOST[clampi(G.opt.get("quality", 1), 0, 2)], Ruins.alive(v) * 0.45) * k)
 
 
+var _flee := 0  # мс: до этих пор по городу бьют пушки
+var _from := Vector3.ZERO  # и откуда
+var _bolt: Array[Walker] = []  # кто ещё не побежал
+
+
+## Под обстрелом ли город.
+func hurried() -> bool:
+	return Time.get_ticks_msec() < _flee
+
+
+## По городу v бьют: прохожие бегут в дальние от пушек дворы, а новые не выходят. Дорогу ищем двоим за кадр.
+func scatter(v: Dictionary, from: Vector3, ms: int) -> void:
+	if town == null or not is_same(town.v, v) or _star == null:
+		return
+	var fresh := not hurried()
+	_flee = Time.get_ticks_msec() + ms
+	_from = from
+	if fresh:
+		_bolt.assign(walkers.filter(func(w: Walker) -> bool: return w.state != "in"))
+
+
+func _run_off() -> void:
+	for n in 2:
+		if _bolt.is_empty():
+			return
+		var w: Walker = _bolt.pop_back()
+		if w.state == "in" or not w in walkers:
+			continue
+		var to := -1
+		for i in 5:
+			var d: int = _doors[G.rng.randi() % _doors.size()]
+			if to < 0 or _star.get_point_position(d).distance_squared_to(_from) > _star.get_point_position(to).distance_squared_to(_from):
+				to = d
+		send(w, to)
+
+
 func tick(dt: float) -> void:
 	_dt = dt
 	_t -= dt
+	if not _bolt.is_empty() and town and _star and not _doors.is_empty():
+		_run_off()
 	if _t <= 0.0:
 		_t = 0.5
 		_choose()
@@ -519,10 +557,11 @@ func _emerge(w: Walker, first: bool) -> void:
 
 
 ## Новое дело: к кому-нибудь в гости или на площадь поговорить.
-func send(w: Walker) -> void:
+func send(w: Walker, to := -1) -> void:
 	w.spot = -1
-	var to := -1
-	if _posts.size() > 1 and G.rng.randf() < 0.30 and G.sky.hour() < 21.0 and G.sky.hour() > 7.0:
+	if to >= 0:
+		pass
+	elif _posts.size() > 1 and G.rng.randf() < 0.30 and G.sky.hour() < 21.0 and G.sky.hour() > 7.0:
 		w.spot = G.rng.randi() % _posts.size()
 		to = _posts[w.spot]
 	elif G.sky.hour() > 21.0 or G.sky.hour() < 5.6 or Folk.storm():
@@ -593,7 +632,7 @@ func _step(w: Walker, dt: float) -> void:
 		return
 	var to := (w.way[w.k] - w.at) * Vector3(1, 0, 1)
 	var d := to.length()
-	var go := 1.3 * w.size * dt
+	var go := (3.7 if hurried() else 1.3) * w.size * dt
 	if d < maxf(0.25, go):
 		w.k += 1
 		return

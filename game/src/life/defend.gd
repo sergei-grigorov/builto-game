@@ -372,6 +372,8 @@ func drive(q: Person, dt: float) -> Array:
 		b.trip = null
 	if b and q.hearth != Vector3.INF:
 		return Lodger.out(b, q)  # спал дома: сперва в дверь
+	if a.do == "shell":
+		return G.folk.cannonade.flee(q, dt)
 	a.t -= dt
 	a.cry -= dt
 	a.task = ""

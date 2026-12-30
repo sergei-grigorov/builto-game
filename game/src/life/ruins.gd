@@ -5,6 +5,7 @@ class_name Ruins
 ## с проломами, 3 - остатки стен в траве; 8 - стройка, сделанная наполовину.
 
 const SITE := 8
+const BLAST := 3
 const RATE := 0.05  # какую долю домов большого города перекладывают в камень за сутки
 const LOOSE: Array[String] = ["window", "door", "shutter", "lantern_wall", "lantern_post", "candle", "lamp", "lamp_street", "lamp_tin", "lamp_deck", "lamp_anchor", "lamp_dish", "candlestick", "sconce", "chandelier_wheel", "brazier", "cloth", "sailcloth", "rug", "chair", "table", "shelf", "barrel", "sign", "bed", "hammock", "chest", "stove", "bowl"]
 const COVER: Array[String] = ["thatch", "shingle", "tiles", "sheet", "bough", "bough_fir", "hide"]
@@ -14,7 +15,13 @@ static var _kept: Dictionary = {}  # вид -> детали
 
 
 static func stage(key: String) -> int:
-	return int(key[2]) if key.length() > 2 and key[1] == "~" else -1
+	var n := int(key[2]) if key.length() > 2 and key[1] == "~" else -1
+	return n - BLAST if n > BLAST and n <= BLAST + 3 else n
+
+
+## Разбит ядрами, а не временем: копоть вместо мха и больше обломков. В записи это та же стадия, только цифра на три больше.
+static func shelled(key: String) -> bool:
+	return key.length() > 2 and key[1] == "~" and int(key[2]) > BLAST and int(key[2]) <= BLAST + 3
 
 
 static func plain(key: String) -> String:
@@ -44,7 +51,7 @@ static func pieces(key: String) -> Array:
 static func make(key: String) -> Array:
 	var n := stage(key)
 	var list := Quarter.pieces(plain(key))
-	return list if n == 0 else _begun(list) if n == SITE else _worn(list, plain(key), n)
+	return list if n == 0 else _begun(list) if n == SITE else _worn(list, plain(key), n, shelled(key))
 
 
 ## Стройка на полпути: детали идут в том порядке, в каком их кладут.
@@ -56,7 +63,7 @@ static func half(list: Array) -> int:
 	return int(list.size() * 0.55)
 
 
-static func _worn(list: Array, key: String, n: int) -> Array:
+static func _worn(list: Array, key: String, n: int, blast := false) -> Array:
 	var rnd := RandomNumberGenerator.new()
 	rnd.seed = hash(key + "worn")
 	var size := Quarter.size_of(key)
@@ -106,14 +113,14 @@ static func _worn(list: Array, key: String, n: int) -> Array:
 					cut.append_array(_shear(w, crest))
 				left = cut
 			for w: Array in left:
-				out.append(_mossy(w, key, n))
+				out.append(_mossy(w, key, n, blast))
 		elif n == 2:
 			if luck > 0.16 and (at.y < tall * 0.72 or luck > 0.55) and _far(at, holes, 0.8):
 				out.append(q)
 		elif at.y < float(crest.call(at)) and luck > 0.2 and _far(at, holes, 1.0) and at.y < tall * 0.6:
 			out.append(q)
 	out = _held(out)
-	_scatter(out, key, n, size, rnd)
+	_scatter(out, key, n, size, rnd, blast)
 	return out
 
 
@@ -183,13 +190,16 @@ static func _shear(q: Array, crest: Callable) -> Array:
 
 
 ## Мох на камнях: одни позеленели, другие потемнели.
-static func _mossy(q: Array, key: String, n: int) -> Array:
+static func _mossy(q: Array, key: String, n: int, blast := false) -> Array:
 	var k := absi(hash([key, (q[1] as Transform3D).origin.snappedf(0.1)])) % 10
 	var was := Color(str(q[3].paint)) if (q[3] as Dictionary).has("paint") else Color("c9c2b4")
 	if k > (3 if n == 2 else 6) and not (q[3] as Dictionary).has("paint"):
 		return q
 	var d: Dictionary = (q[3] as Dictionary).duplicate()
-	d.paint = was.lerp(Color("76855a") if k % 2 == 0 else Color("8c8778"), 0.35 if n == 2 else 0.6).to_html(false)
+	if blast:
+		d.paint = was.lerp(Color("4a423c") if k % 3 == 0 else Color("8a7c6c"), 0.5 if k % 3 == 0 else 0.25).to_html(false)
+	else:
+		d.paint = was.lerp(Color("76855a") if k % 2 == 0 else Color("8c8778"), 0.35 if n == 2 else 0.6).to_html(false)
 	return [q[0], q[1], q[2], d]
 
 
@@ -218,19 +228,20 @@ static func _held(list: Array) -> Array:
 
 
 ## Обвалившееся лежит внутри и у стен.
-static func _scatter(out: Array, key: String, n: int, size: Vector2, rnd: RandomNumberGenerator) -> void:
+static func _scatter(out: Array, key: String, n: int, size: Vector2, rnd: RandomNumberGenerator, blast := false) -> void:
 	if n < 2:
 		return
 	var stone := key[0] == "s" or key.contains("stone") or key.contains("adobe")
 	var item := "ashlar" if key[0] == "s" else "block" if key.contains("stone") else "adobe" if key.contains("adobe") else "log"
 	if key.contains("tent"):
 		return
-	for i in 5 if n == 2 else 9:
-		var c := Vector3(rnd.randf_range(-0.38, 0.38) * size.x, 0, rnd.randf_range(-0.36, 0.36) * size.y)
+	var wide := 0.52 if blast else 0.38
+	for i in (5 if n == 2 else 9) * (2 if blast else 1):
+		var c := Vector3(rnd.randf_range(-wide, wide) * size.x, 0, rnd.randf_range(-wide, wide - 0.02) * size.y)
 		var turn := Basis(Vector3.UP, rnd.randf() * TAU)
 		if stone and i % 3 != 2:
 			var s := Vector3(rnd.randf_range(0.4, 0.8), rnd.randf_range(0.26, 0.42), rnd.randf_range(0.3, 0.45))
-			out.append(_mossy([item, Transform3D(turn * Basis(Vector3.RIGHT, rnd.randf_range(-0.22, 0.22)), c + Vector3(0, s.y * 0.5 + 0.1, 0)), s, {}], key + str(i), 3))
+			out.append(_mossy([item, Transform3D(turn * Basis(Vector3.RIGHT, rnd.randf_range(-0.22, 0.22)), c + Vector3(0, s.y * 0.5 + 0.1, 0)), s, {}], key + str(i), 3, blast))
 		else:
 			var s := Vector3(rnd.randf_range(1.4, 2.6), 0.2, 0.2)
 			var lean := rnd.randf_range(0.0, 0.5) if i % 2 else 0.0
