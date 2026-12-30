@@ -182,7 +182,8 @@ func _idle() -> void:
 	v.erase("lot")
 	v.erase("site")
 	E.me.queue = []
-	(v.crew as Crew).pile = 0.0
+	if v.has("crew"):
+		(v.crew as Crew).pile = 0.0
 
 
 func _order() -> void:

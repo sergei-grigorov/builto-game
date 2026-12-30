@@ -8,6 +8,7 @@ const HOURS: Array = [[6.6, 8.4], [12.4, 14.0], [18.4, 20.2]]  # завтрак,
 const SEATS := 6  # за одним столом
 const MOST := 4  # столов
 const BOARDS := 8  # досок на стол с двумя лавками
+const SPARE := 4  # столько брёвен оставляют огню, на доски для стола идут те, что сверх
 const SPAN := Vector2(1.9, 2.5)  # сколько места занимает стол с лавками
 const FAR := 70.0  # дальше от стола за едой не бегут
 const SIT := 17.0  # с: сидят за едой
@@ -187,8 +188,10 @@ func back() -> void:
 func build(q: Person) -> Array:
 	if s.camp.is_empty() or _busy() or tables().size() >= clampi(ceili(s.mates.size() / float(SEATS)), 1, MOST) or int(s.camp.get("no_board", 0)) > Time.get_ticks_msec() or not s._camp_next().is_empty():
 		return []
+	if s.mates.size() > 1 and q.brain is Mate and str((q.brain as Mate).m.get("trade", "")) == "cook":
+		return []  # повар стоит у котла, стол сбивают остальные
 	if s.count("plank") < BOARDS:
-		return s._craft(q, "plank") if s.count("log") > 0 and s.job_of(q) == "own" else []
+		return s._craft(q, "plank") if s.count("log") > SPARE and s.job_of(q) == "own" else []
 	var xf := Pitch.spot(s.camp.at, SPAN, 3.3, 13.0, 2.4 + tables().size() * 1.1, 0.7, 2.7, [[s.depot, 2.4]])
 	if xf.origin == Vector3.INF:
 		s.camp.no_board = Time.get_ticks_msec() + 60000  # тесно: позже поищут снова

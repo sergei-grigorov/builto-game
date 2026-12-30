@@ -270,7 +270,7 @@ func _d(t: Node) -> void:
 			var q := s.person(m)
 			if q and q._dine > 0.0 and q._dish != null and q._dish.get_child_count() > 0:
 				got[q._food] = [(q._dish as BoneAttachment3D).bone_name, (q._dish.get_child(0) as MeshInstance3D).mesh]
-		return got.size() == 3, 20.0)
+		return got.size() == 3, 60.0)  # начатое сперва доделывают: с доской на плече за еду не садятся
 	t.ok(got.size() == 3 and got.has("bread") and got.has("stew") and got.has("apple"), "едят разное: %s" % [got.keys()])
 	t.ok(got.size() == 3 and got.bread[1] == G.mesh("bread") and got.apple[1] == G.mesh("apple") and got.stew[1] == G.mesh("stew"), "и в руке именно это")
 	t.ok(got.size() == 3 and got.stew[0] == "handL" and got.bread[0] == "handR", "миску держат левой, хлеб подносят правой")

@@ -221,6 +221,10 @@ func _step(v: Dictionary, shop: Dictionary, o: Dictionary) -> void:
 			var by: Variant = _r(o).get("by")
 			if is_instance_valid(by) and (by as Person)._steps.any(func(e: Dictionary) -> bool: return e.get("order", 0) == int(o.id)) and G.sky.time < float(o.held) + 0.3:
 				return  # катит, и пусть докатит: срок - для тех, кого уже нет
+			if _r(o).has("again") and int(_r(o).again) < 5 and Shops.open_now():
+				if not _await_hands(v, shop, o):
+					_roll_out(v, shop, o, _r(o).from)  # того, кто катил, отвлекли: зовут другого, а не ставят пушку из воздуха
+				return
 			if not _r(o).get("roll", false) or G.sky.time > float(o.held) + 0.06:
 				o.st = "ready"  # загрузились, пока его катили, или катить стало некому: уже на месте
 		"way":
@@ -294,9 +298,13 @@ func _roll_out(v: Dictionary, shop: Dictionary, o: Dictionary, from: Vector3) ->
 		return
 	_r(o).roll = true
 	_r(o).by = q
+	_r(o).from = from
+	var tried := int(_r(o).get("again", 0)) + 1
+	_r(o).erase("again")
+	var left := func() -> void: _r(o).again = tried
 	var near := from + (at - from).normalized() * 1.0
-	q.assign([{"go": from, "r": 1.4, "do": "lift", "t": 1.6, "face": from, "carry": "", "wait": 60.0, "order": int(o.id), "fn": Callable(), "undo": put},
-		{"go": at + (near - at).normalized() * 1.25, "r": 0.7, "do": "drop", "t": 1.0, "face": at, "carry": "cannon" if o.what == "cannon" else Wares.look(o.what, 0), "wait": 120.0, "order": int(o.id), "fn": put, "undo": put}])
+	q.assign([{"go": from, "r": 1.4, "do": "lift", "t": 1.6, "face": from, "carry": "", "wait": 60.0, "order": int(o.id), "fn": Callable(), "undo": left},
+		{"go": at + (near - at).normalized() * 1.25, "r": 0.7, "do": "drop", "t": 1.0, "face": at, "carry": "cannon" if o.what == "cannon" else Wares.look(o.what, 0), "wait": 120.0, "order": int(o.id), "fn": put, "undo": left}])
 
 
 func _lose(v: Dictionary, shop: Dictionary, why: String) -> void:

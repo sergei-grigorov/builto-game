@@ -147,7 +147,11 @@ static func work(s: Squad, q: Person) -> Array:
 		var way := s.front.supply(q, "skiff%d" % int(o.key), c + (o.at as Transform3D).basis.x * 4.6, need)
 		if not way.is_empty():
 			return way
-	if busy.size() >= HANDS:
+	# Считают людей, а не детали: их каждый берёт по четыре, и вместо пятерых строили двое, а прочие стояли.
+	var hands := {}
+	for i: int in busy:
+		hands[busy[i]] = true
+	if hands.size() >= HANDS:
 		return _fetch(s, q, need)
 	var pick := []
 	var step := -1
@@ -170,7 +174,7 @@ static func work(s: Squad, q: Person) -> Array:
 	if not s.spend(due):
 		return _fetch(s, q, due)
 	for i: int in pick:
-		busy[i] = true
+		busy[i] = q.get_instance_id()
 	var held := [true]  # отменяют все шаги разом, а материал вернуть надо один раз
 	var free := func() -> void:
 		for i: int in pick:
