@@ -14,7 +14,8 @@ const PLOT := 330.0  # больше этого плот не свезёт: ну�
 ## вместо судна на рейде принимались за пустую шлюпку, что возила к нему тюки.
 static func craft(s: Squad, out := false) -> Vehicle:
 	var p := G.player
-	for o: Vehicle in [p.vehicle, p.deck, s.rowers.v, s.vessel]:
+	for e: Variant in [p.vehicle, p.deck, s.rowers.v, s.vessel]:
+		var o: Vehicle = e if is_instance_valid(e) else null
 		if _fits(o, s) and o.global_position.distance_to(p.global_position) < NEAR and not (out and things(o).is_empty()):
 			return o
 	var best: Vehicle = null
@@ -277,15 +278,16 @@ static func _bring(s: Squad, v: Vehicle) -> bool:
 	return _row(s, v, at, true)
 
 
-## Где ей встать: вода у лагеря, не занятая другой лодкой.
+## Где ей встать: вода у лагеря, не занятая другой лодкой. Без v - где столкнуть в воду ту, что ещё построят.
 static func _berth(s: Squad, v: Vehicle) -> Vector3:
+	var long := v._len if v else 5.0
 	var w := Squad.bank_of(s.depot, NEAR)
 	if w == Vector3.INF:
 		return w
 	var t := ((w - s.depot) * Vector3(1, 0, 1)).normalized().cross(Vector3.UP)
 	for k: float in [0.0, 5.0, -5.0, 9.0, -9.0, 14.0, -14.0]:
 		var p := Squad.bank_of(s.depot + t * k, NEAR) if k != 0.0 else w
-		if p != Vector3.INF and G.game.vehicles.get_children().all(func(n: Node) -> bool: return n == v or not n is Vehicle or (n as Vehicle).lost or G.flat((n as Vehicle).global_position - p).length() > ((n as Vehicle)._len + v._len) * 0.5 + 1.0):
+		if p != Vector3.INF and G.game.vehicles.get_children().all(func(n: Node) -> bool: return n == v or not n is Vehicle or (n as Vehicle).lost or G.flat((n as Vehicle).global_position - p).length() > ((n as Vehicle)._len + long) * 0.5 + 1.0):
 			return p
 	return w
 
@@ -511,7 +513,8 @@ static func _more(s: Squad, v: Vehicle) -> Array:
 	if o.has("built"):
 		return _wait(s, Lang.t("Больше не влезает, на берегу осталось %d кг") % roundi(_left(s)))
 	var men := s.mates.filter(func(m: Dictionary) -> bool: return m.job == "stow")
-	var kind := "boat" if many and BoatOrder.lay(s, s.depot) == "" else "raft" if RaftOrder.lay(s, false) == "" else ""
+	var slip := _berth(s, null)  # не там, где стоит первая: столкнули бы одну на другую
+	var kind := "boat" if many and BoatOrder.lay(s, slip if slip != Vector3.INF else s.depot) == "" else "raft" if RaftOrder.lay(s, false) == "" else ""
 	if kind == "":
 		return _wait(s, Lang.t("Больше не влезает, на берегу осталось %d кг") % roundi(_left(s)))
 	G.say((Lang.t("%s: в шлюпку больше не влезает. Построим вторую под остальное") if kind == "boat" else Lang.t("%s: в шлюпку больше не влезает. Свяжем плот под остальное и поведём его следом")) % s.word(), "ok")

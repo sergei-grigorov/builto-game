@@ -535,9 +535,10 @@ func _afloat(t: Node, P: Player) -> void:
 	await t.till(func() -> bool: return s.stowing.has("after") or s.stowing.is_empty(), 200.0)
 	t.ok(s.stowing.get("after", {}).get("kind", "") == "boat" and not s.skiff.is_empty(), "остаток %d кг: взялись строить вторую" % int(Stowage._left(s)))
 	# Строят её минут пять (см. crew): тут ставим готовую на то же место, где её столкнули бы в воду.
-	var slip: Vector3 = (s.skiff.at as Transform3D).origin
+	var slip: Vector3 = Squad.bank_of((s.skiff.at as Transform3D).origin, 45.0)
+	print("    стапель у воды в %.1f м от первой" % G.flat(slip - v.global_position).length())
 	BoatOrder.drop(s)
-	var next := _spawn_boat(Squad.bank_of(slip, 45.0) + out * 1.5, out)
+	var next := _spawn_boat(slip + out * 1.5, out)
 	for i in 400:
 		await t.sec(1.0)
 		if _swim(s) > swim:
@@ -560,11 +561,12 @@ func _afloat(t: Node, P: Player) -> void:
 		await t.till(func() -> bool: return s.rowers.men.size() > 0 and s.consort.men.size() > 0 and (s.rowers._in + s.consort._in).all(func(b: bool) -> bool: return b), 60.0)
 		t.ok(s.consort.v == two and s.consort.men.size() >= 1 and s.rowers.men.size() >= 1, "у второй шлюпки свои гребцы: %d и %d" % [s.rowers.men.size(), s.consort.men.size()])
 		var from := two.global_position
+		print("    места второй: ", s.consort._place.map(func(a: Dictionary) -> int: return int(a.row)), " сидят на ", s.consort._sit, " пар вёсел ", two.rows.size())
 		var goal: Vector3 = v.global_position + out * 45.0
 		print("    ", s.rowers.row_to(goal))
 		for i in 18:
 			await t.till(func() -> bool: return s.rowers.to == Vector3.INF, 10.0)
-			print("      первая ", v.global_position.snappedf(0.1), " воды %.2f из %.2f, вес %d, затонула %s, глубина %.2f, ход " % [v.water, v._room, int(v.mass), v.sunk, Pilot.depth(v.global_position)], v.linear_velocity.snappedf(0.1), ", вторая ", two.global_position.snappedf(0.1), " ход ", two.linear_velocity.snappedf(0.1), " газ %.2f" % two.throttle, " куда ", s.consort.to.snappedf(0.1))
+			print("      первая ", v.global_position.snappedf(0.1), " воды %.2f из %.2f, вес %d, затонула %s, глубина %.2f, ход " % [v.water, v._room, int(v.mass), v.sunk, Pilot.depth(v.global_position)], v.linear_velocity.snappedf(0.1), ", вторая ", two.global_position.snappedf(0.1), " ход ", two.linear_velocity.snappedf(0.1), " газ %.2f, ведут %s, стоит %s, на плаву %s, гребут парами %s, сила %.2f" % [two.throttle, two.driven, two.moored, two._afloat, two._hands.keys(), two.row_power], " куда ", s.consort.to.snappedf(0.1))
 			if s.rowers.to == Vector3.INF:
 				break
 		await t.sec(14.0)
