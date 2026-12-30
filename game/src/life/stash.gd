@@ -2,6 +2,7 @@ class_name Stash
 extends Node3D
 ## Запас отряда на земле: штабели из настоящих вещей вокруг склада лагеря. Брёвна и доски можно взять прямо из штабеля и
 ## положить обратно, о штабель спотыкаются. Сколько чего есть, знает Squad.store, здесь только вид и место.
+## Такие же штабели лежат у самой стройки, см. Front.
 
 ## Что держат штабелями, а не в ящиках. По порядку важности: места рядом со складом немного.
 const PILED: Array[String] = ["log", "log_birch", "log_clean", "plank", "beam", "stone", "block", "firewood", "brick", "clay", "bamboo", "stick"]
@@ -9,6 +10,7 @@ const MOST := 7  # штабелей у склада
 const REACH := 170.0  # дальше штабель не виден
 
 var squad: Squad
+var front: Front = null  # штабели у стройки, а не склад
 var _piles := {}  # что -> Heap
 var _at := Vector3.INF
 
@@ -30,7 +32,7 @@ class Pile extends SitePile:
 
 	func label() -> String:
 		var s := (crew as Stash).squad
-		return Lang.t("Запас: %s") % Lang.low(s.word()) + "\n%s ×%d" % [Items.title(id), s.count(id)]
+		return Lang.t("Запас: %s") % Lang.low(s.word()) + "\n%s ×%d" % [Items.title(id), (crew as Stash).shown(id)]
 
 	func options(a: Acts) -> void:
 		var s := (crew as Stash).squad
@@ -42,24 +44,24 @@ class Pile extends SitePile:
 			a.list.append(Acts.act(Lang.t("Положить в запас"), what, "put", 0.4, func() -> void:
 				var n := int(bag.hand().get("n", 1))
 				if bag.hand().get("id", "") == what:
-					s.add(what, n)
+					(crew as Stash).change(what, n)
 					G.folk.culprit.gave(s, what, n)
 					bag.slots[bag.sel] = {}
 					bag.touch()
 					G.snd.at("place_wood", global_position, -4.0), true))
 		if Hands.on_shoulder({"id": what, "n": 1}):
 			a.list.append(Acts.act(Lang.t("Взвалить") if not Ration.foreign(s) else Lang.t("Стащить"), "@hand", "take", 0.6, func() -> void:
-				if s.count(what) > 0 and a.shoulder({"id": what, "n": 1}):
-					s.add(what, -1)
+				if mini(s.count(what), (crew as Stash).shown(what)) > 0 and a.shoulder({"id": what, "n": 1}):
+					(crew as Stash).change(what, -1)
 					G.folk.culprit.took(s, what, 1), true))
 		else:
 			a.list.append(Acts.act(Lang.t("Взять") if not Ration.foreign(s) else Lang.t("Стащить"), "@hand", "take", 0.4, func() -> void:
 				var one := Items.weight({"id": what, "n": 1})
-				var n := mini(mini(s.count(what), 6), mini(bag.room_for({"id": what, "n": 1}), int(maxf(0.0, Bag.LIMIT - bag.weight()) / maxf(one, 0.01))))
+				var n := mini(mini(mini(s.count(what), (crew as Stash).shown(what)), 6), mini(bag.room_for({"id": what, "n": 1}), int(maxf(0.0, Bag.LIMIT - bag.weight()) / maxf(one, 0.01))))
 				if n <= 0:
 					G.say(Lang.t("Рюкзак полон"), "bad")
 					return
-				s.add(what, -n)
+				(crew as Stash).change(what, -n)
 				bag.gain({"id": what, "n": n}, global_position)
 				G.folk.culprit.took(s, what, n), true))
 		if Ration.foreign(s):
@@ -67,29 +69,51 @@ class Pile extends SitePile:
 		a.list.append(Acts.act(Lang.t("Весь запас"), "chest", "", 0.0, func() -> void: G.hud.open("chest", Keep.Pool.new(s, "", global_position))))
 
 
-func _init(s: Squad) -> void:
+func _init(s: Squad, near: Front = null) -> void:
 	squad = s
+	front = near
+
+
+## Сколько этого лежит именно здесь.
+func shown(what: String) -> int:
+	return squad.front.shown(what, front != null)
+
+
+## Игрок положил или взял отсюда.
+func change(what: String, n: int) -> void:
+	squad.add(what, n)
+	if front:
+		front.have[what] = maxi(0, int(front.have.get(what, 0)) + n)
+
+
+## Где лежит штабель этого. INF - нет такого.
+func spot_of(what: String) -> Vector3:
+	var h: Variant = _piles.get(what)
+	return (h as Node3D).global_position if is_instance_valid(h) else Vector3.INF
 
 
 ## Игрок положил бревно прямо в штабель.
 func gift(st: Dictionary) -> void:
-	squad.add(st.id, int(st.get("n", 1)))
+	change(st.id, int(st.get("n", 1)))
 
 
 func store() -> Vector3:
-	return squad.depot
+	return front.at if front else squad.depot
 
 
 func show_all() -> void:
-	var c := squad.depot
+	var c := store()
 	if c == Vector3.INF or c.distance_to(G.player.global_position) > REACH:
 		hide_all()
 		return
 	if _at == Vector3.INF or _at.distance_to(c) > 1.0:
 		hide_all()
 		_at = c
-	for what: String in PILED:
-		var n := squad.count(what)
+	var kinds: Array = PILED
+	if front:
+		kinds = front.have.keys() + front.gone.filter(func(e: Dictionary) -> bool: return e.front and not front.have.has(e.id)).map(func(e: Dictionary) -> String: return e.id)
+	for what: String in kinds + _piles.keys().filter(func(k: String) -> bool: return not k in kinds):
+		var n := shown(what)
 		var h: Pile = _piles.get(what)
 		if n <= 0:
 			if h:
@@ -151,6 +175,11 @@ static func _seat(p: Vector3, f: Vector2) -> Transform3D:
 
 
 func _free(xf: Transform3D, f: Vector2) -> bool:
+	return Stash.room(xf, f, rects())
+
+
+## Свободно ли здесь под штабель. taken - что уже занято: [где, след]
+static func room(xf: Transform3D, f: Vector2, taken: Array) -> bool:
 	if absf(xf.basis.x.y) > 0.3:
 		return false
 	var dots: Array[Vector3] = []
@@ -160,7 +189,7 @@ func _free(xf: Transform3D, f: Vector2) -> bool:
 			if G.world.water_level(q.x, q.z) > -900.0 or absf(G.world.top(q.x, q.z) - q.y) > 0.45:
 				return false
 			dots.append(q)
-	for r: Array in rects():
+	for r: Array in taken:
 		var d: Vector3 = (r[0] as Transform3D).affine_inverse() * xf.origin
 		if absf(d.x) < ((r[1] as Vector2).x + f.x) * 0.5 + 0.35 and absf(d.z) < ((r[1] as Vector2).y + f.y) * 0.5 + 0.45:
 			return false

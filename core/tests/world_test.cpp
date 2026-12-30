@@ -1000,6 +1000,28 @@ Ring ring_of(const World& w, float px, float pz, float r) {
 }
 } // namespace
 
+TEST_CASE("Горсть за горстью яма углубляется, где бы ни встал между точками земли: крошки с краёв её не держат") {
+    for (int k = 0; k < 9; ++k) {
+        World w(7, 7);
+        w.set_soft(true);
+        const float x = 75.71442F, z = 45.7617F, px = x + 0.17F * static_cast<float>(k % 3),
+                    pz = z + 0.17F * static_cast<float>(k / 3);
+        for (int i = 0; i < 5; ++i)
+            (void)w.pour({x, w.top(x, z) + 0.1F, z}, 0.5F, M_DIRT);
+        const float was = w.top(px, pz);
+        int hits = 0;
+        for (; hits < 40 && w.top(px, pz) > was - 1.2F; ++hits) {
+            const float y = w.top(px, pz);
+            EditResult e;
+            for (float r = 0.3456F; e.cut <= 0.02F && e.blocked == 0 && r < 0.69F; r += 0.09F)
+                e = w.dig({px, y - r * 0.42F, pz}, r, 0.2F, 1.15F);
+        }
+        CAPTURE(k);
+        CAPTURE(was - w.top(px, pz));
+        CHECK(hits < 40);
+    }
+}
+
 TEST_CASE("Край ямы - замкнутое кольцо: и у выкопанной руками на стыке плиток, и у траншеи") {
     // Те же удары, что в прогоне dig до кадров d_edge: яма лежит поперёк границы плиток z = 32.
     World w(7, 7);
@@ -1145,21 +1167,28 @@ TEST_CASE("Мелкая сетка земли: та же поверхность,
     CHECK(fine.pos.size() == 25 * 3); // общее ребро у двух треугольников одно
     CHECK(fine.uv.size() == 25 * 2);
     CHECK(fine.turf.size() == 25 * 4);
-    float area = 0;
-    for (std::size_t t = 0; t < fine.idx.size(); t += 3) {
-        auto p = [&](std::size_t k) {
-            const auto v = static_cast<std::size_t>(fine.idx[t + k]) * 3;
-            return Vec3{fine.pos[v], fine.pos[v + 1], fine.pos[v + 2]};
-        };
-        const Vec3 a = p(0), b = p(1), c = p(2);
-        // Обход тот же, что у исходной сетки: знак площади у всех один.
-        const float s = ((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)) / 2;
-        CHECK(s < 0);
-        area -= s;
-    }
-    CHECK(area == doctest::Approx(2.0F));
+    auto covered = [](const MeshData& d) {
+        float area = 0;
+        for (std::size_t t = 0; t < d.idx.size(); t += 3) {
+            auto p = [&](std::size_t k) {
+                const auto v = static_cast<std::size_t>(d.idx[t + k]) * 3;
+                return Vec3{d.pos[v], d.pos[v + 1], d.pos[v + 2]};
+            };
+            const Vec3 a = p(0), b = p(1), c = p(2);
+            // Обход тот же, что у исходной сетки: знак площади у всех один.
+            const float s = ((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)) / 2;
+            CHECK(s < 0);
+            area -= s;
+        }
+        return area;
+    };
+    CHECK(covered(fine) == doctest::Approx(2.0F));
     CHECK(relief(m, {4, 0, 0}, {8, 4, 4}, {4, 3, 8}).mesh.idx.empty());
-    CHECK(relief(m, {0, 0, 0}, {4, 4, 4}, {4, 3, 8}).mesh.idx.size() == (2 * 16 + 2 * 9) * 3);
+    // Земля рядом режется реже камня, а общее ребро делит, как он: закрыто всё, без щелей и нахлёста.
+    const MeshData both = relief(m, {0, 0, 0}, {4, 4, 4}, {4, 3, 8}).mesh;
+    CHECK(covered(both) == doctest::Approx(4.0F));
+    CHECK(both.idx.size() > 2 * 16 * 3);
+    CHECK(both.idx.size() <= (2 * 16 + 2 * 12) * 3);
 }
 
 TEST_CASE("Земля делится по видам, а бугры мелкой сетки лежат в пределах") {

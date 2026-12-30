@@ -80,6 +80,7 @@ struct EditResult {
     std::unordered_set<ChunkKey, KeyHash> chunks; // где менялись точки
     std::unordered_set<ChunkKey, KeyHash> parts; // какие части 8 м построить заново
     float blocked = 0; // сколько не поддалось инструменту
+    float cut = 0;     // сколько срезал сам удар, без того, что осыпалось с краёв
 };
 
 struct Roof {

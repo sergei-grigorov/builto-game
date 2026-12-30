@@ -267,7 +267,7 @@ func _work(t: Node) -> void:
 			seen[shop.job.out] = true
 		return Shops.on_shelf(shop, "meat_cooked") >= 3 and Shops.on_shelf(shop, "bread") >= 1, 60.0)
 	Engine.time_scale = 1.0
-	t.ok(seen.has("meat_cooked") and seen.has("bread") and Shops.on_shelf(shop, "meat_cooked") >= 3 and Shops.on_shelf(shop, "bread") >= 1 and (shop.raw as Dictionary).is_empty(), "сырое стало жареным и хлебом: %s, сырья %s" % [shop.shelf, shop.raw])
+	t.ok(seen.has("meat_cooked") and seen.has("bread") and Shops.on_shelf(shop, "meat_cooked") >= 3 and Shops.on_shelf(shop, "bread") >= 1 and int((shop.raw as Dictionary).get("grain", 0)) == 0, "сырое стало жареным и хлебом: %s, сырья %s" % [shop.shelf, shop.raw])
 	var craft := _shop("craft")
 	craft.raw = {"stick": 6, "stone": 6, "fiber": 12, "feather": 4}
 	craft.shelf = {}

@@ -381,12 +381,12 @@ static func _deck_on(p: Build.Piece, top: float) -> float:
 
 
 ## След одной детали. Пусто - через неё перешагивают, проходят под ней или по ней ходят.
-static func _foot(p: Build.Piece) -> Array:
+static func _foot(p: Build.Piece, soil := INF) -> Array:
 	if Shaped.of(p.data) or p.item in ["rug", "rope", "hammock"]:
 		return []
 	var b := p.xf.basis
 	var o := p.xf.origin
-	var g := G.world.top(o.x, o.z)
+	var g := minf(G.world.top(o.x, o.z), soil)
 	var hy := (absf(b.x.y) * p.size.x + absf(b.y.y) * p.size.y + absf(b.z.y) * p.size.z) * 0.5
 	if o.y + hy - g < LOW or o.y - hy - g > TALL:
 		return []

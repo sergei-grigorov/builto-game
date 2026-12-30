@@ -13,6 +13,10 @@ var v: Dictionary
 var pile := 0.0
 var heap: SitePile
 var gifts: Gifts
+var staples: Staples  # доски, брусья и камень у стройки и у судна в починке
+var _mix := {}  # из чего сейчас состоит запас, кроме сырья: что -> штук
+var _mix_t := 0.0
+var _rest := 0.0  # сколько из него остаётся сырьём
 var fare: Fare
 var _spot := Transform3D.IDENTITY  # где лежит куча
 var _spot_at := Vector3.INF  # у какой стройки
@@ -29,6 +33,8 @@ func setup(village: Dictionary) -> void:
 	add_child(heap)
 	gifts = Gifts.new(self)
 	add_child(gifts)
+	staples = Staples.new(self)
+	add_child(staples)
 	over.host = self
 	over.restore(v.get_or_add("rafts", []))
 	fare = Fare.new(self)
@@ -103,6 +109,47 @@ static func cost(q: Array) -> float:
 	return clampf(s.x * s.y * s.z * 2.6, 0.12, 3.0) if not str(q[0]) == "block" or s.x < 2.0 else 2.0
 
 
+## Запас стройки - уже не одни брёвна: что пойдёт следующим, то напилено, наколото и лежит своими штабелями, сколько его уйдёт.
+func _sort(dt: float) -> void:
+	_mix_t -= dt
+	if _mix_t > 0.0 and not is_equal_approx(_rest, pile) and _mix.is_empty():
+		_rest = pile
+	if _mix_t > 0.0:
+		return
+	_mix_t = 1.0
+	_mix = {}
+	_rest = pile
+	if v.has("site") and not v.has("tear"):
+		var left := pile
+		for i in mini((v.queue as Array).size(), 90):
+			var e: Array = v.queue[i]
+			var id := str(e[0])
+			var c := cost(e)
+			if left < c:
+				break
+			left -= c
+			if id == raw() or not (_mix.has(id) or _mix.size() < Staples.KINDS and Staples.fits(id)):
+				continue
+			_mix[id] = int(_mix.get(id, 0)) + 1
+			_rest -= c
+		staples.lay("site", v.site, _mix, _beside)
+	staples.tick()
+
+
+## Место под новый штабель - рядком с кучей стройки. Не вышло - где угодно вокруг неё, но искать так дорого.
+func _beside(id: String) -> Transform3D:
+	var o := place()
+	var f := SitePile.foot(id)
+	var out := (o.basis.z * Vector3(1, 0, 1)).normalized()
+	var step := (SitePile.foot(raw()).y + f.y) * 0.5 + 0.55
+	for k in 4:
+		for e: float in [1.0, -1.0]:
+			var xf := gifts._seat(o.origin + out * e * (step + k * 1.7), out, f)
+			if G.flat(xf.origin - gifts.site()).length() > gifts._core() + f.y * 0.5 + 0.4 and gifts._score(xf, f, true) >= 0.0:
+				return xf
+	return gifts.find(id)
+
+
 ## Сколько ещё нужно на всю стройку сверх того, что подарено.
 func need() -> float:
 	var n := 0.0
@@ -169,7 +216,8 @@ func _process(dt: float) -> void:
 	if v.has("site") and _spot_at != v.site and heap.amount() > 0:
 		place()
 	v.pile = pile
-	heap.show_pile(raw(), pile)
+	_sort(dt)
+	heap.show_pile(raw(), _rest)
 	c = Laps.cut(&"артель: куча", c)
 	over.tick(dt)
 	Laps.shut(&"артель: переправа", c)
@@ -412,10 +460,12 @@ func lay() -> Array:
 		steps.append({"go": Gifts.side(xf, src[0].id, stand), "r": 1.2, "wait": 14.0, "do": "lift", "t": 0.4, "face": xf.origin, "carry": "", "fn": Callable()})
 	elif not Rim.hidden(p):
 		# Своё берут из кучи стройки и несут на плече, а не достают из воздуха.
-		steps.append({"go": store(), "r": 1.9, "wait": 14.0, "do": "lift", "t": 0.5, "face": place().origin, "carry": "", "fn": Callable()})
+		var mine := staples.at("site", str(got[0][0]))
+		var by := Gifts.side(mine[0], str(got[0][0]), stand) if not mine.is_empty() else store()
+		steps.append({"go": by, "r": 1.9 if mine.is_empty() else 1.3, "wait": 14.0, "do": "lift", "t": 0.5, "face": place().origin if mine.is_empty() else (mine[0] as Transform3D).origin, "carry": "", "fn": Callable()})
 	for i in got.size():
 		var e: Array = got[i]
-		steps.append({"curb": (e[3] as Dictionary).get("ring", false), "go": stand if i == 0 else Vector3.INF, "r": 1.5, "do": "build", "t": 0.9 if not large else 0.3, "face": e[1].origin, "carry": str(src[0].id) if i == 0 and not src.is_empty() else raw() if i == 0 and not steps.is_empty() else "", "undo": func() -> void: G.folk._put(v, e), "fn": func() -> void:
+		steps.append({"curb": (e[3] as Dictionary).get("ring", false), "go": stand if i == 0 else Vector3.INF, "r": 1.5, "do": "build", "t": 0.9 if not large else 0.3, "face": e[1].origin, "carry": str(src[0].id) if i == 0 and not src.is_empty() else (str(e[0]) if Staples.fits(str(e[0])) else raw()) if i == 0 and not steps.is_empty() else "", "undo": func() -> void: G.folk._put(v, e), "fn": func() -> void:
 			G.folk._put(v, e)
 			G.snd.at("place_wood" if Items.get_def(e[0]).get("part", {}).get("stuff", "wood") == "wood" else "place_stone", (e[1] as Transform3D).origin, -6.0)
 			if (v.queue as Array).is_empty() and i == got.size() - 1:

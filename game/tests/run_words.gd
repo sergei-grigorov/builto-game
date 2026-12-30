@@ -45,7 +45,7 @@ func run(t: Node, seed_v: int) -> void:
 	for h in hands:
 		h.wait_to_finish()
 	t.ok(said.min() > 1000, "язык меняют, а рабочие потоки читают слова: %s" % str(said))
-	# Язык меняется на ходу, без перезапуска и без задержки, и запоминается.
+	# Язык меняется на ходу, без перезапуска, и запоминается. Кадр при этом не ждёт: слова читает рабочий поток.
 	var was := Lang.code
 	var worst := 0
 	for k: Array in Lang.all():
@@ -55,10 +55,11 @@ func run(t: Node, seed_v: int) -> void:
 		if DisplayServer.get_name() != "headless":
 			await RenderingServer.frame_post_draw  # без отрисовки этого сигнала не бывает
 		worst = maxi(worst, (Time.get_ticks_usec() - from) / 1000)
+		await t.till(func() -> bool: return Lang.code == k[0] and not Options._turning, 8.0)
 		t.ok(Lang.code == k[0] and G.opt.lang == k[0] and (k[0] == "ru" or Items.title("axe_stone") != "Каменный топор") and (k[0] == "ru" or Squad.ROLES.look != "вперёдсмотрящий"), "язык %s: %s, %s" % [k[1], Items.title("axe_stone"), Squad.ROLES.look])
-	print("    самое долгое переключение, мс: ", worst)
+	print("    самый долгий кадр после касания, мс: ", worst)
 	_tap(Lang.all().filter(func(k: Array) -> bool: return k[0] == was)[0][1])
-	await t.sec(0.2)
+	await t.till(func() -> bool: return Lang.code == was and not Options._turning, 8.0)
 	t.ok(Lang.code == was, "язык вернулся: " + was)
 	SettingsBox.tab = "view"
 	G.hud.open("guide")

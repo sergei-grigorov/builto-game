@@ -490,7 +490,11 @@ func _week(k: int) -> void:
 	Kin.spy = Callable()
 	print("    по причинам: ", sums)
 	_ledger(v, had, sums)
-	T.ok(int(v.pop) >= pop - 1, "деревня не тает: было %d, стало %d, %s" % [pop, int(v.pop), sums])
+	# Разорили на войне - люди уходят по праву: здесь смотрим, не тает ли она сама по себе.
+	var fled := 0
+	for why: String in sums:
+		fled += int(sums[why]) if why.contains("war.") or why.contains("fate.") and sums.keys().any(func(o: String) -> bool: return o.contains("war.")) else 0
+	T.ok(int(v.pop) + fled >= pop - 1, "деревня не тает: было %d, стало %d, %s" % [pop, int(v.pop), sums])
 	var n := G.folk.defend.lost.size()
 	T.ok(n <= 2, "за неделю от зверей погибло: %d, тревог %d, жителей было %d, стало %d" % [n, G.folk.defend.raids, pop, int(v.pop)])
 

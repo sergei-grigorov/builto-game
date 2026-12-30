@@ -325,7 +325,7 @@ static func spit(all: Array[Fire], home: Vector3) -> Fire:
 static func hoist(c: Creature, undo: Callable, fn: Callable) -> Dictionary:
 	var box := {"it": c, "hide": 0}
 	var p := c.global_position
-	return {"go": p, "r": 1.35 + c.length() * 0.3, "late": true, "do": "cut", "t": 3.4, "face": p, "carry": "", "undo": undo, "each": func() -> bool:
+	return {"go": p, "r": 1.35 + c.length() * 0.3, "late": true, "do": "cut", "flesh": c.length(), "tool": "knife", "t": 3.4, "face": p, "carry": "", "undo": undo, "each": func() -> bool:
 			if not is_instance_valid(box.it) or (box.it as Creature).is_queued_for_deletion():
 				return true
 			var o := box.it as Creature
@@ -422,7 +422,7 @@ static func roast(q: Person, f: Fire, p: Vector3, st: Dictionary, s: Squad, bite
 				q._steps.clear()
 				return
 			G.say(Lang.t("%s: готово, %s с вертела! Кто голоден - к огню") % [q.pname, Lang.low(Species.ALL[st.kind].n)], "ok")})
-	steps.append({"go": Vector3.INF, "r": 1.6, "late": true, "do": "cut", "t": 40.0, "face": p, "carry": "", "undo": undo, "each": func() -> bool:
+	steps.append({"go": Vector3.INF, "r": 1.6, "late": true, "do": "cut", "flesh": 1.0, "hung": true, "tool": "knife", "t": 40.0, "face": p, "carry": "", "undo": undo, "each": func() -> bool:
 			if not is_instance_valid(box.f) or (box.f as Fire).slots.is_empty():
 				return true
 			var e: Dictionary = (box.f as Fire).slots[0].st

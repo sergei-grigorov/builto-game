@@ -55,13 +55,14 @@ func _logs(t: Node, v: Dictionary) -> void:
 	var f: Vector3 = v.fire
 	var out := (P.global_position - f) * Vector3(1, 0, 1)
 	var at: Vector3 = t.open(f + out.normalized() * 6.5)
+	var mine: Array[int] = []  # только эти шесть: рядом лежат и свежие брёвна самих лесорубов
 	for i in 6:
 		var p := at + out.normalized().cross(Vector3.UP) * (i * 0.5 - 1.2)
 		p.y = G.world.top(p.x, p.z) + 0.2
-		G.loose.spawn({"id": "log", "n": 1}, Transform3D(Basis(Vector3.UP, atan2(out.x, out.z) + PI * 0.5), p), Vector3.ZERO)
+		mine.append(G.loose.spawn({"id": "log", "n": 1}, Transform3D(Basis(Vector3.UP, atan2(out.x, out.z) + PI * 0.5), p), Vector3.ZERO).get_instance_id())
 	var steps := {}
 	var hands := {}
-	var loose := func() -> int: return G.loose.get_children().filter(func(n: Node) -> bool: return n is LooseItem and not n.is_queued_for_deletion() and (n as LooseItem).st.id == "log").size()
+	var loose := func() -> int: return mine.filter(func(i: int) -> bool: return is_instance_id_valid(i) and not (instance_from_id(i) as Node).is_queued_for_deletion()).size()
 	var first := -1.0
 	var begun := -1.0
 	var t0 := Time.get_ticks_msec()
@@ -111,6 +112,7 @@ func _logs(t: Node, v: Dictionary) -> void:
 
 ## Подобрал своё обратно, положил снова: имя не растёт, пока никто не взял. И что житель выронил, второй раз не в счёт.
 func _again(t: Node, v: Dictionary, c: Crew) -> void:
+	G.sky.time = floorf(G.sky.time) + 0.40  # до обеда далеко: с полудня до часу чужого не носят
 	var r0 := int(v.rep)
 	var p: Vector3 = t.open(v.fire + Vector3(5, 0, 5))
 	p.y = G.world.top(p.x, p.z) + 0.3
@@ -128,7 +130,7 @@ func _again(t: Node, v: Dictionary, c: Crew) -> void:
 		if not is_instance_id_valid(i):
 			return true
 		at[0] = (instance_from_id(i) as Node3D).global_position
-		return false, 60.0)
+		return false, 120.0)  # все при деле: поднимет тот, кто первым кончит своё
 	q.assign(G.folk.people.filter(func(o: Person) -> bool: return is_instance_valid(o) and o.village == v and not o._steps.is_empty() and o._steps[0].do == "drop" and o._steps[0].carry == "log" and o.global_position.distance_to(at[0]) < 5.0))
 	if q.is_empty():
 		_why(v, at[0])
@@ -160,6 +162,7 @@ func _why(v: Dictionary, at: Vector3) -> void:
 
 ## Своё у своей постройки не трогают, а как разобрал её - забирают.
 func _mine(t: Node, v: Dictionary) -> void:
+	G.sky.time = floorf(G.sky.time) + 0.40
 	var p: Vector3 = v.fire + Vector3(-6, 0, 6)
 	p.y = G.world.top(p.x, p.z)
 	var id: int = G.build.add("log", Transform3D(Basis.IDENTITY, p + Vector3(0, 0.16, 0)), Vector3(4, 0.32, 0.32), {}, true)

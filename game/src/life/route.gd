@@ -131,6 +131,20 @@ static func stacks(v: Dictionary) -> Array:
 	for g: Dictionary in v.get("given", []):
 		if float(g.n) > 0.5:
 			out.append(_rect(G.arr_xf(g.xf), SitePile.foot(g.id)))
+	for r: Array in (c as Crew).staples.rects():
+		out.append(_rect(r[0], r[1]))
+	return out
+
+
+## Загоны деревни. Кто сам внутри или идёт внутрь, перелезает жерди, а остальные идут мимо, см. Person._past_pens.
+static func pens(v: Dictionary, from: Vector3, to: Vector3) -> Array:
+	var out := []
+	for o in Person._pens_in(v):
+		if G.flat(o - from).length() > LOOK:
+			continue
+		var r := slab(Transform3D(Basis(Vector3.UP, atan2(o.x - v.p.x, o.z - v.p.z)), o), 2.8, 2.4)
+		if gap(r, from) > 0.0 and gap(r, to) > 0.0:
+			out.append(r)
 	return out
 
 
@@ -174,7 +188,7 @@ static func tick(us: int) -> void:
 		if j.has("to"):
 			var to: Vector3 = j.to
 			Mill.add(func() -> void:
-				var out := _fuse(list).filter(func(r: Array) -> bool: return gap(r, to) > 0.05)
+				var out := _fuse(list, to)
 				(func() -> void:
 					_sent.erase(key)
 					if _posts.size() > 60:
@@ -195,6 +209,13 @@ static func _post(list: Array, p: Build.Piece, to: Vector3) -> void:
 	if p.item == "door" or p.data.has("gate"):
 		return
 	var e := Detour._foot(p)
+	if e.is_empty() and p.size.x * p.size.z > 1.5 and absf(p.xf.basis.y.y) > 0.9:
+		# Цоколь на склоне: у середины через него перешагнут, а у нижнего угла он по пояс.
+		var low := INF
+		for k: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(-0.5, 0.5), Vector2(0.5, 0.5)]:
+			var c := p.xf * Vector3(p.size.x * k.x, 0, p.size.z * k.y)
+			low = minf(low, G.world.top(c.x, c.z))
+		e = Detour._foot(p, low)
 	if not e.is_empty() and gap(e, to) > 0.05:
 		list.append(e)
 
@@ -219,7 +240,7 @@ static func posts(to: Vector3) -> Array:
 
 
 ## Детали встык - одна преграда, а два столба по краям прохода - две: слей их вместе, и проход закрылся бы, а с ним пропали бы и столбы.
-static func _fuse(foot: Array) -> Array:
+static func _fuse(foot: Array, to: Vector3) -> Array:
 	foot.sort_custom(func(a: Array, b: Array) -> bool: return float(a[1]) * float(a[2]) > float(b[1]) * float(b[2]))
 	var out := []
 	for r: Array in foot:
@@ -235,6 +256,8 @@ static func _fuse(foot: Array) -> Array:
 				continue
 			var c: Transform3D = (o[3] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3((a.x + z.x) * 0.5, 0, (a.y + z.y) * 0.5))
 			best = Detour._slab(c, (z.x - a.x) * 0.5, (z.y - a.y) * 0.5, r[5])
+			if gap(best, to) <= 0.05:
+				continue  # вместе накрыли бы само место у крыльца, и цоколь выпал бы из преград целиком
 			into = i
 			break
 		if into < 0:
