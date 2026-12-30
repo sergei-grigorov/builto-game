@@ -80,6 +80,10 @@ static func work(s: Squad, q: Person) -> Array:
 	if o.has("v") and v == null:
 		drop(s)
 		return []
+	if v == null:
+		var way := s.front.supply(q, "raft", dry + (dry - at).normalized() * 3.4, {"log": maxi(0, size(s) - (o.logs as Array).size() - int(o.get("busy", 0)))})
+		if not way.is_empty():
+			return way
 	var by := dry.lerp(at, 0.35) + Vector3(G.rng.randf_range(-0.8, 0.8), 0, G.rng.randf_range(-0.8, 0.8))
 	by.y = G.world.top(by.x, by.z)
 	if v == null and (o.logs as Array).size() + int(o.get("busy", 0)) < size(s):
@@ -91,7 +95,7 @@ static func work(s: Squad, q: Person) -> Array:
 		var back := func() -> void:
 			o.busy = maxi(0, int(o.busy) - 1)
 			s.add("log", 1)
-		return [{"go": s._by_depot(q), "r": 1.8, "do": "lift", "t": 0.9, "face": s.depot, "carry": "", "undo": back, "due": due, "fn": func() -> void: G.snd.at("place_wood2", s.depot, -8.0)},
+		return [s.front.lift(q, due, 0.9, back).merged({"due": due}),
 			{"go": by, "r": 1.7, "do": "drop", "t": 0.9, "face": at, "carry": "log", "wait": 60.0, "undo": back, "due": due, "fn": func() -> void:
 				o.busy = maxi(0, int(o.busy) - 1)
 				(o.logs as Array).append({"id": "log", "n": 1})

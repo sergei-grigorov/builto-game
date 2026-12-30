@@ -1306,6 +1306,8 @@ func _work(j: Dictionary, dt: float) -> void:
 					G.say(Lang.t("%s: судно снова на воде") % v.name, "ok")
 		"work":
 			_hands(v, s, j)
+			if live and j.why != "rig":
+				_stack(v, s, j)
 			if live and _near(s) and j.why != "rig" and not _tended(v, s):
 				j.t = float(j.t) + gone  # никого у борта - дело стоит
 				return
@@ -1342,6 +1344,22 @@ func _rigged(j: Dictionary, v: Dictionary, live: bool) -> void:
 	jobs.erase(j)
 	if live:
 		G.say(Lang.t("%s: на судно поставили мачты, как у тебя") % v.name, "ok")
+
+
+## Доски и брусья на починку лежат у борта: столько, сколько ещё встанет на место.
+func _stack(v: Dictionary, s: Vehicle, j: Dictionary) -> void:
+	if not is_instance_valid(v.get("crew")) or not j.has("anew"):
+		return
+	var want := {"plank": 16, "beam": 3}
+	if j.has("fit"):
+		want = {}
+		for e: Array in (j.fit as Fitout)._todo:
+			var id := str((e[0] as Build.Piece).item)
+			if Staples.fits(id):
+				want[id] = int(want.get(id, 0)) + 1
+	var home := ((v.p as Vector3) - s.global_position) * Vector3(1, 0, 1)
+	var x := s.global_basis.x * (1.0 if home.dot(s.global_basis.x) >= 0.0 else -1.0)
+	(v.crew as Crew).staples.lay("hull%d" % s.get_instance_id(), s.global_position + x * (s._wide * 0.5 + 3.2), want)
 
 
 ## Есть ли кто у борта с инструментом.

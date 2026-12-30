@@ -9,7 +9,7 @@ const LOST := 200.0  # с столько идёт до двери, прежде 
 
 
 static func night() -> bool:
-	return G.sky.hour() > 22.0 or G.sky.hour() < 5.4
+	return Mate.late()
 
 
 ## Пускает ли дело домой: не караул, не ходка, не бунт и не зов.

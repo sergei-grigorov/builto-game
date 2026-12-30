@@ -1022,6 +1022,8 @@ func _each_step(dt: float) -> void:
 	if _bench and not _on:
 		_bench = false
 		Toil.clear(self)
+	if _laid and not _on:
+		_take_up()
 	_bite -= dt
 	_angry = maxf(0.0, _angry - dt)
 	_talk = maxf(0.0, _talk - dt)
@@ -2948,6 +2950,7 @@ func _drop_steps() -> void:
 	_steps.clear()
 	_on = false
 	_load.visible = false
+	_take_up()
 	state = "idle"
 	_t = 0.0
 
@@ -3213,6 +3216,7 @@ func _follow(dt: float) -> Vector3:
 			if not Toil.begin(self, s):
 				_drop_steps()
 				return Vector3.ZERO
+		_put_by(s)
 		_on = true
 		_began = global_position
 		_left = float(s.get("left", s.t))
@@ -3307,8 +3311,64 @@ func _riding(sp: float) -> float:
 	return float(_steps[0].get("pace", 0.0)) if not _steps.is_empty() and _steps[0].has("ride") else sp
 
 
+const HOLDS: Array[String] = ["", "lift", "drop", "wait", "aim"]  # эти дела делают с ношей в руках
+var _laid: MeshInstance3D = null  # ноша лежит рядом, пока руки заняты, см. _put_by
+
+
+## Взялся за дело - ношу кладут рядом: с бревном на плече молотком не стучат. Кончил или отвлёкся - берёт снова, см. _carry.
+func _put_by(s: Dictionary) -> void:
+	if not _load.visible or bearing or s.do in HOLDS or str(s.get("carry", "")) in ["beast", "cannon"]:
+		return
+	_load.visible = false
+	if _load.mesh == null or global_position.distance_squared_to(G.player.global_position) > 2025.0:
+		return
+	# Длинное ложится сбоку и назад: впереди то, над чем работает.
+	var a := Transform3D(_load.transform.basis, Vector3.ZERO) * _load.mesh.get_aabb()
+	var at := Vector3.INF
+	var tilt := 0.0  # на склоне длинное лежит по склону
+	var mask := G.LAYER_BUILD | G.LAYER_TREE | G.LAYER_VEHICLE | G.LAYER_TERRAIN
+	for x: float in [1.0, -1.0, 0.0]:
+		var o := Vector3(x * (0.42 + a.size.x * 0.5), 0, a.size.z * 0.5 - 0.45 if x != 0.0 else a.size.z * 0.5 + 0.35)
+		var top := to_global(o + Vector3(0, 0.7, 0))
+		if x != 0.0 and not G.ray(global_position + Vector3(0, 0.5, 0), top - Vector3(0, 0.2, 0), mask, [get_rid()]).is_empty():
+			continue
+		var h := G.ray(top, top - Vector3(0, 1.6, 0), mask, [get_rid()])
+		if h.is_empty():
+			continue  # край лесов
+		at = to_local(h.position)
+		var ends := [0.0, 0.0]
+		for i in 2 if a.size.z > 1.2 else 0:
+			var e := to_global(o + Vector3(0, 1.0, (i - 0.5) * a.size.z * 0.8))
+			var g := G.ray(e, e - Vector3(0, 2.2, 0), mask, [get_rid()])
+			ends[i] = to_local(g.position).y if not g.is_empty() else at.y
+		if absf(ends[1] - ends[0]) < 0.9 and a.size.z > 1.2:
+			tilt = -atan2(ends[1] - ends[0], a.size.z * 0.8)
+			at.y = maxf(at.y, (ends[0] + ends[1]) * 0.5)
+		break
+	if at == Vector3.INF:
+		return
+	_laid = MeshInstance3D.new()
+	_laid.mesh = _load.mesh
+	_laid.material_override = _load.material_override
+	Shade.cast(_laid, true)
+	add_child(_laid)
+	_laid.transform = Transform3D(Basis(Vector3.RIGHT, tilt), at) * Transform3D(_load.transform.basis, -Vector3(a.get_center().x, a.position.y, a.get_center().z))
+	if not _sails():
+		var stay := _laid.global_transform
+		_laid.top_level = true  # поворачивается работник, а не то, что он положил
+		_laid.global_transform = stay
+
+
+## Снова в руки или уже пошло в дело.
+func _take_up() -> void:
+	if _laid:
+		_laid.queue_free()
+		_laid = null
+
+
 ## Ноша на плече или в руках.
 func _carry(kind: String) -> void:
+	_take_up()
 	_load.visible = kind != ""
 	if kind != "beast" and _prey:
 		_prey.queue_free()
@@ -4529,6 +4589,14 @@ func _labour(_dt: float, k: float, dist: float) -> void:
 		_pose("armR", Vector3(1.15 + 0.95 * up, 0, -0.30 - 0.12 * up), k)
 		_pose("armL", Vector3(0.35, 0, 0.06), k)
 		_pose("head", Vector3(-0.16 * up + sin(tm * 9.0) * 0.035 * (1.0 - up), 0, 0), k)
+		return
+	if what == "cut" and not _steps.is_empty() and (_steps[0].has("flesh") or _steps[0].has("track")):
+		# Режет ножом: нагнулся, левой придерживает, правая водит на себя и от себя.
+		var mv := sin(tm * 4.6)
+		_pose("chest", Vector3(-0.28 if _steps[0].has("hung") else -0.72, 0.06 * mv, 0), k)
+		_pose("armR", Vector3(1.20 + 0.30 * mv, 0, -0.10), k)
+		_pose("armL", Vector3(1.25, 0, 0.12), k)
+		_pose("head", Vector3(0.05, 0, 0), k)
 		return
 	if what == "cook":
 		_pose("chest", Vector3(-0.18, 0, 0), k)

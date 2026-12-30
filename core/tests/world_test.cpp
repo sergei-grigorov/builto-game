@@ -1145,21 +1145,28 @@ TEST_CASE("Мелкая сетка земли: та же поверхность,
     CHECK(fine.pos.size() == 25 * 3); // общее ребро у двух треугольников одно
     CHECK(fine.uv.size() == 25 * 2);
     CHECK(fine.turf.size() == 25 * 4);
-    float area = 0;
-    for (std::size_t t = 0; t < fine.idx.size(); t += 3) {
-        auto p = [&](std::size_t k) {
-            const auto v = static_cast<std::size_t>(fine.idx[t + k]) * 3;
-            return Vec3{fine.pos[v], fine.pos[v + 1], fine.pos[v + 2]};
-        };
-        const Vec3 a = p(0), b = p(1), c = p(2);
-        // Обход тот же, что у исходной сетки: знак площади у всех один.
-        const float s = ((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)) / 2;
-        CHECK(s < 0);
-        area -= s;
-    }
-    CHECK(area == doctest::Approx(2.0F));
+    auto covered = [](const MeshData& d) {
+        float area = 0;
+        for (std::size_t t = 0; t < d.idx.size(); t += 3) {
+            auto p = [&](std::size_t k) {
+                const auto v = static_cast<std::size_t>(d.idx[t + k]) * 3;
+                return Vec3{d.pos[v], d.pos[v + 1], d.pos[v + 2]};
+            };
+            const Vec3 a = p(0), b = p(1), c = p(2);
+            // Обход тот же, что у исходной сетки: знак площади у всех один.
+            const float s = ((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)) / 2;
+            CHECK(s < 0);
+            area -= s;
+        }
+        return area;
+    };
+    CHECK(covered(fine) == doctest::Approx(2.0F));
     CHECK(relief(m, {4, 0, 0}, {8, 4, 4}, {4, 3, 8}).mesh.idx.empty());
-    CHECK(relief(m, {0, 0, 0}, {4, 4, 4}, {4, 3, 8}).mesh.idx.size() == (2 * 16 + 2 * 9) * 3);
+    // Земля рядом режется реже камня, а общее ребро делит, как он: закрыто всё, без щелей и нахлёста.
+    const MeshData both = relief(m, {0, 0, 0}, {4, 4, 4}, {4, 3, 8}).mesh;
+    CHECK(covered(both) == doctest::Approx(4.0F));
+    CHECK(both.idx.size() > 2 * 16 * 3);
+    CHECK(both.idx.size() <= (2 * 16 + 2 * 12) * 3);
 }
 
 TEST_CASE("Земля делится по видам, а бугры мелкой сетки лежат в пределах") {

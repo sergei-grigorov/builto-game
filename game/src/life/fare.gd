@@ -359,7 +359,7 @@ func butcher(q: Person, c: Creature) -> Array:
 ## Срезанное лежит у туши: отвлекли одного - второй дорежет и унесёт всё вместе, а не только своё.
 static func cut(_q: Person, c: Creature, eager: bool, undo: Callable, fn: Callable, p: Vector3) -> Array:
 	var box := {"it": c, "bird": c.d.has("poultry")}
-	return [{"go": p, "r": 1.35 + c.length() * 0.3, "fare": true, "haste": eager, "late": true, "do": "cut", "t": 14.0, "face": p, "carry": "", "undo": undo, "each": func() -> bool:
+	return [{"go": p, "r": 1.35 + c.length() * 0.3, "fare": true, "haste": eager, "late": true, "do": "cut", "flesh": c.length(), "tool": "knife", "t": 14.0, "face": p, "carry": "", "undo": undo, "each": func() -> bool:
 			if not is_instance_valid(box.it) or (box.it as Creature).is_queued_for_deletion():
 				return true
 			var o := box.it as Creature

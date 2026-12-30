@@ -586,7 +586,7 @@ func _spoils(c: Creature) -> void:
 			b.s.add("hide", hide)
 		else:
 			Larder.add(q.village, n)
-	who.assign([{"go": c.global_position, "r": 1.9, "do": "cut", "t": 5.0, "face": c.global_position, "carry": "", "late": true, "undo": free_, "fn": func() -> void:
+	who.assign([{"go": c.global_position, "r": 1.9, "do": "cut", "flesh": c.length(), "tool": "knife", "t": 5.0, "face": c.global_position, "carry": "", "late": true, "undo": free_, "fn": func() -> void:
 			var o := instance_from_id(i) as Creature
 			if o == null or o.meat_left <= 0:
 				q._drop_steps()

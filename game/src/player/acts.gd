@@ -2750,6 +2750,14 @@ func _o_fixture(q: Build.Piece) -> void:
 					G.folk.warm(v, clampf(good / 45.0, 0.12, 0.8))
 					G.folk.feed(v, id, 1)
 					G.say(Lang.t("%s: хозяева рады угощению. Люди здесь охотнее пойдут с тобой") % v.name, "ok"), true))
+		"table" when q.data.has("mess") and Feast.of(q) != null:
+			var f := Feast.of(q)
+			label = f.label()
+			if f.left() > 0:
+				list.append(act(Lang.t("Взять со стола"), "bowl", "take", 0.4, func() -> void:
+					var m := f.take()
+					if m != "":
+						b.gain({"id": m, "n": 1}), true))
 		"table" when q.v and Galley.of(q.v) != null and Galley.count(Galley.of(q.v)) > 0:
 			var g := Galley.of(q.v)
 			label = Lang.t("Стол в кубрике: обед на %d") % Galley.count(g)

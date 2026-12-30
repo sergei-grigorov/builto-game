@@ -268,11 +268,28 @@ func work(q: Person) -> Array:
 	var got := _clearing(q)
 	if not got.is_empty():
 		return got
+	got = _stack(q)
+	if not got.is_empty():
+		return got
 	got = _claim(q)
 	if not got.is_empty():
 		return _carry_out(q, got)
 	got = _supply(q)
 	return got if not got.is_empty() else _aside(q)
+
+
+## Материал подвозят к самому дому, см. Front.
+func _stack(q: Person) -> Array:
+	if todo.is_empty() or s.depot == Vector3.INF:
+		return []
+	var h: Dictionary = houses[todo[0][7]]
+	var o := (h.t as Transform3D).origin
+	var to := (s.depot - o) * Vector3(1, 0, 1)
+	var need := {}
+	var b := bill()
+	for id: String in b:
+		need[id] = ceili(float(b[id]))
+	return s.front.supply(q, "house", o + to.normalized() * (maxf(float(h.hx), float(h.hz)) + 2.8), need)
 
 
 ## Без дела у стройки не топчутся: отходят к складу.
@@ -835,7 +852,15 @@ func _carry_out(q: Person, got: Array) -> Array:
 	var paid := not CabinPlan.cost(item, e[2]).is_empty()
 	var kind := "" if not paid or item in ["window", "shutter"] else "plank" if item == "door" else item
 	if paid and s.depot != Vector3.INF and s.depot.distance_to(q.global_position) < 60.0:
-		steps.append({"go": s._by_depot(q), "r": 1.7, "do": "lift", "t": 0.5, "face": s.depot, "carry": "", "fn": Callable()})
+		var sum := {}
+		for d: Dictionary in got:
+			var c := CabinPlan.cost(d.e[0], d.e[2])
+			if not c.is_empty():
+				var id := str(d.e[3].get("paid", c[0]))
+				sum[id] = float(sum.get(id, 0.0)) + float(c[1])
+		for id: String in sum:
+			sum[id] = maxi(1, roundi(float(sum[id])))
+		steps.append(s.front.lift(q, sum, 0.5))
 	var st: Dictionary = got[0].st
 	var way: PackedVector3Array = st.way
 	if way.is_empty():
