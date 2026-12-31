@@ -13,6 +13,21 @@ index f9f9567..99a2171 100644
  #endif
  
  #ifdef DEBUG_ENABLED
+diff --git a/modules/gdscript/gdscript_analyzer.cpp b/modules/gdscript/gdscript_analyzer.cpp
+index 1973bfe..7ffa3ab 100644
+--- a/modules/gdscript/gdscript_analyzer.cpp
++++ b/modules/gdscript/gdscript_analyzer.cpp
+@@ -2005,6 +2005,10 @@ void GDScriptAnalyzer::resolve_function_body(GDScriptParser::FunctionNode *p_fun
+ 	}
+ 	p_function->resolved_body = true;
+ 
++	if (parser->interface_only && !p_is_lambda) {
++		return; // This is a base class of another script: its bodies are not kept and get checked when it is compiled itself.
++	}
++
+ 	if (p_function->body->statements.is_empty()) {
+ 		// Non-abstract functions must have a body.
+ 		if (p_function->source_lambda != nullptr) {
 diff --git a/modules/gdscript/gdscript_cache.cpp b/modules/gdscript/gdscript_cache.cpp
 index efa4ff3..c6e9d05 100644
 --- a/modules/gdscript/gdscript_cache.cpp
@@ -50,10 +65,10 @@ index 563d1ac..df3c519 100644
  	if (err) {
  		_set_error(R"(Failed to compile depended scripts.)", nullptr);
 diff --git a/modules/gdscript/gdscript_parser.cpp b/modules/gdscript/gdscript_parser.cpp
-index 9037df6..0ed7f4d 100644
+index 9037df6..96a37bc 100644
 --- a/modules/gdscript/gdscript_parser.cpp
 +++ b/modules/gdscript/gdscript_parser.cpp
-@@ -222,6 +222,17 @@ GDScriptParser::~GDScriptParser() {
+@@ -222,10 +222,23 @@ GDScriptParser::~GDScriptParser() {
  	}
  }
  
@@ -69,9 +84,15 @@ index 9037df6..0ed7f4d 100644
 +}
 +
  void GDScriptParser::clear() {
++	const bool only_interface = interface_only; // Parsing a text source starts with a clear.
  	GDScriptParser tmp;
  	tmp = *this;
-@@ -1410,7 +1421,7 @@ void GDScriptParser::parse_property_setter(VariableNode *p_variable) {
+ 	*this = GDScriptParser();
++	interface_only = only_interface;
+ }
+ 
+ void GDScriptParser::push_error(const String &p_message, const Node *p_origin) {
+@@ -1410,7 +1423,7 @@ void GDScriptParser::parse_property_setter(VariableNode *p_variable) {
  			if (p_variable->setter_parameter != nullptr) {
  				SuiteNode *body = alloc_node<SuiteNode>();
  				body->add_local(parameter, function);
@@ -80,7 +101,7 @@ index 9037df6..0ed7f4d 100644
  				p_variable->setter = function;
  			}
  			current_function = previous_function;
-@@ -1451,7 +1462,7 @@ void GDScriptParser::parse_property_getter(VariableNode *p_variable) {
+@@ -1451,7 +1464,7 @@ void GDScriptParser::parse_property_getter(VariableNode *p_variable) {
  			current_function = function;
  
  			SuiteNode *body = alloc_node<SuiteNode>();
@@ -89,7 +110,7 @@ index 9037df6..0ed7f4d 100644
  			p_variable->getter = function;
  
  			current_function = previous_function;
-@@ -1823,7 +1834,7 @@ GDScriptParser::FunctionNode *GDScriptParser::parse_function(bool p_is_static) {
+@@ -1823,7 +1836,7 @@ GDScriptParser::FunctionNode *GDScriptParser::parse_function(bool p_is_static) {
  		complete_extents(body);
  		function->body = body;
  	} else {
@@ -98,7 +119,7 @@ index 9037df6..0ed7f4d 100644
  	}
  
  	current_function = previous_function;
-@@ -1935,6 +1946,28 @@ bool GDScriptParser::register_annotation(const MethodInfo &p_info, uint32_t p_ta
+@@ -1935,6 +1948,28 @@ bool GDScriptParser::register_annotation(const MethodInfo &p_info, uint32_t p_ta
  	return true;
  }
  
@@ -106,7 +127,7 @@ index 9037df6..0ed7f4d 100644
 +// Nobody looks into the bodies of a script that is only a dependency, so they are freed as soon as they are parsed.
 +GDScriptParser::SuiteNode *GDScriptParser::parse_function_suite(const String &p_context, SuiteNode *p_suite) {
 +	Node *const mark = list;
-+	const int in_progress = nodes_in_progress.size();
++	const int in_progress = nodes_in_progress.size() - 1; // The suite itself gets completed.
 +	const int annotations = annotation_stack.size();
 +	SuiteNode *suite = parse_suite(p_context, p_suite);
 +	if (!interface_only || !errors.is_empty() || nodes_in_progress.size() != in_progress || annotation_stack.size() != annotations) {
