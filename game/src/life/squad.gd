@@ -2093,6 +2093,8 @@ func _storage(q: Person) -> Array:
 		if n < 12 or have >= mini(5, ceili(n / float(TARE[kind]))):
 			continue
 		var need := {"fiber": 10} if kind == "bale" else {"plank": 5}
+		if kind != "bale" and count("plank") < 5 and count("log") <= Feast.SPARE:
+			continue  # последние брёвна - огню и вертелу: ящик подождёт, пока принесут ещё
 		if not spend(need):
 			return _craft(q, "fiber" if kind == "bale" else "plank")
 		_boxing = true
