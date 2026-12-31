@@ -48,7 +48,9 @@ func run(t: Node, seed_v: int) -> void:
 			# У первого шпангоута сзади дверь каюты: становимся с другой стороны.
 			P.global_position = kx.call(Vector3(x + (1.6 if x == xs[0] else -1.6), top + 0.3, 0.0))
 			await t.sec(0.5)
-			await t.aim(kx.call(Vector3(x + 0.05, top + 0.12, z)))
+			# Целим в палубу чуть ближе к себе: у третьего шпангоута сразу за ним комингс люка, и на качке взгляд цеплял его,
+			# а к комингсу брус просто приставляют.
+			await t.aim(kx.call(Vector3(x + (0.08 if x == xs[0] else -0.12), top + 0.04, z)))
 			if z < 0:
 				print("    ", t.names())
 				await t.shot("h_post%d" % int(x))
@@ -59,6 +61,10 @@ func run(t: Node, seed_v: int) -> void:
 			if v.parts.size() <= had:
 				print("    не встала: стою ", kx.call(Vector3.ZERO).distance_to(P.global_position), " м от середины, на полу ", P.is_on_floor(), ", цель ", kx.call(Vector3(x + 0.05, top + 0.12, z)).distance_to(P.eye()), " м, было в подсказке ", see, ", теперь ", t.names(), ", брусьев ", P.bag.slots[0], ", занят ", P.hands.busy)
 	var posts := v.parts.filter(func(q: Build.Piece) -> bool: return q.data.get("beam", "") == "post")
+	if posts.size() < 4:
+		for q: Build.Piece in v.parts.slice(-5):
+			print("    последним поставлено ", q.id, " ", q.size, " ", loc.affine_inverse() * q.xf.origin, " ", q.data)
+		print("    брусьев осталось ", P.bag.slots[0], ", на земле рядом ", G.build.pieces_near(P.global_position, 5.0).size() if G.build.has_method("pieces_near") else -1)
 	t.ok(posts.size() == 4, "стоек %d" % posts.size())
 	for q: Build.Piece in posts:
 		print("      ", loc.affine_inverse() * q.xf.origin, " ", q.size)

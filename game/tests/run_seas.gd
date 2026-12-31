@@ -171,7 +171,11 @@ func _raid(t: Node, ship: Vehicle, fight: bool) -> void:
 		# Доски прямо под ним: у края шканцев самая высокая палуба рядом - уже у него над головой.
 		var f: Transform3D = k.v.global_transform
 		var under := G.ray(f * (h + Vector3(0, 1.0, 0)), f * (h - Vector3(0, 6, 0)), G.LAYER_VEHICLE)
-		return 9.0 if under.is_empty() else snappedf(h.y - (f.affine_inverse() * (under.position as Vector3)).y, 0.01))
+		var up := 9.0 if under.is_empty() else snappedf(h.y - (f.affine_inverse() * (under.position as Vector3)).y, 0.01)
+		if absf(up) >= 0.3 and not under.is_empty():
+			var p: Build.Piece = k.v.piece_at(under.shape)
+			print("      под ним не доска: ", p.item if p else "?", " ", p.data if p else {}, " ", p.xf.origin if p else Vector3.ZERO, " ", p.size if p else Vector3.ZERO, ", он у ", h)
+		return up)
 	t.ok(off.size() == 4 and off.all(func(y: float) -> bool: return absf(y) < 0.3), "встречная команда стоит на палубе, а не над ней: выше досок на %s м" % [off])
 	k._gun = 1e6
 	k.v.global_transform = Transform3D(ship.global_basis, ship.global_position + ship.global_basis.x * (ship._wide + 9.0))
@@ -184,6 +188,7 @@ func _raid(t: Node, ship: Vehicle, fight: bool) -> void:
 	var late := []
 	var jump := 0.0
 	var was := {}
+	var lost := {}
 	var carried := 0
 	for i in 1500:
 		await t.sec(0.1)
@@ -195,6 +200,9 @@ func _raid(t: Node, ship: Vehicle, fight: bool) -> void:
 				continue
 			var id := q.get_instance_id()
 			var at := q.global_position
+			if not q.brain is Skipper.Deckhand and not lost.has(id):
+				lost[id] = true
+				print("      выпал из дела: %s, теперь %s, %s, лезет %s, на нашем судне %s, на своём %s, десятую назад %s, глубина %.1f" % [q.pname, q.brain.get_script().get_path() if q.brain else "ничем не занят", q.state, q.boarding != null, (ship.global_transform.affine_inverse() * at).snapped(Vector3.ONE * 0.1), (k.v.global_transform.affine_inverse() * at).snapped(Vector3.ONE * 0.1), ((was.get(id, at) as Vector3) - at).snapped(Vector3.ONE * 0.1), Seaway.depth(at)])
 			if was.has(id):
 				jump = maxf(jump, at.distance_to(was[id]))
 			was[id] = at
@@ -210,7 +218,7 @@ func _raid(t: Node, ship: Vehicle, fight: bool) -> void:
 		if i == 260:
 			await t.shot("se_raid")
 		if i % 25 == 0:
-			print("      люди ", k.men.filter(func(q: Variant) -> bool: return is_instance_valid(q)).map(func(q: Person) -> String: return "%s %s %s ждёт %.0f путь %d" % [(q.brain as Skipper.Deckhand).at.snapped(Vector3.ONE * 0.1), q.state, q.brain.task, (q.brain as Skipper.Deckhand).look, (q.brain as Skipper.Deckhand)._way.size()] if q.brain is Skipper.Deckhand else "-"), " где ", (k.raid.box() if k.raid else []))
+			print("      люди ", k.men.filter(func(q: Variant) -> bool: return is_instance_valid(q)).map(func(q: Person) -> String: return "%s %s %s ждёт %.0f путь %d" % [(q.brain as Skipper.Deckhand).at.snapped(Vector3.ONE * 0.1), q.state, q.brain.task, (q.brain as Skipper.Deckhand).look, (q.brain as Skipper.Deckhand)._way.size()] if q.brain is Skipper.Deckhand else "%s %s, лезет %s, на нашем судне %s" % [q.brain.get_script().get_path() if q.brain else "без дела", q.state, q.boarding != null, (ship.global_transform.affine_inverse() * q.global_position).snapped(Vector3.ONE * 0.1)]), " где ", (k.raid.box() if k.raid else []))
 			print("      ", k.raid.step if k.raid else "-", " просвет %.1f" % (k.raid.gap() if k.raid else -1.0), " у нас ", over, " соль ", Hold.count(ship, "salt"))
 		if k.raid and k.raid.step == "back":
 			late = k.men.filter(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).brain is Skipper.Deckhand and (((q as Person).brain as Skipper.Deckhand).ship != k.v or (q as Person).boarding != null)).map(func(q: Person) -> String: return "%s %s, место на судне %s, путь %d, лезет %s, просвет %.1f" % [q.state, (q.brain as Skipper.Deckhand).task, (q.brain as Skipper.Deckhand).at.snappedf(0.1), (q.brain as Skipper.Deckhand)._way.size(), q.boarding != null, k.raid.gap()])

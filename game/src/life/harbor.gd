@@ -959,6 +959,14 @@ func _headway(t: Dictionary, s: Vehicle, fw: Vector3, turn: float, sp: float) ->
 	return go if Seaway.depth(p + fw * (nose + 7.0)) > least else 0.0
 
 
+## Где на судне стоит человек номер i: рулевой у руля, прочие по палубе, но не внутри мачты и бочки с водой.
+static func _station(s: Vehicle, i: int) -> Vector3:
+	if s._len <= 6.5:
+		return Dinghy.post(s, i)[0]
+	var at := Mate.on_deck(s, Vector3([0.0, 0.5, -0.5, 0.3][i] * s._wide * 0.4, 0, [0.34, -0.12, 0.08, -0.28][i] * s._len))
+	return at if i == 0 else Mate.beside(s, at)
+
+
 ## Какая по счёту команда этой деревни сейчас в море: у двух рейсов сразу и люди разные, а не один и тот же человек в двух лодках.
 func _gang(v: Dictionary) -> int:
 	var used := trips.filter(func(o: Dictionary) -> bool: return o.from == v.id and o.has("gang")).map(func(o: Dictionary) -> int: return int(o.gang))
@@ -980,7 +988,7 @@ func _crew_on(t: Dictionary, s: Vehicle, v: Dictionary) -> void:
 		b.ship = s
 		b.helm = i == 0
 		b.trip = t
-		b.at = Mate.on_deck(s, Vector3([0.0, 0.5, -0.5, 0.3][i] * s._wide * 0.4, 0, [0.34, -0.12, 0.08, -0.28][i] * s._len)) if s._len > 6.5 else Dinghy.post(s, i)[0]
+		b.at = _station(s, i)
 		var spot := s.global_transform * b.at
 		var q := Brain.spawn(v, 410 + int(t.gang) * 4 + i, "fisher" if i else "trader", s.global_position, b)
 		if q.inbound != Vector3.INF:
@@ -1016,7 +1024,7 @@ func take_on(t: Dictionary, s: Vehicle, who: Array) -> void:
 		b.ship = s
 		b.trip = t
 		b.helm = i == 0
-		b.at = Mate.on_deck(s, Vector3([0.0, 0.5, -0.5, 0.3][i] * s._wide * 0.4, 0, [0.34, -0.12, 0.08, -0.28][i] * s._len)) if s._len > 6.5 else Dinghy.post(s, i)[0]
+		b.at = _station(s, i)
 		q.brain = b
 		var from := s.global_transform.affine_inverse() * q.global_position
 		if absf(from.x) < s._wide * 0.5 and absf(from.z) < s._len * 0.5:

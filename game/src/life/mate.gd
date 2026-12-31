@@ -1506,13 +1506,18 @@ func _station() -> Dictionary:
 		if not Berth.private(ship, at_):
 			break
 		at_ = on_deck(ship, want + Vector3(0, 0, (i / 2 + 1) * (0.7 if i % 2 else -0.7)))
-	# И не внутри планки у мачты или бочки: на шаг в сторону.
-	if role != "helm" and ship.is_inside_tree() and Berth._shut(ship, at_):
-		for o: Vector3 in [Vector3(0, 0, 0.5), Vector3(0, 0, -0.5), Vector3(0.5, 0, 0), Vector3(-0.5, 0, 0), Vector3(0, 0, 1.0), Vector3(0, 0, -1.0), Vector3(0.6, 0, 0.8), Vector3(-0.6, 0, 0.8)]:
-			if Berth._free(ship, at_ + o, at_ + o):
-				at_ += o
-				break
-	return {"at": at_, "yaw": yaw}
+	return {"at": at_ if role == "helm" else beside(ship, at_), "yaw": yaw}
+
+
+## Это место на палубе или, если его заняли мачта, планка, бочка с водой, свободное в шаге от него: внутри них не стоят. И не там,
+## куда закатывают пушку.
+static func beside(ship: Vehicle, at: Vector3) -> Vector3:
+	if ship.is_inside_tree() and (Berth._shut(ship, at) or Battery.runs_over(ship, at)):
+		for r: float in [1.0, 2.0, 3.0]:
+			for o: Vector3 in [Vector3(0, 0, 0.5), Vector3(0, 0, -0.5), Vector3(0.5, 0, 0), Vector3(-0.5, 0, 0), Vector3(0.6, 0, 0.8), Vector3(-0.6, 0, 0.8), Vector3(0.6, 0, -0.8), Vector3(-0.6, 0, -0.8)]:
+				if Berth._free(ship, at + o * r, at + o * r) and not Battery.runs_over(ship, at + o * r):
+					return at + o * r
+	return at
 
 
 ## Место на палубе под открытым небом рядом с этим: луч сверху вниз сквозь пустоту до первой доски.

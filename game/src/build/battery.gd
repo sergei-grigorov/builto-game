@@ -255,8 +255,18 @@ func _in_way(p: Build.Piece, m: Dictionary) -> bool:
 	var P := G.player
 	if P == null or P.deck != v:
 		return false
-	var o := (m.flat as Transform3D).affine_inverse() * (v.global_transform.affine_inverse() * P.global_position)
+	return _track(p, m.flat, v.global_transform.affine_inverse() * P.global_position)
+
+
+## Попадёт ли откат под это место палубы: base - выкаченная пушка без наклона.
+static func _track(p: Build.Piece, base: Transform3D, at_: Vector3) -> bool:
+	var o := base.affine_inverse() * at_
 	return absf(o.x) < p.size.x * 0.5 + 0.25 and o.z > 0.4 and o.z < p.size.z * 0.5 + float(p.data.get("roll", 0.9)) + 0.32 and absf(o.y + p.size.y * 0.5) < 0.8
+
+
+## Закатят ли какую-нибудь пушку на того, кто тут стоит.
+static func runs_over(ship: Vehicle, at_: Vector3) -> bool:
+	return ship.parts.any(func(p: Build.Piece) -> bool: return p.item == "cannon" and _track(p, flat(p), at_))
 
 
 ## Формы для столкновений меняем разом, когда всё встало: на каждую физика пересобирает судно целиком.

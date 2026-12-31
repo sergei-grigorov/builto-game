@@ -59,6 +59,8 @@ func _man(who: Array) -> void:
 		b.ship = v
 		b.at = Mate.on_deck(v, Vector3([0.0, 0.8, -0.8, 0.5][i], 0, [0.36, 0.06, -0.10, -0.26][i] * v._len))
 		b.helm = i == int(who[0])
+		if not b.helm:
+			b.at = Mate.beside(v, b.at)
 		var q := Brain.spawn(village, i, "trader" if kind == "trader" else "hunter", v.global_position, b)
 		men.append(q)
 	if kind == "trader":
@@ -287,7 +289,7 @@ class Deckhand:
 	func cross(q: Person, to: Vehicle, p: Vector3) -> void:
 		var from := ship
 		ship = to
-		at = Mate.on_deck(to, p)
+		at = Mate.beside(to, Mate.on_deck(to, p))
 		_to = Vector3.INF
 		post = at
 		var inv := from.global_transform.affine_inverse()

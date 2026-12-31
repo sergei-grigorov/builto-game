@@ -174,7 +174,7 @@ static func _seated(t: Dictionary) -> Array:
 ## По бортам, лицом друг к другу, между постами команды.
 static func _place(s: Vehicle, m: Dictionary) -> Vector3:
 	var i := int(m.seat[0])
-	return Mate.on_deck(s, Vector3((1.0 if i % 2 else -1.0) * s._wide * 0.26, 0, lerpf(-0.22, 0.26, (i / 2 + 0.5) / ceilf(float(m.seat[1]) / 2.0)) * s._len))
+	return Mate.beside(s, Mate.on_deck(s, Vector3((1.0 if i % 2 else -1.0) * s._wide * 0.26, 0, lerpf(-0.22, 0.26, (i / 2 + 0.5) / ceilf(float(m.seat[1]) / 2.0)) * s._len)))
 
 
 static func _face(m: Dictionary) -> float:
