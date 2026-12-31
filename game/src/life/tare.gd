@@ -3,6 +3,7 @@ class_name Tare
 ## разгрузке ставят обратно. Новых для этого никто не делает: чему тары не хватило, то несут как есть, см. Burden.
 
 const KINDS: Array[String] = ["keg", "crate", "bale"]  # сундук стоит среди ящиков
+const ALL: Array[String] = ["keg", "crate", "trunk", "bale"]
 
 
 ## Вся тара у склада.

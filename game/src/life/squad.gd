@@ -779,6 +779,12 @@ func _warp(q: Person) -> void:
 func _draw() -> void:
 	front.tick()
 	feast.tick()
+	if not _stand.is_empty() and depot != Vector3.INF and depot.distance_to(G.player.global_position) < Stash.REACH:
+		var due := _stand
+		_stand = {}
+		for id: String in due:
+			for i in int(due[id]):
+				Tare.stand(self, id)
 	var now := hash([store, front.stamp(), depot, depot != Vector3.INF and depot.distance_to(G.player.global_position) < Stash.REACH])
 	if now == _sign:
 		return
@@ -3137,6 +3143,7 @@ func _loading(q: Person, all := true) -> Array:
 
 
 var _held := {}  # тара из лагеря, что уже несут
+var _stand := {}  # а эту несли, когда мир записали: поставить у склада
 
 
 ## Сворачиваются: бочонки и ящики из лагеря уезжают вместе с тем, что в них.
@@ -3346,12 +3353,24 @@ func save() -> Dictionary:
 	var held := in_hand()
 	for id: String in held:
 		store[id] = int(store.get(id, 0)) + int(held[id])
+	# Бочонок, что в этот миг несли или везли, после загрузки снова стоит у склада.
+	var tare := _stand.duplicate()
+	for id: String in Tare.ALL:
+		var n := int(held.get(id, 0))
+		for l in boats:
+			n += int(l.boxes.filter(func(b: Dictionary) -> bool: return b.id == id).size())
+		if n > 0:
+			tare[id] = int(tare.get(id, 0)) + n
+			store[id] = int(store.get(id, 0)) - n
+			if int(store[id]) <= 0:
+				store.erase(id)
 	for e: Array in feast.dish:
 		store[e[0]] = int(store.get(e[0], 0)) + int(e[1])  # что на столе, после загрузки снова на складе
-	return {"recoat": recoat.save(), "name": name, "form": form, "loan": loan, "scant": scant, "known": known, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "ranks": ranks.save(), "passage": passage.save(), "beached": boats.filter(func(l: Lighter) -> bool: return l._step == "land").size(), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "scaf": {"o": scaf.get("o", {}), "rid": scaf.get("rid", 0), "at": G.arr(scaf.at), "l": scaf.l} if scaf.has("at") else {}, "goal": goal, "mine": mine, "deals": deals.map(func(o: Dictionary) -> Dictionary: return {"no": o.no, "id": o.id, "n": o.n, "k": o.k, "got": o.got, "work": o.work, "stock": o.get("stock", 0)}), "gifts": gifts, "burial": burial.save(), "yard": yard.save(), "cabins": cabins.save(), "mend": mend.save(), "stock": stock.save(), "breaker": breaker.save(), "strip": strip.save(), "court": court.save(), "trade": trade.save(), "vigil": vigil.save(), "halt": halt.save(), "rafts": over.rafts.duplicate(true), "trips": trips.save(), "foray": foray.save(), "plot": RaftOrder.save(self), "skiff": BoatOrder.save(self), "front": front.save(), "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire, "lent": camp.get("lent", false), "rest": _unbuilt()} if not camp.is_empty() else {}}
+	return {"tare": tare, "recoat": recoat.save(), "name": name, "form": form, "loan": loan, "scant": scant, "known": known, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "ranks": ranks.save(), "passage": passage.save(), "beached": boats.filter(func(l: Lighter) -> bool: return l._step == "land").size(), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "scaf": {"o": scaf.get("o", {}), "rid": scaf.get("rid", 0), "at": G.arr(scaf.at), "l": scaf.l} if scaf.has("at") else {}, "goal": goal, "mine": mine, "deals": deals.map(func(o: Dictionary) -> Dictionary: return {"no": o.no, "id": o.id, "n": o.n, "k": o.k, "got": o.got, "work": o.work, "stock": o.get("stock", 0)}), "gifts": gifts, "burial": burial.save(), "yard": yard.save(), "cabins": cabins.save(), "mend": mend.save(), "stock": stock.save(), "breaker": breaker.save(), "strip": strip.save(), "court": court.save(), "trade": trade.save(), "vigil": vigil.save(), "halt": halt.save(), "rafts": over.rafts.duplicate(true), "trips": trips.save(), "foray": foray.save(), "plot": RaftOrder.save(self), "skiff": BoatOrder.save(self), "front": front.save(), "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire, "lent": camp.get("lent", false), "rest": _unbuilt()} if not camp.is_empty() else {}}
 
 
 func restore(d: Dictionary) -> void:
+	_stand = d.get("tare", {})
 	form = d.get("form", {})
 	mates = d.get("mates", [])
 	ranks.restore(d.get("ranks", {}))

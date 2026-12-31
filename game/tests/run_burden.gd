@@ -108,15 +108,21 @@ func _boxes(t: Node, s: Squad, v: Vehicle) -> void:
 		var held := s.in_hand()
 		if held.has("keg"):
 			seen = true
-			var d: Dictionary = s.save().store
+			var all := s.save()
+			var d: Dictionary = all.store
 			var there := Stowage.things(v)
-			t.ok(int(d.get("keg", 0)) == int(held.keg) and int(d.get("bread", 0)) + int(there.get("bread", 0)) == 40, "в записи бочонок и хлеб из рук: бочонков %d, хлеба %d и на борту %d" % [int(d.get("keg", 0)), int(d.get("bread", 0)), int(there.get("bread", 0))])
+			t.ok(int(all.tare.get("keg", 0)) == int(held.keg) and int(d.get("bread", 0)) + int(there.get("bread", 0)) == 40, "в записи бочонок и хлеб из рук: бочонков %d, хлеба %d и на борту %d" % [int(all.tare.get("keg", 0)), int(d.get("bread", 0)), int(there.get("bread", 0))])
 			break
 	t.ok(seen, "бочонок несли на руках")
 	r = await _carry(t, s, v, most, 240.0)
 	got = _count(s, v)
 	t.ok(s.stowing.is_empty() and not Stowage.laden(v) and int(got.get("keg", 0)) == 2 and int(got.get("crate", 0)) == 1 and (r.over as Dictionary).is_empty(), "вся тара снова у склада: %s, лишнее %s" % [got, r.over])
 	t.ok(s.count("bread") >= 37 and s.count("nails") == 60 and s.count("cloth") == 6, "и запас при ней: %s" % s.store)
+	for p: Build.Piece in Tare.standing(s):
+		Tare.lift(p.id)
+	s._stand = {"keg": 1}
+	await t.sec(3.0)
+	t.ok(Tare.standing(s).size() == 1 and s._stand.is_empty(), "после загрузки бочонок, что был в руках, стоит у склада: %d" % Tare.standing(s).size())
 	for p: Build.Piece in Tare.standing(s):
 		Tare.lift(p.id)
 	v.lost = true
