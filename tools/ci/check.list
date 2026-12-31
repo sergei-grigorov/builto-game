@@ -39,6 +39,8 @@ keep - 0.7
 aim cbow 2.7
 aim f 2
 aim l 0.6
+aim g 1
+names - 0.5
 hands grb 1.5
 hands l 3.5
 wade w 0.8

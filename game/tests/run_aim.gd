@@ -35,6 +35,8 @@ func run(node: Node, seed_v: int) -> void:
 		await _plants()
 	if only.contains("w"):
 		await _well()
+	if only.contains("g"):
+		await _ground()
 
 
 var _home := {}
@@ -208,7 +210,7 @@ func _things(o: Vector3) -> void:
 	var sum := [0, 0]
 	for id: String in Items.all:
 		var d: Dictionary = Items.all[id]
-		if id in ["carcass", "keel", "rib", "mast", "lograft", "trestle", "bale", "net_cargo", "lashed"] or G.loose.size_of({"id": id, "n": 1}).length() < 0.16:
+		if id in ["carcass", "keel", "rib", "mast", "lograft", "trestle", "bale", "net_cargo", "lashed", Burden.ID] or G.loose.size_of({"id": id, "n": 1}).length() < 0.16:
 			continue
 		var st := {"id": id, "n": 1}
 		var b: LooseItem = G.loose.spawn(st, Transform3D(Basis(Vector3.UP, 0.5), o + Vector3(0, G.loose.size_of(st).y * 0.5 + 0.02, 0)), Vector3.ZERO)
@@ -316,6 +318,58 @@ func _well() -> void:
 	print("      один взгляд: %.2f мс" % (us / 360000.0))
 	t.ok(us / 360000.0 < 3.0, "взгляд считается быстро")
 	await _past(v)
+
+
+func _top(p: Vector3) -> Vector3:
+	return Vector3(p.x, G.world.top(p.x, p.z), p.z)
+
+
+## Земля под ногами: на гряде и на улице дёрн снят - названы они иначе, и травы там не нарвать; рядом на лугу всё как было.
+func _ground() -> void:
+	var v: Dictionary = {}
+	for q in G.folk.around(P.global_position, 6):
+		await t.put(_top(q.p))
+		await t.sec(3.0)
+		if not (q.get("acres", []) as Array).filter(func(a: Array) -> bool: return int(a[5]) != 2).is_empty() and not (q.get("ways", []) as Array).is_empty():
+			v = q
+			break
+	t.ok(not v.is_empty(), "деревня с пашней и улицей: %s" % v.get("name", "нет"))
+	if v.is_empty():
+		return
+	P.set_physics_process(true)
+	var seen := {}
+	for a: Array in v.acres:
+		if int(a[5]) == 2 or seen.has("гряда"):
+			continue
+		var f := Transform3D(Basis(Vector3.UP, a[2]), Vector3(a[0], 0, a[1]))
+		for x in range(-6, 7):
+			var p := f * Vector3(x * 0.45, 0, 0.5)
+			if G.world.road(p.x, p.z) > 0.6 and G.world.material(_top(p) - Vector3(0, 0.18, 0)) == 1:
+				seen["гряда"] = p
+				break
+	for w: Array in v.ways:
+		for i in range(0, w.size() - 1, 2):
+			var p := Vector3(w[i], 0, w[i + 1])
+			if not seen.has("улица") and G.world.road(p.x, p.z) > 0.6 and G.world.material(_top(p) - Vector3(0, 0.18, 0)) == 1 and not Acres.tilled(v, p) and G.build.structure.near(_top(p), 1.6).is_empty():
+				seen["улица"] = p
+	for i in 400:
+		var p: Vector3 = (v.p as Vector3) + Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * (30.0 + i * 0.3)
+		if not seen.has("луг") and G.world.road(p.x, p.z) < 0.01 and G.world.material(_top(p) - Vector3(0, 0.18, 0)) == 1 and not Acres.tilled(v, p) and G.build.structure.near(_top(p), 2.5).is_empty() and Sight.crop(_top(p), 1.0) == "":
+			seen["луг"] = p
+	for e: Array in [["гряда", "Грядка", false], ["улица", "Утоптанная земля", false], ["луг", "Дёрн", true]]:
+		t.ok(seen.has(e[0]), "место для пробы есть: %s" % e[0])
+		if not seen.has(e[0]):
+			continue
+		for i in Bag.SIZE:
+			P.bag.slots[i] = {}
+		P.bag.touch()
+		var p := _top(seen[e[0]])
+		await t.put(p + Vector3(0.5, 0.3, 0.5))
+		await t.till(func() -> bool: return not P.acts.see(P.eye(), (p - P.eye()).normalized()).is_empty(), 30.0)  # земля там могла ещё не загустеть
+		await t.sec(0.5)
+		await t.aim(p)
+		print("      ", e[0], " ", p.snappedf(0.1), ": ", P.acts.label, " | ", t.names())
+		t.ok(P.acts.label.begins_with(Lang.t(e[1])) and (t.has_act("Нарвать травы") >= 0) == e[2], "%s зовётся «%s», травы %s" % [e[0], e[1], "нарвать можно" if e[2] else "там нет"])
 
 
 ## Бочка за спиной у стоящего человека: видно её сбоку от него - взгляд берёт её, видно его самого - его.

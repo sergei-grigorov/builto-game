@@ -223,6 +223,8 @@ func _frame() -> Transform3D:
 
 ## Велеть идти: in - в камеру, out - на работу, free - на волю. why - почему: arrest, night, back.
 func _send(to: String, why := "") -> void:
+	if G.game.auto:
+		print("    велено: ", on.get("go", "-"), " -> ", to, " (", why, "), узник ", (_frame().affine_inverse() * G.player.global_position).snappedf(0.1))
 	on.go = to
 	on.why = why
 	on.erase("yard")

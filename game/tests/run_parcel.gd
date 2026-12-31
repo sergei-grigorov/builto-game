@@ -399,6 +399,7 @@ func _camp(only: String) -> void:
 		T.ok(K.list.is_empty() and seen.has("back"), "носильщик повернул назад")
 		T.ok(_on_sale(v, "bread") - int(had[0]) == 6 and _on_sale(v, "rope") - int(had[1]) == 4, "товар снова в лавке: хлеба прибыло %d, верёвки %d" % [_on_sale(v, "bread") - int(had[0]), _on_sale(v, "rope") - int(had[1])])
 	if only.contains("j"):
+		await T.till(func() -> bool: return G.folk.freight._jobs.is_empty(), 60.0)  # прошлый заказ ещё вносят в лавку
 		v.stock = {}
 		T.ok(Parcel.send(v, _shop(v), _goods(), {"p": at}) == "", "заказ к дому")
 		G.folk.jail.on["v"] = v.id

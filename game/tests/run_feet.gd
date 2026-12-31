@@ -23,7 +23,7 @@ func run(t: Node, seed_v: int) -> void:
 	D = load("res://tests/run_dockside.gd").new()
 	D.T = t
 	D.Y = load("res://tests/run_yard.gd").new()
-	await t.begin(seed_v)
+	await t.begin(seed_v, "", 7 if seed_v == 202211650 else Saver.NEW_WORLD)  # города с его снимков зовут по-прежнему
 	P = G.player
 	G.opt.tips = false
 	G.sky.set_weather("clear", 60.0)

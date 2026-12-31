@@ -1544,6 +1544,10 @@ func _o_ground(at: Vector3, n: Vector3) -> void:
 	var k := hand_kind()
 	var m := G.world.material(at - n * 0.18)
 	label = MAT_NAME[clampi(m, 0, 22)]
+	# На дороге и на гряде дёрн снят: травы там не нарвать, и называются они иначе.
+	var bald := m == 1 and G.world.road(at.x, at.z) > 0.4 and absf(G.world.height(at.x, at.z) - at.y) < 0.5
+	if bald:
+		label = Lang.t("Грядка") if Acres.tilled(G.folk.at(at, 200.0), at) else Lang.t("Утоптанная земля")
 	G.folk.graves.options(self, at)
 	var crop := Sight.crop(at, 0.55)
 	if crop != "":
@@ -1597,7 +1601,7 @@ func _o_ground(at: Vector3, n: Vector3) -> void:
 		list.append(act(Lang.t("Сложить костёр"), "f_fire", "put", 0.5, func() -> void: _new_fire(at, "pile")))
 	if k in ["shovel", "pick"] or id == "" or k == "hammer":
 		_dig_option(at, n, m)
-	if m == 1 and G.sky.snow_cover < 0.5 and n.y > 0.5 and (k in ["sickle", "knife"] or id == ""):
+	if m == 1 and not bald and G.sky.snow_cover < 0.5 and n.y > 0.5 and (k in ["sickle", "knife"] or id == ""):
 		var q: int = {"sickle": 3, "knife": 2}.get(k, 1)
 		var a := act(Lang.t("Нарвать травы") if k == "" else Lang.t("Косить"), "fiber", "take" if k == "" else "stab", 0.6, func() -> void:
 			_tire(0.5)

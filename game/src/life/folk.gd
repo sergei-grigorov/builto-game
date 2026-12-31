@@ -6,7 +6,7 @@ const CELL := 380.0
 const PLOT: Array[String] = ["", "r", "h"]  # места одной клетки: первое, второе у реки и хутор на отшибе
 static var NAMES_M: Array[String] = Lang.list(["Мирон", "Остап", "Лука", "Тихон", "Савва", "Богдан", "Аким", "Ждан", "Рустам", "Амар", "Тао", "Кито", "Юрий", "Гаврила", "Ларс", "Омар", "Егор", "Фома", "Гордей", "Захар", "Прохор", "Елисей", "Назар", "Матвей", "Глеб", "Демьян", "Игнат", "Макар", "Семён", "Фёдор", "Арсен", "Данила"])
 static var NAMES_F: Array[String] = Lang.list(["Агата", "Злата", "Марфа", "Устинья", "Лада", "Дарина", "Аиша", "Лейла", "Мэй", "Найя", "Ульяна", "Веста", "Ингрид", "Зоя", "Амина", "Тамара", "Варвара", "Дарья", "Анфиса", "Василиса", "Прасковья", "Ксения", "Софья", "Вера", "Любава", "Настасья", "Пелагея", "Алёна", "Рада", "Мила", "Фаина", "Ольга"])
-static var PLACES: Array[String] = Lang.list(["Берёзовка", "Каменка", "Заречье", "Высокий Яр", "Липки", "Ольховка", "Тихая Заводь", "Семь Сосен", "Глинище", "Ветреная", "Медвежий Угол", "Соляной Брод", "Песчанка", "Рассвет", "Дальняя", "Подгорье", "Синий Мыс", "Кедровка", "Луговая", "Старая Пристань"])
+static var PLACES: Array[String] = Lang.list(["Берёзовка", "Каменка", "Заречье", "Высокий Яр", "Липки", "Ольховка", "Тихая Заводь", "Семь Сосен", "Глинище", "Ветреная", "Медвежий Угол", "Соляной Брод", "Песчанка", "Рассвет", "Дальняя", "Подгорье", "Синий Мыс", "Кедровка", "Луговая", "Старая Пристань", "Сосновка", "Дубрава", "Малиновка", "Журавли", "Белый Камень", "Крутояр", "Верхний Луг", "Озёрная", "Рыбачья", "Ключи", "Хмелёвка", "Вишнёвка", "Орехово", "Гусиный Плёс", "Боровая", "Старый Брод", "Новосёлки", "Три Дуба", "Лебяжье", "Калиновка", "Родники", "Тростники", "Холмы", "Красный Яр", "Мельничная", "Перекаты", "Сухой Лог", "Чайкино", "Косогор"])  # сорок девять: см. _named
 const STYLE: Dictionary = {
 	"wood": {"wall": "log", "roof": "thatch", "cloth": [Color("c94f3a"), Color("efe4cf"), Color("6b7f4a"), Color("4f8f8a"), Color("d9a441")], "skin": Color(1.0, 0.97, 0.94), "crop": ["wheat", "cabbage", "carrot"], "sell": ["plank", "log", "honey", "hide", "bread", "rope"], "buy": ["ingot_iron", "salt", "glass"], "pet": "sheep"},
 	"stone": {"wall": "block", "roof": "tiles", "cloth": [Color("7a6296"), Color("efe4cf"), Color("a63f35"), Color("35557f"), Color("b9835a")], "skin": Color(0.97, 0.90, 0.84), "crop": ["wheat", "potato", "flax"], "sell": ["block", "coal", "ore_iron", "cheese", "wool", "mortar"], "buy": ["plank", "meat_smoked", "cloth"], "pet": "goat"},
@@ -260,6 +260,18 @@ func ready_at(c: Vector2i, n: int) -> bool:
 	return villages.has(k) or _none.has(k)
 
 
+## Имя места. По соседству одно и то же не встречается: ближе четырёх клеток номера расходятся всегда, а порядок имён
+## у каждого мира свой. Жребий тянут и теперь: на нём держится всё, что тянут после.
+func _named(c: Vector2i, n: int, lot: int) -> String:
+	if G.rules < 8:
+		return PLACES[lot % 20]  # мир начат раньше: места зовут по-прежнему
+	var h := absi(hash([G.seed_value, "places"]))
+	var step := 1 + h % 48
+	if step % 7 == 0:
+		step += 1  # с шагом, кратным семи, часть имён не выпала бы никогда
+	return PLACES[posmod((n + 3 * c.x + 12 * c.y) * step + h / 49, PLACES.size())]
+
+
 ## Сам расчёт места: ничего вокруг не трогает, поэтому годится и для рабочего потока. n - которое это место клетки, was - где стоят прежние.
 func _find(c: Vector2i, n: int, was: Array) -> Dictionary:
 	var k := id_of(c, n)
@@ -304,7 +316,7 @@ func _find(c: Vector2i, n: int, was: Array) -> Dictionary:
 	var st: String = {2: "wood", 3: "wood", 4: "wood", 5: "tent", 6: "adobe", 7: "adobe", 8: "stilt", 9: "stone"}.get(int(best.b), "wood")
 	if st == "wood" and r.randf() < 0.3 and best.b == 2:
 		st = "stone"
-	var v := {"id": k, "p": Vector3(best.x, best.y, best.z), "style": st, "name": PLACES[r.randi() % PLACES.size()], "pop": 3 + r.randi() % 2, "done": [], "plots": [], "knows": {}, "rep": 0, "born": false, "work": 0.0, "last": G.sky.time, "queue": [], "fire": Vector3(best.x, best.y, best.z), "seen": false, "stock": {}, "coins": 60 + r.randi() % 80, "quest": {}, "stock_day": -1, "a0": r.randf() * TAU}
+	var v := {"id": k, "p": Vector3(best.x, best.y, best.z), "style": st, "name": _named(c, n, r.randi()), "pop": 3 + r.randi() % 2, "done": [], "plots": [], "knows": {}, "rep": 0, "born": false, "work": 0.0, "last": G.sky.time, "queue": [], "fire": Vector3(best.x, best.y, best.z), "seen": false, "stock": {}, "coins": 60 + r.randi() % 80, "quest": {}, "stock_day": -1, "a0": r.randf() * TAU}
 	if near and G.flat(v.p).length() > 1500.0 and _islet(v.p):
 		if farm:
 			return {}

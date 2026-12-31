@@ -103,6 +103,11 @@ static func spot(a: Array) -> Layout.Spot:
 	return Layout.spot(Vector2(a[0], a[1]), a[2], Vector2(a[3], a[4]), 0.0)
 
 
+## Огород это или пашня.
+static func tilled(v: Dictionary, p: Vector3) -> bool:
+	return v.get("acres", []).any(func(a: Array) -> bool: return int(a[5]) != 2 and spot(a).near(Vector2(p.x, p.z), 0.05))
+
+
 # --- сетки
 
 

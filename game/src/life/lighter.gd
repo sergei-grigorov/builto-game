@@ -388,7 +388,17 @@ func _physics_process(dt: float) -> void:
 				if q == null or _t > (14.0 if m.has("held") or trip or not errand.is_empty() else 45.0) or q.global_position.distance_to(global_position) < 3.6:
 					here += 1
 			if here == men.size():
-				if not trip and errand.is_empty():
+				if trip:
+					# Гребут те, кто уже у шлюпки: отставший не бредёт за ней по воде, а носит дальше и гребёт в другой раз.
+					var ready := men.filter(func(m: Dictionary) -> bool: return s.person(m) == null or m.has("held") or s.person(m).boarding == null and s.person(m).global_position.distance_to(global_position) < NEAR)
+					if ready.is_empty() and _calls < 4 or ready.size() < mini(2, men.size()) and _t < 30.0:
+						_calls += 1 if ready.is_empty() else 0
+						_t = 0.0 if ready.is_empty() else _t
+						return
+					_calls = 0
+					if not ready.is_empty():
+						men = ready
+				elif errand.is_empty():
 					# Кто не дошёл, того возьмут следующей ходкой: по воздуху в шлюпку не попадают.
 					var all := men.size()
 					var by := func(far: float) -> Array: return men.filter(func(m: Dictionary) -> bool: return s.person(m) == null or m.has("held") or s.person(m).boarding == null and s.person(m).global_position.distance_to(global_position) < far)

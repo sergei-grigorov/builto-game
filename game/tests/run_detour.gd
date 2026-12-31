@@ -90,6 +90,10 @@ func _go(t: Node, q: Person, a: Vector3, b: Vector3, keel: Build.Piece, limit :=
 			q.state = "walk"
 			q._t = 200.0
 			q._meet = 1000.0
+		# Меряем дорогу, а не оборону: от зверя житель отбивается и бежит, куда глаза глядят.
+		for b_: Creature in G.fauna.list.filter(func(e: Creature) -> bool: return Defend.wild(e)):
+			G.fauna.list.erase(b_)
+			b_.queue_free()
 		await t.get_tree().physics_frame
 		if OS.has_environment("TRACE") and (Engine.get_physics_frames() - fr) % 90 == 0:
 			print("      > %.1f с %s шаг %s дел %d, цель %.1f м, говорит %.1f, поход %s, скорость %.1f" % [(Engine.get_physics_frames() - fr) * per, q.global_position.snappedf(0.1), q.state, q._steps.size(), G.flat(q.global_position - b).length(), q._talk, (q.brain as Mate).trip != null if q.brain is Mate else false, q.velocity.length()])

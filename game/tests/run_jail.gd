@@ -102,9 +102,10 @@ func _walk(to: Vector3, near := 0.7, limit := 60.0) -> bool:
 			last = P.global_position
 	P.stick = Vector2.ZERO
 	if t >= limit and G.flat(P.global_position - to).length() >= near + 0.3:
+		var own := Transform3D() if J.on.is_empty() else J._frame().affine_inverse()
 		var e := P.global_position + Vector3(0, 0.7, 0)
 		var hit := G.ray(e, e + ((way[0] as Vector3) - P.global_position).normalized() * 1.5, G.SOLID) if not way.is_empty() else {}
-		print("    не дошёл: стоит %s, цель %s, дорога %s, упёрся в %s, рука на месте %s, экран %s" % [P.global_position.snappedf(0.1), to.snappedf(0.1), way.slice(0, 4), T.tell(hit.get("collider")), P.is_physics_processing(), G.hud.name_open])
+		print("    не дошёл: в осях сруба %s -> %s, стоит %s, цель %s, дорога %s, упёрся в %s, рука на месте %s, экран %s" % [(own * P.global_position).snappedf(0.1), (own * to).snappedf(0.1), P.global_position.snappedf(0.1), to.snappedf(0.1), way.slice(0, 4), T.tell(hit.get("collider")), P.is_physics_processing(), G.hud.name_open])
 	return G.flat(P.global_position - to).length() < near + 0.3
 
 
@@ -136,17 +137,19 @@ func _enter() -> bool:
 	return ok and not J.on.has("yard")
 
 
-## Нашли в камере лишнее - ждёт у столба, пока вынесут, и заходит снова.
+## Нашли в камере лишнее - ждёт у столба, пока вынесут, и заходит снова. Пока шёл, могли велеть и другое: слушается, как игрок.
 func _tidy() -> bool:
-	for k in 3:
-		if J.on.get("go", "") != "yard" and not J.on.has("yard"):
-			return not J.on.has("go")
-		await _walk(J._frame() * Jail.YARD, 1.2, 25.0)
-		for i in 90:
-			if J.on.get("go", "") == "in":
-				break
-			await T.sec(1.0)
-		await _enter()
+	for k in 5:
+		if J.on.get("go", "") == "in":
+			await _enter()
+		elif J.on.get("go", "") == "yard" or J.on.has("yard"):
+			await _walk(J._frame() * Jail.YARD, 1.2, 25.0)
+			for i in 90:
+				if J.on.get("go", "") == "in":
+					break
+				await T.sec(1.0)
+		else:
+			break
 	return not J.on.has("go") and not J.on.has("yard")
 
 
@@ -456,7 +459,7 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(whole == (J.on.ids as Array).size(), "сруб поставили заново: %d из %d" % [whole, (J.on.ids as Array).size()])
 	P.health = 100.0
 	# Камеру ещё прибирают - велят стоять у столба: туда и идёт, а не в запертую дверь.
-	t.ok((J.on.get("go", "") != "in" or await _enter()) and await _tidy() and J.inside(P.global_position), "вернулся в камеру ногами: велено %s" % J.on.get("go", "-"))
+	t.ok(await _tidy() and J.inside(P.global_position), "вернулся в камеру ногами: велено %s" % J.on.get("go", "-"))
 	await t.till(func() -> bool: return J.gate.is_empty(), 30.0)
 	await _break_out(v)
 	for i in 25:

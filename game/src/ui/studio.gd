@@ -268,6 +268,8 @@ func _glint(p: Vector2, x: float, r: float) -> void:
 	if f <= 0.0 or f >= 1.0:
 		return
 	var s := r * sin(PI * pow(f, 0.6))
+	if s < 2.0:
+		return  # меньше точки: рисовать нечего, а движок ругается на такой многоугольник
 	for q: Array in [[1.35, Color("ffd36b")], [0.85, Color.WHITE]]:
 		var star := PackedVector2Array()
 		for i in 8:
