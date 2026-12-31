@@ -926,6 +926,27 @@ static func noted(m: Mesh, k: String) -> Variant:
 	return got
 
 
+## Углы граней подряд. Не get_faces(): тот при первом вопросе лепит на самой сетке дерево граней без всякого замка, и двое рабочих, спросив
+## об одной сетке разом, стирали его друг у друга под руками - игра падала при входе в мир.
+static func faces(m: Mesh) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i in m.get_surface_count():
+		if m.surface_get_primitive_type(i) != Mesh.PRIMITIVE_TRIANGLES:
+			continue
+		var a := m.surface_get_arrays(i)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var raw: Variant = a[Mesh.ARRAY_INDEX]
+		if raw == null or (raw as PackedInt32Array).is_empty():
+			out.append_array(v)
+			continue
+		var no: PackedInt32Array = raw
+		var at := out.size()
+		out.resize(at + no.size())
+		for k in no.size():
+			out[at + k] = v[no[k]]
+	return out
+
+
 ## Записать на сетке средний цвет (краску считают от него, а у сросшейся он вышел бы другим) и виды её поверхностей. lists - списки точек
 ## всех её поверхностей.
 static func _note(m: Mesh, lists: Array) -> void:

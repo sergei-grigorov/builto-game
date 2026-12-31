@@ -31,6 +31,11 @@ func _pile(id: String, n: int, at: Vector3, r := 0.5) -> void:
 		G.loose.spawn({"id": id, "n": 1}, Transform3D(Basis(Vector3.UP, i * 0.7), p), Vector3.ZERO)
 
 
+## Только то, что стоит здесь: палки и ветки бывают и в деревенских сушилках.
+static func _ours(y: RefCounted, o: Vector3, id: String) -> Array:
+	return y._find(id).filter(func(p: Build.Piece) -> bool: return G.flat(p.xf.origin - o).length() < 9.0)
+
+
 func _loose(id: String) -> LooseItem:
 	for q: Node in G.loose.get_children():
 		if q is LooseItem and (q as LooseItem).st.id == id and not q.is_queued_for_deletion():
@@ -58,9 +63,9 @@ func _enter(t: Node, Y: RefCounted, o: Vector3) -> void:
 		if id != "" and not Items.has(id):
 			print("      нет вещи ", id)
 			continue
-		var near: Array = Y._find("trestle")
+		var near: Array = _ours(Y, o, "trestle")
 		near.sort_custom(func(a: Build.Piece, b: Build.Piece) -> bool: return a.xf.origin.z > b.xf.origin.z)
-		for from: Array in [[Vector3(2.0, 0.2, 0.2), Y._find("bough")[0].xf.origin], [Vector3(0.0, 0.2, 3.2), _part(near[0], o + Vector3(0.0, 1.62, 3.2))]]:
+		for from: Array in [[Vector3(2.0, 0.2, 0.2), _ours(Y, o, "bough")[0].xf.origin], [Vector3(0.0, 0.2, 3.2), _part(near[0], o + Vector3(0.0, 1.62, 3.2))]]:
 			P.bag.slots[0] = {} if id == "" else {"id": id, "n": 1}
 			P.bag.sel = 0
 			P.bag.touch()
@@ -119,19 +124,19 @@ func _shelter(t: Node, Y: RefCounted, o: Vector3) -> void:
 		P.yaw = 0.0
 		await t.aim(o + Vector3(0.02, 0, z))
 		await t.do("Поставить")
-	var n: int = Y._find("trestle").size()
+	var n: int = _ours(Y, o, "trestle").size()
 	t.ok(n == 2, "козелков стоит %d" % n)
 	# Перекладина из палок.
 	P.bag.slots[0] = {"id": "stick", "n": 20}
 	P.bag.touch()
-	var tr: Build.Piece = Y._find("trestle")[0]
+	var tr: Build.Piece = _ours(Y, o, "trestle")[0]
 	await t.put(o + Vector3(1.8, 0.2, -1.3))
 	await t.aim(Camp.fork(tr) - Vector3(0, 0.25, 0))
 	print("    ", t.names())
 	await t.do("Поставить")
 	await t.sec(0.4)
-	var sticks: Array = Y._find("stick")
-	t.ok(sticks.size() == 1, "перекладина лежит")
+	var sticks: Array = _ours(Y, o, "stick")
+	t.ok(sticks.size() == 1, "перекладина лежит: палок %d %s" % [sticks.size(), sticks.map(func(p: Build.Piece) -> String: return "%s %s" % [(p.xf.origin - o).snappedf(0.1), p.data]) if sticks.size() != 1 else ""])
 	await t.shot("c_ridge")
 	if sticks.is_empty():
 		return
@@ -142,9 +147,9 @@ func _shelter(t: Node, Y: RefCounted, o: Vector3) -> void:
 	await t.aim(r.xf.origin)
 	print("    ", t.names())
 	await t.do("Поставить")
-	t.ok(Y._find("bough").size() == 1, "ветка легла")
+	t.ok(_ours(Y, o, "bough").size() == 1, "ветка легла")
 	await t.sec(1.6)
-	t.ok(Y._find("bough").size() == 0, "и провалилась без палок")
+	t.ok(_ours(Y, o, "bough").size() == 0, "и провалилась без палок")
 	for side: float in [1.0, -1.0]:
 		await t.put(o + Vector3(1.9 * side, 0.2, 0))
 		P.bag.slots[0] = {"id": "stick", "n": 20}
@@ -152,7 +157,7 @@ func _shelter(t: Node, Y: RefCounted, o: Vector3) -> void:
 		for i in 5:
 			await t.aim(r.xf * Vector3(-1.2 + i * 0.6, 0, 0))
 			await t.do("Поставить")
-	var ribs: Array = Y._find("stick")
+	var ribs: Array = _ours(Y, o, "stick")
 	t.ok(ribs.size() >= 10, "остов: %d палок" % (ribs.size() - 1))
 	await Y._look(t, o + Vector3(0, 0.8, 0), Vector3(3.6, 1.2, 3.6), "c_frame")
 	for side: float in [1.0, -1.0]:
@@ -167,7 +172,7 @@ func _shelter(t: Node, Y: RefCounted, o: Vector3) -> void:
 				break
 			await t.do("Поставить")
 	await t.sec(1.5)
-	var b: int = Y._find("bough").size() + Y._find("bough_fir").size()
+	var b: int = _ours(Y, o, "bough").size() + _ours(Y, o, "bough_fir").size()
 	t.ok(b >= 10, "веток на шалаше %d" % b)
 	await Y._look(t, o + Vector3(0, 0.7, 0), Vector3(3.4, 1.4, 3.8), "c_hut")
 	await _enter(t, Y, o)
@@ -300,7 +305,7 @@ func _well(t: Node, Y: RefCounted, o: Vector3) -> void:
 	await Y._look(t, o + Vector3(1, 0.4, 0), Vector3(3.6, 2.2, 3.6), "w_before")
 	Heap.build(opt[0])
 	await t.sec(2.6)
-	var w: Array = Y._find("well")
+	var w: Array = _ours(Y, o, "well")
 	t.ok(w.size() == 1, "колодец стоит")
 	await Y._look(t, o + Vector3(0, 0.9, 0), Vector3(3.0, 1.2, 3.0), "w_well")
 	if not w.is_empty():

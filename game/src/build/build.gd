@@ -1232,7 +1232,7 @@ static func _in_model(p: Piece, m: Mesh, at: Transform3D, eye: Vector3) -> bool:
 		var back := at.affine_inverse() * p.xf
 		var a := back * Vector3(0.008, p.size.y * 0.27, side * 0.8)
 		var b := back * Vector3(0.008, p.size.y * 0.27, -side * 0.35)
-		var faces := m.get_faces()
+		var faces := G.faces(m)
 		var got := false
 		for i in range(0, faces.size(), 3):
 			var hit: Variant = Geometry3D.segment_intersects_triangle(a, b, faces[i], faces[i + 1], faces[i + 2])
@@ -2687,7 +2687,7 @@ static func _husk(mesh: Mesh) -> Array:
 	if had != null:
 		return had
 	Laps.asked(&"силуэт детали")
-	var out := [[0.0, mesh.get_faces()]]
+	var out := [[0.0, G.faces(mesh)]]
 	if mesh.get_surface_count() == 1:
 		var d := RenderingServer.mesh_get_surface(mesh.get_rid(), 0)
 		var l: Array = d.get("lods", [])

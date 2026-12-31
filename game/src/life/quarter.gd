@@ -793,7 +793,7 @@ static func _cover(key: String) -> ArrayOccluder3D:
 ## Силуэт модели для снимка теней: одни точки, сросшиеся, со ступенями. Кладка и рамы в тени не видны, а граней у них больше половины.
 static func _husk(m: Mesh) -> ArrayMesh:
 	Laps.asked(&"силуэт дома")
-	var v := m.get_faces()
+	var v := G.faces(m)
 	if v.is_empty():
 		return ArrayMesh.new()
 	var arr := []
