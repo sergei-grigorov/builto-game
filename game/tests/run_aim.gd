@@ -302,6 +302,11 @@ func _well() -> void:
 		return
 	var xf := G.build.visual_xf(w)
 	P.set_physics_process(true)
+	# Встал дальше вытянутой руки, у края кто-то был: подходит.
+	var short := P.eye().distance_to(xf * Vector3(0.35, -1.0, 0.2)) - 2.6
+	if short > 0.0:
+		P.global_position += ((xf.origin - P.global_position) * Vector3(1, 0, 1)).normalized() * short
+		await t.sec(0.4)
 	print("      колодец %s, до костра %.0f м, игрок %s, глаза над краем %.1f м" % [at.snappedf(0.1), G.flat(at - (v.fire as Vector3)).length(), P.global_position.snappedf(0.1), P.eye().y - at.y - 0.9])
 	for to: Array in [["вода", xf * Vector3(0.35, -1.0, 0.2)], ["ведро", xf * Vector3(0, -0.95, 0.09)], ["вода у края", xf * Vector3(-0.45, -1.0, -0.2)]]:
 		await t.aim(to[1])

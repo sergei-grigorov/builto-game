@@ -317,8 +317,8 @@ func _town(t: Node, Y: RefCounted, only: String) -> void:
 	var n: int = w.lots.size()
 	print("    ", w.name, " домов ", n, " каменных ", w.lots.filter(func(l: Array) -> bool: return l[4][0] == "s").size(), " начатых ", w.lots.filter(func(l: Array) -> bool: return Ruins.stage(l[4]) == 8).size())
 	t.ok(n > 50, "город стоит")
-	for i in 60:
-		if Quarter._cooked(town):
+	for i in 200:  # на медленной машине лепят дольше
+		if Quarter._cooked(town) or Quarter._mesh.size() > 9:
 			break
 		await t.sec(0.3)
 	t.ok(Quarter._cooked(town) or Quarter._mesh.size() > 9, "модели домов вылеплены в стороне: %d, на очереди «%s», чисел %d и %d" % [Quarter._mesh.size(), Quarter._cooking, Quarter._arrays.size(), Quarter._mean.size()])

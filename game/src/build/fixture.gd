@@ -152,7 +152,8 @@ func _process(dt: float) -> void:
 					piece.data.on = true
 				elif not piece.data.get("on", true) and _ask < 0.0:
 					_ask = 1.5
-					piece.data.on = G.folk.may_light(global_position, func() -> void: piece.data.on = true)
+					var data: Dictionary = piece.data  # огонёк пропадёт, когда дом сменят на дальний, а лампа останется: зажигают её
+					piece.data.on = G.folk.may_light(global_position, func() -> void: data.on = true)
 			else:
 				piece.data.on = dark
 		if who > 1:

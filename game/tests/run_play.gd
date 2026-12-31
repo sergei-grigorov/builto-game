@@ -925,6 +925,13 @@ func _shop() -> void:
 	if not F.parcel.list.is_empty():
 		var c := F.fleet.of(s)
 		print("    команда судна: %s" % ["нет" if c == null else "%d чел., на берегу %s, шлюпок %d, %s" % [c.mates.size(), c.ashore, c.boats.size(), c.mates.map(func(m: Dictionary) -> String: return "%s %s%s%s" % [m.name, m.job, " отпущен" if m.get("out", false) else "", " ушёл" if m.get("away", false) else ""])]])
+	for o: Freight.Order in F.freight.orders if not F.parcel.list.is_empty() else []:
+		print("    наряд: %s, час %.1f, на рейде %s, судна нет %s, есть кому %s, нехватка %s, стоит %.0f с, плоты %d/%d, лодки %s" % ["свой" if o.mine else "чужой", G.sky.hour(), o.road, o.gone, o.land, o.short, o.stall, o.rafts, o.build, o.ferries.map(func(f: Variant) -> String: return str((f as Ferry).step) if is_instance_valid(f) and "step" in f else "-")])
+		print("      груз ", o.lots.map(func(l: Dictionary) -> String: return "%s %s%s%s" % [l.get("id", ""), l.at, " в руках" if l.get("held", false) else "", " талями" if l.has("sling") else ""]), " сходни ", is_instance_valid(o.gang), " люк ", o.hatch)
+	for id: int in F.freight._jobs if not F.parcel.list.is_empty() else {}:
+		var j: Dictionary = F.freight._jobs[id]
+		if is_instance_valid(j.q):
+			print("      несёт ", j.q.pname, " ", j.kind, " ", j.q.state, " где ", j.q.global_position.snappedf(0.1), " шаги ", j.q._steps.map(func(x: Dictionary) -> Array: return [x.do, x.go.snappedf(0.1), x.r]))
 	T.ok(F.parcel.list.is_empty(), "довезли: %s" % [F.parcel.list.map(func(q: Dictionary) -> String: return "%s %s" % [q.st, q.why])])
 	T.ok(s.parts.any(func(p: Build.Piece) -> bool: return p.fix == "lashed" and p.data.has("st") and Ration.his(p.data.st)), "покупка на палубе")
 
