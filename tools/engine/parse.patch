@@ -1,0 +1,152 @@
+diff --git a/modules/gdscript/gdscript.cpp b/modules/gdscript/gdscript.cpp
+index f9f9567..99a2171 100644
+--- a/modules/gdscript/gdscript.cpp
++++ b/modules/gdscript/gdscript.cpp
+@@ -866,7 +866,9 @@ Error GDScript::reload(bool p_keep_state) {
+ #ifdef TOOLS_ENABLED
+ 	// Done after compilation because it needs the GDScript object's inner class GDScript objects,
+ 	// which are made by calling make_scripts() within compiler.compile() above.
+-	GDScriptDocGen::generate_docs(this, parser.get_tree());
++	if (parser.get_tree() != nullptr) {
++		GDScriptDocGen::generate_docs(this, parser.get_tree());
++	}
+ #endif
+ 
+ #ifdef DEBUG_ENABLED
+diff --git a/modules/gdscript/gdscript_cache.cpp b/modules/gdscript/gdscript_cache.cpp
+index efa4ff3..c6e9d05 100644
+--- a/modules/gdscript/gdscript_cache.cpp
++++ b/modules/gdscript/gdscript_cache.cpp
+@@ -35,6 +35,7 @@
+ #include "gdscript_compiler.h"
+ #include "gdscript_parser.h"
+ 
++#include "core/config/engine.h"
+ #include "core/io/file_access.h"
+ #include "core/io/resource_loader.h"
+ #include "core/templates/vector.h"
+@@ -79,6 +80,7 @@ Error GDScriptParserRef::raise_status(Status p_new_status) {
+ 				// Calling parse will clear the parser, which can destruct another GDScriptParserRef which can clear the last reference to the script with this path, calling remove_script, which clears this GDScriptParserRef.
+ 				// It's ok if its the first thing done here.
+ 				get_parser()->clear();
++				get_parser()->set_interface_only(!Engine::get_singleton()->is_editor_hint());
+ 				status = PARSED;
+ 				String remapped_path = ResourceLoader::path_remap(path);
+ 				if (remapped_path.has_extension("gdc")) {
+diff --git a/modules/gdscript/gdscript_compiler.cpp b/modules/gdscript/gdscript_compiler.cpp
+index 563d1ac..df3c519 100644
+--- a/modules/gdscript/gdscript_compiler.cpp
++++ b/modules/gdscript/gdscript_compiler.cpp
+@@ -3316,6 +3316,11 @@ Error GDScriptCompiler::compile(const GDScriptParser *p_parser, GDScript *p_scri
+ 		GDScriptCache::add_static_script(p_script);
+ 	}
+ 
++	if (!Engine::get_singleton()->is_editor_hint()) {
++		// Dependencies are compiled from here, one inside another: keeping every tree up the chain takes over a gigabyte in a large project.
++		const_cast<GDScriptParser *>(p_parser)->drop_tree();
++	}
++
+ 	err = GDScriptCache::finish_compiling(main_script->path);
+ 	if (err) {
+ 		_set_error(R"(Failed to compile depended scripts.)", nullptr);
+diff --git a/modules/gdscript/gdscript_parser.cpp b/modules/gdscript/gdscript_parser.cpp
+index 9037df6..0ed7f4d 100644
+--- a/modules/gdscript/gdscript_parser.cpp
++++ b/modules/gdscript/gdscript_parser.cpp
+@@ -222,6 +222,17 @@ GDScriptParser::~GDScriptParser() {
+ 	}
+ }
+ 
++// The script is compiled and its tree is not needed anymore, but the scripts it depends on still are.
++void GDScriptParser::drop_tree() {
++	head = nullptr;
++	nodes_in_progress.clear();
++	while (list != nullptr) {
++		Node *element = list;
++		list = list->next;
++		memdelete(element);
++	}
++}
++
+ void GDScriptParser::clear() {
+ 	GDScriptParser tmp;
+ 	tmp = *this;
+@@ -1410,7 +1421,7 @@ void GDScriptParser::parse_property_setter(VariableNode *p_variable) {
+ 			if (p_variable->setter_parameter != nullptr) {
+ 				SuiteNode *body = alloc_node<SuiteNode>();
+ 				body->add_local(parameter, function);
+-				function->body = parse_suite("setter declaration", body);
++				function->body = parse_function_suite("setter declaration", body);
+ 				p_variable->setter = function;
+ 			}
+ 			current_function = previous_function;
+@@ -1451,7 +1462,7 @@ void GDScriptParser::parse_property_getter(VariableNode *p_variable) {
+ 			current_function = function;
+ 
+ 			SuiteNode *body = alloc_node<SuiteNode>();
+-			function->body = parse_suite("getter declaration", body);
++			function->body = parse_function_suite("getter declaration", body);
+ 			p_variable->getter = function;
+ 
+ 			current_function = previous_function;
+@@ -1823,7 +1834,7 @@ GDScriptParser::FunctionNode *GDScriptParser::parse_function(bool p_is_static) {
+ 		complete_extents(body);
+ 		function->body = body;
+ 	} else {
+-		function->body = parse_suite("function declaration", body);
++		function->body = parse_function_suite("function declaration", body);
+ 	}
+ 
+ 	current_function = previous_function;
+@@ -1935,6 +1946,28 @@ bool GDScriptParser::register_annotation(const MethodInfo &p_info, uint32_t p_ta
+ 	return true;
+ }
+ 
++// Parsed trees of all the scripts live until the last of them is compiled, and most of the nodes are function bodies.
++// Nobody looks into the bodies of a script that is only a dependency, so they are freed as soon as they are parsed.
++GDScriptParser::SuiteNode *GDScriptParser::parse_function_suite(const String &p_context, SuiteNode *p_suite) {
++	Node *const mark = list;
++	const int in_progress = nodes_in_progress.size();
++	const int annotations = annotation_stack.size();
++	SuiteNode *suite = parse_suite(p_context, p_suite);
++	if (!interface_only || !errors.is_empty() || nodes_in_progress.size() != in_progress || annotation_stack.size() != annotations) {
++		return suite;
++	}
++
++	suite->statements.clear();
++	suite->locals.clear();
++	suite->locals_indices.clear();
++	while (list != mark) {
++		Node *element = list;
++		list = list->next;
++		memdelete(element);
++	}
++	return suite;
++}
++
+ GDScriptParser::SuiteNode *GDScriptParser::parse_suite(const String &p_context, SuiteNode *p_suite, bool p_for_lambda) {
+ 	SuiteNode *suite = p_suite != nullptr ? p_suite : alloc_node<SuiteNode>();
+ 	suite->parent_block = current_suite;
+diff --git a/modules/gdscript/gdscript_parser.h b/modules/gdscript/gdscript_parser.h
+index f93c77f..5096d20 100644
+--- a/modules/gdscript/gdscript_parser.h
++++ b/modules/gdscript/gdscript_parser.h
+@@ -1357,6 +1357,9 @@ private:
+ 
+ 	ClassNode *head = nullptr;
+ 	Node *list = nullptr;
++	bool interface_only = false; // Other scripts only ask for signatures: function bodies are checked and dropped right away.
++
++	SuiteNode *parse_function_suite(const String &p_context, SuiteNode *p_suite);
+ 	List<ParserError> errors;
+ 
+ #ifdef DEBUG_ENABLED
+@@ -1632,6 +1635,8 @@ public:
+ 	Error parse(const String &p_source_code, const String &p_script_path, bool p_for_completion, bool p_parse_body = true);
+ 	Error parse_binary(const Vector<uint8_t> &p_binary, const String &p_script_path);
+ 	ClassNode *get_tree() const { return head; }
++	void set_interface_only(bool p_enabled) { interface_only = p_enabled; }
++	void drop_tree();
+ 	bool is_tool() const { return _is_tool; }
+ 	Ref<GDScriptParserRef> get_depended_parser_for(const String &p_path);
+ 	const HashMap<String, Ref<GDScriptParserRef>> &get_depended_parsers();

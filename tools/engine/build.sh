@@ -2,6 +2,7 @@
 # Собирает Godot 4.7.2 с нашими заплатками. Ключи - как у официальной сборки, без проверочных (asan, tsan): шаблон обычный, выпускной.
 #   threads.patch  ошибки движка, из-за которых рабочие потоки портят память
 #   tiles.patch    видеочип телефона не возит между плиткой и памятью цвет и глубину, которых никто не прочтёт
+#   parse.patch    разобранный код игры движок держал в памяти весь сразу, больше гигабайта: на запуске её не хватало
 #   build.sh android <куда> [android_release.apk]  шаблон выпуска для arm64; без третьего официальный скачает сам
 #   build.sh linux <куда>                          редактор, им гоняют прогоны
 #   build.sh plain <куда>                          он же без заплатки, для сравнения
@@ -23,7 +24,7 @@ trap 'rm -rf "$work"' EXIT
 git clone -q --depth 1 --branch 4.7.2-stable https://github.com/godotengine/godot "$work/godot"
 cd "$work/godot"
 [[ "$(git rev-parse HEAD)" == "$HASH" ]] || { echo "не тот исходник"; exit 1; }
-[[ "$kind" == plain ]] || git apply --verbose "$here/threads.patch" "$here/tiles.patch"
+[[ "$kind" == plain ]] || git apply --verbose "$here/threads.patch" "$here/tiles.patch" "$here/parse.patch"
 sed -i 's/"-g2"/"-g1"/' SConstruct # имён и строк для следов хватит, на сам код не влияет
 
 command -v scons > /dev/null || pip install -q scons

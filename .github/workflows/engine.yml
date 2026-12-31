@@ -37,6 +37,30 @@ jobs:
           tar c -C "$HOME" template | zstd -T0 -6 -o /tmp/godot-san.tar.zst # под этим именем шаблон берёт сборка пакета
       - uses: actions/upload-artifact@v7
         with:
-          name: godot-android-ed1daf0bf-tiles
+          name: godot-android-ed1daf0bf-parse
+          path: /tmp/godot-san.tar.zst
+          retention-days: 90
+
+  linux:
+    # Тот же движок под Linux: им гоняют прогоны, строка заказа «годот: <запуск> godot-linux-ed1daf0bf-parse».
+    name: Движок Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Сборка
+        run: |
+          set -eo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y -q pkg-config libx11-dev libxcursor-dev libxinerama-dev libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev libudev-dev libxi-dev libxrandr-dev libwayland-dev > /tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; exit 1; }
+          bash tools/engine/build.sh linux "$HOME/godot-san" > /tmp/engine.log 2>&1 || { tail -80 /tmp/engine.log; exit 1; }
+          tail -14 /tmp/engine.log
+          tar c -C "$HOME" godot-san | zstd -T0 -6 -o /tmp/godot-san.tar.zst
+      - uses: actions/upload-artifact@v7
+        with:
+          name: godot-linux-ed1daf0bf-parse
           path: /tmp/godot-san.tar.zst
           retention-days: 90
