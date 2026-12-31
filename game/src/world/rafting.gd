@@ -364,6 +364,11 @@ static func _bank(p: Vector3, to: Vector3, far: float) -> Vector3:
 
 ## Ноша на дне ялика, за спиной гребца: везут её, а не держат в руках.
 static func _laden(n: Node3D, pack: String) -> void:
+	if Burden.in_hand(pack):
+		var heap := Burden.armful(pack)
+		heap.position = Vector3(0.95, 0.14, 0.0)
+		n.add_child(heap)
+		return
 	var m := MeshInstance3D.new()
 	m.mesh = Beach.mesh(pack) if pack in Beach.CARRY else SitePile.look(pack)[0]
 	m.material_override = G.mat("solid")

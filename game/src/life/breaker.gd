@@ -890,9 +890,11 @@ func hold_on() -> String:
 		back(l)
 		if l._own == null:
 			s.add("boat", 1)
-		for q: Array in l.freight:
-			s.mend.give(q[0], int(q[1]))
+		var all: Dictionary = l.all_in()
+		for id: String in all:
+			s.mend.give(id, int(all[id]))
 		l.freight.clear()
+		l.boxes.clear()
 		l._drop()
 	boats.clear()
 	for m: Dictionary in people(job.v):

@@ -67,7 +67,14 @@ static func take(v: Vehicle, id: String, n := 1) -> bool:
 				n -= k
 				if int(q.n) <= 0:
 					load.erase(q)
+	redraw(v)
 	return true
+
+
+## Кучи навалом показывают то, что в них осталось.
+static func redraw(v: Vehicle) -> void:
+	if boxes(v).any(func(st: Dictionary) -> bool: return st.id == Burden.ID):
+		Burden.settle(v)
 
 
 ## Уложить, где есть место: сперва в подходящую тару, потом куда влезет. Нет места - сколько не влезло, вернём.
@@ -79,7 +86,9 @@ static func put(v: Vehicle, id: String, n: int, own := false) -> int:
 			if (st.id in soft) == (pass_ == 0):
 				n = Cargo.pack(st, {"id": id, "n": n})
 				if n <= 0:
+					redraw(v)
 					return 0
+	redraw(v)
 	return n
 
 
@@ -97,6 +106,148 @@ static func stow(v: Vehicle, id: String, n: int) -> int:
 	return put(v, id, n) if n > 0 else 0
 
 
+## Открытая лодка или плот: весь груз на виду, и места в ней немного.
+static func plain(v: Vehicle) -> bool:
+	return v.is_raft() or not benches(v).is_empty()
+
+
+## Положить в лодку саму вещь, без тары: к таким же, пока куча не высока, потом на свободное место. Длинное ложится на дно под
+## банки, и больше, чем там войдёт, его не берут. Остальному совсем негде - досыпают в кучи и в ту тару, что уже стоит. Возвращает,
+## что не влезло.
+static func heap(v: Vehicle, id: String, n: int) -> int:
+	var long := Burden.is_long(id)
+	var mine := v.parts.filter(func(p: Build.Piece) -> bool: return p.fix == "lashed" and p.data.has("st") and p.data.st.id == Burden.ID and p.data.has("floor") == long).map(func(p: Build.Piece) -> Dictionary: return p.data)
+	for d: Dictionary in mine:
+		var k := _grows(d.st, G.vec(d.room), id, n)
+		n -= k - Cargo.pack(d.st, {"id": id, "n": k}) if k > 0 else 0
+	while n > 0:
+		var q := bed(v, Burden.size_of(id), n) if long else {}
+		var old: Build.Piece = null
+		if long and q.is_empty() and mine.size() == 1:
+			# Бревно длиннее досок, что уже лежат: перекладывают всё вместе, если войдёт.
+			for p in v.parts:
+				if p.fix == "lashed" and is_same(p.data, mine[0]):
+					old = p
+			if old == null or Burden.size_of(id).x <= G.vec(old.data.room).x:
+				break
+			v.detach(old)
+			q = bed(v, Burden.size_of(id), n)
+		var room: Vector3 = Burden.HEAP if not long else q.get("room", Vector3.ZERO)
+		var st := {"id": Burden.ID, "n": 1, "load": (old.data.st.load as Array).duplicate(true) if old else []}
+		var k := 0 if long and q.is_empty() else _grows(st, room, id, n)
+		k = maxi(1, k) if old == null and not (long and q.is_empty()) else k
+		k -= Cargo.pack(st, {"id": id, "n": k}) if k > 0 else 0
+		if k <= 0:
+			if old:
+				v.attach("lashed", v.global_transform * old.xf, old.size, old.data)
+			break
+		if old:
+			mine.clear()
+		var data := {"st": st, "ropes": 1, "made": 1, "room": G.arr(room), "seen": hash(st.load)}
+		var size := Burden.size(st.load, room)
+		if long:
+			data.floor = 1
+			v.attach("lashed", v.global_transform * Transform3D(Basis(Vector3.UP, PI * 0.5), (q.at as Vector3) + Vector3(0, size.y * 0.5, 0)), size, data)
+			_seen.erase(v.get_instance_id())
+		elif not more(v, Burden.ID, data, size):
+			break
+		n -= k
+		mine.append(data)
+	Burden.settle(v)
+	if long:
+		return n  # выше банок не наваливают: гребцам сидеть
+	for d: Dictionary in mine:
+		if n > 0:
+			n = Cargo.pack(d.st, {"id": id, "n": n})
+	Burden.settle(v)
+	return put(v, id, n) if n > 0 else 0
+
+
+## Сколько таких ещё ляжет в кучу, чтобы она не стала выше своего места.
+static func _grows(st: Dictionary, room: Vector3, id: String, n: int) -> int:
+	var all := 0
+	for q: Dictionary in st.load:
+		all += int(q.get("n", 1))
+	var s := Burden.size_of(id)
+	if s.x * s.y * s.z > 0.004:
+		n = mini(n, Burden.DRAWN - all)  # крупного больше не рисуем: дальше начинают новую кучу
+	var lo := 0
+	while lo < n:
+		var k := (lo + n + 1) / 2
+		var box := Burden.size((st.load as Array) + [{"id": id, "n": k}], room)
+		if box.y <= room.y + 0.01 if room.x < Burden.LONG else box.y <= room.y + 0.04 and box.z <= room.z + 0.03:
+			lo = k
+		else:
+			n = k - 1
+	return lo
+
+
+## Где в лодке лечь длинному: {at - середина низа, room}. В шлюпке - на дне под банками, на плоту - у борта. Пусто - занято или коротко.
+static func bed(v: Vehicle, size: Vector3, n := 1) -> Dictionary:
+	var long := size.x
+	if v.is_raft():
+		var r := Rafting._whole(v)
+		for side: float in [1.0, -1.0]:
+			var at := Vector3(r.get_center().x + side * (r.size.x * 0.5 - 0.19), RaftOrder.top(v), r.get_center().y)
+			if long < r.size.y + 0.8 and r.size.x > 1.5 and int(_under(v, at, Vector2(0.15, long * 0.5))[1]) == 0 and float(_under(v, at, Vector2(0.15, long * 0.5))[0]) < at.y + 0.02:
+				return {"at": at, "room": Vector3(long + 0.05, 0.5, 0.34)}
+		return {}
+	var all := Berth.levels(v)
+	var seats := benches(v)
+	if all.is_empty() or seats.is_empty():
+		return {}
+	var y := float(all[0].y)
+	var wide: Dictionary = all[0].wide
+	var low := INF
+	for p in v.parts:
+		if p.data.get("form", "") == "thwart":
+			low = minf(low, p.xf.origin.y - p.size.y * 0.5)
+	if low - y < 0.12:
+		return {}
+	# Одним штабелем, а много - двумя встык, если хватает длины.
+	var one := long + 0.03
+	var two := long * 2.0 + 0.03
+	var lots := n > maxi(1, int((low - y + 0.04) / size.y)) * int(0.92 / size.z)
+	for l: float in [two, one] if lots else [one]:
+		var best := {}
+		var bs := 0.17
+		for i in 25:
+			var z := (float(seats[0]) + float(seats[-1])) * 0.5 + (i - 12) * 0.1
+			var half := 0.48
+			for c in range(floori((z - l * 0.5) / 0.25), ceili((z + l * 0.5) / 0.25)):
+				var w: Array = wide.get(c, [0.0, 0.0])
+				half = minf(half, (float(w[1]) - float(w[0])) * 0.5 - 0.02)
+			var cost := half - absf(i - 12) * 0.004
+			if half < 0.17 or cost <= bs:
+				continue
+			var got := _under(v, Vector3(0, y, z), Vector2(half, l * 0.5))
+			if int(got[1]) == 0 and float(got[0]) < y + 0.02:
+				bs = cost
+				best = {"at": Vector3(0, y, z), "room": Vector3(l, low - y, half * 2.0)}
+		if not best.is_empty():
+			return best
+	return {}
+
+
+## Что уже лежит на этом месте лодки: [верх, сколько ярусов, что сверху]. Доски на дне ярусом не считаются: на них ставят.
+static func _under(v: Vehicle, at: Vector3, foot: Vector2) -> Array:
+	var out := [at.y, 0, ""]
+	for p in v.parts:
+		if p.fix != "lashed":
+			continue
+		var b := p.xf.basis
+		var h := Vector2(absf(b.x.x) * p.size.x + absf(b.z.x) * p.size.z, absf(b.x.z) * p.size.x + absf(b.z.z) * p.size.z) * 0.5
+		if absf(p.xf.origin.x - at.x) > h.x + foot.x - 0.08 or absf(p.xf.origin.z - at.z) > h.y + foot.y - 0.08:
+			continue
+		var up := p.xf.origin.y + p.size.y * 0.5
+		if not p.data.has("floor"):
+			out[1] = int(out[1]) + 1
+			if up >= float(out[0]):
+				out[2] = str(p.data.get("st", {}).get("id", ""))
+		out[0] = maxf(out[0], up)
+	return out
+
+
 ## Банки открытой лодки по длине, от носа к корме. Пусто - это судно с палубой.
 static func benches(v: Vehicle) -> Array:
 	if v._len > 10.6:
@@ -111,6 +262,7 @@ static func benches(v: Vehicle) -> Array:
 
 const AISLE := 0.55  # половина прохода посередине
 const DOOR := 1.05  # сколько чисто у переборки с дверью
+const OPEN_KG := 1165.0  # больше в открытую лодку не берут, сколько бы в ней ни было места
 
 static var _racks: Dictionary = {}  # судно -> [сколько деталей и людей, места]
 
@@ -224,20 +376,31 @@ static func racks(v: Vehicle) -> Array:
 			z += L
 	var seats := benches(v)
 	if not seats.is_empty():
-		# Открытая лодка: ящик поперёк, в носу и за кормовой банкой, где никто не сидит, а потом уже в ногах между банками.
+		# Открытая лодка: в корме два ряда у бортов, в носу посередине, где никто не сидит, а потом уже в ногах между банками. Ящик на
+		# ящик ставят, когда больше негде.
 		out.clear()
-		var spots := [float(seats[0]) - 0.66, float(seats[0]) - 1.32, float(seats[-1]) + 1.02, float(seats[-1]) + 1.68]
+		var spots := []  # [x, z, поперёк ли, в ногах ли]
+		for z_: float in [float(seats[-1]) + 1.02, float(seats[-1]) + 1.68]:
+			for x: float in [-0.31, 0.31, 0.0]:
+				spots.append([x, z_, x == 0.0, false])
+		spots.append_array([[0.0, float(seats[0]) - 0.66, true, false], [0.0, float(seats[0]) - 1.32, true, false]])
 		for i in range(seats.size() - 1, 0, -1):
 			if float(seats[i]) - float(seats[i - 1]) > 0.88:
-				spots.append((float(seats[i]) + float(seats[i - 1])) * 0.5)
+				spots.append([0.0, (float(seats[i]) + float(seats[i - 1])) * 0.5, true, true])
 		for i in spots.size():
-			z = spots[i]
+			var x: float = spots[i][0]
+			z = spots[i][1]
+			var deep := 0.31 if spots[i][2] else 0.41
 			var narrow := false
-			for c in range(floori((z - 0.31) / 0.25), ceili((z + 0.31) / 0.25)):
+			for c in range(floori((z - deep) / 0.25), ceili((z + deep) / 0.25)):
 				var w: Array = wide.get(c, [0.0, 0.0])
-				narrow = narrow or float(w[1]) - float(w[0]) < 0.86
-			if not narrow and shun.all(func(s: Array) -> bool: return (s[0] as Vector2).distance_to(Vector2(0, z)) > float(s[1]) + 0.30):
-				out.append({"at": Vector3(0, y, z), "row": 0, "side": 1.0, "col": 9.0 - i, "across": true})
+				narrow = narrow or float(w[1]) - float(w[0]) < (0.86 if x == 0.0 else 1.18)
+			if narrow or not shun.all(func(s: Array) -> bool: return (s[0] as Vector2).distance_to(Vector2(x, z)) > float(s[1]) + 0.30):
+				continue
+			if x == 0.0 and out.any(func(q: Dictionary) -> bool: return absf(q.at.z - z) < 0.1):
+				continue  # тут уже стоят двумя рядами
+			for r in 1 if spots[i][3] else 2:
+				out.append({"at": Vector3(x, y, z), "row": r, "side": 1.0, "col": 9.0 - i * 0.5, "across": spots[i][2], "mid": spots[i][3]})
 	elif out.is_empty() and all.size() == 1:
 		# Малое судно без трюма: коробки ставят посередине палубы, в один ярус.
 		z = float(keys[0]) * 0.25 + 1.0
@@ -255,19 +418,33 @@ static func racks(v: Vehicle) -> Array:
 
 
 ## Поставить в трюм ещё одну тару и привязать. Бочонки держатся своего угла, ящики и сундуки внизу, тюки поверх них.
-static func more(v: Vehicle, id := "bale") -> bool:
-	var size := Cargo.size(id)
+## data - что записать за этой тарой, когда её принесли готовой, size - её размер, если он не обычный.
+static func more(v: Vehicle, id := "bale", data := {}, size := Vector3.ZERO) -> bool:
+	size = Cargo.size(id) if size == Vector3.ZERO else size
+	var best := place(v, id)
+	if best.is_empty():
+		return false
+	var turn := Basis.IDENTITY if id == "keg" or best.across else Basis(Vector3.UP, PI * 0.5)
+	if data.is_empty():
+		data = {"st": {"id": id, "n": 1, "load": []}, "ropes": 1}.merged({"made": 1} if plain(v) else {})
+	v.attach("lashed", v.global_transform * Transform3D(turn, (best.at as Vector3) + Vector3(0, size.y * 0.5 + 0.01, 0)), size, data)
+	_seen.erase(v.get_instance_id())
+	return true
+
+
+## Лучшее свободное место под такую тару: {at - середина низа, across, mid - в ногах у гребцов}. skip - сколько лучших уже обещано другим.
+static func place(v: Vehicle, id: String, skip := 0) -> Dictionary:
+	var open := plain(v)
 	var held := {}  # место -> высота того, что уже стоит
 	var kinds := {}
 	var list := racks(v)
-	for p in v.parts:
+	for p in v.parts if not open else []:
 		if p.fix != "lashed":
 			continue
 		var k := Vector2i(roundi(p.xf.origin.x / 0.35), roundi(p.xf.origin.z / 0.49))
 		held[k] = maxf(float(held.get(k, -1e9)), p.xf.origin.y + p.size.y * 0.5)
 		kinds[k] = str(p.data.get("st", {}).get("id", ""))
-	var best := {}
-	var bs := 1e9
+	var out := []
 	for q: Dictionary in list:
 		if int(q.row) > 0:
 			continue
@@ -275,7 +452,15 @@ static func more(v: Vehicle, id := "bale") -> bool:
 		var k := Vector2i(roundi(at.x / 0.35), roundi(at.z / 0.49))
 		var base := at.y
 		var level := 0
-		if held.has(k):
+		if open:
+			var foot := Vector2(0.41, 0.31) if q.get("across", false) else Vector2(0.31, 0.41)
+			var got := _under(v, at, Vector2(0.31, 0.31) if id == "keg" else foot)
+			base = got[0]
+			level = got[1]
+			kinds[k] = got[2]
+			if level > 0 and (id in ["keg", Burden.ID] or kinds[k] in ["keg", Burden.ID, "bale"]):
+				continue  # в лодке друг на друга ставят только ящики
+		elif held.has(k):
 			base = held[k]
 			level = roundi((base - at.y) / 0.64)
 		var rows := 1
@@ -292,15 +477,19 @@ static func more(v: Vehicle, id := "bale") -> bool:
 			cost -= at.z * 0.5
 		elif id != "bale":
 			cost += at.z * 0.12
-		if cost < bs:
-			bs = cost
-			best = {"at": Vector3(at.x, base + size.y * 0.5 + 0.01, at.z), "across": q.get("across", false)}
-	if best.is_empty():
-		return false
-	var turn := Basis.IDENTITY if id == "keg" or best.across else Basis(Vector3.UP, PI * 0.5)
-	v.attach("lashed", v.global_transform * Transform3D(turn, best.at), size, {"st": {"id": id, "n": 1, "load": []}, "ropes": 1}.merged({"made": 1} if v.is_raft() or not benches(v).is_empty() else {}))
-	_seen.erase(v.get_instance_id())
-	return true
+		if q.get("mid", false):
+			cost += 8.0  # в ноги гребцам - когда больше негде
+		out.append([cost, {"at": Vector3(at.x, base, at.z), "across": q.get("across", false), "mid": q.get("mid", false)}])
+	if skip >= out.size():
+		return {}
+	if skip > 0:
+		out.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		return out[skip][1]
+	var best: Array = out[0]
+	for q: Array in out:
+		if q[0] < best[0]:
+			best = q
+	return best[1]
 
 
 ## Сколько ещё войдёт, кг: в тару, что уже стоит, и в ту, для которой есть место, но не больше, чем судно унесёт.
@@ -309,7 +498,11 @@ static func room(v: Vehicle) -> float:
 	for st: Dictionary in boxes(v):
 		free += maxf(0.0, float(Cargo.KG[st.id]) - Cargo.weight(st)) if not Stock.has(st.id) else 0.0  # кранцы и порох берут только своё
 	var held := v.parts.filter(func(p: Build.Piece) -> bool: return p.fix == "lashed").size()
+	if plain(v):
+		held = racks(v).filter(func(q: Dictionary) -> bool: return int(q.row) > 0 or int(_under(v, q.at, Vector2(0.31, 0.31))[1]) > 0).size()
 	free += maxi(0, racks(v).size() - held) * 125.0
+	if not benches(v).is_empty():
+		free = minf(free, OPEN_KG - float(boxes(v).reduce(func(w: float, st: Dictionary) -> float: return w + Cargo.weight(st), 0.0)))
 	if v.is_raft():
 		var b := Rafting.burden(v)
 		return clampf(minf(free, (b.y - b.x) * 0.75), 0.0, 1000.0)

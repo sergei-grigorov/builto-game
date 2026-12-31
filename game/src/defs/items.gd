@@ -359,6 +359,7 @@ static func _builds() -> void:
 		_add("figure_" + str(q[0]), q[1], 12.0, "build", {"st": 1, "part": {"stuff": "wood", "size": Vector3(0.9, 1.2, 0.4), "mesh": "p_beam", "ship": true}})
 	_add("pallet", Lang.t("Палета"), 16.0, "build", {"st": 2})
 	_add("bale", Lang.t("Тюк"), 2.0, "build", {"st": 3})
+	_add("bulk", Lang.t("Груз навалом"), 0.0, "build", {"st": 1, "m": "bale", "hidden": true})  # не вещь, а место в лодке, см. Burden
 	_add("oars", Lang.t("Пара вёсел"), 5.0, "build", {"st": 2, "part": {"stuff": "wood", "size": Vector3(0.3, 0.12, 2.0), "mesh": "p_plank", "ship": true}})
 	_add("shell", Lang.t("Ракушка"), 0.1, "raw", {"st": 40})
 	_add("beads", Lang.t("Ожерелье из ракушек"), 0.2, "raw", {"m": "beads", "st": 10})

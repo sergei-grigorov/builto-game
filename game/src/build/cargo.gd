@@ -1,8 +1,8 @@
 class_name Cargo
 ## Груз: палеты и тюки, в которые складывают вещи, и крепление чего угодно верёвкой к палубе.
 
-const KG: Dictionary = {"pallet": 420.0, "bale": 130.0, "crate": 240.0, "trunk": 180.0, "keg": 160.0, "shotbox": 260.0, "powderkeg": 60.0}
-const OPEN: Array[String] = ["pallet"]  # груз лежит поверх, у остальных он внутри
+const KG: Dictionary = {"pallet": 420.0, "bale": 130.0, "crate": 240.0, "trunk": 180.0, "keg": 160.0, "shotbox": 260.0, "powderkeg": 60.0, "bulk": 240.0}
+const OPEN: Array[String] = ["pallet", "bulk"]  # груз лежит поверх, у остальных он внутри
 
 
 static func is_cargo(id: String) -> bool:
@@ -204,7 +204,7 @@ static func lash(b: LooseItem) -> void:
 
 static func untie(q: Build.Piece) -> LooseItem:
 	var st: Dictionary = q.data.st
-	if int(q.data.get("ropes", 1)) > 0:
+	if int(q.data.get("ropes", 1)) > 0 and not q.data.has("made") and not q.data.has("camp"):  # чем вязал отряд, то у отряда и осталось
 		G.player.bag.gain({"id": "rope", "n": int(q.data.get("ropes", 1))}, q.xf.origin)
 	if q.v:
 		q.v.detach(q)
@@ -213,7 +213,8 @@ static func untie(q: Build.Piece) -> LooseItem:
 		G.build.remove(q.id)
 		G.build.lifting = false
 	var b := G.loose.spawn(st, q.xf.translated(Vector3(0, 0.03, 0)), q.v.linear_velocity if q.v else Vector3.ZERO)
-	b.wake()
+	if b:
+		b.wake()
 	return b
 
 
@@ -222,6 +223,11 @@ static func lashed_view(p: Build.Piece, parent: Node3D) -> void:
 	var st: Dictionary = p.data.st
 	if Stock.has(st.id):
 		Stock.view(p, parent)
+		return
+	if st.id == Burden.ID:
+		Burden.show(st.get("load", []), parent, Burden.room_of(p), -p.size.y * 0.5)
+		if not p.data.has("floor"):
+			_ropes(p, p.size * 0.5, parent)
 		return
 	if int(p.data.get("ropes", 1)) == 0 and not p.data.has("camp_box") and not st.id in OPEN:
 		Lay.show_heap(st, parent)
@@ -238,6 +244,11 @@ static func lashed_view(p: Build.Piece, parent: Node3D) -> void:
 		h.y += 0.40
 	if int(p.data.get("ropes", 1)) == 0:
 		return  # просто стоит: на земле, в лагере, в штабеле
+	_ropes(p, h, parent)
+
+
+## Два витка каната поверх груза.
+static func _ropes(p: Build.Piece, h: Vector3, parent: Node3D) -> void:
 	var s := Shaped.Soup.new()
 	for x: float in [-h.x * 0.5, h.x * 0.5]:
 		var q := [Vector3(x * 1.35, -p.size.y * 0.5, -h.z - 0.22), Vector3(x, h.y + 0.02, -h.z * 0.8), Vector3(x, h.y + 0.02, h.z * 0.8), Vector3(x * 1.35, -p.size.y * 0.5, h.z + 0.22)]

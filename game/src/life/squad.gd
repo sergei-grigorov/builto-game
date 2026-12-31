@@ -913,7 +913,7 @@ func _own(q: Person) -> Array:
 	var help := G.folk.freight.help(self, q) if host == null else []
 	if not help.is_empty():
 		return help  # на берегу лежит свой груз: сперва он
-	if sea and ashore and not hold_full and goal.is_empty() and (boats.any(func(l: Lighter) -> bool: return not l.freight.is_empty()) or spare_weight() > 220.0) and not boats.is_empty() and offshore():
+	if sea and ashore and not hold_full and goal.is_empty() and (boats.any(func(l: Lighter) -> bool: return l.laden()) or spare_weight() > 220.0) and not boats.is_empty() and offshore():
 		# Лагерь пополнил запас, судно на рейде: лишнее сразу везут в трюм.
 		var go_ := _loading(q, false)
 		if not go_.is_empty():
@@ -2145,15 +2145,12 @@ func _storage(q: Person) -> Array:
 			for e: String in need:
 				add(e, int(need[e]))
 		var id := "trunk" if kind == "crate" and have % 2 == 1 else kind
-		var row := ["crate", "keg", "bale"].find(kind)
-		var at := depot + Vector3(-2.2 - row * 1.1, 0, -1.8 + have * 1.05)
-		at.y = G.world.top(at.x, at.z)
+		var at := Tare.spot(self, id)
 		var by := _craft_spot(q)
 		return [{"go": by[0], "r": 0.5, "do": "build", "t": 7.0, "face": by[1], "bench": true, "carry": "", "undo": off, "due": need, "fn": Callable()},
 			{"go": at + Vector3(0.9, 0, 0), "r": 1.2, "do": "drop", "t": 1.0, "face": at, "carry": "block", "undo": off, "due": need, "fn": func() -> void:
 				_boxing = false
-				var size := Cargo.size(id)
-				G.build.add("lashed", Transform3D(Basis.IDENTITY, at + Vector3(0, size.y * 0.5, 0)), size, {"st": {"id": id, "n": 1, "load": []}, "ropes": 0, "camp_box": 2 if sea else 1, "crew": name}, true)
+				Tare.stand(self, id, at)
 				G.snd.at("place_wood2", at)
 				G.say(Lang.t("%s: сделали %s под запас") % [word(), Lang.low(Items.title(id))])}]
 	return []
@@ -3094,7 +3091,7 @@ func _loading(q: Person, all := true) -> Array:
 	if ferry:
 		_send(id == "", all)
 	if id == "" or hold_full:
-		if ferry and boats.any(func(l: Lighter) -> bool: return l.trip or not l.freight.is_empty()):
+		if ferry and boats.any(func(l: Lighter) -> bool: return l.trip or l.laden()):
 			return []  # ждут, пока шлюпки обернутся
 		if all:
 			G.say(Lang.t("Всё погружено") if not hold_full else Lang.t("Больше не влезает"), "ok")
@@ -3103,8 +3100,12 @@ func _loading(q: Person, all := true) -> Array:
 				_leave = false
 				_go_aboard(true)
 		return []
+	if all:
+		var box := _box_out(q, ferry)
+		if not box.is_empty():
+			return box
 	var n := mini(_spare(id, all), maxi(1, int(38.0 / maxf(0.1, Items.weight({"id": id, "n": 1})))))
-	var carry := Wares.look(id, _spare(id, all))
+	var carry := Burden.hand(id, n)
 	if ferry:
 		var l: Lighter = null
 		for b in boats:
@@ -3132,7 +3133,53 @@ func _loading(q: Person, all := true) -> Array:
 	var into := func() -> void:
 		due.clear()
 		_put_hold(id, n)
-	var steps := [{"go": _by_depot(q), "r": 1.6, "do": "lift", "t": 0.8, "face": depot, "carry": "", "undo": back, "due": due, "fn": Callable()}]
+	return [{"go": _by_depot(q), "r": 1.6, "do": "lift", "t": 0.8, "face": depot, "carry": "", "undo": back, "due": due, "fn": Callable()}] + _to_ship(carry, back, due, into)
+
+
+var _held := {}  # тара из лагеря, что уже несут
+
+
+## Сворачиваются: бочонки и ящики из лагеря уезжают вместе с тем, что в них.
+func _box_out(q: Person, ferry: bool) -> Array:
+	var l: Lighter = null
+	for b in boats if ferry else []:
+		if b._step == "land" and b.weight() < Lighter.LOAD - 60.0 and (l == null or b.weight() > l.weight()):
+			l = b
+	if ferry and l == null or not is_instance_valid(vessel):
+		return []
+	var free := Tare.standing(self).filter(func(p: Build.Piece) -> bool: return not _held.has(p.id))
+	for p: Build.Piece in free:
+		var kind: String = p.data.st.id
+		if Hold.place(vessel, kind, _held.size() + (l.boxes.size() if l else 0)).is_empty():
+			continue
+		var load := Tare.fill(self, p, free, Lighter.LOAD - l.weight() if l else 1000.0)
+		if load.is_empty():
+			continue
+		var ship := vessel
+		var land := func(up: bool) -> bool:
+			if l and (not is_instance_valid(l) or l._step != "land") or l == null and not is_instance_valid(ship):
+				return false
+			if up and l:
+				l.put_box(kind, load)
+				return true
+			if up:
+				return Tare.put(ship, kind, Tare.load_of(load))
+			for id: String in load:
+				if l:
+					add(id, l.put(id, int(load[id])))
+				else:
+					_put_hold(id, int(load[id]))
+			return true
+		var c := Tare.tote(self, q, p, load, _held, func() -> void: pass, land)
+		if l:
+			return [c.step, {"go": l.global_position, "r": 3.2, "do": "drop", "t": 0.9, "face": l.global_position, "carry": kind, "undo": c.back, "due": c.due, "fn": c.into}]
+		return [c.step] + _to_ship(kind, c.back, c.due, c.into)
+	return []
+
+
+## От лагеря к судну у самого берега: вброд или на ялике.
+func _to_ship(carry: String, back: Callable, due: Dictionary, into: Callable) -> Array:
+	var steps := []
 	var w := bank_of(depot, 60.0)
 	if w != Vector3.INF:
 		steps.append({"go": w, "r": 3.4, "do": "drop", "t": 0.4, "carry": carry, "undo": back, "due": due, "fn": Callable()})
@@ -3151,7 +3198,7 @@ func _loading(q: Person, all := true) -> Array:
 ## Полную шлюпку отправляют на судно. last - носить больше нечего, везут что есть.
 func _send(last: bool, all: bool) -> void:
 	for l in boats:
-		if l._step != "land" or l.freight.is_empty() or l.weight() < Lighter.LOAD - 60.0 and not last:
+		if l._step != "land" or not l.laden() or l.weight() < Lighter.LOAD - 60.0 and not last:
 			continue
 		# Кто-то ещё несёт сюда охапку - подождать.
 		var near := l.men.filter(func(m: Dictionary) -> bool: return person(m) != null and not m.get("watch", false))
@@ -3293,8 +3340,9 @@ func in_hand() -> Dictionary:
 func save() -> Dictionary:
 	var store := store.duplicate()
 	for l in boats:
-		for q: Array in l.freight:
-			store[q[0]] = int(store.get(q[0], 0)) + int(q[1])
+		var all: Dictionary = l.all_in()
+		for id: String in all:
+			store[id] = int(store.get(id, 0)) + int(all[id])
 	var held := in_hand()
 	for id: String in held:
 		store[id] = int(store.get(id, 0)) + int(held[id])

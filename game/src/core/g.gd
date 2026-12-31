@@ -1222,6 +1222,10 @@ static func item_model(st: Dictionary, parent: Node, shadow := true) -> MeshInst
 	if Stock.has(st.id):
 		mi.mesh = Stock.mesh(st)
 		return mi
+	if st.id == Burden.ID and st.has("load"):
+		mi.mesh = null
+		Burden.show(st.load, mi, Burden.HEAP)
+		return mi
 	if st.id == "lograft" and st.has("logs"):
 		mi.mesh = null
 		Rafting.show(st, mi)

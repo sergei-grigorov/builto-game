@@ -90,6 +90,12 @@ func size_of(st: Dictionary) -> Vector3:
 
 
 func spawn(st: Dictionary, xf: Transform3D, vel: Vector3, still := false) -> LooseItem:
+	if st.id == Burden.ID:
+		# Груз навалом сам по себе не вещь: падает то, что в нём лежало.
+		var last: LooseItem = null
+		for q: Dictionary in st.get("load", []):
+			last = spawn(q.duplicate(), xf.translated(Vector3(G.rng.randf_range(-0.3, 0.3), 0.05, G.rng.randf_range(-0.3, 0.3))), vel, still)
+		return last
 	Laps.made(&"вещь")
 	var b := LooseItem.new()
 	b.setup(st, size_of(st))

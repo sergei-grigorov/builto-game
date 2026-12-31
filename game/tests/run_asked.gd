@@ -525,7 +525,7 @@ func _afloat(t: Node, P: Player) -> void:
 	for p in v.parts:
 		if p.fix == "lashed" and p.data.has("st"):
 			kinds[p.data.st.id] = int(kinds.get(p.data.st.id, 0)) + 1
-	t.ok(kinds.size() >= 2, "груз на виду в своей таре: %s" % str(kinds))
+	t.ok(kinds.keys() == [Burden.ID] and int(kinds[Burden.ID]) >= 2, "груз на виду сам собой, кучами, и тары из ниоткуда нет: %s" % str(kinds))
 	# Груза на две шлюпки: вторую строят, на вёсла садятся свои, и она идёт следом.
 	s.store = {"stone": 260, "plank": 24, "log": 2, "rope": 2}
 	G.sky.time = floorf(G.sky.time) + 0.36  # до ночи успеть: в темноте спят, а не грузят

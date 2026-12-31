@@ -51,15 +51,15 @@ static func lay(s: Squad, out: bool) -> String:
 		s.depot.y = G.world.top(s.depot.x, s.depot.z)
 	if _side(s, v).is_empty():
 		return Lang.t("До берега далеко: подгони судно ближе")
-	if out and things(v).is_empty():
+	if out and not laden(v):
 		return Lang.t("На борту груза нет")
-	if not out and s.spare_all() <= 0:
+	if not out and s.spare_all() <= 0 and Tare.standing(s).is_empty():
 		return Lang.t("Грузить нечего: запас лагеря пуст")
 	if not s.rowers.men.is_empty():
 		s.rowers.quit()  # со скамьи груз не носят
 	if not s.consort.men.is_empty():
 		s.consort.quit()
-	s.stowing = {"v": v, "out": out, "more": [], "tried": {}, "going": {}}
+	s.stowing = {"v": v, "out": out, "more": [], "tried": {}, "going": {}, "seats": {}, "held": {}}
 	if not out:
 		s.rowers.raft = null
 	elif Rowers.fits(v, s):
@@ -140,6 +140,11 @@ static func _side(s: Squad, v: Vehicle) -> Array:
 	return [by, true, Vector3(ford.x, by.y, ford.z)]
 
 
+## Есть ли что выгружать: груз или своя тара, пусть и пустая.
+static func laden(v: Vehicle) -> bool:
+	return not things(v).is_empty() or not Tare.aboard(v).is_empty()
+
+
 static func _busy(s: Squad, but: Person = null) -> bool:
 	return s.mates.any(func(m: Dictionary) -> bool: return m.job == "stow" and s.person(m) and s.person(m) != but and not s.person(m)._steps.is_empty())
 
@@ -179,37 +184,68 @@ static func _left(s: Squad) -> float:
 	return w
 
 
+## Что нести следующим: {id, kg} - вещь руками, {box, load, kg} - тара из лагеря с тем, что в ней. Пусто - нечего. Длинное ложится на дно
+## первым, потом тара, потом то, чему тары не хватило, а пустую берут последней, если есть куда.
+static func _what(s: Squad, to: Vehicle, whole := true) -> Dictionary:
+	var o := s.stowing
+	var ids := s.store.keys().filter(func(k: String) -> bool: return s._spare(k, true) > 0 and not k in ["boat", "raft"])
+	var kg := func(k: String) -> float: return Items.weight({"id": k, "n": 1})
+	if Hold.plain(to):
+		var packed: bool = o.get("packed", {}).has(to.get_instance_id())  # под банками больше не ляжет
+		var long := ids.filter(func(k: String) -> bool: return Burden.is_long(k))
+		long.sort_custom(func(a: String, b: String) -> bool: return Burden.size_of(a).x > Burden.size_of(b).x)
+		if not long.is_empty() and not packed:
+			return {"id": long[0], "kg": kg.call(long[0])}  # брёвна раньше досок: доски лягут рядом
+		ids = ids.filter(func(k: String) -> bool: return not Burden.is_long(k))
+	var free := Tare.standing(s).filter(func(p: Build.Piece) -> bool: return not o.held.has(p.id)) if whole and not o.get("cramped", {}).has(to.get_instance_id()) else []
+	var taken := int(o.seats.get(to.get_instance_id(), 0))
+	for p: Build.Piece in free:
+		if Hold.place(to, p.data.st.id, taken).is_empty():
+			continue
+		var load := Tare.fill(s, p, free, _free(s, to))
+		if not load.is_empty():
+			return {"box": p, "load": load, "kg": Tare.weight(p.data.st.id, load)}
+	for k: String in ids:
+		return {"id": k, "kg": kg.call(k)}
+	for p: Build.Piece in free:
+		var at := Hold.place(to, p.data.st.id, taken)
+		if not at.is_empty() and not at.mid and _free(s, to) > 12.0:
+			return {"box": p, "load": {}, "kg": Tare.weight(p.data.st.id, {})}
+	return {}
+
+
 static func _on(s: Squad, q: Person, v: Vehicle) -> Array:
 	var o := s.stowing
-	var id := ""
-	for k: String in s.store:
-		if s._spare(k, true) > 0 and not k in ["boat", "raft"]:
-			id = k
-			break
 	var ship := not Rowers.fits(v, s) and not v.is_raft()
 	var to := v
 	if ship and _far(s, v):
 		to = _tender(s, v)
+	var what := _what(s, to)
 	if to != v:
 		# Судно на рейде: набивают шлюпку, и двое отвозят её к борту.
-		if id == "" and things(to).is_empty():
-			return _wait(s, Lang.t("Всё погружено"))
-		if id == "" or _free(s, to) < 12.0:
+		if what.is_empty() and not laden(to):
+			return _wait(s, Lang.t("Всё погружено") if _left(s) <= 0.0 else Lang.t("Больше не влезает, на берегу осталось %d кг") % roundi(_left(s)))
+		if what.is_empty() or _free(s, to) < 12.0:
 			return [] if _busy(s, q) else _voyage(s, v, to)
 	else:
-		if id == "":
+		if what.is_empty() and _left(s) <= 0.0:
 			return _wait(s, _told(s))
-		var one: float = minf(12.0, Items.weight({"id": id, "n": 1}))
-		if _free(s, to) < one:
-			var fit := (o.more as Array).filter(func(e: Variant) -> bool: return is_instance_valid(e) and _free(s, e) >= one)
+		if what.is_empty() or _free(s, to) < minf(12.0, what.kg):
+			var fit := (o.more as Array).filter(func(e: Variant) -> bool:
+				var one := _what(s, e) if is_instance_valid(e) else {}
+				return not one.is_empty() and _free(s, e) >= minf(12.0, one.kg))
 			if fit.is_empty():
 				return _more(s, v)
 			to = fit[0]
+			what = _what(s, to)
 	if _bring(s, to):
 		return []
 	var side := _side(s, to)
 	if side.is_empty():
 		return _done(s, Lang.t("До берега далеко: подгони судно ближе"), "bad")
+	if what.has("box"):
+		return _tote(s, q, to, side, what)
+	var id: String = what.id
 	var kg := maxf(0.05, Items.weight({"id": id, "n": 1}))
 	var n := mini(_load_of(id, s._spare(id, true)), maxi(1, int(_free(s, to) / kg)))
 	s.spend({id: n})
@@ -229,15 +265,51 @@ static func _on(s: Squad, q: Person, v: Vehicle) -> Array:
 	var into := func() -> void:
 		free.call()
 		due.clear()
-		var left := Hold.stow(to, id, n) if is_instance_valid(to) else n
+		var left := _stow(to, id, n) if is_instance_valid(to) else n
 		if left > 0:
 			s.add(id, left)
-			(o.get_or_add("full", {}) as Dictionary)[key] = true
+			(o.get_or_add("packed" if Burden.is_long(id) and is_instance_valid(to) and Hold.plain(to) else "full", {}) as Dictionary)[key] = true
 		G.snd.at("place_wood2", q.global_position, -8.0)
-	var carry := Wares.look(id, 0)
+	var carry := Burden.hand(id, n)
 	var steps := [{"go": s._by_depot(q), "r": 1.6, "do": "lift", "t": 0.8, "face": s.depot, "carry": "", "undo": back, "due": due, "fn": Callable()}]
 	steps.append_array(_cross(side, q, carry, back, due, "drop", into, to.global_position))
 	return steps
+
+
+## Положить на борт. В лодке вещь ложится сама собой, а в трюм судна - в его тару. Возвращает, что не влезло.
+static func _stow(v: Vehicle, id: String, n: int) -> int:
+	if Cargo.is_cargo(id):
+		while n > 0 and Tare.put(v, id, []):
+			n -= 1
+		return n
+	return Hold.heap(v, id, n) if Hold.plain(v) else Hold.stow(v, id, n)
+
+
+## Взять из лагеря бочонок или ящик вместе с тем, что в нём, отнести и привязать на борту.
+static func _tote(s: Squad, q: Person, to: Vehicle, side: Array, what: Dictionary) -> Array:
+	var o := s.stowing
+	var kind: String = what.box.data.st.id
+	var kg := float(what.kg)
+	var key := to.get_instance_id()
+	var load: Dictionary = what.load
+	o.seats[key] = int(o.seats.get(key, 0)) + 1
+	o.going[key] = float(o.going.get(key, 0.0)) + kg
+	var free := func() -> void:
+		o.seats[key] = maxi(0, int(o.seats.get(key, 0)) - 1)
+		o.going[key] = maxf(0.0, float(o.going.get(key, 0.0)) - kg)
+	var land := func(up: bool) -> bool:
+		if not is_instance_valid(to):
+			return false
+		if not up:
+			for k: String in load:
+				s.add(k, _stow(to, k, int(load[k])))  # тару тем временем унесли: несли то, что в ней было
+			return true
+		if Tare.put(to, kind, Tare.load_of(load)):
+			return true
+		(o.get_or_add("cramped", {}) as Dictionary)[key] = true
+		return false
+	var c := Tare.tote(s, q, what.box, load, o.held, free, land)
+	return [c.step] + _cross(side, q, kind, c.back, c.due, "drop", c.into, to.global_position)
 
 
 ## Что сказать в конце: сколько легло и на чём.
@@ -375,6 +447,9 @@ static func _rowed(s: Squad) -> void:
 		o.leg = "swap" if v else ""
 	elif o.get("leg", "") == "back":
 		o.leg = ""
+		for k: String in ["full", "packed", "cramped"]:
+			if o.has(k) and is_instance_valid(o.get("by")):
+				(o[k] as Dictionary).erase((o.by as Vehicle).get_instance_id())  # шлюпка вернулась пустой: места снова есть
 
 
 # --- судно на рейде
@@ -418,15 +493,27 @@ static func _swap(s: Squad) -> void:
 		return
 	var a: Vehicle = o.v if o.out else by
 	var b: Vehicle = by if o.out else o.v
+	# Тару отряда подают целиком. Не встаёт - перекладывают, что в ней.
+	for p: Build.Piece in Tare.aboard(a):
+		if o.out and Hold.room(by) < 12.0:
+			break
+		var kind: String = p.data.st.id
+		if Tare.put(b, kind, p.data.st.get("load", [])):
+			a.detach(p)
+			Hold._seen.erase(a.get_instance_id())
+			G.snd.at("place_wood2", by.global_position, -6.0)
+			return
+		if things(a).is_empty():
+			break
 	var all := things(a)
 	var id := str(all.keys()[0]) if not all.is_empty() else ""
 	var n := _load_of(id, int(all[id])) if id != "" else 0
 	var done: bool = id == "" or o.out and Hold.room(by) < 12.0
 	if not done:
 		_take(a, id, n)
-		var left := Hold.stow(b, id, n)
+		var left := _stow(b, id, n)
 		if left > 0:
-			Hold.stow(a, id, left)
+			_stow(a, id, left)
 			done = true
 			if not o.out and s.stowing.get("full", {}).is_empty():
 				# В трюме места нет: что осталось в шлюпке, везут назад и выгружают.
@@ -449,29 +536,37 @@ static func _swap(s: Squad) -> void:
 ## Команда судна на берегу, её шлюпки лежат на песке: груз с судна привозят они.
 static func _ferried(s: Squad, q: Person, v: Vehicle) -> Array:
 	for l: Lighter in s.boats:
-		if l._step == "land" and not l.trip and not l.freight.is_empty():
-			var id := str(l.freight[0][0])
-			var n := _load_of(id, int(l.freight[0][1]))
-			l.pick(id, n)
-			var due := {id: n}
+		if l._step == "land" and not l.trip and l.laden():
+			var box: Dictionary = l.boxes.pop_back() if not l.boxes.is_empty() else {}  # свой бочонок сносят вместе с тем, что в нём
+			var kind := str(box.get("id", ""))
+			var due: Dictionary = (box.load as Dictionary).duplicate() if kind != "" else {}
+			var id := kind if kind != "" else str(l.freight[0][0])
+			if kind != "":
+				due[kind] = 1
+			else:
+				due[id] = _load_of(id, int(l.freight[0][1]))
+				l.pick(id, due[id])
 			var back := func() -> void:
 				for k: String in due:
-					s.add(k, int(due[k]))
+					if k != kind:
+						s.add(k, int(due[k]))
+				if kind != "" and not due.is_empty() and s.depot != Vector3.INF:
+					Tare.stand(s, kind)
 				due.clear()
-			var carry := Wares.look(id, 0)
+			var carry := kind if kind != "" else Burden.hand(id, int(due[id]))
+			var to := Tare.spot(s, kind) + Vector3(0.9, 0, 0) if kind != "" else s._by_depot(q)
 			return [{"go": l.global_position, "r": 3.2, "do": "lift", "t": 0.9, "face": l.global_position, "carry": "", "undo": back, "due": due, "fn": func() -> void:
 					if is_instance_valid(l):
 						l._show_pile()},
-				{"go": s._by_depot(q), "r": 1.6, "do": "drop", "t": 0.7, "face": s.depot, "carry": carry, "undo": back, "due": due, "fn": func() -> void:
-					due.clear()
-					s.add(id, n)
+				{"go": to, "r": 1.6, "do": "drop", "t": 0.7, "face": s.depot, "carry": carry, "undo": back, "due": due, "fn": func() -> void:
+					back.call()
 					G.snd.at("place_wood2", q.global_position, -8.0)}]
 	if s.boats.is_empty():
 		s.stowing.erase("boats")
 		return []
 	if s.boats.any(func(l: Lighter) -> bool: return l.trip):
 		return []
-	if things(v).is_empty():
+	if not laden(v):
 		return _wait(s, Lang.t("Всё выгружено"))
 	if _busy(s, q):
 		return []
@@ -544,7 +639,7 @@ static func _built(s: Squad) -> void:
 # --- с борта
 
 
-## Взять из тары на борту. Опустела та, что ставили под этот груз, - её уносят вместе с последней ношей: на борту она не остаётся.
+## Взять вещи с борта. Опустела та тара, что ставили под этот груз, - её уносят вместе с последней ношей: на борту она не остаётся.
 static func _take(v: Vehicle, id: String, n: int) -> bool:
 	if not Hold.take(v, id, n):
 		return false
@@ -555,29 +650,48 @@ static func _take(v: Vehicle, id: String, n: int) -> bool:
 	return true
 
 
+## Что на борту лежит не в таре отряда: её уносят целиком. Верхнее первым, длинное со дна - последним.
+static func _apart(v: Vehicle) -> Dictionary:
+	var own := Tare.aboard(v).map(func(p: Build.Piece) -> Dictionary: return p.data.st)
+	var out := {}
+	for long in [false, true]:
+		for st: Dictionary in Hold.boxes(v):
+			if own.any(func(e: Dictionary) -> bool: return is_same(e, st)):
+				continue
+			for q: Dictionary in st.get("load", []):
+				if Burden.is_long(q.id) == long:
+					out[q.id] = int(out.get(q.id, 0)) + int(q.get("n", 1))
+	return out
+
+
 static func _off(s: Squad, q: Person, v: Vehicle) -> Array:
 	var o := s.stowing
 	if not Rowers.fits(v, s) and not v.is_raft() and _far(s, v):
 		# Судно на рейде: шлюпка идёт к нему пустой, а назад с грузом.
 		var by := _tender(s, v)
 		if by != v:
-			if things(by).is_empty():
-				if things(v).is_empty():
+			if not laden(by):
+				if not laden(v):
 					return _wait(s, Lang.t("Всё выгружено"))
 				return [] if _busy(s, q) else _voyage(s, v, by)
 			v = by
-	elif things(v).is_empty():
-		var rest := (o.more as Array).filter(func(e: Variant) -> bool: return is_instance_valid(e) and not things(e).is_empty())
+	elif not laden(v):
+		var rest := (o.more as Array).filter(func(e: Variant) -> bool: return is_instance_valid(e) and laden(e))
 		if not rest.is_empty():
 			v = rest[0]
-	var all := things(v)
-	if all.is_empty():
+	if not laden(v):
 		return _wait(s, Lang.t("Всё выгружено"))
+	var all := _apart(v)
+	var box := Tare.aboard(v).filter(func(p: Build.Piece) -> bool: return not p.data.has("asked"))
+	if all.is_empty() and box.is_empty():
+		return []  # остальное уже несут
 	if _bring(s, v):
 		return []
 	var side := _side(s, v)
 	if side.is_empty():
 		return _done(s, Lang.t("До берега далеко: подгони судно ближе"), "bad")
+	if not box.is_empty():
+		return _fetch(s, q, v, side, box[0])
 	var id: String = all.keys()[0]
 	var n := _load_of(id, int(all[id]))
 	var due := {}
@@ -588,14 +702,45 @@ static func _off(s: Squad, q: Person, v: Vehicle) -> Array:
 		due.clear()
 	# Тюк исчезает с борта, когда его взяли в руки, а не когда за ним пошли.
 	var got := func() -> void:
-		var k := mini(n, int(things(v).get(id, 0))) if is_instance_valid(v) else 0
+		var k := mini(n, int(_apart(v).get(id, 0))) if is_instance_valid(v) else 0
 		if k > 0 and _take(v, id, k):
 			due[id] = k
-	var carry := Wares.look(id, 0)
+	var carry := Burden.hand(id, n)
 	var steps := _cross(side, q, "", back, due, "lift", got, v.global_position, carry)
 	steps.append({"go": s._by_depot(q), "r": 1.6, "do": "drop", "t": 0.7, "face": s.depot, "carry": carry, "undo": back, "due": due, "fn": func() -> void:
 		back.call()
 		G.snd.at("place_wood2", q.global_position, -8.0)})
+	return steps
+
+
+## Снять с борта свою тару вместе с тем, что в ней, и поставить у склада.
+static func _fetch(s: Squad, q: Person, v: Vehicle, side: Array, p: Build.Piece) -> Array:
+	var kind: String = p.data.st.id
+	p.data.asked = 1
+	var due := {}
+	var back := func() -> void:
+		p.data.erase("asked")
+		if due.is_empty():
+			return
+		for k: String in due:
+			if k != kind:
+				s.add(k, int(due[k]))
+		due.clear()
+		if s.depot != Vector3.INF:
+			Tare.stand(s, kind)
+	var got := func() -> void:
+		if not is_instance_valid(v) or not p in v.parts:
+			return  # её уже забрал игрок
+		for e: Dictionary in p.data.st.get("load", []):
+			due[e.id] = int(due.get(e.id, 0)) + int(e.get("n", 1))
+		due[kind] = 1
+		v.detach(p)
+		Hold._seen.erase(v.get_instance_id())
+	var steps := _cross(side, q, "", back, due, "lift", got, v.global_position, kind)
+	var at := Tare.spot(s, kind)
+	steps.append({"go": at + Vector3(0.9, 0, 0), "r": 1.2, "do": "drop", "t": 0.9, "face": at, "carry": kind, "undo": back, "due": due, "fn": func() -> void:
+		back.call()
+		G.snd.at("place_wood2", q.global_position, -6.0)})
 	return steps
 
 

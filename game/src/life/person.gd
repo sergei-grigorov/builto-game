@@ -3373,10 +3373,20 @@ func _take_up() -> void:
 func _carry(kind: String) -> void:
 	_take_up()
 	_load.visible = kind != ""
-	if kind != "beast" and _prey:
+	if kind != "beast" and _prey and kind != _armful:
 		_prey.queue_free()
 		_prey = null
+		_armful = ""
 	if kind == "":
+		return
+	if Burden.in_hand(kind):
+		if _armful != kind:
+			_armful = kind
+			_prey = Burden.armful(kind)
+			_load.mesh = null
+			_load.add_child(_prey)
+			_load.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0.27, 1.44, 0.0)) if Burden.is_long(kind.get_slice(":", 1)) else Transform3D(Basis.IDENTITY, Vector3(0, 0.88, -0.46))
+			_load.position.y += _hop
 		return
 	if kind == "beast":
 		_shoulder(_steps[0].beast)
@@ -3394,6 +3404,7 @@ func _carry(kind: String) -> void:
 var slain: Node3D = null  # от чьей руки погиб
 var poles := 0  # несёт носилки: 1 - передний, -1 - задний
 var _prey: Node3D = null
+var _armful := ""  # что за охапка в руках, см. Burden.hand
 
 
 ## Туша на плече в свою величину: брюхом на плече, ноги свисают.

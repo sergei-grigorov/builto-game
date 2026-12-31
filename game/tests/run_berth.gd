@@ -193,6 +193,9 @@ func _ferry(t: Node, Y: RefCounted, O: RefCounted, vil: Dictionary) -> void:
 			break
 	t.ok(s.boats.size() > 0 and s.boats.all(func(l: Lighter) -> bool: return l._step == "land"), "шлюпок у берега: %d, рейд %s" % [s.boats.size(), str(s.offshore())])
 	s.store = {"stone": 60, "bread": 60, "log": 14, "fiber": 40}
+	for id: String in ["keg", "keg", "crate"]:
+		Tare.stand(s, id)
+	var bare := Hold.boxes(v).size()
 	print("    ", s.command("aboard"))
 	var seen := {}
 	for i in 220:
@@ -220,6 +223,8 @@ func _ferry(t: Node, Y: RefCounted, O: RefCounted, vil: Dictionary) -> void:
 	Engine.time_scale = 1.0
 	t.ok(Hold.count(v, "stone") >= 60 and Hold.count(v, "bread") >= 40, "в трюме камень %d, хлеб %d, бревно %d, волокно %d" % [Hold.count(v, "stone"), Hold.count(v, "bread"), Hold.count(v, "log"), Hold.count(v, "fiber")])
 	t.ok(not s.ashore and s.boats.is_empty(), "все на борту")
+	var own := Tare.aboard(v).map(func(p: Build.Piece) -> String: return "%s: %s" % [p.data.st.id, p.data.st.get("load", []).map(func(e: Dictionary) -> String: return "%s %d" % [e.id, int(e.n)])])
+	t.ok(own.filter(func(n: String) -> bool: return n.begins_with("keg")).size() == 2 and own.any(func(n: String) -> bool: return n.contains("bread")) and own.any(func(n: String) -> bool: return n.begins_with("crate")), "бочонки и ящик из лагеря приехали вместе с хлебом: %s, тары в трюме было %d, стало %d" % [own, bare, Hold.boxes(v).size()])
 
 
 const THINGS: Array[String] = ["table", "chair", "chest", "barrel", "shelf", "bed", "hammock"]

@@ -109,7 +109,7 @@ func places() -> Array:
 ## Лежит ли здесь привязанный груз.
 static func _heaped(o: Vehicle, p: Vector3, r: float) -> bool:
 	return o.parts.any(func(q: Build.Piece) -> bool:
-		if q.fix != "lashed":
+		if q.fix != "lashed" or q.data.has("floor") and not o.is_raft():  # доски на дне под банками сидеть не мешают
 			return false
 		var hx := (absf(q.xf.basis.x.x) * q.size.x + absf(q.xf.basis.z.x) * q.size.z) * 0.5
 		var hz := (absf(q.xf.basis.x.z) * q.size.x + absf(q.xf.basis.z.z) * q.size.z) * 0.5

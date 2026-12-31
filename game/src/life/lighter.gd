@@ -16,6 +16,7 @@ var errand: Dictionary = {}  # груз на другое судно: {to, id, n
 const LOAD := 420.0  # сколько груза берёт шлюпка, кг
 
 var freight: Array = []  # груз лагеря для трюма: [[вещь, сколько], ...]
+var boxes: Array = []  # бочонки и ящики из лагеря вместе с тем, что в них: [{id, load}, ...]
 var trip := false  # рейс с грузом: туда и обратно, без высадки команды
 var crowd: Array = []  # рядовые в шлюпке, см. Passage
 var oar: Array = []  # рядовые на вёслах, если старших в ней нет
@@ -198,7 +199,30 @@ func weight() -> float:
 	var w := 0.0
 	for q: Array in freight:
 		w += Items.weight({"id": q[0], "n": 1}) * int(q[1])
+	for b: Dictionary in boxes:
+		w += Tare.weight(b.id, b.load)
 	return w
+
+
+func laden() -> bool:
+	return not freight.is_empty() or not boxes.is_empty()
+
+
+## Всё, что в ней везут, россыпью: вещь -> сколько, и сама тара тоже.
+func all_in() -> Dictionary:
+	var out := {}
+	for q: Array in freight + boxes.map(func(b: Dictionary) -> Array: return [b.id, 1]):
+		out[q[0]] = int(out.get(q[0], 0)) + int(q[1])
+	for b: Dictionary in boxes:
+		for id: String in b.load:
+			out[id] = int(out.get(id, 0)) + int(b.load[id])
+	return out
+
+
+## Поставить тару вместе с тем, что в ней.
+func put_box(kind: String, load: Dictionary) -> void:
+	boxes.append({"id": kind, "load": load})
+	_show_pile()
 
 
 ## Положить в шлюпку. Возвращает, сколько не влезло.
@@ -216,16 +240,16 @@ func put(id: String, n: int) -> int:
 	return n - k
 
 
-## Груз виден: ящики, бочонки и тюки между банками.
+## Груз виден: бочонки и ящики из лагеря стоят между банками, остальное лежит само собой.
 func _show_pile() -> void:
 	if _pile:
 		_pile.queue_free()
 		_pile = null
-	if freight.is_empty() and wet == 0:
+	if not laden() and wet == 0:
 		return
 	_pile = Node3D.new()
 	add_child(_pile)
-	Cargo.tied(_pile, freight + ([["keg", wet]] if wet > 0 else []), clampi(ceili(weight() / 90.0) + wet, 1, 5), Cargo.MANNED)
+	Burden.aboard(_pile, freight + boxes.map(func(b: Dictionary) -> Array: return [b.id, 1]) + ([["keg", wet]] if wet > 0 else []))
 
 
 ## Взять из шлюпки на берегу.
@@ -241,6 +265,16 @@ var _bring := false  # идёт за грузом с судна, а не с гр
 
 ## Набрать с судна в шлюпку, сколько поднимет.
 func _draw() -> void:
+	for p: Build.Piece in Tare.aboard(s.vessel):
+		# Тара, что взяли из лагеря, едет назад вместе с тем, что в ней.
+		if weight() + Items.weight(p.data.st) > LOAD:
+			continue
+		var load := {}
+		for e: Dictionary in p.data.st.get("load", []):
+			load[e.id] = int(load.get(e.id, 0)) + int(e.get("n", 1))
+		put_box(p.data.st.id, load)
+		s.vessel.detach(p)
+		Hold._seen.erase(s.vessel.get_instance_id())
 	var all := Stowage.things(s.vessel)
 	for id: String in all:
 		var n := mini(int(all[id]), int((LOAD - weight()) / maxf(0.05, Items.weight({"id": id, "n": 1}))))
@@ -489,6 +523,20 @@ func doll() -> void:
 
 func _stow_freight() -> void:
 	var names: Array[String] = []
+	for b: Dictionary in boxes:
+		# Тару из лагеря поднимают на борт целиком. Не встаёт в трюм - вещи из неё кладут в ту, что там есть.
+		if Tare.put(s.vessel, b.id, Tare.load_of(b.load)):
+			names.append(Lang.low(Items.title(b.id)))
+			continue
+		s.add(b.id, 1)
+		for id: String in b.load:
+			freight.append([id, int(b.load[id])])
+	boxes.clear()
+	if freight.is_empty():
+		_show_pile()
+		G.snd.at("place_wood2", global_position, -4.0)
+		G.say(Lang.t("В трюм: ") + ", ".join(names), "ok")
+		return
 	var who := men.filter(func(m: Dictionary) -> bool: return s.person(m) != null and not m.has("tote"))
 	if not who.is_empty() and s.vessel.global_position.distance_to(G.player.global_position) < 90.0:
 		# На глазах каждый берёт свою долю и несёт в трюм, см. Mate._tote.
@@ -566,7 +614,7 @@ func _unload(to: Squad) -> void:
 
 
 func _aboard() -> void:
-	if not freight.is_empty():
+	if laden():
 		_stow_freight()
 	if not errand.is_empty() and int(errand.n) > 0:
 		_unload(s)
@@ -614,9 +662,11 @@ func _free_me(at: Vector3, on: Vehicle = null) -> void:
 func _drop() -> void:
 	if not crowd.is_empty() or not oar.is_empty():
 		s.passage.empty(self, not at_ship)
-	for q: Array in freight:
-		s.add(q[0], int(q[1]))
+	var all := all_in()
+	for id: String in all:
+		s.add(id, int(all[id]))
 	freight.clear()
+	boxes.clear()
 	if me:
 		_free_me(global_position + Vector3(0, 0.8, 0))
 	if is_instance_valid(_own):
