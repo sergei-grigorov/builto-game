@@ -1000,7 +1000,7 @@ func _populate(v: Dictionary) -> void:
 				if G.rng.randf() < 0.4:
 					t.load.erase(id)  # это уже снято
 			G.folk.harbor._cargo(s, t.load)
-			_goods(t, s), true)
+			t.deal = 0, true)
 		return
 	# Кто-то придёт: ищем фарватер от соседнего порта или из открытого моря.
 	_next[v.id] = G.sky.time + G.rng.randf_range(0.05, 0.14)
@@ -1831,7 +1831,7 @@ func _enter(s: Vehicle, t: Dictionary) -> void:
 		t.fresh = false
 		if not (t.load as Dictionary).is_empty():
 			G.folk.harbor._cargo(s, t.load)
-			_goods(t, s)
+			t.deal = 0
 			return
 	G.folk.harbor._cargo(s, t.load)
 
@@ -2280,6 +2280,23 @@ func _moor(t: Dictionary) -> void:
 	t.erase("path")
 
 
+## Прежде чем нести, корпус осматривают: где в трюме место, где люк, что стоит у бортов. По одному делу за кадр: всё разом - полтора десятка
+## миллисекунд, и мир у порта дёргался.
+func _look_over(t: Dictionary, s: Vehicle) -> void:
+	match int(t.deal):
+		0:
+			Hold.racks(s)
+		1:
+			Freight.hatch_of(s)
+		2:
+			Freight.blocks(s, 1.0)  # и другой борт заодно
+		_:
+			t.erase("deal")
+			_goods(t, s)
+			return
+	t.deal = int(t.deal) + 1
+
+
 ## Сторговались: весь привезённый товар на берег, а на судно - то, что порт отдаёт, вода и сухари в дорогу.
 func _goods(t: Dictionary, s: Vehicle) -> Freight.Order:
 	var b: Dictionary = G.folk.villages[t.to]
@@ -2348,7 +2365,7 @@ func _arrive(t: Dictionary, s: Vehicle) -> void:
 		if a.seen and G.folk._live.has(a.id):
 			G.say(Lang.t("%s: судно вернулось домой") % a.name, "ok")
 		return
-	_goods(t, s)
+	t.deal = 0
 	if t.get("hired", false):
 		G.say(Lang.t("Стоим здесь около суток. Останешься в команде - пойдём дальше"))
 		if t.spot.road:
@@ -2369,6 +2386,11 @@ func _busy(t: Dictionary) -> bool:
 ## Стоянка: разгрузка, припасы, отход.
 func _stay(t: Dictionary, s: Vehicle, _b: Dictionary, gone: float) -> void:
 	t.t = float(t.t) - gone
+	if t.has("deal"):
+		_look_over(t, s)
+		if t.has("deal"):
+			t.laden = true
+			return
 	var busy := _busy(t)
 	var o := G.folk.freight.of_trip(t)
 	t.laden = o == null

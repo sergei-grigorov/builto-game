@@ -319,25 +319,30 @@ static var _blocks := {}
 
 
 ## Что стоит у этого борта на пути со сходни на палубу: ванты, пушки, полозья шлюпки, сиденья. [[от, до, важность] вдоль судна].
+## Оба борта считают за один обход: сетку вант ради её размеров лепят целиком, и дважды это незачем.
 static func blocks(s: Vehicle, side: float) -> Array:
-	var key := "%d %d" % [s.get_instance_id(), int(side)]
-	if _blocks.has(key) and int(_blocks[key][0]) == s.rev:
-		return _blocks[key][1]
-	if _blocks.size() > 16:
-		_blocks.clear()
-	var out := []
-	for p in s.parts:
-		var one := _block(s, p, side)
-		if not one.is_empty():
-			out.append(one)
-	_blocks[key] = [s.rev, out]
-	return out
+	var key := s.get_instance_id()
+	if not _blocks.has(key) or int(_blocks[key][0]) != s.rev:
+		if _blocks.size() > 16:
+			_blocks.clear()
+		var both := [[], []]
+		for p in s.parts:
+			if FLUSH.has(p.data.get("form", "")):
+				continue
+			for q: Array in _block(s, p):
+				(both[q[0]] as Array).append(q[1])
+		_blocks[key] = [s.rev, both]
+	return _blocks[key][1][int(side > 0.0)]
 
 
-## Чем мешает эта деталь: [от, до, насколько это важно]. За ванты и трап идущий мимо хватается руками, поэтому к ним ближе не подходят.
-static func _block(s: Vehicle, p: Build.Piece, side: float) -> Array:
+const FLUSH: Dictionary = {"skin": true, "rib": true, "cap": true, "deck": true, "trim": true, "inner": true, "keel": true, "beam": true, "ballast": true, "flag": true, "nest": true, "rudder": true, "kit": true, "grate": true, "lock": true, "oars": true, "port": true}  # сам корпус и то, что людям не мешает
+
+
+## Чем мешает эта деталь: [у какого борта: 0 - левый, 1 - правый, [от, до, насколько это важно]]. За ванты и трап идущий мимо хватается руками,
+## поэтому к ним ближе не подходят.
+static func _block(s: Vehicle, p: Build.Piece) -> Array:
 	var f := str(p.data.get("form", ""))
-	if f in ["skin", "rib", "cap", "deck", "trim", "inner", "keel", "beam", "ballast", "flag", "nest", "rudder", "kit", "grate", "lock", "oars", "port"] or p.item in ["yard", "line"] or f == "" and p.fix == "" and not p.item in ["cannon", "barrel", "chest", "mast"]:
+	if FLUSH.has(f) or p.item in ["yard", "line"] or f == "" and p.fix == "" and not p.item in ["cannon", "barrel", "chest", "mast"]:
 		return []
 	var box := AABB(-p.size * 0.5, p.size)
 	if f in ["net", "thwart", "mech", "skid"] and Shaped.of(p.data):
@@ -347,12 +352,16 @@ static func _block(s: Vehicle, p: Build.Piece, side: float) -> Array:
 			for q in v:
 				box = box.expand(q)
 	box = p.xf * box
-	var top := brim(s, box.get_center().z)
-	var far := box.end.x if side > 0.0 else -box.position.x
-	if far < s._wide * 0.5 - 2.6 or far < 0.1 or box.end.y < top - 0.9 or box.position.y > top + 2.2:
-		return []
 	var out := 0.55 if f == "net" else 0.30 if f == "hang" else 0.0
-	return [box.position.z - out, box.end.z + out, 0.3 if f == "thwart" else 1.0]
+	var found := []
+	for k in 2:
+		var far := box.end.x if k == 1 else -box.position.x
+		if far < s._wide * 0.5 - 2.6 or far < 0.1:
+			continue  # у другого борта или посередине: верх борта можно и не искать
+		var top := brim(s, box.get_center().z)
+		if box.end.y >= top - 0.9 and box.position.y <= top + 2.2:
+			found.append([k, [box.position.z - out, box.end.z + out, 0.3 if f == "thwart" else 1.0]])
+	return found
 
 
 ## Ближайшее к z место у борта, где сходню и человека на ней ничто не держит. Нет такого - наименее загороженное.
@@ -360,6 +369,7 @@ static func open_z(s: Vehicle, side: float, z: float) -> float:
 	var bad := blocks(s, side)
 	var best := z
 	var bc := INF
+	var here := brim(s, z)
 	for i in 160:
 		var at := z + ceilf(i * 0.5) * 0.2 * (1.0 if i % 2 == 0 else -1.0)
 		if absf(at) > s._len * 0.36:
@@ -367,7 +377,9 @@ static func open_z(s: Vehicle, side: float, z: float) -> float:
 		var over := 0.0
 		for q: Array in bad:
 			over += maxf(0.0, minf(at + WALK, q[1]) - maxf(at - WALK, q[0])) * float(q[2])
-		var cost := over * 30.0 + absf(at - z) + maxf(0.0, brim(s, at) - brim(s, z)) * 6.0  # на ют и бак не взбираются
+		var cost := over * 30.0 + absf(at - z)
+		if cost < bc - 0.001:
+			cost += maxf(0.0, brim(s, at) - here) * 6.0  # на ют и бак не взбираются
 		if cost < bc - 0.001:
 			bc = cost
 			best = at

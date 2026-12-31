@@ -12,7 +12,7 @@ const AWAY := 62.0  # на столько отбегают от места, ку
 const RUN := 4.9
 const SHED := 5  # деталей избы за кадр
 const WAKE := 2  # людей за кадр поднимаем на бег
-const PUFFS := 64  # клубов сразу
+const PUFFS := 112  # клубов сразу: залп большого судна и дым над пожарищем
 const REEK := 80.0  # с: столько над развалиной стоит дым
 const CELL := 8.0
 
@@ -390,8 +390,9 @@ func tick(dt: float) -> void:
 		e[1] = float(e[1]) - _puff_t * _embers.size()
 		if float(e[1]) < 0.0:
 			_embers.remove_at(_ember)
-		elif _clouds.size() < PUFFS - 28:
-			puff((e[0] as Vector3) + Vector3(G.rng.randf_range(-1.5, 1.5), 1.0, G.rng.randf_range(-1.5, 1.5)), 1.5, Color("6b655e"), 7.0)
+		elif _clouds.size() < PUFFS - 40:
+			var k := _afar(e[0])
+			puff((e[0] as Vector3) + Vector3(G.rng.randf_range(-1.5, 1.5), 1.0, G.rng.randf_range(-1.5, 1.5)), lerpf(1.5, 3.4, k), Color("6b655e").lerp(Color("57514b"), k), lerpf(7.0, 17.0, k), G.rng.randf_range(4.0, 6.0) * lerpf(1.0, 2.1, k))
 	var now := Time.get_ticks_msec()
 	for id: String in under.keys():
 		var u: Dictionary = under[id]
@@ -465,17 +466,26 @@ func _boom(at: Vector3, r: float) -> void:
 	puff(at, r * 1.5, Color("b9a68a"))
 
 
-## Выстрел: вспышка у дула и клуб порохового дыма, что виден и над бортом.
+## Издали ли на это смотрят: 0 - рядом, 1 - за сотню метров.
+func _afar(at: Vector3) -> float:
+	return smoothstep(30.0, 130.0, G.player.global_position.distance_to(at))
+
+
+## Выстрел: вспышка у дула и клуб порохового дыма, что виден и над бортом. Рядом он скоро редеет, чтобы целиться следующим, а издали залп
+## узнают по дыму: клубы там больше, стоят дольше, и ветер сносит их целой грядой.
 func muzzle(at: Vector3, dir: Vector3) -> void:
-	puff(at + dir * 0.5, 0.8, Color(1.0, 0.72, 0.30), 0.2, 0.16)
-	puff(at + dir * 1.8, 1.5, Color("e4e0d8"), 1.8)
-	puff(at + dir * 3.6 + Vector3(0, 0.3, 0), 1.1, Color("d6d2ca"), 1.4)
+	var k := _afar(at)
+	var long := lerpf(1.0, 3.0, k)
+	puff(at + dir * 0.5, lerpf(0.8, 1.7, k), Color(1.0, 0.72, 0.30), 0.2, lerpf(0.16, 0.26, k))
+	puff(at + dir * 1.8, lerpf(1.5, 3.8, k), Color("e4e0d8").lerp(Color("e0dacf"), k), lerpf(1.8, 4.0, k), G.rng.randf_range(2.6, 3.6) * long, dir * lerpf(1.2, 7.0, k))
+	puff(at + dir * 3.0 + Vector3(0, 0.3, 0), lerpf(1.1, 3.0, k), Color("d6d2ca").lerp(Color("cdc6ba"), k), lerpf(1.4, 2.8, k), G.rng.randf_range(2.2, 3.2) * long, dir * lerpf(2.0, 12.0, k))
 
 
-func puff(at: Vector3, r: float, c: Color, rise := 2.2, life := 0.0) -> void:
+## push - на сколько клуб выносит вперёд, пока он не встанет в воздухе.
+func puff(at: Vector3, r: float, c: Color, rise := 2.2, life := 0.0, push := Vector3.ZERO) -> void:
 	if _clouds.size() >= PUFFS:
 		_clouds.pop_front()
-	_clouds.append({"at": at, "r": r, "t": 0.0, "life": life if life > 0.0 else G.rng.randf_range(2.4, 3.6) * (1.0 if rise < 3.0 else 1.7), "c": c, "rise": rise, "turn": G.rng.randf() * TAU})
+	_clouds.append({"at": at, "r": r, "t": 0.0, "life": life if life > 0.0 else G.rng.randf_range(2.4, 3.6) * (1.0 if rise < 3.0 else 1.7), "c": c, "rise": rise, "push": push, "turn": G.rng.randf() * TAU})
 
 
 func _drift(dt: float) -> void:
@@ -505,14 +515,16 @@ func _drift(dt: float) -> void:
 			_clouds.erase(c)
 	mm.visible_instance_count = _clouds.size()
 	_smoke.global_position = _clouds[0].at if not _clouds.is_empty() else Vector3.ZERO
+	var blow := Vehicle.wind_dir() * (0.3 + G.sky.wind * 1.8)  # м/с: сносит по ветру
 	for i in _clouds.size():
 		var c: Dictionary = _clouds[i]
 		var k: float = c.t / c.life
 		var r: float = float(c.r) * (0.55 + 1.5 * sqrt(k))
-		var eye := G.player.camera.global_position.distance_to(c.at + Vector3(0, float(c.rise) * k, 0))
+		var at: Vector3 = (c.at as Vector3) + Vector3(0, float(c.rise) * k, 0) + blow * float(c.t) + (c.push as Vector3) * (1.0 - exp(-1.8 * float(c.t)))
+		var eye := G.player.camera.global_position.distance_to(at)
 		if eye < r * 2.0 + 2.0:
 			r = 0.001  # вплотную к глазам клуб закрыл бы весь экран
-		mm.set_instance_transform(i, Transform3D(Basis(Vector3.BACK, c.turn).scaled(Vector3.ONE * r * 2.0), (c.at as Vector3) - _smoke.global_position + Vector3(0, float(c.rise) * k, 0)))
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.BACK, c.turn).scaled(Vector3.ONE * r * 2.0), at - _smoke.global_position))
 		mm.set_instance_color(i, Color(c.c, minf(1.0, (1.0 - k) * 1.5) * 0.85))
 
 

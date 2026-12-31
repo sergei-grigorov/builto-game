@@ -136,15 +136,40 @@ static func _key(a: Vector3, b: Vector3, k: float) -> Vector4i:
 	return Vector4i(floori(a.x / 6.0), floori(a.z / 6.0), hash(Vector2i(floori(b.x / 3.0), floori(b.z / 3.0))), int(k * 10.0))
 
 
-## Дорога посуху от a до b не длиннее k прямых. null - ещё ищем, пусто - такой нет.
-static func ask(a: Vector3, b: Vector3, k: float) -> Variant:
+const LONG := 60.0  # м: дальше этого ищут не всю дорогу, а обход одной воды на ней
+
+
+## Докуда искать обход, когда идти далеко: до первого сухого места за водой, что лежит на прямой. Всю дорогу в три сотни метров перебирали
+## по двухметровым клеткам полминуты, и всё это время человек с узлом стоял по колено в воде. Точки отсчитаны от b: пока он идёт к ней, они
+## на месте, и начатый поиск годится.
+static func landing(a: Vector3, b: Vector3) -> Vector3:
+	var far := G.flat(b - a).length()
+	if far < LONG:
+		return b
+	var d := (a - b) * Vector3(1, 0, 1) / far * 1.8
+	var wet := -1
+	var dry := 0
+	for i in range(int(far / 1.8), -1, -1):
+		var p := b + d * i
+		if deep(p.x, p.z):
+			wet = i if wet < 0 else wet
+			dry = 0
+		elif wet >= 0:
+			dry += 1
+			if dry >= 4:
+				return Vector3(p.x, G.world.top(p.x, p.z), p.z) if (wet - i) * 1.8 < LONG else b
+	return b
+
+
+## Дорога посуху от a до b не длиннее k прямых, а коротким обходам - хотя бы в most метров. null - ещё ищем, пусто - такой нет.
+static func ask(a: Vector3, b: Vector3, k: float, most := 0.0) -> Variant:
 	var key := _key(a, b, k)
 	var now := Route._now()
 	var was: Array = _known.get(key, [])
 	if not was.is_empty() and float(was[0]) > now:
 		return was[1]
 	if _job.is_empty() or float(_job.seen) < now - (6.0 if _job.key == key else 1.0):
-		_start(key, a, b, k)
+		_start(key, a, b, k, most)
 	if _job.key == key:
 		# Спрашивают каждый кадр - ищут по чуть-чуть, а раз в секунду-другую - кусок побольше: иначе дорога не найдётся никогда.
 		var late := clampi(int((now - float(_job.seen)) * 60.0), 1, 12)
@@ -359,10 +384,10 @@ static func _cell(p: Vector3) -> Vector2i:
 	return Vector2i(roundi(p.x / CELL), roundi(p.z / CELL))
 
 
-static func _start(key: Vector4i, a: Vector3, b: Vector3, k: float) -> void:
+static func _start(key: Vector4i, a: Vector3, b: Vector3, k: float, least := 0.0) -> void:
 	var c := _cell(a)
 	var straight := G.flat(b - a).length()
-	_job = {"key": key, "a": a, "b": b, "to": _cell(b), "most": straight * k + 10.0, "g": {c: 0.0}, "from": {}, "shut": {}, "y": {}, "open": {0: [c]}, "at": 0, "seen": Route._now(), "n": 0}
+	_job = {"key": key, "a": a, "b": b, "to": _cell(b), "most": maxf(straight * k, least) + 10.0, "g": {c: 0.0}, "from": {}, "shut": {}, "y": {}, "open": {0: [c]}, "at": 0, "seen": Route._now(), "n": 0}
 
 
 ## Кусок поиска: ближние к цели клетки разбирают первыми.

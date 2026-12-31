@@ -2435,6 +2435,7 @@ var _bank := PackedVector3Array()  # повороты дороги в обход
 var _bank_to := Vector3.INF
 var _bank_t := 0.0
 var _ahead_t := 0.0  # вода впереди только что была: пока дорога ищется, всю прямую заново не щупают
+var _till := Vector3.ZERO  # сухое место за водой, до которого ищут обход
 
 
 ## Впереди вода. С ношей идут мостом, бродом или берегом, если выходит не длиннее трёх прямых путей, налегке - если почти по дороге.
@@ -2462,7 +2463,9 @@ func _over_land(to: Vector3, dt: float) -> Vector3:
 		return to
 	if _ahead_t <= 0.0:
 		_ahead_t = 0.25
-	var way: Variant = Ford.ask(global_position, to, 3.0 if heavy else 1.4)
+		_till = Ford.landing(global_position, to)
+	var near := G.flat(_till - to).length() > 0.5  # далеко: обходят одну воду, а дальше снова прямо
+	var way: Variant = Ford.ask(global_position, _till, 3.0 if heavy else 1.4, 120.0 if near else 0.0)
 	if way == null:
 		# Ищется: пока до воды далеко, идёт как шёл.
 		var p := global_position + (to - global_position).normalized() * 2.5
@@ -3126,6 +3129,15 @@ func _toward(dt: float) -> void:
 	_drop_steps()
 
 
+## Дорога кончилась в шаге от места: само оно в штабеле, под навесом, у борта, и ближе не подойти. Дело делают отсюда, а не кружат волчком
+## вокруг последней точки.
+func _at_end(s: Dictionary, to: Vector3) -> bool:
+	if s.do in Toil.HARD or s.has("track") or _path.size() != 1 or _told != _asked or to.length() > float(s.r) + 1.4 or G.flat(_path_to - (s.go as Vector3)).length() > 0.7:
+		return false
+	var end := _path[0]
+	return G.flat(end - (s.go as Vector3)).length() > 0.3 and G.flat(end - global_position).length() < 0.5 and G.flat(end - (s.go as Vector3)).length() > float(s.r) - 0.1
+
+
 ## Один шаг: дойти, поработать, закончить. Возвращает, куда идти.
 func _follow(dt: float) -> Vector3:
 	var s: Dictionary = _steps[0]
@@ -3179,7 +3191,7 @@ func _follow(dt: float) -> Vector3:
 			# У штабеля тесно: до места шаг, а там уже стоят. Берут и кладут отсюда, а не толкутся туда-обратно.
 			var crowded: bool = s.do in ["lift", "drop"] and _crowd != Vector3.ZERO and to.length() < float(s.r) + 1.0
 			var under: bool = s.has("ramp") and s.go.y - global_position.y > 0.6  # под стенкой у самого всхода - ещё не наверху
-			if (to.length() > float(s.r) or under) and not crowded:
+			if (to.length() > float(s.r) or under) and not crowded and not (not under and _at_end(s, to)):
 				if _bank.is_empty() and not (is_same(s, _near_of) and _near_for < 4.0):
 					_left += dt  # в обход воды и пока цель приближается, идут, сколько нужно: до дальней лавки с ношей дольше сорока пяти секунд
 				if _left < float(s.get("wait", 45.0)):
