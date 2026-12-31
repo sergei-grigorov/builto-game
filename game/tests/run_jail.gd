@@ -102,7 +102,7 @@ func _walk(to: Vector3, near := 0.7, limit := 60.0) -> bool:
 			last = P.global_position
 	P.stick = Vector2.ZERO
 	if t >= limit and G.flat(P.global_position - to).length() >= near + 0.3:
-		var own := Transform3D() if J.on.is_empty() else J._frame().affine_inverse()
+		var own := Transform3D() if J == null or J.on.is_empty() else J._frame().affine_inverse()
 		var e := P.global_position + Vector3(0, 0.7, 0)
 		var hit := G.ray(e, e + ((way[0] as Vector3) - P.global_position).normalized() * 1.5, G.SOLID) if not way.is_empty() else {}
 		print("    не дошёл: в осях сруба %s -> %s, стоит %s, цель %s, дорога %s, упёрся в %s, рука на месте %s, экран %s" % [(own * P.global_position).snappedf(0.1), (own * to).snappedf(0.1), P.global_position.snappedf(0.1), to.snappedf(0.1), way.slice(0, 4), T.tell(hit.get("collider")), P.is_physics_processing(), G.hud.name_open])

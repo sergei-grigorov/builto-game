@@ -397,7 +397,9 @@ func _camp(only: String) -> void:
 		s.strike_camp()
 		var seen := await _watch(500)
 		T.ok(K.list.is_empty() and seen.has("back"), "носильщик повернул назад")
-		T.ok(_on_sale(v, "bread") - int(had[0]) == 6 and _on_sale(v, "rope") - int(had[1]) == 4, "товар снова в лавке: хлеба прибыло %d, верёвки %d" % [_on_sale(v, "bread") - int(had[0]), _on_sale(v, "rope") - int(had[1])])
+		# Лавка за это время и сама печёт хлеб, и вьёт верёвку: товар не должен ни пропасть, ни удвоиться.
+		var came := [_on_sale(v, "bread") - int(had[0]), _on_sale(v, "rope") - int(had[1])]
+		T.ok(came[0] >= 6 and came[0] < 12 and came[1] >= 4 and came[1] < 8, "товар снова в лавке: хлеба прибыло %d, верёвки %d" % [_on_sale(v, "bread") - int(had[0]), _on_sale(v, "rope") - int(had[1])])
 	if only.contains("j"):
 		await T.till(func() -> bool: return G.folk.freight._jobs.is_empty(), 60.0)  # прошлый заказ ещё вносят в лавку
 		v.stock = {}
