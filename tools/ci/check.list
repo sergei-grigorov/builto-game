@@ -359,6 +359,7 @@ shipyard d24 2.9
 parcel r 0.5
 ports s 0.8
 crowd y 1.1
+crowd h 1
 
 # Звери, дальние ходки, палубы, кнопки
 defend c 1.1

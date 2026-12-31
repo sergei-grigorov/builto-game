@@ -16,7 +16,8 @@ static var _want := {}  # участки, которых ждут: меряют 
 static var short := false  # не вся дорога промерена: её скоро прикинут снова
 
 
-## Следы ям вдоль дороги от at к to. Кто сам в яме или идёт в неё, того она не держит.
+## Следы ям вдоль дороги от at к to. Кто сам в яме или идёт в неё, того она не держит. А кто стоит у самого края, тому край и есть преграда:
+## прежде за всю яму отвечал один прямоугольник, и стоявший на его твёрдом углу шёл прямо в провал.
 static func near(at: Vector3, to: Vector3) -> Array:
 	var out := []
 	var a := G.flat(at)
@@ -30,6 +31,7 @@ static func near(at: Vector3, to: Vector3) -> Array:
 		_of.clear()
 		_want.clear()
 	short = false
+	var below := at.y < G.world.height(at.x, at.z) - DEEP  # сам в яме: из неё выбираются, а не обходят её изнутри
 	var now := Time.get_ticks_msec()
 	for x in range(lo.x, hi.x + 1):
 		for z in range(lo.y, hi.y + 1):
@@ -38,10 +40,14 @@ static func near(at: Vector3, to: Vector3) -> Array:
 			if Geometry2D.get_closest_point_to_segment(mid, a, b).distance_to(mid) > TILE * 0.71 + 3.0:
 				continue
 			var had: Array = _of.get(k, [])
-			if not had.is_empty():
-				for r: Array in had[1]:
-					if Route.gap(r, at) > 0.0 and Route.gap(r, to) > 0.0:
-						out.append(r)
+			if not had.is_empty() and not below:
+				for pit: Array in had[1]:
+					if pit.any(func(r: Array) -> bool: return Route.gap(r, to) < -EDGE - 0.05):
+						continue  # туда он и идёт
+					for r: Array in pit:
+						var q := _beside(_beside(r, at), to)
+						if not q.is_empty():
+							out.append(q)
 			if had.is_empty() or int(had[0]) < now:
 				if not _ground(k):
 					continue  # сетки земли ещё нет: посмотрят, когда будет
@@ -97,22 +103,64 @@ static func _scan(k: Vector2i) -> void:
 		# Соседние клетки - одна яма.
 		var todo: Array[Vector2i] = [open.keys()[0]]
 		open.erase(todo[0])
-		var a := todo[0]
-		var b := todo[0]
+		var cells := {}
 		while not todo.is_empty():
 			var q: Vector2i = todo.pop_back()
-			a = a.min(q)
-			b = b.max(q)
+			cells[q] = true
 			for dx in range(-1, 2):
 				for dz in range(-1, 2):
 					var n := q + Vector2i(dx, dz)
 					if open.has(n):
 						open.erase(n)
 						todo.append(n)
-		var half := Vector2(b - a + Vector2i.ONE) * 0.5
-		var mid := o + Vector2(a) + half
-		out.append(Detour._slab(Transform3D(Basis.IDENTITY, Vector3(mid.x, G.world.height(mid.x, mid.y), mid.y)), half.x + EDGE, half.y + EDGE, ""))
+		out.append(_tiles(cells, o))
 	_of[k] = [Time.get_ticks_msec() + KEEP, out]
+
+
+## Яма прямоугольниками: полосами вдоль x, одинаковые подряд - одним. Углы, где земля цела, в след не входят.
+static func _tiles(cells: Dictionary, o: Vector2) -> Array:
+	var out := []
+	var runs := {}  # [от, до] -> с какой строки тянется
+	for z in TILE + 1:
+		var now := {}
+		var from := -1
+		for x in TILE + 1:
+			if cells.has(Vector2i(x, z)):
+				from = x if from < 0 else from
+			elif from >= 0:
+				var run := Vector2i(from, x)
+				now[run] = runs.get(run, z)
+				from = -1
+		for run: Vector2i in runs:
+			if not now.has(run):
+				var half := Vector2(run.y - run.x, z - int(runs[run])) * 0.5
+				var mid := o + Vector2(run.x, int(runs[run])) + half
+				out.append(Detour._slab(Transform3D(Basis.IDENTITY, Vector3(mid.x, G.world.height(mid.x, mid.y), mid.y)), half.x + EDGE, half.y + EDGE, ""))
+		runs = now
+	return out
+
+
+## Тот же прямоугольник, но без полоски, в которой стоит p: он у края, а не в яме.
+static func _beside(r: Array, p: Vector3) -> Array:
+	if r.is_empty() or Route.gap(r, p) > 0.02:
+		return r
+	var c: Vector3 = (r[3] as Transform3D).origin
+	var lo := Vector2(c.x - float(r[1]), c.z - float(r[2]))
+	var hi := Vector2(c.x + float(r[1]), c.z + float(r[2]))
+	var into: Array[float] = [p.x - lo.x, hi.x - p.x, p.z - lo.y, hi.y - p.z]
+	var k := into.find(into.min())
+	if k == 0:
+		lo.x = p.x + 0.05
+	elif k == 1:
+		hi.x = p.x - 0.05
+	elif k == 2:
+		lo.y = p.z + 0.05
+	else:
+		hi.y = p.z - 0.05
+	if hi.x - lo.x < 0.3 or hi.y - lo.y < 0.3:
+		return []
+	var mid := (lo + hi) * 0.5
+	return Detour._slab(Transform3D(Basis.IDENTITY, Vector3(mid.x, c.y, mid.y)), (hi.x - lo.x) * 0.5, (hi.y - lo.y) * 0.5, "")
 
 
 static func _open(x: float, z: float) -> bool:

@@ -364,6 +364,23 @@ func _h(t: Node) -> void:
 		box.near = minf(box.near, G.flat(q.global_position - c).length())
 		return G.flat(q.global_position - b.to_).length() < 1.6, 40.0)
 	t.ok(there and float(box.low) > -0.8, "яму обошёл: дошёл %s, ниже всего %.1f м, ближе всего к середине %.1f м, следов %d" % [there, box.low, box.near, Pits.near(q.global_position, t.ground(c.x - 7.0, c.z)).size()])
+	# Канава наискось. Стоит на твёрдом углу между её концами, а идти через неё: берёт вокруг, а не прыгает. Прежде за канаву отвечал один
+	# прямоугольник, угол входил в него, и стоявшего там считали уже сидящим в яме.
+	for k in 5:
+		for i in range(-5, 6):
+			G.terrain.dig(c + Vector3(i * 0.6, 0.2 - k * 0.6, i * 0.6), 0.8, 0.98)
+	await t.sec(4.0)
+	for d: float in [1.0, -1.0]:
+		q._path.clear()
+		q.velocity = Vector3.ZERO
+		q.global_position = t.ground(c.x + 2.1 * d, c.z - 2.1 * d) + Vector3(0, 0.1, 0)
+		q._yaw = atan2(-d, d)  # спиной к канаве
+		b.to_ = t.ground(c.x - 5.0 * d, c.z + 5.0 * d)
+		box.low = 9.0
+		there = await t.till(func() -> bool:
+			box.low = minf(box.low, q.global_position.y - c.y)
+			return G.flat(q.global_position - b.to_).length() < 1.6, 40.0)
+		t.ok(there and float(box.low) > -0.8, "с угла канаву тоже обошёл: дошёл %s, ниже всего %.1f м" % [there, box.low])
 	G.folk.people.erase(q)
 	q.queue_free()
 
