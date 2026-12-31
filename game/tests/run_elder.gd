@@ -713,6 +713,11 @@ func _helm() -> void:
 	_ship.global_transform = at
 	_ship.moored = true
 	v.pop = 12
+	var dead_ := [0]
+	Kin.spy = func(what: String, w: Dictionary, r: Dictionary) -> void:
+		if w == v:
+			dead_[0] += int(what == "умер")
+			print("      %s: %s, №%d, лет %.0f, стало %d" % [what, Kin.full(r) if not r.has("nobody") else "безымянный", int(r.i), Kin.age(r), int(v.pop)])
 	await T.put(_ship.global_transform * Mate.on_deck(_ship, Vector3(0, 0, 0.5)) + Vector3(0, 0.4, 0))
 	await T.sec(2.0)
 	var no := E.voyage.take(v, _ship)
@@ -848,16 +853,37 @@ func _helm() -> void:
 	print("    перед сдачей в трюме хлеба %d, запас команды %s" % [Hold.count(_ship, "bread"), c.store])
 	no = E.voyage.give_back()
 	print("    несут: ", G.folk.freight.of_ship(_ship).lots.size() if G.folk.freight.of_ship(_ship) else -1)
+	print("    судно в %.1f м от места, развёрнуто на %.2f, у причала %s; команда: %s" % [_ship.global_position.distance_to(at.origin), angle_difference(_ship.global_rotation.y, at.basis.get_euler().y), c.ashore, c.mates.map(func(m: Dictionary) -> String: return "%s №%d" % [m.name, int(m.index)])])
 	T.ok(no == "", "сдал судно: %s" % no)
 	Engine.time_scale = 4.0
+	# Кто был на палубе на глазах, тот и сходит на глазах: по сходням, в шлюпку, вниз в трюм.
+	var men_: Array = c.mates.map(func(m: Dictionary) -> Person: return c.person(m))
+	var eyes := men_.map(func(_q: Variant) -> bool: return false)
+	var last_ := men_.map(func(_q: Variant) -> String: return "")
+	var melted := []
 	for i in 200:
-		await T.sec(1.0)
-		if E.voyage._home.is_empty() and G.folk.freight.of_ship(_ship) == null:
+		await T.sec(0.5)
+		for k_ in men_.size():
+			var q: Variant = men_[k_]
+			if is_instance_valid(q) and not (q as Person).is_queued_for_deletion():
+				var at_ := (q as Person).global_position
+				eyes[k_] = Brain.seen(at_ + Vector3(0, 1, 0)) and at_.distance_to(G.player.global_position) < 60.0
+				last_[k_] = "%s в %.0f м, на судне %s" % [(q as Person).pname, at_.distance_to(G.player.global_position), (_ship.global_transform.affine_inverse() * at_).snapped(Vector3.ONE * 0.1)]
+			elif eyes[k_]:
+				eyes[k_] = false
+				melted.append(last_[k_])
+		await T.sec(0.5)
+		if E.voyage._home.is_empty() and G.folk.freight.of_ship(_ship) == null and men_.all(func(q: Variant) -> bool: return not is_instance_valid(q) or not (q as Person).brain is Boarding.Rest):
 			break
+		if i % 20 == 19:
+			var o_ := G.folk.freight.of_ship(_ship)
+			print("      %d с: сходят %s; груз %s, носят %s, судно в %.1f м" % [i, E.voyage._home.get("crew", c).mates.map(func(m: Dictionary) -> String: return "%s %s в %.0f м" % [m.name, c.person(m).state, c.person(m).global_position.distance_to(_ship.global_position)] if c.person(m) else "%s не виден" % m.name), o_.lots.map(func(l: Dictionary) -> String: return "%s %d %s" % [l.id, int(l.n), l.at]) if o_ else "весь", G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).brain != null and (q as Person).brain.get("stow") != null).map(func(q: Person) -> String: return "%s в %.0f м" % [q.state, q.global_position.distance_to(_ship.global_position)]), _ship.global_position.distance_to(at.origin)])
 	Engine.time_scale = 1.0
+	Kin.spy = Callable()
 	var last := G.folk.freight.of_ship(_ship)
 	print("    после сдачи: час %.1f, заказ %s, склад %s" % [G.sky.hour(), last.lots.map(func(l: Dictionary) -> Dictionary: return l.duplicate()) if last else "закрыт", v.stock])
-	T.ok(_ship.folk == str(v.id) and int(v.pop) >= 12 and c.mates.is_empty(), "люди сошли на берег: в деревне снова %d" % int(v.pop))  # за эти дни кто-то мог и поселиться
+	T.ok(melted.is_empty(), "никто не растаял на глазах: %s" % [melted])
+	T.ok(_ship.folk == str(v.id) and int(v.pop) >= 12 - int(dead_[0]) and c.mates.is_empty(), "люди сошли на берег: в деревне снова %d, умерло за эти дни %d" % [int(v.pop), int(dead_[0])])  # кто-то мог и поселиться
 	T.ok(int(v.stock.get("bread", 0)) > bread, "хлеб из трюма вынесли на склад: %d -> %d" % [bread, int(v.stock.get("bread", 0))])
 
 

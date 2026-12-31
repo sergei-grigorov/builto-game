@@ -188,8 +188,12 @@ func hand(b: Skipper.Deckhand, q: Person, dt: float) -> void:
 	b.beat -= dt
 	if step == "hook":
 		b.stay(q)
-		if b.at.x * signf((k.v.global_transform.affine_inverse() * foe.global_position).x) < k.v._wide * 0.22:
-			b.go(q, Vector3(signf((k.v.global_transform.affine_inverse() * foe.global_position).x) * k.v._wide * 0.30, b.at.y, b.at.z), dt, 1.8)
+		# К борту, и туда, где против него борт чужого судна: через него и полезут.
+		var e := signf((k.v.global_transform.affine_inverse() * foe.global_position).x)
+		var z := Skipper.Deckhand.abreast(k.v, foe, b.at.z if b.rail == Vector3.INF else b.rail.z)
+		if b.rail == Vector3.INF or absf(z - b.rail.z) > 0.8:
+			b.rail = Mate.beside(k.v, Mate.on_deck(k.v, Vector3(e * k.v._wide * 0.30, 0, z)))
+		if not b.go(q, b.rail, dt, 1.8):
 			return
 		b.task = "haul"
 		q.state = "work"

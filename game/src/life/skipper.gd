@@ -273,6 +273,7 @@ class Deckhand:
 	var look := 0.0
 	var idle := 0.0
 	var post := Vector3.INF  # его место на палубе: сделал дело и вернулся
+	var rail := Vector3.INF  # откуда тянет канат и полезет на чужое судно
 	var _to := Vector3.INF
 	var _way: Array = []
 
@@ -285,20 +286,30 @@ class Deckhand:
 		q.velocity = Vector3.ZERO
 		q.state = "idle"
 
-	## Перелезть на другое судно.
+	## Перелезть на другое судно: через борт там, где оба судна рядом. Против носа или кормы длинного судна у короткого борта
+	## нет, и человек срывался между ними в воду.
 	func cross(q: Person, to: Vehicle, p: Vector3) -> void:
 		var from := ship
 		ship = to
 		at = Mate.beside(to, Mate.on_deck(to, p))
 		_to = Vector3.INF
 		post = at
-		var inv := from.global_transform.affine_inverse()
-		var e := 1.0 if (inv * to.global_position).x >= 0.0 else -1.0
-		var z := (inv * q.global_position).z
-		var a := from.global_transform * Vector3(e * from._wide * 0.46, Freight.brim(from, z) + 0.1, z)
+		var e := 1.0 if (from.global_transform.affine_inverse() * to.global_position).x >= 0.0 else -1.0
+		var z := abreast(from, to, (from.global_transform.affine_inverse() * q.global_position).z)
+		var a := from.global_transform * _rail(from, e, z)
 		var o := to.global_transform.affine_inverse() * a
-		var b := to.global_transform * Vector3(signf(o.x) * to._wide * 0.46, Freight.brim(to, o.z) + 0.1, o.z)
+		var b := to.global_transform * _rail(to, signf(o.x), clampf(o.z, -to._len * 0.38, to._len * 0.38))
 		Boarding.walk(q, [a, b, to.global_transform * at], to)
+
+	static func _rail(s: Vehicle, e: float, z: float) -> Vector3:
+		return Vector3(e * minf(s._wide * 0.46, Freight.side_x(s, z)), Freight.brim(s, z) + 0.1, z)
+
+	## Ближайшее к z место у борта from, против которого есть борт to.
+	static func abreast(from: Vehicle, to: Vehicle, z: float) -> float:
+		var inv := from.global_transform.affine_inverse()
+		var a := (inv * (to.global_transform * Vector3(0, 0, -to._len * 0.34))).z
+		var b := (inv * (to.global_transform * Vector3(0, 0, to._len * 0.34))).z
+		return clampf(clampf(z, minf(a, b), maxf(a, b)), -from._len * 0.38, from._len * 0.38)
 
 	## Дойти по палубе. true - на месте.
 	func go(q: Person, to: Vector3, dt: float, pace := 1.6) -> bool:

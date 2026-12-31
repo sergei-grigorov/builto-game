@@ -184,21 +184,31 @@ func give_back() -> String:
 var _home: Dictionary = {}  # судно сдают: {crew, v, ship, rich, lost, t}
 
 
-## Кто ступил на берег, тот снова житель. Кого никто не видит, тот уже дома.
+## Кто ступил на берег, тот снова житель. Кого никто не видит, тот уже дома. Нет шлюпки или шторм - ждут, пока снимут груз, и
+## сходят, как команды самой деревни: у причала по сходням, на рейде вниз, в трюм, а не тают на палубе.
 func _dismiss() -> void:
 	var c: Squad = _home.crew
 	var v: Dictionary = _home.v
 	_home.t = float(_home.t) + 1.0
+	var going := c.ashore or not c.boats.is_empty() or is_instance_valid(_home.ship) and G.folk.freight.of_ship(_home.ship) != null
 	for m: Dictionary in c.mates.duplicate():
 		var q := c.person(m)
 		var rowing := c.boats.any(func(l: Lighter) -> bool: return m in l.men and l._step != "land")
-		if q and (rowing or c._aboard(q)) and q.global_position.distance_to(G.player.global_position) < 60.0 and not Creature.unseen(q) and float(_home.t) < 180.0:
+		var here := q != null and c._aboard(q) and not rowing
+		var near := q != null and q.global_position.distance_to(G.player.global_position) < 60.0 and not Creature.unseen(q)
+		if (rowing or here and going) and near and float(_home.t) < 180.0:
 			continue
 		c.mates.erase(m)
 		var i := Kin.enter(v, m)
 		if q == null:
 			continue
 		q.index = i
+		if here and near and is_instance_valid(_home.ship):
+			c._free(q)
+			q._drop_steps()
+			q.guest = false
+			Boarding.retire(q, _home.ship)
+			continue
 		if rowing or c._aboard(q) or not G.folk._live.has(v.id):
 			G.folk.people.erase(q)
 			q.queue_free()
