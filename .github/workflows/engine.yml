@@ -37,12 +37,12 @@ jobs:
           tar c -C "$HOME" template | zstd -T0 -6 -o /tmp/godot-san.tar.zst # под этим именем шаблон берёт сборка пакета
       - uses: actions/upload-artifact@v7
         with:
-          name: godot-android-ed1daf0bf-parse
+          name: godot-android-ed1daf0bf-lambda
           path: /tmp/godot-san.tar.zst
           retention-days: 90
 
   linux:
-    # Тот же движок под Linux: им гоняют прогоны, строка заказа «годот: <запуск> godot-linux-ed1daf0bf-parse».
+    # Тот же движок под Linux: им гоняют прогоны, строка заказа «годот: <запуск> godot-linux-ed1daf0bf-lambda».
     name: Движок Linux
     runs-on: ubuntu-24.04
     timeout-minutes: 180
@@ -61,6 +61,6 @@ jobs:
           tar c -C "$HOME" godot-san | zstd -T0 -6 -o /tmp/godot-san.tar.zst
       - uses: actions/upload-artifact@v7
         with:
-          name: godot-linux-ed1daf0bf-parse
+          name: godot-linux-ed1daf0bf-lambda
           path: /tmp/godot-san.tar.zst
           retention-days: 90

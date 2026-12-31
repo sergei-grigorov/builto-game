@@ -1,0 +1,53 @@
+diff --git a/modules/gdscript/gdscript_lambda_callable.cpp b/modules/gdscript/gdscript_lambda_callable.cpp
+index 762d69f..b79e8f0 100644
+--- a/modules/gdscript/gdscript_lambda_callable.cpp
++++ b/modules/gdscript/gdscript_lambda_callable.cpp
+@@ -197,7 +197,7 @@ CallableCustom::CompareLessFunc GDScriptLambdaSelfCallable::get_compare_less_fun
+ }
+ 
+ ObjectID GDScriptLambdaSelfCallable::get_object() const {
+-	return object->get_instance_id();
++	return object_id;
+ }
+ 
+ StringName GDScriptLambdaSelfCallable::get_method() const {
+@@ -214,6 +214,11 @@ int GDScriptLambdaSelfCallable::get_argument_count(bool &r_is_valid) const {
+ }
+ 
+ void GDScriptLambdaSelfCallable::call(const Variant **p_arguments, int p_argcount, Variant &r_return_value, Callable::CallError &r_call_error) const {
++	if (ObjectDB::get_instance(object_id) == nullptr) {
++		r_return_value = Variant();
++		r_call_error.error = Callable::CallError::CALL_ERROR_INSTANCE_IS_NULL;
++		return;
++	}
+ #ifdef DEBUG_ENABLED
+ 	if (object->get_script_instance() == nullptr || object->get_script_instance()->get_language() != GDScriptLanguage::get_singleton()) {
+ 		ERR_PRINT("Trying to call a lambda with an invalid instance.");
+@@ -288,6 +293,7 @@ GDScriptLambdaSelfCallable::GDScriptLambdaSelfCallable(Ref<RefCounted> p_self, G
+ 	ERR_FAIL_NULL(p_function);
+ 	reference = p_self;
+ 	object = p_self.ptr();
++	object_id = object->get_instance_id();
+ 	captures = p_captures;
+ 
+ 	h = (uint32_t)hash_murmur3_one_64((uint64_t)this);
+@@ -298,6 +304,7 @@ GDScriptLambdaSelfCallable::GDScriptLambdaSelfCallable(Object *p_self, GDScriptF
+ 	ERR_FAIL_NULL(p_self);
+ 	ERR_FAIL_NULL(p_function);
+ 	object = p_self;
++	object_id = object->get_instance_id();
+ 	captures = p_captures;
+ 
+ 	h = (uint32_t)hash_murmur3_one_64((uint64_t)this);
+diff --git a/modules/gdscript/gdscript_lambda_callable.h b/modules/gdscript/gdscript_lambda_callable.h
+index a4e0c95..842a496 100644
+--- a/modules/gdscript/gdscript_lambda_callable.h
++++ b/modules/gdscript/gdscript_lambda_callable.h
+@@ -72,6 +72,7 @@ class GDScriptLambdaSelfCallable : public CallableCustom {
+ 	GDScript::UpdatableFuncPtr function;
+ 	Ref<RefCounted> reference; // For objects that are RefCounted, keep a reference.
+ 	Object *object = nullptr; // For non RefCounted objects, use a direct pointer.
++	ObjectID object_id; // The pointer dangles once the object is freed, so validity is checked by ID.
+ 	uint32_t h;
+ 
+ 	Vector<Variant> captures;
