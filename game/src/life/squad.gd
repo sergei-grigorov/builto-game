@@ -488,6 +488,7 @@ func tick(dt: float) -> void:
 	breaker.tick(dt)
 	strip.tick(dt)
 	recoat.tick(dt)
+	_look_round(dt)
 	_check -= dt
 	if _check < 0.0:
 		_check = 20.0
@@ -1060,12 +1061,19 @@ func _afar(q: Person, what: String, test := Callable()) -> Dictionary:
 	var k: Dictionary = _seek.get(what, {})
 	var now := Time.get_ticks_msec()
 	var old: Dictionary = k.get("best", {})
+	if k.has("ours"):
+		# Поляну нашёл один - остальные рвут там же, а не ищут каждый заново, пока прочие стоят и ждут ответа.
+		var more := _patch(old.p, test)
+		if not more.is_empty():
+			return more
+		k = {}
+		old = {}
 	if k.is_empty() or k.has("done") and (not old.is_empty() and (_taken.has(old.id) or G.flora.gone.has(old.id)) or old.is_empty() and now > int(k.t) + 8000):
 		var wide := mini(int(k.get("wide", -1)) + 1, FAR.size() - 1) if old.is_empty() else int(k.get("wide", 0))
-		k = {"c": q.global_position, "i": 0, "best": {}, "t": now, "wide": wide}
+		k = {"c": q.global_position, "i": 0, "best": {}, "t": now, "wide": wide, "test": test}
 		_seek[what] = k
 	if not k.has("done"):
-		G.flora.scout(k, _taken, 120, FAR[int(k.wide)], test)
+		G.flora.scout(k, _taken, 240, FAR[int(k.wide)], test)
 	if not k.has("done"):
 		return {}
 	var it: Dictionary = k.best
@@ -1075,11 +1083,45 @@ func _afar(q: Person, what: String, test := Callable()) -> Dictionary:
 			if what != "log" or host != null:  # о лесе скажет LogTrip, когда поищет и дальше
 				G.say((Lang.t("%s: лес вокруг кончился, брёвна взять негде. Привези или посади новый") if what == "log" else Lang.t("%s: травы на волокно вокруг больше нет. Привези")) % word(), "bad")
 	elif Crossing.beyond(depot, it.p) != null:
-		k.erase("done")  # этот берег или тот, уже ясно: в другой раз ищут заново
-		_seek.erase(what)
+		if test.is_valid() and not Crossing.beyond(depot, it.p):
+			k.ours = true
+		else:
+			k.erase("done")  # это за рекой, и туда уже собираются: в другой раз ищут заново
+			_seek.erase(what)
 	return it
 
 
+
+
+var _look_t := 0.0
+
+
+## Поиск идёт сам, а не только когда кто-то снова спросит: спрашивают раз в две-три секунды, и отряд стоял, пока круг не пройден.
+func _look_round(dt: float) -> void:
+	_look_t -= dt
+	if _look_t > 0.0:
+		return
+	_look_t = 0.12
+	for what: String in _seek:
+		var k: Dictionary = _seek[what]
+		if not k.has("done"):
+			G.flora.scout(k, _taken, 240, FAR[int(k.wide)], k.get("test", Callable()))
+			return
+
+
+## Ближайшее к p, что ещё не сорвано и никем не занято, на том же берегу: своя клетка и соседние.
+func _patch(p: Vector3, test: Callable) -> Dictionary:
+	var best := {}
+	var bd := 40.0 * 40.0
+	for x in range(-2, 3):
+		for z in range(-2, 3):
+			var c := Flora.cell(p) + Vector2i(x, z)
+			for it: Dictionary in G.flora._near[c].items if G.flora._near.has(c) else G.flora.items_of(c):
+				var d := G.flat((it.p as Vector3) - p).length_squared()
+				if d < bd and not _taken.has(it.id) and not G.flora.gone.has(it.id) and not it.get("young", false) and test.call(FloraDefs.LIST[it.k], it) and not Ford.crosses(p, it.p):
+					bd = d
+					best = it
+	return best
 
 
 ## Лежащее рядом подбирают раньше, чем валят лес или бьют камень.
