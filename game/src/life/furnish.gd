@@ -885,7 +885,9 @@ func work(q: Person) -> Array:
 		need.log = maxi(0, ceili((int(need.plank) - s().count("plank")) / 4.0))
 	for id: String in need:
 		if s().count(id) < int(need[id]) and not (id == "plank" and s().count("log") == 0 and need.log > 0 and q.seed_v % 3 == 0):
-			var got := s().work(q, id) if id in ["log", "plank", "stone", "fiber"] else s()._craft(q, id)
+			var got := Stowage.draw(s(), q, id, 12)
+			if got.is_empty():
+				got = s().work(q, id) if id in ["log", "plank", "stone", "fiber"] else s()._craft(q, id)
 			if not got.is_empty():
 				return got
 			_lack[id] = int(_lack.get(id, 0)) + 1

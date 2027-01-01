@@ -251,6 +251,7 @@ func _h(t: Node) -> void:
 		return G.fauna.list.any(func(c: Creature) -> bool: return c.dead and c.has_meta("laid") and c.global_position.distance_to(s.depot) < 5.0), 60.0)
 	Engine.time_scale = 1.0
 	if not ok or not back[0]:
+		print("    сказано: %s, людей %s" % [G.told.slice(-8), s.mates.map(func(m: Dictionary) -> Array: return [m.job, m.at, m.get("haul_away"), m.get("foray")])])
 		print("    охотник: %s, туш %s" % ["нет тела" if not is_instance_valid(q) else "%s, шаги %s, до склада %.0f м, в руках %s" % [q.state, q._steps.map(func(e: Dictionary) -> String: return e.do), q.global_position.distance_to(s.depot), q._load.visible],
 			G.fauna.list.filter(func(c: Creature) -> bool: return c.dead or c.kind == "deer").map(func(c: Creature) -> String: return "%s мёртв %s, до склада %.0f м" % [c.kind, c.dead, c.global_position.distance_to(s.depot)])])
 	t.ok(ok and back[0], "принёс тушу на плече и положил у склада")
@@ -259,11 +260,15 @@ func _h(t: Node) -> void:
 ## Кто ест, у того в руках ровно это: хлеб, мясо, миска похлёбки.
 func _d(t: Node) -> void:
 	await _band(t, 3, {"log": 2})
+	for m: Dictionary in s.mates:
+		m.fed = G.sky.time
+	await t.put(o + Vector3(4, 0.6, 4))
+	await t.aim(o + Vector3(0, 1, 0))
+	await t.till(func() -> bool: return s.mates.all(func(m: Dictionary) -> bool: return s.person(m) != null), 15.0)
+	# Голодны с этой минуты: пока игрок шёл сюда, поесть ещё не успели.
 	s.store = {"bread": 1, "stew": 1, "apple": 1}
 	for m: Dictionary in s.mates:
 		m.fed = G.sky.time - Squad.MEAL * 1.1
-	await t.put(o + Vector3(4, 0.6, 4))
-	await t.aim(o + Vector3(0, 1, 0))
 	var got := {}
 	await t.till(func() -> bool:
 		for m: Dictionary in s.mates:

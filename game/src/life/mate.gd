@@ -147,6 +147,9 @@ var mourn: Farewell.Hand = null  # хоронит товарища, см. Burial
 var ours := false  # погиб своим: хоронить отряду
 
 
+const SLAP := 0.25  # суток помнит первый удар
+
+
 func hurt(q: Person, who: Node3D) -> void:
 	if mourn and is_instance_valid(mourn.rite):
 		mourn.rite.halt("ударили")
@@ -165,6 +168,13 @@ func hurt(q: Person, who: Node3D) -> void:
 			s.host.hurt(q, m)
 		return
 	if who == G.player and s.court.mutiny.struck(q, m):
+		return
+	if who == G.player and not leave and G.sky.time - float(m.get("slap", -9.0)) > SLAP:
+		# Первый удар - может, и нечаянно: крикнет, но не уйдёт. Ударил ещё раз - уже нарочно.
+		m.slap = G.sky.time
+		s.court.feel(Lang.t("зацепил своего"), -0.05, 1.0)
+		G.say(Lang.t("%s: эй, ты чего? Ещё раз - и я ухожу") % m.name, "bad")
+		G.snd.say(q, "no")
 		return
 	if who == G.player and not leave:
 		s.mates.erase(m)
@@ -643,6 +653,12 @@ func _eat(q: Person) -> void:
 			_rest = 11.0
 			q.dine(11.0, id)
 			return
+	var bite := Stowage.grab(s, q.global_position, Squad.EAT)  # еда погружена, а шлюпка тут же
+	if bite != "":
+		m.fed = G.sky.time
+		_rest = 11.0
+		q.dine(11.0, bite)
+		return
 	if s.host:
 		m.fed = G.sky.time  # поели из своего котла
 		_rest = 11.0
@@ -657,6 +673,25 @@ func _eat(q: Person) -> void:
 		s.dismiss(q)
 	elif G.rng.randf() < 0.1:
 		G.say(Lang.t("%s: я бы поел") % m.name)
+
+
+## В шлюпке: ест сидя, из того, что в ней везут, а нет - из рюкзака игрока, он рядом. rows - на вёслах: жуёт на ходу.
+func snack(q: Person, rows: bool, dt: float) -> void:
+	if G.sky.time - float(m.fed) <= s.meal() or not _peckish(dt):
+		return
+	var id := Stowage.grab(s, q.global_position, Squad.EAT)
+	if id == "" and q.global_position.distance_to(G.player.global_position) < 9.0:
+		for e in Squad.EAT:
+			if id == "" and G.player.bag.count(e) > 0:
+				G.player.bag.take(e, 1)
+				id = e
+	if id == "":
+		if G.rng.randf() < 0.05:
+			G.say(Lang.t("%s: я бы поел") % m.name)
+		return
+	m.fed = G.sky.time
+	if not rows:
+		q.dine(11.0, id)
 
 
 var _beg := 0.0  # с: идёт к игроку за едой

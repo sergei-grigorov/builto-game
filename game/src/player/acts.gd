@@ -162,6 +162,7 @@ func _look(now: bool) -> void:
 	Rank.order(self)
 	Laps.shut(&"дела: взгляд: порядок кнопок", c)
 	_had = is_instance_valid(target)
+	_eyed()
 	var here := [p.bag.sel, hand_id(), p.rest, p.deck, p.vehicle, p.mount, p.in_water, tug.busy(), Haul.busy()]
 	var on := [hit.get("collider"), hit.get("shape", 0)]
 	var same: bool = not was.is_empty() and _from.size() == 5 and here == _from[0] and _from[1].dot(p.look()) > cos(Rank.SHIVER) and _from[2].distance_to(p.global_position) < 0.12
@@ -203,6 +204,8 @@ func press(i := 0) -> void:
 	if a.has("off"):
 		G.say(a.off, "bad")  # погашенная кнопка только говорит, чего не хватает
 		return
+	if a.has("foe") and not _sure_of():
+		return  # этот человек только что влез под прицел: целились не в него
 	held = true
 	_down = a.n
 	if a.has("pull"):
@@ -213,6 +216,25 @@ func press(i := 0) -> void:
 		return
 	if not G.player.hands.busy:
 		_run(a)
+
+
+const STEADY := 600  # мс: столько человек уже под прицелом, раньше удар не проходит
+
+var _who := 0  # на кого смотрят
+var _who_at := 0  # и с какого мига
+
+
+func _eyed() -> void:
+	var id := target.get_instance_id() if is_instance_valid(target) else 0
+	if id != _who:
+		_who = id
+		_who_at = Time.get_ticks_msec()
+
+
+## Того ли бьют, в кого целились: мимо мог пройти другой, и кнопка сменилась под пальцем. С тем, кто сам дерётся, не ждут.
+func _sure_of() -> bool:
+	_eyed()
+	return not is_instance_valid(target) or not target is Person or (target as Person)._angry > 0.0 or Time.get_ticks_msec() - _who_at > STEADY
 
 
 func release() -> void:

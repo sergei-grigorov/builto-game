@@ -282,7 +282,14 @@ func _show() -> void:
 		_ranks()
 		if not afloat:
 			_purse_rows()
-		_rows(Lang.t("Одежда"), [[Lang.t("Форма: %s") % Dress.FORM[str(_s.form.get("f", ""))], func() -> void: G.hud.open("dress", {"s": _s}), not _s.form.is_empty()]], 1)
+		if _s.host == null and _s.loan == "" and _s.wages.due >= 0.0:
+			_box.add_child(Kit.wrap(_s.wages.note(), 16, Kit.BAD if _s.wages.owe > 0 else Color(Kit.IV, 0.9)))
+		if _s.host == null and _s.court.mutiny.ask.is_empty() and _s.court.mutiny.riot.is_empty():
+			_rows(Lang.t("Помириться и порадовать"), [[Lang.t("Раздать по %d монеты") % Mutiny.PAY, func() -> void:
+				var bad := _s.court.mutiny.treat()
+				_say(bad if bad != "" else Lang.t("Спасибо! Вот это дело"), "bad" if bad != "" else "ok")
+				_show()]], 1)
+		_rows(Lang.t("Одежда, одна на всех своих"), [[Lang.t("Форма: %s") % Dress.FORM[str(_s.form.get("f", ""))], func() -> void: G.hud.open("dress", {"s": _s}), not _s.form.is_empty()]], 1)
 		_serve()
 		_part()
 	elif afloat:

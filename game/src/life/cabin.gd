@@ -551,7 +551,9 @@ func _supply(q: Person) -> Array:
 	order.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	for r: Array in order:
 		var id: String = r[1]
-		var got := s.work(q, id) if id in ["log", "plank", "stone", "fiber"] else s._craft(q, id)
+		var got := Stowage.draw(s, q, id, 12)
+		if got.is_empty():
+			got = s.work(q, id) if id in ["log", "plank", "stone", "fiber"] else s._craft(q, id)
 		if not got.is_empty():
 			m.raw = id
 			return got

@@ -1,5 +1,5 @@
 extends RefCounted
-## Общий стол лагеря: сбили, накрыли, все сели и поели, остатки унесли. Буквы: d - обед, n - без повара, r - запись посреди обеда.
+## Общий стол лагеря: сбили, накрыли, все сели и поели, стол снова полон. Буквы: d - обед, n - без повара, r - запись посреди обеда.
 
 var T: Node
 var W: RefCounted
@@ -56,7 +56,7 @@ func _dinner(men: Array, name: String) -> void:
 	for m: Dictionary in s.mates:
 		m.fed = G.sky.time - 0.25
 	var noon: float = G.sky.time
-	var had := s.count("bread") + s.count("stew")
+	var had := _bread()
 	var sat := 0
 	var who := ""
 	var ate := 0
@@ -92,10 +92,15 @@ func _dinner(men: Array, name: String) -> void:
 	T.ok(most >= men.size() - 1, "на столе порций %d" % most)
 	T.ok(sat >= mini(4, men.size() - 1), "за столом сидели разом: %d" % sat)
 	T.ok(ate >= men.size() - 1, "поели %d из %d" % [ate, men.size()])
-	T.ok(s.feast.left() == 0, "остатки убраны: %s" % str(s.feast.dish))
-	var now := s.count("bread") + s.count("stew")
-	T.ok(had - now >= men.size() - 1 and had - now <= men.size() + 1, "еды ушло столько, сколько съели: %d" % (had - now))
+	T.ok(s.feast.left() >= s.feast.want() - 1, "стол снова полон: %s, на %d человек" % [s.feast.dish, s.feast.want()])
+	var now := _bread()
+	T.ok(had - now >= men.size() / 2 and had - now <= men.size() + 2, "еды ушло столько, сколько съели: %d" % (had - now))
 	T.ok(s.mates.all(func(m: Dictionary) -> bool: return s.person(m) != null and (s.person(m).brain as Mate).board.is_empty()), "встали из-за стола и пошли по делам: %s" % W._where())
+
+
+## Хлеб и похлёбка на складе и на столе: ягоды тем временем приносят новые.
+func _bread() -> int:
+	return s.count("bread") + s.count("stew") + s.feast.dish.reduce(func(n: int, e: Array) -> int: return n + (int(e[1]) if e[0] in ["bread", "stew"] else 0), 0)
 
 
 ## Еда на столе в записи лежит на складе.

@@ -74,12 +74,12 @@ static func way(s: Squad, id: String, path: Array = []) -> Dictionary:
 		var ok := true
 		var got := 0.0
 		for e: String in w.need:
-			if s.count(e) >= int(w.need[e]):
+			if s.reach(e) >= int(w.need[e]):
 				got += 1.0
 			elif way(s, e, here).is_empty():
 				ok = false
 				break
-		if ok and FIRM.has(w.get("at", "")) and not _bench(s, w.at) and s.count(w.at) < 1 and way(s, w.at, here).is_empty():
+		if ok and FIRM.has(w.get("at", "")) and not _bench(s, w.at) and s.reach(w.at) < 1 and way(s, w.at, here).is_empty():
 			ok = false
 		if not ok:
 			continue
@@ -100,7 +100,7 @@ static func lacks(s: Squad, id: String, path: Array = []) -> Array[String]:
 		out.append(id)
 		return out
 	for e: String in all[0].need:
-		if s.count(e) < int(all[0].need[e]):
+		if s.reach(e) < int(all[0].need[e]):
 			for q in lacks(s, e, path + [id]):
 				if not q in out:
 					out.append(q)
@@ -318,6 +318,9 @@ static func _todo(s: Squad, o: Dictionary) -> Array:
 static func _dig(s: Squad, id: String, n: int, out: Array, path: Array) -> void:
 	if s.count(id) >= n or path.size() > 10 or id in path:
 		return
+	if s.reach(id) >= n:
+		out.append({"id": id, "how": "aboard", "want": n - s.count(id)})
+		return
 	var w := way(s, id, path)
 	if w.is_empty():
 		out.append({"id": id, "n": n, "how": "none"})
@@ -383,6 +386,11 @@ static func _fetch(s: Squad, q: Person, o: Dictionary, todo: Array) -> Array:
 				if s.mine.is_empty():
 					Mine.dig_for(s, id, maxi(4, int(w.want) + 2))
 				return Mine.work(s, q)
+			"aboard":
+				var got := Stowage.draw(s, q, id, int(w.want))
+				if got.is_empty():
+					continue
+				return got
 			"none":
 				continue
 		if float(busy.get(id, 0.0)) > G.sky.time:

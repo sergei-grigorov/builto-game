@@ -30,8 +30,9 @@ func _init(of: Court) -> void:
 	c = of
 
 
+## Дух без учёта жалованья: из-за денег ворчат и работают хуже, но ни требований, ни бунта из этого не выходит.
 func spirit() -> float:
-	return Regard.spirit(c.s)
+	return Regard.spirit(c.s) + c.s.wages.gloom()
 
 
 ## Возьмут ли люди такое дело. Пусто - возьмут.
@@ -145,7 +146,7 @@ func _bad_cap() -> bool:
 func _meals() -> int:
 	var n := 0
 	for id in Squad.EAT:
-		n += c.s.count(id) + (Hold.count(c.s.vessel, id) if c.s.sea and is_instance_valid(c.s.vessel) else 0)
+		n += c.s.reach(id) + (Hold.count(c.s.vessel, id) if c.s.sea and is_instance_valid(c.s.vessel) else 0)
 	return n
 
 
@@ -191,6 +192,26 @@ func pay() -> bool:
 		ask.paid = true
 	G.snd.ui("coin")
 	return true
+
+
+var gave := -9.0  # когда в последний раз раздавал монеты по своей воле
+
+
+## Помириться самому, не дожидаясь выборного: по нескольку монет каждому, не чаще раза в сутки. Пусто - взяли.
+func treat() -> String:
+	if G.sky.time < gave + 1.0:
+		return Lang.t("Сегодня уже раздавал. Завтра возьмут снова")
+	if not pay():
+		return Lang.t("Нужно %d монет: по %d каждому") % [PAY * c.s.mates.size(), PAY]
+	gave = G.sky.time
+	for q: Dictionary in c.moods:
+		if float(q.k) < 0.0:
+			q.k = float(q.k) * 0.5
+	for m: Dictionary in c.s.mates:
+		m.erase("sore")
+	c.feel(Lang.t("поделился добром"), 0.25, 4.0)
+	c.note(_where() + Lang.t("Люди довольны: %s") % Lang.t("поделился добром"), "", "ok")
+	return ""
 
 
 ## Отдать людям еду из рюкзака.
@@ -891,7 +912,7 @@ func _speak(q: Person) -> void:
 
 
 func save() -> Dictionary:
-	return {"stage": stage, "low": low, "ask": ask.duplicate(true), "riot": riot.duplicate(true)}
+	return {"stage": stage, "low": low, "ask": ask.duplicate(true), "riot": riot.duplicate(true), "gave": gave}
 
 
 func restore(d: Dictionary) -> void:
@@ -899,6 +920,7 @@ func restore(d: Dictionary) -> void:
 	low = float(d.get("low", -1.0))
 	ask = d.get("ask", {})
 	riot = d.get("riot", {})
+	gave = float(d.get("gave", -9.0))
 	if riot.get("step", "") in ["fight", "face"]:
 		riot.step = "sail"
 		riot.asked = false

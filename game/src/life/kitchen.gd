@@ -701,8 +701,9 @@ static func mess(s: Squad, q: Person) -> Array:
 	if not beast.is_empty():
 		return beast
 	var job := _raw(s)
-	if job.is_empty():
-		return tidy(q, home, far, mine, s)
+	var lack := s.feast.short()
+	if job.is_empty() or lack < 1:
+		return tidy(q, home, far, mine, s)  # еды хватает на всех: про запас не варят
 	if not wood:
 		return s.work(q, "log")
 	var raw: String = job[0]
@@ -710,9 +711,15 @@ static func mess(s: Squad, q: Person) -> Array:
 	var o := {"squad": s, "eaters": s.mates.size() + int(s.host == null)}
 	var trip := []
 	if to != "":
-		o.put = func(n: int) -> void: s.add(raw, -mini(n, s.count(raw)))
-		o.back = func(n: int) -> void: s.add(raw, n)
-		trip = cook(q, home, far, raw, mini(s.count(raw), 6), mine, func(got: int) -> void: s.add(to, got), o)
+		o.put = func(n: int) -> void:
+			s.add(raw, -mini(n, s.count(raw)))
+			s.feast.cooking(n)
+		o.back = func(n: int) -> void:
+			s.add(raw, n)
+			s.feast.cooking(-n)
+		trip = cook(q, home, far, raw, mini(mini(s.count(raw), 6), lack), mine, func(got: int) -> void:
+			s.add(to, got)
+			s.feast.cooking(-got), o)
 	else:
 		o.stir = true
 		trip = cook(q, home, far, raw, 1, mine, func(_got: int) -> void: _pot(s, raw), o)

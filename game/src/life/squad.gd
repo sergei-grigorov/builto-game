@@ -5,6 +5,7 @@ extends RefCounted
 ## он добывает для него запасы, тратит их и без них работает хуже. Команда живёт на судне, а на берегу - в лагере.
 
 const FEE := 12
+const BRIBE := 50  # столько стоит человек, которому всё равно, кто ты такой, см. bribe
 const MEAL := 0.34  # суток между едой
 static var ROLES: Dictionary = Lang.deep({"": "без должности", "helm": "рулевой", "sail": "матрос", "cook": "кок", "carp": "плотник", "guard": "стрелок", "gun": "артиллерист", "look": "вперёдсмотрящий"})
 static var TRADES: Dictionary = Lang.deep({"cook": "повар", "guard": "охранник", "build": "строитель", "wood": "лесоруб", "mine": "каменотёс", "hunt": "добытчик"})
@@ -36,6 +37,7 @@ var plot: Dictionary = {}  # плот, который вяжут по прика
 var skiff: Dictionary = {}  # шлюпка, которую строят на берегу, см. BoatOrder
 var front := Front.new(self)  # штабели у стройки, см. Front
 var feast := Feast.new(self)  # общий стол лагеря
+var wages := Wages.new(self)  # жалованье раз в неделю
 var den := Vector3.INF  # где спутники легли этой ночью: пока игрок рядом, отсюда не снимаются
 var wants_boats := false  # шлюпки нужны всему отряду, а не одна по приказу
 var scaf: Dictionary = {}  # леса, что ставят или разбирают: {o, rid, at, l, parts, busy}, см. Scaffold
@@ -49,7 +51,14 @@ var wedge := false  # шлюпки идут клином
 var afloat := false  # группа идёт за игроком на шлюпках
 var course := 0.0  # куда держит рулевой
 var go := false
-var form: Dictionary = {}  # форма: {f, over}, см. Dress
+var form: Dictionary:  # форма: {f, over}, см. Dress. Одна на всех своих: и на отряд, и на команды всех судов
+	get:
+		return G.folk.garb if host == null and G.folk else _garb
+	set(d):
+		var all := d.duplicate(true)
+		form.clear()
+		form.merge(all)
+var _garb: Dictionary = {}  # у чужого отряда - своя
 var known: Dictionary = {}  # деревни, где бывали вместе с игроком
 var only: Array = []  # приказ «всем» касается только выбранных; пусто - всех
 var alert := ""  # all - свистали всех наверх, guns - все к орудиям
@@ -163,6 +172,15 @@ func count(id: String) -> int:
 	return int(store.get(id, 0))
 
 
+## Сколько этого под рукой: на складе и в своих шлюпках рядом с ним. Из шлюпки за нужным ходят, см. Stowage.draw.
+func reach(id: String) -> int:
+	return count(id) + Stowage.afloat(self, id)
+
+
+var hulls: Array = []  # см. Stowage.stores
+var hulls_at := 0
+
+
 ## Сколько этого лежит на самом складе, а не у стройки.
 func shown_at(id: String) -> int:
 	return front.shown(id, false)
@@ -239,6 +257,22 @@ func can_hire(q: Person) -> String:
 		if G.folk.grudge.split(q.village) > 0.0:
 			return Grudge.both(q)
 		return [Lang.t("Не могу бросить дом. Вот если бы ты нам помогал с едой, я бы подумал"), Lang.t("Семью кормить надо, не до походов. Принесёшь к столу - поговорим"), Lang.t("Страшно мне из деревни уходить. Приходи ещё, может, решусь")][q.seed_v % 3]
+	return ""
+
+
+## Сколько стоит нанять того, кто по-хорошему не идёт: при ровных отношениях полсотни, а за дурную славу платят вдвое и втрое.
+static func bribe(v: Dictionary) -> int:
+	return BRIBE + ceili(clampi(-int(v.get("rep", 0)), 0, 100) / 5.0) * 5
+
+
+## Кого не купить ни за какие деньги. Пусто - пойдёт.
+func cant_buy(q: Person) -> String:
+	if q.kid or q.guest:
+		return Lang.t("нет")
+	if G.folk.elder.is_chief(q):
+		return Lang.t("Я здесь старший, мне людей не бросить")
+	if Complement.crowded(self):
+		return Lang.t("%s: %d человек, больше не взять") % [word(), heads()]
 	return ""
 
 
@@ -626,7 +660,7 @@ var _stale_at := -1.0
 
 ## Насколько споро работает человек: обида за своих и сидение в лагере тянут вниз.
 static func zeal(m: Dictionary) -> float:
-	return (0.62 if Exodus.is_sore(m) else 1.0) * (0.7 if float(m.get("stale", 0.0)) >= 0.7 else 1.0) * (1.12 if float(m.get("glad", 0.0)) > G.sky.time else 1.0)
+	return (0.62 if Exodus.is_sore(m) else 1.0) * (0.7 if float(m.get("stale", 0.0)) >= 0.7 else 1.0) * (1.12 if float(m.get("glad", 0.0)) > G.sky.time else 1.0) * float(m.get("slack", 1.0))
 
 
 func _watch_vessel() -> void:
@@ -740,7 +774,7 @@ func _supply(m: Dictionary) -> void:
 	if G.sky.time - float(m.use) < float(u[1]):
 		return
 	for id: String in u[0]:
-		if sea and vessel and Hold.take(vessel, id) or spend({id: 1}):
+		if sea and vessel and Hold.take(vessel, id) or spend({id: 1}) or person(m) != null and Stowage.grab(self, person(m).global_position, [id]) != "":
 			m.use = G.sky.time
 			m.lack = ""
 			return
@@ -797,6 +831,7 @@ func _warp(q: Person) -> void:
 func _draw() -> void:
 	front.tick()
 	feast.tick()
+	wages.tick()
 	if not _stand.is_empty() and depot != Vector3.INF and depot.distance_to(G.player.global_position) < Stash.REACH:
 		var due := _stand
 		_stand = {}
@@ -822,7 +857,14 @@ func note() -> String:
 	for id: String in store:
 		if count(id) > 0:
 			a.append("%s %d" % [Lang.t("шлюпка") if id == "boat" else Lang.t("плот") if id == "raft" else Lang.low(Items.title(id)), count(id)])
-	return Lang.t("Запас: ") + (", ".join(a) if not a.is_empty() else Lang.t("пусто"))
+	var said := Lang.t("Запас: ") + (", ".join(a) if not a.is_empty() else Lang.t("пусто"))
+	var all := {}
+	for v: Vehicle in Stowage.stores(self, depot if depot != Vector3.INF else G.player.global_position):
+		for id: String in Stowage.things(v):
+			all[id] = int(all.get(id, 0)) + int(Stowage.things(v)[id])
+	if not all.is_empty():
+		said += Lang.t(". В шлюпках и на плотах: %s") % ", ".join(all.keys().map(func(id: String) -> String: return "%s %d" % [Lang.low(Items.title(id)), int(all[id])]))
+	return said
 
 
 # --- поручения
@@ -949,7 +991,7 @@ func _own(q: Person) -> Array:
 	match str(LIKE.get(m.role, "hunt") if sea else m.get("trade", "hunt")):
 		"cook":
 			var stew := Kitchen.mess(self, q)
-			return stew if not stew.is_empty() else _hunt(q)
+			return stew if not stew.is_empty() else _hunt(q) if raw_food() < feast.want() * 3 else []
 		"build":
 			if not (site.get("queue", []) as Array).is_empty():
 				return _house(q)
@@ -1023,6 +1065,11 @@ func _food() -> int:
 	for id in EAT:
 		n += count(id)
 	return n
+
+
+## Сколько сырого ждёт огня.
+func raw_food() -> int:
+	return Hold.RAW.keys().reduce(func(n: int, id: String) -> int: return n + (count(id) if not id in EAT else 0), 0)
 
 
 ## Добытое ложится в лагере.
@@ -1689,15 +1736,21 @@ func _camp_next(lit := false) -> Dictionary:
 	if not lit and not camp.get("fire", false):
 		return {"what": "fire", "at": at}
 	var need := mates.size() + 1
+	if need > int(camp.get("for", need)):
+		# Людей прибавилось: место под шалаш и деревья под гамаки ищут заново.
+		camp.erase("full")
+		camp.erase("slung")
+		camp.grown = true
+	camp["for"] = need
 	var have := beds().size()
 	if have < need and not camp.get("full", false):
 		var free := Pitch.bunks(at, 14.0)
 		if not free.is_empty():
 			return {"what": "bunk", "at": free[0].origin, "xf": free[0]}
-		if int(camp.huts) < ceili(need / 3.0):
-			var xf := Pitch.spot(at, Pitch.HUT, 3.9, 16.0, 0.7 + int(camp.huts) * 2.1, Pitch.GAP, Pitch.HEARTH, [[depot, 1.6]])
+		if int(camp.huts) < need:
+			var xf := Pitch.spot(at, Pitch.HUT, 3.9, 16.0 if int(camp.huts) < 4 else 18.0, 0.7 + int(camp.huts) * 2.1, Pitch.GAP, Pitch.HEARTH, [[depot, 1.6]])
 			if xf.origin != Vector3.INF:
-				return {"what": "hut", "at": xf.origin, "xf": xf, "beds": mini(3, need - have)}
+				return {"what": "hut", "at": xf.origin, "xf": xf, "beds": 3 if int(camp.huts) > 0 else mini(3, need - have)}
 		if have == 0 and int(camp.huts) == 0:
 			G.say(Lang.t("%s: шалашам здесь нет места, ляжем как придётся. Найди место поровнее") % word(), "bad")
 		camp.full = true  # тесно: больше шалашей не встанет, дальше гамаки
@@ -1845,7 +1898,8 @@ static func _reach(q: Person, p: Vector3, from: Vector3) -> Vector3:
 
 
 func _camped() -> void:
-	G.say(Lang.t("%s: лагерь разбит") % word(), "ok")
+	G.say((Lang.t("%s: лагерь расширили, спальных мест хватает всем") if camp.get("grown", false) else Lang.t("%s: лагерь разбит")) % word(), "ok")
+	camp.erase("grown")
 	if not goal.is_empty():
 		for m: Dictionary in mates:
 			if m.job == "own":
@@ -2039,7 +2093,7 @@ func _make(q: Person) -> Array:
 			G.snd.at("place_wood", p)}]
 	if _have(id) >= int(goal.n):
 		return _made()
-	return _craft(q, id)
+	return _craft(q, id, true)
 
 
 func _made() -> Array:
@@ -2053,8 +2107,10 @@ func _made() -> Array:
 
 
 ## Сделать партию вещи, а нет сырья - добыть его.
-func _craft(q: Person, id: String) -> Array:
+func _craft(q: Person, id: String, goods := false) -> Array:
 	var near := _fetch(q, id)
+	if near.is_empty() and not goods:
+		near = Stowage.draw(self, q, id, 12 if id in ["log", "plank", "stone", "nails", "brick"] else 4)  # уже есть, только погружено. goods - велено наделать именно этого
 	if not near.is_empty():
 		return near
 	match id:
@@ -3123,7 +3179,7 @@ func _for_ship(id: String) -> int:
 
 
 ## Есть ли в лагере то, что с собой не берут.
-func has_raw() -> bool:
+func haraw_food() -> bool:
 	return RAW.any(func(id: String) -> bool: return count(id) > _for_ship(id))
 
 
@@ -3326,12 +3382,12 @@ func _warn() -> void:
 			food += Galley.count(g)
 	elif not G.player.bag == null:
 		for id in EAT:
-			food += G.player.bag.count(id)
+			food += G.player.bag.count(id) + Stowage.afloat(self, id)
 	var days := food / (heads() / MEAL)
 	# Кто говорит, о чём, сколько есть, когда пора предупредить и когда почти пусто.
 	var list := [["cook", Lang.t("еды на день") if days >= 0.75 else Lang.t("еды на один обед") if food > 0 else Lang.t("еды нет"), days, 1.6, 0.75]]
 	if v:
-		for q: Array in [["log", Lang.t("брёвен"), 4, 1], ["beam", Lang.t("брусьев"), 4, 1], ["plank", Lang.t("досок"), 10, 3], ["stick", Lang.t("палок"), 8, 2]]:
+		for q: Array in [["plank", Lang.t("досок"), 10, 3]]:
 			list.append(["carp", "%s %d" % [q[1], have.call(q[0])], have.call(q[0]), q[2], q[3]])
 		var guns := v.parts.filter(func(p: Build.Piece) -> bool: return p.item == "cannon").size()
 		if v.rig.spars.any(func(p: Build.Piece) -> bool: return p.data.has("sail")):
@@ -3457,14 +3513,16 @@ func save() -> Dictionary:
 				store.erase(id)
 	for e: Array in feast.dish:
 		store[e[0]] = int(store.get(e[0], 0)) + int(e[1])  # что на столе, после загрузки снова на складе
-	return {"tare": tare, "his": (_his + Tare.borne(self)).duplicate(true), "recoat": recoat.save(), "name": name, "form": form, "loan": loan, "scant": scant, "known": known, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "ranks": ranks.save(), "passage": passage.save(), "beached": boats.filter(func(l: Lighter) -> bool: return l._step == "land").size(), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "scaf": {"o": scaf.get("o", {}), "rid": scaf.get("rid", 0), "at": G.arr(scaf.at), "l": scaf.l} if scaf.has("at") else {}, "goal": goal, "mine": mine, "deals": deals.map(func(o: Dictionary) -> Dictionary: return {"no": o.no, "id": o.id, "n": o.n, "k": o.k, "got": o.got, "work": o.work, "stock": o.get("stock", 0)}), "gifts": gifts, "burial": burial.save(), "yard": yard.save(), "cabins": cabins.save(), "mend": mend.save(), "stock": stock.save(), "breaker": breaker.save(), "strip": strip.save(), "court": court.save(), "trade": trade.save(), "vigil": vigil.save(), "halt": halt.save(), "rafts": over.rafts.duplicate(true), "trips": trips.save(), "foray": foray.save(), "behind": behind.duplicate(true), "plot": RaftOrder.save(self), "skiff": BoatOrder.save(self), "front": front.save(), "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire, "lent": camp.get("lent", false), "rest": _unbuilt()} if not camp.is_empty() else {}}
+	return {"tare": tare, "his": (_his + Tare.borne(self)).duplicate(true), "recoat": recoat.save(), "name": name, "form": form.duplicate(true), "loan": loan, "scant": scant, "known": known, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "ranks": ranks.save(), "passage": passage.save(), "beached": boats.filter(func(l: Lighter) -> bool: return l._step == "land").size(), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "scaf": {"o": scaf.get("o", {}), "rid": scaf.get("rid", 0), "at": G.arr(scaf.at), "l": scaf.l} if scaf.has("at") else {}, "goal": goal, "mine": mine, "deals": deals.map(func(o: Dictionary) -> Dictionary: return {"no": o.no, "id": o.id, "n": o.n, "k": o.k, "got": o.got, "work": o.work, "stock": o.get("stock", 0)}), "gifts": gifts, "burial": burial.save(), "yard": yard.save(), "cabins": cabins.save(), "mend": mend.save(), "stock": stock.save(), "breaker": breaker.save(), "strip": strip.save(), "court": court.save(), "trade": trade.save(), "vigil": vigil.save(), "halt": halt.save(), "rafts": over.rafts.duplicate(true), "trips": trips.save(), "foray": foray.save(), "behind": behind.duplicate(true), "wages": wages.save(), "plot": RaftOrder.save(self), "skiff": BoatOrder.save(self), "front": front.save(), "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire, "lent": camp.get("lent", false), "rest": _unbuilt()} if not camp.is_empty() else {}}
 
 
 func restore(d: Dictionary) -> void:
 	_stand = d.get("tare", {})
 	_his = d.get("his", [])
 	behind = d.get("behind", [])
-	form = d.get("form", {})
+	wages.restore(d.get("wages", {}))
+	if form.is_empty():
+		form = d.get("form", {})  # в прежних записях у команд была своя: берут первую выбранную
 	mates = d.get("mates", [])
 	ranks.restore(d.get("ranks", {}))
 	passage.restore(d.get("passage", {}))

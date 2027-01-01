@@ -137,11 +137,24 @@ func _menu() -> void:
 				_text.text = "%s. %s" % [cost.warn, Lang.t("Доброе имя здесь пострадает. Всё равно зовёшь?")]
 				_menu()
 				return
-			if not G.player.bag.take("coin", Squad.FEE):
-				_text.text = Lang.t("Дома меня ждёт работа. Дай %d монет семье - и я с тобой.") % Squad.FEE
-				return
 			G.folk.squad.hire(who)
 			G.hud.close()))
+	var H := G.folk.squad
+	if not who.kid and not who.guest and not G.folk.elder.is_chief(who) and H.can_hire(who) != "":
+		# По-хорошему не идёт, а за деньги пойдёт любой: доброе имя тут не спрашивают, от него зависит только цена.
+		var much := Squad.bribe(_v)
+		_acts.add_child(Kit.button(Lang.t("Нанять за деньги: %d монет") % much, func() -> void:
+			var no := H.cant_buy(who)
+			if no != "":
+				_text.text = no + "."
+				return
+			if not G.player.bag.take("coin", much):
+				_text.text = Lang.t("За такие деньги пойду хоть сейчас. Неси %d монет.") % much
+				return
+			G.folk.exodus.foes.erase(Kin.key(who.village, who.index))
+			H.hire(who)
+			G.hud.close()))
+	if not who.kid and not who.guest and int(_v.rep) >= -20 and not G.folk.elder.is_chief(who):
 		var h := G.folk.deeds.find(_v)
 		if not h.is_empty():
 			var pay := mini(int(h.price), int(_v.coins))

@@ -59,6 +59,8 @@ static func lay(s: Squad, out: bool) -> String:
 	for r: Rowers in s.teams():
 		if not r.men.is_empty():
 			r.quit()  # со скамьи груз не носят
+	if not out:
+		s.feast.back()
 	s.stowing = {"v": v, "out": out, "more": [], "tried": {}, "going": {}, "seats": {}, "held": {}}
 	_unkeep(s)
 	if out:
@@ -908,12 +910,96 @@ static func _cross(side: Array, q: Person, carry: String, back: Callable, due: D
 	var by: Vector3 = side[0]
 	if not side[1]:
 		by += Vector3(G.rng.randf_range(-0.7, 0.7), 0, G.rng.randf_range(-0.7, 0.7))
-		return [{"go": by, "r": 1.7, "do": what, "t": 0.9, "face": face, "carry": carry, "undo": back, "due": due, "fn": fn}]
+		var work := {"go": by, "r": 1.7, "do": what, "t": 0.9, "face": face, "carry": carry, "undo": back, "due": due, "fn": fn}
+		var dry := _round(by, face)
+		if dry == Vector3.INF:
+			return [work]
+		return [_pass(dry, carry, back, due), work] + ([_pass(dry, after, back, due)] if what == "lift" else [])
 	var w: Vector3 = side[2]
 	return [{"go": w, "r": 3.4, "do": "drop", "t": 0.3, "carry": carry, "undo": back, "due": due, "fn": Callable()},
 		_dory(Rafting.ride(w, by, 0), back, carry),
 		{"go": Vector3.INF, "r": 1.0, "do": what, "t": 1.0, "face": face, "carry": carry, "undo": back, "due": due, "fn": fn},
 		_dory(Rafting.ride(by, w, 0), back, after)]
+
+
+static func _pass(at: Vector3, carry: String, back: Callable, due: Dictionary) -> Dictionary:
+	return {"go": at, "r": 1.2, "do": "", "t": 0.0, "carry": carry, "undo": back, "due": due, "fn": Callable()}
+
+
+## Рядом стоит ещё одна лодка: дорога в обход неё о глубине не знает и увела бы с ношей вокруг дальнего борта. Поэтому сперва идут
+## берегом до места против своей, а уже оттуда в воду. Отдаёт это место, INF - лодка тут одна. to - сама та, к которой несут.
+static func _round(by: Vector3, to: Vector3) -> Vector3:
+	for n: Node in G.game.vehicles.get_children():
+		var o := n as Vehicle
+		if o and not o.lost and not o.sunk and o.global_position.distance_to(to) > 0.5 and G.flat(o.global_position - by).length() < 9.0 + o._len * 0.5:
+			return Boarding.landing(by, 14.0, 0.0)
+	return Vector3.INF
+
+
+## Свои шлюпки и плоты с грузом у этого места: что погрузили, то и едят, и берут для дела. Раз в секунду.
+static func stores(s: Squad, at: Vector3, far := 45.0) -> Array:
+	var now := Time.get_ticks_msec()
+	if now > s.hulls_at:
+		s.hulls_at = now + 1000
+		s.hulls = []
+		if s.host == null:
+			for n: Node in G.game.vehicles.get_children():
+				var o := n as Vehicle
+				if o and (Rowers.fits(o, s) or o.is_raft() and o.folk == "" and not o.lost and not o.sunk) and not Hold.boxes(o).is_empty():
+					s.hulls.append(o)
+	return s.hulls.filter(func(o: Variant) -> bool: return is_instance_valid(o) and G.flat((o as Vehicle).global_position - at).length() < far)
+
+
+## Взять одну такую вещь из своей шлюпки или с плота. Личное не трогают.
+static func grab(s: Squad, at: Vector3, ids: Array) -> String:
+	for v: Vehicle in stores(s, at):
+		for id: String in ids:
+			if Hold.take(v, id):
+				return id
+	return ""
+
+
+## Сколько этого лежит в шлюпках и на плотах у склада.
+static func afloat(s: Squad, id: String) -> int:
+	if s.depot == Vector3.INF:
+		return 0
+	var n := 0
+	for v: Vehicle in stores(s, s.depot):
+		n += Hold.count(v, id)
+	return n
+
+
+## Нужно для дела, а лежит в шлюпке: сходить и принести на склад. Пусто - там этого нет или не подойти.
+static func draw(s: Squad, q: Person, id: String, want := 1) -> Array:
+	if s.depot == Vector3.INF or not s.stowing.is_empty():
+		return []
+	for v: Vehicle in stores(s, s.depot):
+		var have := Hold.count(v, id)
+		if have < 1:
+			continue
+		var side := _side(s, v)
+		if side.is_empty():
+			continue
+		var n := _load_of(id, mini(have, maxi(want, 1)))
+		var at := {"v": v}
+		var due := {}
+		var back := func() -> void:
+			for k: String in due:
+				s.add(k, int(due[k]))
+			due.clear()
+		var got := func() -> void:
+			var k := mini(n, Hold.count(at.v, id)) if is_instance_valid(at.v) else 0
+			if k > 0 and Hold.take(at.v, id, k):
+				due[id] = k
+			else:
+				Tare.empty(q)
+		var carry := Burden.hand(id, n)
+		var steps := _cross(side, q, "", back, due, "lift", got, v.global_position, carry)
+		steps.append({"go": s._by_depot(q), "r": 1.6, "do": "drop", "t": 0.7, "face": s.depot, "carry": carry, "undo": back, "due": due, "fn": func() -> void:
+			back.call()
+			G.snd.at("place_wood2", q.global_position, -8.0)})
+		return steps
+	return []
 
 
 ## Ялик перевернули или человека позвали на полдороге - ноша не пропадает.

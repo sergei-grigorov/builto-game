@@ -1,11 +1,13 @@
 class_name Feast
 extends RefCounted
-## Общий стол лагеря. Три раза в день повар накрывает: несёт еду со склада, ставит на стол по порции на каждого и зовёт. Все, кто
-## рядом, доделывают начатое, садятся на лавки и едят. Не осталось голодных - остатки уносит обратно на склад.
+## Общий стол лагеря. На нём всегда стоит по порции на каждого: съели - повар доносит со склада столько же, а готовит ровно то, чего
+## до полного стола не хватает (Kitchen.mess). Три раза в день зовут всех, кто рядом: доделывают начатое, садятся на лавки и едят.
+## Проголодался в другой час - подходит к столу сам.
 ## Стол и лавки сбивают сами, как только лагерь обжит и есть доски. Кто был далеко или в карауле, поест по-старому, см. Mate._eat.
 
 const HOURS: Array = [[6.6, 8.4], [12.4, 14.0], [18.4, 20.2]]  # завтрак, обед и ужин
 const SEATS := 6  # за одним столом
+const SIDE: Array[float] = [0.0, -0.50, 0.50]  # м вдоль лавки
 const MOST := 4  # столов
 const BOARDS := 8  # досок на стол с двумя лавками
 const SPARE := 4  # столько брёвен оставляют огню, на доски для стола идут те, что сверх
@@ -25,6 +27,7 @@ var _tables: Array = []
 var _tables_t := 0
 var _view: Array = []  # еда на столах
 var _sign := 0
+var _plates := {}  # место за столами -> что перед ним стоит
 
 
 func _init(of: Squad) -> void:
@@ -83,6 +86,31 @@ func _food() -> int:
 	return n
 
 
+## Сколько порций должно стоять на столе: по одной на каждого своего, и на игрока тоже. Кто ушёл на дело, тому не ставят.
+func want() -> int:
+	return s.mates.filter(func(m: Dictionary) -> bool: return not m.has("foray") and not m.get("away", false) and not m.get("out", false)).size() + int(s.host == null)
+
+
+var _hot := 0  # сколько порций уже на огне
+var _hot_at := 0
+
+
+## Поставили на огонь (n больше нуля) или сняли.
+func cooking(n: int) -> void:
+	_hot = maxi(0, (_hot if Time.get_ticks_msec() < _hot_at else 0) + n)
+	_hot_at = Time.get_ticks_msec() + 240000
+
+
+## Сколько готовых порций не хватает, чтобы стол снова был полон: столько повар и готовит.
+func short() -> int:
+	return want() - left() - _food() - (_hot if Time.get_ticks_msec() < _hot_at else 0)
+
+
+## Запас грузят: стол больше не накрывают, а что на нём стоит, едет вместе с остальным.
+func _packing() -> bool:
+	return not s.stowing.is_empty() and not s.stowing.out or s.mates.any(func(m: Dictionary) -> bool: return m.job == "load")
+
+
 # --- кто что делает
 
 
@@ -100,6 +128,8 @@ func _mine(q: Person) -> bool:
 	if i >= 0 and G.sky.hour() - float(HOURS[i % 3][0]) > 0.6:
 		return true  # повар занят у огня: накроет тот, кто свободен
 	var cook: Array = s.mates.filter(here)
+	if left() * 2 < want() and cook.all(func(m: Dictionary) -> bool: return s.person(m)._steps.any(func(e: Dictionary) -> bool: return e.do == "cook")):
+		return true  # стол почти пуст, а повар у огня
 	return cook.is_empty() or cook.any(func(m: Dictionary) -> bool: return s.person(m) == q)
 
 
@@ -107,37 +137,36 @@ func near(q: Person) -> bool:
 	return not s.camp.is_empty() and G.flat(q.global_position - (s.camp.at as Vector3)).length() < FAR
 
 
-## Шаги у стола: накрыть, убрать. Пусто - сейчас нечего.
+## Шаги у стола: накрыть или доставить съеденное. Пусто - сейчас нечего.
 func serve(q: Person) -> Array:
-	if _busy() or tables().is_empty() or not _mine(q):
+	if _busy() or tables().is_empty() or not _mine(q) or Mate.late() or _packing():
 		return []
-	var i := now()
-	if left() > 0 and (i != no or _all_fed()):
-		return _clear(q)
-	if i < 0 or i == no or _food() < 1:
+	var lack := want() - left()
+	# За каждой съеденной порцией не бегают: несут, когда убыло заметно, или перед самой едой.
+	if lack < 1 or _food() < 1 or left() > 0 and lack < maxi(2, want() / 4) and (now() < 0 or now() == no):
 		return []
 	_hand = q
-	var menu := _menu()
-	var top: String = menu[0][0]
+	var top: String = _menu()[0][0]
 	var to := _side((tables()[0] as Build.Piece).xf, q)
 	return [{"feast": true, "late": true, "go": s._by_depot(q), "r": 1.6, "do": "lift", "t": 1.6, "face": s.depot, "carry": "", "fn": func() -> void: G.snd.at("place_wood2", s.depot, -8.0)},
-		{"feast": true, "late": true, "go": to, "r": 1.0, "do": "drop", "t": 2.4, "face": (tables()[0] as Build.Piece).xf.origin, "carry": top, "wait": 40.0, "fn": func() -> void: _lay(q, i)}]
+		{"feast": true, "late": true, "go": to, "r": 1.0, "do": "drop", "t": 2.4, "face": (tables()[0] as Build.Piece).xf.origin, "carry": top, "wait": 40.0, "fn": func() -> void: _lay(q)}]
 
 
-## Что подать: по порции на каждого, до трёх разных блюд.
+## Что донести: чего до полного стола не хватает, до трёх разных блюд вместе с теми, что уже стоят.
 func _menu() -> Array:
-	var want := s.mates.filter(func(m: Dictionary) -> bool: return _comes(m)).size()
-	if G.flat(G.player.global_position - (s.camp.at as Vector3)).length() < FAR:
-		want += 1
-	want = maxi(1, want)
+	var need := maxi(1, want() - left())
 	var out := []
-	var some := Squad.EAT.filter(func(id: String) -> bool: return s.count(id) > 0).slice(0, 3)
+	var on := dish.filter(func(e: Array) -> bool: return int(e[1]) > 0).map(func(e: Array) -> String: return e[0])
+	var some := Squad.EAT.filter(func(id: String) -> bool: return s.count(id) > 0)
+	some = some.filter(func(id: String) -> bool: return not id in on).slice(0, maxi(0, 3 - on.size())) + some.filter(func(id: String) -> bool: return id in on)
+	if some.is_empty():
+		some = Squad.EAT.filter(func(id: String) -> bool: return s.count(id) > 0).slice(0, 1)
 	for k in some.size():
 		var id: String = some[k]
-		var n := mini(s.count(id), ceili(float(want) / (some.size() - k)))
+		var n := mini(s.count(id), ceili(float(need) / (some.size() - k)))
 		if n > 0:
 			out.append([id, n])
-			want -= n
+			need -= n
 	return out
 
 
@@ -147,36 +176,38 @@ func _comes(m: Dictionary) -> bool:
 	return q != null and not q.dead and not q.tied and m.job != "guard" and not m.has("foray") and not m.get("away", false) and not s._aboard(q) and near(q) and G.sky.time - float(m.fed) > SOON
 
 
-func _lay(q: Person, i: int) -> void:
-	if tables().is_empty():
+func _lay(q: Person) -> void:
+	if tables().is_empty() or _food() < 1:
 		return
-	var menu := _menu()
-	for e: Array in menu:
+	for e: Array in _menu():
 		s.add(e[0], -int(e[1]))
-	dish = menu
+		var same := dish.filter(func(o: Array) -> bool: return o[0] == e[0])
+		if same.is_empty():
+			dish.append(e)
+		else:
+			same[0][1] = int(same[0][1]) + int(e[1])
+	dish = dish.filter(func(e: Array) -> bool: return int(e[1]) > 0)
+	_show()
+	G.snd.at("place_wood", (tables()[0] as Build.Piece).xf.origin, -5.0)
+	_call(q)
+
+
+## Пришёл час еды, и на столе есть что есть: зовут всех.
+func _call(q: Person) -> void:
+	var i := now()
+	if i < 0 or i == no or left() < 1:
+		return
 	no = i
 	ate = {}
 	_took = {}
-	_show()
-	G.snd.at("place_wood", (tables()[0] as Build.Piece).xf.origin, -5.0)
+	if q == null:
+		return
 	G.snd.say(q, "hi")
 	if q.global_position.distance_to(G.player.global_position) < FAR:
 		G.say(Lang.t("%s: стол накрыт, все к столу!") % q.pname, "ok")
 
 
-func _all_fed() -> bool:
-	return s.mates.all(func(m: Dictionary) -> bool: return ate.has(Court.key(m)) or not _comes(m))
-
-
-## Остатки со стола - обратно на склад.
-func _clear(q: Person) -> Array:
-	_hand = q
-	var top: String = dish[0][0]
-	var to := _side((tables()[0] as Build.Piece).xf, q)
-	return [{"feast": true, "late": true, "go": to, "r": 1.0, "do": "lift", "t": 1.6, "face": (tables()[0] as Build.Piece).xf.origin, "carry": "", "wait": 30.0, "fn": Callable()},
-		{"feast": true, "late": true, "go": s._by_depot(q), "r": 1.6, "do": "drop", "t": 0.8, "face": s.depot, "carry": top, "fn": back}]
-
-
+## Что стояло на столе - обратно на склад: лагерь снимают или запас грузят.
 func back() -> void:
 	for e: Array in dish:
 		s.add(e[0], int(e[1]))
@@ -240,7 +271,7 @@ func _place(k: int) -> Dictionary:
 	var t: Transform3D = (all[k % all.size()] as Build.Piece).xf
 	var i := k / all.size()
 	var e := 1.0 if i % 2 else -1.0
-	var x: float = [0.0, -0.50, 0.50][i / 2]
+	var x: float = SIDE[i / 2]
 	var o := t * Vector3(x, 0, e * 0.64)
 	o.y = G.world.top(o.x, o.z) + 0.26
 	var by := t * Vector3(x, 0, e * 1.25)
@@ -286,8 +317,12 @@ func drive(b: Mate, q: Person, dt: float) -> Array:
 			q._get_up()
 		return []
 	var key := Court.key(m)
-	if left() < 1 or now() != no or ate.has(key) or _busy() and _hand == q or not _comes(m):
+	if now() != no and left() >= mini(want(), left() + _food()):
+		_call(q)  # стол уже полон, а час пришёл: зовёт первый, кто вспомнил
+	if left() < 1 or _busy() and _hand == q or not _comes(m):
 		return []
+	if (now() != no or now() < 0 or ate.has(key)) and G.sky.time - float(m.fed) < s.meal():
+		return []  # не час еды и не голоден
 	for k in tables().size() * SEATS:
 		if _took.values().has(k):
 			continue
@@ -327,7 +362,7 @@ func _dine(b: Mate, q: Person, dt: float) -> Array:
 	if float(o.k) >= 1.0 and not o.fed:
 		o.fed = true
 		o.sit = SIT + float(q.seed_v % 5)
-		var id := take()
+		var id := take(int(_took.get(key, -1)))
 		if id != "":
 			b.m.fed = G.sky.time
 			q.dine(float(o.sit), id)
@@ -347,13 +382,21 @@ func leave(b: Mate, q: Person) -> void:
 	var key := Court.key(b.m)
 	_took.erase(key)
 	ate[key] = true
+	if not b.board.get("fed", false):
+		b.board_t = 20.0  # не досталось: не кружит у стола, подойдёт позже
 	b.board = {}
 	q.collision_mask = G.SOLID
 	q.state = "idle"
 
 
-## Взять порцию со стола. Пусто - стол пуст.
-func take() -> String:
+## Взять порцию со стола, k - с какого места. Пусто - стол пуст.
+func take(k := -1) -> String:
+	var mine := dish.filter(func(e: Array) -> bool: return e[0] == _plates.get(k, "") and int(e[1]) > 0)
+	if not mine.is_empty():
+		mine[0][1] = int(mine[0][1]) - 1
+		_plates.erase(k)  # съел ту, что стояла перед ним
+		_show()
+		return mine[0][0]
 	for e: Array in dish:
 		if int(e[1]) > 0:
 			var best: Array = e
@@ -371,7 +414,8 @@ func take() -> String:
 
 func _show() -> void:
 	var all := tables()
-	var sign_ := hash([dish, all.map(func(p: Build.Piece) -> int: return p.id)])
+	_deal(all.size())
+	var sign_ := hash([_plates, all.map(func(p: Build.Piece) -> int: return p.id)])
 	if sign_ == _sign:
 		return
 	_sign = sign_
@@ -385,29 +429,55 @@ func _show() -> void:
 		G.folk.add_child(n)
 		n.global_transform = Transform3D(t.xf.basis.orthonormalized(), t.xf.origin + Vector3(0, t.size.y * 0.5, 0))
 		_view.append(n)
-		var k := 0
-		for e: Array in dish:
-			var some := ceili((int(e[1]) - i) / float(all.size()))
-			if some < 1:
+		for k: int in _plates:
+			if k % all.size() != i:
 				continue
-			var st := {"id": str(e[0]), "n": mini(some, 4)}
+			var st := {"id": str(_plates[k]), "n": 1}
 			var h := Node3D.new()
 			n.add_child(h)
 			var size := Lay.heap_size(st)
-			var f := minf(1.0, 0.36 / maxf(size.x, size.z))
+			var f := minf(1.0, 0.30 / maxf(size.x, size.z))
+			var at := k / all.size()
 			h.scale = Vector3.ONE * f
-			h.position = Vector3((k - (dish.size() - 1) * 0.5) * 0.42, size.y * f * 0.5, 0)
+			if at < SEATS:
+				h.position = Vector3(SIDE[at / 2], size.y * f * 0.5, t.size.z * 0.27 * (1.0 if at % 2 else -1.0))
+				h.rotation.y = PI * 0.5 * (1.0 if at % 2 else -1.0) + sin(k * 2.3) * 0.3
+			else:
+				h.position = Vector3(0.25 if at % 2 else -0.25, size.y * f * 0.5, 0)
 			Lay.show_heap(st, h)
-			k += 1
+
+
+## Каждому месту своя порция: сколько на столе стоит, столько и видно.
+func _deal(n: int) -> void:
+	var rest := {}
+	for e: Array in dish:
+		rest[str(e[0])] = int(rest.get(str(e[0]), 0)) + int(e[1])
+	var keep := {}
+	for k: int in _plates:
+		if int(rest.get(_plates[k], 0)) > 0 and k < n * (SEATS + 2):
+			keep[k] = _plates[k]
+			rest[_plates[k]] = int(rest[_plates[k]]) - 1
+	var ids := rest.keys().filter(func(id: String) -> bool: return int(rest[id]) > 0)
+	for k in n * (SEATS + 2):
+		if ids.is_empty():
+			break
+		if keep.has(k):
+			continue
+		var id: String = ids.pop_front()
+		keep[k] = id
+		rest[id] = int(rest[id]) - 1
+		if int(rest[id]) > 0:
+			ids.append(id)  # блюда чередуются
+	_plates = keep
 
 
 ## Раз в секунду: лагерь сняли или ушли - еда не пропадает.
 func tick() -> void:
-	if not dish.is_empty() and (tables().is_empty() or left() < 1):
+	if not dish.is_empty() and (tables().is_empty() or left() < 1 or _packing()):
 		back()
 
 
 func label() -> String:
 	if left() < 1:
-		return Lang.t("Общий стол: завтрак в семь, обед в полпервого, ужин в полседьмого")
+		return Lang.t("Общий стол: пусто, повар ещё готовит")
 	return Lang.t("Общий стол: %s") % ", ".join(dish.filter(func(e: Array) -> bool: return int(e[1]) > 0).map(func(e: Array) -> String: return "%s %d" % [Lang.low(Items.title(e[0])), int(e[1])]))

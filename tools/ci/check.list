@@ -572,3 +572,13 @@ oars c 4
 oars l 4
 oars p 3
 wet - 1.5
+
+# Отряд и его быт, 01.01
+folks e 3
+folks c 3
+folks t 3
+folks w 1
+folks h 1.5
+folks b 0.6
+folks f 0.5
+asked v 8 =1500

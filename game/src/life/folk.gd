@@ -70,6 +70,7 @@ var deckhands := Deckhands.new()
 var shore := Shore.new()
 var elder := Elder.new()
 var report := Report.new()
+var garb: Dictionary = {}  # форма своих людей, см. Squad.form
 var squad := Squad.new()
 var crew := Squad.new(true)
 var fleet := Flotilla.new()

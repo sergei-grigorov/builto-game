@@ -51,4 +51,4 @@ static func spirit(s: Squad) -> float:
 	var sum := 0.0
 	for m: Dictionary in s.mates:
 		sum += clampf(1.0 - 1.55 * float(m.get("stale", 0.0)) - (0.8 if Exodus.is_sore(m) else 0.0) - (0.4 if m.get("weak", false) else 0.0), -1.0, 1.0)
-	return snappedf(clampf(sum / maxi(1, s.mates.size()) + s.court.air(), -1.0, 1.0), 0.01)
+	return snappedf(clampf(sum / maxi(1, s.mates.size()) + s.court.air() - s.wages.gloom(), -1.0, 1.0), 0.01)

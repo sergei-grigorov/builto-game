@@ -926,6 +926,7 @@ func drive(b: Mate, q: Person, dt: float) -> Array:
 		v.man(int(a.row))
 		if absf(v.row_power) > 0.05:
 			b.task = "row"
+	b.snack(q, b.task == "row", dt)
 	return [Vector3.INF, 0.0]
 
 

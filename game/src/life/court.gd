@@ -221,6 +221,8 @@ func reasons() -> Array[String]:
 		var k := s.mates.filter(func(m: Dictionary) -> bool: return m.get("weak", false) if q[0] == "weak" else Exodus.is_sore(m) if q[0] == "sore" else float(m.get("stale", 0.0)) >= 0.45).size()
 		if k > 0:
 			list.append([float(q[2]) * k / n, q[1], false])
+	if s.wages.gloom() > 0.0:
+		list.append([s.wages.gloom(), Lang.t("задержали жалованье"), false])
 	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	var out: Array[String] = []
 	for q: Array in list:

@@ -37,7 +37,7 @@ func _ready() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 8)
 	all.add_child(top)
-	top.add_child(Kit.label(Lang.t("Одежда отряда") if s else Lang.t("Одежда жителей"), 22, Kit.IV, true))
+	top.add_child(Kit.label(Lang.t("Одежда своих людей") if s else Lang.t("Одежда жителей"), 22, Kit.IV, true))
 	top.add_child(Kit.spacer())
 	for q: Array in [[Lang.t("Назад"), func() -> void: G.hud.open("squad") if s else G.hud.open("village", v), false], [Lang.t("Закрыть"), G.hud.close, true]]:
 		var b := Kit.button(q[0], q[1], q[2])
