@@ -1,7 +1,9 @@
 extends RefCounted
 ## По словам Сергея 01.01: отряд и его быт. Буквы: e - еду и нужное берут из своей шлюпки, c - лагерь растёт, когда людей нанимают по
 ## одному, t - на общем столе всегда по порции на каждого, а повар готовит столько, сколько съели, w - жалованье раз в неделю, долг
-## гасит дух, но не поднимает бунта, h - наём за деньги, какое бы ни было имя, b - первый удар своему прощают, f - форма одна на всех.
+## гасит дух, но не поднимает бунта, h - наём за деньги, какое бы ни было имя, b - первый удар своему прощают, f - форма одна на всех, p - припасы
+## по числу ртов: осенью на всю зиму, а зимой, когда собирать нечего, идут на охоту, k - повар: кормить своих важнее
+## приказа, еды мало - зовёт добытчика на охоту, нет его - идёт сам и не жалуется.
 const A := preload("res://tests/run_asked.gd")
 
 var T: Node
@@ -18,7 +20,7 @@ func run(t: Node, seed_v: int) -> void:
 	await t.till(func() -> bool: return G.player._landing == 0.0, 20.0)
 	s = G.folk.squad
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "ewhbfct"
+	var only: String = a[3] if a.size() > 3 else "ewhbfctpk"
 	for k: String in only:
 		await call("_" + k)
 	Engine.time_scale = 1.0
@@ -313,3 +315,146 @@ func _f() -> void:
 	s.restore(d)
 	T.ok(c.form.get("f", "") == "marine" and s.form.get("f", "") == "marine", "и переживает запись: %s" % str(s.form))
 	s.form = {}
+
+
+
+## Всё зверьё прочь, а вокруг дома косули на таких расстояниях.
+func _game(home: Vector3, far: Array) -> Array[Creature]:
+	for c in G.fauna.list:
+		if is_instance_valid(c):
+			c.queue_free()
+	G.fauna.list.clear()
+	var out: Array[Creature] = []
+	for i in far.size():
+		var a := 0.7 + i * TAU / far.size()
+		var at := home + Vector3(cos(a), 0, sin(a)) * float(far[i])
+		at.y = G.world.top(at.x, at.z) + 0.4
+		out.append(G.fauna.add("doe", at))
+	return out
+
+
+func _p() -> void:
+	var home := await _flat_home()
+	_empty()
+	await T.put(home + Vector3(6, 0.4, 6))
+	s.store = {"fiber": 60}
+	for i in 24:
+		s.mates.append(_man(i, home + Vector3(i % 6, 0.3, 2 + i / 6), "hunt"))
+	s.depot = home
+	await T.sec(2.0)
+	var day := floorf(G.sky.time / 28.0) * 28.0
+	var need := []
+	for i in 4:
+		G.sky.time = day + i * 7.0 + 1.4
+		need.append(s.victual.goal())
+	T.ok(need[2] > 24 * 3 * 7 and need[2] > need[1] and need[0] > 24 * 3 * 2, "держат впрок на 24 человека: весна, лето, осень, зима - %s порций" % [need])
+	G.sky.time = day + 14.0 + 1.4
+	s.store = {"fiber": 60, "bread": 71}
+	T.ok(absf(s.victual.days() - 1.0) < 0.1 and s.note().contains("дн.") and s.note().contains("Зимой"), "на экране видно, на сколько хватит: %s" % s.note())
+	# Осенью сто готовых порций на двадцать четыре рта - это полтора дня: собирают дальше.
+	s.store = {"fiber": 60, "bread": 100}
+	var q := s.person(s.mates[0])
+	T.ok(not s._own(q).is_empty(), "сто порций в запасе - не хватит, идут ещё")
+	q._steps = []
+	s.store = {"fiber": 60, "bread": int(need[2]) + 5}
+	T.ok(s._own(q).is_empty(), "запас полон - больше не ходят")
+	# Зима: ни ягод, ни кореньев. Двое идут на охоту, и каждый за своим зверем.
+	_empty()
+	s.depot = home
+	G.sky.time = day + 21.0 + 1.4
+	G.flora.refresh_season()
+	for i in 2:
+		s.mates.append(_man(i, home + Vector3(i, 0.3, 2), "hunt"))
+	s.store = {"fiber": 60}
+	var deer := _game(home, [20.0, 22.0])
+	for m: Dictionary in s.mates:
+		m.job = "food"
+	Engine.time_scale = 2.0
+	var two := [false]
+	var ok: bool = await T.till(func() -> bool:
+		two[0] = two[0] or deer.all(func(c: Variant) -> bool: return is_instance_valid(c) and (c as Creature).has_meta("hunted"))
+		return s.count("meat") > 0, 90.0)
+	Engine.time_scale = 1.0
+	T.ok(ok, "зимой добыли мяса: %s" % [s.store])
+	T.ok(two[0], "двое охотников - два разных зверя")
+
+
+func _k() -> void:
+	var home := await _flat_home()
+	_empty()
+	await T.put(home + Vector3(6, 0.4, 6))
+	s.depot = home
+	var day := floorf(G.sky.time / 28.0) * 28.0
+	G.sky.time = day + 21.0 + 1.38
+	G.flora.refresh_season()
+	_bare()
+	for i in 4:
+		s.mates.append(_man(i, home + Vector3(i, 0.3, 2), ["cook", "hunt", "wood", "build"][i]))
+	var cook: Dictionary = s.mates[0]
+	var hand: Dictionary = s.mates[1]
+	# Приказано рубить лес, а в лагере одно сырое мясо: сперва готовит, потом возвращается к делу.
+	_game(home, [])
+	s.store = {"meat": 30, "log": 6, "firewood": 20}
+	for m: Dictionary in s.mates:
+		m.job = "log"
+	var did := {}
+	Engine.time_scale = 3.0
+	var ok: bool = await T.till(func() -> bool:
+		G.sky.time = floorf(G.sky.time) + minf(fposmod(G.sky.time, 1.0), 0.5)
+		for e: Dictionary in s.person(cook)._steps if s.person(cook) else []:
+			did[e.do] = true
+		return s._food() + s.feast.left() >= 4, 90.0)
+	T.ok(ok and cook.job == "log", "велено рубить лес, а люди без горячего: повар сперва сготовил, %s, приказ цел" % [s.store])
+	ok = await T.till(func() -> bool:
+		G.sky.time = floorf(G.sky.time) + minf(fposmod(G.sky.time, 1.0), 0.5)
+		return s.person(cook) and s.person(cook)._steps.any(func(e: Dictionary) -> bool: return e.do == "chop"), 60.0)
+	T.ok(ok, "накормил - вернулся рубить")
+	# Еды меньше, чем на сутки, есть свободный добытчик: зовёт его, и оба идут за дичью.
+	for m: Dictionary in s.mates:
+		if s.person(m):
+			s._free(s.person(m))
+		m.fed = G.sky.time
+		m.job = "own"
+	cook.job = "log"
+	s.store = {"log": 6, "firewood": 20, "fiber": 60, "bread": 3}
+	s.feast.dish = []
+	var deer := _game(home, [24.0, 26.0, 28.0])
+	G.told.clear()
+	var both := [false, false]
+	ok = await T.till(func() -> bool:
+		G.sky.time = floorf(G.sky.time) + minf(fposmod(G.sky.time, 1.0), 0.5)
+		both[0] = both[0] or hand.has("chore")
+		both[1] = both[1] or [cook, hand].all(func(m: Dictionary) -> bool: return s.person(m) and s.person(m)._steps.any(func(e: Dictionary) -> bool: return e.do in ["aim", "cut"]))
+		return both[1] and s.count("meat") + G.fauna.list.filter(func(c: Creature) -> bool: return c.has_meta("laid")).size() > 0, 90.0)
+	print("    сказано: ", G.told, ", зверей ", deer.size(), ", запас ", s.store)
+	T.ok(both[0] and Array(G.told).any(func(x: String) -> bool: return x.contains("Пойдём за дичью")), "повар позвал добытчика")
+	T.ok(ok and both[1], "на охоте оба, и добыли")
+	T.ok(not Array(G.told).any(func(x: String) -> bool: return x.contains("запасы кончаются")), "и никто не жалуется")
+	# Добытчика нет, а повару велено стоять на месте: идёт сам, потом возвращается на пост.
+	for m: Dictionary in s.mates:
+		if s.person(m):
+			s._free(s.person(m))
+		m.erase("chore")
+		m.fed = G.sky.time
+	hand.trade = "mine"
+	cook.job = "stay"
+	cook.post = G.arr(home + Vector3(3, 0, 3))
+	s.store = {"log": 6, "firewood": 20, "fiber": 60}
+	s.feast.dish = []
+	deer = _game(home, [24.0])
+	var seen := []
+	ok = await T.till(func() -> bool:
+		G.sky.time = floorf(G.sky.time) + minf(fposmod(G.sky.time, 1.0), 0.5)
+		var does := "%s %s" % [s.person(cook).state, s.person(cook)._steps.map(func(e: Dictionary) -> String: return e.do)] if s.person(cook) else "нет тела"
+		if seen.is_empty() or seen[-1] != does:
+			seen.append(does)
+		return s._food() + s.feast.left() > 1, 120.0)
+	if not ok:
+		print("    повар: ", seen.slice(-40), ", косуля ", "%s в %.0f м" % [deer[0].state, deer[0].global_position.distance_to(home)] if is_instance_valid(deer[0]) else "добыта", ", зверей ", G.fauna.list.size(), ", дней ", s.victual.days())
+	T.ok(ok and cook.job == "stay", "добытчика нет: повар сам добыл и сготовил, %s, стол %d" % [s.store, s.feast.left()])
+	s.store.bread = 60
+	ok = await T.till(func() -> bool:
+		G.sky.time = floorf(G.sky.time) + minf(fposmod(G.sky.time, 1.0), 0.5)
+		return s.person(cook) and G.flat(s.person(cook).global_position - G.vec(cook.post)).length() < 2.5, 60.0)
+	T.ok(ok, "и вернулся на пост")
+	Engine.time_scale = 1.0

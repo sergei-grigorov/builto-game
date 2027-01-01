@@ -739,7 +739,7 @@ static func game(s: Squad) -> Creature:
 
 ## Есть ли в отряде повар на берегу: тушу оставляют ему.
 static func chef(s: Squad) -> bool:
-	return s.mates.any(func(m: Dictionary) -> bool: return (m.role if s.sea else m.get("trade", "")) == "cook" and m.job in ["own", "stock", "food"])
+	return s.mates.any(func(m: Dictionary) -> bool: return Victual.is_cook(s, m) and not m.job in Victual.AWAY and m.job != "follow")
 
 
 ## Целая туша на вертел: снял шкуру, принёс на плече, зажарил, нарезал голодным, остальное в запас.

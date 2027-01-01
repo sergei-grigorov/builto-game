@@ -14,6 +14,8 @@ var _think := 0.0
 var _shot := 0.0
 var _fix := 0.0
 var _job := 0.0
+var feeds := false  # повар оставил пост: людям нечего есть, см. Victual
+var feeds_at := 0
 var _out_t := 0.0  # уходит на околицу: когда проверить, как далеко ушёл
 var _out_d := -1.0
 var _out_a := 0.0
@@ -381,7 +383,7 @@ func _drive(q: Person, dt: float) -> Array:
 		var word := G.folk.report.march(self, q)
 		if not word.is_empty():
 			return word
-	var job := str(m.job)
+	var job := "own" if s.victual.calls(self, q) else str(m.job)  # повару накормить своих важнее поста
 	if _beg > 0.0 and q._steps.is_empty() and not q.state in ["sleep"]:
 		if q.state == "sit":
 			q._get_up()
@@ -511,7 +513,13 @@ func _drive(q: Person, dt: float) -> Array:
 			# Лагерь переехал, а он ещё на старом месте: сперва к своим, а не за каждой веткой по дороге.
 			var away := job == "own" and not s.sea and not s.camp.is_empty() and not s.over.holds(q) and G.flat(q.global_position - (s.camp.at as Vector3)).length() > 60.0
 			var gone := m.has("haul_away")  # за лесом: котёл и лагерь без него
-			q._steps = [] if gone else _to_camp() if away else Fare.camp(s, q)
+			if not gone and m.job != "own":
+				q._steps = s.victual.duty(q)
+				if feeds and q._steps.is_empty():
+					feeds = false
+					return [Vector3.ZERO, 0.0]
+			if q._steps.is_empty():
+				q._steps = [] if gone else _to_camp() if away else Fare.camp(s, q)
 			if q._steps.is_empty() and not gone:
 				q._steps = s._camp_step(q)
 			if q._steps.is_empty() and not gone:

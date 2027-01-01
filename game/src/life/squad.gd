@@ -38,6 +38,7 @@ var skiff: Dictionary = {}  # шлюпка, которую строят на б�
 var front := Front.new(self)  # штабели у стройки, см. Front
 var feast := Feast.new(self)  # общий стол лагеря
 var wages := Wages.new(self)  # жалованье раз в неделю
+var victual := Victual.new(self)  # пропитание: сколько держать впрок и кому за ним идти
 var den := Vector3.INF  # где спутники легли этой ночью: пока игрок рядом, отсюда не снимаются
 var wants_boats := false  # шлюпки нужны всему отряду, а не одна по приказу
 var scaf: Dictionary = {}  # леса, что ставят или разбирают: {o, rid, at, l, parts, busy}, см. Scaffold
@@ -862,6 +863,8 @@ func note() -> String:
 	for v: Vehicle in Stowage.stores(self, depot if depot != Vector3.INF else G.player.global_position):
 		for id: String in Stowage.things(v):
 			all[id] = int(all.get(id, 0)) + int(Stowage.things(v)[id])
+	if host == null and not mates.is_empty():
+		said += ". " + victual.note()
 	if not all.is_empty():
 		said += Lang.t(". В шлюпках и на плотах: %s") % ", ".join(all.keys().map(func(id: String) -> String: return "%s %d" % [Lang.low(Items.title(id)), int(all[id])]))
 	return said
@@ -942,7 +945,9 @@ func work(q: Person, job: String) -> Array:
 					G.snd.at("step_dirt1", p, -6.0)}]
 		"stone":
 			return _stones(q)
-		"food", "fiber":
+		"food":
+			return victual.gather(q)
+		"fiber":
 			return _pick(q, job)
 		"snare":
 			return Trapper.work(self, q)
@@ -959,7 +964,10 @@ func work(q: Person, job: String) -> Array:
 					add("plank", 4)
 				Fx.burst(depot + Vector3(0, 0.8, 0), Color("e3b878"), 10, 1.0)}]
 		"stock":
-			var need := {"log": 12, "stone": 12, "food": 10, "fiber": 16, "plank": 24}
+			var call_ := victual.chore(q, me)
+			if not call_.is_empty():
+				return call_
+			var need := {"log": 12, "stone": 12, "food": maxi(10, heads() * 3), "fiber": 16, "plank": 24}
 			var best := "log"
 			var bk := 1e9
 			for id: String in need:
@@ -990,8 +998,10 @@ func _own(q: Person) -> Array:
 			return go_
 	match str(LIKE.get(m.role, "hunt") if sea else m.get("trade", "hunt")):
 		"cook":
-			var stew := Kitchen.mess(self, q)
-			return stew if not stew.is_empty() else _hunt(q) if raw_food() < feast.want() * 3 else []
+			var meal_ := victual.duty(q)
+			if meal_.is_empty():
+				meal_ = Kitchen.mess(self, q)  # прибрать за собой у огня
+			return meal_ if not meal_.is_empty() else victual.forage(q) if raw_food() < feast.want() * 3 and not victual.barren() else []
 		"build":
 			if not (site.get("queue", []) as Array).is_empty():
 				return _house(q)
@@ -1003,45 +1013,15 @@ func _own(q: Person) -> Array:
 		"mine":
 			return _stones(q) if count("stone") < 30 else []
 		"hunt":
-			return _pick(q, "food" if _food() < 30 else "fiber") if _food() < 30 or count("fiber") < 40 else []
+			var call_ := victual.chore(q, m)
+			if not call_.is_empty():
+				return call_
+			if victual.stock() >= maxi(30, heads() * 3) and count("fiber") < 40:
+				var grass := _pick(q, "fiber")
+				if not grass.is_empty():
+					return grass
+			return victual.gather(q) if victual.stock() < victual.goal() else []
 	return []
-
-
-## Повар добывает еду: бьёт дичь рядом, а нет её - собирает, что растёт.
-func _hunt(q: Person) -> Array:
-	if _food() > 40:
-		return []
-	var prey: Creature = null
-	for c in G.fauna.list:
-		if not c.dead and not c.tame and c.d.get("meat", 0) > 0 and c.global_position.distance_to(q.global_position) < 45.0 and (prey == null or c.global_position.distance_to(q.global_position) < prey.global_position.distance_to(q.global_position)):
-			prey = c
-	if prey == null or G.rng.randf() < 0.4:
-		return _pick(q, "food")
-	var game := prey.get_instance_id()  # зверя могли уже разделать и убрать: шаг помнит номер
-	return [{"go": prey.global_position, "r": 11.0, "do": "aim", "t": 1.6, "face": prey.global_position, "carry": "", "fn": func() -> void:
-			var it := instance_from_id(game) as Creature
-			if it and not it.dead:
-				var from := q.global_position + Vector3(0, 1.4, 0)
-				Shot.fire(from + (it.global_position - from).normalized() * 0.6, (it.global_position + Vector3(0, 0.7, 0) - from).normalized() * 30.0, "arrow", 40.0, q)
-				G.snd.at("bow", from)
-				it.hurt(60.0, from, q)},
-		{"go": prey.global_position, "track": prey, "r": 2.0, "do": "cut", "tool": "knife", "t": 3.0 if Kitchen.fits(prey.kind) else 5.0, "face": prey.global_position, "carry": "", "fn": func() -> void:
-			var it := instance_from_id(game) as Creature
-			if it == null or not it.dead or it.meat_left <= 0:
-				return
-			if not Kitchen.fits(it.kind):
-				# Крупного зверя не унести: разделал на месте.
-				var n := maxi(1, it.meat_left / 2)
-				add("meat", n)
-				q._steps.assign([_put_step(q, "food_", 0, "carcass")])
-			else:
-				var st := it.as_load()
-				var lay := func() -> void:
-					var o := q.global_position + q.global_basis.z * -0.8
-					G.fauna.lay(st, Vector3(o.x, G.world.top(o.x, o.z) + 0.05, o.z))
-				q._steps.assign([{"go": _by_depot(q), "r": 1.9, "do": "drop", "t": 0.8, "face": depot, "carry": "beast", "beast": st, "undo": lay, "fn": lay}])
-			G.fauna.list.erase(it)
-			it.queue_free()}]
 
 
 ## В пути есть нечего: добывают сами - бьют зверя поблизости и делят на всех, а нет его - ищут ягоды и коренья.
@@ -1420,7 +1400,7 @@ func _pick(q: Person, what: String) -> Array:
 		if d.t != "pick" or not d.has("give"):
 			return false
 		for id: String in d.give:
-			if what in ["fiber", "stick"] and id == what or what == "food" and id in EAT:
+			if what in ["fiber", "stick"] and id == what or what == "food" and (id in EAT or Hold.RAW.has(id)):
 				return true
 		return false
 	var it := _near(q, grows, 80.0)
@@ -3374,7 +3354,7 @@ func _warn() -> void:
 	var v := vessel if sea and is_instance_valid(vessel) else null
 	var camp_near := v == null or depot != Vector3.INF and depot.distance_to(v.global_position) < 160.0
 	var have := func(id: String) -> int: return (Hold.count(v, id) if v else 0) + (count(id) if camp_near else 0)
-	var food := _food() if camp_near else 0
+	var food := _food() + raw_food() + feast.left() if camp_near else 0
 	if v:
 		food += Hold.food(v)
 		var g := Galley.of(v)
@@ -3404,6 +3384,8 @@ func _warn() -> void:
 	elif not (site.get("queue", []) as Array).is_empty():
 		for q: Array in [["log", Lang.t("брёвен"), 6, 1], ["beam", Lang.t("брусьев"), 3, 0.5], ["plank", Lang.t("досок"), 8, 2], ["stick", Lang.t("палок"), 6, 1]]:
 			list.append(["build", "%s %d" % [q[1], have.call(q[0])], have.call(q[0]), q[2], q[3]])
+	if v == null and mates.any(func(m: Dictionary) -> bool: return str(m.get("trade", "")) in ["cook", "hunt"]):
+		list.pop_front()  # есть кому добывать: пойдут и добудут, а скажут, только если нечего, см. Victual
 	# Каждый говорит обо всём своём разом, а не по строчке на вещь.
 	var say := {}
 	var worst := {}
