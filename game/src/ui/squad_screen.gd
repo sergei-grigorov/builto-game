@@ -11,6 +11,7 @@ var _pick: Array = []  # выбранные люди
 var _page := ""
 var _all := false  # вкладка «Эскадра»
 var _to: Squad = null  # на какое судно везут груз
+var _sail: Cruise = null  # чей ход выбирают на странице «Идти на...»: шлюпки или судна
 var _many: Dictionary = {}  # сколько готовить: вещь -> штук
 var _sure := false  # просили выгнать с судна, ждём подтверждения
 var _box: VBoxContainer
@@ -258,6 +259,11 @@ func _show() -> void:
 		"apart":
 			_apart()
 			return
+		"heading":
+			if _sail != null and _sail.hull() != null:
+				_compass()
+				return
+			_page = ""
 	if _s.breaker.on():
 		_leaving()
 		return
@@ -656,9 +662,55 @@ func _part() -> void:
 		_hint(Lang.t("Судно, трюм и всё на борту останутся у них") if _s.sea else Lang.t("Лагерь и общий запас останутся у них"))
 
 
+## Ход одной командой, одинаково для шлюпки и судна: на реке по течению, в море по сторонам света и вдоль берега. Что велено, написано над
+## кнопками и подсвечено, рядом «Отставить».
+func _cruise_rows(c: Cruise) -> void:
+	if c.hull() == null:
+		return
+	var wet := Cruise.waters(c.hull().global_position)
+	var k: String = c.what.get("k", "")
+	var go := func(kind: String, side := "") -> void: _sail_say(c.order(kind, 0.0, side))
+	var all := []
+	if wet[0]:
+		all.append([Lang.t("По реке"), [[Lang.t("Вверх по течению"), go.bind("up"), k == "up"], [Lang.t("Вниз по течению"), go.bind("down"), k == "down"], [Lang.t("До ближайшего поселения"), go.bind("town"), k == "town"]]])
+	if wet[1]:
+		all.append([Lang.t("По морю"), [[Lang.t("Идти на..."), func() -> void:
+			_sail = c
+			_page = "heading"
+			_show(), k == "way"], [Lang.t("До земли"), go.bind("land"), k == "land"], [Lang.t("До порта"), go.bind("port"), k == "port"]]])
+		all.append([Lang.t("Вдоль берега"), [[Lang.t("Берег слева"), go.bind("along", "left"), k == "along" and c.what.side == "left"], [Lang.t("Берег справа"), go.bind("along", "right"), k == "along" and c.what.side == "right"]]])
+	if c.on():
+		all[0][0] = c.note()
+		(all[0][1] as Array).append([Lang.t("Отставить"), func() -> void: _sail_say(c.halt())])
+	for q: Array in all:
+		_rows(q[0], q[1], (q[1] as Array).size())
+
+
+func _sail_say(said: String) -> void:
+	_say("%s: %s" % [_s.word(), said], "ok" if Lang.like(said, "Есть") else "bad")
+
+
+## Восемь сторон света. Подсвечена та, куда игрок сейчас смотрит.
+func _compass() -> void:
+	_box.add_child(Kit.label(Lang.t("Идти на сторону света"), 18, Kit.IV, true))
+	var look := G.player.look()
+	var near := posmod(roundi(atan2(look.x, -look.z) / TAU * 8.0), 8)
+	var list := []
+	for i in 8:
+		var yaw := -i * TAU / 8.0  # север - это -Z, дальше по часовой
+		list.append([Lang.up(TalkScreen.side(Vector3(-sin(yaw), 0, -cos(yaw)))), func() -> void:
+			_page = ""
+			_sail_say(_sail.order("way", yaw)), i == near])
+	_rows("", list.slice(0, 4), 4)
+	_rows("", list.slice(4), 4)
+	_hint(Lang.t("Подсвечено, куда ты смотришь. Упрутся в сушу - встанут на якорь"))
+	_back()
+
+
 func _ship_orders(ship: Vehicle, topic: String) -> void:
 	match topic:
 		"sail":
+			_cruise_rows(_s.cruise)
 			_rows(Lang.t("Ход"), [[Lang.t("Полный вперёд"), _cmd.bind("go"), _s.go and _s.canvas > 0.9], [Lang.t("Малый вперёд"), _cmd.bind("slow"), _s.go and _s.canvas < 0.9], [Lang.t("Лечь в дрейф"), _cmd.bind("stop"), not _s.go and not ship.moored]])
 			_rows(Lang.t("Курс"), [[Lang.t("Держать курс"), _cmd.bind("hold")], [Lang.t("Курс по взгляду"), _cmd.bind("course")], [Lang.t("Лево руля"), _cmd.bind("left")], [Lang.t("Право руля"), _cmd.bind("right")]], 4)
 			_rows("", [[Lang.t("Поднять якорь") if ship.moored else Lang.t("Отдать якорь"), _cmd.bind("moor"), ship.moored], [Lang.t("Встать на рейд"), _cmd.bind("roads")], [Lang.t("Обычный ход") if G.folk.seas.long else Lang.t("Дальний ход"), _cmd.bind("long"), G.folk.seas.long]])
@@ -1289,6 +1341,7 @@ func _boat_row() -> void:
 		_box.add_child(Kit.wrap(e.note(), 16, Color(Kit.IV, 0.9)))
 	if not r.men.is_empty():
 		_rows("", [[Lang.t("Грести туда, куда смотрю"), func() -> void: _row_say(r.row_to(Rowers.aimed())), r.to != Vector3.INF and not r.landing], [Lang.t("К берегу и сойти"), func() -> void: _row_say(r.quit()), r.landing], [Lang.t("Сушить вёсла"), func() -> void: _row_say(r.rest())]])
+		_cruise_rows(r.cruise)
 	elif not all.is_empty():
 		# В первой сам игрок: остальные идут за ним, и к берегу их зовут отсюда.
 		_rows("", [[Lang.t("К берегу и сойти"), func() -> void:

@@ -157,6 +157,7 @@ func give_back() -> String:
 			return Lang.t("Сначала останови судно")
 		c._go_ashore()  # своих шлюпок нет - люди дождутся на борту лодок с берега
 	pilot = {}
+	c.cruise.drop()
 	s.moored = true
 	c.ranks.pay_off(c.rest.size())  # пришлые моряки получают расчёт в порту
 	var goods := Freight.goods(s)
@@ -248,6 +249,8 @@ func _dismiss() -> void:
 
 func tick(dt: float) -> void:
 	_steer(dt)
+	for c in G.folk.fleet.crews():
+		c.cruise.steer(dt)
 	_t -= dt
 	if _t > 0.0:
 		return
@@ -311,6 +314,8 @@ func _look() -> void:
 	var c := _mine()
 	if c == null or c.mates.is_empty() or c.ashore or not is_instance_valid(c.vessel) or c.vessel.moored or not c.go or not c.court.mutiny.riot.is_empty():
 		return
+	if c.cruise.what.get("k", "") in ["town", "port"]:
+		return  # туда и идут: спрашивать нечего
 	var p := c.vessel.global_position
 	var fw := (-c.vessel.global_basis.z * Vector3(1, 0, 1)).normalized()
 	var best := {}
@@ -471,6 +476,8 @@ static func _long(from: Vector3, way: Array) -> float:
 func sail_to(c: Squad, to: Vector3, name: String, id := "", again := false) -> void:
 	if not is_instance_valid(c.vessel):
 		return
+	if not again:
+		c.cruise.drop()
 	var from := c.vessel.global_position
 	# Рулевой у мели отворачивает раньше, чем коснётся дна: и дорогу ищут с тем же запасом, а нет такой - впритык.
 	var need := c.vessel.draft() + 0.2
@@ -519,6 +526,10 @@ var barred := ""  # к кому не дошли, потому что прохо�
 
 ## Лоцман доложил: этим местом корпусу не пройти. Ищут другую дорогу, а нет её - встают на якорь и говорят об этом, а не лезут снова.
 func bar(c: Squad) -> void:
+	if c.cruise.on():
+		if not c.cruise.balk():
+			c.cruise.finish("shut")
+		return
 	if pilot.is_empty() or not is_same(pilot.crew, c) or not is_instance_valid(c.vessel):
 		return
 	var p := c.vessel.global_position
@@ -553,7 +564,7 @@ var _waits := -1  # с какого мига
 
 ## Велено ли этому судну в рейсе постоять.
 func holds(c: Squad) -> bool:
-	return _hold_on and not pilot.is_empty() and is_same(pilot.crew, c)
+	return c.cruise.holds or _hold_on and not pilot.is_empty() and is_same(pilot.crew, c)
 
 
 ## Берега изменились - дорогу меряют снова, от того места, где судно. Пока ищут, идут по прежней.
@@ -571,6 +582,8 @@ var stopped: Squad = null  # кому старший отменил этот п�
 
 ## Старший приказал своё про ход и курс: капитан больше не ведёт к берегу.
 func ordered(c: Squad, what: String) -> void:
+	if not _own:
+		c.cruise.ordered(what)
 	if what in ["course", "hold", "left", "right", "stop", "moor", "long", "go", "slow"] and not _own and (not pilot.is_empty() and pilot.crew == c or not _path.is_empty() and _path.crew == c):
 		pilot = {}
 		_path = {}

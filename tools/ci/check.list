@@ -589,3 +589,13 @@ asked v 8 =1500
 sink s 1
 sink a 2
 trial k 0.5
+
+# Ход одной командой, 01.01
+course rwl 2
+course apq 2
+cruise be 3
+cruise sk 3
+cruise c 2
+cruise uw 3
+cruise r 5
+cruise t 8 =1500

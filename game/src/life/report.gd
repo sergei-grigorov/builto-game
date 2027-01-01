@@ -321,7 +321,11 @@ func _watch(s: Squad) -> void:
 
 
 func _order(s: Squad, what: String) -> Callable:
-	return func() -> void: G.say(s.command(what))
+	return func() -> void:
+		if what == "hold" and s.cruise.on():
+			G.say(Lang.t("%s: есть, идём прежним курсом") % Voyage._voice(s))  # велено идти по реке или вдоль берега: этого и держатся
+		else:
+			G.say(s.command(what))
 
 
 func _leak(s: Squad, v: Vehicle) -> bool:

@@ -20,6 +20,7 @@ var men: Array = []  # кто едет
 var to := Vector3.INF  # куда гребут по приказу
 var landing := false  # дойдя, сойти на берег
 var second := false  # это не первая шлюпка, а вторая, третья...: держится за той, что впереди
+var cruise: Cruise  # идут сами: по реке, по стороне света, вдоль берега. Ведёт первая, остальные за ней
 var lent := 0  # до какого мига эту запись держат за тем, кто её попросил, см. more
 
 var _place: Array = []  # места: {on, at, yaw, row}
@@ -47,6 +48,7 @@ var _aside := false  # идёт не следом, а в сторону: уст�
 func _init(squad: Squad, behind := false) -> void:
 	s = squad
 	second = behind
+	cruise = Cruise.new(squad, self)
 
 
 # --- выбор лодки и мест
@@ -301,6 +303,7 @@ func release() -> void:
 	v = null
 	raft = null
 	lent = 0
+	cruise.drop()
 
 
 ## Есть ли что везти на этой шлюпке: груз в ней самой или плот на верёвке.
@@ -731,6 +734,7 @@ func row_to(p: Vector3, ashore := false) -> String:
 	var end := p + d.normalized() * k
 	end.y = G.world.water_level(end.x, end.z)
 	var from := v.global_position
+	cruise.drop()
 	to = end
 	landing = ashore
 	_way = []
@@ -780,7 +784,36 @@ func bank() -> Vector3:
 func rest() -> String:
 	to = Vector3.INF
 	landing = false
+	cruise.drop()
 	return Lang.t("Есть сушить вёсла")
+
+
+## Грести по этим точкам, пока их не кончат: список общий с Cruise, он дописывает его на ходу.
+func follow(points: Array) -> void:
+	_way = points
+	_ask = {}
+	to = points[-1]
+	landing = false
+	_stuck = 0.0
+
+
+## Якорь. Люди остаются сидеть и ждут приказа.
+func anchor() -> void:
+	to = Vector3.INF
+	landing = false
+	_way = []
+	_let_go()
+	if is_instance_valid(v):
+		v.moored = true
+		_roads = true
+
+
+var _roads := false  # на якорь встали сами, в конце хода: взялся игрок за вёсла - сами и снимаются
+
+
+## Куда нос сейчас: к ближней точке, если дорога длинная и с поворотами, иначе к самой цели.
+func heading() -> Vector3:
+	return _way[0] if cruise.on() and not _way.is_empty() else to
 
 
 ## Сойти на берег.
@@ -830,6 +863,7 @@ func _clear() -> void:
 		l.clear()
 	to = Vector3.INF
 	landing = false
+	cruise.drop()
 	_sailed = false
 	_let_go()
 
@@ -961,10 +995,15 @@ func _step(dt: float) -> void:
 		if men.is_empty():
 			return
 	if p.vehicle == v:
-		if p.stick.length() > 0.3 and to != Vector3.INF:
+		if p.stick.length() > 0.3 and _roads:
+			_roads = false
+			v.moored = false
+		if p.stick.length() > 0.3 and (to != Vector3.INF or cruise.on()):
 			to = Vector3.INF  # взялся сам
 			landing = false
 			_led = false
+			if cruise.on():
+				cruise.seized()
 		# Гребёт вместе с отрядом - садится на кормовую пару: впереди сидят остальные, и вёсла у каждого свои.
 		var aft := v.rows.size() - 1
 		for i in v.rows.size():
@@ -983,6 +1022,8 @@ func _step(dt: float) -> void:
 		_escort(dt)
 		if men.is_empty():
 			return
+	if cruise.on():
+		cruise.think(dt)
 	if to != Vector3.INF:
 		_row(dt)
 	elif _led:
@@ -1052,7 +1093,7 @@ func _give_way(r: Rowers) -> bool:
 	if r.to == Vector3.INF or not is_instance_valid(r.v):
 		return false
 	var a := r.v
-	var on := ((r.to - a.global_position) * Vector3(1, 0, 1)).normalized()
+	var on := ((r.heading() - a.global_position) * Vector3(1, 0, 1)).normalized()
 	var off := (v.global_position - a.global_position) * Vector3(1, 0, 1)
 	var fore := off.dot(on)
 	if fore < -1.0 or off.length() > 22.0:
@@ -1122,7 +1163,7 @@ var _polite := 0.0
 
 ## Остальные стояли вплотную или на пути и отходят первыми: переждать, но не дольше сорока секунд. Гружёная трогается небыстро.
 func _yields(dt: float) -> bool:
-	var on := ((to - v.global_position) * Vector3(1, 0, 1)).normalized()
+	var on := ((heading() - v.global_position) * Vector3(1, 0, 1)).normalized()
 	if second or not s.convoy.any(func(c: Rowers) -> bool:
 			if c.men.is_empty() or not is_instance_valid(c.v) or c.to == Vector3.INF:
 				return false
@@ -1137,6 +1178,10 @@ func _yields(dt: float) -> bool:
 
 func _row(dt: float) -> void:
 	if _way.is_empty():
+		if cruise.on():
+			v.coxed = Time.get_ticks_msec() + 400  # следующий кусок ещё считают: идут накатом
+			v.throttle = move_toward(v.throttle, 0.0, dt)
+			return
 		if _ask.is_empty() or _ask.get("way") == null:
 			return
 		_way = (_ask.way as Array).duplicate()
@@ -1161,6 +1206,7 @@ func _row(dt: float) -> void:
 		v.coxed = 0
 		return
 	_led = true
+	_roads = false
 	v.moored = false
 	v.sleeping = false
 	v.driven = true
@@ -1190,6 +1236,8 @@ func _row(dt: float) -> void:
 		v.heave(best)
 	elif _stuck > 14.0:
 		_stuck = 0.0
+		if cruise.balk():
+			return
 		G.say(Lang.t("%s: не пройти, что-то держит шлюпку") % s.word(), "bad")
 		rest()
 		return
@@ -1200,6 +1248,10 @@ func _row(dt: float) -> void:
 
 
 func _arrive() -> void:
+	if cruise.on():
+		if cruise.done != "":
+			cruise.finish()
+		return
 	var out := landing
 	to = Vector3.INF
 	landing = false
@@ -1250,6 +1302,8 @@ func _tow(dt: float) -> void:
 func resume() -> void:
 	var back := s.mates.filter(func(m: Dictionary) -> bool: return m.job == "cutter" and of(s, m) == null)
 	if back.is_empty():
+		if men.is_empty():
+			cruise.drop()  # прежней шлюпки после загрузки нет: вести некого
 		return
 	var by := {}  # какая по счёту -> кто в ней сидел
 	for m: Dictionary in back:

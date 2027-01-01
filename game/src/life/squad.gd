@@ -71,6 +71,7 @@ var _told: Dictionary = {}  # о чём уже предупредили
 var _check := 5.0
 var tug: Tug = null  # тянут лодку
 var rowers := Rowers.new(self)  # сидят в шлюпке игрока
+var cruise := Cruise.new(self)  # судно идёт само: по реке, по стороне света, вдоль берега
 var convoy: Array[Rowers] = []  # остальные шлюпки отряда: вторая идёт за первой, третья за второй; у каждой свои гребцы и свой плот
 var consort: Rowers:  # вторая из них, см. Stowage
 	get:
@@ -2663,8 +2664,8 @@ func set_role(m: Dictionary, role: String, v: Vehicle) -> void:
 		go = false
 
 
-## Приказ судну целиком. Возвращает ответ команды.
-func command(what: String) -> String:
+## Почему этот приказ судну сейчас никто не выполнит. Пусто - есть кому.
+func deaf(what: String) -> String:
 	_find_vessel()
 	if vessel == null:
 		return Lang.t("Судна рядом нет")
@@ -2674,8 +2675,26 @@ func command(what: String) -> String:
 		return court.mutiny.balk(what)
 	if breaker.on():
 		return Lang.t("Не до того: уходим с судна")
+	return ""
+
+
+## Почему судну сейчас не тронуться. Пусто - можно.
+func unready() -> String:
+	if ashore:
+		return Lang.t("Сначала все на борт")
+	if not mates.any(func(m: Dictionary) -> bool: return m.role == "helm") and G.player.vehicle != vessel:
+		return Lang.t("Нужен рулевой: поставь человека к штурвалу или встань сам")
+	if stock.recall():
+		return Lang.t("Погоди, люди на берегу с вёдрами. Уже бегут назад")
+	return ""
+
+
+## Приказ судну целиком. Возвращает ответ команды.
+func command(what: String) -> String:
+	var no := deaf(what)
+	if no != "":
+		return no
 	G.folk.elder.voyage.ordered(self, what)
-	var has := func(role: String) -> bool: return mates.any(func(m: Dictionary) -> bool: return m.role == role)
 	if what in ["go", "slow", "load", "long"] or what == "moor" and vessel.moored:
 		var wait := G.folk.parcel.warn(vessel)
 		if wait == "" and what != "load":
@@ -2684,12 +2703,9 @@ func command(what: String) -> String:
 			return wait
 	match what:
 		"go", "slow":
-			if ashore:
-				return Lang.t("Сначала все на борт")
-			if not has.call("helm") and G.player.vehicle != vessel:
-				return Lang.t("Нужен рулевой: поставь человека к штурвалу или встань сам")
-			if stock.recall():
-				return Lang.t("Погоди, люди на берегу с вёдрами. Уже бегут назад")
+			no = unready()
+			if no != "":
+				return no
 			if not go:
 				course = vessel.global_rotation.y
 			go = true
@@ -3495,7 +3511,7 @@ func save() -> Dictionary:
 				store.erase(id)
 	for e: Array in feast.dish:
 		store[e[0]] = int(store.get(e[0], 0)) + int(e[1])  # что на столе, после загрузки снова на складе
-	return {"tare": tare, "his": (_his + Tare.borne(self)).duplicate(true), "recoat": recoat.save(), "name": name, "form": form.duplicate(true), "loan": loan, "scant": scant, "known": known, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "ranks": ranks.save(), "passage": passage.save(), "beached": boats.filter(func(l: Lighter) -> bool: return l._step == "land").size(), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "scaf": {"o": scaf.get("o", {}), "rid": scaf.get("rid", 0), "at": G.arr(scaf.at), "l": scaf.l} if scaf.has("at") else {}, "goal": goal, "mine": mine, "deals": deals.map(func(o: Dictionary) -> Dictionary: return {"no": o.no, "id": o.id, "n": o.n, "k": o.k, "got": o.got, "work": o.work, "stock": o.get("stock", 0)}), "gifts": gifts, "burial": burial.save(), "yard": yard.save(), "cabins": cabins.save(), "mend": mend.save(), "stock": stock.save(), "breaker": breaker.save(), "strip": strip.save(), "court": court.save(), "trade": trade.save(), "vigil": vigil.save(), "halt": halt.save(), "rafts": over.rafts.duplicate(true), "trips": trips.save(), "foray": foray.save(), "behind": behind.duplicate(true), "wages": wages.save(), "plot": RaftOrder.save(self), "skiff": BoatOrder.save(self), "front": front.save(), "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire, "lent": camp.get("lent", false), "rest": _unbuilt()} if not camp.is_empty() else {}}
+	return {"tare": tare, "his": (_his + Tare.borne(self)).duplicate(true), "recoat": recoat.save(), "name": name, "form": form.duplicate(true), "loan": loan, "scant": scant, "known": known, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "ranks": ranks.save(), "passage": passage.save(), "beached": boats.filter(func(l: Lighter) -> bool: return l._step == "land").size(), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "scaf": {"o": scaf.get("o", {}), "rid": scaf.get("rid", 0), "at": G.arr(scaf.at), "l": scaf.l} if scaf.has("at") else {}, "goal": goal, "mine": mine, "deals": deals.map(func(o: Dictionary) -> Dictionary: return {"no": o.no, "id": o.id, "n": o.n, "k": o.k, "got": o.got, "work": o.work, "stock": o.get("stock", 0)}), "gifts": gifts, "burial": burial.save(), "yard": yard.save(), "cabins": cabins.save(), "mend": mend.save(), "stock": stock.save(), "breaker": breaker.save(), "strip": strip.save(), "court": court.save(), "trade": trade.save(), "vigil": vigil.save(), "halt": halt.save(), "rafts": over.rafts.duplicate(true), "trips": trips.save(), "foray": foray.save(), "behind": behind.duplicate(true), "wages": wages.save(), "plot": RaftOrder.save(self), "skiff": BoatOrder.save(self), "front": front.save(), "cruise": cruise.save(), "rowing": rowers.cruise.save(), "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire, "lent": camp.get("lent", false), "rest": _unbuilt()} if not camp.is_empty() else {}}
 
 
 func restore(d: Dictionary) -> void:
@@ -3531,6 +3547,8 @@ func restore(d: Dictionary) -> void:
 	plot = RaftOrder.load_(d.get("plot", {}))
 	skiff = BoatOrder.load_(d.get("skiff", {}))
 	front.restore(d.get("front", {}))
+	cruise.restore(d.get("cruise", {}))
+	rowers.cruise.restore(d.get("rowing", {}))
 	scaf = d.get("scaf", {})
 	if scaf.has("at"):
 		scaf.at = G.vec(scaf.at)

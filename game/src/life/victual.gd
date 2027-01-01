@@ -33,6 +33,9 @@ func goal() -> int:
 ## Вся еда: готовая, сырая, на столе, в своих шлюпках и в трюме, если судно тут же.
 func stock() -> int:
 	var n := s._food() + s.raw_food() + s.feast.left()
+	if s.sea and is_instance_valid(s.vessel) and (s.depot == Vector3.INF or s.depot.distance_to(s.vessel.global_position) < 160.0):
+		var g := Galley.of(s.vessel)
+		n += Hold.food(s.vessel) + (Galley.count(g) if g else 0)
 	if s.depot == Vector3.INF:
 		return n
 	var whole := Kitchen.game(s)
@@ -40,8 +43,6 @@ func stock() -> int:
 	for v: Vehicle in Stowage.stores(s, s.depot):
 		for id: String in Stowage.things(v):
 			n += int(Stowage.things(v)[id]) if id in Squad.EAT or Hold.RAW.has(id) else 0
-	if s.sea and is_instance_valid(s.vessel) and s.depot.distance_to(s.vessel.global_position) < 160.0:
-		n += Hold.food(s.vessel)
 	return n
 
 

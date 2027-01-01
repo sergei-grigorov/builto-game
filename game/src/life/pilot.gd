@@ -46,16 +46,20 @@ func leads() -> bool:
 
 
 var _asked := false  # рулевой просит провести: под парусами дороги нет
-var _begs := 0  # сколько раз уже просил, пока правит
+var _begs := 0  # сколько раз уже просил, у этого места
+var _beg_at := Vector3.INF
 
 
 ## Под парусами по дороге капитана не пройти: дальше ведут шестами и верпом. false - просили уже не раз, и всё без толку.
 func beg() -> bool:
 	if _rest > 0.0 or stage != "" or _asked:
 		return true
+	if G.flat(v.global_position - _beg_at).length() > 50.0:
+		_begs = 0  # прошли дальше, и это уже другой поворот: река длинная
 	if _begs >= 4:
 		return false
 	_begs += 1
+	_beg_at = v.global_position
 	_asked = true
 	return true
 
@@ -379,8 +383,16 @@ var _slack := 0.0  # и сколько с тех пор топчутся
 
 ## Точки, по которым капитан ведёт судно к месту. Пусто - идут, куда велел игрок. См. Voyage._steer.
 static func _way_of(b: Mate) -> Array:
+	if b.s.cruise.on():
+		return b.s.cruise.way
 	var p: Dictionary = G.folk.elder.voyage.pilot
 	return p.way if not p.is_empty() and is_same(p.crew, b.s) else []
+
+
+## Дорогу продолжили: до её конца стало дальше, и это не значит, что судно кружит.
+func longer() -> void:
+	_near = 1e9
+	_slack = 0.0
 
 
 ## Идёт к месту, а ближе не становится: в узком месте под парусами кружит от берега к берегу.

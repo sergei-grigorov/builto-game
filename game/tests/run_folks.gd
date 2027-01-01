@@ -354,6 +354,7 @@ func _p() -> void:
 	# Осенью сто готовых порций на двадцать четыре рта - это полтора дня: собирают дальше.
 	s.store = {"fiber": 60, "bread": 100}
 	var q := s.person(s.mates[0])
+	_game(home, [20.0])
 	T.ok(not s._own(q).is_empty(), "сто порций в запасе - не хватит, идут ещё")
 	q._steps = []
 	s.store = {"fiber": 60, "bread": int(need[2]) + 5}

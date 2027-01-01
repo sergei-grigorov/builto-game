@@ -165,7 +165,7 @@ func _t(t: Node) -> void:
 	await t.put(o + Vector3(24, 0.6, 0))
 	for i in 3:
 		s.mates[i].trade = "cook"
-	var w := await _watch(t, 20, 90.0)
+	var w := await _watch(t, 20, 130.0)
 	var gap := 1e9
 	var bed := 1e9
 	var all := _fires()
@@ -231,8 +231,9 @@ func _r(t: Node) -> void:
 
 ## Охотник приносит небольшого зверя целиком, крупного разделывает на месте.
 func _h(t: Node) -> void:
-	await _band(t, 1, {"arrow": 9})
+	await _band(t, 2, {"arrow": 9})
 	s.mates[0].trade = "hunt"
+	s.mates[1].trade = "cook"  # целиком несут тому, кто зажарит
 	s.store = {"log": 2}
 	await t.put(o + Vector3(20, 0.6, 0))
 	for c in G.fauna.list.duplicate():
@@ -250,7 +251,7 @@ func _h(t: Node) -> void:
 		if q == null:
 			return false
 		if q._steps.is_empty():
-			q._steps = s._hunt(q)
+			q._steps = s.victual.hunt(q)
 			q._on = false
 			q._left = 0.0
 		back[0] = back[0] or q._prey != null and q._load.visible

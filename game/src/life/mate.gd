@@ -679,7 +679,7 @@ func _eat(q: Person) -> void:
 	if not s.sea and G.sky.time - float(m.fed) > Squad.MEAL * 4.0:
 		G.say(Lang.t("%s уходит: в отряде нечего есть") % m.name, "bad")
 		s.dismiss(q)
-	elif G.rng.randf() < 0.1:
+	elif G.rng.randf() < 0.1 and not Victual.is_cook(s, m):  # повар не просит, а добывает
 		G.say(Lang.t("%s: я бы поел") % m.name)
 
 
@@ -1131,14 +1131,14 @@ func _cloth(p: Build.Piece) -> float:
 
 ## На вёслах: своего весла не нужно, их хватает у судна. Садятся по двое на банку, спиной к носу. true - занят этим.
 func _row(q: Person, dt: float) -> bool:
-	if m.role == "helm" and not s.go and ship.driven and G.player.vehicle != ship:
+	if m.role == "helm" and not s.go and ship.driven and not _relieved():
 		ship.driven = false  # велено стоять: рулевой мог уйти обедать, а гребли бы дальше
-	if ship.rows.is_empty() or m.role == "helm" and G.player.vehicle != ship or s.alert != "" or m.get("out", false) or m.has("held") or ship.water > 0.12:
+	if ship.rows.is_empty() or m.role == "helm" and not _relieved() or s.alert != "" or m.get("out", false) or m.has("held") or ship.water > 0.12:
 		return false
 	var free := ship.oar_call()
 	if free.is_empty():
 		return false
-	var men := s.mates.filter(func(o: Dictionary) -> bool: return not (o.role == "helm" and G.player.vehicle != ship) and not o.get("out", false) and not o.has("held"))
+	var men := s.mates.filter(func(o: Dictionary) -> bool: return not (o.role == "helm" and not _relieved()) and not o.get("out", false) and not o.has("held"))
 	var i := -1
 	for k in men.size():
 		if is_same(men[k], m):
@@ -1662,12 +1662,17 @@ func _wide() -> float:
 	return 1.34 if ship.rig.trim()[1].any(func(o: Build.Piece) -> bool: return o.fix == "yard" and o.data.has("sail")) else 1.12
 
 
+## Правит ли сейчас сам игрок. Велел команде идти самой - сидит у штурвала, а ведёт её рулевой.
+func _relieved() -> bool:
+	return G.player.vehicle == ship and not s.cruise.on()
+
+
 ## Рулевой держит курс. Идти или стоять, решает игрок.
 func _steer(q: Person, dt: float) -> void:
 	var low: bool = _station_now().get("sit", false)
 	q.state = "sit" if low else "work"
 	task = "" if low else "helm"
-	if G.player.vehicle == ship:
+	if _relieved():
 		return
 	ship.driven = s.go
 	if not s.go:
