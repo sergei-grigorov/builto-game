@@ -21,6 +21,11 @@ var _life := 420.0
 var plan := ""  # по какому чертежу судно
 var model := ""  # вид встречного, см. Traders.stranger
 var lane := {}  # путь торговца к ближайшему порту: {to, spot, way}
+var wares := {"cloth": 8, "salt": 6, "rope": 8}  # что везёт
+var chased := Vector3.ZERO  # за ним гонятся: уходит в эту сторону, см. Prize
+var pace := 3.0  # и таким ходом
+var held := false  # взяли на абордаж: судном правят другие
+var robbed := false
 
 
 ## ship - судно, которое уже построил рабочий поток, см. Traders.raise.
@@ -71,7 +76,7 @@ func save() -> Dictionary:
 	var own := village.duplicate()
 	own.erase("crew")
 	own.erase("plan")
-	return {"at": v.global_position, "kind": kind, "model": model, "village": own.duplicate(true), "life": _life, "said": _said, "men": men.filter(func(q: Variant) -> bool: return is_instance_valid(q) and not (q as Person).dead).map(func(q: Person) -> int: return q.index)}
+	return {"at": v.global_position, "kind": kind, "model": model, "village": own.duplicate(true), "life": _life, "said": _said, "wares": wares.duplicate(), "robbed": robbed, "men": men.filter(func(q: Variant) -> bool: return is_instance_valid(q) and not (q as Person).dead).map(func(q: Person) -> int: return q.index)}
 
 
 ## После загрузки: то же судно, те же люди, что были живы.
@@ -82,6 +87,8 @@ func resume(ship: Vehicle, d: Dictionary) -> void:
 	village = d.village
 	_life = maxf(60.0, float(d.life))
 	_said = d.said
+	wares = d.get("wares", wares)
+	robbed = d.get("robbed", false)
 	_way = (-v.global_basis.z * Vector3(1, 0, 1)).normalized()
 	if (d.men as Array).is_empty():
 		_leave()
@@ -106,6 +113,8 @@ func _physics_process(dt: float) -> void:
 		return
 	village.p = v.global_position
 	village.fire = v.global_position
+	if held:
+		return
 	var sp: float = SPEED[kind]
 	if raid:
 		if raid.tick(dt):
@@ -125,6 +134,10 @@ func _physics_process(dt: float) -> void:
 			elif o.length() > 1.0:
 				way = o.normalized()
 				_way = way
+		if chased != Vector3.ZERO:
+			way = chased.normalized()
+			sp = pace
+			_wait = 0.0
 		if far < 85.0 and not _said:
 			_said = true
 			G.say(Lang.t("Торговое судно. Посмотри на него и окликни: остановятся и поторгуют"), "ok")
@@ -132,13 +145,14 @@ func _physics_process(dt: float) -> void:
 		way = _hunt(foe, to, far, dt)
 		if far < 24.0:
 			sp = clampf(foe.linear_velocity.length() if foe else 0.0, 1.0, 4.5)
-	# Мель и берег впереди: отворачивает.
+	# Мель и берег впереди: отворачивает. От погони бежит по глубокой воде: сядет на мель - возьмут наверняка.
 	var ahead := v.global_position + way * (v._len * 0.5 + 26.0)
-	if G.world.height(ahead.x, ahead.z) > -3.5:
+	var deep := -3.5 if chased == Vector3.ZERO else -6.0
+	if G.world.height(ahead.x, ahead.z) > deep:
 		for a: float in [0.6, -0.6, 1.3, -1.3, 2.2]:
 			var w := way.rotated(Vector3.UP, a)
 			var p := v.global_position + w * (v._len * 0.5 + 26.0)
-			if G.world.height(p.x, p.z) < -3.5:
+			if G.world.height(p.x, p.z) < deep:
 				way = w
 				if kind == "trader":
 					_way = w

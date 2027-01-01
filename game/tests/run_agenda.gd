@@ -267,6 +267,9 @@ func _send() -> void:
 	await T.sec(8.0)
 	T.ok(a.men(beams).size() == 2 and M[3] in a.men(beams) and M[4] in a.men(beams), "приказ двоим: делают двое, %s" % Agenda.names(a.men(beams)))
 	T.ok(M[1] in a.men(sticks) and a.men(planks).size() == 2, "остальные при прежнем: доски %s, палки %s" % [Agenda.names(a.men(planks)), Agenda.names(a.men(sticks))])
+	var wedge := _make("wedge", 600)
+	await T.sec(4.0)
+	T.ok(M[1] in a.men(sticks) and M[3] in a.men(beams) and M[0] in a.men(wedge) and M[2] in a.men(wedge), "приказ всем: посланных поимённо он с дела не снимает, клинья - %s" % Agenda.names(a.men(wedge)))
 
 
 func _both() -> void:
@@ -310,16 +313,17 @@ func _aide() -> void:
 	s.store.log = 0
 	var logs := _make("log", 40)
 	a.pin(M[0], logs)
-	Aide.put(a, M[1], M[0])
-	for i in [2, 3]:
+	for i in [1, 2, 3]:
 		s.order(M[i], "stay")
+	await T.till(func() -> bool: return _busy(M[0]) and s.person(M[0])._steps[0].do == "chop" and s.person(M[0])._on, 90.0)
+	Aide.put(a, M[1], M[0])
 	var same := [false]
 	ok = await T.till(func() -> bool:
 		if _busy(M[0]) and _busy(M[1]):
 			var x: Dictionary = s.person(M[0])._steps[0]
 			var y: Dictionary = s.person(M[1])._steps[0]
 			same[0] = same[0] or x.do == "chop" and y.do == "chop" and (x.face as Vector3).distance_to(y.face) < 0.4
-		return same[0], 90.0)
+		return same[0], 12.0)
 	T.ok(ok, "валят одно дерево вдвоём")
 	# Позвали того - идёт и помощник; его не стало - помощник снова в общей раздаче.
 	s.order(M[0], "follow")
@@ -430,6 +434,9 @@ func _stages() -> void:
 	T.ok(range(2).all(func(i: int) -> bool: return int(on[i].get("deck", 0)) > int(on[i].get("skin", 0))) and range(2, 4).all(func(i: int) -> bool: return int(on[i].get("skin", 0)) > int(on[i].get("deck", 0))), "каждый на своём этапе")
 	a.send(M[0], e, "deck")
 	T.ok(a.stage_of(M[0]) == "" and not M[0].has("pin"), "открепили одним касанием")
+	Y.cancel("deck")
+	a.sync()
+	T.ok(not M[1].has("pin") and M[2].has("pin"), "этап закрыли - кто был за ним закреплён, свободен")
 	# Помощник идёт на тот же этап.
 	Aide.put(a, M[0], M[2])
 	T.ok(a.stage_of(M[0]) == "skin", "помощник - на этапе того, кому помогает: %s" % a.stage_of(M[0]))

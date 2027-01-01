@@ -172,6 +172,8 @@ func _p(t: Node) -> void:
 	# Бросили стройку - второй лагерь снимают.
 	for m: Dictionary in who:
 		s.order(m, "own")
+	await t.till(func() -> bool: return not s.mates.any(s.post._resident), 30.0)
+	t.ok(s.post.on(), "на минуту отвлеклись - лагерь не снимают")
 	s.post._last = G.sky.time - 1.0
 	await t.till(func() -> bool: return not s.post.on(), 30.0)
 	t.ok(not s.post.on() and (s.camp.at as Vector3).distance_to(old) < 0.1, "стройку оставили - вернулись в прежний лагерь")

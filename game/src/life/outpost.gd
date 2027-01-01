@@ -99,7 +99,7 @@ func _count() -> void:
 	for m: Dictionary in s.mates:
 		var k := Court.key(m)
 		var e: Dictionary = s.agenda.by_id(int(m.get("affair", 0)))
-		var at: bool = _builds(m) or not e.is_empty() and e.job in SITE
+		var at: bool = _builds(m) or not m.has("off") and not m.job in Agenda.REST and not e.is_empty() and e.job in SITE
 		_share[k] = move_toward(float(_share.get(k, 0.0)), 1.0 if at else 0.0, 0.05)
 
 

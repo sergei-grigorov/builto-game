@@ -182,6 +182,8 @@ func sync() -> void:
 			_add(job)
 		if job == "make" and by_id(int(m.get("affair", 0))).get("job", "") != "make":
 			m.affair = of("make").get("id", 0)
+		if m.has("stage") and not str(m.stage) in s.yard.line:
+			loose(m)  # этап закончен: свободен
 	_mirror()
 
 
@@ -237,7 +239,18 @@ func told(job: String, who: Array, named: bool) -> void:
 		e.only = true
 	elif not named:
 		e.erase("only")
+	# Кого послали поимённо, того приказ «всем» с дела не снимает. Посланы все до одного - слушают новый.
+	var kept := who.filter(func(m: Dictionary) -> bool: return not named and m.has("pin") and int(m.pin) != int(e.id) and not by_id(int(m.pin)).get("hold", true))
+	if kept.size() == who.size():
+		kept.clear()
 	for m: Dictionary in who:
+		if m in kept:
+			m.erase("off")
+			if job == "craft":
+				m.erase("deal")
+				m.erase("was")
+			_put(m, by_id(int(m.pin)))
+			continue
 		loose(m)
 		if job != "craft":
 			m.erase("off")  # от шагающего следом вещь просят между делом: сделает и догонит
@@ -255,9 +268,20 @@ func loose(m: Dictionary) -> void:
 	m.erase("stage")
 
 
+## Озлобленные от тяжёлой работы отказываются, см. Mutiny: сами они к ней тоже не вернутся.
+func _balks(e: Dictionary) -> bool:
+	var no := s.court.mutiny.balk(e.job)
+	if no != "":
+		G.say(no, "bad")
+	return no != ""
+
+
 ## Закрепить человека за делом, а на верфи - и за этапом. Идёт туда сразу.
 func pin(m: Dictionary, e: Dictionary, stage := "") -> void:
-	if e.job in FIXED:
+	if e.job in FIXED or _balks(e):
+		return
+	if how_far(e, m) > FAR:
+		G.say("%s: %s" % [short(m), Lang.t("далеко отсюда, %d м: отведи людей туда") % roundi(how_far(e, m))], "bad")
 		return
 	m.erase("aid")
 	m.erase("off")
@@ -298,6 +322,8 @@ func shift(e: Dictionary, d: int) -> void:
 
 ## Сделать первым: на него переходят сразу, а не когда кончат начатое.
 func first(e: Dictionary) -> void:
+	if _balks(e):
+		return
 	e.erase("hold")
 	shift(e, -list.size())
 	for m: Dictionary in s.mates:
@@ -311,8 +337,9 @@ func hold(e: Dictionary, yes: bool) -> void:
 	if yes:
 		var who := men(e)
 		e.hold = true
-		for m: Dictionary in who:
+		for m: Dictionary in pinned(e):
 			loose(m)
+		for m: Dictionary in who:
 			_base(m)
 			_call(m)
 	else:
@@ -329,7 +356,8 @@ func cancel(e: Dictionary) -> String:
 			hold(e, true)
 			return ""
 		"camp":
-			return s.strike_camp()
+			var wait := G.folk.parcel.warn(null, s)
+			return wait if wait != "" else s.strike_camp()
 		"trade":
 			s.trade.turn_back()
 			return ""
@@ -367,6 +395,8 @@ func cancel(e: Dictionary) -> String:
 			Stowage._done(s, Lang.t("погрузку отставили"), "ok")
 		"mine":
 			s.mine = {}
+		"unsnare":
+			Trapper._done(s)
 		"scaffold", "unscaf":
 			if not "scaf" in s.yard.line:
 				s.scaf = {}
@@ -388,6 +418,11 @@ func cancel(e: Dictionary) -> String:
 func resume(who: Array) -> int:
 	var n := 0
 	sync()
+	for e: Dictionary in list:
+		if not e.get("hold", false) and not e.job in FIXED:
+			if _balks(e):
+				return 0
+			break
 	for m: Dictionary in who:
 		if not m in idle([m]) or not m.job in REST:
 			continue
@@ -433,12 +468,12 @@ func _gone(m: Dictionary) -> bool:
 
 ## Берёт ли он дела из очереди.
 func _hired(m: Dictionary) -> bool:
-	return not m.has("off") and not _gone(m) and (str(m.job) in ["own", "stay"] or kind(str(m.job)) in DEEDS)
+	return not m.has("off") and not _gone(m) and str(m.job) != "unsnare" and (str(m.job) in ["own", "stay"] or kind(str(m.job)) in DEEDS)
 
 
 ## Можно ли одолжить его с другого дела: позвать поднять тяжёлое, см. Workshop.
 func lends(m: Dictionary) -> bool:
-	return on() and _hired(m) and not m.has("pin") and not m.has("aid") and not str(m.job) in ["craft", "stow", "unsnare"]
+	return on() and _hired(m) and not m.has("pin") and not m.has("aid") and not str(m.job) in ["craft", "stow"]
 
 
 func _takes(e: Dictionary, m: Dictionary) -> bool:
@@ -450,7 +485,7 @@ func _takes(e: Dictionary, m: Dictionary) -> bool:
 		return false
 	if e.job == "craft" and int(m.get("deal", 0)) != int(e.deal) and (m.has("deal") or s.mates.any(func(o: Dictionary) -> bool: return int(o.get("deal", 0)) == int(e.deal))):
 		return false  # мастера там уже есть и сами позовут, если не справятся
-	return how_far(e, m) < FAR or int(m.get("pin", 0)) == int(e.id)
+	return e.job != "unsnare" and how_far(e, m) < FAR
 
 
 ## Хватает ли там уже рук, когда есть и другие дела.
@@ -499,8 +534,8 @@ func work(q: Person, job: String) -> Array:
 		lean = many
 		var r := attempt(e, q, m)
 		lean = false
-		if not r.is_empty():
-			return r
+		if not r.is_empty() or e.job == "stow" and kind(str(m.job)) == "stow":
+			return r  # на погрузке шлюпку ждут все вместе
 	for e: Dictionary in later:
 		var r := attempt(e, q, m) if e in list else []
 		if not r.is_empty():
@@ -510,10 +545,17 @@ func work(q: Person, job: String) -> Array:
 	return []
 
 
+## Чем на нём заняты сейчас: до погрузки строят недостающие шлюпки и плоты, до разборки судна - леса.
+func _now(e: Dictionary) -> String:
+	if e.job == "stow" and s.stowing.has("after"):
+		return "boats" if s.stowing.after.kind == "boat" else "raft"
+	return "scaffold" if e.job == "strip" and s.strip.step == "woods" else str(e.job)
+
+
 ## Спросить это дело. Пусто - здесь ему сейчас делать нечего.
 func attempt(e: Dictionary, q: Person, m: Dictionary) -> Array:
 	var was := str(m.job)
-	var job := str(e.job)
+	var job := _now(e)
 	match job:
 		"craft":
 			if int(m.get("deal", 0)) != int(e.deal):
@@ -553,7 +595,7 @@ func _put(m: Dictionary, e: Dictionary) -> void:
 		for o: Dictionary in s.deals:
 			if int(o.no) == int(e.deal):
 				Workshop.enlist(s, m, o)
-	m.job = e.job
+	m.job = _now(e)
 	m.affair = int(e.id)
 
 
@@ -569,7 +611,7 @@ func tick() -> void:
 			if not m.has("off"):
 				m.off = true
 				ver += 1
-		elif m.has("off") and kind(str(m.job)) in DEEDS and not str(m.job) in AWAY + ["craft"]:
+		elif m.has("off") and kind(str(m.job)) in DEEDS and not str(m.job) in AWAY + ["craft", "unsnare"]:
 			m.erase("off")
 			ver += 1
 	Aide.tick(self)
@@ -794,7 +836,7 @@ func progress(e: Dictionary) -> Dictionary:
 				n += int(y.have.get(st, 0))
 			for st: String in y.line:
 				left += maxi(1, int(y.state(st).left))
-			return {"done": n, "all": n + left, "text": "%d%%" % int(100.0 * n / maxf(1.0, n + left))}
+			return {"done": n, "all": n + left, "text": Lang.t("%d%%, этапов осталось %d") % [int(100.0 * n / maxf(1.0, n + left)), y.line.size()]}
 		"timber":
 			var t := s.yard.timber()
 			return _of(mini(int(t.have), int(t.need)), int(t.need))

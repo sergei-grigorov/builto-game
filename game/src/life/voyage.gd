@@ -251,6 +251,7 @@ func tick(dt: float) -> void:
 	_steer(dt)
 	for c in G.folk.fleet.crews():
 		c.cruise.steer(dt)
+		c.plunder.prize.tick(dt)
 	_t -= dt
 	if _t > 0.0:
 		return
@@ -314,7 +315,7 @@ func _look() -> void:
 	var c := _mine()
 	if c == null or c.mates.is_empty() or c.ashore or not is_instance_valid(c.vessel) or c.vessel.moored or not c.go or not c.court.mutiny.riot.is_empty():
 		return
-	if c.cruise.what.get("k", "") in ["town", "port"]:
+	if c.cruise.what.get("k", "") in ["town", "port"] or c.plunder.prize.on():
 		return  # туда и идут: спрашивать нечего
 	var p := c.vessel.global_position
 	var fw := (-c.vessel.global_basis.z * Vector3(1, 0, 1)).normalized()
@@ -389,8 +390,8 @@ const BY := 120.0  # ближе этого до причала - уже у по�
 ## Старший промолчал, а люди голодны. Порт рядом - туда не ведут: от него только что отошли по приказу старшего, и якорь у того же
 ## берега ничего не дал бы. Порт дальше - ведут, но говорят, почему и как отменить.
 func feed(c: Squad, v: Dictionary) -> void:
-	if not is_instance_valid(c.vessel):
-		return
+	if not is_instance_valid(c.vessel) or c.plunder.prize.on():
+		return  # за чужим судном гонятся по приказу: о еде скажут после
 	if G.flat(Harbor.dock(v, c.vessel._len)).distance_to(G.flat(c.vessel.global_position)) < BY:
 		G.say(Lang.t("%s: идём, как приказано, но люди голодные. Еду можно купить тут же, в порту %s") % [_voice(c), v.name], "bad")
 		return
@@ -584,6 +585,7 @@ var stopped: Squad = null  # кому старший отменил этот п�
 func ordered(c: Squad, what: String) -> void:
 	if not _own:
 		c.cruise.ordered(what)
+		c.plunder.prize.ordered(what)
 	if what in ["course", "hold", "left", "right", "stop", "moor", "long", "go", "slow"] and not _own and (not pilot.is_empty() and pilot.crew == c or not _path.is_empty() and _path.crew == c):
 		pilot = {}
 		_path = {}

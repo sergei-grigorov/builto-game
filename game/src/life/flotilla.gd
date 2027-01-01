@@ -219,7 +219,7 @@ static func clear(v: Vehicle, vd: Vector3, _dt: float) -> Array:
 	var push := Vector3.ZERO
 	for n in G.game.vehicles.get_children():
 		var o := n as Vehicle
-		if o == null or o == v or o.lost or o.stowed != null or not o._wheels.is_empty() or o._len < 3.0:
+		if o == null or o == v or o.lost or o.stowed != null or not o._wheels.is_empty() or o._len < 3.0 or o.has_meta("grab"):
 			continue
 		var rel := (v.global_position - o.global_position) * Vector3(1, 0, 1)
 		if rel.length() > (o._len + v._len) * 0.5 + 60.0:

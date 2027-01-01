@@ -81,8 +81,9 @@ func label(q: Person) -> String:
 	if s.host:
 		return s.host.label(q, m) + (", " + Lang.t("спит") if q.state == "sleep" else "")
 	var t: String = "%s, %s" % [Squad.TRADES.get(m.get("trade", ""), Lang.t("спутник")), Workshop.note(s, m) if m.job == "craft" else Rowers.word(s, m) if m.job == "cutter" else Squad.JOBS.get(m.job, "")]
-	if m.has("aid"):
-		t += ", " + Aide.word(s.agenda, m)
+	var aid := Aide.word(s.agenda, m)
+	if aid != "":
+		t += ", " + aid
 	if s.sea:
 		t = Squad.ROLES[m.role] + (Lang.t(", на берегу за припасами") if shore else "")
 	if not chore.is_empty():
@@ -1019,6 +1020,8 @@ func _embark(q: Person, a: Vector3) -> Array:
 
 
 func _aboard(q: Person, dt: float) -> Array:
+	if s.plunder.prize.hand(self, q, dt):
+		return [Vector3.ZERO, 0.0]
 	if post.is_empty():
 		var walks := _trudges(q, dt)
 		var a := ship.global_transform.affine_inverse() * q.global_position
@@ -2040,6 +2043,10 @@ static func _bang(v: Vehicle, p: Build.Piece, wait: float) -> void:
 func fire_all(to := {}) -> int:
 	if to.is_empty():
 		to = Gunlaying.sight(G.player.eye(), G.player.look(), G.player.deck if is_instance_valid(G.player.deck) else ship)
+	var no := s.plunder.hush(to) if s != null else ""
+	if no != "":
+		last = {"n": 0, "wait": 0, "no": no}  # по мирному судну без уговора не бьют
+		return 0
 	var was := ship.battery.facing
 	last = ship.battery.salvo(to, G.player.look(), Complement.salvo(s, ship))
 	last.far = to.far

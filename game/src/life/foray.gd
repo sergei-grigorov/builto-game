@@ -722,7 +722,7 @@ func _answer(d: Dictionary) -> void:
 	if not d.saw and G.rng.randf() > 0.35:
 		G.say(Lang.t("%s: кто прорубил суда, там не знают") % v.name)
 		return
-	var info := {"bulk": true, "hard": true, "at": v.fire, "cost": float(d.get("cost", 60.0))}
+	var info := {"bulk": true, "hard": true, "pact": true, "at": v.fire, "cost": float(d.get("cost", 60.0))}
 	if sunk > 0:
 		G.folk.gossip.bad(v, "fleet", 34, false, info.merged({"ship": true}))
 	if d.has("fight"):

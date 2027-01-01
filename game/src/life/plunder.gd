@@ -5,6 +5,7 @@ extends RefCounted
 ## против, остаётся при лагере или судне и не бунтует; погнали силой - дух падает, и человек может уйти. Кто пойдёт и почему
 ## остальные нет, видно до приказа. После дела люди ждут долю. Сам набег ведёт Foray, нападение на судно - Prize.
 
+const NEED := 2  # меньше не ходят
 const FLOOR := 6.0  # дешевле никто: обычное жалованье платят за мирную службу
 const NEVER := 99.0
 const KIN := 40  # деревни дружат так, что люди там переженились
@@ -29,11 +30,13 @@ static var WORD: Dictionary = Lang.deep({"5": "пять", "8": "восемь", "
 
 var s: Squad
 var share: Dictionary = {}  # {due - до какого часа ждут, n - монет каждому, who: [ключи людей], said}
+var prize: Prize  # чужое судно, которое берут сейчас
 var tells: Array = []  # ограбленные ещё в пути: {t - когда дойдут и расскажут, v, cost, took}
 
 
 func _init(of: Squad) -> void:
 	s = of
+	prize = Prize.new(of)
 
 
 # --- кто на что согласен
@@ -140,6 +143,16 @@ func forecast(list: Array, v: Dictionary, kind: String) -> String:
 	return ", ".join(out)
 
 
+## Ударят ли пушки по этой цели. По мирному судну команда бьёт, только если согласна на разбой. Пусто - ударят.
+func hush(to: Dictionary) -> String:
+	var v: Vehicle = to.get("foe")
+	if v == null or s.host != null or prize.on() or not Prize.peaceful(v):
+		return ""
+	var town: Dictionary = G.folk.villages.get(v.folk, {})
+	var p := poll(prize.asked(), town, "sea")
+	return "" if p.go.size() >= p.stay.size() else Lang.t("По мирному судну стрелять не станем. %s") % brief(p)
+
+
 # --- приказ отдан
 
 
@@ -242,8 +255,16 @@ func _ration(need: int) -> Dictionary:
 	return out if left <= 0.0 else {}
 
 
+var _half := {}  # судно брали, когда мир записали: {got, who, v, at}
+
+
 ## Раз в секунду, вместе с делом у деревни.
 func tick() -> void:
+	if not _half.is_empty():
+		var h := _half
+		_half = {}
+		earned(h.got, s.mates.filter(func(m: Dictionary) -> bool: return _key(m) in h.who))
+		tells.append({"t": G.sky.time + 0.2, "v": h.v, "cost": 60.0, "at": h.at})
 	if not share.is_empty():
 		var list := waiting()
 		if list.is_empty():
@@ -285,16 +306,17 @@ func _told(q: Dictionary) -> void:
 	if v.is_empty() or v.has("empty"):
 		return
 	G.say(Lang.t("%s: ограбленные моряки дошли до порта и всё рассказали") % v.name, "bad")
-	G.folk.gossip.bad(v, "steal", 34, false, {"bulk": true, "hard": true, "ship": true, "proof": 0.95, "at": G.vec(q.at), "cost": float(q.cost)})
+	G.folk.gossip.bad(v, "steal", 34, false, {"bulk": true, "hard": true, "ship": true, "pact": true, "proof": 0.95, "at": G.vec(q.at), "cost": float(q.cost)})
 
 
 # --- запись: лежит вместе с делом у деревни, см. Foray.save. Своё согласие и обиды каждый помнит в своей записи
 
 
 func save() -> Dictionary:
-	return {"share": share.duplicate(true), "tells": tells.duplicate(true)}
+	return {"share": share.duplicate(true), "tells": tells.duplicate(true), "prize": prize.save()}
 
 
 func restore(d: Dictionary) -> void:
 	share = (d.get("share", {}) as Dictionary).duplicate(true)
 	tells = (d.get("tells", []) as Array).duplicate(true)
+	_half = d.get("prize", {})

@@ -2705,7 +2705,9 @@ func adopt(k: Skipper) -> bool:
 	t.line = clampf(p.y - G.world.water_level(p.x, p.z), -3.5, 2.0)
 	t.leg = "out"
 	t.way = (k.lane.way as Array).map(func(q: Vector3) -> Array: return G.arr(q))
-	t.load = {"cloth": 8, "salt": 6, "rope": 8}
+	t.load = k.wares.duplicate()
+	if k.robbed:
+		t.robbed = true
 	G.folk.harbor._cargo(s, t.load)
 	return true
 

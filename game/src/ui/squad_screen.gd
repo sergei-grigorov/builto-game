@@ -214,6 +214,8 @@ func _show() -> void:
 		_note.text += ". " + _s.trips.note()
 	if _s.foray.note() != "":
 		_note.text += ". " + _s.foray.note()
+	if _s.plunder.prize.note() != "":
+		_note.text += ". " + _s.plunder.prize.note()
 	if _s.cabins.note() != "":
 		_note.text += ". " + _s.cabins.note()
 	if not _s.mine.is_empty():
@@ -252,6 +254,9 @@ func _show() -> void:
 			return
 		"foray":
 			_foray()
+			return
+		"plunder":
+			PlunderPage.sea(self)
 			return
 		"sink":
 			_sinking()
@@ -787,6 +792,7 @@ func _ship_orders(ship: Vehicle, topic: String) -> void:
 				_show()], [Lang.t("Разобрать судно..."), _apart_page, _s.strip.on()]], 2)
 		"fight":
 			_rows(Lang.t("Бой"), [[Lang.t("Отбой") if _s.alert == "guns" else Lang.t("К орудиям"), _cmd.bind("guns"), _s.alert == "guns"], [Lang.t("Огонь!"), _fire], [Lang.t("Прекратить огонь"), _cease]])
+			PlunderPage.door(self)
 			_rows(Lang.t("Припас на палубе: %s") % _s.stock.note(), [[Lang.t("Припас к пушкам и вода..."), func() -> void:
 				_page = "stock"
 				_show()]], 1)
@@ -1626,6 +1632,9 @@ func _fire() -> void:
 
 ## Чем кончился приказ стрелять: сколько ударит, далеко ли цель, а не достали - куда довернуть судно.
 func _volley(r: Dictionary, squad := false) -> void:
+	if r.has("no"):
+		_say(r.no, "bad")
+		return
 	var n := int(r.get("n", 0))
 	var k := int(r.get("wait", 0))
 	var ours := int(r.get("ours", 0))

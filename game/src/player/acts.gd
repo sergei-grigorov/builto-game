@@ -3471,6 +3471,8 @@ func _o_sea() -> void:
 	if s and s.v != G.player.deck:
 		label = Lang.t("Торговое судно")
 		list.append(act(Lang.t("Окликнуть"), "@talk", "", 0.0, s.talk))
+		if G.folk.fleet.of(G.player.deck) != null and not s.robbed:
+			list.append(act(Lang.t("Напасть..."), "knife_iron", "", 0.0, PlunderPage.open.bind(s.v)))
 	if hand_kind() == "spear":
 		for b in G.folk.seas.beasts:
 			if is_instance_valid(b):

@@ -103,3 +103,75 @@ static func force(u: SquadScreen) -> void:
 		u._show(), _force]], 2)
 	if _force:
 		u._box.add_child(Kit.wrap(Lang.t("Силой пойдут, но дух упадёт, а кто-то после этого уйдёт совсем"), 15, Kit.BAD))
+
+
+# --- море
+
+
+static var aim: Vehicle = null  # какое судно выбрали
+
+
+## Вкладка «Бой»: дверь на страницу пиратства.
+static func door(u: SquadScreen) -> void:
+	if u._s.host != null or u._s.loan != "":
+		return
+	u._rows(Lang.t("Разбой на море"), [[Lang.t("Напасть на чужое судно..."), func() -> void:
+		u._page = "plunder"
+		u._show(), u._s.plunder.prize.on()]], 1)
+	share(u)
+
+
+## Открыть страницу сразу с этим судном: из моря, глядя на него.
+static func open(v: Vehicle) -> void:
+	aim = v
+	G.hud.open("squad")
+	var u := G.hud.screen as SquadScreen
+	if u:
+		u._page = "plunder"
+		u._show()
+
+
+## Кого взять, кто на это согласен и что с судном, когда груз уже у нас.
+static func sea(u: SquadScreen) -> void:
+	var p := u._s.plunder.prize
+	if p.on():
+		u._box.add_child(Kit.wrap(p.note(), 17))
+		if p.step == "choose":
+			var say := func(keep: bool) -> void:
+				p.decide(keep)
+				G.hud.close()
+			u._rows("", [[Lang.t("Отпустить судно"), say.bind(false)], [Lang.t("Забрать судно себе"), say.bind(true)]], 2)
+			u._hint(Lang.t("За отнятое судно спросят строже, чем за груз. Его людей в любом случае отпустят"))
+		else:
+			u._rows("", [[Lang.t("Отставить погоню") if p.step == "chase" else Lang.t("Отозвать людей"), func() -> void:
+				p.recall()
+				G.hud.close()]], 1)
+		u._back()
+		return
+	var v := u._s.vessel
+	var list := Prize.marks(v.global_position, v) if is_instance_valid(v) else []
+	u._box.add_child(Kit.label(Lang.t("Напасть на чужое судно"), 18, Kit.IV, true))
+	if list.is_empty():
+		u._box.add_child(Kit.wrap(Lang.t("Чужих парусов не видно. Торговцев встречают в открытом море и у портов"), 17))
+		u._back()
+		return
+	var i := 0
+	for k in list.size():
+		if list[k].v == aim:
+			i = k
+	u._rows("", range(mini(4, list.size())).map(func(n: int) -> Array: return [Lang.t("%s, %d м") % [list[n].name(), roundi(G.flat(list[n].v.global_position - v.global_position).length())], func() -> void:
+		aim = list[n].v
+		u._show(), n == i]), 2)
+	var m: Prize.Mark = list[i]
+	var foe := War.stance(G.folk.elder.village(), m.town) == "foe"
+	u._box.add_child(Kit.wrap(Lang.t("Твоя деревня с ней воюет: дома за это не спросят") if foe else Lang.t("Это пиратство: ограбленные дойдут до порта и расскажут"), 16, Color(Kit.IV, 0.85) if foe else Kit.BAD))
+	var all := p.asked()
+	if consent(u, all, m.town, "sea") < all.size() and not foe:
+		force(u)
+	u._rows("", [[Lang.t("В погоню!"), func() -> void:
+		var r := p.order(m, _force)
+		_force = false
+		u._page = "" if r[0] else u._page
+		u._say(r[1], "ok" if r[0] else "bad"), true]], 1)
+	u._hint(Lang.t("Догоним, дадим выстрел под нос и сцепимся бортами. Сдавшихся не тронем"))
+	u._back()

@@ -108,21 +108,28 @@ func _pull(dt: float) -> void:
 	v.angular_velocity.y = lerpf(v.angular_velocity.y, clampf(me.signed_angle_to(fw, Vector3.UP), -1.0, 1.0) * 0.5, minf(1.0, dt * 2.0))
 	var want := (foe.linear_velocity + (to * 0.7).limit_length(2.2)) * Vector3(1, 0, 1)
 	v.apply_central_force(((want - v.linear_velocity * Vector3(1, 0, 1)) * 1.6).limit_length(2.5) * v.mass)
-	if _rope == null:
-		_rope = MeshInstance3D.new()
-		_rope.material_override = G.mat("solid")
-		_rope.top_level = true
-		v.add_child(_rope)
+	_rope = cords(_rope, v, foe, side)
+
+
+## Канаты от борта foe к судну v, что стоит с этой стороны. rope - прежние, пусто - протянуть.
+static func cords(rope: MeshInstance3D, v: Vehicle, foe: Vehicle, e: float) -> MeshInstance3D:
+	var t := foe.global_transform
+	if rope == null:
+		rope = MeshInstance3D.new()
+		rope.material_override = G.mat("solid")
+		rope.top_level = true
+		v.add_child(rope)
 	var u := Shaped.Soup.new()
 	var o := foe.global_position
 	for q: float in [-0.22, 0.0, 0.22]:
-		var a := t * Vector3(side * foe._wide * 0.48, Freight.brim(foe, q * foe._len) + 0.05, q * foe._len)
+		var a := t * Vector3(e * foe._wide * 0.48, Freight.brim(foe, q * foe._len) + 0.05, q * foe._len)
 		var inv := v.global_transform.affine_inverse() * a
 		var zz := clampf(inv.z, -v._len * 0.4, v._len * 0.4)
 		var b := v.global_transform * Vector3(signf(inv.x) * v._wide * 0.46, Freight.brim(v, zz) + 0.05, zz)
 		Props.bar(u, a - o, b - o, 0.02, 0.02, Shaped.ROPE)
-	_rope.mesh = Shaped.to_mesh(u)
-	_rope.global_transform = Transform3D(Basis.IDENTITY, o)
+	rope.mesh = Shaped.to_mesh(u)
+	rope.global_transform = Transform3D(Basis.IDENTITY, o)
+	return rope
 
 
 ## Ящик, из которого ещё есть что взять: [что лежит первым, где он в осях судна].

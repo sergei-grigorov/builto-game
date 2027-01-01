@@ -611,4 +611,7 @@ agenda gp 4
 agenda is 4
 agenda u 2
 agenda dh 6
-plunder - 8 =1500
+plunder wcs 2
+plunder rnf 5 =1200
+plunder ug 2
+plunder ath 6 =1500

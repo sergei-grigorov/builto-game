@@ -114,7 +114,7 @@ static func work(a: Agenda, q: Person, m: Dictionary, o: Dictionary) -> Variant:
 	if e.is_empty() or e.job in Agenda.FIXED or e.get("hold", false):
 		return null
 	var was := str(m.job)
-	m.job = e.job
+	m.job = a._now(e)
 	m.affair = int(e.id)
 	var r := _pair(a, q, a.s.person(o), e)
 	if r.is_empty():

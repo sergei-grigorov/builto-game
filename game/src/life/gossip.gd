@@ -51,7 +51,8 @@ func bad(v: Dictionary, what: String, k: int, known := false, info := {}) -> voi
 	_quarrel(id, what == "steal" and (info.get("bulk", false) or k >= 12))
 	if what in Trial.KINDS and not G.folk.trial.charge(v, what, k if known else was - int(v.rep), info, id) and not what in ["kill", "fire"]:
 		Jail.ban(v)
-	_mates(v, what)
+	if not info.get("pact", false):  # на разбой шли по уговору: своим это не новость, см. Plunder
+		_mates(v, what)
 
 
 ## Что за игроком здесь помнят и ещё не простили.

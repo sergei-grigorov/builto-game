@@ -526,6 +526,9 @@ func _sail(t: Dictionary, dt: float) -> void:
 		if t.has("camp"):
 			_strike(t.camp)
 		return
+	if s != null and s.has_meta("grab") and not s.lost and not s.sunk:
+		t.last = G.sky.time  # взяли на абордаж: рейс стоит, пока не отпустят, см. Prize
+		return
 	if s != null and s.driven and not s.lost and not s.sunk and _men.has(t.id) and _hands_on(t) > 0:
 		t.last = G.sky.time  # пока правит чужой, рейс не идёт: отдаст штурвал - судно не прыгнет на всё это время вперёд
 		return  # у штурвала чужой, но команда на месте: разбирается с ним сама, см. Seize
@@ -1621,6 +1624,7 @@ func hail(a: Acts) -> void:
 	G.folk.report.hail(a)
 	G.folk.elder.voyage.hail(a)
 	G.folk.dockside.hail(a)
+	Prize.hail(a)
 	for t: Dictionary in trips:
 		if not t.get("told", false) or float(t.get("hail", 0.0)) <= 0.0 or not is_instance_valid(t.ship):
 			continue
