@@ -57,6 +57,8 @@ func _clean() -> void:
 			G.folk.people.erase(q)
 			q.queue_free()
 	S.mates.clear()
+	S.wages.restore({})
+	S.plunder.restore({})
 	S.store = {}
 	S.depot = Vector3.INF
 	S.foray = Foray.new(S)
@@ -150,9 +152,14 @@ func _n() -> void:
 	_citizen()
 	await _band(9)
 	var air := S.court.air()
+	# За обычное жалованье на соседей не идут, см. run_plunder; за щедрое - кто согласен.
+	T.ok(not S.foray.order("raid", prey, S.mates)[0], "за пять монет на соседей не идут")
+	S.wages._pay = 20
+	S.mates[0].sore = G.sky.time + 5.0
+	S.mates[0].stale = 0.9
 	var r := S.foray.order("raid", prey, S.mates)
 	T.ok(r[0] and S.foray.men().size() < 9, "пошли не все, %d из 9: %s" % [S.foray.men().size(), r[1]])
-	T.ok(S.court.air() < air - 0.2, "дух упал: %.2f -> %.2f" % [air, S.court.air()])
+	T.ok(S.court.air() < air - 0.05, "дух упал: %.2f -> %.2f" % [air, S.court.air()])
 	if not r[0]:
 		return
 	T.ok(await _far(), "вернулись")
@@ -166,8 +173,9 @@ func _o() -> void:
 	await _band(9)
 	T.ok(War.stance(G.folk.elder.village(), prey) == "none", "игрок ничей")
 	var air := S.court.air()
-	var r := S.foray.order("raid", prey, S.mates)
-	T.ok(S.court.air() < air - 0.2, "дух упал: %s" % r[1])
+	S.wages._pay = 20
+	var r := S.foray.order("raid", prey, S.mates, true)
+	T.ok(r[0] and S.court.air() <= air, "дух не вырос: %s" % r[1])
 	if not r[0]:
 		return
 	T.ok(await _far(), "вернулись")
@@ -521,7 +529,7 @@ func _p() -> void:
 	await _band(9)
 	var air := S.court.air()
 	G.sky.time = floorf(G.sky.time) + 0.95
-	var r := S.foray.order("boats", prey, S.mates)
+	var r := S.foray.order("boats", prey, S.mates, true)  # за обычное жалованье - только силой
 	T.ok(r[0] and S.court.air() < air - 0.2, "дух упал: %s" % r[1])
 	if not r[0]:
 		return

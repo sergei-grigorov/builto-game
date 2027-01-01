@@ -68,19 +68,22 @@ func _spare(list: Array) -> Array:
 	return list.filter(func(m: Dictionary) -> bool: return m in s.mates and not m.has("haul_away") and not m.has("held") and not m.get("out", false) and not m.get("weak", false) and not m.get("away", false) and not m.get("wait", false) and s.person(m) != null and not s._aboard(s.person(m)))
 
 
-## Пойдёт ли человек на такое. foe - дело военное, тогда отказываются только земляки той деревни.
-func _agree(m: Dictionary, v: Dictionary, foe: bool) -> bool:
+## Пойдёт ли человек на такое. foe - дело военное, тогда отказываются только земляки той деревни. На мирных - по уговору: см. Plunder.
+func _agree(m: Dictionary, v: Dictionary, foe: bool, kind := "raid") -> bool:
 	if m.village == v.id:
 		return false
-	if foe or m.has("deed"):
-		return true
+	return foe or (_s.get_ref() as Squad).plunder.why(m, v, kind) == ""
+
+
+## Кого спросят, прежде чем послать: и тех, кто сейчас не годен от голода.
+func asked(list: Array) -> Array:
 	var s: Squad = _s.get_ref()
-	var k := 0.45 + 0.3 * Regard.spirit(s) + (0.35 if Court.sly(m) else 0.0) - (0.3 if Exodus.is_sore(m) else 0.0)
-	return float(hash([m.village, m.index, v.id, G.sky.day(), "foray"]) % 1000) / 1000.0 < k
+	var can := _spare(list)
+	return list.filter(func(m: Dictionary) -> bool: return m in can or m in s.mates and m.get("weak", false) and not m.has("held") and not m.has("foray") and s.person(m) != null)
 
 
-## Приказ. Возвращает [вышло ли, ответ людей].
-func order(kind: String, v: Dictionary, list: Array) -> Array:
+## Приказ. Возвращает [вышло ли, ответ людей]. force - гнать и тех, кто не согласен.
+func order(kind: String, v: Dictionary, list: Array, force := false) -> Array:
 	var s: Squad = _s.get_ref()
 	if on():
 		return [false, Lang.t("Люди уже на деле")]
@@ -104,19 +107,23 @@ func order(kind: String, v: Dictionary, list: Array) -> Array:
 		if way == null:
 			_seek.kind = kind
 			_seek.list = list
+			_seek.force = force
 			return [true, Lang.t("Напрямик вода. Ищем дорогу в обход")]
 		if (way as Array).is_empty():
 			return [false, Lang.t("Посуху к ним не пройти")]
 		via = (way as Array).duplicate()
-	var go := men_.filter(func(m: Dictionary) -> bool: return _agree(m, v, foe))
-	var stay := men_.filter(func(m: Dictionary) -> bool: return not m in go)
+	var go := men_.filter(func(m: Dictionary) -> bool: return _agree(m, v, foe, kind))
+	var forced: Array = []
+	if force and not foe:
+		forced = men_.filter(func(m: Dictionary) -> bool: return not m in go and m.village != v.id)  # на родной дом не погнать и силой
+	var stay := men_.filter(func(m: Dictionary) -> bool: return not m in go and not m in forced)
+	if go.size() + forced.size() < NEED:
+		if foe or stay.is_empty():
+			return [false, Lang.t("Идти некому: нужно хотя бы двое") if stay.is_empty() else Lang.t("%s: на такое не пойдём") % names(stay)]
+		return [false, s.plunder.brief(s.plunder.poll(asked(list), v, kind))]
 	if not foe:
-		# Приказ слышали все: на душе скверно и у тех, кто пошёл.
-		s.court.feel(Lang.t("посылаешь на мирных"), -0.4, 6.0)
-		for m: Dictionary in stay:
-			m.stale = clampf(float(m.get("stale", 0.0)) + 0.2, 0.0, 1.3)
-	if go.size() < NEED:
-		return [false, Lang.t("Идти некому: нужно хотя бы двое") if stay.is_empty() else Lang.t("%s: на такое не пойдём") % names(stay)]
+		s.plunder.called(go, stay, forced)
+	go.append_array(forced)
 	var home := G.folk.elder.village()
 	now = {"kind": kind, "v": v.id, "side": War.stance(home, v), "home": home.get("id", ""), "stage": "out", "k": 0.0, "from": G.arr(s.depot if s.depot != Vector3.INF else from), "start": G.arr(from), "at": G.arr(_goal(kind, v, from) if via.is_empty() else _edge(kind, v, from, via)), "via": via.map(func(p: Vector3) -> Array: return G.arr(p)), "got": {}, "cut": 0.0, "saw": false, "n": go.size(), "last": G.sky.time, "id": 1 + (randi() & 0xffffff)}
 	for m: Dictionary in go:
@@ -148,12 +155,14 @@ func _found_way() -> void:
 	var s: Squad = _s.get_ref()
 	var kind: String = _seek.kind
 	var list: Array = (_seek.list as Array).filter(func(m: Dictionary) -> bool: return m in s.mates)
+	var force: bool = _seek.get("force", false)
 	_seek.erase("kind")
 	_seek.erase("list")
+	_seek.erase("force")
 	var v: Dictionary = G.folk.villages.get(_seek.v, {})
 	if on() or v.is_empty():
 		return
-	var r := order(kind, v, list)
+	var r := order(kind, v, list, force)
 	G.say(r[1], "ok" if r[0] else "bad")
 
 
@@ -688,6 +697,8 @@ func _close() -> void:
 	now = {}
 	_spots.clear()
 	_beat.clear()
+	if d.side != "foe" and (d.has("fight") or int(d.get("sunk", 0)) > 0):
+		s.plunder.earned(d.got, s.mates.filter(func(m: Dictionary) -> bool: return int(m.get("foray", 0)) == int(d.id)))
 	for m: Dictionary in s.mates:
 		if m.has("foray"):
 			m.was = m.foray
@@ -1002,12 +1013,13 @@ class Walker extends Brain:
 
 
 func save() -> Dictionary:
-	return {"now": now.duplicate(true), "caught": caught.duplicate(true)}
+	return {"now": now.duplicate(true), "caught": caught.duplicate(true), "pact": (_s.get_ref() as Squad).plunder.save()}
 
 
 func restore(d: Dictionary) -> void:
 	now = (d.get("now", {}) as Dictionary).duplicate(true)
 	caught = (d.get("caught", []) as Array).duplicate(true)
+	(_s.get_ref() as Squad).plunder.restore(d.get("pact", {}))
 	_men = {}
 	_toil.clear()
 	_spots.clear()

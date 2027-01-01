@@ -459,7 +459,7 @@ figures h 2
 figures l 3
 figures m 1.3
 dress msv 1.1
-folks gs 3
+folks e 3
 houses kp 0.8
 houses w:kurna/izba/five/mezon/hata/cottage/cruck 2
 houses w:cape/farm/chalet/fisher/pile/longpile/mud 2
@@ -574,7 +574,6 @@ oars p 3
 wet - 1.5
 
 # Отряд и его быт, 01.01
-folks e 3
 folks c 3
 folks t 3
 folks w 1
@@ -606,3 +605,10 @@ outpost w 5
 outpost p 6
 outpost bf 4
 mess m 2
+agenda ab 4
+agenda cef 4
+agenda gp 4
+agenda is 4
+agenda u 2
+agenda dh 6
+plunder - 8 =1500

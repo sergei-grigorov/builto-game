@@ -29,6 +29,7 @@ var _same := 0  # сколько секунд раздача дел не мен�
 var _was := ""
 var _last := -1.0  # когда у стройки были люди
 var _told := Vector3.INF  # о какой стройке уже сказали
+var _share := {}  # какую долю последней минуты человек строит: дела в очереди меняются, а жильё из-за этого не меняют
 
 
 ## Лес и доски у стройки: запас у отряда один, лежит он в двух местах.
@@ -89,6 +90,19 @@ static func _builds(m: Dictionary) -> bool:
 	return m.job in SITE
 
 
+## Строит ли он всё время, а не зашёл помочь. Закреплённый за стройкой - её человек сразу.
+func _resident(m: Dictionary) -> bool:
+	return float(_share.get(Court.key(m), 0.0)) > (0.35 if has(m) else 0.6)
+
+
+func _count() -> void:
+	for m: Dictionary in s.mates:
+		var k := Court.key(m)
+		var e: Dictionary = s.agenda.by_id(int(m.get("affair", 0)))
+		var at: bool = _builds(m) or not e.is_empty() and e.job in SITE
+		_share[k] = move_toward(float(_share.get(k, 0.0)), 1.0 if at else 0.0, 0.05)
+
+
 func tick() -> void:
 	if s.host != null or s.sea:
 		return
@@ -101,7 +115,8 @@ func tick() -> void:
 	_home()
 	var y := s.yard
 	var l := float(y.o.get("l", 0.0))
-	var hands := s.mates.filter(_builds)
+	_count()
+	var hands := s.mates.filter(_resident)
 	if not hands.is_empty():
 		_last = G.sky.time
 	if y.at == Vector3.INF or l <= Vehicle.BOAT or hands.is_empty():
@@ -115,7 +130,7 @@ func tick() -> void:
 			close()
 		return
 	# Кто остаётся жить в прежнем лагере. Кто идёт с игроком или ушёл по делу, тот в нём и так не живёт.
-	var rest := s.mates.filter(func(m: Dictionary) -> bool: return not _builds(m) and m.job != "follow" and not m.has("foray") and not m.has("held"))
+	var rest := s.mates.filter(func(m: Dictionary) -> bool: return not _resident(m) and m.job != "follow" and not m.has("foray") and not m.has("held"))
 	# Повар кормит прежний лагерь, пока там есть кого кормить.
 	var go := hands.filter(func(m: Dictionary) -> bool: return rest.is_empty() or not Victual.is_cook(s, m)).map(func(m: Dictionary) -> String: return Court.key(m))
 	var now := "%s%s" % [rest.is_empty(), go]

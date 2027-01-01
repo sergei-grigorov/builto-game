@@ -41,6 +41,7 @@ func run(t: Node, seed_v: int) -> void:
 			if s.person(m):
 				s.person(m).queue_free()
 		s.mates.clear()
+		s._boxing = false
 		s.depot = Vector3.INF
 
 

@@ -21,9 +21,10 @@ static func lay(s: Squad, near: Vector3) -> String:
 	s.skiff = {"at": at, "on": 0, "key": Rig.fresh(), "busy": {}, "pay": true}
 	if s.depot == Vector3.INF or s.depot.distance_to(at.origin) > 60.0:
 		s.lodge(at.origin, Squad._ground(at.origin + at.basis.x * 5.0))
-	for m: Dictionary in s.mates:
-		if m.job != "guard":
-			m.job = "boats"
+	var who := (s.mates if s.only.is_empty() else s.only).filter(func(m: Dictionary) -> bool: return m.job != "guard")
+	for m: Dictionary in who:
+		m.job = "boats"
+	s.agenda.told("boats", who, not s.only.is_empty())
 	return ""
 
 

@@ -92,6 +92,7 @@ var cabins := Cabin.new(self)  # дома, которые строит отря�
 var court := Court.new(self)  # провинности, стража и дух людей
 var trade := Errand.new(self)  # казна и торговля по приказу
 var halt := Halt.new(self)  # привал в дороге
+var agenda := Agenda.new(self)  # очередь дел, что важнее и кто на чём
 var vigil := Vigil.new(self)  # судно ждёт, пока игрок далеко
 var setup: Dictionary = {}  # кто и чем сейчас обживает палубу
 var _then := ""  # что делать, когда все вернутся на борт
@@ -130,6 +131,7 @@ var passage := Passage.new(self)  # перевоз большой команды
 var ranks := Ranks.new(self)  # рядовые: работа, еда, перевод в живые и обратно
 var trips := LogTrip.new(self)  # ходки за дальним лесом
 var foray := Foray.new(self)  # набег или суда чужой деревни
+var plunder := Plunder.new(self)  # согласие на разбой и доля добычи
 var over := Crossing.new()  # плоты за добычей на тот берег
 const BY_RAFT: Array[String] = ["own", "make", "stock", "log", "stone", "food", "fiber", "plank", "timber"]
 
@@ -284,7 +286,7 @@ func cant_buy(q: Person) -> String:
 ## Насколько охотно здесь идут с игроком, 0..1. Главное - доброе имя: у чужих соглашается один из шести, в родной деревне почти
 ## каждый. Помогают угощение на столе и размер деревни, мешает слава человека, который бросает своих или служит и нашим, и вашим.
 static func chance(v: Dictionary) -> float:
-	return clampf((-0.25 if v.get("bitter", "") == "riot" else 0.0) + 0.04 + 0.010 * float(v.pop) + 0.0075 * float(v.rep) + 0.14 * float(v.get("kind", 0.0)) - minf(0.25, 0.04 * G.folk.exodus.count) - (0.12 if v.has("told") and G.folk.gossip.sins(v).any(func(a: Dictionary) -> bool: return a.what == "drain") else 0.0), 0.02, 0.96) * G.folk.grudge.lure(v)
+	return clampf((-0.25 if v.get("bitter", "") == "riot" else 0.0) + 0.04 + 0.010 * float(v.pop) + 0.0075 * float(v.rep) + 0.14 * float(v.get("kind", 0.0)) - minf(0.25, 0.04 * G.folk.exodus.count) - (0.12 if v.has("told") and G.folk.gossip.sins(v).any(func(a: Dictionary) -> bool: return a.what == "drain") else 0.0) + G.folk.squad.wages.cheer(), 0.02, 0.96) * G.folk.grudge.lure(v)
 
 
 ## Согласится ли: решает на сутки, но услуга деревне может передумать и сегодня.
@@ -327,6 +329,8 @@ func hire(q: Person, out := {}) -> void:
 			set_role(m, m.role, vessel)
 	else:
 		G.say(Lang.t("%s теперь в твоём отряде: %s") % [q.pname, TRADES[m.trade]], "ok")
+	if wages.pay > Wages.PAY:
+		G.say(Lang.t("%s: договорились, %d монет в неделю") % [q.pname, wages.pay])
 	Dress.keep(q)  # форма - сразу, облачком
 	G.hud.tips.did("squad")
 
@@ -370,6 +374,8 @@ func move(m: Dictionary, to: Squad, role := "") -> String:
 		_free(q)
 	mates.erase(m)
 	to.mates.append(m)
+	for k: String in ["off", "affair", "pin", "stage", "aid"]:
+		m.erase(k)
 	m.job = "follow"
 	m.role = ""
 	if to.sea:
@@ -479,6 +485,7 @@ func order(m: Dictionary, job: String, all := false, at := Vector3.INF) -> void:
 		return
 	if halt.on() and (all or m.has("halt")):
 		halt.go_on()
+	var told := []
 	for o: Dictionary in ((only if not only.is_empty() else mates) if all else [m]):
 		o.near = G.sky.time
 		if o.has("foray"):
@@ -495,6 +502,7 @@ func order(m: Dictionary, job: String, all := false, at := Vector3.INF) -> void:
 		o.erase("back")
 		o.post = G.arr(G.player.global_position)
 		o.erase("deal") if job != "craft" else null
+		told.append(o)
 		var q := person(o)
 		if q and not _aboard(q):
 			if job == "follow":
@@ -505,6 +513,7 @@ func order(m: Dictionary, job: String, all := false, at := Vector3.INF) -> void:
 		depot = at
 	elif not job in ["follow", "stay", "guard"] and (depot == Vector3.INF or camp.is_empty() and depot.distance_to(G.player.global_position) > 60.0):
 		depot = spot(2.5)
+	agenda.told(job, told, not all or not only.is_empty())
 
 
 ## «Ко мне»: начатую мелочь доводят - доносят, что на плече, доделывают последний удар - и бегут. Остальное бросают.
@@ -587,10 +596,12 @@ func tick(dt: float) -> void:
 	yard.tick(1.0)
 	trips.tick()
 	foray.tick()
+	plunder.tick()
 	cabins.tick(1.0)
 	court.tick(1.0)
 	trade.tick()
 	halt.tick()
+	agenda.tick()
 	rowers.resume()
 	Stowage.tick(self)
 	Tare.join(self)
@@ -1727,6 +1738,7 @@ func _advance(was: String, next: String) -> void:
 	for m: Dictionary in mates:
 		if m.job == was:
 			m.job = next
+	agenda.over(was)
 
 
 # --- лагерь
@@ -1864,6 +1876,8 @@ func _camp_step(q: Person) -> Array:
 	if taken and c.get("what", "") == "fire":
 		c = _camp_next(true)  # один разводит огонь, а остальные тем временем берутся за шалаш
 		taken = c.get("what", "") != "hut"
+	if c.is_empty() and not taken:
+		agenda.over("camp")
 	if c.is_empty() or taken:
 		return []
 	var own := camp  # пока несут, лагерь могли снять или разбить в другом месте
@@ -1933,6 +1947,7 @@ func _camped() -> void:
 		return
 	G.say((Lang.t("%s: лагерь расширили, спальных мест хватает всем") if camp.get("grown", false) else Lang.t("%s: лагерь разбит")) % word(), "ok")
 	camp.erase("grown")
+	agenda.over("camp")
 	if not goal.is_empty():
 		for m: Dictionary in mates:
 			if m.job == "own":
@@ -1985,6 +2000,9 @@ func make_camp(at: Vector3, calm := false) -> String:
 	for m: Dictionary in [] if calm else mates if only.is_empty() else only:
 		if m.job in ["follow", "stay", "make"]:  # заготовки подождут крыши: потом к ним вернутся
 			m.job = "own"
+			m.erase("off")
+	if agenda.on() and agenda.of("camp").is_empty():
+		agenda._add("camp")
 	return ""
 
 
@@ -2055,12 +2073,15 @@ func prepare(what: Dictionary, at: Vector3) -> void:
 	goal = what
 	goal.got = 0
 	depot = at
-	for m: Dictionary in mates:
+	var told := []
+	for m: Dictionary in mates if only.is_empty() else only:
 		if m.role != "helm" or vessel == null or ashore:
 			m.job = "make"
+			told.append(m)
 			var q := person(m)
 			if q and not _aboard(q):
 				_free(q)
+	agenda.told("make", told, not only.is_empty())
 
 
 func goal_note() -> String:
@@ -2113,10 +2134,10 @@ func _make(q: Person) -> Array:
 			add("log", int(g.k)), "fn": func() -> void:
 			Rising.done(key)
 			g.busy = int(g.busy) - 1
-			if goal != g:
+			if not agenda.wants(g):
 				return
-			goal.got = int(goal.got) + 1
-			var k := int(goal.k)
+			g.got = int(g.got) + 1
+			var k := int(g.k)
 			var st := {"id": id, "n": 1}
 			match id:
 				"keel":
@@ -3561,7 +3582,7 @@ func save() -> Dictionary:
 				store.erase(id)
 	for e: Array in feast.dish:
 		store[e[0]] = int(store.get(e[0], 0)) + int(e[1])  # что на столе, после загрузки снова на складе
-	return {"tare": tare, "his": (_his + Tare.borne(self)).duplicate(true), "recoat": recoat.save(), "name": name, "form": form.duplicate(true), "loan": loan, "scant": scant, "known": known, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "ranks": ranks.save(), "passage": passage.save(), "beached": boats.filter(func(l: Lighter) -> bool: return l._step == "land").size(), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "scaf": {"o": scaf.get("o", {}), "rid": scaf.get("rid", 0), "at": G.arr(scaf.at), "l": scaf.l} if scaf.has("at") else {}, "goal": goal, "mine": mine, "deals": deals.map(func(o: Dictionary) -> Dictionary: return {"no": o.no, "id": o.id, "n": o.n, "k": o.k, "got": o.got, "work": o.work, "stock": o.get("stock", 0)}), "gifts": gifts, "burial": burial.save(), "yard": yard.save(), "cabins": cabins.save(), "mend": mend.save(), "stock": stock.save(), "breaker": breaker.save(), "strip": strip.save(), "court": court.save(), "trade": trade.save(), "vigil": vigil.save(), "halt": halt.save(), "rafts": over.rafts.duplicate(true), "trips": trips.save(), "foray": foray.save(), "behind": behind.duplicate(true), "wages": wages.save(), "plot": RaftOrder.save(self), "skiff": BoatOrder.save(self), "front": front.save(), "cruise": cruise.save(), "rowing": rowers.cruise.save(), "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire, "lent": camp.get("lent", false), "rest": _unbuilt(), "store": G.arr(camp.store) if camp.has("store") else [], "site": G.arr(camp.site) if camp.has("site") else [], "lent_store": camp.get("lent_store", false)} if not camp.is_empty() else {}, "post": post.save()}
+	return {"tare": tare, "his": (_his + Tare.borne(self)).duplicate(true), "recoat": recoat.save(), "name": name, "form": form.duplicate(true), "loan": loan, "scant": scant, "known": known, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "ranks": ranks.save(), "passage": passage.save(), "beached": boats.filter(func(l: Lighter) -> bool: return l._step == "land").size(), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "scaf": {"o": scaf.get("o", {}), "rid": scaf.get("rid", 0), "at": G.arr(scaf.at), "l": scaf.l} if scaf.has("at") else {}, "goal": goal, "mine": mine, "deals": deals.map(func(o: Dictionary) -> Dictionary: return {"no": o.no, "id": o.id, "n": o.n, "k": o.k, "got": o.got, "work": o.work, "stock": o.get("stock", 0)}), "gifts": gifts, "burial": burial.save(), "yard": yard.save(), "cabins": cabins.save(), "mend": mend.save(), "stock": stock.save(), "breaker": breaker.save(), "strip": strip.save(), "court": court.save(), "trade": trade.save(), "vigil": vigil.save(), "halt": halt.save(), "agenda": agenda.save(), "rafts": over.rafts.duplicate(true), "trips": trips.save(), "foray": foray.save(), "behind": behind.duplicate(true), "wages": wages.save(), "plot": RaftOrder.save(self), "skiff": BoatOrder.save(self), "front": front.save(), "cruise": cruise.save(), "rowing": rowers.cruise.save(), "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire, "lent": camp.get("lent", false), "rest": _unbuilt(), "store": G.arr(camp.store) if camp.has("store") else [], "site": G.arr(camp.site) if camp.has("site") else [], "lent_store": camp.get("lent_store", false)} if not camp.is_empty() else {}, "post": post.save()}
 
 
 func restore(d: Dictionary) -> void:
@@ -3637,3 +3658,4 @@ func restore(d: Dictionary) -> void:
 		if c.get("lent_store", false):
 			camp.lent_store = true
 	post.restore(d.get("post", {}))
+	agenda.restore(d.get("agenda", {}))

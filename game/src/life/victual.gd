@@ -105,7 +105,7 @@ func provide(q: Person) -> Array:
 	if not o.is_empty():
 		var man := s.person(o)
 		return [{"go": man.global_position, "track": man, "r": 2.4, "do": "talk", "t": 1.4, "face": man.global_position, "carry": "", "wait": 40.0, "fn": func() -> void:
-			if not o.job in ["own", "stock"]:
+			if not o.job in ["own", "stock"] and not s.agenda.lends(o):
 				return
 			o.chore = G.sky.time + 0.6
 			var p := s.person(o)
@@ -121,7 +121,7 @@ func _helper(q: Person) -> Dictionary:
 	var bd := 60.0
 	for m: Dictionary in s.mates:
 		var p := s.person(m)
-		if p == null or p == q or m.has("chore") or not m.job in ["own", "stock"] or m.get("away", false) or m.get("out", false) or m.has("foray") or m.has("haul_away") or p.dead or p.state == "sleep":
+		if p == null or p == q or m.has("chore") or not m.job in ["own", "stock"] and not s.agenda.lends(m) or m.get("away", false) or m.get("out", false) or m.has("foray") or m.has("haul_away") or p.dead or p.state == "sleep":
 			continue
 		if str(Squad.LIKE.get(m.role, "hunt") if s.sea else m.get("trade", "hunt")) == "hunt" and p.global_position.distance_to(q.global_position) < bd:
 			bd = p.global_position.distance_to(q.global_position)

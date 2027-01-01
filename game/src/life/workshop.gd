@@ -169,6 +169,7 @@ static func order(s: Squad, id: String, n: int, who: Array, k := 0) -> Array:
 		s.depot = s.spot(2.5)
 	for m: Dictionary in who:
 		enlist(s, m, o)
+	s.agenda.told("craft", who, who.size() < s.mates.size())
 	var need := hands(id, k)
 	var name: String = who[0].name if who.size() == 1 else s.word()
 	if need > s.mates.size():
@@ -285,7 +286,7 @@ static func work(s: Squad, q: Person) -> Array:
 
 ## Одному не поднять: зовёт свободных. Не хватает и вместе с ними - идёт сказать.
 static func _call(s: Squad, q: Person, o: Dictionary, men: Array, need: int) -> Array:
-	var free := s.mates.filter(func(m: Dictionary) -> bool: return m.job in FREE and not m.get("away", false) and not m.get("out", false) and not m.get("watch", false) and s.person(m) != null)
+	var free := s.mates.filter(func(m: Dictionary) -> bool: return (m.job in FREE or s.agenda.lends(m)) and not m.get("away", false) and not m.get("out", false) and not m.get("watch", false) and s.person(m) != null)
 	free.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return s.person(a).global_position.distance_squared_to(q.global_position) < s.person(b).global_position.distance_squared_to(q.global_position))
 	var miss := need - men.size()
 	if free.size() >= miss:
@@ -294,7 +295,7 @@ static func _call(s: Squad, q: Person, o: Dictionary, men: Array, need: int) -> 
 		var names: Array = to.map(func(m: Dictionary) -> String: return str(m.name))
 		return [{"go": mate.global_position, "r": 2.4, "do": "talk", "t": 1.6, "face": mate.global_position, "carry": "", "fn": func() -> void:
 			for m: Dictionary in to:
-				if m.job in FREE:
+				if m.job in FREE or s.agenda.lends(m):
 					enlist(s, m, o)
 			G.say(Lang.t("%s: одному не поднять, беру с собой: %s") % [q.pname, ", ".join(names)], "ok")}]
 	var me := G.player.global_position

@@ -223,6 +223,8 @@ func reasons() -> Array[String]:
 			list.append([float(q[2]) * k / n, q[1], false])
 	if s.wages.gloom() > 0.0:
 		list.append([s.wages.gloom(), Lang.t("задержали жалованье"), false])
+	if s.wages.cheer() > 0.0:
+		list.append([s.wages.cheer(), Lang.t("платишь щедро"), true])
 	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	var out: Array[String] = []
 	for q: Array in list:

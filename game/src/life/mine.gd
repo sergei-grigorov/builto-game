@@ -26,12 +26,13 @@ static func start(s: Squad, id: String, n: int) -> String:
 	var w := G.world
 	var m := mat_of(id)
 	s.mine = {"id": id, "n": n, "got": 0, "seek": true}
-	for o: Dictionary in s.mates:
-		if not o.get("watch", false):
-			o.job = "mine"
-			var q := s.person(o)
-			if q and not s._aboard(q):
-				s._free(q)
+	var who := (s.mates if s.only.is_empty() else s.only).filter(func(o: Dictionary) -> bool: return not o.get("watch", false))
+	for o: Dictionary in who:
+		o.job = "mine"
+		var q := s.person(o)
+		if q and not s._aboard(q):
+			s._free(q)
+	s.agenda.told("mine", who, not s.only.is_empty())
 	var mine := s.mine
 	G.job(func() -> void:
 		var at := vein(w, near, m, SEEK)

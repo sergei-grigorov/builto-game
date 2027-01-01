@@ -283,13 +283,13 @@ func _show() -> void:
 		_box.add_child(Kit.label(Lang.t("Выбрано: %d из %d") % [_pick.size(), _mates_in(places)] if _pick.size() > 1 else str(_pick[0].name), 18, Kit.IV, true))
 		if _pick.size() == 1 or _pick.size() < _s.mates.size():
 			_trades(ship)
+		_aide_rows()
 		if not urgent:
 			_order_rows()
 		_ranks()
 		if not afloat:
 			_purse_rows()
-		if _s.host == null and _s.loan == "" and _s.wages.due >= 0.0:
-			_box.add_child(Kit.wrap(_s.wages.note(), 16, Kit.BAD if _s.wages.owe > 0 else Color(Kit.IV, 0.9)))
+		PlunderPage.pay(self)
 		if _s.host == null and _s.court.mutiny.ask.is_empty() and _s.court.mutiny.riot.is_empty():
 			_rows(Lang.t("Помириться и порадовать"), [[Lang.t("Раздать по %d монеты") % Mutiny.PAY, func() -> void:
 				var bad := _s.court.mutiny.treat()
@@ -304,14 +304,19 @@ func _show() -> void:
 		_land_orders(ship, topic)
 
 
-static var TOPICS: Dictionary = Lang.deep({"land": {"go": "Идти", "camp": "Лагерь", "work": "Работа", "build": "Стройка", "water": "Вода", "men": "Люди"}, "ship": {"sail": "Ход", "water": "Шлюпки", "hold": "Судно", "fight": "Бой", "men": "Люди"}})
+static var TOPICS: Dictionary = Lang.deep({"land": {"go": "Идти", "deeds": "Дела", "camp": "Лагерь", "work": "Работа", "build": "Стройка", "water": "Вода", "men": "Люди"}, "ship": {"sail": "Ход", "water": "Шлюпки", "hold": "Судно", "fight": "Бой", "men": "Люди"}})
 
 
 ## Полоса вкладок над приказами. Возвращает, какая открыта.
 func _topics(kind: String) -> String:
 	_strip.visible = true
 	var on: String = _topic[kind]
+	var queue := _s.agenda.on()  # у команды судна очереди нет
+	if on == "deeds" and not queue:
+		on = "go"
 	for k: String in TOPICS[kind]:
+		if k == "deeds" and not queue:
+			continue
 		var b := Kit.button(TOPICS[kind][k], func() -> void:
 			_topic[kind] = k
 			_show(), k == on)
@@ -435,6 +440,8 @@ func _state(m: Dictionary, s: Squad) -> String:
 		return Court.word(m)
 	if m.get("back", false):
 		what = Lang.t("ждёт тебя")
+	if m.has("aid") and Aide.word(s.agenda, m) != "":
+		what += ", " + Aide.word(s.agenda, m)
 	if int(m.get("team", 0)) > 0:
 		what = Lang.t("гр. %d") % int(m.team) + ", " + what
 	if Exodus.is_sore(m):
@@ -471,12 +478,39 @@ func _trades(ship: Vehicle) -> void:
 				for m: Dictionary in pick:
 					m.trade = r
 					m.job = "own"
+				_s.agenda.told("own", pick, false)
 				_say("%s: %s" % [_names(pick), Squad.TRADES[r]], "ok", true), pick.all(func(m: Dictionary) -> bool: return m.get("trade", "") == r)])
 	_rows(Lang.t("Должность") if _s.sea and ship else Lang.t("Ремесло"), list)
 
 
 static func _names(list: Array) -> String:
 	return ", ".join(list.slice(0, 3).map(func(m: Dictionary) -> String: return m.name)) + (Lang.t(" и ещё %d") % (list.size() - 3) if list.size() > 3 else "")
+
+
+## В помощь: выбранные работают вместе с этим человеком и переходят за ним. Второе касание отпускает.
+func _aide_rows() -> void:
+	var a := _s.agenda
+	if not a.on() or _s.host != null or _pick.size() >= _s.mates.size():
+		return
+	var pick := _pick.duplicate()
+	var list := []
+	for o: Dictionary in _s.mates:
+		if _is_picked(o):
+			continue
+		var on := pick.all(func(m: Dictionary) -> bool: return str(m.get("aid", "")) == Court.key(o))
+		list.append([Aide.to_whom(Agenda.short(o)), func() -> void:
+			var bad := ""
+			for m: Dictionary in pick:
+				if on:
+					Aide.release(a, m)
+				elif bad == "":
+					bad = Aide.put(a, m, o)
+			_say(bad if bad != "" else Lang.t("%s: теперь сам по себе") % _names(pick) if on else "%s: %s" % [_names(pick), Aide.word(a, pick[0])], "bad" if bad != "" else "ok", true), on])
+	_rows(Lang.t("В помощь"), list, 4)
+	for m: Dictionary in _pick.slice(0, 1):
+		var by := Aide.helpers(a, m)
+		if not by.is_empty():
+			_hint(Lang.t("Помогают: %s") % Agenda.names(by, 5))
 
 
 ## Куда послать выбранных: на землю или на своё судно.
@@ -1192,11 +1226,7 @@ func _foray() -> void:
 		_show(), n == i]))
 	var foe := War.stance(G.folk.elder.village(), v) == "foe"
 	_box.add_child(Kit.wrap(Lang.t("Твоя деревня с ней воюет: дома за это не спросят") if foe else Lang.t("Войны с ней нет: люди пойдут нехотя, а отвечать тебе"), 16, Color(Kit.IV, 0.85) if foe else Kit.BAD))
-	var send := func(kind: String) -> void:
-		var r := f.order(kind, v, _s.only if not _s.only.is_empty() else _s.mates)
-		_page = "" if r[0] else _page
-		_say(r[1], "ok" if r[0] else "bad")
-	_rows("", [[Lang.t("Ломать суда"), send.bind("boats")], [Lang.t("Набег"), send.bind("raid")]], 2)
+	PlunderPage.raid(self, v)
 	_back()
 
 
@@ -1272,10 +1302,17 @@ func _land_orders(ship: Vehicle, topic: String) -> void:
 		"go":
 			_rows(Lang.t("Идти"), [[Lang.t("За мной пешком"), _order.bind("follow"), false], [Lang.t("Ждать здесь"), _order.bind("stay")]])
 			_rows("", [[Lang.t("Каждый своим делом"), _order.bind("own")], [Lang.t("Охранять"), _order.bind("guard")]])
+			var rest := _s.agenda.idle(_s.mates if _s.only.is_empty() else _s.only)
+			if _s.agenda.on() and not _s.agenda.list.is_empty() and not rest.is_empty():
+				_rows("", [[Lang.t("За работу: %d") % rest.size(), func() -> void:
+					_s.agenda.resume(rest)
+					_say(Lang.t("%s: возвращаемся к делам") % _s.word())]])
 			_rows(Lang.t("Дело"), [[Lang.t("Чужая деревня..."), func() -> void:
 				_page = "foray"
 				_show(), _s.foray.on()]])
 			_boat_row()
+		"deeds":
+			_box.add_child(DeedsPage.new(_s, _show))
 		"camp":
 			_rows(Lang.t("Лагерь"), [[Lang.t("Разбить здесь") if _s.camp.is_empty() else Lang.t("Снять лагерь"), func() -> void:
 				var had := not _s.camp.is_empty()
@@ -1445,8 +1482,11 @@ func _mining() -> void:
 	if not _s.mine.is_empty():
 		_box.add_child(Kit.wrap(Lang.t("Сейчас: ") + Mine.note(_s.mine), 16))
 		_rows("", [[Lang.t("Бросить шахту"), func() -> void:
-			_s.mine = {}
-			_s.order({}, "own" if not _s.camp.is_empty() else "stay", true)
+			if _s.agenda.on():
+				_s.agenda.cancel(_s.agenda.of("mine"))  # остальные дела ждут своей очереди
+			else:
+				_s.mine = {}
+				_s.order({}, "own" if not _s.camp.is_empty() else "stay", true)
 			_say(Lang.t("Шахту оставили, крепи стоят"))]])
 	var n := int(_many.get("ore", 20))
 	var cnt := []

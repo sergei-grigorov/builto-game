@@ -109,6 +109,7 @@ func _empty() -> void:
 	if not s.camp.is_empty():
 		s.strike_camp()
 	s.store = {}
+	s.agenda.list.clear()  # каждый раздел начинает без прежних приказов
 
 
 ## Нанимают по одному: мест в лагере всякий раз хватает всем.
@@ -438,7 +439,7 @@ func _k() -> void:
 		m.erase("chore")
 		m.fed = G.sky.time
 	hand.trade = "mine"
-	cook.job = "stay"
+	s.order(cook, "stay")
 	cook.post = G.arr(home + Vector3(3, 0, 3))
 	s.store = {"log": 6, "firewood": 20, "fiber": 60}
 	s.feast.dish = []

@@ -14,6 +14,12 @@ static func owner(own: String) -> Squad:
 
 ## Дело «Ставить силки». Всё стоит и проверено - занимается своим.
 static func work(s: Squad, q: Person) -> Array:
+	var out := tend(s, q)
+	return out if not out.is_empty() else s._own(q)
+
+
+## Только сами силки: обойти или поставить ещё.
+static func tend(s: Squad, q: Person) -> Array:
 	var own := tag(s)
 	var out := _round(own, q, s._taken, func(sn: Snares.Snare) -> void: _visit(s, q, sn))
 	if not out.is_empty():
@@ -22,7 +28,7 @@ static func work(s: Squad, q: Person) -> Array:
 	var held := s.in_hand()
 	if h > 5.0 and h < 21.0 and G.snares.of(own).size() + int(held.get("snare", 0)) + int(held.get("snare_big", 0)) < G.snares.most(own):
 		out = _lay(s, q, own)
-	return out if not out.is_empty() else s._own(q)
+	return out
 
 
 ## Пора ли проверить: утром и вечером, а забытый - в любой светлый час.

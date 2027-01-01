@@ -81,6 +81,8 @@ func label(q: Person) -> String:
 	if s.host:
 		return s.host.label(q, m) + (", " + Lang.t("спит") if q.state == "sleep" else "")
 	var t: String = "%s, %s" % [Squad.TRADES.get(m.get("trade", ""), Lang.t("спутник")), Workshop.note(s, m) if m.job == "craft" else Rowers.word(s, m) if m.job == "cutter" else Squad.JOBS.get(m.job, "")]
+	if m.has("aid"):
+		t += ", " + Aide.word(s.agenda, m)
 	if s.sea:
 		t = Squad.ROLES[m.role] + (Lang.t(", на берегу за припасами") if shore else "")
 	if not chore.is_empty():
@@ -525,7 +527,7 @@ func _drive(q: Person, dt: float) -> Array:
 			if q._steps.is_empty() and not gone and not s.post.has(m):
 				q._steps = s.feast.build(q)
 			if q._steps.is_empty():
-				q._steps = s.work(q, job)
+				q._steps = s.agenda.work(q, job)
 			if q._steps.is_empty() and not gone and job == "own" and not s.sea and not s.camp.is_empty() and G.flat(q.global_position - (s.camp.at as Vector3)).length() > 24.0:
 				q._steps = _to_camp()  # дел нет, а лагерь уже в другом месте: идёт к своим, а не стоит на старом кострище
 			# Устают от дела, а не от безделья: иначе свободный полдня «отдыхает».

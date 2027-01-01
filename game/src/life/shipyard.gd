@@ -165,7 +165,7 @@ func set_opt(k: String, v: Variant) -> void:
 
 
 ## Приказ сделать этап. Возвращает подсказку, если начать пока нельзя.
-func want(st: String, first := false) -> String:
+func want(st: String, first := false, call := true) -> String:
 	o.on[st] = true
 	(o.get("skip", {}) as Dictionary).erase(st)
 	_said.clear()
@@ -179,7 +179,8 @@ func want(st: String, first := false) -> String:
 	elif first:
 		line.erase(st)
 		line.push_front(st)
-	hands("ship")
+	if call:
+		hands("ship")
 	replan()
 	ver += 1
 	return Draft.why(st, ship(), o)
@@ -328,16 +329,19 @@ func recount(st: String) -> Array:
 ## Кого позвать к судну: всех, кто на земле, или выбранных.
 func hands(job: String) -> void:
 	halt = false
+	var told := []
 	for m: Dictionary in s.only if not s.only.is_empty() else s.mates:
 		m.near = G.sky.time
 		m.erase("lull")
 		if s.ashore and m.get("watch", false):
 			continue
+		told.append(m)
 		if m.job != job:
 			m.job = job
 			var q := s.person(m)
 			if q and not s._aboard(q):
 				s._free(q)
+	s.agenda.told(job, told, not s.only.is_empty())
 
 
 const CRAFT: Array[String] = ["ship", "timber", "keel", "ribs", "skin", "deck"]
@@ -761,7 +765,7 @@ func _finished(st: String) -> void:
 		o.sew = (o.get("sew", []) as Array).filter(func(q: Array) -> bool: return q[0] != st)
 		G.say(Lang.t("%s: разобрано, %s") % [s.word(), Lang.low(Draft.NAME[st])], "ok")
 		if again:
-			want(st, true)
+			want(st, true, false)  # люди уже здесь, а кого послали на другое дело, того не зовут
 		else:
 			replan()
 		return
@@ -957,6 +961,9 @@ func _work(q: Person) -> Array:
 		shop.yard = self
 		G.folk.add_child(shop)
 		shop.settle(clampi(ceili(men() / 3.0), 1, 3))
+	var own := s.agenda.stage_work(q)  # закреплён за этапом или помогает тому, кто на нём: сперва это
+	if not own.is_empty():
+		return own
 	var joined := _join(q)
 	if not joined.is_empty():
 		return joined
@@ -1196,6 +1203,8 @@ func _hunt(q: Person, id: String) -> Array:
 
 ## Впрок: пока остальные заняты, готовят то, что понадобится дальше по очереди.
 func _ahead(q: Person) -> Array:
+	if s.agenda.lean:
+		return []  # впрок - когда и на других делах рук хватает
 	var need := {}
 	for st: String in line:
 		if lack.has(st):
@@ -2061,7 +2070,10 @@ func _stall() -> void:
 			halt = false
 			lack.clear()
 			_said.clear()
-			hands("ship")
+			if s.agenda.on():
+				s.agenda.rouse()  # вернутся те, кто не занят другим приказом
+			else:
+				hands("ship")
 		else:
 			_recall()
 		return
