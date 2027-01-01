@@ -189,8 +189,8 @@ static func skin(h: Dictionary) -> float:
 
 
 ## Ближнее место, куда из лодки у p выходят ногами: сухо, не обрыв, и вброд туда нигде не выше пояса. skip - сколько от p занято корпусом.
-## INF - берега рядом нет, и выходить тут некуда.
-static func landing(p: Vector3, far := 12.0, skip := 0.0) -> Vector3:
+## INF - берега рядом нет, и выходить тут некуда. wade - глубже этого вброд не идут.
+static func landing(p: Vector3, far := 12.0, skip := 0.0, wade := 0.95) -> Vector3:
 	var w := Dockside.mirror(p)
 	var r := skip + 0.6
 	while r <= far:
@@ -205,7 +205,7 @@ static func landing(p: Vector3, far := 12.0, skip := 0.0) -> Vector3:
 			var ok := true
 			var k := skip
 			while k < r and ok:
-				ok = Dockside._deep(p + d * k) < 0.95
+				ok = Dockside._deep(p + d * k) < wade
 				k += 0.6
 			if ok:
 				return Vector3(o.x, y, o.z)

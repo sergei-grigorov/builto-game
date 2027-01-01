@@ -64,7 +64,8 @@ func _ready() -> int:
 
 ## Ждать, пока сготовят want кусков; отдаёт, что делал повар.
 func _watch(t: Node, want: int, limit := 70.0) -> Dictionary:
-	var seen := {"most": 0, "fires": 0}
+	var seen := {"most": 0, "fires": 0, "done": 0}
+	var ready := [_ready()]
 	Engine.time_scale = 3.0
 	await t.till(func() -> bool:
 		G.sky.time = floorf(G.sky.time) + minf(fposmod(G.sky.time, 1.0), 0.5)
@@ -75,6 +76,8 @@ func _watch(t: Node, want: int, limit := 70.0) -> Dictionary:
 		for f: Fire in _fires():
 			seen.most = maxi(seen.most, f.slots.size())
 		seen.fires = maxi(seen.fires, _fires().size())
+		seen.done += maxi(0, _ready() - ready[0])
+		ready[0] = _ready()
 		return _ready() >= want, limit)
 	Engine.time_scale = 1.0
 	return seen
@@ -176,8 +179,8 @@ func _t(t: Node) -> void:
 	print("    костры: ", all.map(func(f: Fire) -> String: return "%s на %s горит %s, угли %.0f, кусков %d, до середины %.1f" % [f.kind, f.on, f.lit, f.coals, f.slots.size(), f.global_position.distance_to(o)]), " люди ", s.mates.slice(0, 5).map(func(m: Dictionary) -> String: return "%s %s" % [m.trade, s.person(m)._steps.map(func(e: Dictionary) -> String: return e.do) if s.person(m) else "нет"]))
 	t.ok(w.fires == 2, "двадцать ртов: костров %d" % w.fires)
 	t.ok(gap >= Kitchen.GAP and bed >= Kitchen.GAP - 0.2, "не впритирку: между кострами %.1f м, до лежанки %.1f м" % [gap, bed])
-	# Часть уже съели: считают, сколько сырого ушло на огонь, а не сколько лежит готового.
-	var made: int = 24 - s.count("meat") - all.reduce(func(n: int, f: Fire) -> int: return n + f.slots.size(), 0)
+	# Часть уже съели, а повар тем временем добыл ещё: считают, сколько кусков сняли с огня готовыми.
+	var made: int = w.done
 	t.ok(made >= 20, "сготовили %d" % made)
 
 

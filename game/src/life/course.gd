@@ -152,6 +152,110 @@ static func _mend(p: Vector2, way: Array, need: float) -> Array:
 	return out
 
 
+## Готовую дорогу отводят от валунов и скал в воде: дно под ними глубокое, и расчёт по глубине их не видит, а нос шлюпки - вполне.
+## gone - что из них уже сколото, см. Flora.gone. Негде обойти - оставляют, как было. Для рабочего потока.
+static func skirt(from: Vector3, way: Array, need: float, wide: float, gone: Dictionary) -> Array:
+	var stones := _stones(from, way, need, wide + 8.0, gone)
+	if stones.is_empty():
+		return way
+	var out := []
+	var a := G.flat(from)
+	var tight := maxf(wide - 0.8, wide * 0.6)  # с запасом не разойтись - впритирку
+	for w: Vector3 in way:
+		var b := _aside(G.flat(w), stones, need, wide)
+		if b == Vector2.INF:
+			b = _aside(G.flat(w), stones, need, tight)
+			b = G.flat(w) if b == Vector2.INF else b
+		var left := stones.duplicate()
+		for k in 12:
+			var hit := _hit(a, b, left, wide)
+			if hit.is_empty():
+				break
+			var q := _by(a, b, hit, stones, need, wide)
+			if q == Vector2.INF and not _hit(a, b, [hit], tight).is_empty():
+				q = _by(a, b, hit, stones, need, tight)
+			if q == Vector2.INF:
+				left.erase(hit)  # мимо этого иначе не пройти, но за ним могут быть другие
+				continue
+			out.append(Vector3(q.x, w.y, q.y))
+			a = q
+		out.append(Vector3(b.x, w.y, b.y))
+		a = b
+	return out
+
+
+## Камни у дороги, которые торчат выше, чем ходит киль: [[где, радиус]].
+static func _stones(from: Vector3, way: Array, need: float, far: float, gone: Dictionary) -> Array:
+	var cells := {}
+	var a := G.flat(from)
+	for w: Vector3 in way:
+		var b := G.flat(w)
+		var n := maxi(1, ceili(a.distance_to(b) / 8.0))
+		for i in n + 1:
+			var q := a.lerp(b, float(i) / n)
+			for x in range(floori((q.x - far) / Flora.CELL), floori((q.x + far) / Flora.CELL) + 1):
+				for z in range(floori((q.y - far) / Flora.CELL), floori((q.y + far) / Flora.CELL) + 1):
+					cells[Vector2i(x, z)] = true
+		a = b
+	var out := []
+	for c: Vector2i in cells:
+		var raw: Variant = G.world.scatter(c.x, c.y, Flora.CELL)
+		for i in raw.size() / 8:
+			var o: int = i * 8
+			var d: Dictionary = FloraDefs.LIST[int(raw[o + 6])]
+			if d.t != "rock" or gone.has("%d" % int(raw[o + 7])):
+				continue
+			var big := float(raw[o + 3])
+			var r := float(d.r) * big
+			var deep := G.world.water_level(raw[o], raw[o + 2]) - float(raw[o + 1])
+			if deep > 0.1 and deep - (float(d.h) * big if d.has("h") else r * 1.3) < need:
+				out.append([Vector2(raw[o], raw[o + 2]), r])
+	return out
+
+
+## Первый камень, который корпус заденет на этом отрезке. Того, у которого уже стоят, не считают: от него как раз и уходят.
+static func _hit(a: Vector2, b: Vector2, stones: Array, wide: float) -> Array:
+	var best := []
+	var least := INF
+	var d := (b - a).normalized()
+	for s: Array in stones:
+		var t := ((s[0] as Vector2) - a).dot(d)
+		if t <= 0.0 or t >= least or (s[0] as Vector2).distance_to(Geometry2D.get_closest_point_to_segment(s[0], a, b)) >= float(s[1]) + wide:
+			continue
+		least = t
+		best = s
+	return best
+
+
+## Точка сбоку от камня, через которую его обходят: ближе к прежней дороге - лучше, и чтобы за ней не ждал другой.
+static func _by(a: Vector2, b: Vector2, s: Array, stones: Array, need: float, wide: float) -> Vector2:
+	var n := (b - a).normalized().orthogonal()
+	var at := Geometry2D.get_closest_point_to_segment(s[0], a, b)
+	var best := Vector2.INF
+	var least := INF
+	for side: float in [1.0, -1.0]:
+		for more: float in [0.4, 1.5, 3.0, 5.0, 8.0]:
+			var q := (s[0] as Vector2) + n * side * (float(s[1]) + wide + more)
+			var cost := q.distance_to(at) + (30.0 if not _hit(q, b, stones, wide).is_empty() else 0.0)
+			if cost < least and _hit(a, q, stones, wide).is_empty() and _free(a, q, need) and _free(q, b, need):
+				least = cost
+				best = q
+	return best
+
+
+## Сама точка дороги легла на камень: сдвигают её рядом.
+static func _aside(p: Vector2, stones: Array, need: float, wide: float) -> Vector2:
+	var near := func(q: Vector2) -> bool: return stones.any(func(s: Array) -> bool: return q.distance_to(s[0]) < float(s[1]) + wide)
+	if not near.call(p):
+		return p
+	for r: float in [1.5, 3.0, 5.0, 8.0]:
+		for i in 12:
+			var q := p + Vector2.from_angle(i * TAU / 12.0) * r
+			if _deep(q) >= need and not near.call(q):
+				return q
+	return Vector2.INF
+
+
 static func _long(way: Array) -> float:
 	var s := 0.0
 	for i in range(1, way.size()):

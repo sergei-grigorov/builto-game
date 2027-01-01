@@ -32,6 +32,7 @@ var _most := 1.0  # сколько парусов велел нести игро
 var _creeps := false  # рядом берег, который ещё строится: самым малым
 var _shut: Array = []  # где корпус уже не прошёл
 var _tries := 0
+var _held := Vector3.INF  # где застряли в прошлый раз
 var _coast := ""  # что стояло у воды, когда меряли дорогу
 var _waits := -1
 var _wake := 0.0
@@ -164,6 +165,7 @@ func drop() -> void:
 	_creeps = false
 	_shut = []
 	_tries = 0
+	_held = Vector3.INF
 	_waits = -1
 	_wake = 0.0
 	_t = 0.0
@@ -225,7 +227,11 @@ func _next(v: Vehicle) -> void:
 	var fn := maker
 	var ask := {"k": what.k, "yaw": what.yaw, "towns": towns(from), "keep": _keep}
 	var room := _room(v)
-	G.ask(j, "got", func() -> Dictionary: return _count(fn, from, ask, room))
+	var gone := G.flora.gone.duplicate()
+	G.ask(j, "got", func() -> Dictionary:
+		var got := _count(fn, from, ask, room)
+		got.way = Course.skirt(from, got.way, room[-1][0], room[-1][1], gone)
+		return got)
 
 
 ## Что знают о деревнях вокруг. Где у них вода, знают не про все: остальным досчитает поток.
@@ -334,12 +340,13 @@ func _round(j: Dictionary, from: Vector3, pts: Array, v: Vehicle) -> bool:
 	var list := pts.duplicate()
 	j.list = list
 	var room: Array = _room(v)[-1]
+	var gone := G.flora.gone.duplicate()
 	G.ask(j, "got", func() -> Array:
 		if not soon.is_empty():
 			var far := _clear(from, list, walls + soon, room[0], room[1])
 			if not far.is_empty():
-				return far  # дальше от берега, где вот-вот встанет пристань
-		return _clear(from, list, walls, room[0], room[1]))
+				return Course.skirt(from, far, room[0], room[1], gone)  # дальше от берега, где вот-вот встанет пристань
+		return Course.skirt(from, _clear(from, list, walls, room[0], room[1]), room[0], room[1], gone))
 	return true
 
 
@@ -444,7 +451,13 @@ func _dead() -> void:
 ## Корпусом здесь не пролезли. true - ищут другую дорогу.
 func balk() -> bool:
 	var v := hull()
-	if not _under or v == null or way.is_empty() or _tries >= TRIES:
+	if not _under or v == null or way.is_empty():
+		return false
+	if _held == Vector3.INF or G.flat(_held - v.global_position).length() > 25.0:
+		_tries = 0  # то место давно позади, это другое
+		_shut = []
+	_held = v.global_position
+	if _tries >= TRIES:
 		return false
 	_tries += 1
 	var d := (((way[0] as Vector3) - v.global_position) * Vector3(1, 0, 1)).normalized()

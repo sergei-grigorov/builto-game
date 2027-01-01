@@ -932,7 +932,7 @@ static func _round(by: Vector3, to: Vector3) -> Vector3:
 	for n: Node in G.game.vehicles.get_children():
 		var o := n as Vehicle
 		if o and not o.lost and not o.sunk and o.global_position.distance_to(to) > 0.5 and G.flat(o.global_position - by).length() < 9.0 + o._len * 0.5:
-			return Boarding.landing(by, 14.0, 0.0)
+			return Boarding.landing(by, 14.0, 0.0, 1.35)  # у борта стоят и поглубже пояса: место уже выбрано
 	return Vector3.INF
 
 

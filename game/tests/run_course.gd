@@ -1,6 +1,6 @@
 extends RefCounted
 ## Ход одной командой, один расчёт без людей и судов: мир настоящий, а игры нет. Буквы: r - вниз и вверх по реке до конца, w - в море на
-## восемь сторон, l - до земли, a - вдоль берега, p - до порта и до поселения, q - приказ из странного места, i - ещё и карты ходов в
+## восемь сторон, l - до земли, a - вдоль берега, p - до порта и до поселения, q - приказ из странного места, k - мимо валунов в русле, i - ещё и карты ходов в
 ## /tmp/course. Судно с осадкой 2 м и шлюпка, миры - сид из строки и ещё 11 и 23.
 
 const CRAFT: Array = [["судно", 2.2, 4.0], ["шлюпка", 0.5, 1.5]]  # имя, сколько воды нужно, сколько места в стороны
@@ -17,7 +17,7 @@ var pics := false
 func run(t: Node, seed_v: int) -> void:
 	T = t
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "rwlapq"
+	var only: String = a[3] if a.size() > 3 else "rwlapqk"
 	pics = only.contains("i")
 	for sd: int in [seed_v, 11, 23] if a.size() < 5 else [seed_v]:
 		sid = sd
@@ -345,6 +345,37 @@ func _r() -> void:
 			T.ok(a.dot(b) < -0.2, "    вверх и вниз - в разные стороны: %.2f" % a.dot(b))
 			if got.up.end == "sea":
 				T.ok(_long(got.down.way) < _long(got.up.way) + 250.0, "    вниз ближе, чем вверх: %.0f и %.0f м" % [_long(got.down.way), _long(got.up.way)])
+
+
+## Валуны и скалы в реке: до обхода дорога их задевает, после - нет, и на мель из-за них не уходит.
+func _k() -> void:
+	for boat: Array in CRAFT:
+		var hits := [0, 0]
+		var ms := 0.0
+		var bad := []
+		var seen := 0
+		for at: Vector3 in _rivers(4, boat[1]):
+			for k: String in ["down", "up"]:
+				var w: Array = _walk(at, {"k": k, "yaw": 0.0, "towns": []}, boat, 60).way
+				for i in range(1, w.size(), 12):
+					var part := w.slice(i, i + 12)
+					var u := Time.get_ticks_usec()
+					var got := Course.skirt(w[i - 1], part, boat[1], boat[2], {})
+					ms = maxf(ms, (Time.get_ticks_usec() - u) / 1000.0)
+					var stones := Course._stones(w[i - 1], got, boat[1], boat[2] + 8.0, {})
+					seen += stones.size()
+					for j in 2:
+						var all := _every([w[i - 1]] + [part, got][j], 1.0)
+						for s: Array in stones:
+							if all.slice(8).any(func(p: Vector2) -> bool: return p.distance_to(s[0]) < float(s[1]) + boat[2] - 1.0):
+								hits[j] += 1
+								if j == 1:
+									bad.append((s[0] as Vector2).round())
+					var low: Array = _every(got, 2.0).filter(func(p: Vector2) -> bool: return _deep(p) < boat[1] - 0.15)
+					if not low.is_empty() and got != part:
+						bad.append("мелко у %s" % low[0].round())
+		# Судну в узком русле порой и не разойтись: там оно идёт впритирку.
+		T.ok(hits[1] <= hits[0] * (0.1 if boat[0] == "шлюпка" else 0.4) and not bad.any(func(b: Variant) -> bool: return b is String), "%s: камней у дороги %d, задевали %d, теперь %d %s, дольше всего %.0f мс" % [boat[0], seen, hits[0], hits[1], bad.slice(0, 4), ms])
 
 
 func _along_way(w: Array, r: float) -> Vector3:

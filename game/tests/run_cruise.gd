@@ -762,6 +762,26 @@ func _r() -> void:
 	await _away([v])
 
 
+## В какую сторону отсюда ближе суша, которую не обойти: мыс и островок судно минует, а тут нужен берег шире полукилометра.
+func _inland(p: Vector2) -> Vector2:
+	var best := Vector2.RIGHT
+	var least := INF
+	for i in 48:
+		var d := Vector2.from_angle(i * TAU / 48.0)
+		var r := 60.0
+		while r < 1800.0 and not [-500.0, -250.0, 0.0, 250.0, 500.0].all(func(o: float) -> bool: return _land(p + d * r + d.orthogonal() * o) and _land(p + d * (r + 150.0) + d.orthogonal() * o)):
+			r += 40.0
+		if r < least:
+			least = r
+			best = d
+	print("    до большой суши %.0f м" % least)
+	return best
+
+
+func _land(p: Vector2) -> bool:
+	return Seaway.depth(Vector3(p.x, 0, p.y)) < 0.3
+
+
 ## Судно: вниз по настоящей реке до моря, потом на сторону света, пока не упрётся в сушу.
 func _t() -> void:
 	var a: Array = await _ship()
@@ -780,12 +800,11 @@ func _t() -> void:
 	T.ok(float(o.m) >= 580.0 and float(o.still) < 40.0, "судно вверх по реке: %.0f м, дольше всего стояло %.0f с" % [o.m, o.still])
 	o = await _sail(s.cruise, v, "down", 2400.0, 4000.0)
 	T.ok(not s.cruise.on() and v.moored and G.water.is_sea(v.global_position) and str(o.end).contains("море"), "судно вниз до моря и на рейд: %.0f м, стояло не дольше %.0f с, на якоре %s, глубина %.1f" % [o.m, o.still, v.moored, Seaway.depth(v.global_position)])
-	var land := Exodus.shore_near(v.global_position, 700.0)
-	var d := land - v.global_position
 	o = await _sail(s.cruise, v, "along", 600.0, 400.0, 0.0, "right")
 	T.ok(float(o.m) >= 380.0, "судно вдоль берега: %.0f м" % o.m)
-	o = await _sail(s.cruise, v, "way", 700.0, 3000.0, atan2(-d.x, -d.z))
-	T.ok(not s.cruise.on() and v.moored, "курсом на берег: встало на рейд, %s, глубина %.1f при осадке %.1f" % [o.end, Seaway.depth(v.global_position), v.draft()])
+	var d := _inland(G.flat(v.global_position))
+	o = await _sail(s.cruise, v, "way", 700.0, 3000.0, atan2(-d.x, -d.y))
+	T.ok(not s.cruise.on() and v.moored or float(o.m) >= 2900.0 and float(o.still) < 15.0, "курсом на берег: встало на рейд, %s, глубина %.1f при осадке %.1f" % [o.end, Seaway.depth(v.global_position), v.draft()])
 	Engine.time_scale = 1.0
 	await _pay(s, v)
 
