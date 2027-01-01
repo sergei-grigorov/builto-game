@@ -3,7 +3,7 @@ extends RefCounted
 ## подсказывает свой простой расчёт: точки по открытой глубокой воде. Буквы: b - шлюпка с тремя гребцами проходит три куска подряд и в
 ## конце стоит на якоре, e - то же с плотом на буксире и второй шлюпкой следом, s - судно с рулевым, c - отмена каждым из способов,
 ## k - перегородили путь: обходят, а негде - встают, u - кнопки на экране, w - запись и загрузка, r - шлюпка по настоящей
-## реке и морю, расчёт Course.leg, t - то же судно.
+## реке и морю, расчёт Course.leg, t - то же судно, g - бриг.
 const A := preload("res://tests/run_asked.gd")
 
 var T: Node
@@ -25,7 +25,7 @@ func run(t: Node, seed_v: int) -> void:
 		t.ok(false, "берега с глубиной рядом нет: проверять негде")
 		return
 	var a := OS.get_cmdline_user_args()
-	for c: String in a[3] if a.size() > 3 else "besckuwrt":
+	for c: String in a[3] if a.size() > 3 else "besckuwrtg":
 		print("--- ", c)
 		await call("_" + c)
 	Cruise.maker = Course.leg
@@ -727,6 +727,9 @@ func _sail(c: Cruise, v: Vehicle, k: String, most: float, far: float, yaw := 0.0
 		else:
 			o.idle = float(o.idle) + dt
 			o.still = maxf(float(o.still), float(o.idle))
+			if float(o.idle) > 4.0 and float(o.get("said", 0.0)) < float(o.t) - 10.0:
+				o.said = o.t
+				print("      стоит у %s: глубина %.1f, касается %s, скорость %.2f, следующая точка в %.0f м" % [v.global_position.snappedf(0.1), Seaway.depth(v.global_position), Pilot.touched(v), v.linear_velocity.length(), G.flat((c.way[0] as Vector3) - v.global_position).length() if not c.way.is_empty() else -1.0])
 	o.end = "идёт" if c.on() else str(Array(G.told).slice(-1))
 	print("    %s: %.0f м за %.0f с, дольше всего стояли %.0f с, меньше всего под килем %.1f м, %s" % [k, o.m, o.t, o.still, o.low, o.end])
 	return o
@@ -783,5 +786,28 @@ func _t() -> void:
 	T.ok(float(o.m) >= 380.0, "судно вдоль берега: %.0f м" % o.m)
 	o = await _sail(s.cruise, v, "way", 700.0, 3000.0, atan2(-d.x, -d.z))
 	T.ok(not s.cruise.on() and v.moored, "курсом на берег: встало на рейд, %s, глубина %.1f при осадке %.1f" % [o.end, Seaway.depth(v.global_position), v.draft()])
+	Engine.time_scale = 1.0
+	await _pay(s, v)
+
+
+## Бриг: по реке вверх, докуда пускает осадка, и обратно к морю. Не пустила - честно встаёт на якорь, а не мечется.
+func _g() -> void:
+	var a: Array = await _ship("brig", 6)
+	var s: Squad = a[0]
+	var v: Vehicle = a[1]
+	var at := _river_at(G.folk.around(v.global_position, 1)[0].p, v.draft() + 1.0)
+	if at == Vector3.INF:
+		T.ok(false, "реки по осадке %.1f рядом нет" % v.draft())
+		return
+	v.global_position = at + Vector3(0, v.global_position.y - G.world.water_level(v.global_position.x, v.global_position.z), 0)
+	v.linear_velocity = Vector3.ZERO
+	_beside(v)
+	await T.sec(6.0)
+	print("    осадка %.1f, длина %.0f" % [v.draft(), v._len])
+	Engine.time_scale = 3.0
+	var o: Dictionary = await _sail(s.cruise, v, "up", 700.0, 300.0)
+	T.ok(float(o.m) >= 280.0 or not s.cruise.on() and v.moored, "бриг вверх по реке: %.0f м, дольше всего стоял %.0f с, %s" % [o.m, o.still, o.end])
+	o = await _sail(s.cruise, v, "down", 1200.0, 4000.0)
+	T.ok(not s.cruise.on() and v.moored, "и вниз: %.0f м, %s" % [o.m, o.end])
 	Engine.time_scale = 1.0
 	await _pay(s, v)

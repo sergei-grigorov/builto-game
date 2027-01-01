@@ -286,7 +286,12 @@ func _take() -> void:
 				if j.got != j.list:
 					_bend(j.list, j.got, v)
 			elif not _shut.is_empty():
-				_jammed()
+				if crew and _tries < TRIES:
+					# В узкой реке в обход не пройти, а держать могло и плывущее бревно: отходят кормой и пробуют снова.
+					_shut = []
+					v.heave(((v.global_position - (way[0] as Vector3)) * Vector3(1, 0, 1)).normalized() if not way.is_empty() else v.global_basis.z)
+				else:
+					_jammed()
 
 
 ## Дорогу провели иначе. Пока её меряли, часть точек was уже прошли: назад к ним не возвращаются.

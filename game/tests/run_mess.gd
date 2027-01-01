@@ -176,7 +176,9 @@ func _t(t: Node) -> void:
 	print("    костры: ", all.map(func(f: Fire) -> String: return "%s на %s горит %s, угли %.0f, кусков %d, до середины %.1f" % [f.kind, f.on, f.lit, f.coals, f.slots.size(), f.global_position.distance_to(o)]), " люди ", s.mates.slice(0, 5).map(func(m: Dictionary) -> String: return "%s %s" % [m.trade, s.person(m)._steps.map(func(e: Dictionary) -> String: return e.do) if s.person(m) else "нет"]))
 	t.ok(w.fires == 2, "двадцать ртов: костров %d" % w.fires)
 	t.ok(gap >= Kitchen.GAP and bed >= Kitchen.GAP - 0.2, "не впритирку: между кострами %.1f м, до лежанки %.1f м" % [gap, bed])
-	t.ok(_ready() >= 20, "сготовили %d" % _ready())
+	# Часть уже съели: считают, сколько сырого ушло на огонь, а не сколько лежит готового.
+	var made: int = 24 - s.count("meat") - all.reduce(func(n: int, f: Fire) -> int: return n + f.slots.size(), 0)
+	t.ok(made >= 20, "сготовили %d" % made)
 
 
 func _x(t: Node) -> void:

@@ -31,6 +31,7 @@ func run(t: Node, seed_v: int) -> void:
 		t.ok(P.bag.take("coin", Squad.FEE), "нанят: " + q.pname)
 		s.hire(q)
 	t.ok(s.mates.size() == 4, "в отряде %d" % s.mates.size())
+	s.store = {"bread": 90}  # сытые: иначе повар бросит стройку и пойдёт за едой
 	# Идут следом.
 	var c: Vector3 = await Y._flat(t)
 	await t.put(c + Vector3(0, 0.4, 0))
