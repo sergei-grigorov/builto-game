@@ -49,12 +49,17 @@ func _band(t: Node, n: int, store: Dictionary) -> void:
 		s.mates.append({"village": v.id, "index": 40 + i, "name": "Мирон%d" % i, "trade": "cook" if i == 0 else "guard", "role": "", "job": "own", "work": "hunter", "fed": G.sky.time, "use": G.sky.time, "tired": 0.0, "at": G.arr(o), "post": G.arr(o + Vector3(18, 0, 0)), "since": G.sky.time, "near": G.sky.time})
 	s.camp = {"at": o, "huts": 99, "ids": [], "fire": true, "slung": true}
 	s.depot = t.ground(o.x + 4.0, o.z - 2.0)
-	s.store = store.merged({"arrow": 9, "bread": 11})
+	s.store = store.merged({"arrow": 9})
 	await t.sec(1.2)
 
 
 func _fires() -> Array:
 	return G.fires.list.filter(func(f: Fire) -> bool: return not f.folk and f.global_position.distance_to(o) < 40.0)
+
+
+## Жареного всего: на складе и на столе.
+func _ready() -> int:
+	return s.count("meat_cooked") + s.feast.dish.reduce(func(n: int, e: Array) -> int: return n + (int(e[1]) if e[0] == "meat_cooked" else 0), 0)
 
 
 ## Ждать, пока сготовят want кусков; отдаёт, что делал повар.
@@ -70,7 +75,7 @@ func _watch(t: Node, want: int, limit := 70.0) -> Dictionary:
 		for f: Fire in _fires():
 			seen.most = maxi(seen.most, f.slots.size())
 		seen.fires = maxi(seen.fires, _fires().size())
-		return s.count("meat_cooked") >= want, limit)
+		return _ready() >= want, limit)
 	Engine.time_scale = 1.0
 	return seen
 
@@ -91,8 +96,9 @@ func _s(t: Node) -> void:
 	var f := _made("campfire", "spit", 400.0, true, t.ground(o.x + 9.0, o.z + 6.0))
 	await _band(t, 3, {"meat": 5, "log": 4})
 	await t.put(f.global_position + Vector3(3, 0.6, 0))
-	var w := await _watch(t, 5)
-	t.ok(s.count("meat_cooked") == 5 and s.count("meat") == 0, "готовит на костре игрока: %d из 5, на вертеле до %d" % [s.count("meat_cooked"), w.most])
+	var w := await _watch(t, 4)
+	await t.sec(4.0)
+	t.ok(_ready() == 4 and s.count("meat") == 1, "готовит на костре игрока на троих и на него самого: %d из 5, на вертеле до %d" % [_ready(), w.most])
 	t.ok(w.fires == 1, "нового костра нет: огней %d" % w.fires)
 	await t.sec(4.0)
 	t.ok(f.lit, "игрок у огня - его не гасят")
@@ -104,8 +110,8 @@ func _b(t: Node) -> void:
 	f.ash = 4
 	await _band(t, 3, {"meat": 6, "log": 3})
 	await t.put(o + Vector3(24, 0.6, 0))
-	var w := await _watch(t, 6)
-	t.ok(s.count("meat_cooked") == 6 and w.fires == 1, "потухший голый костёр довели до дела: готово %d, огней %d" % [s.count("meat_cooked"), w.fires])
+	var w := await _watch(t, 4)
+	t.ok(_ready() == 4 and w.fires == 1, "потухший голый костёр довели до дела: готово %d, огней %d" % [_ready(), w.fires])
 	t.ok(f.on == "spit" and s.count("log") < 3, "поставили вертел и подложили своих дров: брёвен осталось %d" % s.count("log"))
 	t.ok(w.has("rake") and s.count("ash") >= 4, "золу сперва выгребли в запас: %d" % s.count("ash"))
 	# Все отошли, светло: притушить и прибрать.
@@ -122,8 +128,8 @@ func _p(t: Node) -> void:
 	var f := _made("pile", "", 120.0, false, t.ground(o.x + 5.0, o.z - 7.0))
 	await _band(t, 2, {"meat": 4, "log": 2})
 	await t.put(o + Vector3(24, 0.6, 0))
-	var w := await _watch(t, 4)
-	t.ok(s.count("meat_cooked") == 4 and w.fires == 1 and f.on == "spit", "сложенные дрова стали костром с вертелом: готово %d, огней %d" % [s.count("meat_cooked"), w.fires])
+	var w := await _watch(t, 3)
+	t.ok(_ready() == 3 and w.fires == 1 and f.on == "spit", "сложенные дрова стали костром с вертелом: готово %d, огней %d" % [_ready(), w.fires])
 
 
 ## Вертел занят едой игрока: ждут, второго не разводят; освободился - готовят.
@@ -139,7 +145,7 @@ func _w(t: Node) -> void:
 	while f.slots.size() > 3:
 		f.take(0)
 	w = await _watch(t, 3)
-	t.ok(s.count("meat_cooked") == 3 and f.slots.size() == 3 and w.fires == 1, "освободилось три места - готовит рядом с твоей едой: %d, твоих кусков %d" % [s.count("meat_cooked"), f.slots.size()])
+	t.ok(_ready() == 3 and f.slots.size() == 3 and w.fires == 1, "освободилось три места - готовит рядом с твоей едой: %d, твоих кусков %d" % [_ready(), f.slots.size()])
 
 
 func _e(t: Node) -> void:
@@ -147,8 +153,8 @@ func _e(t: Node) -> void:
 	await _band(t, 8, {"meat": 12, "log": 6})
 	s.mates[1].trade = "cook"
 	await t.put(o + Vector3(24, 0.6, 0))
-	var w := await _watch(t, 12, 110.0)
-	t.ok(s.count("meat_cooked") == 12 and w.fires == 1, "восемь человек, два повара: один костёр, готово %d, огней %d" % [s.count("meat_cooked"), w.fires])
+	var w := await _watch(t, 9, 110.0)
+	t.ok(_ready() == 9 and w.fires == 1, "восемь человек, два повара: один костёр, готово %d, огней %d" % [_ready(), w.fires])
 	t.ok(is_instance_valid(f) and w.most == 6, "в закладке до шести кусков: %d" % w.most)
 
 
@@ -170,7 +176,7 @@ func _t(t: Node) -> void:
 	print("    костры: ", all.map(func(f: Fire) -> String: return "%s на %s горит %s, угли %.0f, кусков %d, до середины %.1f" % [f.kind, f.on, f.lit, f.coals, f.slots.size(), f.global_position.distance_to(o)]), " люди ", s.mates.slice(0, 5).map(func(m: Dictionary) -> String: return "%s %s" % [m.trade, s.person(m)._steps.map(func(e: Dictionary) -> String: return e.do) if s.person(m) else "нет"]))
 	t.ok(w.fires == 2, "двадцать ртов: костров %d" % w.fires)
 	t.ok(gap >= Kitchen.GAP and bed >= Kitchen.GAP - 0.2, "не впритирку: между кострами %.1f м, до лежанки %.1f м" % [gap, bed])
-	t.ok(s.count("meat_cooked") >= 20, "сготовили %d" % s.count("meat_cooked"))
+	t.ok(_ready() >= 20, "сготовили %d" % _ready())
 
 
 func _x(t: Node) -> void:

@@ -20,12 +20,13 @@ def read_version() -> tuple[int, int, int]:
     if match is None:
         sys.exit(f"VERSION: «{text}» не похоже на major.minor.patch")
     major, minor, patch = (int(part) for part in match.groups())
-    if minor > 999 or patch > 999:
-        sys.exit("VERSION: minor и patch должны быть не больше 999")
+    if minor > 999 or patch > 99_999:
+        sys.exit("VERSION: minor не больше 999, patch не больше 99999")
     return major, minor, patch
 
 
 def android_code(version: tuple[int, int, int]) -> int:
+    # minor и patch - число новшеств и исправлений с начала ветки, оба только растут: код сборки растёт, и когда patch перевалил за 999.
     major, minor, patch = version
     return major * 1_000_000 + minor * 1_000 + patch
 

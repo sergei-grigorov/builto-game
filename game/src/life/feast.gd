@@ -321,8 +321,11 @@ func drive(b: Mate, q: Person, dt: float) -> Array:
 		_call(q)  # стол уже полон, а час пришёл: зовёт первый, кто вспомнил
 	if left() < 1 or _busy() and _hand == q or not _comes(m):
 		return []
-	if (now() != no or now() < 0 or ate.has(key)) and G.sky.time - float(m.fed) < s.meal():
+	var hour := now() == no and now() >= 0 and not ate.has(key)
+	if not hour and G.sky.time - float(m.fed) < s.meal():
 		return []  # не час еды и не голоден
+	if not hour and m.job == "follow" and G.flat(G.player.global_position - (tables()[0] as Build.Piece).xf.origin).length() > 10.0:
+		return []  # велено идти следом: за стол сам сядет, только если игрок тут же
 	for k in tables().size() * SEATS:
 		if _took.values().has(k):
 			continue

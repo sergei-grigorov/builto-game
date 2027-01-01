@@ -28,7 +28,8 @@ func run(t: Node, seed_v: int) -> void:
 	var s := G.folk.squad
 	O._hire(s, vil, 5)
 	s.store = {"log": 40, "fiber": 40, "meat_cooked": 20}
-	var fires := G.fires.list.size()
+	var own := func() -> int: return G.fires.list.filter(func(x: Fire) -> bool: return not x.folk and x.global_position.distance_to(c) < 60.0).size()
+	var fires: int = own.call()
 	var bad := s.make_camp(c + Vector3(-3, 0, 1))
 	t.ok(bad == "" and (s.camp.at as Vector3).distance_to(f.global_position) < 0.1, "лагерь вокруг костра игрока: %s" % bad)
 	s.order({}, "own", true)
@@ -38,7 +39,7 @@ func run(t: Node, seed_v: int) -> void:
 		if s._camp_next().is_empty():
 			break
 	Engine.time_scale = 1.0
-	t.ok(G.fires.list.size() == fires, "второго костра не развели: %d" % G.fires.list.size())
+	t.ok(own.call() == fires, "второго костра не развели: %d" % own.call())
 	var beds := s.beds()
 	var mine := beds.filter(func(p: Build.Piece) -> bool: return G.flat(p.xf.origin).distance_to(G.flat(hut)) < 1.7)
 	t.ok(mine.size() == 3, "в шалаше игрока постелено %d" % mine.size())
@@ -129,7 +130,7 @@ func run(t: Node, seed_v: int) -> void:
 		print("      огонь рядом: ", "нет" if near == null else "%.1f м, %s" % [near.global_position.distance_to(P.global_position), near.kind])
 		for m: Dictionary in s.mates:
 			var q := s.person(m)
-			print("      ", m.name, " ", "нет тела" if q == null else "%s, до игрока %.1f, шаги %s, на судне %s" % [q.state, q.global_position.distance_to(P.global_position), q._steps.map(func(x: Dictionary) -> String: return str(x.get("do", "?"))), is_instance_valid((q.brain as Mate).ship)])
+			print("      ", m.name, " ", "нет тела" if q == null else "%s, до игрока %.1f, шаги %s, на судне %s, за столом %s" % [q.state, q.global_position.distance_to(P.global_position), q._steps.map(func(x: Dictionary) -> String: return str(x.get("do", "?"))), is_instance_valid((q.brain as Mate).ship), (q.brain as Mate).board])
 	t.ok(up, "ночью встали и пришли")
 
 

@@ -6,6 +6,7 @@ extends RefCounted
 ## она за первой сама. Таких может быть сколько угодно, каждая держится за предыдущей, см. Squad.convoy.
 ## Кому грести, игрок решает и поимённо: «На вёсла», «Сидеть без вёсел», «Сойти» - см. tell. Велено - так и сидит, сам не пересядет.
 
+const SWIM := 9.0  # м до суши: столько проплывёт, кому велено сойти
 const NEAR := 45.0  # дальше своей шлюпки не ищут, м
 const ROPE := 3.4  # длина буксира, м
 const DEEP := 0.55  # где пройдёт шлюпка, м
@@ -602,6 +603,8 @@ func _off(m: Dictionary) -> String:
 	if on or _in[i] and is_instance_valid(v):
 		var p := Boarding.landing(v.global_position, 14.0, 0.6)
 		if p == Vector3.INF:
+			p = _shore()  # у крутого берега вброд не выйти: последние метры вплавь
+		if p == Vector3.INF or G.flat(p - v.global_position).length() > SWIM:
 			m.job = "cutter"
 			return Lang.t("До берега далеко: сперва подойдём к нему")
 		m.post = G.arr(p)

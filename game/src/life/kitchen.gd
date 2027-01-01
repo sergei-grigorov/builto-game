@@ -539,7 +539,7 @@ static func needed(f: Fire, q: Person, s: Squad = null) -> bool:
 	var by := p.distance_to(G.player.global_position) < COMPANY
 	if s == null:
 		return by and f.has_meta("hero")  # разжёг игрок - ему и гасить, пока он тут
-	if by or chef(s) and not _raw(s).is_empty() and s.mates.any(func(m: Dictionary) -> bool:
+	if by or chef(s) and s.feast.short() > 0 and not _raw(s).is_empty() and s.mates.any(func(m: Dictionary) -> bool:
 			var o := s.person(m)
 			return o != null and str(m.role if s.sea else m.get("trade", "")) == "cook" and o.global_position.distance_to(p) < 3.0 * REACH):
 		return true  # сырое ещё есть: повар сейчас положит следующее
