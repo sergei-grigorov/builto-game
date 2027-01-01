@@ -1,7 +1,7 @@
 extends RefCounted
 ## Суд в деревне: что мелочь, а что нет (r), мелочь на деле (p), повели и осудили (t), упёрся и сбежал (f), слабая улика (d), работы
 ## под присмотром (w), изгнание (b), порушенный дом (h), долг и розыск по молве (g), житель и
-## староста (e).
+## староста (e), волк и скотина у загона (k).
 
 var T: Node
 var K: Trial
@@ -12,7 +12,7 @@ var v: Dictionary
 func run(t: Node, seed_v: int) -> void:
 	T = t
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "rptfdwbhge"
+	var only: String = a[3] if a.size() > 3 else "rptfdwbhgek"
 	await t.begin(seed_v)
 	G.opt.tips = false
 	G.sky.set_weather("clear", 9.0)
@@ -29,11 +29,11 @@ func run(t: Node, seed_v: int) -> void:
 	v.pop = 9
 	G.folk._people(v)
 	await t.sec(2.0)
-	for k: String in ["r", "p", "t", "f", "d", "w", "b", "h", "g", "e"]:
+	for k: String in ["r", "p", "t", "f", "d", "w", "b", "h", "g", "e", "k"]:
 		if only.contains(k):
 			print("--- ", k)
 			_clean()
-			await call({"r": "_rules", "p": "_petty", "t": "_court", "f": "_fight", "d": "_doubt", "w": "_work", "b": "_out", "h": "_house", "g": "_rumour", "e": "_own"}[k])
+			await call({"r": "_rules", "p": "_petty", "t": "_court", "f": "_fight", "d": "_doubt", "w": "_work", "b": "_out", "h": "_house", "g": "_rumour", "e": "_own", "k": "_stock"}[k])
 
 
 ## Всё забыто, день, люди на ногах.
@@ -493,3 +493,54 @@ func _own() -> void:
 	T.ok(not E.heads(v) and not K.now.is_empty(), "во второй - сняли и ведут на суд")
 	K._over()
 	E.me = {}
+
+
+## Зверь этой породы у загона, в двух шагах от игрока.
+func _beast(kind: String, at: Vector3, own := "") -> Creature:
+	var c := G.fauna.add(kind, at + Vector3(0, 0.4, 0))
+	c.own = own
+	c.tame = own != ""
+	return c
+
+
+## Сергей, 01.01: убил волка у загона, а осудили за убийство скотины.
+func _stock() -> void:
+	var P := G.player
+	var at: Vector3 = T.open(v.p + Vector3(16, 1.0, 14))
+	(v.done as Array).append("pen")
+	(v.plots as Array).append(G.arr(at))
+	await T.put(at + Vector3(2, 0.5, 0))
+	_eyes()
+	await T.sec(1.0)
+	var wolf := _beast("wolf", at)
+	T.ok(Gossip.theirs(wolf.global_position, "pen"), "волк в загоне")
+	var rep := int(v.rep)
+	var cow := _beast("cow", at + Vector3(1.5, 0, 0), v.id)
+	cow.hurt(3.0, P.global_position, P)
+	T.ok(int(v.rep) == rep and G.folk.gossip.acts.is_empty(), "задел корову, отбивая её от волка: не судят")
+	wolf.hurt(999.0, P.global_position, P)
+	await T.sec(0.5)
+	T.ok(wolf.dead and int(v.rep) == rep and K.now.is_empty() and G.folk.gossip.acts.is_empty(), "волка убил - никто не судит: имя %d, дел %d" % [int(v.rep), G.folk.gossip.acts.size()])
+	var wild := _beast("sheep", at + Vector3(-1.0, 0, 0))
+	wild.hurt(999.0, P.global_position, P)
+	T.ok(int(v.rep) == rep and G.folk.gossip.acts.is_empty(), "ничья овца забрела к загону: тоже не судят")
+	var mine := _beast("goat", at + Vector3(0, 0, 1.0))
+	mine.tame = true
+	mine.hurt(999.0, P.global_position, P)
+	T.ok(int(v.rep) == rep and G.folk.gossip.acts.is_empty(), "своя коза: не судят")
+	G.folk.gossip._calm.clear()
+	cow.tame = true
+	cow.hurt(999.0, P.global_position, P)
+	T.ok(int(v.rep) < rep and not G.folk.gossip.acts.is_empty(), "деревенскую корову убил - судят с первого удара: имя %d, было %d" % [int(v.rep), rep])
+	# Мир записан прежней версией: дело о скотине закрывают, имя и долг возвращают.
+	_clean()
+	rep = int(v.rep)
+	G.folk.gossip._note(v, "steal", 8, true)
+	G.folk.gossip._note(v, "hit", 8, true)
+	v.rep = rep - 8
+	var d := Debt.fine({"village": v.id}, 30, {}, 5.0, "штраф")
+	d.acts = [G.folk.gossip.acts[0].id]
+	G.folk.gossip.amnesty()
+	T.ok(int(v.rep) == rep and G.folk.debts.list.is_empty() and G.folk.gossip.acts[0].has("shut") and not G.folk.gossip.acts[1].has("shut"), "старый мир: за скотину простили, драка осталась")
+	(v.done as Array).pop_back()
+	(v.plots as Array).pop_back()

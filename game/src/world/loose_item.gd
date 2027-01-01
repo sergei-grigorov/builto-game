@@ -504,8 +504,9 @@ func held() -> bool:
 		var low := absf(global_basis.x.normalized().y) * _size.x + absf(global_basis.y.normalized().y) * _size.y + absf(global_basis.z.normalized().y) * _size.z
 		var r := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.25, 0), global_position - Vector3(0, low * 0.5 + NEAR, 0), collision_mask & ~G.LAYER_BODY, [get_rid()])
 		return not get_world_3d().direct_space_state.intersect_ray(r).is_empty() or G.water.level(global_position) > global_position.y - _size.y
+	# Тонкое сдвигаем на четверть толщины: палка или доска, ушедшая под сетку земли почти вся, ничего не касалась, и лежачую будили без конца.
 	u.shape = cs.shape
-	u.transform = cs.global_transform.orthonormalized().translated(Vector3(0, -(FEEL if _trunk > 0.0 else minf(0.07, maxf(0.02, _size[_size.min_axis_index()] * 0.8))), 0))
+	u.transform = cs.global_transform.orthonormalized().translated(Vector3(0, -(FEEL if _trunk > 0.0 else minf(0.07, maxf(0.015, _size[_size.min_axis_index()] * 0.25))), 0))
 	u.collision_mask = collision_mask & ~G.LAYER_BODY
 	u.exclude = [get_rid()]
 	var all := get_world_3d().direct_space_state.collide_shape(u, 32)
@@ -720,20 +721,43 @@ func _rise() -> void:
 		_open_at = p
 	elif _open_at != Vector3.INF and p.y < roof - 1.5 and _pierced(p):
 		# Мелочь на лету проскочила тонкую корку земли и летит по пещере под ней: место ей наверху, откуда упала.
-		global_position = Vector3(_open_at.x, G.world.top(_open_at.x, _open_at.z) + minf(_size.y, 0.6) * 0.5 + 0.06, _open_at.z)
-		linear_velocity = Vector3.ZERO
-		angular_velocity *= 0.2
-		reset_physics_interpolation()
+		var was := G.world.top(_open_at.x, _open_at.z)
+		_surface(Vector3(_open_at.x, was - 1.5, _open_at.z), was + 1.5)
 		return
 	if G.world.density(p) < 0.2:
 		return
+	var rock := p.y
 	for up: float in [0.6, 1.2, 2.5, 5.0, 10.0, 25.0]:
 		if G.world.density(p + Vector3(0, up, 0)) < 0.0:
-			global_position.y = G.world.surface(p.x, p.z, p.y + up) + minf(_size.y, 0.6) * 0.5 + 0.06
-			linear_velocity = Vector3.ZERO
-			angular_velocity *= 0.2
-			reset_physics_interpolation()
+			_surface(Vector3(p.x, rock, p.z), p.y + up)
 			return
+		rock = p.y + up
+
+
+## Положить на землю над точкой at, что в породе; на высоте air уже воздух. Длинное и плоское, что ушло вниз торчком или ребром, кладём плашмя
+## по склону: поднятое на полтолщины, оно нижней половиной оставалось под тонкой сеткой земли, тут же проваливалось снова и прыгало так без конца.
+func _surface(at: Vector3, air: float) -> void:
+	# World.surface берёт ближний узел сетки: от точки чуть выше травы узел уже в породе, и вещь клали в землю.
+	for i in 10:
+		var mid := (at.y + air) * 0.5
+		if G.world.density(Vector3(at.x, mid, at.z)) > 0.0:
+			at.y = mid
+		else:
+			air = mid
+	var n := G.terrain.normal(at)
+	var thin := _size.min_axis_index()
+	if _size[thin] < _size[_size.max_axis_index()] * 0.5:
+		var a := global_basis[thin].normalized()
+		if a.dot(n) < 0.0:
+			a = -a
+		global_basis = Basis(Quaternion(a, n)) * global_basis
+	var half := 0.0
+	for i in 3:
+		half += absf(global_basis[i].normalized().dot(n)) * _size[i] * 0.5
+	global_position = at + Vector3(0, half + 0.06, 0)
+	linear_velocity = Vector3.ZERO
+	angular_velocity *= 0.2
+	reset_physics_interpolation()
 
 
 var _open_at := Vector3.INF  # где её в последний раз видели под открытым небом

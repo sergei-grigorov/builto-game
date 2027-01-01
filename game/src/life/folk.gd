@@ -2145,7 +2145,7 @@ func _start_next(v: Dictionary) -> void:
 	v.site = t.origin
 	if k == "pen":
 		for n in 2 + i % 2:
-			G.fauna._pets.append({"k": st.pet, "p": G.arr(t.origin + Vector3(n - 0.8, 0.6, 0.4)), "hp": 40.0, "tame": true, "trust": 9.0, "grown": 1.0, "sad": false, "milk": -9, "wool": -9})
+			G.fauna._pets.append({"k": st.pet, "p": G.arr(t.origin + Vector3(n - 0.8, 0.6, 0.4)), "hp": 40.0, "tame": true, "trust": 9.0, "grown": 1.0, "sad": false, "milk": -9, "wool": -9, "v": v.id})
 
 
 ## Докопать яму под погреб или колодец. most - сколько выемок за раз; при игроке копают лопатами, см. Crew._digging.
@@ -3330,7 +3330,7 @@ func watched(kind: String, item: String, p: Vector3) -> void:
 
 
 func save() -> Dictionary:
-	var out := {"_kin": 1, "_walked": _walked.keys(), "_era": era, "_war": war.save(), "_trek": trek.save(), "_exodus": exodus.save(), "_deeds": deeds.save(), "_jail": jail.save(), "_debts": debts.save(), "_gang": gang.save(), "_culprit": culprit.save(), "_hole": hole.save(), "_gossip": gossip.save(), "_grudge": grudge.save(), "_lading": lading.save(), "_refit": refit.save(), "_shops": shops.save(), "_lumber": lumber.save(), "_harbor": harbor.save(), "_dockside": dockside.save(), "_seas": seas.save(), "_freight": freight.save(), "_parcel": parcel.save(), "_elder": elder.save(), "_report": report.save(), "_squad": squad.save(), "_crew": crew.save(), "_fleet": fleet.save(), "_lone": graves.save_lone()}
+	var out := {"_kin": 1, "_fair": 1, "_walked": _walked.keys(), "_era": era, "_war": war.save(), "_trek": trek.save(), "_exodus": exodus.save(), "_deeds": deeds.save(), "_jail": jail.save(), "_debts": debts.save(), "_gang": gang.save(), "_culprit": culprit.save(), "_hole": hole.save(), "_gossip": gossip.save(), "_grudge": grudge.save(), "_lading": lading.save(), "_refit": refit.save(), "_shops": shops.save(), "_lumber": lumber.save(), "_harbor": harbor.save(), "_dockside": dockside.save(), "_seas": seas.save(), "_freight": freight.save(), "_parcel": parcel.save(), "_elder": elder.save(), "_report": report.save(), "_squad": squad.save(), "_crew": crew.save(), "_fleet": fleet.save(), "_lone": graves.save_lone()}
 	for k: String in villages:
 		var v: Dictionary = villages[k]
 		if not v.born:
@@ -3368,6 +3368,8 @@ func _trodden() -> Array:
 func restore(d: Dictionary) -> void:
 	Kin.upgrade(d)
 	d.erase("_kin")
+	var unfair := not d.has("_fair")  # записан, когда за скотину считали и волка у загона
+	d.erase("_fair")
 	_walked = {}
 	for k: String in d.get("_walked", _trodden()):
 		_walked[k] = true
@@ -3438,3 +3440,5 @@ func restore(d: Dictionary) -> void:
 		villages[k] = v
 		if v.has("folks") and k.begins_with("n"):
 			born.append(k)
+	if unfair:
+		gossip.amnesty()

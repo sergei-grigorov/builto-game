@@ -582,3 +582,8 @@ folks h 1.5
 folks b 0.6
 folks f 0.5
 asked v 8 =1500
+
+# Вещь ушла в землю, волк у загона, 01.01
+sink s 1
+sink a 2
+trial k 0.5

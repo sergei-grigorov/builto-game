@@ -7,6 +7,7 @@ var d: Dictionary
 var hp := 50.0
 var dead := false
 var tame := false
+var own := ""  # чья скотина: деревня. Пусто - ничья или игрока
 var trust := 0.0
 var grown := 1.0
 var rider := false
@@ -1244,15 +1245,17 @@ func hurt(dmg: float, from: Vector3, who: Node3D, at := Vector3.INF) -> void:
 	G.fauna.stain(global_position + Vector3(G.rng.randf_range(-0.3, 0.3), 0, G.rng.randf_range(-0.3, 0.3)), 0.7 + 0.6 * float(d.rad))
 	if is_on_floor() and yoke == null and not rider:
 		velocity += ((global_position - from) * Vector3(1, 0, 1)).normalized() * clampf(0.5 / float(d.rad), 0.8, 2.4)
-	if who == G.player and not tame and Gossip.theirs(global_position, "pen"):
-		G.folk.gossip.spoil(global_position, "steal", 8, {"beast": true, "cost": float(Folk.price("meat")) * 8.0})
+	# Судят за деревенскую скотину, а не за всякого зверя у загона: волк, который её режет, ничей. Досталось ей в драке со зверем, и она
+	# жива - промахнулся, с кем не бывает.
+	if who == G.player and G.folk.villages.has(own) and (hp <= 0.0 or not G.fauna.list.any(func(c: Creature) -> bool: return Defend.wild(c) and c.global_position.distance_to(global_position) < 7.0)):
+		G.folk.gossip.spoil(global_position, "steal", Gossip.BEAST, {"beast": true, "kind": kind, "cost": float(Folk.price("meat")) * 8.0}, G.folk.villages[own])
 	if hp <= 0.0:
 		# Добыча игрока и его людей ждёт хозяина, а убитого жителями или хищником деревня вправе прибрать.
 		if who is Person and not (who as Person).brain is Mate or who is Creature and not (who as Creature).tame:
 			set_meta("free", true)
 		_die()
 		return
-	if who == G.player and tame:
+	if who == G.player and tame and own == "":  # деревенская так и остаётся деревенской
 		tame = false
 		trust = 0.0
 	if d.mood in ["wild", "angry", "pet"] and who:
@@ -1410,6 +1413,7 @@ func _breed() -> void:
 			c.tame = true
 			c.trust = 9.0
 			c.grown = 0.0
+			c.own = own if own == q.own else ""
 			G.say(Lang.t("Родился детёныш"), "ok")
 			return
 
@@ -1578,7 +1582,7 @@ func _pull(dt: float) -> void:
 
 
 func save() -> Dictionary:
-	return {"k": kind, "p": G.arr(global_position), "hp": hp, "tame": tame, "trust": trust, "grown": grown, "sad": saddled, "milk": milk_day, "wool": wool_day}
+	return {"k": kind, "p": G.arr(global_position), "hp": hp, "tame": tame, "trust": trust, "grown": grown, "sad": saddled, "milk": milk_day, "wool": wool_day, "v": own}
 
 
 func restore(q: Dictionary) -> void:
@@ -1589,3 +1593,8 @@ func restore(q: Dictionary) -> void:
 	saddled = q.sad
 	milk_day = int(q.milk)
 	wool_day = int(q.wool)
+	own = str(q.get("v", ""))
+	if not q.has("v") and tame and Gossip.theirs(global_position, "pen"):
+		# Запись прежних версий: в загоне деревни стоит её скотина.
+		var v := G.folk.at(global_position, 60.0)
+		own = str(v.id) if Folk.STYLE[v.style].pet == kind else ""

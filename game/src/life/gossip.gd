@@ -168,6 +168,7 @@ func aid(v: Dictionary, k: float) -> void:
 	(v.get_or_add("told", {}) as Dictionary)[id] = 1.0
 
 
+const BEAST := 8  # столько весит рука, поднятая на деревенскую скотину
 const BRAVE := 14  # на столько растёт имя там, где услышали
 
 
@@ -425,3 +426,25 @@ func save() -> Array:
 func restore(a: Array) -> void:
 	acts = a.filter(func(q: Dictionary) -> bool: return not q.what in ["aid", "brave"])
 	good = a.filter(func(q: Dictionary) -> bool: return q.what in ["aid", "brave"])
+
+
+## Прежние версии судили за скотину и того, кто убил у загона волка. Кто из них прав, по записи не узнать: такие дела закрываем, имя и
+## невыплаченный долг прощаем. Кража скотины весит ровно BEAST, другие кражи - иначе.
+func amnesty() -> void:
+	var back := {}
+	for a: Dictionary in acts:
+		var v: Dictionary = G.folk.villages.get(a.v, {})
+		if a.what == "steal" and not a.has("shut") and int(a.k) % BEAST == 0 and int(a.k) > 0 and (v.get("done", []) as Array).has("pen"):
+			a.open = false
+			a.shut = G.sky.time
+			v.rep = int(v.rep) + mini(int(a.k), 2 * BEAST)
+			back[a.id] = v
+	for d: Dictionary in G.folk.debts.list.duplicate():
+		if not (d.acts as Array).is_empty() and (d.acts as Array).all(func(id: String) -> bool: return back.has(id)):
+			G.folk.debts.list.erase(d)
+	for v: Dictionary in G.folk.villages.values():
+		if (v.get("case", {}) as Dictionary).get("beast", false) and not v.case.has("kind") and v.case.k == "steal":
+			v.erase("case")
+			back[v.id] = v
+	if not back.is_empty():
+		G.say.call_deferred(Lang.t("Дело о скотине закрыто: судили и за волка у загона. Имя и долг вернули"), "ok")
