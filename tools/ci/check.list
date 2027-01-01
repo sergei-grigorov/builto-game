@@ -615,3 +615,8 @@ plunder wcs 2
 plunder rnf 5 =1200
 plunder ug 2
 plunder ath 6 =1500
+scaffold e 2
+scaffold f 9 =1700
+scaffold g 9 =1700
+scaffold h 7 =1700
+plunder v 2

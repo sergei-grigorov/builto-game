@@ -42,6 +42,8 @@ static func begin(q: Person, s: Dictionary) -> bool:
 
 ## Удар дошёл: щепки, земля, искры, а раз в удар и проверка, не пропало ли то, что бьют.
 static func beat(q: Person, s: Dictionary) -> bool:
+	if s.get("sure", false) or s.get("high", false):
+		return true  # место известно по чертежу: первую жердь ставят, а доску стелют там, где бить ещё не по чему, и ношу из-за этого не бросают
 	var at := q.global_position + Vector3(-sin(q._yaw), 0, -cos(q._yaw)) * 0.95
 	match str(s.do):
 		"dig":

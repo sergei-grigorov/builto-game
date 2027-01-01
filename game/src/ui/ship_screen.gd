@@ -633,7 +633,7 @@ func _ribs() -> void:
 ## Леса: с какого борта, вокруг носа и кормы, во сколько ярусов. То же, что на странице лесов у отряда.
 func _woods() -> void:
 	var now: Dictionary = {"sides": 0, "bow": false, "stern": false, "tiers": 0}
-	now.merge(y.o.get("scaf", {}), true)
+	now.merge(y.woods_opt(), true)
 	var put := func(k: String, v: Variant) -> Callable: return func() -> void:
 		var n := now.duplicate()
 		n[k] = v

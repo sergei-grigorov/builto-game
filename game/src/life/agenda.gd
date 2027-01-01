@@ -240,7 +240,7 @@ func told(job: String, who: Array, named: bool) -> void:
 	elif not named:
 		e.erase("only")
 	# Кого послали поимённо, того приказ «всем» с дела не снимает. Посланы все до одного - слушают новый.
-	var kept := who.filter(func(m: Dictionary) -> bool: return not named and m.has("pin") and int(m.pin) != int(e.id) and not by_id(int(m.pin)).get("hold", true))
+	var kept := who.filter(func(m: Dictionary) -> bool: return not named and m.has("pin") and int(m.pin) != int(e.id) and by_id(int(m.pin)).has("id") and not by_id(int(m.pin)).get("hold", false))
 	if kept.size() == who.size():
 		kept.clear()
 	for m: Dictionary in who:
@@ -712,10 +712,10 @@ func stage_work(q: Person) -> Array:
 		"keel":
 			return [] if "slip" in y.line or s.site.has("slip") else y._lay(q)
 		"scaf":
-			return Scaffold.stage(s, q) if y.ship() else []
+			return y._on_part(q, st, Scaffold.stage(s, q)) if y.frame() else []
 		"launch":
 			return []  # спускают последним, своим чередом
-	return y._stage(q, st) if not y.done(st) and y._why(st) == "" else []
+	return y._on_part(q, st, y._stage(q, st)) if not y.done(st) and y._why(st) == "" else []
 
 
 ## Взяться за начатое на козлах, но только за это.

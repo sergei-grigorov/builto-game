@@ -31,7 +31,8 @@ var _calm := 0.0  # только что пришёл на зов: сам на п
 var _far := 0.0  # насколько близко уже подошёл
 var _late := 0.0  # сколько топчется, не приближаясь
 var shore := false  # сошёл на берег за припасами
-var high: Dictionary = {}  # стоит на строительных лесах: {rid, lv, y, t}, см. Scaffold
+var high: Dictionary = {}  # стоит на строительных лесах: {rid, lv, y, t}, см. Scaffold, а с пометкой in - внутри корпуса, см. Inboard
+var _woke := false
 var chore: Dictionary = {}  # борется за судно: мешок, ведро, качели, см. Repair
 var ask := 0.0
 var ask_strip := 0.0  # то же для разборки судна: общий счёт весь забирал бы ремонт
@@ -337,6 +338,10 @@ func _drive(q: Person, dt: float) -> Array:
 				var v := Brain.to(q, l.global_position)
 				q.state = "walk" if v.length() > 2.6 else "idle"
 				return [v.normalized(), 3.4 if v.length() > 2.6 else 0.0]
+	if not _woke:
+		_woke = true
+		if not G.build.keels.is_empty() and high.is_empty():
+			Inboard.recall(self, q)
 	if not high.is_empty():
 		var down := Scaffold.tend(self, q, dt)
 		if not down.is_empty():

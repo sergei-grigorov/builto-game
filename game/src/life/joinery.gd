@@ -48,11 +48,12 @@ func places(n: int) -> Array[Transform3D]:
 	var side := x.cross(Vector3.UP)
 	var w := float(yard.o.get("w", 1.5))
 	var L := float(yard.o.get("l", 9.0))
+	var far := w + Scaffold.SWEEP + Scaffold.PAD + 1.9 if yard.wooded() else w * 1.25 + 2.9  # за лесами и за тропой вокруг них
 	var all := []
 	for e: float in [1.0, -1.0]:
 		for i in 7:
 			for k in 3:
-				var p := c + x * L * (i / 6.0 - 0.5) * 0.8 + side * e * (w * 1.25 + 2.9 + k * 1.7)
+				var p := c + x * L * (i / 6.0 - 0.5) * 0.8 + side * e * (far + k * 1.7)
 				p.y = G.world.top(p.x, p.z)
 				if G.world.water_level(p.x, p.z) > -900.0:
 					continue

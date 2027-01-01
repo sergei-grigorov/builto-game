@@ -464,7 +464,7 @@ static func ashore(q: Person, hull: Node3D, near: Vector3) -> void:
 static func let_go(n: Node3D, least := 0.0) -> void:
 	var left := 20.0
 	await G.tree.create_timer(least + 0.1).timeout
-	while is_instance_valid(n) and n.is_inside_tree() and left > 0.0 and G.folk.people.any(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).boarding != null and not (q as Person).boarding.soil and (q as Person).global_position.distance_to(n.global_position) < 4.0):
+	while is_instance_valid(n) and n.is_inside_tree() and left > 0.0 and G.folk and G.folk.people.any(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).boarding != null and not (q as Person).boarding.soil and (q as Person).global_position.distance_to(n.global_position) < 4.0):
 		left -= 0.3
 		await G.tree.create_timer(0.3).timeout
 	if is_instance_valid(n):

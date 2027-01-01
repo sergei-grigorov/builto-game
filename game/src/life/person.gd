@@ -629,6 +629,8 @@ func _propped() -> bool:
 		return true  # издали опор ещё нет, и мерить не по чему
 	if not _steps.is_empty() and (_steps[0].get("high", false) or _steps[0].has("rising")) or brain and brain.task == "nail":
 		return true  # на лесах, на качелях у борта
+	if brain is Mate and (brain as Mate).high.has("way"):
+		return true  # спускается с лесов или выходит из корпуса по приставной лестнице: под ногами перекладины, а не пол
 	if Engine.get_physics_frames() - led < 40 and not G.build.structure.near(p + Vector3(0, 0.6, 0), 1.8).is_empty():
 		return true  # ведут по дорожке у дома: по лестнице, стремянке и лесам. Дом рухнул - опоры нет, как у всех
 	var dory: Variant = get_meta("dory") if has_meta("dory") else null  # запасное null движок за запасное не считает и пишет ошибку
@@ -3183,13 +3185,20 @@ func _follow(dt: float) -> Vector3:
 					if i == up.size() - 1:
 						_steps[0].ramp = true
 				s = _steps[0]
+			elif s.go != Vector3.INF and not s.has("track") and not G.build.keels.is_empty() and _deck_of == null:
+				# Мимо корпуса в лесах идут вокруг, а не между стойками.
+				var lane := Scaffold.skirt(global_position, s.go)
+				for i in range(lane.size() - 1, -1, -1):
+					_steps.push_front({"go": lane[i], "r": 0.5, "do": "", "t": 0.0, "carry": s.get("carry", ""), "wait": 60.0, "ok": true, "fn": Callable()})
+				s = _steps[0]
 		_carry(s.get("carry", ""))
 		state = "walk"
 		var to: Vector3 = (s.go - global_position) * Vector3(1, 0, 1) if s.go != Vector3.INF else Vector3.ZERO
 		if s.go != Vector3.INF:
 			_goal = s.go
 			# У штабеля тесно: до места шаг, а там уже стоят. Берут и кладут отсюда, а не толкутся туда-обратно.
-			var crowded: bool = s.do in ["lift", "drop"] and _crowd != Vector3.ZERO and to.length() < float(s.r) + 1.0
+			# Упёрся между двумя кучами в шаге от своей: дотягивается через неё, а не бросает дело.
+			var crowded: bool = s.do in ["lift", "drop"] and (_crowd != Vector3.ZERO and to.length() < float(s.r) + 1.0 or _path_v > 0 and to.length() < float(s.r) + 1.5)
 			var under: bool = s.has("ramp") and s.go.y - global_position.y > 0.6  # под стенкой у самого всхода - ещё не наверху
 			if (to.length() > float(s.r) or under) and not crowded and not (not under and _at_end(s, to)):
 				if _bank.is_empty() and not (is_same(s, _near_of) and _near_for < 4.0):

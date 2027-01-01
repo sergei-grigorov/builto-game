@@ -1,7 +1,10 @@
 extends RefCounted
 ## Строительные леса: чертёж, корпус не задет, игрок доходит до верха и на палубу, отряд ставит, шьёт с настила и разбирает, спуск, запись.
 ## Буквы: a - чертёж и вид, b - игрок поднимается, c - отряд ставит и разбирает, d - наращивание, спуск и запись,
-## e - приказан один спуск, а леса стоят: отряд сам их разбирает и спускает (отдельным прогоном: остов уходит на воду).
+## e - приказан один спуск, а леса стоят: отряд сам их разбирает и спускает (отдельным прогоном: остов уходит на воду),
+## f - «построить целиком»: леса встают сами, одни кладут киль и шпангоуты, другие уже ставят леса, борт шьют не выше, чем достают,
+## g - обшитый корпус в лесах: балласт, пол, балки, палубу и переборки кладут изнутри, сквозь борт не работают и не ходят, все выходят,
+## h - то же без лесов: игрок их пропустил, через борт идут приставной лестницей с земли.
 
 var S: RefCounted
 var O: RefCounted
@@ -29,8 +32,11 @@ func run(t: Node, seed_v: int) -> void:
 	P.set_physics_process(true)
 	await t.put(Vector3(land.x, G.world.top(land.x, land.z) + 0.4, land.z))
 	var s := G.folk.squad
-	O._hire(s, G.folk.around(P.global_position, 3)[0], 4)
+	O._hire(s, G.folk.around(P.global_position, 3)[0], 6 if only.contains("f") else 4)
 	s.order({}, "stay", true)
+	if only.contains("f"):
+		await _whole(t, s)
+		return
 	t.ok(Scaffold.lay(s, {}) != "", "без судна лесов не ставят: %s" % Scaffold.lay(s, {}))
 	var sh := yard(s, 13.0)
 	t.ok(sh != null and sh.ribs.size() >= 7, "остов 13 м на стапеле, шпангоутов %d" % (sh.ribs.size() if sh else 0))
@@ -39,6 +45,10 @@ func run(t: Node, seed_v: int) -> void:
 	if only.contains("e"):
 		await _down(t, s, sh)
 		return
+	if only.contains("g"):
+		await _inside(t, s, sh, true)
+	if only.contains("h"):
+		await _inside(t, s, sh if s.ship() else null, false)
 	if only.contains("a"):
 		await _shape(t, sh)
 	if only.contains("b"):
@@ -69,6 +79,233 @@ func yard(s: Squad, l: float) -> Yard.Ship:
 	frame(s, "ribs")
 	s.site = {}
 	return s.ship()
+
+
+## Одни полозья, и у их верхнего конца стоит игрок: киль ещё не заложен.
+func slip(s: Squad, l: float) -> bool:
+	s.store = {"log": 900, "plank": 900, "stick": 900, "rope": 90}
+	if s.lay_slip(l) != "":
+		return false
+	for i in 60:
+		if not s.site.has("slip") or int(s.site.slip.done) >= int(s.site.slip.n):
+			break
+		(s._slip(null)[0].fn as Callable).call()
+	s.site = {}
+	var d := Slip.close(s.depot, 60.0)
+	G.player.global_position = (d.top as Vector3) + (d.dir as Vector3).cross(Vector3.UP) * 6.0 + Vector3(0, 0.6, 0)
+	return true
+
+
+## «Построить целиком»: от киля до последней доски борта, всё делают люди.
+func _whole(t: Node, s: Squad) -> void:
+	print("  --- всё судно одним приказом")
+	t.ok(slip(s, 14.0), "полозья лежат")
+	s.store = {"log": 400, "plank": 900, "stick": 400, "rope": 90, "bread": 90, "stone": 60}
+	var y := s.yard
+	y.order(14.0)
+	var bad := y.place_keel()
+	t.ok(bad == "" and y.at != Vector3.INF, "место под киль: %s" % bad)
+	var side := y.axis().cross(Vector3.UP) * 11.0
+	s.depot = t.ground(y.at.x + side.x, y.at.z + side.z)
+	await t.put(t.ground(y.at.x + side.x, y.at.z + side.z) + Vector3(0, 0.3, 0))
+	y.whole()
+	print("    очередь ", y.line)
+	t.ok("scaf" in y.line and y.line.find("scaf") < y.line.find("skin"), "леса в очереди сами и раньше обшивки")
+	t.ok(y.woods_opt().sides == 0 and y.woods_opt().bow and y.woods_opt().stern, "с обоих бортов, вокруг носа и кормы")
+	var seen := {}  # место в лесах -> деталь: каждую ставят один раз
+	var twice: Array[String] = []
+	var gone: Array[String] = []
+	var was := {}
+	var skins := {}
+	var high: Array[String] = []  # доски борта, пришитые выше, чем достают
+	var low := 0
+	var both := {"keel": 0, "ribs": 0, "skin": 0}  # сколько раз видели: одни у лесов, другие за этим этапом
+	var mid := false  # борт шили, когда готов был только первый ярус
+	var idle := 0
+	var busy := 0
+	var full := false
+	var peak := 0.0
+	Engine.time_scale = 6.0
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 430000 and ("skin" in y.line or "scaf" in y.line):
+		await t.sec(1.0)
+		_day()
+		var sh := y.frame()
+		if sh == null:
+			continue
+		var now := {}
+		var tops := {}
+		for p in all(sh.rid):
+			var k: String = p.data.key
+			now[k] = p.id
+			if seen.has(k) and seen[k] != p.id:
+				twice.append(k)
+			seen[k] = p.id
+			if p.data.k == "deck":
+				tops[int(p.data.lv)] = true
+				peak = maxf(peak, p.xf.origin.y - sh.xf.origin.y)
+		for k: String in was:
+			if not now.has(k):
+				gone.append(k)
+		was = now
+		for p: Build.Piece in sh.skins:
+			if skins.has(p.id):
+				continue
+			skins[p.id] = true
+			var o := p.xf.origin
+			if o.y > Scaffold.reach(sh, o) + 0.2:
+				high.append("%.1f при потолке %.1f" % [o.y - G.world.top(o.x, o.z), Scaffold.reach(sh, o) - G.world.top(o.x, o.z)])
+			if "scaf" in y.line:
+				low += 1
+				mid = mid or tops.size() == 1
+		if "scaf" not in y.line and not full and sh.ribs.size() > 4:
+			full = true
+			print("    леса стоят, с %d: деталей %d, верхний настил %.2f над килем, обшито досок %d" % [(Time.get_ticks_msec() - t0) / 1000, now.size(), peak, skins.size()])
+			var d := Scaffold.plan(sh, y.woods_opt(), y.soon(sh))
+			t.ok((d.parts as Array).filter(func(e: Dictionary) -> bool: return e.data.k != "gang").is_empty(), "леса стоят целиком, не хватает: %s" % str((d.parts as Array).map(func(e: Dictionary) -> String: return e.key)).left(200))
+			var waist := 0.0
+			var out: Array[String] = []
+			for st in sh.stations:
+				if not st.has("p"):
+					continue
+				if absf(float(st.x)) < 2.0:
+					waist = maxf(waist, minf(float(st.top[0]), float(st.top[1])))
+				for k in 2:
+					var e := sh.xf * Vector3(float(st.x), float(st.top[k]) + 0.15, Shaped.breadth(st, float(st.top[k])) * (1.0 if k else -1.0))
+					if Scaffold.reach(sh, e) < e.y:
+						out.append("%.1f" % float(st.x))
+			t.ok(peak > waist, "верхний настил не ниже борта: %.2f, борт посередине %.2f" % [peak, waist])
+			t.ok(out.is_empty(), "до кромки борта, бака и юта достают везде, мимо: %s" % [out])
+			var sides := {}
+			for p in all(sh.rid):
+				var z := (sh.xf.affine_inverse() * p.xf.origin).z
+				if p.data.k == "deck" and absf(z) > 1.0:
+					sides[signf(z)] = int(sides.get(signf(z), 0)) + 1
+			t.ok(sides.size() == 2 and absi(int(sides[1.0]) - int(sides[-1.0])) < 3, "с обоих бортов поровну: %s" % sides)
+			await Y._look(t, sh.xf.origin + Vector3(0, 1.0, 0), sh.xf.basis.z * 11.0 + sh.xf.basis.x * 6.0 + Vector3(0, 4.5, 0), "sc_whole")
+		var parts := {}
+		for m: Dictionary in s.mates:
+			var q := s.person(m)
+			if q and m.job == "ship":
+				if q._steps.is_empty():
+					idle += 1
+				else:
+					busy += 1
+					parts[m.get("part", "")] = true
+		for k: String in both:
+			both[k] = int(both[k]) + int(parts.has(k) and parts.has("scaf"))
+		if (Time.get_ticks_msec() - t0) / 20000 > int(t.get_meta("tick", -1)):
+			t.set_meta("tick", (Time.get_ticks_msec() - t0) / 20000)
+			print("      %3d с: %s, шпангоутов %d, лесов %d, досок %d, люди %s" % [(Time.get_ticks_msec() - t0) / 1000, y.line.slice(0, 4), sh.ribs.size(), now.size(), skins.size(), s.mates.map(func(m: Dictionary) -> String: return "%s:%s" % [m.get("part", "-"), s.person(m)._steps[0].do if s.person(m) and not s.person(m)._steps.is_empty() else "-"])])
+	Engine.time_scale = 1.0
+	print("    прошло %d с, видели вместе с лесами: %s, пока леса росли, пришито %d" % [(Time.get_ticks_msec() - t0) / 1000, both, low])
+	t.ok(full, "леса доделаны, в очереди %s" % [y.line.slice(0, 5)])
+	t.ok(not "skin" in y.line and y.left("skin") == 0, "борт обшит, осталось %d" % y.left("skin"))
+	t.ok(twice.is_empty(), "каждую деталь лесов ставят один раз: %s" % [twice.slice(0, 8)])
+	t.ok(gone.is_empty(), "поставленное не снимают: %s" % [gone.slice(0, 8)])
+	t.ok(int(both.keel) > 0, "одни тешут киль, другие ставят леса")
+	t.ok(int(both.ribs) > 0, "одни ставят шпангоуты, другие леса")
+	t.ok(int(both.skin) > 0 and low > 10, "пока леса растут, борт шьют, докуда достают: %d досок" % low)
+	t.ok(high.is_empty(), "выше, чем достают, не шьют: %s" % [high.slice(0, 6)])
+	t.ok(idle < (idle + busy) * 0.25, "без дела стоят мало: %d из %d взглядов" % [idle, idle + busy])
+
+
+## Пересекает ли прямая от груди человека до детали обшитый борт ниже его кромки. Всё в осях киля.
+func through(sh: Yard.Ship, a: Vector3, b: Vector3) -> bool:
+	var was := Inboard.aboard(sh, a)
+	for i in range(1, 41):
+		var p := a.lerp(b, i / 41.0)
+		var now := Inboard.aboard(sh, p)
+		if now != was and p.y < Inboard.brim(Inboard._station(sh, p.x)) + 0.1 and Inboard.walled(sh, p):
+			return true
+		was = now
+	return false
+
+
+## Внутренние этапы на обшитом корпусе живыми людьми.
+func _inside(t: Node, s: Squad, sh: Yard.Ship, woods: bool) -> void:
+	print("  --- изнутри, ", "с лесов" if woods else "без лесов")
+	var y := s.yard
+	frame(s, "skin")
+	y.now = true
+	y.take(s.ship().keel)
+	if woods:
+		print("    ", Scaffold.build(s.ship(), y.woods_opt()).why)
+	else:
+		y.o.skip = {"scaf": true}
+	sh = s.ship()
+	var side := y.axis().cross(Vector3.UP) * 11.0
+	s.depot = t.ground(y.at.x + side.x, y.at.z + side.z)
+	await t.put(s.depot + side.normalized() * 2.0 + Vector3(0, 0.3, 0))
+	s.store = {"log": 90, "plank": 400, "stick": 200, "rope": 40, "stone": 160, "beam": 60, "clay": 30, "fiber": 60, "bread": 90, "pump": 1}
+	var todo: Array = ["ballast", "hold", "beams", "deck", "hatch", "bulk", "pump", "galley"].filter(func(st: String) -> bool: return not st in y.o.none)
+	for st: String in todo:
+		y.want(st)
+	t.ok(y.line == todo, "очередь: %s" % [y.line])
+	y.now = false
+	var bad: Array[String] = []  # работали сквозь борт
+	var pass_: Array[String] = []  # прошли сквозь борт
+	var hang: Array[String] = []  # висели в воздухе
+	var inside := 0
+	var was := {}
+	var hops := 0
+	var t0 := Time.get_ticks_msec()
+	var told := -1
+	Engine.time_scale = 6.0
+	while Time.get_ticks_msec() - t0 < (90000 if OS.has_environment("ZZ") else 440000) and not y.line.is_empty():
+		await t.sec(0.2)
+		_day()
+		sh = y.ship()
+		hops = maxi(hops, Inboard.ladders(sh).size())
+		for m: Dictionary in s.mates:
+			var q := s.person(m)
+			if q == null:
+				continue
+			var l := Inboard.local(sh, q.global_position)
+			var in_ := Inboard.aboard(sh, l) and l.y > -0.1
+			if was.has(m.index) and was[m.index][0] != in_ and maxf(l.y, (was[m.index][1] as Vector3).y) < Inboard.brim(Inboard._station(sh, l.x)) - 0.4 and Inboard.walled(sh, l):
+				pass_.append("%s %s -> %s" % [m.name, (was[m.index][1] as Vector3).snappedf(0.1), l.snappedf(0.1)])
+			was[m.index] = [in_, l]
+			if not q._on or q._steps.is_empty() or not q._steps[0].has("face") or not q._steps[0].do in ["build", "drop", "cut"]:
+				continue
+			for f: Dictionary in y._flight.values():
+				if int(f.get("who", 0)) != q.get_instance_id() or not f.op.has("xf") or (f.op.xf as Transform3D).origin.distance_to(q._steps[0].face) > 0.05 or not Inboard.behind(sh, f.op):
+					continue
+				var c := Inboard.local(sh, q._steps[0].face)
+				if through(sh, l + Vector3(0, 1.2, 0), c):
+					bad.append("%s %s из %s к %s" % [f.st, m.name, l.snappedf(0.1), c.snappedf(0.1)])
+				elif in_:
+					inside += 1
+					if q._left < 0.5 and G.ray(q.global_position + Vector3(0, 0.3, 0), q.global_position - Vector3(0, 0.35, 0), G.LAYER_BUILD | G.LAYER_TERRAIN).is_empty():
+						hang.append("%s %s" % [m.name, l.snappedf(0.1)])
+		if (Time.get_ticks_msec() - t0) / 15000 > told:
+			told = (Time.get_ticks_msec() - t0) / 15000
+			print("      %3d с: %s, осталось %d, лестниц %d, люди %s" % [(Time.get_ticks_msec() - t0) / 1000, y.line.slice(0, 3), y.left(y.line[0]) if not y.line.is_empty() else 0, Inboard.ladders(sh).size(), s.mates.map(func(m: Dictionary) -> String: return "%s:%s%s" % [m.get("part", "-"), s.person(m)._steps[0].do if s.person(m) and not s.person(m)._steps.is_empty() else "-", "^" if s.person(m) and (s.person(m).brain as Mate).high.has("in") else ""])])
+			if OS.has_environment("ZZ"):
+				for m: Dictionary in s.mates:
+					var q := s.person(m)
+					var h: Dictionary = (q.brain as Mate).high
+					print("        zz ", m.name, " ", Inboard.local(sh, q.global_position).snappedf(0.1), " ", m.job, " t ", h.get("t", -1), " way ", (h.get("way", PackedVector3Array()) as PackedVector3Array).size(), " i ", h.get("i", -1), " шаг ", q._steps.slice(0, 1).map(func(e: Dictionary) -> String: return "%s %s %s" % [e.do, e.get("high", false), e.has("ride")]), " ждёт ", snappedf((q.brain as Mate)._wait, 0.1), " отдых ", snappedf((q.brain as Mate)._rest, 0.1))
+				var shut := 0
+				var none := 0
+				for e: Dictionary in y.todo.get(y.line[0] if not y.line.is_empty() else "", []):
+					if Inboard.behind(sh, e):
+						shut += int(Inboard.blocks(sh, e))
+						if not Inboard.blocks(sh, e) and Inboard.stand(sh, (e.xf as Transform3D).origin).is_empty():
+							none += 1
+							if none < 4:
+								print("        zz не встать к ", Vector3(e.x, e.y, e.z).snappedf(0.1))
+				print("        zz под лестницей ", shut, " не встать ", none, " двери ", Inboard.doors(sh).map(func(d: Dictionary) -> Vector3: return Inboard.local(sh, d.pts[-1]).snappedf(0.1)), " ставят ", not y.hop.is_empty())
+	t.ok(y.line.is_empty(), "всё сделано, осталось %s %s" % [y.line, y.lack])
+	t.ok(hops > (0 if woods else 1), "через борт стояли лестницы: %d" % hops)
+	t.ok(bad.is_empty(), "сквозь борт не работают: %d %s" % [bad.size(), bad.slice(0, 5)])
+	t.ok(pass_.is_empty(), "сквозь борт не ходят: %d %s" % [pass_.size(), pass_.slice(0, 5)])
+	t.ok(hang.is_empty(), "не висят в воздухе: %d %s" % [hang.size(), hang.slice(0, 5)])
+	t.ok(inside > 30, "работали изнутри: %d взглядов" % inside)
+	var out: bool = await t.till(func() -> bool: return s.mates.all(func(m: Dictionary) -> bool: return s.person(m) == null or not Inboard.aboard(sh, Inboard.local(sh, s.person(m).global_position))), 40.0)
+	Engine.time_scale = 1.0
+	t.ok(out, "внутри никто не остался: %s" % [s.mates.map(func(m: Dictionary) -> Vector3: return Inboard.local(sh, s.person(m).global_position).snappedf(0.1) if s.person(m) else Vector3.ZERO)])
+	await Y._look(t, sh.xf.origin + Vector3(0, 1.0, 0), sh.xf.basis.z * 6.0 + sh.xf.basis.x * 3.0 + Vector3(0, 6.5, 0), "sc_inside%d" % int(woods))
 
 
 func frame(s: Squad, what: String, most := 9999) -> int:

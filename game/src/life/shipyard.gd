@@ -108,6 +108,60 @@ func ship() -> Yard.Ship:
 	return Yard.ship_of(k) if k else null
 
 
+## Остов, вокруг которого ставят леса: настоящий, а пока киль тешут - тот, каким он ляжет. Пусто - места киля ещё нет.
+func frame() -> Yard.Ship:
+	var y := ship()
+	if y or at == Vector3.INF or shop == null:
+		return y
+	for j: Dictionary in shop.jobs:
+		if j.op.item == "keel":
+			y = Yard.Ship.new()
+			y.keel = Shipwright._piece("keel", j.op.xf, j.op.size, (j.op.data as Dictionary).duplicate(true))
+			y.keel.data.merge({"w": float(o.w), "h": float(o.h)})
+			if o.has("scaf_plan"):
+				y.keel.data.scaf_plan = o.scaf_plan
+			y.xf = j.op.xf
+			y.rid = int(j.op.data.rid)
+			return y
+	return null
+
+
+## Это же судно, каким его задумали: со всеми палубами, баком, ютом и галереями, в осях киля. Пусто - чертёж ещё считают.
+func soon(y: Yard.Ship) -> Yard.Ship:
+	if y == null or _rough_draft == null or absf(_rough_draft.s.len() - y.len()) > 0.01:
+		return null
+	return _rough_draft.s if y.rid in [int(o.get("rid", 0)), int(o.get("soon", 0)), 1] else null
+
+
+## Ставят ли леса без отдельного приказа: судну крупнее шлюпки, и если игрок не велел обойтись без них.
+func wooded() -> bool:
+	return float(o.get("l", 0.0)) > Vehicle.BOAT and not (o.get("skip", {}) as Dictionary).has("scaf")
+
+
+## Какие леса ставить: как велел игрок, а не велел никак - с обоих бортов, вокруг носа и кормы, до самого верха.
+func woods_opt() -> Dictionary:
+	return o.get("scaf", {"sides": 0, "bow": true, "stern": true, "tiers": 0, "own": true})
+
+
+const TALL: Array[String] = ["skin", "fore", "aft"]  # растят борт: с земли до верха не достать
+
+
+## К обшивке и надстройкам нужны леса: нет их в очереди - встают перед ними сами. Стоят уже все - незачем.
+func _call_woods() -> void:
+	if "scaf" in line or not wooded() or not line.any(func(st: String) -> bool: return st in TALL and not done(st)):
+		return
+	var y := ship()
+	if y:
+		var d := Scaffold.plan(y, woods_opt(), soon(y))
+		if d.bad != "" or (d.parts as Array).is_empty():
+			return
+	o.on.scaf = true
+	var i := 0
+	while i < line.size() and line[i] in ["slip", "keel", "ribs"]:
+		i += 1
+	line.insert(i, "scaf")
+
+
 ## Киль рядом, который заложил игрок или мы сами: строим его. c - где искать.
 func adopt(c: Vector3, far := 90.0) -> bool:
 	if ship():
@@ -179,6 +233,8 @@ func want(st: String, first := false, call := true) -> String:
 	elif first:
 		line.erase(st)
 		line.push_front(st)
+	if st in TALL:
+		_call_woods()
 	if call:
 		hands("ship")
 	replan()
@@ -194,9 +250,11 @@ func whole() -> void:
 	for st in Draft.STAGES:
 		if st == "tower" and not (o.towers as Array).is_empty() or st == "gallery" and (o.gal as Dictionary).values().any(func(g: Dictionary) -> bool: return not g.kind in ["none", "keep"]):
 			pass  # заказано в настройках, хоть у образца и нет
+		elif st == "scaf":
+			continue  # встанут сами, если борт того требует, см. _call_woods
 		elif st in o.none:
 			continue
-		if (o.get("skip", {}) as Dictionary).has(st) or st == "scaf" or st == "slip" and float(o.l) <= Vehicle.BOAT:
+		if (o.get("skip", {}) as Dictionary).has(st) or st == "slip" and float(o.l) <= Vehicle.BOAT:
 			continue
 		if st == "cabin" and Draft.rooms(o, float(o.l)).is_empty():
 			continue  # каюте нужен крытый ют
@@ -204,6 +262,7 @@ func whole() -> void:
 			continue
 		o.on[st] = true
 		line.append(st)
+	_call_woods()
 	hands("ship")
 	replan()
 	ver += 1
@@ -244,6 +303,9 @@ func shift(st: String, d: int) -> void:
 
 func cancel(st: String) -> void:
 	line.erase(st)
+	if st == "scaf":
+		s.scaf = {}
+		(o.get("off", {}) as Dictionary).erase("scaf")
 	_unheap(st)
 	if shop:
 		for j: Dictionary in shop.jobs.duplicate():
@@ -496,7 +558,7 @@ func _loose(y: Yard.Ship) -> Array:
 	var inv := y.xf.affine_inverse()
 	for id in G.build.structure.near(at + Vector3(0, 2.0, 0), float(o.l) * 0.6 + 5.0):
 		var p: Build.Piece = G.build.parts.get(id)
-		if p == null or int(p.data.get("keel", 0)) == y.rid or not (p.data.has("frame") or int(p.data.get("of", 0)) == y.rid or p.item in ["helm", "pump", "cannon", "ladder", "bed", "table", "chair", "chest"] or Lamps.has(p.item)):
+		if p == null or p.data.has("scaf") or int(p.data.get("keel", 0)) == y.rid or not (p.data.has("frame") or int(p.data.get("of", 0)) == y.rid or p.item in ["helm", "pump", "cannon", "ladder", "bed", "table", "chair", "chest"] or Lamps.has(p.item)):
 			continue
 		var q := inv * p.xf.origin
 		if absf(q.x) < y.len() * 0.5 + 2.0 + maxf(0.0, q.y) * 0.45 and absf(q.z) < float(o.w) + 1.6 and q.y > -0.3:
@@ -541,6 +603,9 @@ func replan() -> void:
 
 var now := false  # считать сразу, а не в рабочем потоке: так просят проверки
 var brief := false  # и без прикидки по остальным этапам: проверкам так вдвое быстрее
+
+
+var _old := false  # стройка из прежней записи: лесов в её очереди ещё не было
 
 
 func _done(d: Draft, r: Draft, real: bool, rid: int) -> void:
@@ -588,6 +653,10 @@ func _done(d: Draft, r: Draft, real: bool, rid: int) -> void:
 		if todo.has("helm") and G.build.rig.lines.any(func(p: Build.Piece) -> bool: return str(p.data.get("role", "")) == "steer" and p.xf.origin.distance_to(at) < float(o.l) * 0.7):
 			todo.helm = (todo.helm as Array).filter(func(e: Dictionary) -> bool: return e.op != "steer")
 		_count = _pieces()
+	_roofs_t = 0
+	if _old and not rough.is_empty():
+		_old = false
+		_call_woods()
 	_verify()
 	ver += 1
 	if _again:
@@ -786,7 +855,7 @@ func _finished(st: String) -> void:
 ## Что по порядку следующее и уже возможно. Только совет: сами люди без приказа за это не берутся.
 func follow(st: String) -> String:
 	for k in Draft.STAGES.slice(Draft.STAGES.find(st) + 1):
-		if k != "scaf" and not k in o.get("none", []) and not (o.get("skip", {}) as Dictionary).has(k) and not done(k) and (Draft.why(k, ship(), o) if k != "launch" else _why_launch()) == "":
+		if (k == "scaf" and wooded() and int(state(k).left) > 0 or not k in o.get("none", [])) and not (o.get("skip", {}) as Dictionary).has(k) and not done(k) and (Draft.why(k, ship(), o) if k != "launch" else _why_launch()) == "":
 			return k
 	return ""
 
@@ -829,7 +898,7 @@ func state(st: String) -> Dictionary:
 			q.wait = _why_launch()
 			return q
 		"scaf":
-			q.merge(Scaffold.state(s, ship()), true)
+			q.merge(Scaffold.state(s, frame()), true)
 			return q
 	q.wait = _why(st)
 	if (o.on as Dictionary).has(st) and todo.has(st) or st in ["ribs", "skin", "deck"] and todo.has(st):
@@ -900,7 +969,7 @@ static func in_logs(id: String) -> float:
 func timber() -> Dictionary:
 	var need := 0.0
 	for st in Draft.STAGES:
-		if done(st) or not (st in line if not line.is_empty() else not st in o.get("none", [])):
+		if done(st) or not (st in line if not line.is_empty() else not st in o.get("none", []) or st == "scaf" and wooded()):
 			continue
 		var q := state(st)
 		if q.skip:
@@ -975,30 +1044,35 @@ func _work(q: Person) -> Array:
 	var way := _stack(q)
 	if not way.is_empty():
 		return way
-	for st: String in line:
+	# Леса ставят не всей артелью: пока борт растёт, половина шьёт то, до чего уже достают. Нечего шить - и они идут помогать с лесами.
+	var later := "scaf" in line and line.size() > 1 and _busy_at("scaf") >= ceili(men() * 0.5)
+	for st: String in line + (["scaf"] if later else []):
+		if st == "scaf" and later:
+			later = false
+			continue
 		if done(st):
 			replan.call_deferred()
 			continue
 		if st == "slip":
 			var r := _slip(q)
 			if not r.is_empty():
-				return r
+				return _on_part(q, st, r)
 			continue
 		if st == "keel":
 			if "slip" in line or s.site.has("slip"):
 				continue  # киль кладут на готовые полозья
 			var r := _lay(q)
 			if not r.is_empty():
-				return r
+				return _on_part(q, st, r)
 			continue
-		var why := _why_launch() if st == "launch" else _why(st)
+		var why := _why_launch() if st == "launch" else "" if st == "scaf" and frame() else _why(st)
 		if why != "":
 			stuck = why if stuck == "" else stuck
 			continue
 		if st == "scaf":
 			var r := Scaffold.stage(s, q)
 			if not r.is_empty():
-				return r
+				return _on_part(q, st, r)
 			continue
 		if st == "launch":
 			if line[0] != "launch" and line.any(func(k: String) -> bool: return k != "launch" and not lack.has(k)):
@@ -1006,7 +1080,10 @@ func _work(q: Person) -> Array:
 			return _clear_woods(q) if _woods() else _push_off(q)
 		var r := _stage(q, st)
 		if not r.is_empty():
-			return r
+			return _on_part(q, st, r)
+	var blank := _hew_ahead(q)
+	if not blank.is_empty():
+		return _on_part(q, "ribs", blank)
 	var ahead := _ahead(q)
 	if not ahead.is_empty():
 		return ahead
@@ -1015,18 +1092,39 @@ func _work(q: Person) -> Array:
 	return []
 
 
+## За каким этапом человек: так видно, сколько рук у лесов, а сколько у борта.
+func _on_part(q: Person, st: String, steps: Array) -> Array:
+	if q.brain is Mate:
+		(q.brain as Mate).m.part = st
+	return steps
+
+
+func _busy_at(st: String) -> int:
+	return s.mates.filter(func(m: Dictionary) -> bool: return m.get("part", "") == st and m.job == "ship" and s.person(m) != null and not s.person(m)._steps.is_empty()).size()
+
+
+## Киль ещё тешут, а козлы свободны: шпангоуты к нему готовят заранее.
+func _hew_ahead(q: Person) -> Array:
+	if shop == null or ship() != null or not "ribs" in line or shop.free_bench().is_empty():
+		return []
+	var e := _ahead_op("rib")
+	if e.is_empty():
+		return []
+	return _hew_blank(q, e) if s.count("log") >= int(e.need.log) else _supply(q, "log")
+
+
 ## Треть людей держит запас: без этого вся артель разом встаёт без бревна или доски.
 func _keep_up(q: Person) -> Array:
 	var n := men()
 	if n < 3 or line.is_empty() or line[0] in ["slip", "keel", "launch"]:
 		return []
 	var share := maxi(1, roundi(n * 0.34))
-	var need := {"log": 0, "plank": 0}
+	var need := {"log": 0, "plank": 0, "stick": 0}
 	for st: String in line:
 		var w: Dictionary = state(st).need
 		for id: String in need:
 			need[id] = int(need[id]) + int(w.get(id, 0))
-	var logs := int(need.log) + ceili(maxf(0.0, int(need.plank) - s.count("plank")) / 8.0)
+	var logs := int(need.log) + ceili(maxf(0.0, int(need.plank) - s.count("plank")) / 8.0) + ceili(maxf(0.0, int(need.stick) - s.count("stick")) / 12.0)
 	for id: String in ["plank", "log"]:
 		var want := mini(int(need.plank), n * 6) if id == "plank" else mini(logs, n + 4)
 		if s.count(id) + _coming(id) < want and _on(id) < share and (id == "log" or s.count("log") > 0):
@@ -1056,10 +1154,41 @@ func _stage(q: Person, st: String) -> Array:
 		if _flight[k].st == st:
 			ph = mini(ph, int(_flight[k].ph))
 	var first := {}
+	var woods := "scaf" in line and not (o.get("off", {}) as Dictionary).has("scaf")
+	var y := ship()
+	var open := -1  # можно ли уже попасть внутрь корпуса
+	var jam := false
+	var looked := 0
 	for e: Dictionary in list:
 		if e.op == "guess" or int(e.ph) != ph or e.get("wait", false) or int(e.get("id", 0)) < 0:
 			continue
 		var miss := _short(_price(e))
+		if Inboard.behind(y, e):
+			# Борт обшит: к этой детали идут внутрь, через борт, а не сквозь него.
+			if Inboard.blocks(y, e):
+				jam = true
+				continue
+			if open < 0:
+				open = int(Inboard.entered(y))
+			if open == 0:
+				var r := _ladder(q)
+				if not r.is_empty():
+					return r
+				if woods or _rigs():
+					continue  # леса ещё не доросли до кромки или лестницу уже ставят
+			elif miss == "":
+				# Встать рядом пока не на что - сперва кладут соседнее.
+				var now_ := Time.get_ticks_msec()
+				if int(e.get("rest", 0)) > now_ or looked > 2:
+					continue
+				looked += 1
+				e.st_ = Inboard.stand(y, (e.xf as Transform3D).origin, Vector3.INF, int(e.get("nope", 0)) > 1)
+				if (e.st_ as Dictionary).is_empty() and int(e.get("nope", 0)) < 4:
+					e.nope = int(e.get("nope", 0)) + 1
+					e.rest = now_ + 4000
+					continue
+		elif woods and _too_high(e):
+			continue
 		if miss == "":
 			if Joinery.heavy(e):
 				var r := _hew(q, e)
@@ -1079,10 +1208,9 @@ func _stage(q: Person, st: String) -> Array:
 			continue
 		if first.is_empty():
 			first = {"id": miss, "need": _price(e)}
-	if lack.has(st) and (not first.is_empty()):
-		pass
 	if first.is_empty():
-		return []
+		# Остались доски, на которых стоит лестница: её убирают и ставят на готовый настил.
+		return _ladder(q, true) if jam and not _flight.values().any(func(f: Dictionary) -> bool: return f.st == st) else []
 	# Чего не хватает - несут, но не всей артелью за одной верёвкой.
 	var want := 0
 	var n := 0
@@ -1097,6 +1225,49 @@ func _stage(q: Person, st: String) -> Array:
 	# Ванты ждут десятка верёвок разом, а реям и снастям хватает одной: те забирали каждую, и на ванты не набиралось.
 	_kept[first.id] = int(_kept.get(first.id, 0)) + int((first.need as Dictionary)[first.id])
 	return []
+
+
+var hop := {}  # кто сейчас ставит или убирает лестницу через борт: {q, need}
+var _hop_at := 0
+
+
+func _rigs() -> bool:
+	if not hop.is_empty() and (not is_instance_valid(hop.q) or (hop.q as Person)._steps.is_empty()):
+		hop = {}
+	return not hop.is_empty()
+
+
+## Лестница через борт: поставить, а off - убрать, если она мешает последним доскам.
+func _ladder(q: Person, off := false) -> Array:
+	if _rigs() or Time.get_ticks_msec() < _hop_at or not q.brain is Mate:
+		return []
+	_hop_at = Time.get_ticks_msec() + 2000
+	if not off:
+		return Inboard.rig(self, q)
+	if s.mates.any(func(m: Dictionary) -> bool: return s.person(m) != null and (s.person(m).brain as Mate).high.has("in")):
+		return []  # внутри ещё люди
+	for p in Inboard.ladders(ship()):
+		if p.data.k == "hop":
+			return Inboard.unrig(self, q, p)
+	return []
+
+
+var _roofs := {}  # борт и метр вдоль киля -> докуда там сейчас достают
+var _roofs_t := 0
+
+
+## Леса ещё растут, а до этого места пока не достать ни с земли, ни с готового яруса: подождёт. Тяжёлое поднимают с земли вдвоём.
+func _too_high(e: Dictionary) -> bool:
+	if Joinery.heavy(e) or e.op in ["bring", "steer", "boat", "canvas"]:
+		return false
+	if Time.get_ticks_msec() > _roofs_t:
+		_roofs_t = Time.get_ticks_msec() + 900
+		_roofs.clear()
+	var c := (e.xf as Transform3D).origin
+	var k := Vector2i(roundi(float(e.x)), 1 if float(e.z) >= 0.0 else -1)
+	if not _roofs.has(k):
+		_roofs[k] = Scaffold.reach(ship(), c)
+	return c.y > float(_roofs[k])
 
 
 func _price(e: Dictionary) -> Dictionary:
@@ -1264,14 +1435,14 @@ func _stack(q: Person) -> Array:
 		_wants_t = Time.get_ticks_msec() + 3000
 		_wants = {}
 		for st: String in line:
-			if done(st):
-				continue
+			if done(st) or st == "scaf":
+				continue  # леса просят своё сами
 			for e: Dictionary in todo.get(st, []):
 				if e.op in ["add", "reclad"]:
 					for id: String in e.need:
 						_wants[id] = int(_wants.get(id, 0)) + int(e.need[id])
 			break
-	return s.front.supply(q, "yard", aside(at, s.depot, 2.6), _wants) if not _wants.is_empty() else []
+	return s.front.supply(q, "yard", aside(at, s.depot, Scaffold.SWEEP + Scaffold.PAD + 2.6 if wooded() or _woods() else 2.6), _wants) if not _wants.is_empty() else []
 
 
 ## Мелкое: взять со склада, поднести к борту и прибить. Досок - охапкой, рядом лежащие места разом.
@@ -1290,15 +1461,28 @@ func _fix(q: Person, e: Dictionary, list: Array) -> Array:
 	var cost := _price(e).duplicate()
 	var each := [cost.duplicate()]
 	var y := ship()
-	var up := Scaffold.stand(y, (e.xf as Transform3D).origin)
+	var inner := Inboard.behind(y, e)
+	var up: Dictionary = {}
+	if inner:
+		up = e.get("st_", {})
+		e.erase("st_")
+		if (q.brain as Mate).high.has("in") and e.op in ["drop", "unrig"]:
+			up = Inboard.stand(y, (e.xf as Transform3D).origin, q.global_position)  # уже внутри и нести нечего: на землю не сходит
+	if up.is_empty():
+		inner = false
+		up = Scaffold.stand(y, (e.xf as Transform3D).origin)
+	elif e.item == "stone":
+		most = 2  # через борт с одной охапкой дважды не ходят
 	var woods := y != null and not Scaffold.standing(y.rid, y.xf.origin, y.len()).is_empty()
 	for k: Dictionary in list:
 		if some.size() >= most:
 			break
 		if k == e or k.op != e.op or k.item != e.item and e.op in ["add", "reclad"] or int(k.ph) != int(e.ph) or e.op == "paint" and (k.tone != e.tone or int(k.id) < 0) or absf(float(k.x) - float(e.x)) > 2.2 or float(k.z) * float(e.z) < -0.05:
 			continue
-		if woods and Scaffold.stand(y, (k.xf as Transform3D).origin).is_empty() != up.is_empty():
-			continue  # одно с земли, другое с лесов: это две разные охапки
+		if Inboard.behind(y, k) != inner or inner and Inboard.blocks(y, k):
+			continue
+		if not inner and woods and Scaffold.stand(y, (k.xf as Transform3D).origin).is_empty() != up.is_empty() or not inner and "scaf" in line and _too_high(k):
+			continue  # одно с земли, другое с лесов: это две разные охапки. И выше, чем пока достают, в охапку не берут
 		if e.op in ["add", "reclad"]:
 			var sum := cost.duplicate()
 			for id: String in k.need:
@@ -1331,7 +1515,8 @@ func _fix(q: Person, e: Dictionary, list: Array) -> Array:
 	if up.is_empty():
 		steps.append({"go": by, "r": 1.5, "do": "drop", "t": 0.3, "face": (e.xf as Transform3D).origin, "carry": carry if not e.op in ["drop", "unrig"] else "", "wait": 16.0, "fn": Callable()})
 	else:
-		steps.append_array(Scaffold.climb(q, up, carry if not e.op in ["drop", "unrig"] else "", not steps.is_empty()))
+		var load := carry if not e.op in ["drop", "unrig"] else ""
+		steps.append_array(Inboard.climb(y, q, up, load, not steps.is_empty()) if inner else Scaffold.climb(q, up, load, not steps.is_empty()))
 	for i in some.size():
 		var k: Dictionary = some[i]
 		var own: Dictionary = each[i] if not e.op in ["paint", "canvas"] else {}
@@ -1339,10 +1524,10 @@ func _fix(q: Person, e: Dictionary, list: Array) -> Array:
 		_flight[key(k)].who = -1  # чьё дело, запишет work
 		var c := (k.xf as Transform3D).origin
 		if i > 0 and not up.is_empty():
-			var to := Scaffold.stand(y, c)  # соседнее место: перейти по настилу
+			var to := Inboard.stand(y, c, up.at) if inner else Scaffold.stand(y, c)  # соседнее место: перейти по настилу
 			if not to.is_empty() and (to.at as Vector3).distance_to(up.at) > 0.35:
 				up = to
-				steps.append(Scaffold.climb(q, up, carry if not e.op in ["drop", "unrig"] else "")[-1])
+				steps.append((Inboard.climb(y, q, up, carry if not e.op in ["drop", "unrig"] else "") if inner else Scaffold.climb(q, up, carry if not e.op in ["drop", "unrig"] else ""))[-1])
 		steps.append({"go": Vector3.INF, "high": not up.is_empty(), "r": 1.0, "do": "paint" if e.op in ["paint", "canvas"] else "cut" if e.op in ["drop", "unrig"] else "drop" if e.op == "bring" else "build", "t": 0.55 if e.op in ["paint", "bring"] else 1.8 if e.op == "reclad" else 0.9 if e.item in Draft.BOARDS else 2.4, "face": c, "carry": "", "undo": _back.bind(k), "fn": func() -> void:
 			_flight.erase(key(k))
 			if exec(k):
@@ -1550,11 +1735,23 @@ func _lay(q: Person) -> Array:
 		G.say(Lang.t("%s: киль не положить. %s") % [s.word(), p.bad], "bad")
 		return []
 	s.spend(need)
+	p.data.rid = _kin_of(p.xf)
 	var e := {"op": "add", "st": "keel", "item": "keel", "xf": p.xf, "size": p.size, "data": p.data, "need": need, "ph": 0, "x": 0.0, "y": 0.0, "z": 0.0}
 	todo.get_or_add("keel", []).append(e)
 	var j := shop.start(e)
 	_hold(e, need)
 	return _join(q) if not j.is_empty() else []
+
+
+## Номер будущего киля известен заранее: пока его тешут, вокруг уже ставят леса, и они должны узнать его, когда ляжет. Место сменилось
+## - номер новый.
+func _kin_of(xf: Transform3D) -> int:
+	var was: Array = o.get("berth", [])
+	if was.is_empty() or G.vec(was).distance_to(xf.origin) > 1.0 or not o.has("soon"):
+		o.soon = Rig.fresh()
+		o.berth = G.arr(xf.origin)
+		o.erase("scaf_plan")
+	return int(o.soon)
 
 
 func _why_launch() -> String:
@@ -1589,8 +1786,8 @@ func _clear_woods(q: Person) -> Array:
 
 
 func _push_off(q: Person) -> Array:
-	if _flight.has("launch"):
-		return []
+	if _flight.has("launch") or s.mates.any(func(m: Dictionary) -> bool: return s.person(m) != null and s.person(m).brain is Mate and not (s.person(m).brain as Mate).high.is_empty()):
+		return []  # на борту ещё кто-то есть: сперва он сойдёт
 	var e := {"op": "launch", "st": "launch", "ph": 0, "need": {}, "item": "keel"}
 	_flight["launch"] = {"st": "launch", "ph": 0, "need": {}, "op": e}
 	var by := aside(at, q.global_position, 1.4)
@@ -1681,6 +1878,10 @@ func exec(e: Dictionary) -> bool:
 		s.site.erase("keel")
 		var p: Build.Piece = G.build.parts[id]
 		o.rid = int(p.data.rid)
+		if int(o.get("soon", 0)) == int(o.rid) and o.has("scaf_plan"):
+			p.data.scaf_plan = o.scaf_plan
+		for k: String in ["soon", "berth", "scaf_plan"]:
+			o.erase(k)
 		at = p.xf.origin
 		nose = p.xf.basis.x.normalized()
 		_keel = p
@@ -1968,13 +2169,19 @@ func hoard(q: Person) -> Array:
 		"plank":
 			ver += 1
 			return _supply(q, "plank" if s.count("log") > 0 else "log")
-	var e := _ahead_op(k).duplicate(true)
+	var e := _ahead_op(k)
 	if s.count("log") < int(e.need.log):
 		return _supply(q, "log")
+	var w := _hew_blank(q, e)
+	return w if not w.is_empty() else _supply(q, "log" if s.count("log") < 12 else "plank")
+
+
+## Заготовку - на козлы, в запас. Пусто - козлы заняты.
+func _hew_blank(q: Person, op: Dictionary) -> Array:
+	var e := op.duplicate(true)
 	e.stock = true
-	var w := shop.start(e)
-	if w.is_empty():
-		return _supply(q, "log" if s.count("log") < 12 else "plank")
+	if shop.start(e).is_empty():
+		return []
 	s.spend(e.need)
 	_flight[key(e)] = {"st": "stock", "ph": 0, "need": e.need, "op": e}
 	return _join(q)
@@ -2032,7 +2239,7 @@ func _relay() -> void:
 			nose = Basis(Vector3.UP, float(g.yaw) + PI * 0.5).x
 	for st in Draft.STAGES:
 		# Что стояло на киле, с ним и пропало: этапы идут сначала.
-		if (o.on as Dictionary).has(st) and not st in line and st != "slip" and st != "scaf":
+		if (o.on as Dictionary).has(st) and not st in line and st != "slip" and (st != "scaf" or wooded()):
 			line.append(st)
 	line.erase("keel")
 	line.sort_custom(func(a: String, b: String) -> bool: return Draft.STAGES.find(a) < Draft.STAGES.find(b))
@@ -2202,6 +2409,8 @@ func _far_step() -> bool:
 		if st == "launch":
 			return false  # спускать будут при игроке
 		if st == "scaf":
+			if ship() == null:
+				continue
 			return Scaffold.far_step(self)
 		if _why(st) != "" or lack.has(st):
 			continue
@@ -2255,7 +2464,10 @@ func save() -> Dictionary:
 	for k: String in _flight:
 		for id: String in _flight[k].need:
 			back[id] = int(back.get(id, 0)) + int(_flight[k].need[id])
-	return {"o": o, "line": line, "at": G.arr(at) if at != Vector3.INF else [], "nose": G.arr(nose), "pot": pot, "fund": fund, "ready": ready, "back": back, "slip": _slip_save()}
+	if _rigs():
+		for id: String in hop.need:
+			back[id] = int(back.get(id, 0)) + int(hop.need[id])
+	return {"o": o, "line": line, "at": G.arr(at) if at != Vector3.INF else [], "nose": G.arr(nose), "pot": pot, "fund": fund, "ready": ready, "back": back, "slip": _slip_save(), "woods": true}
 
 
 func _slip_save() -> Dictionary:
@@ -2285,6 +2497,7 @@ func restore(d: Dictionary) -> void:
 		o.erase("tiller")
 		o.erase("boats")  # там одна шлюпка у берега, как и заказывали
 	line = d.get("line", [])
+	_old = not d.has("woods") and "skin" in line
 	at = G.vec(d.at) if not (d.get("at", []) as Array).is_empty() else Vector3.INF
 	nose = G.vec(d.get("nose", [1, 0, 0]))
 	pot = d.get("pot", {})
