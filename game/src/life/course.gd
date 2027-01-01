@@ -85,6 +85,12 @@ static func _bed(p: Vector2) -> bool:
 	return _look(p).y > 0.5
 
 
+## Сама река, а не её устье, где вода уже солёная.
+static func _sweet(p: Vector2) -> bool:
+	var l := _look(p)
+	return l.y > 0.5 and l.z < 0.5
+
+
 static func _dry(p: Vector2) -> bool:
 	return G.world.water_level(p.x, p.y) < -900.0
 
@@ -805,7 +811,7 @@ static func _route(a: Vector2, b: Vector2, need: float, wide: float, slack := 0.
 ## клеток смотреть, far - дороги длиннее не нужны. Отдаёт {way: клетки от a, hit, full - не хватило клеток, left - сколько осталось}; не
 ## дошли - way до той клетки, где осталось меньше всего.
 ## Не Harbor.fairway: тот ищет к одной точке, у её конца глубину не смотрит, а когда дороги нет, ищет втрое дольше.
-static func _wave(a: Vector2, need: float, most: int, guess: Callable, goal: Callable, shut := [], far := INF, cell := 12.0) -> Dictionary:
+static func _wave(a: Vector2, need: float, most: int, guess: Callable, goal: Callable, shut := [], far := INF, cell := 12.0, sea_only := false) -> Dictionary:
 	# Клетки лежат в сплошных списках, а не в словаре: так вдвое быстрее. R - сколько их в каждую сторону, с краю - забор.
 	const R := 240
 	const W := R * 2 + 1
@@ -886,6 +892,8 @@ static func _wave(a: Vector2, need: float, most: int, guess: Callable, goal: Cal
 						l = _look(o)
 						m = l.x
 						kind[q] = (1 if l.y > 0.5 else 0) + (2 if l.z > 0.5 else 0)
+						if sea_only and kind[q] == 1:
+							m = -1.0
 					else:
 						m = -1.0
 					deep[q] = m
@@ -1221,13 +1229,22 @@ static func _way(p: Vector2, nose: Vector2, need: float, wide: float, keep: Dict
 		keep.line = [snappedf(p.x, 0.01), snappedf(p.y, 0.01)]
 	var deep := need + MARGIN
 	var side := wide + 4.0
+	var inland := _sweet(p)
 	# На прежнюю черту возвращаются полого, а если она ещё занята сушей - просто держат курс.
 	if off > 4.0:
 		var back := o + nose * (s + maxf(MOST, off * 2.0))
 		var q := p + (back - p).limit_length(MOST)
-		if _free(p, q, deep, side) and _free(q, q + nose * 150.0, deep, side):
+		if _free(p, q, deep, side) and _free(q, q + nose * 150.0, deep, side) and (inland or not _sweet(q)):
 			return _done([q], "", keep)
 	var b := _reach(p, p + nose * SIGHT, deep, side)
+	if not inland:
+		# С моря в реку по стороне света не заходят, даже если она выводит на другую сторону: материк есть материк.
+		var on := 14.0
+		while on < minf(b, SIGHT):
+			if _sweet(p + nose * on):
+				b = on
+				break
+			on += 14.0
 	if b == INF:
 		return _done([p + nose * MOST], "", keep)
 	# Обход: за препятствием, где дальше по курсу снова чисто. Издалека берут наискось, не доходя. Вдвое длиннее прямой - уже не обход.
@@ -1239,7 +1256,7 @@ static func _way(p: Vector2, nose: Vector2, need: float, wide: float, keep: Dict
 			if _deep(q + nose * r) < deep:
 				return false
 		return _free(q, q + nose * 380.0, deep, side)
-	var w := _wave(p, need, 3000, func(q: Vector2) -> float: return maxf(0.0, past - (q - p).dot(nose)), clear, [], past * 2.0 + 300.0)
+	var w := _wave(p, need, 3000, func(q: Vector2) -> float: return maxf(0.0, past - (q - p).dot(nose)), clear, [], past * 2.0 + 300.0, 12.0, not inland)
 	if w.hit:
 		var way := _pull(w.way, need, wide)
 		if not way.is_empty():

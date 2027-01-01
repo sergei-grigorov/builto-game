@@ -388,7 +388,11 @@ func _along_way(w: Array, r: float) -> Vector3:
 
 
 func _w() -> void:
-	var at: Vector3 = _seas(1, 150.0, 500.0)[0]
+	for at: Vector3 in _seas(2, 150.0, 500.0):
+		_ways(at)
+
+
+func _ways(at: Vector3) -> void:
 	for boat: Array in CRAFT:
 		for i in 8:
 			var yaw := i * TAU / 8.0
@@ -399,6 +403,8 @@ func _w() -> void:
 			var aside := 0.0
 			for p: Vector2 in _every(w.way, 20.0):
 				aside = maxf(aside, absf((p - G.flat(at)).cross(dir)))
+			if _every(w.way, 20.0).any(func(p: Vector2) -> bool: return Course._sweet(p)):
+				bad.append("зашло в реку")
 			_pic("w%d_%s_%d" % [sid, boat[0], i], w.way)
 			T.ok(bad.is_empty() and not w.void and w.end in ["", "wall"], "%s курс %d°: %s, по курсу %.0f, в сторону до %.0f %s" % [boat[0], i * 45, _say(w), gain, aside, bad])
 			if w.end == "wall":

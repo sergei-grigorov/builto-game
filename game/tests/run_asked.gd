@@ -541,13 +541,22 @@ func _afloat(t: Node, P: Player) -> void:
 	print("    стапель у воды в %.1f м от первой" % G.flat(slip - v.global_position).length())
 	BoatOrder.drop(s)
 	var next := _spawn_boat(slip + out * 1.5, out)
+	var track := {}
 	for i in 400:
-		await t.sec(1.0)
+		for k in 2:
+			await t.sec(0.5)
+			for m: Dictionary in s.mates:
+				var q := s.person(m)
+				if q:
+					var l: Array = track.get_or_add(q, [])
+					l.append("%s%.1f %.1f/%.1f%s" % ["н " if q._load.visible else "", q.global_position.x, q.global_position.z, Seaway.depth(q.global_position), "" if q._steps.is_empty() else " " + str(q._steps[0].do)])
+					if l.size() > 26:
+						l.pop_front()
 		if _swim(s) > swim:
 			for m: Dictionary in s.mates:
 				var q := s.person(m)
 				if q and q._load.visible:
-					print("    с ношей: ", m.job, " глубина ", snappedf(Seaway.depth(q.global_position), 0.01), " шаги ", q._steps.map(func(e: Dictionary) -> String: return "%s %s" % [e.do, e.go]), " сам ", q.global_position)
+					print("    с ношей: ", m.job, " глубина ", snappedf(Seaway.depth(q.global_position), 0.01), " шаги ", q._steps.map(func(e: Dictionary) -> String: return "%s %s" % [e.do, e.go]), " сам ", q.global_position, " склад ", s.depot, " путь ", q._path, " берегом ", q._bank, " шёл ", track[q])
 		swim = maxi(swim, _swim(s))
 		if s.stowing.is_empty():
 			break

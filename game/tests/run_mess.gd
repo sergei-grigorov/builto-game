@@ -50,6 +50,7 @@ func _band(t: Node, n: int, store: Dictionary) -> void:
 	s.camp = {"at": o, "huts": 99, "ids": [], "fire": true, "slung": true}
 	s.depot = t.ground(o.x + 4.0, o.z - 2.0)
 	s.store = store.merged({"arrow": 9})
+	s.feast._hot = 0  # прежние повара могли не дожарить: их порций уже не будет
 	await t.sec(1.2)
 
 
