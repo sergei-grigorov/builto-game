@@ -26,6 +26,21 @@ static func note(st: Dictionary) -> String:
 	return Lang.t("%s%s, %d кг") % [", ".join(names), Lang.t(" и другое") if a.size() > 3 else "", int(weight(st))]
 
 
+static func food(id: String) -> bool:
+	return Items.get_def(id).get("c", "") == "food" or id in ["meat", "grain", "salt", "water"] or id.begins_with("fish")
+
+
+const SOFT: Array[String] = ["hide", "leather", "wool", "cloth", "rag", "feather", "fiber", "resin"]
+
+
+## Не к месту ли эта вещь в такой таре: в бочонок с едой ничего другого не кладут, а шкуры с провизией не держат и в ящике.
+static func foul(st: Dictionary, id: String) -> bool:
+	if not st.id in ["keg", "crate", "trunk", "bale"]:
+		return false
+	var mine := food(id)
+	return (st.get("load", []) as Array).any(func(q: Dictionary) -> bool: return food(q.id) != mine and (st.id == "keg" or id in SOFT or q.id in SOFT))
+
+
 const PLACES := 14  # разных вещей в тюке
 
 ## Во что убирают такую вещь: еду в бочонок, мягкое в тюк, остальное в ящики и сундуки.

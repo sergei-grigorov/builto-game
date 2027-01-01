@@ -1285,6 +1285,8 @@ func _land_orders(ship: Vehicle, topic: String) -> void:
 					return
 				var bad := _s.strike_camp() if had else _s.make_camp(_s.spot(5.0))
 				_say(bad if bad != "" else Lang.t("Снимаем лагерь, идём за тобой") if had else Lang.t("Ставим лагерь: костёр, шалаши, лежанки"), "bad" if bad != "" else "ok")]])
+			if _s.post.on():
+				_hint(Lang.t("У стройки второй лагерь, в нём живут %d. Кончат строить - вернутся сюда") % _s.post.men.size())
 			_rows(Lang.t("Запас"), [[Lang.t("Открыть..."), func() -> void: G.hud.open("chest", Keep.Pool.new(_s, "", G.player.global_position))], [Lang.t("Забрать себе"), _take], [Lang.t("Отдать из рюкзака"), _give]])
 			_rows(Lang.t("Охота"), _snare_row())
 		"work":

@@ -3895,6 +3895,8 @@ func _tumble(list: Array) -> void:
 
 ## Есть ли пол под вещью или стена за ней. Половик мягкий: дыра под любой его четвертью - и он проваливается.
 func _propped(p: Piece) -> bool:
+	if _grounded(p):
+		return true  # лежит прямо на земле: её тело проба не видит, и лежанка у костра падала оттого, что рядом убрали бочонок
 	if p.fix == "rug":
 		for k: Vector2 in [Vector2(-0.3, -0.3), Vector2(0.3, -0.3), Vector2(-0.3, 0.3), Vector2(0.3, 0.3)]:
 			if not _rests(p, p.xf * Transform3D(Basis.IDENTITY, Vector3(p.size.x * k.x, -0.06, p.size.z * k.y)), Vector3(0.12, 0.16, 0.12)):

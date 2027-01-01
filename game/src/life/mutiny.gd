@@ -144,10 +144,7 @@ func _bad_cap() -> bool:
 
 ## Сколько порций есть на всех.
 func _meals() -> int:
-	var n := 0
-	for id in Squad.EAT:
-		n += c.s.reach(id) + (Hold.count(c.s.vessel, id) if c.s.sea and is_instance_valid(c.s.vessel) else 0)
-	return n
+	return c.s.victual.stock()
 
 
 func _met() -> bool:

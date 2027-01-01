@@ -601,3 +601,8 @@ cruise r 5
 cruise t 8 =1500
 cruise g 6 =1500
 course k 3
+outpost n 4
+outpost w 5
+outpost p 6
+outpost bf 4
+mess m 2

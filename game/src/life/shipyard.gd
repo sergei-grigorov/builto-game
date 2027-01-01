@@ -145,8 +145,7 @@ func take(p: Build.Piece) -> void:
 			if y.other.any(func(q: Build.Piece) -> bool: return q.data.form == "balcony" and not q.data.get("only", false) and absf(float(q.data.y) - float(f[1])) < 0.4):
 				o.gal[f[0]] = Draft.gallery("keep")
 	if s.depot == Vector3.INF or s.depot.distance_to(at) > 25.0:
-		s.depot = aside(at, G.player.global_position) + axis().cross(Vector3.UP) * 0.01
-		s.depot = _off(s.depot, 2.4)
+		s.lodge(at, _off(aside(at, G.player.global_position) + axis().cross(Vector3.UP) * 0.01, 2.4), float(o.l))
 	replan()
 
 

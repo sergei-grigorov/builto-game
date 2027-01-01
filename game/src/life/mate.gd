@@ -519,10 +519,10 @@ func _drive(q: Person, dt: float) -> Array:
 					feeds = false
 					return [Vector3.ZERO, 0.0]
 			if q._steps.is_empty():
-				q._steps = [] if gone else _to_camp() if away else Fare.camp(s, q)
+				q._steps = [] if gone or s.post.has(m) else _to_camp() if away else Fare.camp(s, q)
 			if q._steps.is_empty() and not gone:
 				q._steps = s._camp_step(q)
-			if q._steps.is_empty() and not gone:
+			if q._steps.is_empty() and not gone and not s.post.has(m):
 				q._steps = s.feast.build(q)
 			if q._steps.is_empty():
 				q._steps = s.work(q, job)
@@ -788,6 +788,7 @@ func _night(q: Person, dt: float) -> Array:
 	var me := G.player.global_position
 	# Лагерь под боком - спутник ложится в шалаше, а не на землю у ног игрока.
 	var home: bool = not s.camp.is_empty() and (m.job != "follow" or G.flat((s.camp.at as Vector3) - me).length() < 45.0)
+	home = home or s.post.has(m)
 	if home or s.cabins.lives():
 		var b := s.bed_of(m) if home else s.cabins.bed_of(m)
 		if b and (_toss < 45.0 or q.lodging != null):
@@ -796,7 +797,7 @@ func _night(q: Person, dt: float) -> Array:
 		if n != null and not b:
 			return _to_floor(q, n, how)
 	q.lodging = null
-	var c: Vector3 = me if m.job == "follow" or s.depot == Vector3.INF else s.depot
+	var c: Vector3 = me if m.job == "follow" or s.depot == Vector3.INF else s.post.camp.at if s.post.has(m) else s.depot
 	if m.job == "follow":
 		# Игрок ночью ходит и строит рядом: ложатся один раз, а не перебегают за ним с места на место до утра.
 		if s.den == Vector3.INF or G.flat(s.den - me).length() > 28.0:

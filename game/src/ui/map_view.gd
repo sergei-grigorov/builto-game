@@ -130,6 +130,10 @@ func _draw() -> void:
 		draw_line(p + Vector2(0, 9), p - Vector2(0, 14), Color("4a2f1c"), 2.5, true)
 		Kit.shape(self, p, 0.9, [[0, -15], [13, -11], [0, -6]], Kit.AC)
 		_tag(f, p + Vector2(0, 26), Lang.t("твой отряд: %d") % own.mates.size())
+	if not own.mates.is_empty() and own.yard.at != Vector3.INF and (own.post.on() or own.mates.any(Outpost._builds)):
+		var p := _to(G.flat(own.yard.at))
+		Kit.shape(self, p, 0.8, [[-12, -2], [12, -2], [8, 7], [-8, 7]], Kit.AC)
+		_tag(f, p + Vector2(0, 24), Lang.t("стройка"))
 	if k.has("band"):
 		var p := _to(G.flat((k.band as Gang.Band).at))
 		draw_circle(p, 6, Color("8a3f2c"), true, -1.0, true)

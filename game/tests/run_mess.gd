@@ -1,7 +1,7 @@
 extends RefCounted
 ## Кухня отряда: готовят на костре игрока с вертелом (s), голом (b), на потухшем и на куче дров (p), места заняты - ждут (w),
 ## восемь ртов - один костёр (e), двадцать - второй на расстоянии (t), снимают лагерь - костёр залит (x),
-## туша целиком на вертеле и куски голодным (r), охотник приносит тушу (h), что едят, то и в руках (d).
+## туша целиком на вертеле и куски голодным (r), охотник приносит тушу (h), что едят, то и в руках (d), при мясе в запасе ягоды не трогают, и счёт еды один (m).
 
 var P: Player
 var s: Squad
@@ -14,7 +14,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.opt.tips = false
 	G.sky.set_weather("clear", 9.0)
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "sbpwetxrhd"
+	var only: String = a[3] if a.size() > 3 else "sbpwetxrhdm"
 	P = G.player
 	s = G.folk.squad
 	o = await Y._flat(t)
@@ -292,3 +292,23 @@ func _d(t: Node) -> void:
 	t.ok(got.size() == 3 and got.has("bread") and got.has("stew") and got.has("apple"), "едят разное: %s" % [got.keys()])
 	t.ok(got.size() == 3 and got.bread[1] == G.mesh("bread") and got.apple[1] == G.mesh("apple") and got.stew[1] == G.mesh("stew"), "и в руке именно это")
 	t.ok(got.size() == 3 and got.stew[0] == "handL" and got.bread[0] == "handR", "миску держат левой, хлеб подносят правой")
+
+
+## Мяса много, ягод и грибов тоже: варят мясо. И никто не бежит говорить, что еды меньше дня: счёт у всех один.
+func _m(t: Node) -> void:
+	await _band(t, 6, {"meat": 30, "berries": 40, "mushroom": 20, "log": 10})
+	s.mates[0].trade = "cook"
+	var said := G.told.size()
+	t.ok(absf(Voyage.days(s) - s.victual.days()) < 0.01 and Voyage.days(s) > 2.0, "в запасе на %.1f дн., говорят о %.1f" % [s.victual.days(), Voyage.days(s)])
+	await _watch(t, 6, 110.0)
+	var seen := {}
+	for i in 60:
+		await t.sec(1.0)
+		for e: Array in s.feast.dish:
+			seen[e[0]] = true
+	t.ok(s.count("berries") == 40 and s.count("mushroom") == 20, "ягод %d из 40, грибов %d из 20, на столе были %s, готового %d" % [s.count("berries"), s.count("mushroom"), seen.keys(), _ready()])
+	t.ok(_ready() >= 5 or s.count("meat") < 25, "мясо пошло в дело: сырого %d, готового %d" % [s.count("meat"), _ready()])
+	t.ok(not Array(G.told).slice(said).any(func(e: String) -> bool: return e.contains("еды")), "о еде не просят: %s" % [Array(G.told).slice(said)])
+	# Мясо кончилось - тогда и ягоды.
+	s.store = {"berries": 30, "log": 4}
+	t.ok(s.feast.short() <= 0 and not s.feast._menu().is_empty(), "без мяса на стол идут и ягоды: %s" % [s.feast._menu()])

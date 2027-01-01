@@ -35,6 +35,8 @@ static func fill(s: Squad, p: Build.Piece, free: Array, kg: float) -> Dictionary
 					continue
 			elif not kin.is_empty() or kind == "bale" or kind == "keg" and free.any(func(e: Build.Piece) -> bool: return _same(e.data.st.id, "crate")):
 				continue  # для этого стоит своя тара, в тюк твёрдое не кладут, а в бочонок - только если нет ящика
+			if Cargo.foul({"id": kind, "load": load_of(out)}, id):
+				continue
 			var one := maxf(0.02, Items.weight({"id": id, "n": 1}))
 			var n := mini(ceili(have / float(maxi(1, kin.size() if pass_ == 0 else 1))), int(kg / one))
 			if n > 0 and out.size() < Cargo.PLACES:
@@ -64,6 +66,7 @@ static func lift(id: int) -> bool:
 	return true
 
 
+const HEAT := 2.6  # ближе к костру её не ставят, м
 const YARD := 8.6  # дальше от середины склада тару не ставят, м
 
 
@@ -92,6 +95,8 @@ static func spot(s: Squad, id: String) -> Vector3:
 static func _vacant(s: Squad, at: Vector3, busy: Array) -> Vector3:
 	if G.flat(at - s.depot).length() > YARD or busy.any(func(o: Vector3) -> bool: return G.flat(o).distance_to(G.flat(at)) < 0.9):
 		return Vector3.INF
+	if G.fires.list.any(func(f: Fire) -> bool: return G.flat(f.global_position).distance_to(G.flat(at)) < HEAT):
+		return Vector3.INF  # у огня бочонок тлеет, а от него займутся и шалаши
 	at.y = G.world.top(at.x, at.z)
 	if absf(at.y - s.depot.y) < 1.6 and G.world.water_level(at.x, at.z) < -900.0 and G.build.structure.near(at + Vector3(0, 0.45, 0), 0.5).is_empty():
 		return at

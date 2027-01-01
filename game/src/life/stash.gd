@@ -76,6 +76,8 @@ func _init(s: Squad, near: Front = null) -> void:
 
 ## Сколько этого лежит именно здесь.
 func shown(what: String) -> int:
+	if front == null and squad.post.on() and what in Outpost.WOOD:
+		return 0  # лес и доски лежат у стройки
 	return squad.front.shown(what, front != null)
 
 

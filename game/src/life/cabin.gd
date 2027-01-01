@@ -96,7 +96,7 @@ func _move_store(h: Dictionary) -> void:
 		if c < bs:
 			bs = c
 			best = p
-	s.depot = best if best != Vector3.INF else s.spot(2.5)
+	s.lodge(t.origin, best if best != Vector3.INF else s.spot(2.5))
 
 
 ## Сколько от места, занятого домом. Меньше нуля - внутри.

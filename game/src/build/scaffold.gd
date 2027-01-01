@@ -1444,8 +1444,7 @@ static func _settle(sq: Squad, c: Vector3, s: Yard.Ship) -> void:
 	if z.dot(me - c) < 0.0:
 		z = -z
 	var far := float(s.keel.data.get("w", 1.5)) + GAP + LANE + STAIR + 3.2 if s else maxf(7.0, G.flat(me - c).length())
-	sq.depot = c + z * far
-	sq.depot.y = G.world.top(sq.depot.x, sq.depot.z)
+	sq.lodge(c, Squad._ground(c + z * far), float(s.len()) if s else Vehicle.BOAT + 1.0)
 
 
 static func work(sq: Squad, q: Person, job: String) -> Array:

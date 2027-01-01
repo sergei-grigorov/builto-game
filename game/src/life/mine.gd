@@ -122,8 +122,7 @@ static func _found(s: Squad, mine: Dictionary, at: Vector3) -> void:
 	mine.frames = 0
 	mine.dump = G.arr(mouth + out * 7.5 + side * 4.5)
 	mine.out = 0
-	s.depot = mouth + out * 5.0 - side * 3.5
-	s.depot.y = G.world.top(s.depot.x, s.depot.z)
+	s.lodge(mouth, Squad._ground(mouth + out * 5.0 - side * 3.5))
 	G.say(Lang.t("%s: нашли, %s в %d м под землёй. Копаем ход, метров %d") % [s.word(), Lang.low(ORES[mine.id]), int(G.world.height(at.x, at.z) - at.y), int(length(mine))], "ok")
 
 

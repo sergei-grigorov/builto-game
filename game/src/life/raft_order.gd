@@ -25,7 +25,7 @@ static func lay(s: Squad, gun: bool) -> String:
 	w = LogRaft.off(w, yaw, w - dry)
 	s.plot = {"at": w, "dry": dry, "gun": gun, "logs": [], "tie": 0, "armed": false, "yaw": yaw}
 	if s.depot == Vector3.INF or s.depot.distance_to(dry) > 60.0:
-		s.depot = _aside(dry, w)
+		s.lodge(dry, _aside(dry, w))
 	return ""
 
 

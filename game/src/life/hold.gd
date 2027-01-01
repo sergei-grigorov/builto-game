@@ -83,7 +83,7 @@ static func put(v: Vehicle, id: String, n: int, own := false) -> int:
 	var soft := ["crate", "trunk"] if want in ["crate", "trunk"] else [want]
 	for pass_ in 1 if own else 2:
 		for st: Dictionary in boxes(v):
-			if (st.id in soft) == (pass_ == 0):
+			if (st.id in soft) == (pass_ == 0) and not Cargo.foul(st, id):
 				n = Cargo.pack(st, {"id": id, "n": n})
 				if n <= 0:
 					redraw(v)

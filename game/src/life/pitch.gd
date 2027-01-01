@@ -6,11 +6,13 @@ const HUT := Vector2(2.9, 2.2)  # след шалаша: вдоль перекл
 const GAP := 1.5  # между шалашами и прочим
 const HEARTH := 3.4  # от костра до середины шалаша не ближе
 const BED := 0.86  # шаг лежанок под скатом
+const ROOM := 1.6  # от шалаша до ствола и куста: между ними проходят, а ветки не лезут внутрь
+const SNUG := 0.5  # в чаще, где просторнее места нет
 const HEAD := 0.72  # ниже этого под перекладиной не лежат
 
 
 ## Свободно ли здесь пятно f с проходом gap вокруг.
-static func clear(xf: Transform3D, f: Vector2, gap: float, hearth := HEARTH) -> bool:
+static func clear(xf: Transform3D, f: Vector2, gap: float, hearth := HEARTH, green := SNUG) -> bool:
 	for i: float in [-0.5, 0.0, 0.5]:
 		for j: float in [-0.5, 0.5]:
 			var q := xf * Vector3(f.x * i, 0, f.y * j)
@@ -36,9 +38,11 @@ static func clear(xf: Transform3D, f: Vector2, gap: float, hearth := HEARTH) -> 
 	for dx in range(-1, 2):
 		for dz in range(-1, 2):
 			for it: Dictionary in G.flora._near.get(c + Vector2i(dx, dz), {}).get("items", []):
-				if FloraDefs.LIST[it.k].t in ["tree", "rock"] and not G.flora.gone.has(it.id):
+				var kind: Dictionary = FloraDefs.LIST[it.k]
+				if kind.t in ["tree", "rock", "bush", "berry"] and not G.flora.gone.has(it.id):
 					var d: Vector3 = xf.affine_inverse() * (it.p as Vector3)
-					if absf(d.x) < f.x * 0.5 + 0.5 and absf(d.z) < f.y * 0.5 + 0.5:
+					var wide := green + float(kind.get("r", 0.5)) * float(it.get("s", 1.0))
+					if absf(d.x) < f.x * 0.5 + wide and absf(d.z) < f.y * 0.5 + wide:
 						return false
 	return true
 
@@ -46,6 +50,15 @@ static func clear(xf: Transform3D, f: Vector2, gap: float, hearth := HEARTH) -> 
 ## Ближайшее к середине лагеря свободное место; начинают с угла a. Перекладина смотрит торцом на огонь: вход с тепла.
 ## Нет такого - INF.
 static func spot(at: Vector3, f: Vector2, from: float, to: float, a := 0.0, gap := GAP, hearth := HEARTH, busy: Array = []) -> Transform3D:
+	# Сперва место на просторе, и только в чаще - впритык к стволам.
+	for green: float in [ROOM, 0.9, SNUG]:
+		var xf := _spot(at, f, from, to, a, gap, hearth, busy, green)
+		if xf.origin != Vector3.INF:
+			return xf
+	return Transform3D(Basis.IDENTITY, Vector3.INF)
+
+
+static func _spot(at: Vector3, f: Vector2, from: float, to: float, a: float, gap: float, hearth: float, busy: Array, green: float) -> Transform3D:
 	var r := from
 	while r <= to:
 		for i in 16:
@@ -53,7 +66,7 @@ static func spot(at: Vector3, f: Vector2, from: float, to: float, a := 0.0, gap 
 			var p := at + Vector3(cos(k), 0, sin(k)) * r
 			p.y = G.world.top(p.x, p.z)
 			var xf := Transform3D(Basis(Vector3.UP, -k), p)
-			if busy.all(func(b: Array) -> bool: return G.flat(b[0]).distance_to(G.flat(p)) > float(b[1]) + f.length() * 0.5) and clear(xf, f, gap, hearth):
+			if busy.all(func(b: Array) -> bool: return G.flat(b[0]).distance_to(G.flat(p)) > float(b[1]) + f.length() * 0.5) and clear(xf, f, gap, hearth, green):
 				return xf
 		r += 0.7
 	return Transform3D(Basis.IDENTITY, Vector3.INF)

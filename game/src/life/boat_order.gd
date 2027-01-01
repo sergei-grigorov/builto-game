@@ -20,8 +20,7 @@ static func lay(s: Squad, near: Vector3) -> String:
 		return Lang.t("Здесь тесно или круто: найди берег поровнее")
 	s.skiff = {"at": at, "on": 0, "key": Rig.fresh(), "busy": {}, "pay": true}
 	if s.depot == Vector3.INF or s.depot.distance_to(at.origin) > 60.0:
-		s.depot = at.origin + at.basis.x * 5.0
-		s.depot.y = G.world.top(s.depot.x, s.depot.z)
+		s.lodge(at.origin, Squad._ground(at.origin + at.basis.x * 5.0))
 	for m: Dictionary in s.mates:
 		if m.job != "guard":
 			m.job = "boats"

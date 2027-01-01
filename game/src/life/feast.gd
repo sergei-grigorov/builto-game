@@ -88,7 +88,7 @@ func _food() -> int:
 
 ## Сколько порций должно стоять на столе: по одной на каждого своего, и на игрока тоже. Кто ушёл на дело, тому не ставят.
 func want() -> int:
-	return s.mates.filter(func(m: Dictionary) -> bool: return not m.has("foray") and not m.get("away", false) and not m.get("out", false)).size() + int(s.host == null)
+	return s.mates.filter(func(m: Dictionary) -> bool: return not m.has("foray") and not m.get("away", false) and not m.get("out", false) and not s.post.has(m)).size() + int(s.host == null)
 
 
 var _hot := 0  # сколько порций уже на огне
@@ -103,7 +103,23 @@ func cooking(n: int) -> void:
 
 ## Сколько готовых порций не хватает, чтобы стол снова был полон: столько повар и готовит.
 func short() -> int:
-	return want() - left() - _food() - (_hot if Time.get_ticks_msec() < _hot_at else 0)
+	return want() - left() - (_cooked() if _could() else _food()) - (_hot if Time.get_ticks_msec() < _hot_at else 0)
+
+
+## Готового, без ягод и кореньев.
+func _cooked() -> int:
+	var n := 0
+	for id: String in Squad.EAT:
+		n += s.count(id) if not id in Squad.SNACK else 0
+	return n
+
+
+## Есть ли что положить на огонь: мясо, рыба, туша. Тогда ждут его, а ягоды и грибы остаются на чёрный день.
+func _could() -> bool:
+	if not Kitchen.chef(s):
+		return false
+	var raw := Kitchen._raw(s)
+	return not raw.is_empty() and not raw[0] in Squad.SNACK or Kitchen.game(s) != null
 
 
 ## Запас грузят: стол больше не накрывают, а что на нём стоит, едет вместе с остальным.
@@ -145,8 +161,11 @@ func serve(q: Person) -> Array:
 	# За каждой съеденной порцией не бегают: несут, когда убыло заметно, или перед самой едой.
 	if lack < 1 or _food() < 1 or left() > 0 and lack < maxi(2, want() / 4) and (now() < 0 or now() == no):
 		return []
+	var all := _menu()
+	if all.is_empty():
+		return []
 	_hand = q
-	var top: String = _menu()[0][0]
+	var top: String = all[0][0]
 	var to := _side((tables()[0] as Build.Piece).xf, q)
 	return [{"feast": true, "late": true, "go": s._by_depot(q), "r": 1.6, "do": "lift", "t": 1.6, "face": s.depot, "carry": "", "fn": func() -> void: G.snd.at("place_wood2", s.depot, -8.0)},
 		{"feast": true, "late": true, "go": to, "r": 1.0, "do": "drop", "t": 2.4, "face": (tables()[0] as Build.Piece).xf.origin, "carry": top, "wait": 40.0, "fn": func() -> void: _lay(q)}]
@@ -158,6 +177,10 @@ func _menu() -> Array:
 	var out := []
 	var on := dish.filter(func(e: Array) -> bool: return int(e[1]) > 0).map(func(e: Array) -> String: return e[0])
 	var some := Squad.EAT.filter(func(id: String) -> bool: return s.count(id) > 0)
+	if _cooked() >= need or _could() and (_cooked() > 0 or now() < 0 or now() == no):
+		some = some.filter(func(id: String) -> bool: return not id in Squad.SNACK)  # жаркое не поспело к самому обеду - тогда уж что есть
+		if some.is_empty():
+			return []
 	some = some.filter(func(id: String) -> bool: return not id in on).slice(0, maxi(0, 3 - on.size())) + some.filter(func(id: String) -> bool: return id in on)
 	if some.is_empty():
 		some = Squad.EAT.filter(func(id: String) -> bool: return s.count(id) > 0).slice(0, 1)
