@@ -271,7 +271,7 @@ static var _racks: Dictionary = {}  # судно -> [сколько детале
 static func racks(v: Vehicle) -> Array:
 	var own := G.folk.fleet.of(v)
 	var men := maxi(4, own.mates.size() if own else 0)
-	var key := v.rev * 1000 + men  # набрали людей - гамакам и столам нужно больше места
+	var key := (v.rev * 1000 + men) * 100 + v.kept + 1  # набрали людей - гамакам и столам нужно больше места
 	var was: Array = _racks.get(v.get_instance_id(), [])
 	if not was.is_empty() and int(was[0]) == key:
 		return was[1]
@@ -279,7 +279,7 @@ static func racks(v: Vehicle) -> Array:
 	if v.is_raft():
 		# На плоту ящики стоят в ряд у кормы: спереди сидят люди.
 		var r := Rafting._whole(v)
-		for i in 3:
+		for i in 1 if v.kept > 2 else 3:
 			var z_ := r.end.y - 0.55 - i * 0.70
 			if r.size.x > 1.0 and z_ > r.position.y + r.size.y * 0.40:
 				out.append({"at": Vector3(r.get_center().x, RaftOrder.top(v), z_), "row": 0, "side": 1.0, "col": 9.0 - i, "across": true})
@@ -384,9 +384,15 @@ static func racks(v: Vehicle) -> Array:
 			for x: float in [-0.31, 0.31, 0.0]:
 				spots.append([x, z_, x == 0.0, false])
 		spots.append_array([[0.0, float(seats[0]) - 0.66, true, false], [0.0, float(seats[0]) - 1.32, true, false]])
+		# Ящик в ногах занимает целую банку. Держат места под людей - ставят только перед теми банками, что останутся пустыми, и хоть
+		# одна пара вёсел свободна всегда.
+		var feet := seats.size()
+		if v.kept >= 0:
+			feet = clampi((Rowing.seats(v.parts, Transform3D.IDENTITY).size() - v.kept) / 2, 0, maxi(0, v.rows.size() - 1))
 		for i in range(seats.size() - 1, 0, -1):
-			if float(seats[i]) - float(seats[i - 1]) > 0.88:
+			if feet > 0 and float(seats[i]) - float(seats[i - 1]) > 0.88:
 				spots.append([0.0, (float(seats[i]) + float(seats[i - 1])) * 0.5, true, true])
+				feet -= 1
 		for i in spots.size():
 			var x: float = spots[i][0]
 			z = spots[i][1]

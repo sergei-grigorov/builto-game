@@ -894,7 +894,7 @@ func hold_on() -> String:
 		for id: String in all:
 			s.mend.give(id, int(all[id]))
 		l.freight.clear()
-		l.boxes.clear()
+		l.boxes = l.boxes.filter(func(b: Dictionary) -> bool: return b.own and not Tare.board(s.vessel, b.st))  # ящик игрока - снова в трюм
 		l._drop()
 	boats.clear()
 	for m: Dictionary in people(job.v):

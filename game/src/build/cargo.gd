@@ -130,7 +130,10 @@ static func options(a: Acts, b: LooseItem) -> void:
 			b.wake()
 			dress(b)
 	keep_acts(a, Keep.Load.new(st, b.global_position, after), st.id, Callable() if Haul.heavy(st) or b.towed else func() -> bool:
-		if not is_instance_valid(b) or b.is_queued_for_deletion() or not a.shoulder(st):
+		if not is_instance_valid(b) or b.is_queued_for_deletion():
+			return false
+		Ration.share(st, Tare.under(b))
+		if not a.shoulder(st):
 			return false
 		b.queue_free()
 		return true)
@@ -204,6 +207,7 @@ static func lash(b: LooseItem) -> void:
 
 static func untie(q: Build.Piece) -> LooseItem:
 	var st: Dictionary = q.data.st
+	Ration.share(st, q.v)
 	if int(q.data.get("ropes", 1)) > 0 and not q.data.has("made") and not q.data.has("camp"):  # чем вязал отряд, то у отряда и осталось
 		G.player.bag.gain({"id": "rope", "n": int(q.data.get("ropes", 1))}, q.xf.origin)
 	if q.v:

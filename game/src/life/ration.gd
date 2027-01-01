@@ -110,10 +110,28 @@ static func _worth(id: String) -> float:
 	return clampf(float(Folk.price(id)), 0.2, 6.0)
 
 
-## Тара игрока. Помечают, когда он её взял в руки, открыл или сделал; чужую, утащенную из лагеря, - нет.
+## Тара игрока. Помечают, когда он её взял в руки, открыл или сделал; чужую, утащенную из лагеря, и общую, отрядную, - нет.
 static func claim(st: Dictionary) -> void:
-	if Cargo.is_cargo(st.get("id", "")) and not st.has("own") and not st.has("theirs"):
-		st.own = "me"
+	if not Cargo.is_cargo(st.get("id", "")) or st.has("own") or st.has("theirs") or common(st):
+		return
+	st.erase("common")
+	st.own = "me"
+
+
+## Общая, отрядная. Отряд разошёлся - ящик просто ящик, и кто его взял, того он и есть.
+static func common(st: Dictionary) -> bool:
+	return st.has("common") and ([G.folk.squad] + G.folk.fleet.crews()).any(func(s: Squad) -> bool: return s.host == null and not s.mates.is_empty())
+
+
+## Тара со шлюпки или судна, где хозяйничает отряд, - общая: игрок помогает её разгружать, а не забирает себе. Свою он отмечает сам.
+## common: 1 - снята с борта, 2 - унёс из лагеря, см. Tare.stray.
+static func share(st: Dictionary, v: Variant) -> void:
+	if not is_instance_valid(v) or not v is Vehicle or not st.get("id", "") in Tare.ALL or st.has("own") or st.has("theirs") or (v as Vehicle).folk != "":
+		return
+	var c := G.folk.fleet.of(v)
+	var s: Squad = c if c else G.folk.squad if Stowage._fits(v, G.folk.squad) else null
+	if s != null and s.host == null and not s.mates.is_empty():
+		st.common = 1
 
 
 static func his(st: Dictionary) -> bool:
@@ -121,6 +139,8 @@ static func his(st: Dictionary) -> bool:
 
 
 static func title(st: Dictionary) -> String:
+	if common(st):
+		return {"keg": Lang.t("Бочонок отряда"), "bale": Lang.t("Тюк отряда"), "crate": Lang.t("Ящик отряда"), "trunk": Lang.t("Сундук отряда")}.get(st.id, Items.title(st.id))
 	if not his(st):
 		return Items.title(st.id)
 	return {"keg": Lang.t("Твой бочонок"), "bale": Lang.t("Твой тюк"), "crate": Lang.t("Твой ящик"), "trunk": Lang.t("Твой сундук")}.get(st.id, Lang.t("%s, твоё") % Items.title(st.id))
@@ -133,6 +153,13 @@ static func private(st: Dictionary) -> bool:
 
 ## Кнопки владельца: на своём судне отметить личным, рядом с чьим-то складом - отдать содержимое в общий запас.
 static func owner_acts(a: Acts, st: Dictionary, at: Vector3, after: Callable) -> void:
+	if common(st):
+		a.list.append(Acts.act(Lang.t("Взять себе"), "@hand", "", 0.0, func() -> void:
+			st.erase("common")
+			claim(st)
+			after.call()
+			G.say(Lang.t("Теперь это твоё"), "ok")))
+		return
 	if not his(st):
 		return
 	var deck := G.player.deck

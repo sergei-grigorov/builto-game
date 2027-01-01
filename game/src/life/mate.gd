@@ -78,7 +78,7 @@ func hail(q: Person) -> void:
 func label(q: Person) -> String:
 	if s.host:
 		return s.host.label(q, m) + (", " + Lang.t("спит") if q.state == "sleep" else "")
-	var t: String = "%s, %s" % [Squad.TRADES.get(m.get("trade", ""), Lang.t("спутник")), Workshop.note(s, m) if m.job == "craft" else Squad.JOBS.get(m.job, "")]
+	var t: String = "%s, %s" % [Squad.TRADES.get(m.get("trade", ""), Lang.t("спутник")), Workshop.note(s, m) if m.job == "craft" else Rowers.word(s, m) if m.job == "cutter" else Squad.JOBS.get(m.job, "")]
 	if s.sea:
 		t = Squad.ROLES[m.role] + (Lang.t(", на берегу за припасами") if shore else "")
 	if not chore.is_empty():
@@ -131,6 +131,7 @@ func options(a: Acts, q: Person) -> bool:
 			else:
 				G.say(Lang.t("Не хватает монет: нужно %d") % 15, "bad")))
 	a.list.append(Acts.act(Lang.t("Поручить"), "@talk", "", 0.0, func() -> void: G.hud.open("squad", q)))
+	Rowers.offer(a, s, m)
 	s.halt.options(a)
 	s.breaker.options(a)
 	s.court.options(a, m)
@@ -329,10 +330,11 @@ func _drive(q: Person, dt: float) -> Array:
 		var a := s.rowers.drive(self, q, dt)
 		if not a.is_empty():
 			return a
-	if not s.consort.men.is_empty():
-		var a := s.consort.drive(self, q, dt)
-		if not a.is_empty():
-			return a
+	for r in s.convoy:
+		if not r.men.is_empty():
+			var a := r.drive(self, q, dt)
+			if not a.is_empty():
+				return a
 	if s.afloat and m.job == "follow":
 		var a := s.seat(m, dt)
 		if not a.is_empty():

@@ -70,6 +70,7 @@ static func start(b: LooseItem) -> bool:
 	if not rolls(b.st.id) and G.player.bag.count("rope") == 0:
 		G.say(Lang.t("Тяжело, %d кг: нужна верёвка, волоком дотащишь") % int(Cargo.weight(b.st)), "bad")
 		return false
+	Ration.share(b.st, Tare.under(b))
 	b.rolled = rolls(b.st.id)
 	b.tow()
 	now = b

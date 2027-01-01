@@ -408,6 +408,8 @@ func _ranks() -> void:
 ## Чем занят и каков: одной строкой.
 func _state(m: Dictionary, s: Squad) -> String:
 	var what: String = Squad.ROLES[m.role] if s.sea and is_instance_valid(s.vessel) else "%s, %s" % [Squad.TRADES.get(m.get("trade", ""), ""), Lang.t("на деле") if m.has("foray") else Lang.t("ушёл за лесом") if m.has("haul_away") else Squad.JOBS.get(m.job, "")]
+	if m.job == "cutter" and not (s.sea and is_instance_valid(s.vessel) and not s.ashore):
+		what = Rowers.word(s, m)
 	if m.get("cap", false):
 		what = Lang.t("капитан")
 	if s.ashore and m.get("watch", false):
@@ -1270,17 +1272,42 @@ func _land_orders(ship: Vehicle, topic: String) -> void:
 				_recoat_row()
 
 
-## Сесть в шлюпку с игроком, грести, куда велено, и сойти.
+## Шлюпки: кто в которой сидит и чем занят, общие приказы и приказ тем, кого выбрали слева.
 func _boat_row() -> void:
 	var r := _s.rowers
-	if r.men.is_empty():
-		_rows(Lang.t("Шлюпка"), [[Lang.t("Садитесь в шлюпку"), func() -> void: _row_say(r.embark(_pick.duplicate()))]], 2)
-		return
-	_rows(Lang.t("Шлюпка. На борту: %d") % r.men.size(), [[Lang.t("Грести туда, куда смотрю"), func() -> void: _row_say(r.row_to(Rowers.aimed())), r.to != Vector3.INF and not r.landing], [Lang.t("К берегу и сойти"), func() -> void: _row_say(r.quit()), r.landing], [Lang.t("Сушить вёсла"), func() -> void: _row_say(r.rest())], [Lang.t("Садитесь в шлюпку"), func() -> void: _row_say(r.embark(_pick.duplicate()))]], 2)
+	var all := _s.teams().filter(func(e: Rowers) -> bool: return not e.men.is_empty() and is_instance_valid(e.v))
+	if all.is_empty():
+		_box.add_child(Kit.label(Lang.t("Шлюпка"), 17, Color(Kit.IV, 0.85), true))
+	for e: Rowers in all:
+		_box.add_child(Kit.wrap(e.note(), 16, Color(Kit.IV, 0.9)))
+	if not r.men.is_empty():
+		_rows("", [[Lang.t("Грести туда, куда смотрю"), func() -> void: _row_say(r.row_to(Rowers.aimed())), r.to != Vector3.INF and not r.landing], [Lang.t("К берегу и сойти"), func() -> void: _row_say(r.quit()), r.landing], [Lang.t("Сушить вёсла"), func() -> void: _row_say(r.rest())]])
+	elif not all.is_empty():
+		# В первой сам игрок: остальные идут за ним, и к берегу их зовут отсюда.
+		_rows("", [[Lang.t("К берегу и сойти"), func() -> void:
+			var said := ""
+			for e: Rowers in all:
+				said = e.quit()
+			_row_say(said), all.any(func(e: Rowers) -> bool: return e.landing)]])
+	# Приказ поимённо: только то, что кому-то из выбранных ещё не велено.
+	var pick := _pick.duplicate()
+	var aboard := pick.filter(func(m: Dictionary) -> bool: return Rowers.of(_s, m) != null)
+	var tell := func(what: String) -> void: _row_say(Rowers.tell(_s, pick, what), pick)
+	var list := []
+	if aboard.size() < pick.size():
+		list.append([Lang.t("В шлюпку"), tell.bind("in")])
+	if pick.any(func(m: Dictionary) -> bool: return Rowers.will(m) != "row"):
+		list.append([Lang.t("На вёсла"), tell.bind("row")])
+	if pick.any(func(m: Dictionary) -> bool: return Rowers.will(m) != "sit"):
+		list.append([Lang.t("Сидеть без вёсел"), tell.bind("sit")])
+	if not aboard.is_empty():
+		list.append([Lang.t("Сойти на берег"), tell.bind("off")])
+	_rows("" if all.is_empty() else Lang.t("Приказ: %s") % _names(pick), list, 4)
 
 
-func _row_say(said: String) -> void:
-	_say("%s: %s" % [_s.word(), said], "ok" if ["Есть", "Садимся", "Сходим"].any(func(w: String) -> bool: return Lang.like(said, w)) else "bad")
+## Ответ на приказ шлюпке. who - кому он был поимённо: тогда экран остаётся открытым, чтобы тут же рассадить и остальных.
+func _row_say(said: String, who := []) -> void:
+	_say("%s: %s" % [who[0].name if who.size() == 1 else _s.word(), said], "ok" if Rowers.good(said) else "bad", not who.is_empty())
 
 
 func _stow(out: bool) -> void:

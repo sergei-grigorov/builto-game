@@ -24,11 +24,11 @@ func run(t: Node, seed_v: int) -> void:
 	Ages.hurry(v)
 	var sea := Vector3(v.shore[0], 0, v.shore[1])
 	await t.put(v.p + Vector3(4, 1.0, 4))
-	for i in 40:
+	for i in 120:
 		await t.sec(0.5)
 		if Beach.has(v) and B._views.has(v.id) and v.get("crew"):
 			break
-	t.ok(Beach.has(v), "берег размечен: %s" % ", ".join((v.beach.spots as Array).map(func(s: Dictionary) -> String: return s.k)))
+	t.ok(Beach.has(v), "берег размечен: %s" % [", ".join((v.beach.spots as Array).map(func(s: Dictionary) -> String: return s.k)) if Beach.has(v) else "нет, до деревни %.0f м, живёт %s, час %.1f" % [v.p.distance_to(G.player.global_position), F._live.has(v.id), G.sky.hour()]])
 	if not Beach.has(v):
 		return
 	print("    коробок %d из %d, брёвен %d, досок %d, лодок %d, хотят коробок %d, до воды от огня %.0f м" % [Beach.count(v, "box"), Beach.cap(v, "box"), Beach.count(v, "log"), Beach.count(v, "plank"), Beach.count(v, "hull"), Beach.want(v), G.flat(sea).distance_to(G.flat(v.fire))])

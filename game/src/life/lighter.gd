@@ -16,7 +16,7 @@ var errand: Dictionary = {}  # груз на другое судно: {to, id, n
 const LOAD := 420.0  # сколько груза берёт шлюпка, кг
 
 var freight: Array = []  # груз лагеря для трюма: [[вещь, сколько], ...]
-var boxes: Array = []  # бочонки и ящики из лагеря вместе с тем, что в них: [{id, load}, ...]
+var boxes: Array = []  # бочонки и ящики вместе с тем, что в них: [{id, load, own, st}, ...]; st - сама запись, у тары игрока
 var trip := false  # рейс с грузом: туда и обратно, без высадки команды
 var crowd: Array = []  # рядовые в шлюпке, см. Passage
 var oar: Array = []  # рядовые на вёслах, если старших в ней нет
@@ -208,20 +208,21 @@ func laden() -> bool:
 	return not freight.is_empty() or not boxes.is_empty()
 
 
-## Всё, что в ней везут, россыпью: вещь -> сколько, и сама тара тоже.
+## Всё, что в ней везут, россыпью: вещь -> сколько, и сама тара тоже. Тару самого игрока не считают: она не запас.
 func all_in() -> Dictionary:
 	var out := {}
-	for q: Array in freight + boxes.map(func(b: Dictionary) -> Array: return [b.id, 1]):
+	var ours := boxes.filter(func(b: Dictionary) -> bool: return not b.own)
+	for q: Array in freight + ours.map(func(b: Dictionary) -> Array: return [b.id, 1]):
 		out[q[0]] = int(out.get(q[0], 0)) + int(q[1])
-	for b: Dictionary in boxes:
+	for b: Dictionary in ours:
 		for id: String in b.load:
 			out[id] = int(out.get(id, 0)) + int(b.load[id])
 	return out
 
 
-## Поставить тару вместе с тем, что в ней.
-func put_box(kind: String, load: Dictionary) -> void:
-	boxes.append({"id": kind, "load": load})
+## Поставить тару вместе с тем, что в ней. st - её запись, если это тара самого игрока: в ней всё до последней царапины его.
+func put_box(kind: String, load: Dictionary, st := {}) -> void:
+	boxes.append({"id": kind, "load": load, "own": not st.is_empty(), "st": st})
 	_show_pile()
 
 
@@ -265,22 +266,18 @@ var _bring := false  # идёт за грузом с судна, а не с гр
 
 ## Набрать с судна в шлюпку, сколько поднимет.
 func _draw() -> void:
-	for p: Build.Piece in Tare.aboard(s.vessel):
-		# Тара, что взяли из лагеря, едет назад вместе с тем, что в ней.
-		if weight() + Items.weight(p.data.st) > LOAD:
+	for e: Variant in Tare.aboard(s.vessel) + Tare.afoot(s.vessel):
+		# Ящики, бочонки и тюки едут целиком, вместе с тем, что в них.
+		var st := Tare.of(e)
+		if weight() + Items.weight(st) > LOAD:
 			continue
-		var load := {}
-		for e: Dictionary in p.data.st.get("load", []):
-			load[e.id] = int(load.get(e.id, 0)) + int(e.get("n", 1))
-		put_box(p.data.st.id, load)
-		s.vessel.detach(p)
-		Hold._seen.erase(s.vessel.get_instance_id())
-	var all := Stowage.things(s.vessel)
+		put_box(st.id, Tare.inside(st), st if Ration.his(st) else {})
+		Tare.unstow(s.vessel, e)
+	var all := Stowage._apart(s.vessel)  # ящик, что не вошёл, ждёт следующей ходки
 	for id: String in all:
 		var n := mini(int(all[id]), int((LOAD - weight()) / maxf(0.05, Items.weight({"id": id, "n": 1}))))
-		if n > 0 and Hold.take(s.vessel, id, n):
+		if n > 0 and Stowage._take(s.vessel, id, n):
 			put(id, n)
-	Hold._seen.erase(s.vessel.get_instance_id())
 	G.snd.at("place_wood2", global_position, -4.0)
 
 
@@ -535,7 +532,12 @@ func _stow_freight() -> void:
 	var names: Array[String] = []
 	for b: Dictionary in boxes:
 		# Тару из лагеря поднимают на борт целиком. Не встаёт в трюм - вещи из неё кладут в ту, что там есть.
-		if Tare.put(s.vessel, b.id, Tare.load_of(b.load)):
+		if Tare.board(s.vessel, b.st if b.own else {"id": b.id, "n": 1, "load": Tare.load_of(b.load)}):
+			names.append(Lang.low(Items.title(b.id)))
+			continue
+		if b.own:
+			# Ящик игрока не разбирают: не встал в трюм - стоит на палубе.
+			G.loose.spawn(b.st, s.vessel.global_transform * Transform3D(Basis.IDENTITY, Mate.on_deck(s.vessel, Vector3(0.6, 0, s.vessel._len * 0.1)) + Vector3(0, Cargo.size(b.id).y * 0.5 + 0.05, 0)), s.vessel.linear_velocity)
 			names.append(Lang.low(Items.title(b.id)))
 			continue
 		s.add(b.id, 1)
@@ -675,6 +677,9 @@ func _drop() -> void:
 	var all := all_in()
 	for id: String in all:
 		s.add(id, int(all[id]))
+	for b: Dictionary in boxes:
+		if b.own:
+			G.loose.spawn(b.st, Transform3D(Basis.IDENTITY, global_position + Vector3(0, 0.7, 0)), Vector3.ZERO)
 	freight.clear()
 	boxes.clear()
 	if me:

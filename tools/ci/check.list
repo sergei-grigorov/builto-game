@@ -554,3 +554,20 @@ feast dnr 2.4
 faces - 0.5
 burden k 3
 burden l 3
+
+# Погрузка и разгрузка отрядом, 01.01
+manifest p 1.5
+manifest b 3
+manifest d 5
+unload a 3
+unload b 4
+unload l 4
+unload c 2
+unload d 3
+unload e 3
+oars o 3
+oars g 2
+oars r 3
+oars c 4
+oars l 4
+oars p 3

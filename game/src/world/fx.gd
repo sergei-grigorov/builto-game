@@ -128,12 +128,12 @@ static func burst(p: Vector3, c: Color, n := 10, power := 2.0, size := 0.05, glo
 
 
 ## Вода из ведра: летит дугой от рук до огня. Отдаёт, через сколько секунд долетит.
-static func toss(from: Vector3, to: Vector3, c := Color("c4e6f2")) -> float:
+static func toss(from: Vector3, to: Vector3, c := Color("c4e6f2"), n := 44) -> float:
 	var t := clampf(from.distance_to(to) / 7.0, 0.25, 0.7)
 	if G.game == null or G.player == null or G.player.global_position.distance_to(from) > 45.0:
 		return t
 	var v := (to - from) / t + Vector3(0, 4.9 * t, 0)
-	var q := _take("toss", 44)
+	var q := _take("toss", n)
 	q.explosiveness = 0.72
 	q.lifetime = t
 	q.direction = v.normalized()
@@ -345,6 +345,11 @@ static var _melt: Gradient = null
 static func splash(p: Vector3, size := 1.0) -> void:
 	_spray(p, int(8 + 10 * size), 2.2 + size)
 	G.snd.at("splash%d" % (1 + G.rng.randi() % 3), p, -4.0 + size * 3.0)
+
+
+## Бурлит у течи: те же брызги, но низко и без плеска - его подают отдельно, а то звучало бы семь раз в секунду.
+static func gurgle(p: Vector3, size := 1.0) -> void:
+	_spray(p, int(4 + 6 * size), 0.9 + size * 1.3)
 
 
 static var _drops: Array = []  # брызги, что ещё летят

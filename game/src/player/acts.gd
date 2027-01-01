@@ -353,6 +353,7 @@ func _scan() -> void:
 		return
 	if p.vehicle:
 		p.vehicle.options(self)
+		_o_rower()
 		return
 	if p.rest != "":
 		_o_rest()
@@ -551,6 +552,10 @@ func see(from: Vector3, dir: Vector3) -> Dictionary:
 			beside = got
 		skip.append((one as Person).get_rid())
 		got = _see(from, dir, skip)
+	# Кто сидит в шлюпке, того луч не видит: ищем его самого, если перед ним ничего нет.
+	var sits := Rowers.seen(from, dir, minf(REACH, from.distance_to(got.position) + 0.35) if got.has("position") else REACH)
+	if sits:
+		return {"collider": sits, "position": sits.global_position + Vector3(0, 0.6, 0), "normal": -dir, "shape": 0, "rid": sits.get_rid()}
 	# Мимо человека смотрят на вещь за ним. А когда там одна земля или пусто - на него самого.
 	if not beside.is_empty() and (got.is_empty() or got.get("collider") is CollisionObject3D and (got.collider as CollisionObject3D).collision_layer & G.LAYER_TERRAIN):
 		return beside
@@ -3155,7 +3160,7 @@ func _o_set(h: Dictionary) -> void:
 		bag.use_hand()
 		G.snd.at("place_wood2", G.player.global_position + G.player.look(), -3.0), true))
 	list.append(act(Lang.t("Повернуть"), "@turn", "", 0.0, func() -> void: turn = fposmod(turn + 45.0, 360.0)))
-	label = "%s\n%s" % [Items.title(h.id), Cargo.note(h)]
+	label = "%s\n%s" % [Ration.title(h) if Cargo.is_cargo(h.id) else Items.title(h.id), Cargo.note(h)]
 
 
 ## «Положить» действует сразу, даже когда на большой кнопке «Строить»: место считается в тот миг, когда рука опустилась.
@@ -3347,6 +3352,26 @@ func _o_fit(def: Dictionary) -> void:
 
 func _o_creature(c: Creature) -> void:
 	c.options(self)
+
+
+## Игрок сидит в шлюпке и смотрит на своего гребца: приказ ему - следом за «Встать», но не на главной. Главную жмёт и короткое касание
+## мира, а смотрят тут на спины гребцов всё время.
+func _o_rower() -> void:
+	var q := Rowers.seen(G.player.eye(), G.player.look(), REACH + 1.0)
+	if q == null or angler.busy():
+		return
+	var b := q.brain as Mate
+	label = b.label(q) + ("\n" + label if label != "" else "")
+	var n := list.size()
+	Rowers.offer(self, b.s, b.m)
+	var own := list.slice(n)
+	list.resize(n)
+	var at := 0
+	for i in n:
+		if list[i].key == "Встать":
+			at = i + 1
+	for i in own.size():
+		list.insert(at + i, Rank.low(own[i]))
 
 
 func _o_person(q: Person) -> void:

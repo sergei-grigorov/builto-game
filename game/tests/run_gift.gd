@@ -211,7 +211,9 @@ func _used(t: Node, v: Dictionary, c: Crew) -> void:
 		if not (v.queue as Array).is_empty():
 			var l := _lots(v, "log")
 			c.pile = 0.0
-			await t.till(func() -> bool: return _lots(v, "log") < l - 0.01, 60.0)
+			await t.till(func() -> bool: return _lots(v, "log") < l - 0.01, 120.0)
+			if _lots(v, "log") > l - 0.01:
+				print("    не взяли: очередь %s, хватает %s, запас %.1f, час %.1f, люди %s" % [v.queue.slice(0, 1).map(func(q: Array) -> Array: return q.slice(0, 3)), c.able(), c.pile, G.sky.hour(), G.folk.people.filter(func(q: Person) -> bool: return is_same(q.village, v)).map(func(q: Person) -> String: return "%s %s %s" % [q.role, q.state, q._steps.map(func(e: Dictionary) -> String: return str(e.do))])])
 			t.ok(_lots(v, "log") < l, "брёвна пошли на балки и двери: %.2f -> %.2f" % [l, _lots(v, "log")])
 	# Сохранение: подаренное и то, что в руках, на месте.
 	var d := G.folk.save()

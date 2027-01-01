@@ -780,6 +780,7 @@ func flood(k: float) -> void:
 
 ## Шлюпка на палубе большого судна: стоит на своём месте и едет вместе с ним.
 var stowed: Vehicle = null
+var kept := -1  # сколько мест в лодке держат под людей: груз туда не ставят. Меньше нуля - не держат, см. Manifest
 var _berth := Transform3D.IDENTITY
 
 

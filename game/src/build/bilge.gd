@@ -473,21 +473,32 @@ const SPREAD := 9.0  # за столько секунд вода от пробо
 var heap := Vector3.ZERO  # вода, что ещё не разошлась: куда и насколько она тянет судно, м3 на метр плеча
 var inrush := 0.0  # самая сильная струя, что падает внутрь в воздухе, м3/с
 var jet := Vector3.ZERO  # где она, в осях судна
+var spring := Vector3.ZERO  # где течёт сильнее всего, хоть и под водой внутри
+var _seep := 0.0  # и сколько там, м3/с
 var _roar := 0.0
 
 
-## Струя из пробоины: видно и слышно, откуда льёт. Падает на пол или на воду, что уже набралась.
+## Пробоина: видно и слышно, откуда льёт. Над водой внутри бьёт струя, под ней или под настилом - бурлит.
 func _spout(v: Vehicle, dt: float) -> void:
 	_roar -= dt
-	if inrush < 0.02 or _roar > 0.0 or v.global_position.distance_to(G.player.global_position) > 30.0:
+	if _seep < 0.002 or _roar > 0.0 or v.global_position.distance_to(G.player.global_position) > 30.0:
 		return
-	_roar = 0.22
-	var at := v.global_transform * jet
-	var in_ := (v.global_transform * v.center_of_mass - at) * Vector3(1, 0, 1)
-	at += in_.limit_length(0.45)
-	Fx.splash(at, clampf(inrush * 0.8, 0.25, 1.1))
-	if G.rng.randf() < 0.4:
-		G.snd.any("splash", 3, at, clampf(-16.0 + inrush * 10.0, -16.0, -3.0))
+	_roar = 0.14
+	var at := v.global_transform * spring
+	var in_ := ((v.global_transform * v.center_of_mass - at) * Vector3(1, 0, 1)).normalized()
+	at += in_ * 0.10  # изнутри, а не в толще обшивки
+	var r := room_of(v, at)
+	var top := _top(v, r)
+	var k := clampf(sqrt(_seep) * 2.2, 0.22, 1.1)
+	if at.y > top + 0.03:
+		var to := at + in_ * (0.30 + 0.55 * k)
+		to.y = top
+		Fx.toss(at, to, Color("c4e6f2"), 14)
+		Fx.gurgle(to, k * 0.6)
+	else:
+		Fx.gurgle(Vector3(at.x, top, at.z) + in_ * 0.12, k)
+	if G.rng.randf() < 0.3:
+		G.snd.any("splash", 3, at, clampf(-18.0 + _seep * 60.0, -18.0, -3.0))
 
 
 ## Течь, перелив через двери и щели, уровни. inflow - сколько пришло в каждый отсек, м3/с.
@@ -507,6 +518,7 @@ func flow(v: Vehicle, dt: float) -> void:
 			open += q.w
 	var k := lerpf(TRICKLE, POUR, smoothstep(WIDE.x, WIDE.y, open))
 	var worst := 0.0
+	var most := 0.0
 	heap *= exp(-dt / SPREAD)
 	for i in holes.size():
 		var q := holes[i]
@@ -525,9 +537,13 @@ func flow(v: Vehicle, dt: float) -> void:
 			if come > worst and p.y > inner:
 				worst = come
 				jet = Vector3(q.x, q.y, q.z)
+			if come > most:
+				most = come
+				spring = Vector3(q.x, q.y, q.z)
 		elif inner > p.y and inner > l:
 			r.water -= q.w * k * sqrt(19.6 * (inner - maxf(p.y, l))) * dt  # пробоина над водой: вода сама уходит за борт
 	inrush = worst
+	_seep = most
 	for i in walls.size():
 		if i + 1 >= rooms.size():
 			break
@@ -565,6 +581,61 @@ var leaking := 0.0
 var rush := 0.0
 var _tick := 0.0
 
+const FILM := Vector2(0.012, 0.075)  # насколько вода поверх настила, пока весь трюм под ним не набрался
+var _sole := -1e6  # нижний настил в осях судна, если он на виду; ниже -1e5 - его нет или он закрыт
+var _sole_rev := -1
+
+
+## Нижний настил, на который смотрят: слань шлюпки или пол трюма. У судёнышка с глухой палубой вровень с бортом под неё не видно.
+func _floor(v: Vehicle) -> float:
+	if _sole_rev != v.deck_rev:
+		_sole_rev = v.deck_rev
+		var all := Berth.levels(v)
+		_sole = float(all[0].y) if not all.is_empty() else -1e6
+		if all.size() == 1 and _brim - _sole < 0.40:
+			_sole = -1e6
+	return _sole
+
+
+## Докуда вода доходит на вид. Под настилом её не видно, и судно набирало четверть трюма, а внутри было сухо: она плещется
+## через щели и стоит лужами поверх досок, пока настоящий уровень их не догонит. Отдаёт [высота в мире, сколько настила в воде].
+func _seen_at(v: Vehicle, r: Dictionary, dt := 0.0) -> Array:
+	var y := v.global_position.y + float(r.get("lift", -1e6))
+	var sole := _floor(v)
+	if sole < -1e5 or float(r.water) < 0.005 or (r.cols as PackedInt32Array).is_empty():
+		return [y, 1.0]
+	var t := v.global_transform
+	var mid := clampf((r.a + r.b) * 0.5, -v._len * 0.3, v._len * 0.3) if r.a > -1e5 and r.b < 1e5 else 0.0
+	var at := (t * _keel_xf(v) * Vector3(mid, 0, 0)) if keel_piece else t * Vector3(0, 0, 0)
+	var base := t.affine_inverse() * at
+	var deck := (t * Vector3(base.x, sole, base.z)).y
+	var low := (t * Vector3(base.x, _low(v, r), base.z)).y
+	# На качке уровень под досками ходит вверх-вниз, а лужам мигать незачем: растут и сохнут плавно.
+	var u := clampf((y - low) / maxf(deck - low, 0.05), 0.0, 1.0)
+	u = lerpf(float(r.get("damp", u * 0.5)), u, 1.0 - exp(-dt * 0.5))
+	r.damp = u
+	return [maxf(y, deck + lerpf(FILM.x, FILM.y, u)), clampf(0.30 + u * 1.15, 0.0, 1.0)]
+
+
+## Дно отсека в осях судна.
+func _low(v: Vehicle, r: Dictionary) -> float:
+	if not r.has("low"):
+		var y := INF
+		for i: int in r.cols:
+			y = minf(y, v._cols[i * 5 + 2])
+		r.low = y
+	return r.low
+
+
+## Высота воды или настила там, куда бьёт струя.
+func _top(v: Vehicle, r: Dictionary) -> float:
+	if r.is_empty():
+		return v.global_position.y
+	if float(r.water) >= 0.005 and r.has("lift"):
+		return _seen_at(v, r)[0]
+	var sole := _floor(v)
+	return (v.global_transform * Vector3(0, sole if sole > -1e5 else _low(v, r), 0)).y
+
 
 ## Из мира в оси картинки. Место берём то, где судно нарисовано: между шагами физики его ведут плавно, и вырез по шагу отставал бы от борта.
 func inverse(v: Vehicle) -> Transform3D:
@@ -577,6 +648,7 @@ func show(v: Vehicle, dt: float) -> void:
 		_spout(v, dt)
 	else:
 		inrush = 0.0
+		_seep = 0.0
 	_wait -= dt
 	_wet = held and v.water > (0.012 if _wet else 0.02)
 	if not _wet:
@@ -631,8 +703,10 @@ func show(v: Vehicle, dt: float) -> void:
 		var r := rooms[i]
 		if (n.mesh as PlaneMesh).size != wide:
 			(n.mesh as PlaneMesh).size = wide
-		n.global_position = spot + Vector3(0, float(r.lift), 0)
+		var seen := _seen_at(v, r, dt)
+		n.global_position = spot + Vector3(0, float(seen[0]) - y, 0)
 		var m := n.material_override as ShaderMaterial
+		m.set_shader_parameter("cover", seen[1])
 		m.set_shader_parameter("hull_inv", [inv, Projection(), Projection()])
 		m.set_shader_parameter("hull_box", [box, box, box])
 		m.set_shader_parameter("hull_kind", Vector4(1.0 if keel else 0.0, 0, 0, 0))
