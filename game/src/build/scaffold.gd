@@ -1610,6 +1610,11 @@ static func _raise(sq: Squad, q: Person) -> Array:
 		j.clear = _trees(sq, s).is_empty()
 		if not j.clear:
 			return []  # последнее дерево ещё валят
+	if not j.get("roots", false):
+		var root := _grub(sq, s)
+		if not root.is_empty():
+			return root
+		j.roots = true
 	var parts: Array = j.parts
 	if parts.is_empty():
 		_undrop(sq, j)
@@ -1749,6 +1754,26 @@ static func _trees(_sq: Squad, s: Yard.Ship) -> Array:
 			if absf(p.x) < s.len() * 0.5 + 2.4 and absf(p.z) < wide:
 				out.append(it)
 	return out
+
+
+## Пни под лесами и на тропе вокруг них корчуют: об них спотыкались с жердью на плече, и стойку на пень не поставить.
+static func _grub(sq: Squad, s: Yard.Ship) -> Array:
+	var back := s.xf.affine_inverse()
+	var wide := float(s.keel.data.get("w", 1.5)) + SWEEP + PAD + 0.8
+	for e: Dictionary in G.flora.standing(s.xf.origin, s.len() * 0.5 + wide + 3.0):
+		var p := back * (e.p as Vector3)
+		if e.t != "stump" or sq._taken.has("root:" + str(e.id)) or absf(p.x) > s.len() * 0.5 + 4.0 or absf(p.z) > wide:
+			continue
+		var key := "root:" + str(e.id)
+		sq._taken[key] = true
+		var free := func() -> void: sq._taken.erase(key)
+		return [{"go": (e.p as Vector3) + (s.xf.basis.z * signf(p.z) * Vector3(1, 0, 1)).normalized() * (0.75 + float(e.r)), "r": 1.3, "do": "dig", "t": 7.0, "face": e.p, "carry": "", "undo": free, "fn": func() -> void:
+			free.call()
+			if G.flora.stumps.has(e.id):
+				G.flora.uproot(e.id)
+				Fx.burst((e.p as Vector3) + Vector3(0, 0.3, 0), Color("6b5138"), 12, 2.0, 0.05)
+				G.snd.any("dig", 3, e.p, -2.0)}]
+	return []
 
 
 ## Сперва место расчищают: дерево сквозь настил не растёт.

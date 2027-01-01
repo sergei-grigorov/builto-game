@@ -84,6 +84,9 @@ static func _tree(p: Vector3) -> bool:
 			for it: Dictionary in G.flora._near[k].items:
 				if FloraDefs.LIST[it.k].t in ["tree", "rock"] and not G.flora.gone.has(it.id) and (it.p as Vector3).distance_to(p) < 2.0:
 					return true
+		for id: String in G.flora._stump_cells.get(k, []):
+			if (G.flora.stumps[id].it.p as Vector3).distance_to(p) < 2.0:
+				return true
 	return false
 
 
@@ -205,9 +208,18 @@ func side(j: Dictionary, i: int) -> Vector3:
 	var e := 1.0 if i % 2 else -1.0
 	var out := ax.cross(Vector3.UP) * e
 	var far: float = 0.22 if j.op.item != "keel" else [0.32, 0.32, 0.05, 0.05][i % 4]
-	var p := t.origin + ax * l * far * (1.0 if i % 4 < 2 else -1.0) * e + out * (0.95 if j.op.item != "keel" else 0.8)
-	p.y = G.world.top(p.x, p.z)
-	return p
+	var first := Vector3.INF
+	# Место занято пнём или штабелем - встают чуть дальше или ближе вдоль заготовки.
+	for off: float in [0.0, 0.5, -0.5, 1.0, -1.0]:
+		var p := t.origin + ax * (l * far + off) * (1.0 if i % 4 < 2 else -1.0) * e + out * (0.95 if j.op.item != "keel" else 0.8)
+		p.y = G.world.top(p.x, p.z)
+		if first == Vector3.INF:
+			first = p
+			if j.op.item == "keel":
+				return p
+		if absf(l * far + off) < l * 0.5 and Person.fits(p + Vector3(0, 0.05, 0)):
+			return p
+	return first
 
 
 ## Насколько от киля до края широкого стапеля. Ноль - киль на земле или на узких полозьях: к нему подходят вплотную.

@@ -11,6 +11,7 @@ static func pay(u: SquadScreen) -> void:
 	var w := s.wages
 	if s.host != null or s.loan != "" or w.due < 0.0:
 		return
+	share(u)  # люди ждут: это сверху
 	u._box.add_child(Kit.wrap(w.note(), 16, Kit.BAD if w.owe > 0 else Color(Kit.IV, 0.9)))
 	var list := []
 	for n in Wages.STEPS:
@@ -19,7 +20,6 @@ static func pay(u: SquadScreen) -> void:
 	u._rows(Lang.t("Сколько платить в неделю каждому"), list, 4)
 	u._box.add_child(Kit.wrap(Lang.t("На всех в неделю: %d. %s") % [_all(), w.lasts()], 15, Color(Kit.IV, 0.85)))
 	u._hint(Lang.t("Ставка одна на всех твоих людей. За щедрую они веселее, а с нею и на разбой согласных больше. Срезать можно, но это запомнят"))
-	share(u)
 
 
 ## Сколько уходит в неделю на всех своих: и на суше, и на судах.
@@ -60,15 +60,19 @@ static func consent(u: SquadScreen, list: Array, v: Dictionary, kind: String) ->
 	if list.is_empty():
 		u._box.add_child(Kit.wrap(Lang.t("Рядом никого из людей нет: сперва позови их к себе"), 16, Kit.BAD))
 		return 0
-	var text := p.lines(got)
+	var text := p.lines(got, 2)
 	u._box.add_child(Kit.label(text[0], 17, Kit.GREEN if got.go.size() >= got.stay.size() else Kit.BAD, true))
 	for i in range(1, text.size()):
 		u._box.add_child(Kit.wrap(text[i], 16, Color(Kit.IV, 0.9)))
-	if not got.stay.is_empty() and War.stance(G.folk.elder.village(), v) != "foe":
-		var more := p.forecast(list, v, kind)
-		if more != "":
-			u._hint(Lang.t("Прибавишь жалованья - согласных станет больше. %s") % more)
 	return got.go.size()
+
+
+## Под кнопками приказа: сколько добавит прибавка, и можно ли погнать остальных.
+static func others(u: SquadScreen, list: Array, v: Dictionary, kind: String) -> void:
+	var more := u._s.plunder.forecast(list, v, kind)
+	if more != "":
+		u._hint(Lang.t("Прибавишь жалованья - согласных станет больше. %s") % more)
+	force(u)
 
 
 ## Страница «Чужая деревня»: спросить людей и послать согласных, а то и всех.
@@ -83,8 +87,6 @@ static func raid(u: SquadScreen, v: Dictionary) -> void:
 		_force = false
 		u._page = "" if r[0] else u._page
 		u._say(r[1], "ok" if r[0] else "bad")
-	if not foe and n < all.size():
-		force(u)
 	# На кнопке - сколько пойдёт: чужие суда рубить решаются охотнее, чем грабить дома.
 	var boats := Lang.t("Ломать суда")
 	var raid_ := Lang.t("Набег")
@@ -92,6 +94,8 @@ static func raid(u: SquadScreen, v: Dictionary) -> void:
 		boats += " (%d)" % u._s.plunder.poll(all, v, "boats").go.size()
 		raid_ += " (%d)" % n
 	u._rows("", [[boats, send.bind("boats")], [raid_, send.bind("raid")]], 2)
+	if not foe and n < all.size():
+		others(u, all, v, "raid")
 
 
 ## Идут только согласные или гонят всех.
@@ -166,12 +170,13 @@ static func sea(u: SquadScreen) -> void:
 	var foe := War.stance(G.folk.elder.village(), m.town) == "foe"
 	u._box.add_child(Kit.wrap(Lang.t("Твоя деревня с ней воюет: дома за это не спросят") if foe else Lang.t("Это пиратство: ограбленные дойдут до порта и расскажут"), 16, Color(Kit.IV, 0.85) if foe else Kit.BAD))
 	var all := p.asked()
-	if consent(u, all, m.town, "sea") < all.size() and not foe:
-		force(u)
+	var n_ := consent(u, all, m.town, "sea")
 	u._rows("", [[Lang.t("В погоню!"), func() -> void:
 		var r := p.order(m, _force)
 		_force = false
 		u._page = "" if r[0] else u._page
 		u._say(r[1], "ok" if r[0] else "bad"), true]], 1)
 	u._hint(Lang.t("Догоним, дадим выстрел под нос и сцепимся бортами. Сдавшихся не тронем"))
+	if not foe and n_ < all.size():
+		others(u, all, m.town, "sea")
 	u._back()

@@ -2561,7 +2561,7 @@ func _baffled() -> void:
 	_told = _asked  # дорога, которую ещё ищут, ведёт туда же, где упёрся
 	_path_t = 0.0
 	_path_v = _snag()
-	if _path_v >= 2 and (_climb_out() or _squeeze_out()):
+	if _path_v >= 2 and (_near_enough() or _climb_out() or _squeeze_out()):
 		return
 	var f := Vector3(-sin(_yaw), 0, -cos(_yaw))
 	if _path_v >= 3 and not _steps.is_empty():
@@ -2576,6 +2576,25 @@ func _baffled() -> void:
 	var at := Transform3D(Basis(f.cross(Vector3.UP), Vector3.UP, -f), global_position + f * 0.95)
 	_block = [[at.affine_inverse(), 0.7, 0.35, at], Route._now() + 9.0]
 	_hand = -_hand
+
+
+## Место, куда шёл, занято: пень, валун, чужой штабель. До дела отсюда рукой подать - берётся за него здесь, а поворот обхода пропускает.
+func _near_enough() -> bool:
+	if _steps.is_empty() or _steps[0].has("track") or _steps[0].get("go", Vector3.INF) == Vector3.INF:
+		return false
+	var s: Dictionary = _steps[0]
+	var gap := G.flat((s.go as Vector3) - global_position).length()
+	if s.get("lane", false):
+		if gap > 3.0 or _steps.size() < 2:
+			return false
+		_steps.pop_front()
+		_on = false
+		_left = 0.0
+		return true
+	if gap > float(s.r) + 0.8 or absf((s.go as Vector3).y - global_position.y) > 1.0 or Person.fits((s.go as Vector3) + Vector3(0, 0.05, 0)):
+		return false
+	s.r = gap + 0.1
+	return true
 
 
 var _form: Array = []
@@ -3053,12 +3072,13 @@ func _hole(on: Vector3) -> bool:
 func _ridge(way: Vector3, far: float) -> bool:
 	var p := global_position
 	var low := p + Vector3(0, 0.2, 0)
-	if G.ray(low, low + way * far, G.LAYER_BUILD, [get_rid()]).is_empty():
+	# Низкий пень той же высоты: луч из _feel проходил над ним, и в пень упирались до тех пор, пока не бросали ношу.
+	if G.ray(low, low + way * far, G.LAYER_BUILD | G.LAYER_TREE, [get_rid()]).is_empty():
 		return false
 	var top := -INF
 	for r: float in [0.25, 0.45, 0.65, 0.85, 1.05, 1.25, 1.5]:
 		var at := p + way * r
-		var h := G.ray(at + Vector3(0, STEP + 0.30, 0), at - Vector3(0, 1.2, 0), G.LAYER_BUILD | G.LAYER_TERRAIN, [get_rid()])  # выше луча из _feel: верх вровень с ним не видел ни тот, ни этот
+		var h := G.ray(at + Vector3(0, STEP + 0.30, 0), at - Vector3(0, 1.2, 0), G.LAYER_BUILD | G.LAYER_TREE | G.LAYER_TERRAIN, [get_rid()])  # выше луча из _feel: верх вровень с ним не видел ни тот, ни этот
 		var y: float = (h.position as Vector3).y if not h.is_empty() else -INF
 		if top > -INF and y < top - 0.3:
 			return true
@@ -3182,6 +3202,8 @@ func _follow(dt: float) -> Vector3:
 			if not up.is_empty():
 				for i in range(up.size() - 1, -1, -1):
 					_steps.push_front({"go": up[i], "r": 1.0, "do": "", "t": 0.0, "carry": s.get("carry", ""), "wait": 60.0, "ok": true, "fn": Callable()})
+					if s.has("beast"):
+						_steps[0].beast = s.beast  # тушу несут на плече всю дорогу
 					if i == up.size() - 1:
 						_steps[0].ramp = true
 				s = _steps[0]
@@ -3189,7 +3211,9 @@ func _follow(dt: float) -> Vector3:
 				# Мимо корпуса в лесах идут вокруг, а не между стойками.
 				var lane := Scaffold.skirt(global_position, s.go)
 				for i in range(lane.size() - 1, -1, -1):
-					_steps.push_front({"go": lane[i], "r": 0.5, "do": "", "t": 0.0, "carry": s.get("carry", ""), "wait": 60.0, "ok": true, "fn": Callable()})
+					_steps.push_front({"go": lane[i], "r": 0.9, "lane": true, "do": "", "t": 0.0, "carry": s.get("carry", ""), "wait": 60.0, "ok": true, "fn": Callable()})
+					if s.has("beast"):
+						_steps[0].beast = s.beast  # тушу несут на плече всю дорогу
 				s = _steps[0]
 		_carry(s.get("carry", ""))
 		state = "walk"

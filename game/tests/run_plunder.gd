@@ -3,7 +3,8 @@ extends RefCounted
 ## w - ставки: прибавил - веселее, срезал - помнят, обещанное за неделю платят; c - согласие: за 5 не идут, за 20 идёт большинство,
 ## земляки никогда, отказ виден до приказа; r - набег за плату до конца, доля; n - доли не дали; f - погнали силой; s - запись; u - экран;
 ## g - пушкари по мирному судну без уговора не бьют; a - пиратство: догнали, взяли груз, отпустили; t - то же, но судно забрали себе;
-## v - упрямые не сдались: дерутся, но никого не убивают; h - судно деревни в рейсе: груз у нас, рейс идёт дальше, а деревня узнаёт.
+## v - упрямые не сдались: дерутся, но никого не убивают; b - то же с бродячим судном, что идёт по счёту;
+## q - выстрел под нос: в воду, а не в людей; h - судно деревни в рейсе: груз у нас, рейс идёт дальше, а деревня узнаёт.
 
 var T: Node
 var S: Squad
@@ -25,10 +26,10 @@ func run(t: Node, seed_v: int) -> void:
 	R.W = G.folk.war
 	G.sky.time = 6.36
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "wcrnfsugatvh"
+	var only: String = a[3] if a.size() > 3 else "wcrnfsugatvbqh"
 	var land := ""
 	for k: String in only:
-		if not k in "gatvh":
+		if not k in "gatvbqh":
 			land += k
 	if land != "":
 		await _places()
@@ -142,7 +143,7 @@ func _c() -> void:
 	T.ok(not r[0] and not S.foray.on() and S.mates.size() == 9, "за пять монет приказ не исполнили: %s" % r[1])
 	T.ok(S.court.mutiny.riot.is_empty() and S.court.mutiny.ask.is_empty() and S.court.air() > air - 0.05, "и не бунтуют: дух %.2f" % S.court.air())
 	print("    ", p.forecast(S.mates, v, "raid"))
-	T.ok(p.forecast(S.mates, v, "raid").contains("за 20 - %d" % n[20]), "видно, сколько добавит прибавка")
+	T.ok(p.forecast(S.mates, v, "raid").to_lower().contains("за 20") and p.forecast(S.mates, v, "raid").ends_with(str(n[20])), "видно, сколько добавит прибавка")
 	# На родную деревню - ни за какие деньги, и у друзей родни свой счёт.
 	var one: Dictionary = S.mates[0].duplicate()
 	one.village = v.id
@@ -267,6 +268,10 @@ func _s() -> void:
 	# Память о прежних делах пишется вместе с человеком.
 	var now: Array = p.poll(S.mates, v, "raid").go.map(func(m: Dictionary) -> String: return m.name)
 	T.ok(now == was, "согласны те же: %s" % str(now))
+	# Мир записали, пока носили груз: взятое у нас, и долю за него ждут.
+	p.restore({"prize": {"got": {"coin": 80}, "who": S.mates.slice(0, 4).map(Plunder._key), "v": v.id, "at": G.arr(v.p)}})
+	p.tick()
+	T.ok(p.waiting().size() == 4 and p.owed() == 40 and p.tells.size() == 1, "абордаж посреди записи: ждут %d" % p.owed())
 	keep.erase("foray")
 	keep.erase("wages")
 	S.restore(keep)
@@ -381,7 +386,7 @@ func _at_sea(only: String) -> void:
 	await T.till(func() -> bool: return C.mates.all(func(m: Dictionary) -> bool: return C.person(m) != null), 12.0)
 	await T.sec(1.0)
 	for k: String in only:
-		if k in "gatv":
+		if k in "gatvbq":
 			print("--- ", k)
 			await _home_to(c)
 			for m: Dictionary in C.mates:
@@ -564,6 +569,85 @@ func _t() -> void:
 	T.ok(is_instance_valid(boat[0]) and boat[0].global_position.distance_to(v.global_position) > v._wide * 0.5 + 4.0 if not boat.is_empty() else false, "и отгребают прочь")
 	T.ok(G.folk.fleet.free_ships().has(v), "на судно можно ставить людей")
 	T.ok(float(C.plunder.tells[-1].cost) > Hole.worth(v) - 1.0, "спросят и за судно: %d" % int(C.plunder.tells[-1].cost))
+
+
+## Пушки: ядро ложится в воду под носом, и до драки не доходит.
+func _q() -> void:
+	Wages.set_pay(20)
+	var was := ship
+	var at := ship.global_transform
+	G.player.set_physics_process(false)
+	ship.lost = true
+	ship.queue_free()
+	ship = Whole.spawn(Kinds.order("brig"), at)
+	ship.folk = ""
+	await T.sec(4.0)
+	for m: Dictionary in C.mates:
+		var o := C.person(m)
+		if o:
+			(o.brain as Mate).post = {}
+	C.vessel = ship
+	G.player.global_position = ship.global_transform * (Mate.on_deck(ship, Vector3(0.5, 0, 0.5)) + Vector3(0, 0.3, 0))
+	G.player.set_physics_process(true)
+	await T.till(func() -> bool: return G.player.deck == ship, 10.0)
+	var guns := ship.battery.guns.size()
+	for g: Build.Piece in ship.battery.guns:
+		g.data.load = true
+	if not C.mates.any(func(m: Dictionary) -> bool: return m.role == "gun"):
+		C.mates[5].role = "gun"
+	ship.battery.order("open")
+	await T.sec(12.0)
+	var k: Skipper = await _trader(5.0)
+	k.v.global_transform = Transform3D(ship.global_basis, ship.global_position + ship.global_basis.x * 62.0)
+	k.v.reset_physics_interpolation()
+	var p := C.plunder.prize
+	T.ok(guns > 0 and p.order(Prize.marks(ship.global_position, ship)[0], true)[0], "в погоню, пушек %d" % guns)
+	p._gun = 0.5
+	G.told.clear()
+	var hull := Hole._survey(k.v).size()
+	var fear := p._fear
+	await T.till(func() -> bool: return not p.on() or G.told.has("Выстрел под нос: пусть ложатся в дрейф"), 30.0)
+	T.ok(G.told.has("Выстрел под нос: пусть ложатся в дрейф") and p._fear > fear + 0.2, "выстрел дали, страха прибыло: %.2f -> %.2f" % [fear, p._fear])
+	await T.sec(4.0)
+	T.ok(is_instance_valid(k) and is_instance_valid(k.v) and Hole._survey(k.v).size() == hull and k.men.all(func(o: Variant) -> bool: return is_instance_valid(o) and not o.dead), "ядро легло в воду, а не в борт")
+	p.recall()
+	T.ok(not p.on() and not k.held, "погоню отставили")
+	T.ok(was == null or not is_instance_valid(was) or was.lost, "прежний корпус убран")
+
+
+## Бродячее судно: корпус ведут по счёту, без физики. На абордаже он живёт по общим законам, а отпустили - снова идёт сам.
+func _b() -> void:
+	Wages.set_pay(20)
+	var k: Skipper = await _trader(60.0)
+	var D := G.folk.dockside
+	await T.till(func() -> bool: return k.lane.has("way"), 20.0)
+	if not k.lane.has("way"):
+		print("      порта поблизости нет, проверять не на чем")
+		return
+	var v := k.v
+	for t: Dictionary in G.folk.harbor.trips.duplicate():
+		if t.get("tramp", false):
+			G.folk.harbor.trips.erase(t)
+	T.ok(D.adopt(k), "торговец стал рейсом-бродягой")
+	k._men_off()
+	k.gone = true
+	var tr: Dictionary = G.folk.harbor.trips[-1]
+	await T.till(func() -> bool: return G.folk.harbor._men.has(tr.id) and G.folk.harbor._hands_on(tr) > 1, 20.0)
+	var p := C.plunder.prize
+	var list := Prize.marks(ship.global_position, ship).filter(func(o: Prize.Mark) -> bool: return o.v == v)
+	T.ok(list.size() == 1 and v.has_meta("tramp"), "видно: %s, людей %d" % [list[0].name() if not list.is_empty() else "-", G.folk.harbor._hands_on(tr)])
+	if list.is_empty():
+		return
+	T.ok(p.order(list[0], true)[0], "в погоню")
+	p._fear = 0.9
+	var see: Dictionary = await _watch(240.0, ["choose"])
+	T.ok(see.end == "choose" and int(p.got.get("cloth", 0)) == 8, "взяли: %s, %s" % [see.steps, p.got])
+	p.decide(false)
+	await T.till(func() -> bool: return not p.on(), 40.0)
+	T.ok(v.has_meta("tramp") and v.freeze and not v.has_meta("grab") and tr in G.folk.harbor.trips, "отпустили: снова бродяга")
+	var at := v.global_position
+	await T.sec(25.0)
+	T.ok(v.global_position.distance_to(at) > 8.0 and G.folk.harbor._hands_on(tr) > 1, "и пошёл дальше: %.0f м" % v.global_position.distance_to(at))
 
 
 ## Упрямые: сдаваться не стали, дерутся, пока не побиты.

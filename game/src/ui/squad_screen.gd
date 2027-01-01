@@ -445,8 +445,9 @@ func _state(m: Dictionary, s: Squad) -> String:
 		return Court.word(m)
 	if m.get("back", false):
 		what = Lang.t("ждёт тебя")
-	if m.has("aid") and Aide.word(s.agenda, m) != "":
-		what += ", " + Aide.word(s.agenda, m)
+	var aid := Aide.word(s.agenda, m)
+	if aid != "":
+		what = aid  # делает то же, что и тот: рядом с ремеслом и делом оно в строку не влезает
 	if int(m.get("team", 0)) > 0:
 		what = Lang.t("гр. %d") % int(m.team) + ", " + what
 	if Exodus.is_sore(m):

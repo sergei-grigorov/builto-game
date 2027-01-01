@@ -44,7 +44,7 @@ func _init(of: Squad) -> void:
 
 ## Своя цена: [монет в неделю, что мешает сильнее всего, сколько это прибавило]. kind: raid - набег, boats - ломать суда, sea - пиратство.
 func price(m: Dictionary, v: Dictionary, kind: String) -> Array:
-	var x := 8.5 + 11.0 * float(absi(hash([m.get("village", ""), m.get("name", ""), "price"])) % 1000) / 1000.0
+	var x := 6.5 + 12.5 * float(absi(hash([m.get("village", ""), m.get("name", ""), "price"])) % 1000) / 1000.0
 	var top := ["", 0.0]
 	var add := func(key: String, k: float) -> void:
 		if k > float(top[1]):
@@ -134,12 +134,15 @@ func brief(p: Dictionary) -> String:
 	return ". ".join(lines(p, 1))
 
 
-## Сколько людей добавит прибавка: «За 12 монет пойдут 3, за 20 - 6». Пусто - дороже некуда.
+## Сколько людей добавит прибавка: «За 12 монет пойдут 3, за 20 - 6». Пусто - дороже некуда или никого не прибавится.
 func forecast(list: Array, v: Dictionary, kind: String) -> String:
 	var out := []
+	var was: int = poll(list, v, kind).go.size()
 	for n in Wages.STEPS:
-		if n > s.wages.pay:
-			out.append((Lang.t("За %d монет пойдут %d") if out.is_empty() else Lang.t("за %d - %d")) % [n, poll(list, v, kind, n).go.size()])
+		var k: int = poll(list, v, kind, n).go.size() if n > s.wages.pay else was
+		if k > was:
+			was = k
+			out.append((Lang.t("За %d монет пойдут %d") if out.is_empty() else Lang.t("за %d - %d")) % [n, k])
 	return ", ".join(out)
 
 

@@ -909,7 +909,10 @@ static func _fetch(s: Squad, q: Person, v: Vehicle, side: Array, e: Variant) -> 
 static func _cross(side: Array, q: Person, carry: String, back: Callable, due: Dictionary, what: String, fn: Callable, face: Vector3, after := "") -> Array:
 	var by: Vector3 = side[0]
 	if not side[1]:
-		by += Vector3(G.rng.randf_range(-0.7, 0.7), 0, G.rng.randf_range(-0.7, 0.7))
+		# Не все в одну точку, но и не в яму рядом с ней: оттуда к берегу вброд уже не вышли бы.
+		var near := by + Vector3(G.rng.randf_range(-0.7, 0.7), 0, G.rng.randf_range(-0.7, 0.7))
+		if Dockside._deep(near) <= maxf(Dockside._deep(by), 1.0):
+			by = near
 		var work := {"go": by, "r": 1.7, "do": what, "t": 0.9, "face": face, "carry": carry, "undo": back, "due": due, "fn": fn}
 		var dry := _round(by, face)
 		if dry == Vector3.INF:

@@ -494,6 +494,10 @@ func _screen() -> void:
 				bad.append("«%s» выше кнопки" % b.text.left(30))
 		T.ok(bad.is_empty(), "%s: %s" % [what, "влезает" if bad.is_empty() else ", ".join(bad.slice(0, 5))])
 		await T.shot("ag_" + what.replace(" ", "_"))
+		for r: ScrollContainer in G.hud.screen.find_children("*", "ScrollContainer", true, false):
+			r.scroll_vertical = 460
+		await T.sec(0.2)
+		await T.shot("ag_" + what.replace(" ", "_") + "_ниже")
 	await _crew(6, {"log": 60})
 	SquadScreen._topic.land = "deeds"
 	G.hud.open("squad")

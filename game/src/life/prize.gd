@@ -2,8 +2,8 @@ class_name Prize
 extends RefCounted
 ## Пиратство по приказу. Команда, которая на это согласилась (Plunder), догоняет чужое судно, стреляет ему под нос, а не сдалось -
 ## идёт борт к борту, бросает кошки и лезет на палубу. Сдавшихся не трогают: сидят у мачты, пока носят груз. Потом судно отпускают
-## или забирают себе, а его людей отпускают в шлюпке. Убитых здесь не бывает: побитый бросает нож. Вперёд пиратов из моря (Raid)
-## ничего не придумано: те же кошки, тот же ход через борт и та же ноша на плече, только наоборот.
+## или забирают себе, а его людей отпускают в шлюпке. Убитых здесь не бывает: побитый бросает нож. Это тот же абордаж, что у встречных
+## пиратов (Raid), только наоборот: те же кошки, тот же ход через борт и та же ноша на плече.
 
 const SEE := 330.0  # дальше паруса не гонятся
 const NEAR := 90.0  # отсюда чужая команда уже видит, сколько нас
@@ -208,10 +208,14 @@ func order(m: Mark, force := false) -> Array:
 	_mile_t = 0.0
 	_ours = false
 	_drive = false
+	if G.folk.seas.long:
+		G.folk.seas.slow(Lang.t("Идём обычным ходом"))
 	if s.vessel.moored:
 		Weigh.order(s.vessel, true)
 	s.go = true
 	s.canvas = 1.0
+	if not s.vessel.battery.guns.is_empty():
+		s.vessel.battery.order("open")
 	G.snd.at("whistle", s.vessel.global_position, 0.0)
 	var word := Lang.t("В погоню! На абордаж пойдут %d") % crew.size()
 	return [true, word + ("" if stay.is_empty() else ". " + Lang.t("Против: %s, эти останутся на своём судне") % Foray.names(stay))]
@@ -354,7 +358,7 @@ func _chase(dt: float) -> void:
 			_mile_t = 0.0
 	elif _mile_t > 25.0 or _mile == INF:
 		# Четверть сотни метров за полминуты не взяли - ветер не в нашу сторону. Ждать у моря погоды незачем.
-		if _mile != INF and space > _mile - 25.0 and not _drive and space > HOOK:
+		if _mile != INF and space > _mile - 25.0 and not _drive and space > HOOK and G.player.vehicle != v:
 			_drive = true
 			G.say(Lang.t("Ветер не наш, но не отстанем: все к снастям!"))
 		_mile = space
@@ -398,6 +402,9 @@ var _way := Vector3.ZERO  # куда и как быстро нам сейчас,
 ## Ветер не наш: судно ведут так же, как держат строй, см. Flotilla._keep.
 func _press() -> void:
 	var v := s.vessel
+	if G.player.vehicle == v:
+		v.led = false
+		return  # у штурвала игрок: догоняет сам
 	v.led = true
 	var vd := Flotilla._deep(v, _way.limit_length(3.4))
 	var fw := (-v.global_basis.z * Vector3(1, 0, 1)).normalized()
@@ -443,13 +450,22 @@ func _warn() -> bool:
 	if v.battery.guns.is_empty() or not s.mates.any(func(m: Dictionary) -> bool: return m.role == "gun" or s.alert == "guns"):
 		return false
 	var o := mark.v
-	var at := o.global_position - o.global_basis.z * (o._len * 0.5 + 11.0) + o.linear_velocity * 1.5
+	var at := o.global_position - o.global_basis.z * (o._len * 0.5 + 16.0) + o.linear_velocity * 2.0
 	at.y = G.water.level(at) if G.water.level(at) > -900.0 else o.global_position.y
-	var r := v.battery.salvo({"at": at, "foe": null, "far": at.distance_to(v.global_position), "sky": false}, (at - v.global_position).normalized(), 1)
-	if int(r.n) < 1:
-		return false
-	G.say(Lang.t("Выстрел под нос: пусть ложатся в дрейф"))
-	return true
+	# Одна пушка, и не залпом по всей длине борта: остальные молчат.
+	var B := v.battery
+	for g: Build.Piece in B.guns:
+		var q := B.slot_of(g)
+		if not g.data.get("load", false) or not q.is_empty() and not B.ready(q) or (-(v.global_transform * g.xf).basis.z).dot((at - v.global_position).normalized()) < 0.2 or absf(B.lay.beyond(g, at)) > 0.10 or B.lay.ours(g, at) != null:
+			continue
+		B.hot = true
+		B.facing = signf((v.global_transform.affine_inverse() * at).x)
+		if not q.is_empty():
+			q.fire = true
+		B.lay.point(g, {"at": at, "foe": null, "far": at.distance_to(v.global_position), "sky": false}, true, 0.05, Vector3.ZERO)
+		G.say(Lang.t("Выстрел под нос: пусть ложатся в дрейф"))
+		return true
+	return false
 
 
 ## Сдавшееся подходит к нашему борту.

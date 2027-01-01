@@ -63,7 +63,7 @@ func _fill() -> void:
 			a.resume(rest)
 			_turn(), true]])
 		add_child(Kit.wrap(Lang.t("Идут за тобой, стоят или заняты своим: %s. Очередь их не трогает, пока не скажешь.") % Agenda.names(rest), 15, PALE))
-	add_child(Kit.wrap(Lang.t("Делают сверху вниз. Кому там нет места, берётся за следующее. Коснись дела, чтобы раскрыть."), 15, PALE))
+	add_child(Kit.wrap(Lang.t("Делают сверху вниз. Коснись дела, чтобы раскрыть."), 15, PALE))
 	for i in a.list.size():
 		_card(a.list[i], i)
 
@@ -240,6 +240,7 @@ func _bar(p: Dictionary) -> void:
 		bar.draw.connect(func() -> void: Kit.gauge(bar, Rect2(Vector2.ZERO, bar.size), k, Kit.GREEN))
 		h.add_child(bar)
 	h.add_child(Kit.label(p.text, 16, Kit.IV, true))
+	h.add_child(Kit.spacer(2.0))  # не под полосой прокрутки
 	add_child(h)
 
 
