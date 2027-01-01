@@ -472,6 +472,8 @@ func _drive(q: Person, dt: float) -> Array:
 	if job == "follow":
 		return _follow(q)
 	if job == "stay":
+		if not m.has("post"):
+			m.post = G.arr(q.global_position)  # места не назначали: ждёт там, где закончил дело
 		var v := Brain.to(q, G.vec(m.post))
 		q.state = "walk" if v.length() > 1.5 else "idle"
 		return [v.normalized(), 1.8 if v.length() > 1.5 else 0.0]

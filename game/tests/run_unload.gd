@@ -232,7 +232,8 @@ func _road(t: Node) -> void:
 	ship.attach("lashed", ship.global_transform * Transform3D(Basis.IDENTITY, Mate.on_deck(ship, Vector3(0, 0, -1.0)) + Vector3(0, size.y * 0.5, 0)), size, {"st": {"id": "pallet", "n": 1, "load": [{"id": "plank", "n": 14}]}, "ropes": 1})
 	await t.sec(0.5)
 	var was := Stowage.things(ship)
-	print("    на судне ", was, " ", _kinds(Tare.aboard(ship)))
+	var tare := _kinds(Tare.aboard(ship))
+	print("    на судне ", was, " ", tare)
 	t.ok(Stowage.lay(s, true) == "" and s.stowing.v == ship, "взялись разгружать судно на рейде")
 	s.order({}, "stow", true)
 	var trips := [0, ""]
@@ -246,7 +247,7 @@ func _road(t: Node) -> void:
 	t.ok(s.stowing.is_empty() and not Stowage.laden(ship) and not Stowage.laden(v), "судно и шлюпка пусты, ходок %d: %s, %s" % [trips[0], Stowage.things(ship), Stowage.things(v)])
 	t.ok(r.gut.is_empty(), "в трюме ничего не вычерпывали: %s" % str(r.gut.keys()))
 	var on := _kinds(Tare.standing(s))
-	t.ok(on == {"crate": 2, "keg": 2, "bale": 2}, "у склада вся тара с судна: %s" % str(on))
+	t.ok(on == tare, "у склада вся тара с судна: %s" % str(on))
 	t.ok(_same(was, s.store.duplicate()) == "", "и весь запас: %s %s" % [str(s.store), _same(was, s.store.duplicate())])
 	t.ok(r.bad == "", "по дороге ничего не пропало и не удвоилось %s" % r.bad)
 	# Ничего целиком не входит: лодка без мест. Не кружат впустую, а возят иначе.
@@ -290,6 +291,7 @@ func _crew(t: Node) -> void:
 	t.ok(not s.boats.is_empty() and s.boats.all(func(l: Lighter) -> bool: return l._step == "land") and s.offshore(), "команда на берегу, шлюпок %d, судно на рейде" % s.boats.size())
 	_fill(ship)
 	_fill(ship)
+	var tare := _kinds(Tare.aboard(ship))  # ящик игрока ниже сюда не входит: лагерным он не станет
 	var mine := {"id": "crate", "n": 1, "own": "me", "load": [{"id": "axe_stone", "n": 1, "d": 0.4}, {"id": "coin", "n": 7}]}
 	Hold.more(ship, "crate", {"st": mine, "ropes": 1})
 	var was := Stowage.things(ship)
@@ -306,11 +308,11 @@ func _crew(t: Node) -> void:
 	t.ok(s.stowing.is_empty() and not Stowage.laden(ship) and s.boats.all(func(l: Lighter) -> bool: return not l.laden()), "судно разгружено: %s, в шлюпках %s" % [Stowage.things(ship), str(s.boats.map(func(l: Lighter) -> Dictionary: return l.all_in()))])
 	t.ok(r.gut.is_empty(), "в трюме ничего не вычерпывали: %s" % str(r.gut.keys()))
 	var on := _kinds(Tare.standing(s))
-	t.ok(on == {"crate": 2, "keg": 2, "bale": 2}, "у склада вся тара с судна: %s" % str(on))
+	t.ok(on == tare, "у склада вся тара с судна: %s" % str(on))
 	was.erase("axe_stone")
 	was.erase("coin")
 	var got := s.store.duplicate()
-	t.ok(FULL.all(func(q: Array) -> bool: return (q[1] as Array).all(func(e: Array) -> bool: return int(got.get(e[0], 0)) == 2 * int(e[1]))) and not got.has("coin") and not got.has("axe_stone"), "запас на месте, а чужого в нём нет: %s" % str(got))
+	t.ok(was.keys().all(func(k: String) -> bool: return int(got.get(k, 0)) == int(was[k])) and not got.has("coin") and not got.has("axe_stone"), "запас на месте, а чужого в нём нет: %s" % str(got))
 	t.ok(r.bad == "", "по дороге ничего не пропало и не удвоилось %s" % r.bad)
 	var box := _loose(func(st: Dictionary) -> bool: return Ration.his(st))
 	t.ok(box.size() == 1 and box[0].st.load.size() == 2 and absf(float(box[0].st.load[0].get("d", 1.0)) - 0.4) < 0.01 and G.flat(box[0].global_position - s.depot).length() < Tare.YARD + 0.5, "ящик игрока привезли и поставили у склада нетронутым: %s" % str(box.map(func(b: LooseItem) -> Dictionary: return b.st)))

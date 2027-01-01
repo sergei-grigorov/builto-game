@@ -47,8 +47,13 @@ jobs:
         id: plan
         env:
           GODOT_KEY: godot-${{ hashFiles('tools/ci/install_godot.sh') }}
+          # Вода, небо и трюм на значки предметов не попадают: из-за них значки заново не рисуют, это девять минут.
+          ART_KEY: art-${{ hashFiles('art/**', 'tools/art/**', 'tools/tex_import.py', 'tools/audio/**', 'tools/assets.sh', 'game/tools/**', 'game/shaders/**', '!game/shaders/bilge.gdshader', '!game/shaders/water*', '!game/shaders/sky.gdshader', 'game/src/defs/items.gd', 'game/src/life/blueprint.gd') }}
         run: |
           echo "godot=$GODOT_KEY" >> "$GITHUB_OUTPUT"
+          # «картинки: art-...» в заказе - взять готовые из этого запаса.
+          K=$(git log -1 --format=%B | sed -nE 's/^картинки: *(art-[0-9a-f]{64})$/\1/p' | head -1)
+          echo "art=${K:-$ART_KEY}" >> "$GITHUB_OUTPUT"
           echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
           python3 tools/ci/check.py plan
 
@@ -86,7 +91,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.ART_PATHS }}
-          key: art-${{ hashFiles('art/**', 'tools/art/**', 'tools/tex_import.py', 'tools/audio/**', 'tools/assets.sh', 'game/tools/**', 'game/shaders/**', 'game/src/defs/items.gd', 'game/src/life/blueprint.gd') }}
+          key: ${{ steps.plan.outputs.art }}
 
       - name: Кэш моделей и звуков
         # Без значков: они зависят от списка предметов и шейдеров, а те меняются каждый день.

@@ -40,6 +40,7 @@ var _line: MeshInstance3D = null
 
 var _trail := 0.0
 var _sailed := false  # уже отходили от берега вслед за первой
+var _aside := false  # идёт не следом, а в сторону: уступает дорогу первой
 
 
 func _init(squad: Squad, behind := false) -> void:
@@ -206,10 +207,26 @@ func _rank(i: int) -> int:
 func _pick(me: Vector3, w := "") -> int:
 	var best := -1
 	var by: Array = SEATS[w]
+	# Последнее место в самой шлюпке - игроку, пока он на берегу: остальные уже на плот.
+	var keep: bool = me == Vector3.INF and not second and room(true) == 0 and range(_place.size()).any(func(i: int) -> bool: return _place[i].on != v and _free(i, me))
 	for i in _place.size():
-		if _free(i, me) and (best < 0 or by.find(_rank(i)) < by.find(_rank(best))):
+		if keep and _place[i].on == v:
+			continue
+		if _free(i, me) and (best < 0 or by.find(_rank(i)) < by.find(_rank(best)) or _rank(i) == _rank(best) and _crowd(i) < _crowd(best)):
 			best = i
 	return best
+
+
+## Тесно ли здесь: сперва - сидит ли кто за той же парой вёсел, потом - сколько сидит с этого борта. Двое гребут двумя парами, а не одной, и
+## лодку не кренит.
+func _crowd(i: int) -> int:
+	var a: Dictionary = _place[i]
+	var n := 0
+	for k: int in _sit:
+		if k < _place.size() and _place[k].on == a.on:
+			n += 10 if int(a.row) >= 0 and int(_place[k].row) == int(a.row) else 0
+			n += 1 if signf(_place[k].at.x) == signf(a.at.x) else 0
+	return n
 
 
 ## Сколько человек ещё войдёт. Одно место всегда за игроком. hull - считать только шлюпку, без плота.
@@ -544,10 +561,13 @@ func _settle(i: int, me: Vector3) -> void:
 	var want := _oar_rank() if w == "row" else 1
 	if w == "" or (_rank(_sit[i]) == want if w == "row" else _rank(_sit[i]) != 0):
 		return
+	var open := -1
 	for j in _place.size():
-		if _rank(j) == want and _free(j, me):
-			_move(i, j)
-			return
+		if _rank(j) == want and _free(j, me) and (open < 0 or _crowd(j) < _crowd(open)):
+			open = j
+	if open >= 0:
+		_move(i, open)
+		return
 	var k := -1
 	for e in men.size():
 		if e != i and _rank(_sit[e]) == want and will(men[e]) != w and (k < 0 or will(men[k]) == ""):
@@ -1001,29 +1021,14 @@ func _escort(dt: float) -> void:
 			rest()
 		return  # всем велено сидеть без вёсел: идти некому
 	var end := a.global_position + (a.global_basis.z * Vector3(1, 0, 1)).normalized() * (a._len * 0.5 + v._len * 0.5 + (9.0 if is_instance_valid(lead.raft) else 4.0))
-	# Стояли борт о борт у берега, и эта мешает той, что впереди: пусть сперва отгребёт вперёд и в сторону, см. _yields.
-	if lead.to != Vector3.INF and not left and gap < _room_for(a):
-		var on := ((lead.to - a.global_position) * Vector3(1, 0, 1)).normalized()
-		var off := (v.global_position - a.global_position) * Vector3(1, 0, 1)
-		if to == Vector3.INF and off.dot(on) > -1.0:
-			var side := Vector3.UP.cross(on)
-			side *= 1.0 if side.dot(off) >= 0.0 else -1.0
-			for q: Vector3 in [on * 7.0 + side * 8.0, on * 10.0 - side * 8.0, on * 13.0]:
-				var p1 := v.global_position + q
-				if range(2, 11).all(func(k: int) -> bool: return Pilot.depth(v.global_position.lerp(p1, k / 10.0)) > DEEP):
-					p1.y = G.world.water_level(p1.x, p1.z)
-					to = p1
-					_way = [p1]
-					_ask = {}
-					_sailed = true
-					break
-		if to != Vector3.INF:
-			return
+	if not left and (_give_way(s.rowers) or lead != s.rowers and _give_way(lead)):
+		return
 	# Передняя отходит, эта ждёт, а не лезет ей под нос.
 	if gap < a._len * 0.5 + v._len * 0.5 + 3.0 or gap < 16.0 and (left or G.flat(end - v.global_position).length() < 7.0):
 		if to != Vector3.INF:
 			rest()
 		return
+	_aside = false
 	if Pilot.depth(end) < DEEP:
 		end = a.global_position
 	end.y = G.world.water_level(end.x, end.z)
@@ -1035,6 +1040,38 @@ func _escort(dt: float) -> void:
 		_ask = {}
 	elif to == Vector3.INF or G.flat(to - end).length() > 12.0:
 		row_to(end)
+
+
+## Та, что должна идти впереди, пошла, а эта стоит вплотную к ней или у неё на пути: сперва отходит вбок, одна в одну сторону, следующая
+## в другую, и ждёт, пока та пройдёт. false - не мешает, можно идти следом.
+func _give_way(r: Rowers) -> bool:
+	if r.to == Vector3.INF or not is_instance_valid(r.v):
+		return false
+	var a := r.v
+	var on := ((r.to - a.global_position) * Vector3(1, 0, 1)).normalized()
+	var off := (v.global_position - a.global_position) * Vector3(1, 0, 1)
+	var fore := off.dot(on)
+	if fore < -1.0 or off.length() > 22.0:
+		return false
+	var wide := (off - on * fore).length()
+	var tight := off.length() < _room_for(a)
+	if (tight or wide < 6.0) and (to == Vector3.INF or not _aside):
+		var side := Vector3.UP.cross(on)
+		if wide > 1.5 and side.dot(off) < 0.0 or wide <= 1.5 and s.convoy.find(self) % 2 == 1:
+			side = -side
+		for q: Vector3 in [on * 7.0 + side * 8.0, on * 10.0 - side * 8.0, on * 13.0] if tight else [on * 2.0 + side * (9.0 - wide), on * 4.0 - side * (9.0 + wide), on * 13.0]:
+			var p1 := v.global_position + q
+			if range(2, 11).all(func(k: int) -> bool: return Pilot.depth(v.global_position.lerp(p1, k / 10.0)) > DEEP):
+				p1.y = G.world.water_level(p1.x, p1.z)
+				to = p1
+				_way = [p1]
+				_ask = {}
+				_aside = true
+				_sailed = true
+				return true
+	if to != Vector3.INF and not _aside:
+		rest()
+	return true
 
 
 ## Раз в полсекунды: место, куда сел игрок, ему уступают; готов плот - садятся остальные.
@@ -1079,9 +1116,15 @@ func _room_for(o: Vehicle) -> float:
 var _polite := 0.0
 
 
-## Задние стояли вплотную и отходят первыми: переждать, но не дольше сорока секунд. Гружёная трогается небыстро.
+## Остальные стояли вплотную или на пути и отходят первыми: переждать, но не дольше сорока секунд. Гружёная трогается небыстро.
 func _yields(dt: float) -> bool:
-	if second or not s.convoy.any(func(c: Rowers) -> bool: return not c.men.is_empty() and is_instance_valid(c.v) and c.to != Vector3.INF and G.flat(c.v.global_position - v.global_position).length() < _room_for(c.v)):
+	var on := ((to - v.global_position) * Vector3(1, 0, 1)).normalized()
+	if second or not s.convoy.any(func(c: Rowers) -> bool:
+			if c.men.is_empty() or not is_instance_valid(c.v) or c.to == Vector3.INF:
+				return false
+			var off := (c.v.global_position - v.global_position) * Vector3(1, 0, 1)
+			var fore := off.dot(on)
+			return off.length() < _room_for(c.v) or fore > 0.0 and fore < 14.0 and (off - on * fore).length() < 4.0):
 		_polite = 0.0
 		return false
 	_polite += dt

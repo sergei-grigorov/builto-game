@@ -47,14 +47,15 @@ static func lay(s: Squad, out: bool) -> String:
 		if dry == Vector3.INF:
 			return Lang.t("До берега далеко: подгони судно ближе")
 		var d := ((dry - v.global_position) * Vector3(1, 0, 1)).normalized()
-		s.depot = dry + d * 3.0
-		s.depot.y = G.world.top(s.depot.x, s.depot.z)
+		var at := dry + d * 3.0
+		at.y = G.world.top(at.x, at.z)
+		s.settle(at)
 	if _side(s, v).is_empty():
 		return Lang.t("До берега далеко: подгони судно ближе")
 	if out and not laden(v):
 		return Lang.t("На борту груза нет")
 	if not out and s.spare_all() <= 0 and Tare.standing(s).is_empty():
-		return Lang.t("Грузить нечего: запас лагеря пуст")
+		return Lang.t("Грузить нечего: брёвна и камень с собой не возят") if s.has_raw() else Lang.t("Грузить нечего: запас лагеря пуст")
 	for r: Rowers in s.teams():
 		if not r.men.is_empty():
 			r.quit()  # со скамьи груз не носят
@@ -82,13 +83,6 @@ static func lay(s: Squad, out: bool) -> String:
 		s.stowing.boats = true  # у команды свои шлюпки: они уже на песке
 		s.hold_full = false
 	return ""
-
-
-## Ещё одна своя шлюпка рядом с этой, гружёная.
-static func other(s: Squad, v: Vehicle) -> Vehicle:
-	if is_instance_valid(s.consort.v) and s.consort.v != v and Rowers.fits(s.consort.v, s) and s.consort.v.global_position.distance_to(v.global_position) < Rowers.NEAR:
-		return s.consort.v
-	return _boat(s, v, [v], func(o: Vehicle) -> bool: return not things(o).is_empty())
 
 
 ## Все свои шлюпки с вёслами у этого берега: первая - v, дальше ближние.
@@ -432,10 +426,12 @@ static func _berth(s: Squad, v: Vehicle) -> Vector3:
 ## Двое (на одной паре вёсел - один) садятся и гребут туда. false - некому или не на чем.
 static func _row(s: Squad, v: Vehicle, to: Vector3, ashore: bool) -> bool:
 	var o := s.stowing
-	var r := s.rowers if v == o.v or v == o.get("by") else s.consort
+	var r: Rowers = s.rowers if v == o.v or v == o.get("by") else null
 	for e: Rowers in s.teams():
 		if e.v == v:
 			r = e
+	if r == null:
+		r = s.another()
 	var men := s.mates.filter(func(m: Dictionary) -> bool: return m.job == "stow" and s.person(m) != null and s.person(m)._steps.is_empty() and not m.has("held"))
 	if men.is_empty():
 		return true
@@ -588,10 +584,10 @@ static func _swap(s: Squad) -> void:
 	var n := _load_of(id, int(all[id])) if id != "" else 0
 	var done: bool = id == "" or o.out and Hold.room(by) < 12.0
 	if not done:
-		_take(a, id, n, gut)
+		# Сперва смотрят, сколько встанет, и берут столько же: вернуть лишнее значило бы сколотить под него на судне новый ящик.
 		var left := _stow(b, id, n)
+		_take(a, id, n - left, gut)
 		if left > 0:
-			_stow(a, id, left)
 			done = true
 			if not o.out and s.stowing.get("full", {}).is_empty():
 				# В трюме места нет: что осталось в шлюпке, везут назад и выгружают.

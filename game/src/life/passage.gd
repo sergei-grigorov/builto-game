@@ -594,7 +594,7 @@ func _march(dt: float) -> void:
 		if d.length() <= step + 0.5 or g.men.is_empty():
 			_deliver(g.men, g.end != "ship", to)
 			if g.end == "shore" and s.vessel == null and not g.men.is_empty():
-				s.depot = to
+				s.settle(to)
 			drift.erase(g)
 			continue
 		var home: Dictionary = G.folk.villages.get(g.get("v", ""), {})

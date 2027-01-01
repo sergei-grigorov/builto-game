@@ -32,7 +32,7 @@ func run(t: Node, seed_v: int) -> void:
 	if only.contains("b"):
 		await _real(t, s, by._spawn_boat(c[1], out), 11, 3, {"bread": 60, "nails": 400, "ingot_iron": 20, "rope": 8, "log": 9}, 1, 1, only.contains("s"))
 	if only.contains("d"):
-		await _real(t, s, by._spawn_boat(c[1], out), 14, 8, {"bread": 90, "nails": 600, "ingot_iron": 30, "rope": 14, "log": 3, "plank": 60}, 2, 0, false)
+		await _real(t, s, by._spawn_boat(c[1], out), 14, 8, {"bread": 90, "nails": 600, "ingot_iron": 30, "rope": 14, "log": 3, "stone": 30, "plank": 60}, 2, 0, false)
 
 
 func _clear(s: Squad) -> void:
@@ -63,9 +63,8 @@ func _plans(t: Node, s: Squad, v: Vehicle) -> void:
 		[10, 8, 2, {"nails": 400, "bread": 60}, 2, 0],
 		[10, 20, 3, {"nails": 900, "bread": 90}, 3, 0],
 		[11, 24, 4, {"nails": 1100, "bread": 120}, 3, 1],
-		[3, 0, 0, {"stone": 400, "log": 40}, 1, 1],
-		[3, 1, 0, {"nails": 30, "plank": 30}, 1, 0],
-		[3, 1, 0, {"nails": 30, "plank": 50}, 1, 1],
+		[3, 1, 0, {"nails": 30, "stone": 400, "log": 40}, 1, 0],
+		[3, 1, 0, {"nails": 30, "plank": 50}, 1, 0],
 	]:
 		_clear(s)
 		_fake(s, q[0])
@@ -79,6 +78,15 @@ func _plans(t: Node, s: Squad, v: Vehicle) -> void:
 		t.ok(Tare.standing(s).size() == int(q[1]) + int(q[2]), "тара вся стоит: %d" % Tare.standing(s).size())
 		t.ok(int(p.boats) == int(q[4]) and int(p.rafts) == int(q[5]), "людей %d, ящиков %d, бочонков %d: шлюпок %d, плотов %d" % [q[0], q[1], q[2], p.boats, p.rafts])
 		t.ok((p.keep as Array).reduce(func(a: int, b: int) -> int: return a + b, 0) + int(p.ride) == int(q[0]) + 1, "всем есть место: %s и %d на плоту" % [p.keep, p.ride])
+	# Отплыли далеко: брёвна остались у прежнего склада, вернулись - они снова в запасе.
+	var home := s.depot
+	s.store = {"log": 7, "stone": 5, "bread": 9}
+	s.settle(home + Vector3(300, 0, 0))
+	t.ok(s.count("log") == 0 and s.count("stone") == 0 and s.count("bread") == 9, "на новом берегу брёвен из прежнего лагеря нет: %s" % s.store)
+	s.restore(s.save())
+	s.settle(home + Vector3(10, 0, 0))
+	t.ok(s.count("log") == 7 and s.count("stone") == 5 and s.behind.is_empty(), "вернулись - они там, где лежали: %s" % s.store)
+	s.depot = home
 	s.mates.assign(was)
 	_clear(s)
 	s.store = {}

@@ -128,12 +128,12 @@ static func burst(p: Vector3, c: Color, n := 10, power := 2.0, size := 0.05, glo
 
 
 ## Вода из ведра: летит дугой от рук до огня. Отдаёт, через сколько секунд долетит.
-static func toss(from: Vector3, to: Vector3, c := Color("c4e6f2"), n := 44) -> float:
+static func toss(from: Vector3, to: Vector3, c := Color("c4e6f2")) -> float:
 	var t := clampf(from.distance_to(to) / 7.0, 0.25, 0.7)
 	if G.game == null or G.player == null or G.player.global_position.distance_to(from) > 45.0:
 		return t
 	var v := (to - from) / t + Vector3(0, 4.9 * t, 0)
-	var q := _take("toss", n)
+	var q := _take("toss", 44)
 	q.explosiveness = 0.72
 	q.lifetime = t
 	q.direction = v.normalized()
@@ -349,7 +349,7 @@ static func splash(p: Vector3, size := 1.0) -> void:
 
 ## Бурлит у течи: те же брызги, но низко и без плеска - его подают отдельно, а то звучало бы семь раз в секунду.
 static func gurgle(p: Vector3, size := 1.0) -> void:
-	_spray(p, int(4 + 6 * size), 0.9 + size * 1.3)
+	_spray(p, int(5 + 7 * size), 0.9 + size * 1.3, 0.024)
 
 
 static var _drops: Array = []  # брызги, что ещё летят
@@ -357,10 +357,10 @@ static var _drops: Array = []  # брызги, что ещё летят
 
 ## Брызги летят от того, кто плюхнулся, а не сквозь него: нырнул сам игрок - они поднимаются кольцом вокруг, иначе капля в ладони от глаз
 ## закрывала пол-экрана плоским многоугольником.
-static func _spray(p: Vector3, n: int, power: float) -> void:
+static func _spray(p: Vector3, n: int, power: float, drop := 0.05) -> void:
 	if G.game == null or G.player == null or G.player.global_position.distance_to(p) > 45.0 or G.player.underwater:
 		return
-	if not _turn(func() -> void: _spray(p, n, power)):
+	if not _turn(func() -> void: _spray(p, n, power, drop)):
 		return
 	var q := _take("spray", n)
 	if q.get_parent() == null:
@@ -375,7 +375,7 @@ static func _spray(p: Vector3, n: int, power: float) -> void:
 	q.direction = Vector3.UP
 	q.initial_velocity_min = power * 0.5
 	q.initial_velocity_max = power * 1.3
-	q.mesh = _bit(Color("d6ecee"), 0.05, 0.0)
+	q.mesh = _bit(Color("d6ecee"), drop, 0.0)
 	_here(q, p)
 	_drops = _drops.filter(func(o: Variant) -> bool: return is_instance_valid(o) and (o as Node3D).visible)
 	_drops.append(q)

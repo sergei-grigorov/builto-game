@@ -385,7 +385,7 @@ func _land_some() -> void:
 		if left <= 0.0:
 			break
 	if s.depot == Vector3.INF or s.depot.distance_to(land) > 60.0:
-		s.depot = Vector3(land.x, G.world.top(land.x, land.z), land.z)
+		s.settle(Vector3(land.x, G.world.top(land.x, land.z), land.z))
 	_show_pile()
 	G.snd.at("place_wood2", land, -6.0)
 

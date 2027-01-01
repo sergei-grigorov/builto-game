@@ -361,7 +361,7 @@ func start() -> bool:
 		boat.settle(men.size())
 	party = men.map(func(q: Person) -> Dictionary: return (q.brain as Mate).m)
 	s.ashore = true
-	s.depot = at
+	s.settle(at)
 	s.alert = ""
 	s.hold_full = false
 	s._leave = false

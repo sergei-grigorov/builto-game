@@ -447,12 +447,12 @@ func _cargo(t: Node, P: Player) -> void:
 		logs.append({"id": "log", "n": 1, "l": 4.2})
 	var raft := Rafting.launch(logs, Transform3D(Basis(Vector3.UP, v.global_rotation.y), (c[1] as Vector3) + out * 5.0 + Vector3(0, 0.1, 0)))
 	await t.sec(1.0)
-	s.store = {"stone": 260}
-	t.ok(Stowage.lay(s, false) == "", "взялись грузить камень")
+	s.store = {"ingot_iron": 400}
+	t.ok(Stowage.lay(s, false) == "", "взялись грузить железо")
 	s.order({}, "stow", true)
 	await t.till(func() -> bool: return s.stowing.is_empty(), 280.0)
-	print("    камня в шлюпке %d, на плоту %d, на берегу %d; на плот влезет %d кг" % [int(Stowage.things(v).get("stone", 0)), int(Stowage.things(raft).get("stone", 0)), s.count("stone"), int(Hold.room(raft))])
-	t.ok(s.rowers.raft == raft and int(Stowage.things(raft).get("stone", 0)) > 0, "что не влезло в шлюпку, легло на плот")
+	print("    железа в шлюпке %d, на плоту %d, на берегу %d; на плот влезет %d кг" % [int(Stowage.things(v).get("ingot_iron", 0)), int(Stowage.things(raft).get("ingot_iron", 0)), s.count("ingot_iron"), int(Hold.room(raft))])
+	t.ok(s.rowers.raft == raft and int(Stowage.things(raft).get("ingot_iron", 0)) > 0, "что не влезло в шлюпку, легло на плот")
 	for o: Vehicle in [v, raft]:
 		o.lost = true
 		o.queue_free()
@@ -505,7 +505,7 @@ func _afloat(t: Node, P: Player) -> void:
 	var s: Squad = await _crew(t, dry - out * 4.0, 4)
 	s.depot = dry - out * 6.0
 	s.depot.y = G.world.top(s.depot.x, s.depot.z)
-	s.store = {"bread": 30, "rope": 20, "stone": 40}
+	s.store = {"bread": 30, "rope": 20, "ingot_iron": 90}
 	var far := G.flat(v.global_position - dry).length()
 	t.ok(Stowage.lay(s, false) == "", "взялись грузить шлюпку на глубине")
 	s.order({}, "stow", true)
@@ -526,14 +526,16 @@ func _afloat(t: Node, P: Player) -> void:
 		if p.fix == "lashed" and p.data.has("st"):
 			kinds[p.data.st.id] = int(kinds.get(p.data.st.id, 0)) + 1
 	t.ok(kinds.keys() == [Burden.ID] and int(kinds[Burden.ID]) >= 2, "груз на виду сам собой, кучами, и тары из ниоткуда нет: %s" % str(kinds))
-	# Груза на две шлюпки: вторую строят, на вёсла садятся свои, и она идёт следом.
-	s.store = {"stone": 260, "plank": 24, "log": 2, "rope": 2}
+	# Груза на две шлюпки: вторую строят до погрузки, на вёсла садятся свои, и она идёт следом.
+	s.store = {"ingot_iron": 560, "plank": 24, "log": 6, "rope": 2}
 	G.sky.time = floorf(G.sky.time) + 0.36  # до ночи успеть: в темноте спят, а не грузят
 	var had: int = G.game.vehicles.get_child_count()
+	var kg := _kg(v)
 	t.ok(Stowage.lay(s, false) == "", "взялись грузить много: %d кг" % int(Stowage._left(s)))
+	print("    ", Manifest.say(s.stowing.plan), ", в первой ещё ", int(Hold.room(v)), " кг")
 	s.order({}, "stow", true)
 	await t.till(func() -> bool: return s.stowing.has("after") or s.stowing.is_empty(), 200.0)
-	t.ok(s.stowing.get("after", {}).get("kind", "") == "boat" and not s.skiff.is_empty(), "остаток %d кг: взялись строить вторую" % int(Stowage._left(s)))
+	t.ok(s.stowing.get("after", {}).get("kind", "") == "boat" and not s.skiff.is_empty() and is_equal_approx(_kg(v), kg), "сперва взялись строить вторую, а в первую пока не носят: %d кг" % int(_kg(v)))
 	# Строят её минут пять (см. crew): тут ставим готовую на то же место, где её столкнули бы в воду.
 	var slip: Vector3 = Squad.bank_of((s.skiff.at as Transform3D).origin, 45.0)
 	print("    стапель у воды в %.1f м от первой" % G.flat(slip - v.global_position).length())
@@ -549,7 +551,8 @@ func _afloat(t: Node, P: Player) -> void:
 		swim = maxi(swim, _swim(s))
 		if s.stowing.is_empty():
 			break
-	var two := Stowage.other(s, v)
+	var both := Stowage.boats_by(s, v)
+	var two: Vehicle = both[1] if both.size() > 1 else null
 	print("    лодок было %d, стало %d; в первой %d кг, во второй %d, на берегу %d" % [had, G.game.vehicles.get_child_count(), int(_kg(v)), int(_kg(two)) if two else 0, int(Stowage._left(s))])
 	for o: Vehicle in [v, two]:
 		if is_instance_valid(o):
@@ -594,7 +597,7 @@ func _afloat(t: Node, P: Player) -> void:
 	s.vessel = ship
 	for m: Dictionary in s.mates:
 		m.job = "stay"
-	s.store = {"bread": 40, "rope": 30, "stone": 60}
+	s.store = {"bread": 40, "rope": 30, "ingot_iron": 120, "stone": 20}
 	G.sky.time = floorf(G.sky.time) + 0.36
 	t.ok(Stowage.lay(s, false) == "" and s.stowing.v == ship, "взялись грузить судно на рейде")
 	s.order({}, "stow", true)

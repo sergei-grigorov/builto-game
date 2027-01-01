@@ -2,8 +2,8 @@ extends RefCounted
 ## «Не могу приказать кому-то из отряда сесть на вёсла отдельно» (Сергей 01.01). Приказы в шлюпке поимённо. Буквы: o - одному на вёсла,
 ## другому сидеть без них, пересадка с обменом, один сошёл, а остальные сидят; кнопками на самом человеке и на экране отряда,
 ## g - на сидящего в шлюпке можно посмотреть и приказать ему, стоя в ней и сидя, r - запись и загрузка с двумя шлюпками: каждый снова
-## на своём месте и при своём приказе, c - три шлюпки идут друг за другом, плот только у одной, на него садятся, когда в лодках мест
-## нет, s - кадры экрана отряда (нужен экран).
+## на своём месте и при своём приказе, c - три шлюпки идут друг за другом, l - и когда стояли гуськом, одна другой поперёк пути, p - плот
+## только у одной, и садятся на него, когда в лодках мест нет, s - кадры экрана отряда (нужен экран).
 const A := preload("res://tests/run_asked.gd")
 
 var T: Node
@@ -29,7 +29,7 @@ func run(t: Node, seed_v: int) -> void:
 	await t.put((coast[0] as Vector3) + Vector3(0, 0.4, 0) - (coast[2] as Vector3) * 2.0)
 	await t.sec(6.0)
 	var a := OS.get_cmdline_user_args()
-	for c: String in a[3] if a.size() > 3 else "ogcr":
+	for c: String in a[3] if a.size() > 3 else "ogrpcl":
 		print("--- ", c)
 		await call("_" + c)
 
@@ -42,13 +42,20 @@ func _crew(n: int) -> Squad:
 	return s
 
 
-## Лодки рядом у берега: одна за другой в сторону моря.
-func _boats(n: int) -> Array:
-	var out := []
+## Лодки рядом у берега, как их ставит отряд: вдоль него, борт о борт с просветом. line - гуськом в сторону моря, одна другой поперёк пути.
+func _boats(n: int, line := false) -> Array:
+	var out: Vector3 = coast[2]
+	var step := out * 4.2 if line else out.cross(Vector3.UP) * 6.4
+	var list := []
 	for i in n:
-		out.append(by._spawn_boat((coast[1] as Vector3) + (coast[2] as Vector3) * 4.2 * i, coast[2]))
+		var p: Vector3 = (coast[1] as Vector3) + step * i
+		# Берег неровный: каждую - туда, где ей хватает воды.
+		for k in 12:
+			if Pilot.depth(p) < 0.8:
+				p += out * 0.7
+		list.append(by._spawn_boat(Vector3(p.x, coast[1].y, p.z), out))
 	await T.sec(2.0)
-	return out
+	return list
 
 
 func _away(list: Array) -> void:
@@ -238,9 +245,16 @@ func _g() -> void:
 			bench = p
 	v.board(v.piece_at(v.shape_owner_get_shape_index(bench.owner_id, 0)))
 	await T.sec(1.5)
-	await T.aim(q.global_position + Vector3(0, 0.75, 0))
-	await T.sec(0.4)
+	# Сидя, голову поворачивают от носа лодки, а не от севера.
+	for i in 4:
+		var d := q.global_position + Vector3(0, 0.75, 0) - P.eye()
+		P.yaw += angle_difference(atan2(-P.look().x, -P.look().z), atan2(-d.x, -d.z))
+		P.pitch = asin(clampf(d.normalized().y, -1, 1))
+		await T.sec(0.2)
+	await T.sec(0.3)
 	var l := _names(P.acts.list)
+	var to := q.global_position + Vector3(0, 0.75, 0) - P.eye()
+	print("    до него %.2f м, взгляд мимо на %.2f рад, сидит %s, место игрока %s" % [to.length(), to.angle_to(P.look()), q.state, r._me()], " места ", r._sit, r._place.map(func(e: Dictionary) -> Array: return [e.at, e.row]))
 	print("    сидя: ", P.acts.label.replace("\n", " | "), " ", l, " места ", P.acts.face)
 	T.ok("Сидеть без вёсел" in l and "Встать" in l, "и сидя в ней: приказ и «Встать» рядом")
 	T.ok(P.acts.face.is_empty() or int(P.acts.face[0]) < 0 or not P.acts.list[P.acts.face[0]].n in ["Сидеть без вёсел", "На вёсла", "Сойти на берег"], "но не на главной кнопке")
@@ -258,12 +272,21 @@ func _g() -> void:
 
 
 func _c() -> void:
+	await _trip(false)
+
+
+func _l() -> void:
+	await _trip(true)
+
+
+func _trip(line: bool) -> void:
+	await T.put((coast[0] as Vector3) + Vector3(0, 0.4, 0) - (coast[2] as Vector3) * 2.0)
 	var s: Squad = await _crew(4)
 	if not s.has_method("teams"):
 		T.ok(false, "у отряда только две шлюпки: списка их нет")
 		return
 	s.rowers = Rowers.new(s)
-	var boats := await _boats(3)
+	var boats := await _boats(3, line)
 	var r := s.rowers
 	r.v = boats[0]
 	for i in [1, 2]:
@@ -283,10 +306,11 @@ func _c() -> void:
 	print("    ", r.row_to(boats[0].global_position + out * 60.0))
 	for i in 20:
 		await T.till(func() -> bool: return r.to == Vector3.INF, 8.0)
-		print("      ", boats.map(func(o: Vehicle) -> Vector3: return o.global_position.snappedf(0.1)))
+		print("      ", range(3).map(func(k: int) -> String: return "%s ход %.1f рук %d %s" % [boats[k].global_position.snappedf(0.1), boats[k].linear_velocity.length(), boats[k]._hands.size(), "стоит" if all[k].to == Vector3.INF else "до цели %.0f" % G.flat(all[k].to - boats[k].global_position).length()]))
 		if r.to == Vector3.INF:
 			break
-	await T.sec(20.0)
+	# По одному гребцу против двух у первой: отстают, но догоняют.
+	await T.till(func() -> bool: return G.flat(boats[1].global_position - boats[0].global_position).length() < 20.0 and G.flat(boats[2].global_position - boats[1].global_position).length() < 20.0, 60.0)
 	var gap := [G.flat(boats[1].global_position - boats[0].global_position).length(), G.flat(boats[2].global_position - boats[1].global_position).length()]
 	var went := range(3).map(func(i: int) -> float: return snappedf(G.flat(boats[i].global_position - was[i]).length(), 0.1))
 	T.ok(float(gap[0]) < 24.0 and float(gap[1]) < 24.0 and went.min() > 20.0, "идут друг за другом: между ними %.0f и %.0f м, прошли %s" % [gap[0], gap[1], went])
@@ -294,17 +318,24 @@ func _c() -> void:
 	await T.till(func() -> bool: return all.all(func(e: Rowers) -> bool: return e.men.is_empty()), 240.0)
 	T.ok(all.all(func(e: Rowers) -> bool: return e.men.is_empty()), "все пристали и сошли: %s" % str(all.map(func(e: Rowers) -> int: return e.men.size())))
 	await _away(boats)
+
+
+## Кому велено на вёсла этой, того во вторую не уводят; на плот - только кому не хватило мест в лодках.
+func _p() -> void:
+	var out: Vector3 = coast[2]
 	await T.put((coast[0] as Vector3) + Vector3(0, 0.4, 0) - out * 2.0)
-	# Кому велено на вёсла этой, того во вторую не уводят; на плот - только кому не хватило мест в лодках.
-	boats = await _boats(2)
+	var boats := await _boats(2)
 	var logs := []
 	for i in 6:
 		logs.append({"id": "log", "n": 1, "l": 4.2})
 	var raft := Rafting.launch(logs, Transform3D(Basis(Vector3.UP, (boats[0] as Vehicle).global_rotation.y), (coast[1] as Vector3) + out * 13.0 + Vector3(0, 0.1, 0)))
 	await T.sec(1.0)
-	s = await _crew(12)
+	var s: Squad = await _crew(12)
+	if not s.has_method("teams"):
+		T.ok(false, "у отряда только две шлюпки: списка их нет")
+		return
 	s.rowers = Rowers.new(s)
-	r = s.rowers
+	var r := s.rowers
 	r.v = boats[0]
 	s.consort.v = boats[1]
 	s.mates[11].oar = "row"

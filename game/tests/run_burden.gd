@@ -132,8 +132,9 @@ func _boxes(t: Node, s: Squad, v: Vehicle) -> void:
 
 func _loose(t: Node, s: Squad, v: Vehicle) -> void:
 	await t.sec(2.0)
-	s.store = {"stone": 9, "plank": 12, "log": 2, "rope": 8}
+	s.store = {"coal": 60, "plank": 12, "rope": 8}
 	var was := s.store.duplicate()
+	s.store.merge({"stone": 9, "log": 2})
 	var said := Stowage.lay(s, false)
 	t.ok(said == "", "взялись грузить россыпь %s" % said)
 	var r := await _carry(t, s, v, {}, 300.0)
@@ -141,6 +142,7 @@ func _loose(t: Node, s: Squad, v: Vehicle) -> void:
 	t.ok(s.stowing.is_empty() and (r.over as Dictionary).is_empty() and got.keys() == [Burden.ID], "ни тюков, ни ящиков из ниоткуда: %s, лишнее %s" % [got, r.over])
 	var on := Stowage.things(v)
 	t.ok(was.keys().all(func(k: String) -> bool: return int(on.get(k, 0)) == int(was[k])) and s.spare_all() == 0, "всё на борту: %s, в лагере %d" % [on, s.spare_all()])
+	t.ok(s.count("log") == 2 and s.count("stone") == 9 and not on.has("log") and not on.has("stone"), "а брёвна и камень остались в лагере: %s" % s.store)
 	t.ok(int(r.looks) == int(r.loads) and int(r.loads) >= 4, "с каждой ношей лодка выглядит иначе: нош %d, видов %d" % [r.loads, r.looks])
 	var up := 0.0
 	for p in v.parts:

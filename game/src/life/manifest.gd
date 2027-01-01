@@ -5,17 +5,16 @@ class_name Manifest
 
 const BOAT: Dictionary = {"seats": 6, "ground": 4, "stack": 4, "mids": 2, "rows": 2, "kg": 500.0}  # шлюпка, какую строит BoatOrder
 const RAFT: Dictionary = {"ground": 3, "kg": 330.0}  # и плот из шести брёвен
-const LONG: Dictionary = {"plank": 36, "log": 3, "log_birch": 3, "log_clean": 3, "beam": 8}  # столько ляжет на дно шлюпки под банки, на плот - вдвое меньше
 const MAN := 80.0
 const RIDE := 4  # столько человек ещё сядет на плот
 const FLEET := 4  # больше шлюпок разом один отряд не ведёт
 const COST := Vector2(3.0, 1.0)  # шлюпку строить втрое дольше, чем вязать плот
 
 
-## Что везти: тара, в которую войдёт запас, кучи россыпью и вес. more - сырьё навалом (камень, брёвна, доски): его берут, сколько
-## войдёт, и второй шлюпки ради него не строят. long - длинное, в долях дна одной шлюпки.
+## Что везти: тара, в которую войдёт запас, кучи россыпью и вес. Досок на починку берут, сколько ляжет под банки: расклад из-за них
+## не меняют. Брёвна и камень остаются в лагере, см. Squad.RAW.
 static func load_of(s: Squad) -> Dictionary:
-	var out := {"crates": 0, "others": 0, "kg": 0.0, "more": 0.0, "more_kg": 0.0, "long": 0.0, "long_kg": 0.0}
+	var out := {"crates": 0, "others": 0, "kg": 0.0}
 	var was := s.store
 	s.store = was.duplicate()
 	var free := Tare.standing(s)
@@ -31,23 +30,13 @@ static func load_of(s: Squad) -> Dictionary:
 	var heaps := 0.0
 	for id: String in s.store:
 		var n := s._spare(id, true)
-		if n <= 0 or id in ["boat", "raft"]:
+		if n <= 0 or id in ["boat", "raft"] or Burden.is_long(id):
 			continue
-		var kg := Items.weight({"id": id, "n": 1}) * n
-		var raw := id in Stash.PILED or Burden.is_long(id)
-		out["more_kg" if raw else "kg"] += kg
+		out.kg += Items.weight({"id": id, "n": 1}) * n
 		if Cargo.is_cargo(id):
 			out["crates" if id in ["crate", "trunk"] else "others"] += n
-		elif Burden.is_long(id):
-			var z := Burden.size_of(id)
-			out.long += n / float(LONG.get(id, maxf(1.0, 1.0 / (z.x * z.y * z.z))))
-			out.long_kg += kg
 		else:
-			var part := n / float(maxi(1, Hold._grows({"load": []}, Burden.HEAP, id, 400)))
-			if raw:
-				out.more += part
-			else:
-				heaps += part
+			heaps += n / float(maxi(1, Hold._grows({"load": []}, Burden.HEAP, id, 400)))
 	out.others += ceili(heaps)
 	s.store = was
 	return out
@@ -134,17 +123,9 @@ static func make(s: Squad, v: Vehicle) -> Dictionary:
 				f.rate = float(f.kg) * 0.01 + int(f.ground) * 2.0 - int(f.ride) * 3.0
 				most = f
 	var out := best if not best.is_empty() else most
-	# Сырья навалом больше, чем осталось места, а плота в раскладе нет: один плот ради него свяжут.
-	var tight := float(what.more) > int(out.spare) + 0.25 or float(what.more_kg) > float(out.kg) - float(what.kg) or float(what.long) > int(out.boats) + int(out.rafts) * 0.5 + 0.05
-	if not best.is_empty() and int(out.rafts) < int(out.boats) and tight:
-		var nr := int(out.rafts) + 1
-		var nb := int(out.boats)
-		out = fit(people, what, boats, rafts, nb, nr).merged({"boats": nb, "rafts": nr, "new": Vector2i(maxi(0, nb - boats.size()), maxi(0, nr - rafts.size()))})
 	out.people = people
-	out.load = roundi(float(what.kg) + float(what.more_kg))
-	var floor_ := int(out.boats) + int(out.rafts) * 0.5
-	var over := float(what.long_kg) * (1.0 - floor_ / float(what.long)) if float(what.long) > floor_ else 0.0
-	out.left = roundi(maxf(over, out.load - float(out.kg)))
+	out.load = roundi(what.kg)
+	out.left = roundi(maxf(0.0, float(what.kg) - float(out.kg)))
 	return out
 
 
