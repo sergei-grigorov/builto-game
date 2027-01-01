@@ -3187,6 +3187,8 @@ func _loading(q: Person, all := true) -> Array:
 	if id == "" or hold_full:
 		if ferry and boats.any(func(l: Lighter) -> bool: return l.trip or l.laden()):
 			return []  # ждут, пока шлюпки обернутся
+		if mates.any(func(o: Dictionary) -> bool: return o.job == "load" and person(o) != null and person(o) != q and not person(o)._steps.is_empty()):
+			return []  # последняя ноша ещё в руках
 		if all:
 			G.say(Lang.t("Всё погружено") if not hold_full else Lang.t("Больше не влезает"), "ok")
 			_advance("load", "stay")

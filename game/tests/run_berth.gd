@@ -221,7 +221,9 @@ func _ferry(t: Node, Y: RefCounted, O: RefCounted, vil: Dictionary) -> void:
 		G.sky.time = floorf(G.sky.time) + 0.45
 	print("      на руках осталось ", s.mates.filter(func(m: Dictionary) -> bool: return m.has("tote")).map(func(m: Dictionary) -> String: return "%s %s" % [m.name, m.tote]))
 	Engine.time_scale = 1.0
-	t.ok(Hold.count(v, "stone") >= 60 and Hold.count(v, "bread") >= 40, "в трюме камень %d, хлеб %d, бревно %d, волокно %d" % [Hold.count(v, "stone"), Hold.count(v, "bread"), Hold.count(v, "log"), Hold.count(v, "fiber")])
+	var guns := Lading.Guns.guns(v).size()
+	t.ok(Hold.count(v, "bread") >= 40 and Hold.count(v, "fiber") >= 40, "в трюме хлеб %d, волокно %d" % [Hold.count(v, "bread"), Hold.count(v, "fiber")])
+	t.ok(Hold.count(v, "log") == 0 and s.count("log") == 14 and Hold.count(v, "stone") <= maxi(guns * 3, int(s.stock.wants().get("stone", 0))) + 12, "брёвна и лишний камень остались на берегу: %s, в трюме камень %d, пушек %d" % [s.store, Hold.count(v, "stone"), guns])
 	t.ok(not s.ashore and s.boats.is_empty(), "все на борту")
 	var own := Tare.aboard(v).map(func(p: Build.Piece) -> String: return "%s: %s" % [p.data.st.id, p.data.st.get("load", []).map(func(e: Dictionary) -> String: return "%s %d" % [e.id, int(e.n)])])
 	t.ok(own.filter(func(n: String) -> bool: return n.begins_with("keg")).size() == 2 and own.any(func(n: String) -> bool: return n.contains("bread")) and own.any(func(n: String) -> bool: return n.begins_with("crate")), "бочонки и ящик из лагеря приехали вместе с хлебом: %s, тары в трюме было %d, стало %d" % [own, bare, Hold.boxes(v).size()])

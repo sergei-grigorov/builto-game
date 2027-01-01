@@ -169,13 +169,16 @@ static func _grows(st: Dictionary, room: Vector3, id: String, n: int) -> int:
 	for q: Dictionary in st.load:
 		all += int(q.get("n", 1))
 	var s := Burden.size_of(id)
+	var tall := s.y  # бревно чуть толще просвета под банками, и его кладут всё равно, а штабель досок выше банок не поднимают
+	for q: Dictionary in st.load:
+		tall = maxf(tall, Burden.size_of(q.id).y)
 	if s.x * s.y * s.z > 0.004:
 		n = mini(n, Burden.DRAWN - all)  # крупного больше не рисуем: дальше начинают новую кучу
 	var lo := 0
 	while lo < n:
 		var k := (lo + n + 1) / 2
 		var box := Burden.size((st.load as Array) + [{"id": id, "n": k}], room)
-		if box.y <= room.y + 0.01 if room.x < Burden.LONG else box.y <= room.y + 0.04 and box.z <= room.z + 0.03:
+		if box.y <= room.y + 0.01 if room.x < Burden.LONG else box.y <= maxf(room.y, tall) + 0.02 and box.z <= room.z + 0.03:
 			lo = k
 		else:
 			n = k - 1
@@ -207,7 +210,7 @@ static func bed(v: Vehicle, size: Vector3, n := 1) -> Dictionary:
 	# Одним штабелем, а много - двумя встык, если хватает длины.
 	var one := long + 0.03
 	var two := long * 2.0 + 0.03
-	var lots := n > maxi(1, int((low - y + 0.04) / size.y)) * int(0.92 / size.z)
+	var lots := n > maxi(1, int((low - y + 0.01) / size.y)) * int(0.92 / size.z)
 	for l: float in [two, one] if lots else [one]:
 		var best := {}
 		var bs := 0.17

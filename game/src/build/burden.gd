@@ -98,7 +98,7 @@ static func _stacks(load: Array, room: Vector3) -> Array:
 	var z := 0.0
 	for q: Array in _shown(load):
 		var s := size_of(q[0])
-		var up := maxi(1, int((room.y + 0.04) / s.y))
+		var up := maxi(1, int((room.y + 0.01) / s.y))
 		var along := maxi(1, int((room.x + 0.01) / s.x))
 		for i in int(q[1]):
 			var j := i % (up * along)

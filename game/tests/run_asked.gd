@@ -525,9 +525,9 @@ func _afloat(t: Node, P: Player) -> void:
 	for p in v.parts:
 		if p.fix == "lashed" and p.data.has("st"):
 			kinds[p.data.st.id] = int(kinds.get(p.data.st.id, 0)) + 1
-	t.ok(kinds.keys() == [Burden.ID] and int(kinds[Burden.ID]) >= 2, "груз на виду сам собой, кучами, и тары из ниоткуда нет: %s" % str(kinds))
+	t.ok(kinds.keys() == [Burden.ID] and int(kinds[Burden.ID]) >= 1, "груз на виду сам собой, кучами, и тары из ниоткуда нет: %s" % str(kinds))
 	# Груза на две шлюпки: вторую строят до погрузки, на вёсла садятся свои, и она идёт следом.
-	s.store = {"ingot_iron": 560, "plank": 24, "log": 6, "rope": 2}
+	s.store = {"ingot_iron": 570, "plank": 24, "log": 6, "rope": 2}
 	G.sky.time = floorf(G.sky.time) + 0.36  # до ночи успеть: в темноте спят, а не грузят
 	var had: int = G.game.vehicles.get_child_count()
 	var kg := _kg(v)

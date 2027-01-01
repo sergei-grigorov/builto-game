@@ -323,8 +323,9 @@ func _crew(t: Node) -> void:
 	s.ashore = false
 	for m: Dictionary in s.mates:
 		if s.person(m):
-			G.folk.people.erase(s.person(m))
-			s.person(m).queue_free()
+			var q := s.person(m)
+			G.folk.people.erase(q)
+			q.queue_free()
 	s.mates.clear()
 	s.depot = Vector3.INF
 	P.set_physics_process(true)
