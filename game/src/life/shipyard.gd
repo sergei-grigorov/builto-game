@@ -1203,7 +1203,20 @@ func _keep_up(q: Person) -> Array:
 			var r := _supply(q, id)
 			if not r.is_empty():
 				return r
-	return []
+	return _ropes(q, n)
+
+
+## Верёвку на ванты и снасти вьют заранее, пока шьют борт: на леса ушёл почти весь запас, и готовое судно часами стояло без такелажа.
+func _ropes(q: Person, n: int) -> Array:
+	if line.is_empty() or line[0] in AFTER_SKIN:
+		return []
+	var need := 0
+	for st: String in AFTER_SKIN:
+		if st in line and not lack.has(st):
+			need += int((state(st).need as Dictionary).get("rope", 0))
+	if s.count("rope") + _coming("rope") >= mini(need, 80) or _on("rope") + _on("fiber") >= maxi(1, roundi(n * 0.15)):
+		return []
+	return _supply(q, "rope")
 
 
 ## Сколько людей сейчас заняты этим сырьём.
@@ -1667,6 +1680,8 @@ func _fix(q: Person, e: Dictionary, list: Array) -> Array:
 	elif e.item == "stone":
 		most = 2  # через борт с одной охапкой дважды не ходят
 	var woods := y != null and not Scaffold.standing(y.rid, y.xf.origin, y.len()).is_empty()
+	if most > 1 and not up.is_empty() and e.op in ["add", "reclad"]:
+		most = 12  # на настил лезут долго: берут досок на целый ряд, а не по четыре-шесть
 	for k: Dictionary in list:
 		if some.size() >= most:
 			break

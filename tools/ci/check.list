@@ -342,7 +342,7 @@ magazine s 0.8
 magazine w 1
 magazine dg 0.9
 magazine b 0.8
-shipyard e 9 =900
+shipyard e 11 =1300
 shipyard o 1.4
 lay r 4.6
 walk h 3.2

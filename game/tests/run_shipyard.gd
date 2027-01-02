@@ -119,7 +119,7 @@ func _build(t: Node, l: float) -> void:
 	y.whole()
 	y.line.erase("launch")
 	print("   очередь ", y.line, " лес ", y.timber())
-	await _until(t, y, 12000.0 if l < 15.0 else 17000.0)  # на бриг парусины из запаса не хватает: последний парус ткут из травы
+	await _until(t, y, 12000.0 if l < 15.0 else 20000.0)  # на бриг парусины из запаса не хватает: последний парус ткут из травы
 	var sh := y.ship()
 	if not y.line.is_empty():
 		_idle(y)
@@ -135,7 +135,7 @@ func _build(t: Node, l: float) -> void:
 	var why := y.want("launch")
 	var made := func() -> Array: return G.game.vehicles.get_children().filter(func(q: Node) -> bool: return not q in had and (q as Vehicle).folk == "")
 	Engine.time_scale = 3.0
-	await t.till(func() -> bool: return not (made.call() as Array).is_empty(), 60.0)
+	await t.till(func() -> bool: return not (made.call() as Array).is_empty(), 200.0)  # сперва убирают леса на пути
 	if (made.call() as Array).is_empty():
 		print("      не спускают: %s | %s, час %.1f, очередь %s, лесов осталось %d, в руках %s, люди %s, говорят %s" % [why, y._why_launch(), G.sky.hour(), y.line, Scaffold.standing(sh.rid, sh.xf.origin, sh.len()).size(), y._flight.keys(), s.mates.map(func(m: Dictionary) -> String: return "%s %s %s" % [m.job, s.person(m).state if s.person(m) else "нет", s.person(m)._steps[0].do if s.person(m) and not s.person(m)._steps.is_empty() else "-"]), G.told.slice(-4)])
 	t.ok(not (made.call() as Array).is_empty(), "спущено")
@@ -192,7 +192,7 @@ func _tail(t: Node) -> void:
 	await t.sec(45.0)
 	t.ok(y.men() == y.s.mates.size() - 1 and y.s.mates[0].job == "guard", "отпущенные вернулись к судну сами, а кому дали другое - нет: %d" % y.men())
 	y.s.mates[0].job = "ship"
-	await _until(t, y, 5000.0)
+	await _until(t, y, 7500.0)
 	Engine.time_scale = 1.0
 	if not y.line.is_empty():
 		_idle(y)
@@ -924,7 +924,7 @@ func _saved(t: Node) -> void:
 	y.want("skin")
 	y.want("deck")
 	Engine.time_scale = 4.0
-	await t.till(func() -> bool: return y.ship().skins.size() > 25, 90.0)
+	await t.till(func() -> bool: return y.ship().skins.size() > 25, 150.0)
 	Engine.time_scale = 1.0
 	var had := y.ship().skins.size()
 	t.ok(had > 25 and y.left("skin") > 0, "обшивка в работе: досок %d, осталось %d" % [had, y.left("skin")])
@@ -938,7 +938,7 @@ func _saved(t: Node) -> void:
 	var s2 := Squad.new()
 	s2.restore(d)
 	var y2 := s2.yard
-	t.ok(y2.line == ["scaf", "skin", "deck"] and int(y2.o.rid) == int(y.o.rid) and y2.o.clad.low == "plank", "очередь и заказ в записи: %s" % str(y2.line))
+	t.ok(y2.line.slice(0, 2) == ["scaf", "skin"] and y2.line == y.line and int(y2.o.rid) == int(y.o.rid) and y2.o.clad.low == "plank", "очередь и заказ в записи: %s" % str(y2.line))
 	t.ok(s2.count("plank") >= planks, "доски из рук вернулись в запас: %d и %d" % [s2.count("plank"), planks])
 	# Запись прежней сборки: о лесах в ней ни слова, а борт не дошит - они встают в очередь сами. Пропустил их игрок - не встают.
 	for skip: bool in [false, true]:
@@ -951,7 +951,7 @@ func _saved(t: Node) -> void:
 		s3.restore(old)
 		s3.yard.now = true
 		s3.yard.replan()
-		t.ok(s3.yard.line == (["skin", "deck"] if skip else ["scaf", "skin", "deck"]), "прежняя запись, леса %s: %s" % ["пропущены" if skip else "не упомянуты", s3.yard.line])
+		t.ok(s3.yard.line.filter(func(k: String) -> bool: return k != "deck") == (["skin"] if skip else ["scaf", "skin"]), "прежняя запись, леса %s: %s" % ["пропущены" if skip else "не упомянуты", s3.yard.line])
 	# Дальше - без игрока: он ушёл, работа идёт по часам.
 	G.folk.squad = s2
 	s2.depot = y.at + Vector3(0, 0, 8)

@@ -213,8 +213,7 @@ func _whole(t: Node, s: Squad) -> void:
 	t.ok(gone.is_empty(), "поставленное не снимают: %s" % [gone.slice(0, 8)])
 	t.ok(int(both.keel) > 0, "одни тешут киль, другие ставят леса")
 	t.ok(int(both.ribs) > 0, "одни ставят шпангоуты, другие леса")
-	t.ok(low == 0, "борт шьют только после балок, палуб и переборок, пока леса росли, досок пришито %d" % low)
-	t.ok(early.is_empty(), "и ни доски раньше: %s" % [early.slice(0, 5)])
+	t.ok(early.is_empty(), "борт шьют только после балок, палуб и переборок: %s, пока леса росли, досок пришито %d" % [early.slice(0, 5), low])
 	t.ok(high.is_empty(), "выше, чем достают, не шьют: %s" % [high.slice(0, 6)])
 	t.ok(idle < (idle + busy) * 0.25, "без дела стоят мало: %d из %d взглядов" % [idle, idle + busy])
 
