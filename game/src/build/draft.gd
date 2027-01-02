@@ -5,7 +5,7 @@ extends RefCounted
 ## рабочему потоку. Кто и когда это строит, решает Shipyard.
 
 ## Этапы по порядку. Порядок свободный: чего не хватает, скажет why().
-const STAGES: Array[String] = ["slip", "keel", "ribs", "scaf", "skin", "inner", "ballast", "hold", "beams", "deck", "hatch", "fore", "aft", "bulk", "cabin", "gallery", "tower", "rail", "ports", "guns", "masts", "sprit", "yards", "shrouds", "stays", "sails", "ropes", "nest", "helm", "oars", "anchor", "figure", "carve", "lamps", "pump", "davit", "galley", "paint", "launch"]
+const STAGES: Array[String] = ["slip", "keel", "ribs", "scaf", "ballast", "hold", "beams", "masts", "yards", "deck", "hatch", "bulk", "fore", "aft", "sprit", "skin", "inner", "cabin", "gallery", "tower", "rail", "ports", "guns", "shrouds", "stays", "sails", "ropes", "nest", "helm", "oars", "anchor", "figure", "carve", "lamps", "pump", "davit", "galley", "paint", "launch"]
 static var NAME: Dictionary = Lang.deep({
 	"slip": "Стапель", "keel": "Киль", "ribs": "Шпангоуты", "scaf": "Строительные леса", "beams": "Балки", "skin": "Обшивка", "inner": "Обшивка изнутри", "ballast": "Балласт", "hold": "Пол в трюме", "deck": "Палубы", "hatch": "Люки и трапы", "fore": "Бак", "aft": "Ют и шканцы", "bulk": "Переборки", "cabin": "Каюты", "gallery": "Галереи и балконы", "tower": "Круглая башня", "rail": "Планширь и перила", "ports": "Пушечные порты", "guns": "Пушки",
 	"masts": "Мачты", "sprit": "Бушприт", "yards": "Реи", "shrouds": "Ванты", "stays": "Штаги", "sails": "Паруса", "ropes": "Фалы и брасы", "nest": "Воронье гнездо", "helm": "Штурвал и руль", "oars": "Банки и вёсла", "anchor": "Якоря", "figure": "Носовая фигура", "carve": "Резьба и флаги", "lamps": "Фонари", "pump": "Помпа", "davit": "Шлюпки и подъёмники", "galley": "Камбуз", "paint": "Покраска", "launch": "Спуск на воду",
@@ -432,12 +432,15 @@ static func why(st: String, s: Yard.Ship, o: Dictionary) -> String:
 		return Lang.t("сначала шпангоуты в корме") if s.ribs.size() >= 3 else Lang.t("сначала шпангоуты")
 	var skins := s.skins.size() >= s.stations.size() * 6
 	match st:
-		"fore", "aft", "carve", "rail", "gallery", "anchor", "davit":
+		"carve", "rail", "gallery", "anchor", "davit":
 			if not skins:
 				return Lang.t("сначала обшивка борта")
-		"hatch", "bulk", "helm", "oars", "galley", "pump", "lamps", "guns", "masts":
+		"hatch", "bulk", "fore", "aft", "helm", "oars", "galley", "pump", "lamps", "guns":
 			if s.decks.is_empty():
 				return Lang.t("сначала палуба")
+		"masts":
+			if s.decks.is_empty() and not s.masts.any(func(p: Build.Piece) -> bool: return p.data.has("beam")):
+				return Lang.t("сначала балки палуб")
 	match st:
 		"cabin":
 			if not zones(o, s.len()).any(func(q: Dictionary) -> bool: return q.flat and not q.has("prow")):
@@ -589,9 +592,33 @@ func run() -> void:
 	_carve()
 	_cabins()
 	_paint()
+	_last_boards()
 	for st: String in o.get("off", {}):
 		if not st in ["aft", "fore"]:  # у них остаётся починка кромки борта
 			out[st] = (out[st] as Array).filter(func(e: Dictionary) -> bool: return e.op in ["swap", "drop"])
+
+
+## Борт шьют последним: у бака и юта сперва каркас, палуба, передняя стена и лестница, а их доски ложатся вместе со всем корпусом, снизу
+## вверх. Корпус уже обшит, и растёт только надстройка - её доски при ней, но тоже после палубы и лестниц.
+func _last_boards() -> void:
+	var bare := (out.skin as Array).any(func(e: Dictionary) -> bool: return e.op == "add")
+	for st: String in ["fore", "aft"]:
+		if (o.get("off", {}) as Dictionary).has(st):
+			continue
+		var stay := []
+		for e: Dictionary in out[st]:
+			if e.op != "add" or not (e.data as Dictionary).get("form", "") in ["skin", "port"]:
+				if int(e.ph) > 4:
+					e.ph = int(e.ph) + 2
+				stay.append(e)
+				continue
+			e.ph = int(e.ph) if bare else int(e.ph) + 4
+			if bare:
+				e.st = "skin"
+				(out.skin as Array).append(e)
+			else:
+				stay.append(e)
+		out[st] = stay
 
 
 ## Этап велено разобрать: снимают всё, что к нему относится. Борт бака и юта подрубит _raise: там зона без подъёма.

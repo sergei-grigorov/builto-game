@@ -784,7 +784,7 @@ func _crew(t: Node, s: Squad, sh: Yard.Ship) -> void:
 		for id: String in f.need:
 			had[id] = int(had.get(id, 0)) - int(f.need[id])
 	for id: String in back:
-		if s.count(id) - int(had.get(id, 0)) != int(back[id]):
+		if s.count(id) - int(had.get(id, 0)) < int(back[id]):  # больше - тем временем напилили ещё
 			lost.append("%s: ждали %d, вернули %d" % [id, back[id], s.count(id) - int(had.get(id, 0))])
 	t.ok(lost.is_empty(), "весь материал в запасе %s %s" % [back, lost])
 	t.ok(not s.ship().keel.data.has("scaf_plan"), "у киля о лесах ничего не осталось")

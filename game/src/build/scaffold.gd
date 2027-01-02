@@ -1471,6 +1471,7 @@ static func unlay(sq: Squad) -> String:
 	var far := 0.0
 	for p in all:
 		far = maxf(far, p.xf.origin.distance_to(c))
+	sq.yard.no_woods(rid)
 	sq.scaf = {"rid": rid, "at": c, "l": maxf(40.0, far * 2.0 - 20.0)}
 	_settle(sq, c, null)
 	return ""

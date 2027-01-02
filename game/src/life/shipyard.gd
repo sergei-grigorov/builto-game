@@ -143,7 +143,9 @@ func woods_opt() -> Dictionary:
 	return o.get("scaf", {"sides": 0, "bow": true, "stern": true, "tiers": 0, "own": true})
 
 
-const TALL: Array[String] = ["skin", "fore", "aft"]  # растят борт: с земли до верха не достать
+const TALL: Array[String] = ["beams", "deck", "hatch", "bulk", "fore", "aft", "skin"]  # с земли до верха не достать
+const AFTER_SKIN: Array[String] = ["shrouds", "stays", "sails", "ropes", "nest"]  # такелаж тянут на обшитом судне
+const INSIDE: Array[String] = ["beams", "masts", "yards", "deck", "hatch", "bulk", "fore", "aft", "sprit"]  # всё это ставят до обшивки
 
 
 ## К обшивке и надстройкам нужны леса: нет их в очереди - встают перед ними сами. Стоят уже все - незачем.
@@ -955,6 +957,10 @@ func state(st: String) -> Dictionary:
 func _why(st: String) -> String:
 	if old_woods():
 		return Lang.t("на стапеле стоят леса прежнего судна: вели их разобрать")
+	if st == "skin" and line.any(func(k: String) -> bool: return k in INSIDE and not done(k) and not lack.has(k) and not _held.has(k)):
+		return Lang.t("сначала балки, палубы и переборки")
+	if st in AFTER_SKIN and "skin" in line and not done("skin") and not lack.has("skin") and not _held.has("skin"):
+		return Lang.t("сначала обшивка борта")
 	var w := Draft.why(st, ship(), o)
 	return w if w != "" or not jams.has(st) else Lang.t("мешает: %s") % ", ".join(_jam(st))
 
@@ -1107,7 +1113,11 @@ func _work(q: Person) -> Array:
 	var turn := line.duplicate()
 	if "scaf" in line and line.size() > 1 and _busy_at("scaf") >= ceili(men() * 0.5):
 		turn.erase("scaf")
-		turn.insert(turn.find("skin") + 1, "scaf")
+		var i := 0
+		for k in turn.size():
+			if turn[k] in ["slip", "keel", "ribs", "ballast", "hold", "skin"] or turn[k] in INSIDE:
+				i = k + 1
+		turn.insert(i, "scaf")
 	for st: String in turn:
 		if done(st):
 			replan.call_deferred()
@@ -1316,8 +1326,8 @@ func _needs_woods(y: Yard.Ship, e: Dictionary) -> bool:
 	if str(e.get("st", "")) in DECOR:
 		return false
 	if Inboard.behind(y, e):
-		if Inboard.entered(y):
-			return false
+		if Inboard.entered(y) or not line.any(func(k: String) -> bool: return k == "skin" or k in INSIDE):
+			return false  # корпус готов, внутри осталась мелочь: туда ходят по приставной лестнице
 	else:
 		var st := Inboard._station(y, float(e.x))
 		if float(e.y) > Inboard.brim(st) + 1.5 or not _too_high(e):
@@ -2374,10 +2384,31 @@ func _hew_blank(q: Person, op: Dictionary) -> Array:
 # --- по часам
 
 
+var _walls_n := -1
+
+
+## Пока один шёл к трюму, другой зашил перед ним борт: сквозь доски не работают, берётся за дело заново и заходит через борт.
+func _shut_off() -> void:
+	var y := ship()
+	if y == null or _flight.is_empty() or y.skins.size() == _walls_n:
+		return
+	_walls_n = y.skins.size()
+	for k: String in _flight.keys():
+		var f: Dictionary = _flight.get(k, {})
+		if int(f.get("who", 0)) <= 0 or not f.has("op"):
+			continue
+		var q := instance_from_id(int(f.who)) as Person
+		if q == null or q._steps.is_empty() or not (q.brain is Mate) or (q.brain as Mate).high.has("in") or q._steps.any(func(st: Dictionary) -> bool: return st.has("ride") or st.get("high", false)):
+			continue
+		if Inboard.behind(y, f.op) and not Inboard.aboard(y, Inboard.local(y, q.global_position)):
+			q._drop_steps()
+
+
 func tick(dt: float) -> void:
 	if o.is_empty():
 		_last = G.sky.time
 		return
+	_shut_off()
 	_check -= dt
 	if _check <= 0.0:
 		_check = 3.0
