@@ -13,6 +13,8 @@ func run(t: Node, seed_v: int) -> void:
 	var P := G.player
 	_land = load("res://tests/run_slipway.gd").new()._shore(t)
 	t.ok(_land != Vector3.INF, "берег нашёлся")
+	if _land == Vector3.INF:
+		return
 	P.set_physics_process(false)
 	P.global_position = _land + Vector3(0, 6, 0)
 	await t.sec(5.0)
@@ -203,26 +205,25 @@ func _blanks(t: Node) -> void:
 		var v := b.place.affine_inverse() * o
 		return absf(v.x) > b.half.x + 0.3 or absf(v.z) > b.half.y + 0.3)), "ни дерева, ни валуна внутри стопок")
 	# Человек с другой стороны стопки идёт на эту: обходит, а не сквозь.
-	s.order({}, "stay", true)
-	var q := s.person(s.mates[0])
-	t.ok(q != null, "человек на месте")
-	if q:
-		var a := b0.place * Vector3(-b0.half.x - 2.0, 0, 0)
-		var c := b0.place * Vector3(b0.half.x + 2.0, 0, 0)
-		q.global_position = Vector3(a.x, G.world.top(a.x, a.z) + 0.1, a.z)
-		s.mates[0].at = G.arr(c)
-		s.mates[0].post = G.arr(c)
-		s.mates[0].job = "stay"
+	var D: RefCounted = load("res://tests/run_detour.gd").new()
+	D.o = b0.place.origin
+	for e: float in [1.0, -1.0]:
+		var a := b0.place * Vector3((-b0.half.x - 2.0) * e, 0, 0)
+		var c := b0.place * Vector3((b0.half.x + 2.0) * e, 0, 0)
+		var q: Person = D._man(Vector3(a.x, G.world.top(a.x, a.z), a.z))
 		var inside := 0
-		for i in 120:
-			await t.sec(0.2)
+		var left := 30.0
+		while left > 0.0 and G.flat(q.global_position - c).length() > 1.6:
+			q._goal = c
+			q.state = "walk"
+			q._t = 200.0
+			q._meet = 1000.0
+			await t.sec(0.1)
+			left -= 0.1
 			var v := b0.place.affine_inverse() * q.global_position
-			if i % 12 == 0:
-				print("        ", i, " ", snappedf(G.flat(q.global_position - c).length(), 0.1), " в осях ", v, " ", s.mates[0].job, " ", q.state, " шагов ", q._steps.size())
 			inside += int(absf(v.x) < b0.half.x - 0.5 and absf(v.z) < b0.half.y - 0.5)
-			if G.flat(q.global_position - c).length() < 1.6:
-				break
-		t.ok(G.flat(q.global_position - c).length() < 3.0 and inside == 0, "человек обошёл стопку: до места %.1f м, внутри раз %d" % [G.flat(q.global_position - c).length(), inside])
+		t.ok(G.flat(q.global_position - c).length() < 1.7 and inside == 0, "человек обошёл стопку за %.1f с: до места %.1f м, внутри раз %d" % [30.0 - left, G.flat(q.global_position - c).length(), inside])
+		q.queue_free()
 	await t.put(b0.place.origin + Vector3(0, 9, 14))
 	P.set_physics_process(false)
 	P.global_position = b0.place.origin + Vector3(8, 11, 16)
@@ -271,6 +272,7 @@ func _pictures(t: Node) -> void:
 	var bad := []
 	var n := 0
 	for kind: String in Kinds.LIST:
+		print("      ", kind)
 		for st: String in ["aft", "fore"]:
 			for more: bool in [true, false]:
 				y.o = Kinds.order(kind)

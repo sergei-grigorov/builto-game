@@ -475,6 +475,11 @@ func _stages() -> void:
 	Y.want("ribs")
 	Engine.time_scale = 5.0
 	var ok: bool = await T.till(func() -> bool: return Y.done("ribs"), 700.0)
+	if not ok:
+		for m: Dictionary in s.mates:
+			var q := s.person(m)
+			print("      ", m.name, " ", m.job, " добывает ", m.get("get", ""), " ", q.global_position.snappedf(0.1) if q else "нет", " шаги ", q._steps.map(func(e: Dictionary) -> String: return "%s %s %s" % [e.do, e.get("go"), e.get("carry", "")]) if q else [])
+		print("      час ", snappedf(G.sky.hour(), 0.1), " запас ", s.note(), " очередь ", Y.line, " на козлах ", Y.shop.jobs.map(func(j: Dictionary) -> String: return "%s %s %d" % [j.op.item, j.state, j.logs]) if Y.shop else [], " в работе ", Y._flight.size(), " осталось ", (Y.todo.get("ribs", []) as Array).size(), " отложено ", Y._kept, " ждут ", Y.halt, " ", Y._why("ribs"))
 	T.ok(ok, "шпангоуты стоят: %d" % int(Y.have.get("ribs", 0)))
 	# Обшивка ждёт палуб, поэтому порознь - палуба и балласт: они друг другу не мешают.
 	Y.want("ballast")

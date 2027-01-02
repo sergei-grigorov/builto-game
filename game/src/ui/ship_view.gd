@@ -519,7 +519,7 @@ func _shoot() -> void:
 		c.x = {"hull": 0.0, "aft": float(o.l) * -0.30, "fore": float(o.l) * 0.32}[_near]
 		man.x = minf(man.x, r * 0.8)
 		r = Vector2(r, float(o.w)).length()
-		pts = PackedVector2Array([Vector2(box.position.y, r * 0.8), Vector2(float(o.h) * 0.5, r), Vector2(top + 1.6, r)])
+		pts = PackedVector2Array([Vector2(box.position.y, r * 0.8), Vector2(float(o.h) * 0.5, r), Vector2(top + 2.8, r)])
 	# У лодки выше всех человек рядом: в окно должен влезть и он.
 	pts.append(Vector2(sea + 1.85, man.length()))
 	# Камера чуть сверху; ищем, насколько отойти и куда целить, чтобы весь обвод лёг в окно каким боком ни поверни.
