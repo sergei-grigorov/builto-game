@@ -2226,7 +2226,7 @@ func _craft(q: Person, id: String, goods := false) -> Array:
 			Fx.burst(depot + Vector3(0, 0.8, 0), Color("e3b878"), 10, 1.0)}]
 
 
-const BULK: Dictionary = {"rope": 5, "cloth": 3}  # вьют и ткут, пока есть из чего: сел за работу - за одной верёвкой не садятся
+const BULK: Dictionary = {"rope": 5, "cloth": 3, "plank": 3}  # вьют, ткут и пилят, пока есть из чего: сел за работу - за одной верёвкой не садятся
 const DIRT: Dictionary = {"dirt": 2, "sand": 3, "clay": 4, "gravel": 5}
 ## Как делают то, чего нет в списке выше. Остальное берут из общих рецептов.
 const MORE: Dictionary = {"charcoal": [{"log": 1}, 3], "ash": [{"log": 1}, 3], "lime": [{"stone": 3, "log": 1}, 2], "flint": [{"stone": 4}, 1], "resin": [{"log": 2}, 1], "glass": [{"sand": 2, "charcoal": 1}, 1]}

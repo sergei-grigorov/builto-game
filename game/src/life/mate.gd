@@ -513,11 +513,12 @@ func _drive(q: Person, dt: float) -> Array:
 	if q._steps.is_empty():
 		_wait -= dt
 		if _wait <= 0.0:
-			if float(m.tired) > 9.0:
+			if float(m.tired) > 14.0:
 				m.tired = 0.0
 				_rest = 14.0  # присел передохнуть
 				return [Vector3.ZERO, 0.0]
 			_wait = 0.7 if job in ["house", "furnish"] else 2.5
+			var idle := _wait
 			# Лагерь переехал, а он ещё на старом месте: сперва к своим, а не за каждой веткой по дороге.
 			var away := job == "own" and not s.sea and not s.camp.is_empty() and not s.over.holds(q) and G.flat(q.global_position - (s.camp.at as Vector3)).length() > 60.0
 			var gone := m.has("haul_away")  # за лесом: котёл и лагерь без него
@@ -542,6 +543,7 @@ func _drive(q: Person, dt: float) -> Array:
 				at = _mull(q, at, "дело")
 			if q._steps.is_empty() and not gone and job == "own" and not s.sea and not s.camp.is_empty() and G.flat(q.global_position - (s.camp.at as Vector3)).length() > 24.0:
 				q._steps = _to_camp()  # дел нет, а лагерь уже в другом месте: идёт к своим, а не стоит на старом кострище
+			_wait = minf(idle, 0.7) if not q._steps.is_empty() else idle  # кончил одно - берётся за следующее, а не стоит
 			# Устают от дела, а не от безделья: иначе свободный полдня «отдыхает».
 			m.tired = maxf(0.0, float(m.tired) + (1.0 if not q._steps.is_empty() else -1.0))
 			q._on = false

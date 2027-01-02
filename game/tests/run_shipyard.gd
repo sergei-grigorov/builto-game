@@ -404,6 +404,8 @@ func _until(t: Node, y: Shipyard, limit: float) -> void:
 	_slept = 0.0
 	while not y.line.is_empty() and (G.sky.time - from) * 1200.0 < limit:
 		await t.sec(1.0)
+		if y.line.is_empty():
+			break
 		for m: Dictionary in s.mates:
 			var q := s.person(m)
 			if q == null:

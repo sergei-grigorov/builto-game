@@ -39,14 +39,85 @@ static var _asked := {"rid": 0, "t": 0}  # о лесах уже предупре
 ## like - то же судно, каким его задумали (в осях киля, см. Shipyard.soon): леса ставят сразу под готовые борта, бак, ют и галереи, хоть на
 ## киле ещё ни одного шпангоута.
 static func plan(s: Yard.Ship, o := {}, like: Yard.Ship = null) -> Dictionary:
-	var d := {"parts": [], "need": {}, "men": 0, "bad": "", "why": "", "drop": [], "ring": [], "lv": []}
 	if s == null or s.host != null:
-		d.bad = Lang.t("Леса ставят вокруг судна на берегу")
-		return d
+		return _blank(Lang.t("Леса ставят вокруг судна на берегу"))
+	like = like if like and not like.ribs.is_empty() else s
+	return _draw(s, o, like, _around(s, like))
+
+
+static func _blank(bad := "") -> Dictionary:
+	return {"parts": [], "need": {}, "men": 0, "bad": bad, "why": "", "drop": [], "ring": [], "lv": []}
+
+
+static var _drafts := {}  # метка -> {d - готовый чертёж, t - до какого времени он верен}. Без d - его ещё считают
+
+
+## То же, но считает рабочий поток: null - ещё не готово, спросят снова. У большого судна это полсекунды телефона, а спрашивают
+## посреди игры. mine - чертёж забирают себе и будут менять.
+static func ask(s: Yard.Ship, o := {}, like: Yard.Ship = null, mine := false) -> Variant:
+	if s == null or s.host != null or G.player == null or not G.player.active:
+		return plan(s, o, like)
+	like = like if like and not like.ribs.is_empty() else s
+	var around := _around(s, like, true)
+	var key := hash([s.rid, s.xf.origin.snappedf(0.01), s.ribs.size(), s.masts.size(), s.other.size(), s.bulks.size(), s.decks.size(), (around.had as Dictionary).size(), (around.alien as Array).size(), o, like.get_instance_id() if like != s else 0])
+	var now := Time.get_ticks_msec()
+	var was: Dictionary = _drafts.get(key, {})
+	if was.has("d") and now < int(was.t):
+		if mine:
+			_drafts.erase(key)
+		return was.d
+	if not was.is_empty() and now < int(was.t):
+		return null
+	for k: int in _drafts.keys():
+		if now > int(_drafts[k].t):
+			_drafts.erase(k)
+	_drafts[key] = {"t": now + 20000}
+	_weigh(around, s, like)
+	G.job(func() -> void:
+		var d := _draw(s, o, like, around)
+		(func() -> void: _drafts[key] = {"d": d, "t": Time.get_ticks_msec() + 12000}).call_deferred(), true)
+	Yard.touch()  # этот остов читает рабочий поток: себе главный соберёт другой
+	return null
+
+
+## Что видит только главный поток: стоящие леса, стапель, чужие постройки рядом и тела того, с чем леса не должны столкнуться.
+static func _around(s: Yard.Ship, like: Yard.Ship, later := false) -> Dictionary:
 	var had := {}
-	for p in standing(s.rid, s.xf.origin, s.len()):
-		had[p.data.key] = p
-	var c := _frame(s, o, had, like if like and not like.ribs.is_empty() else s)
+	var alien: Array[Build.Piece] = []
+	for id in G.build.structure.near(s.xf.origin, s.len() * 0.5 + 16.0):
+		var p: Build.Piece = G.build.parts.get(id)
+		if p == null:
+			continue
+		if p.data.has("scaf"):
+			if int(p.data.scaf) == s.rid:
+				had[p.data.key] = p
+		elif int(p.data.get("keel", 0)) != s.rid and int(p.data.get("rid", 0)) != s.rid and _solid(p):
+			alien.append(p)
+	var out := {"had": had, "alien": alien, "mid": _mid(s)}
+	if not later:
+		_weigh(out, s, like)
+	return out
+
+
+static func _weigh(a: Dictionary, s: Yard.Ship, like: Yard.Ship) -> void:
+	a.wall = _block(_bits(s) + a.alien, s.xf)
+	a.soon = {}
+	if like != s:  # и бушприт с галереями, которых ещё нет: потом им здесь стоять
+		a.soon = _block(_bits(like).filter(func(p: Build.Piece) -> bool: return p.data.get("step", "") == "bow" or p.data.get("form", "") in ["balcony", "turret", "figure"]), Transform3D())
+	a.swell = PackedVector2Array()
+	var back := like.xf.affine_inverse()
+	for p in like.other:
+		if p.data.form in ["balcony", "figure", "rudder"]:
+			for b: Shape3D in Shaped.shapes(p):
+				for v in _points(b):
+					var q := back * p.xf * v
+					a.swell.append(Vector2(q.x, q.z))
+
+
+static func _draw(s: Yard.Ship, o: Dictionary, like: Yard.Ship, around: Dictionary) -> Dictionary:
+	var d := _blank()
+	var had: Dictionary = around.had
+	var c := _frame(s, o, had, like, around)
 	if c.bad != "":
 		d.bad = c.bad
 		return d
@@ -115,14 +186,14 @@ static func _stations(s: Yard.Ship) -> Array:
 
 
 ## Общее для расчёта: кольцо стоек, ярусы, какие пролёты нужны. like - по чьим обводам считать.
-static func _frame(s: Yard.Ship, o: Dictionary, had: Dictionary, like: Yard.Ship) -> Dictionary:
+static func _frame(s: Yard.Ship, o: Dictionary, had: Dictionary, like: Yard.Ship, around: Dictionary) -> Dictionary:
 	var x := (s.xf.basis.x * Vector3(1, 0, 1)).normalized()
 	var xf := Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), s.xf.origin)
 	var st := _stations(like)
-	var c := {"s": s, "like": like, "o": o, "xf": xf, "st": st, "had": had, "parts": [], "bad": "", "bays": {}, "stairs": []}
+	var c := {"s": s, "like": like, "o": o, "xf": xf, "st": st, "had": had, "parts": [], "bad": "", "bays": {}, "stairs": [], "around": around}
 	var kept: Dictionary = s.keel.data.get("scaf_plan", {}) if not had.is_empty() else {}
-	c.mid = _mid(s)
-	c.ring = kept.get("ring", []) if not kept.is_empty() else _ring(like, st, float(o.get("wide", 0.0)), float(c.mid))
+	c.mid = around.mid
+	c.ring = kept.get("ring", []) if not kept.is_empty() else _ring(like, st, float(o.get("wide", 0.0)), float(c.mid), around.swell)
 	_nodes(c)
 	c.lv = _levels(c, kept.get("lv", []))
 	if (c.lv as Array).is_empty():
@@ -180,7 +251,7 @@ static func _mid(s: Yard.Ship) -> float:
 
 
 ## Контур лесов в плане, половина от кормы к носу: [x, z, x, z...]. Берём выпуклую оболочку судна по всей высоте.
-static func _ring(s: Yard.Ship, st: Array, wide: float, mid: float) -> Array:
+static func _ring(s: Yard.Ship, st: Array, wide: float, mid: float, swell: PackedVector2Array) -> Array:
 	var pts := PackedVector2Array()
 	var put := func(p: Vector2) -> void:
 		pts.append(Vector2(p.x, absf(p.y)))
@@ -197,13 +268,8 @@ static func _ring(s: Yard.Ship, st: Array, wide: float, mid: float) -> Array:
 			y += 0.3
 	for p in Shaped.stem(s.keel.data, s.len()):
 		put.call(Vector2(p.x + 0.15, 0.14))
-	var back := s.xf.affine_inverse()
-	for p in s.other:
-		if p.data.form in ["balcony", "figure", "rudder"]:
-			for a: Shape3D in Shaped.shapes(p):
-				for v in _points(a):
-					var q := back * p.xf * v
-					put.call(Vector2(q.x, q.z))
+	for p in swell:
+		put.call(p)
 	var gap := wide if wide > 0.0 else GAP
 	var x0 := 1e9
 	var x1 := -1e9
@@ -843,24 +909,25 @@ static func _gang(c: Dictionary, g: int, y: float, top: float, floors: Array, si
 			list.append_array([snappedf(mid.x - p.x, 0.01), snappedf(p.y - mid.y, 0.01)])
 		var out := {"xf": Transform3D(Basis(xb, Vector3.UP, xb.cross(Vector3.UP)), Vector3(o.x, mid.y, side * mid.x)), "size": Vector3(hi.x - lo.x, maxf(hi.y - lo.y, 0.08), 0.74), "p": list}
 		var data := {"form": "scaf", "k": "gang", "p": list}
-		var world: Transform3D = (c.xf as Transform3D) * (out.xf as Transform3D)
-		if not _hits(shapes(out.size, data), world, _bits(c.s)):
+		if not _knocked(c, out.size, data, (c.xf as Transform3D) * (out.xf as Transform3D), false):
 			return out
 	return {}
 
 
 ## Упрётся ли деталь в чужое: надстройку, бушприт, пушку, дом рядом.
 static func _clash(c: Dictionary, q: Dictionary) -> bool:
-	var own := shapes(q.size, q.data)
-	var s: Yard.Ship = c.s
-	if _hits(own, q.xf, _bits(s)) or c.like != s and _hits(own, s.xf.affine_inverse() * (q.xf as Transform3D), _bits(c.like).filter(func(p: Build.Piece) -> bool: return p.data.get("step", "") == "bow" or p.data.get("form", "") in ["balcony", "turret", "figure"])):
-		return true  # и бушприт с галереями, которых ещё нет: потом им здесь стоять
-	var near: Array[Build.Piece] = []
-	for id in G.build.structure.near((q.xf as Transform3D).origin, (q.size as Vector3).length() * 0.5 + 1.0):
-		var p: Build.Piece = G.build.parts.get(id)
-		if p and not p.data.has("scaf") and int(p.data.get("keel", 0)) != s.rid and int(p.data.get("rid", 0)) != s.rid:
-			near.append(p)
-	return _hits(own, q.xf, near)
+	return _knocked(c, q.size, q.data, q.xf, true)
+
+
+static func _knocked(c: Dictionary, size: Vector3, data: Dictionary, xf: Transform3D, later: bool) -> bool:
+	var at := (c.s as Yard.Ship).xf.affine_inverse() * xf
+	var own: Array = []
+	var box := AABB()
+	for a in corners(size, data):
+		var pts := at * a
+		box = _box(pts) if own.is_empty() else box.merge(_box(pts))
+		own.append(pts)
+	return _knocks(c.around.wall, own, box) or later and _knocks(c.around.soon, own, box)
 
 
 static func _bits(s: Yard.Ship) -> Array[Build.Piece]:
@@ -870,15 +937,62 @@ static func _bits(s: Yard.Ship) -> Array[Build.Piece]:
 	return out
 
 
-static func _hits(own: Array[Shape3D], xf: Transform3D, list: Array[Build.Piece]) -> bool:
+static func _solid(p: Build.Piece) -> bool:
+	return not (Rig.soft(p) or p.data.get("form", "") in ["net", "hang", "flag"])
+
+
+static func _box(pts: PackedVector3Array) -> AABB:
+	var out := AABB(pts[0], Vector3.ZERO) if not pts.is_empty() else AABB()
+	for p in pts:
+		out = out.expand(p)
+	return out
+
+
+static var _masses := {}  # деталь -> [её тело в своих осях, размер]: тела стоящего не лепят заново ради каждого чертежа
+
+
+## Тело чужой детали: [короб, точки] каждого куска, в осях to.
+static func _mass(p: Build.Piece, to: Transform3D) -> Array:
+	var id := p.get_instance_id()
+	var was: Array = _masses.get(id, [])
+	if was.is_empty() or was[1] != p.size:
+		if _masses.size() > 4000:
+			_masses.clear()
+		was = [G.build.solids(p).map(func(b: Shape3D) -> PackedVector3Array: return _points(b)), p.size]
+		_masses[id] = was
+	var xf := to * p.xf
+	var all: Array = []
+	for b: PackedVector3Array in was[0]:
+		if not b.is_empty():
+			var pts := xf * b
+			all.append([_box(pts).grow(0.01), pts])
+	return all
+
+
+const SLICE := 1.5  # м вдоль киля: чужое разложено ломтями, и деталь лесов сверяют только со своими
+
+
+## Чужое, разложенное по ломтям вдоль киля. Каждую деталь лесов сверяли со всеми сразу: бриг считался полсекунды, на телефоне - четыре.
+static func _block(list: Array[Build.Piece], base: Transform3D) -> Dictionary:
+	var to := base.affine_inverse()
+	var out := {}
 	for p in list:
-		if Rig.soft(p) or p.data.get("form", "") in ["net", "hang", "flag"] or p.xf.origin.distance_to(xf.origin) > p.size.length() + 4.0:
+		if not _solid(p):
 			continue
-		for b in G.build.solids(p):
-			var there := p.xf * _points(b)
-			for a in own:
-				if meet(xf * _points(a), there):
-					return true
+		for e: Array in _mass(p, to):
+			var b: AABB = e[0]
+			for k in range(floori(b.position.x / SLICE), floori(b.end.x / SLICE) + 1):
+				(out.get_or_add(k, []) as Array).append(e)
+	return out
+
+
+static func _knocks(all: Dictionary, own: Array, box: AABB) -> bool:
+	for k in range(floori(box.position.x / SLICE), floori(box.end.x / SLICE) + 1):
+		for e: Array in all.get(k, []):
+			if (e[0] as AABB).intersects(box):
+				for pts: PackedVector3Array in own:
+					if meet(pts, e[1]):
+						return true
 	return false
 
 
@@ -1079,11 +1193,30 @@ static func _steps(s: Shaped.Soup, size: Vector3, d: Dictionary, tone: Color) ->
 
 static func shapes(size: Vector3, d: Dictionary) -> Array[Shape3D]:
 	var out: Array[Shape3D] = []
+	if not str(d.k) in ["run", "deck", "stair", "gang"]:
+		var b := BoxShape3D.new()
+		b.size = Vector3(size.x, size.y, 0.06) if d.k == "rail" else size
+		out.append(b)
+		return out
+	for pts in corners(size, d):
+		var c := ConvexPolygonShape3D.new()
+		c.points = pts
+		out.append(c)
+	return out
+
+
+static func _slab(a: Vector3, b: Vector3, x: Vector3, y: Vector3) -> PackedVector3Array:
+	return PackedVector3Array([a + x + y, a - x + y, a + x - y, a - x - y, b + x + y, b - x + y, b + x - y, b - x - y])
+
+
+## Углы тел детали. Рабочий поток обходится ими: самих тел он не заводит.
+static func corners(size: Vector3, d: Dictionary) -> Array[PackedVector3Array]:
+	var out: Array[PackedVector3Array] = []
 	match str(d.k):
 		"run":
 			for q: Array in [[-1.0, -float(d.l), float(d.l)], [1.0, float(d.t[0]), float(d.t[1])]]:
 				var z := (size.z * 0.5 - 0.055) * float(q[0])
-				out.append(Shaped._hull_of(Vector3(q[1] - 0.1, 0, z), Vector3(q[2] + 0.1, 0, z), Vector3(0, 0, 0.045), Vector3(0, 0.045, 0)))
+				out.append(_slab(Vector3(q[1] - 0.1, 0, z), Vector3(q[2] + 0.1, 0, z), Vector3(0, 0, 0.045), Vector3(0, 0.045, 0)))
 		"deck":
 			# Верх - точно по доскам, стык пролётов без порога.
 			var pts := PackedVector3Array()
@@ -1093,25 +1226,22 @@ static func shapes(size: Vector3, d: Dictionary) -> Array[Shape3D]:
 				for y: float in [0.025, -0.055]:
 					pts.append(Vector3(lerpf(-float(d.l), float(d.t[0]), k) - 0.06, y, z))
 					pts.append(Vector3(lerpf(float(d.l), float(d.t[1]), k) + 0.06, y, z))
-			var c := ConvexPolygonShape3D.new()
-			c.points = pts
-			out.append(c)
+			out.append(pts)
 		"stair":
 			var h := size.x * 0.5
 			var up := Vector3(sin(float(d.p)), cos(float(d.p)), 0)
-			out.append(Shaped._hull_of(Vector3(-h, -0.035, 0), Vector3(h, -0.035, 0), Vector3(0, 0, size.z * 0.5), Vector3(0, 0.065, 0)))
+			out.append(_slab(Vector3(-h, -0.035, 0), Vector3(h, -0.035, 0), Vector3(0, 0, size.z * 0.5), Vector3(0, 0.065, 0)))
 			var o := Vector3(0, 0, float(d.o) * (size.z * 0.5 + 0.02))
-			out.append(Shaped._hull_of(o + Vector3(-h + 0.35, 0, 0) + up * 0.48, o + Vector3(h - 0.02, 0, 0) + up * 0.48, Vector3(0, 0, 0.03), up * 0.48))
+			out.append(_slab(o + Vector3(-h + 0.35, 0, 0) + up * 0.48, o + Vector3(h - 0.02, 0, 0) + up * 0.48, Vector3(0, 0, 0.03), up * 0.48))
 		"gang":
 			var p: Array = d.p
 			for i in p.size() / 2 - 1:
 				var a := Vector3(p[i * 2], float(p[i * 2 + 1]) - 0.035, 0)
 				var b := Vector3(p[i * 2 + 2], float(p[i * 2 + 3]) - 0.035, 0)
-				out.append(Shaped._hull_of(a, b, Vector3(0, 0, 0.36), Vector3(0, 0.035, 0)))
+				out.append(_slab(a, b, Vector3(0, 0, 0.36), Vector3(0, 0.035, 0)))
 		_:
-			var b := BoxShape3D.new()
-			b.size = Vector3(size.x, size.y, 0.06) if d.k == "rail" else size
-			out.append(b)
+			var half := (Vector3(size.x, size.y, 0.06) if d.k == "rail" else size) * 0.5
+			out.append(_slab(Vector3(-half.x, 0, 0), Vector3(half.x, 0, 0), Vector3(0, 0, half.z), Vector3(0, half.y, 0)))
 	return out
 
 
@@ -1119,7 +1249,8 @@ static func shapes(size: Vector3, d: Dictionary) -> Array[Shape3D]:
 
 
 static func touch(rid: int) -> void:
-	_webs.erase(rid)
+	if _webs.has(rid):
+		_webs[rid].t = 0
 
 
 ## Настилы, площадки и лестницы, которые уже стоят, и как с одного пройти на другое.
@@ -1129,32 +1260,48 @@ static func web(rid: int, at: Vector3, l: float) -> Dictionary:
 	var had: Dictionary = _webs.get(rid, {})
 	if not had.is_empty() and now < int(had.t):
 		return had
-	var n: Array[Dictionary] = []
+	var all: Array[Build.Piece] = []
+	var key := 0
 	for p in standing(rid, at, l):
+		if p.data.k in TREAD:
+			all.append(p)
+			key += hash(p.id)
+	if not had.is_empty() and had.key == key:
+		had.t = now + 600
+		return had  # дорожки те же. Их собирали заново чуть не каждую секунду, и у большого судна кадр каждый раз стоял
+	var n: Array[Dictionary] = []
+	var decks := {}  # ярус -> номера настилов
+	var bays := {}  # ярус и пролёт -> номера настилов
+	var lands: Array[int] = []
+	var stairs: Array[int] = []
+	for p in all:
 		match str(p.data.k):
 			"deck":
 				var z := WIDE * 0.52 - (float(p.data.z[0]) + float(p.data.z[1])) * 0.5
 				var k := 0.52
+				(decks.get_or_add(int(p.data.lv), []) as Array).append(n.size())
+				(bays.get_or_add(Vector2i(int(p.data.lv), int(p.data.g)), []) as Array).append(n.size())
 				n.append({"k": "deck", "lv": int(p.data.lv), "g": int(p.data.g), "id": p.id, "a": p.xf * Vector3(lerpf(-float(p.data.l), float(p.data.t[0]), k), 0.025, z), "b": p.xf * Vector3(lerpf(float(p.data.l), float(p.data.t[1]), k), 0.025, z)})
 			"land":
 				var c := p.xf * Vector3(0, 0.03, p.size.z * 0.5 - 0.05 - STAIR * 0.5)
+				lands.append(n.size())
 				n.append({"k": "land", "lv": int(p.data.lv), "g": int(p.data.g), "id": p.id, "a": c, "b": c})
 			"stair":
+				stairs.append(n.size())
 				n.append({"k": "stair", "lv": int(p.data.lv), "g": int(p.data.g), "id": p.id, "low": int(p.data.f) < 0, "a": p.xf * Vector3(-p.size.x * 0.5 + (0.12 if int(p.data.f) < 0 else 0.0), 0.03, 0), "b": p.xf * Vector3(p.size.x * 0.5, 0.03, 0)})
 	for q in n:
 		q.p = ((q.a as Vector3) + (q.b as Vector3)) * 0.5
 	var to: Array = []
 	for i in n.size():
 		to.append([])
-	for i in n.size():
-		for j in range(i + 1, n.size()):
-			var a := n[i]
-			var b := n[j]
-			if a.k == "stair" and b.k != "stair" or a.k == "land" and b.k == "deck":
-				var t := a
-				a = b
-				b = t
-			if a.k == "deck" and b.k == "deck" and a.lv == b.lv:
+	for lv: int in decks:
+		var row: Array = decks[lv]
+		for x in row.size():
+			var a := n[row[x]]
+			for y in range(x + 1, row.size()):
+				var b := n[row[y]]
+				if (a.p as Vector3).distance_squared_to(b.p) > 36.0:
+					continue
 				var best := 0.95
 				var via := Vector3.INF
 				for u: Vector3 in [a.a, a.b]:
@@ -1163,20 +1310,25 @@ static func web(rid: int, at: Vector3, l: float) -> Dictionary:
 							best = u.distance_to(v)
 							via = (u + v) * 0.5
 				if via != Vector3.INF:
-					to[i].append([j, [via]])
-					to[j].append([i, [via]])
-			elif a.k == "deck" and b.k == "land" and a.lv == b.lv and a.g == b.g:
-				var v := Geometry3D.get_closest_point_to_segment(b.p, a.a, a.b)
-				to[i].append([j, [v]])
-				to[j].append([i, [v]])
-			elif a.k == "land" and b.k == "stair":
-				for u: Vector3 in [b.a, b.b]:
-					if u.distance_to(a.p) < LAND * 0.5 + 0.25:
-						to[i].append([j, [u]])
-						to[j].append([i, [u]])
-	var d := {"t": now + 600, "n": n, "to": to, "rid": rid}
+					to[row[x]].append([row[y], [via]])
+					to[row[y]].append([row[x], [via]])
+	for j in lands:
+		var b := n[j]
+		for i: int in bays.get(Vector2i(int(b.lv), int(b.g)), []):
+			var v := Geometry3D.get_closest_point_to_segment(b.p, n[i].a, n[i].b)
+			to[i].append([j, [v]])
+			to[j].append([i, [v]])
+		for i in stairs:
+			for u: Vector3 in [n[i].a, n[i].b]:
+				if u.distance_to(b.p) < LAND * 0.5 + 0.25:
+					to[j].append([i, [u]])
+					to[i].append([j, [u]])
+	var d := {"t": now + 600, "n": n, "to": to, "rid": rid, "key": key}
 	_webs[rid] = d
 	return d
+
+
+const TREAD: Array[String] = ["deck", "land", "stair"]  # по этому ходят
 
 
 ## Кратчайшая дорога от настила from (-1 - с земли) до каждого: {i: [откуда пришли, точки перехода, сколько метров]}.
@@ -1541,7 +1693,13 @@ static func state(sq: Squad, s: Yard.Ship) -> Dictionary:
 		var o: Dictionary = (j.get("o", y.woods_opt()) as Dictionary).duplicate()
 		if s == null:
 			o.flat = 0.5
-		var d := plan(near, o, y.soon(near))
+		var got: Variant = plan(near, o, y.soon(near)) if y.now else ask(near, o, y.soon(near))
+		if got == null:
+			# Чертёж считает рабочий поток: до тех пор - прежние числа, а не было их - одни лишь стоящие.
+			var old: Dictionary = _glance.d if int(_glance.rid) == near.rid else {}
+			_glance = {"t": now + 300, "rid": near.rid, "d": old if not old.is_empty() else {"done": standing(s.rid, s.xf.origin, s.len()).size() if s else 0, "left": 1, "need": {}, "wait": ""}}
+			return _glance.d
+		var d: Dictionary = got
 		_glance = {"t": now + 6000, "rid": near.rid, "d": {"done": standing(s.rid, s.xf.origin, s.len()).size() if s else 0, "left": (d.parts as Array).size(), "need": d.need, "wait": d.bad if s or d.bad == "" or o.has("own") else Lang.t("сначала киль")}}
 	return _glance.d
 
@@ -1571,7 +1729,10 @@ static func far_step(y: Shipyard) -> bool:
 		_end(sq, "unscaf", Lang.t("леса разобраны, жерди и доски в запасе"))
 		return true
 	if not sq.scaf.has("parts"):
-		var d := plan(s, sq.scaf.o, y.soon(s))
+		var got: Variant = plan(s, sq.scaf.o, y.soon(s)) if y.now else ask(s, sq.scaf.o, y.soon(s), true)
+		if got == null:
+			return false
+		var d: Dictionary = got
 		if d.bad != "":
 			_end(sq, "scaffold", Lang.low(d.bad), "bad")
 			return true
@@ -1616,7 +1777,10 @@ static func _raise(sq: Squad, q: Person) -> Array:
 	if s == null or s.host != null:
 		return _end(sq, "scaffold", Lang.t("судна на стапеле нет, лесам стоять не у чего"), "bad")
 	if not j.has("parts") or int(j.get("rid", 0)) != s.rid:
-		var d := plan(s, j.get("o", {}), sq.yard.soon(s))
+		var got: Variant = plan(s, j.get("o", {}), sq.yard.soon(s)) if sq.yard.now else ask(s, j.get("o", {}), sq.yard.soon(s), true)
+		if got == null:
+			return []  # чертёж ещё считают
+		var d: Dictionary = got
 		if d.bad != "":
 			return _end(sq, "scaffold", Lang.low(d.bad), "bad")
 		j.merge({"rid": s.rid, "at": s.xf.origin, "l": s.len(), "parts": d.parts, "busy": {}, "drop": d.drop, "pass": int(j.get("pass", 0)) + 1}, true)
@@ -1638,9 +1802,13 @@ static func _raise(sq: Squad, q: Person) -> Array:
 	var parts: Array = j.parts
 	if parts.is_empty():
 		_undrop(sq, j)
-		if int(j["pass"]) < 3 and not (plan(s, j.get("o", {}), sq.yard.soon(s)).parts as Array).is_empty():
-			j.erase("parts")
-			return []
+		if int(j["pass"]) < 3:
+			var more: Variant = plan(s, j.get("o", {}), sq.yard.soon(s)) if sq.yard.now else ask(s, j.get("o", {}), sq.yard.soon(s))
+			if more == null:
+				return []
+			if not (more.parts as Array).is_empty():
+				j.erase("parts")
+				return []
 		return _end(sq, "scaffold", Lang.t("леса стоят. По лестницам теперь до самого верха"))
 	var rest := {}
 	for e: Dictionary in parts:
@@ -1668,11 +1836,9 @@ static func _raise(sq: Squad, q: Person) -> Array:
 		return []  # ярус доделывают другие
 	# Что в прошлый раз не далось, оставляют напоследок: остальное из охапки встанет и без него.
 	var rank := {}
-	# Порядок сборки прежний: жердь раньше доски. А одинаковое - подряд вдоль борта, туда и обратно, а не то с одного конца, то с другого.
-	var line := some.map(func(e: Dictionary) -> float: return _apart(s, some[0], e))
-	for i in some.size():
-		var back_ := int(some[i].ord) % 2 == 1
-		rank[some[i].key] = int(some[i].ord) * 100000 + mini(int(some[i].get("fails", 0)), 9) * 1000 + roundi((line[i] * (-1.0 if back_ else 1.0) + 20.0) * 20.0)
+	# Одним проходом вдоль борта: стойки, а за ними по пятам прогоны и поперечины к уже стоящим. Раньше шли по разу на каждый вид.
+	for e: Dictionary in some:
+		rank[e.key] = mini(int(e.get("fails", 0)), 9) * 1000.0 + _apart(s, some[0], e) + int(e.ord) * (BAY + 0.3)
 	some.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return rank[a.key] < rank[b.key])
 	var need := {}
 	for e: Dictionary in some:

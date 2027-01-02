@@ -154,8 +154,9 @@ func _call_woods() -> void:
 		return
 	var y := ship()
 	if y:
-		var d := Scaffold.plan(y, woods_opt(), soon(y))
-		if d.bad != "" or (d.parts as Array).is_empty():
+		# Большому судну леса нужны всегда, а чертёж их долог: его посчитает рабочий поток, когда за них возьмутся.
+		var d: Variant = Scaffold.plan(y, woods_opt(), soon(y)) if now or y.len() < 14.0 else Scaffold.ask(y, woods_opt(), soon(y))
+		if d != null and (d.bad != "" or (d.parts as Array).is_empty()):
 			return
 	_queue_woods()
 
@@ -880,13 +881,29 @@ func _finished(st: String) -> void:
 	var next := follow(st)
 	G.say(Lang.t("%s: %s - готово") % [s.word(), Lang.low(Draft.NAME[st])] + (Lang.t(". Дальше по приказу: %s") % Lang.low(Draft.NAME[line[0]]) if not line.is_empty() else Lang.t(". Можно начинать: %s. Ждём приказа") % Lang.low(Draft.NAME[next]) if next != "" else Lang.t(". Ждём приказа")), "ok")
 	if st in ["deck", "fore", "aft"] and wooded() and (o.on as Dictionary).has("scaf") and not "scaf" in line and not line.is_empty() and _woods():
-		# Палуба легла, борт подрос: леса доводят до неё сходнями и доверху.
-		var y := ship()
-		if y and not (Scaffold.plan(y, woods_opt(), soon(y)).parts as Array).is_empty():
-			line.push_front("scaf")
-			ver += 1
+		_grow = true
+		_regrow()
 	if line.is_empty():
 		_rest()
+
+
+var _grow_t := 0
+var _grow := false  # палуба легла: посмотреть, не довести ли до неё леса
+
+
+## Палуба легла, борт подрос: леса доводят до неё сходнями и доверху.
+func _regrow() -> void:
+	var y := ship()
+	if y == null or "scaf" in line or line.is_empty():
+		_grow = false
+		return
+	var d: Variant = Scaffold.plan(y, woods_opt(), soon(y)) if now else Scaffold.ask(y, woods_opt(), soon(y))
+	if d == null:
+		return  # чертёж ещё считают
+	_grow = false
+	if not (d.parts as Array).is_empty():
+		line.push_front("scaf")
+		ver += 1
 
 
 ## Что по порядку следующее и уже возможно. Только совет: сами люди без приказа за это не берутся.
@@ -951,6 +968,18 @@ func state(st: String) -> Dictionary:
 		q.left = int(rough[st].n)
 		q.need = rough[st].need
 	return q
+
+
+var _need := {}  # этап -> [до какого времени верно, сколько чего ему ещё нужно]
+
+
+## Сколько материала этапу ещё нужно: тем, кто готовит запас. Каждый перебирал для этого все детали судна, хотя за секунду там меняется две-три.
+func _needs(st: String) -> Dictionary:
+	var was: Array = _need.get(st, [])
+	if was.is_empty() or Time.get_ticks_msec() > int(was[0]) or now:
+		was = [Time.get_ticks_msec() + 1500, state(st).need]
+		_need[st] = was
+	return was[1]
 
 
 ## Чего не хватает этапу или что ему мешает. Пусто - можно работать.
@@ -1193,7 +1222,7 @@ func _keep_up(q: Person) -> Array:
 	var share := maxi(1, roundi(n * 0.34))
 	var need := {"log": 0, "plank": 0, "stick": 0}
 	for st: String in _live():
-		var w: Dictionary = state(st).need
+		var w := _needs(st)
 		for id: String in need:
 			need[id] = int(need[id]) + int(w.get(id, 0))
 	var logs := int(need.log) + ceili(maxf(0.0, int(need.plank) - s.count("plank")) / 8.0) + ceili(maxf(0.0, int(need.stick) - s.count("stick")) / 12.0)
@@ -1213,7 +1242,7 @@ func _ropes(q: Person, n: int) -> Array:
 	var need := 0
 	for st: String in AFTER_SKIN:
 		if st in line and not lack.has(st):
-			need += int((state(st).need as Dictionary).get("rope", 0))
+			need += int(_needs(st).get("rope", 0))
 	if s.count("rope") + _coming("rope") >= mini(need, 80) or _on("rope") + _on("fiber") >= maxi(1, roundi(n * 0.15)):
 		return []
 	return _supply(q, "rope")
@@ -1302,6 +1331,8 @@ func _stage(q: Person, st: String) -> Array:
 			continue
 		if first.is_empty():
 			first = {"id": miss, "need": _price(e)}
+	if first.is_empty() and bare and _bare.get("wait", false):
+		return []
 	if first.is_empty() and bare:
 		_ask(st)  # всё, до чего доставали, сделано или в работе
 		return []
@@ -1347,9 +1378,12 @@ func _needs_woods(y: Yard.Ship, e: Dictionary) -> bool:
 		_bare.t = Time.get_ticks_msec() + 2000
 		var k := hash([y.rid, y.ribs.size(), Scaffold.standing(y.rid, y.xf.origin, y.len()).size()])
 		if int(_bare.k) != k:
-			var d := Scaffold.plan(y, {"own": true}, soon(y))
-			_bare.merge({"k": k, "v": d.bad == "" and (d.parts as Array).size() > 12}, true)
-	return _bare.v
+			var d: Variant = Scaffold.plan(y, {"own": true}, soon(y)) if now else Scaffold.ask(y, {"own": true}, soon(y))
+			if d == null:
+				_bare.merge({"wait": true, "t": Time.get_ticks_msec() + 200}, true)
+			else:
+				_bare.merge({"k": k, "v": d.bad == "" and (d.parts as Array).size() > 12, "wait": false}, true)
+	return _bare.v or _bare.get("wait", false)  # чертёж ещё считают: пока не знают, за эту деталь не берутся
 
 
 ## Дальше без лесов не построить. Не отказывался от них игрок - ставят сами, отказался - говорят один раз и ждут, что он решит.
@@ -1580,9 +1614,9 @@ func _ahead(q: Person) -> Array:
 	for st: String in _live():
 		if lack.has(st):
 			continue
-		var w := state(st)
-		for id: String in w.need:
-			need[id] = int(need.get(id, 0)) + int(w.need[id])
+		var w := _needs(st)
+		for id: String in w:
+			need[id] = int(need.get(id, 0)) + int(w[id])
 	var best := ""
 	var bk := 0.0
 	for id: String in need:
@@ -2421,6 +2455,9 @@ func tick(dt: float) -> void:
 		_last = G.sky.time
 		return
 	_shut_off()
+	if _grow and Time.get_ticks_msec() > _grow_t:
+		_grow_t = Time.get_ticks_msec() + 500
+		_regrow()
 	_check -= dt
 	if _check <= 0.0:
 		_check = 3.0
