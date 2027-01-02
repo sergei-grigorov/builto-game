@@ -13,6 +13,9 @@ var _plan: Dictionary = {}
 var _wash: ImageTexture
 var _asked := false
 var _words: VBoxContainer
+var _shut: Button  # кнопки живут отдельно от текста: сколько бы его ни было, они на своих местах
+var _far: Button
+var _since := Time.get_ticks_msec()
 var _sheet := Rect2()
 var _edge := PackedVector2Array()
 
@@ -20,7 +23,13 @@ var _edge := PackedVector2Array()
 func _ready() -> void:
 	_words = VBoxContainer.new()
 	_words.add_theme_constant_override("separation", 12)
+	_words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_words)
+	_shut = Kit.button(Lang.t("Закрыть"), G.hud.close, true)
+	add_child(_shut)
+	_far = Kit.button(Lang.t("На карте мира"), _to_map)
+	_far.visible = false
+	add_child(_far)
 	resized.connect(_place)
 	_place.call_deferred()
 	_tell()
@@ -31,8 +40,13 @@ func _place() -> void:
 	_sheet = Rect2((size - s) * 0.5, s)
 	_edge = _torn(_sheet, 9.0, 5)
 	var left := _map_at().end.x + 34.0
-	_words.position = Vector2(left, _sheet.position.y + 44.0)
-	_words.size = Vector2(_sheet.end.x - 44.0 - left, _sheet.size.y - 84.0)
+	var right := _sheet.end.x - 40.0
+	_shut.size = Vector2(maxf(150.0, _shut.get_combined_minimum_size().x), 52)
+	_shut.position = Vector2(right - _shut.size.x, _sheet.position.y + 34.0)
+	_far.size = Vector2(right - left, 52)
+	_far.position = Vector2(left, _sheet.end.y - 40.0 - _far.size.y)
+	_words.position = Vector2(left, _sheet.position.y + 42.0)
+	_words.size = Vector2(right - left, 0.0)
 	queue_redraw()
 
 
@@ -67,7 +81,15 @@ func _got(d: Dictionary) -> void:
 
 func _tell() -> void:
 	Kit.clear(_words)
-	_words.add_child(Kit.label(Lang.t("Карта клада"), 30, TUSH, true))
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var head := Kit.wrap(Lang.t("Карта клада"), 30, TUSH)
+	head.add_theme_font_override("font", Kit.font(true))
+	row.add_child(head)
+	var room := Control.new()  # справа от названия - «Закрыть»
+	room.custom_minimum_size.x = _shut.get_combined_minimum_size().x + 40.0
+	row.add_child(room)
+	_words.add_child(row)
 	if _plan.is_empty():
 		_words.add_child(Kit.wrap(Lang.t("Чернила выцвели, разбираешь линии..."), 18, TUSH))
 	else:
@@ -75,10 +97,16 @@ func _tell() -> void:
 			_words.add_child(Kit.wrap(q + ".", 19, TUSH))
 		if G.treasure.spent(st):
 			_words.add_child(Kit.wrap(Lang.t("Этот клад уже вырыт."), 19, BLOOD))
-	_words.add_child(Kit.spacer())
-	if not _plan.is_empty():
-		_words.add_child(Kit.button(Lang.t("На карте мира"), _to_map, true))
-	_words.add_child(Kit.button(Lang.t("Свернуть"), G.hud.close))
+	_far.visible = not _plan.is_empty()
+	_place.call_deferred()
+
+
+## Нажали мимо листа - свернуть.
+func _gui_input(e: InputEvent) -> void:
+	# То же касание, что развернуло карту, её не закрывает.
+	if Time.get_ticks_msec() - _since > 350 and e is InputEventMouseButton and e.pressed and not _sheet.has_point(e.position):
+		accept_event()
+		G.hud.close()
 
 
 func _to_map() -> void:

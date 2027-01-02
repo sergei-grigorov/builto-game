@@ -154,12 +154,41 @@ func _chart(t: Node) -> void:
 	await t.sec(0.3)
 	await t.shot("klad_chart")
 	var at := G.vec(c.st.klad.p)
-	c._to_map()
+	var full := Rect2(Vector2.ZERO, c.size)
+	t.ok([c._shut, c._far].all(func(b: Button) -> bool: return b.is_visible_in_tree() and full.encloses(b.get_rect()) and c._sheet.encloses(b.get_rect())) and c._words.get_rect().end.y < c._far.position.y, "кнопки на листе, текст на них не наползает: экран %s, %s, %s, текст %s" % [full.size, c._shut.get_rect(), c._far.get_rect(), c._words.get_rect()])
+	await _press(t, c._shut.get_global_rect().get_center())
+	t.ok(not G.hud.is_open(), "«Закрыть» закрывает")
+	await t.sec(0.3)
+	await t.do("Развернуть карту")
+	c = G.hud.screen as ChartScreen
+	await t.sec(0.6)
+	await _press(t, Vector2(6, c.size.y * 0.5))
+	t.ok(not G.hud.is_open(), "нажал мимо листа - свернулась")
+	await t.sec(0.3)
+	await t.do("Развернуть карту")
+	c = G.hud.screen as ChartScreen
+	await t.till(func() -> bool: return not c._plan.is_empty(), 20.0)
+	await t.sec(0.3)
+	await _press(t, c._far.get_global_rect().get_center())
+	t.ok(G.hud.screen is BagMenu, "«На карте мира» открывает карту мира")
 	var m := (G.hud.screen as BagMenu)._map
 	t.ok(m != null and m._c.distance_to(G.flat(at)) < Treasure.ring(two[0])[1], "круг на карте мира накрывает место, оно в %.0f м от середины" % m._c.distance_to(G.flat(at)))
 	await t.sec(2.0)
 	await t.shot("klad_map")
 	G.hud.close()
+
+
+## Палец на экран и с экрана.
+func _press(t: Node, p: Vector2) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = t.get_viewport().get_final_transform() * p
+		e.global_position = e.position
+		t.get_viewport().push_input(e)
+		await t.get_tree().process_frame
+		await t.get_tree().process_frame
 
 
 ## К месту, примета, лопата, сундук. Возвращает место клада.
