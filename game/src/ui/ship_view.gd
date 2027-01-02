@@ -502,7 +502,7 @@ func _shoot() -> void:
 	var box := _m.box if _m else _ghost.get_aabb()
 	var c := box.get_center()
 	var pts := _m.line.duplicate() if _m else PackedVector2Array([Vector2(box.position.y, box.size.x * 0.5), Vector2(box.end.y, box.size.x * 0.2)])
-	_port.size = Vector2i((size * 1.5).clamp(Vector2(64, 64), Vector2(1100, 760)))
+	_port.size = Vector2i((size * minf(1.5, minf(1300.0 / size.x, 760.0 / size.y))).max(Vector2(64, 64)))  # той же формы, что окно
 	var wide := 0.0
 	for q in pts:
 		wide = maxf(wide, q.y)
