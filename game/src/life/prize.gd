@@ -8,7 +8,11 @@ extends RefCounted
 const SEE := 330.0  # дальше паруса не гонятся
 const NEAR := 90.0  # отсюда чужая команда уже видит, сколько нас
 const ALONG := 150.0  # а сдавшееся с такого расстояния само подходит к борту
-const HOOK := 15.0  # просвет, с которого достают кошки
+const HOOK := 8.0  # просвет, с которого достают кошки
+const REEL := 0.7  # м/с: быстрее борта канатом не сводят
+const SLOW := 1.0  # м/с: быстрее сцепленные суда не идут
+const SNAP := 3.0  # м/с: рывок, который рвёт канаты
+const STUCK := 60.0  # с: столько тянут без толку, пока просвет не уменьшается
 const LONG := 300.0  # с погони: не догнали - отстали
 const WORK := 200.0  # с: дольше груз не носят, кто-нибудь да придёт
 const THINK := 60.0  # с ждут решения о судне
@@ -26,7 +30,7 @@ var fight := false  # не сдались: дерутся
 var take := false  # судно забирают себе
 var _spot := Vector3.ZERO  # где у них груз
 var _put := Vector3.ZERO  # куда кладут свои
-var _side := 1.0
+var _side := 0.0  # с какого нашего борта их судно; 0 - ещё не решили
 var _fear := 0.0  # насколько им уже страшно
 var _hit := 0.0
 var _gun := 4.0
@@ -38,6 +42,11 @@ var _mile_t := 0.0
 var _ours := false  # сдавшемуся до нас не дойти: идём к нему сами
 var _drive := false  # ветер не наш: налегают все, и судно идёт своим ходом
 var _full := false
+var _best := INF  # самый малый просвет за эту сцепку
+var _idle := 0.0  # сколько он уже не уменьшается
+var _jerk := 0.0
+var _hold_z := INF  # где вдоль нашего борта закрепили их судно; INF - ещё тянут
+var _sails: Dictionary = {}  # паруса чужого судна, какими были до сцепки
 var _rope: MeshInstance3D = null
 
 
@@ -181,9 +190,6 @@ func order(m: Mark, force := false) -> Array:
 	var go: Array = p.go
 	var stay: Array = p.stay.filter(func(q: Array) -> bool: return not force or q[1] == "home").map(func(q: Array) -> Dictionary: return q[0])
 	var forced: Array = p.stay.filter(func(q: Array) -> bool: return force and q[1] != "home").map(func(q: Array) -> Dictionary: return q[0])
-	if War.stance(G.folk.elder.village(), m.town) != "foe":
-		s.plunder.called(go, stay, forced)
-	G.folk.elder.voyage.ordered(s, "course")
 	crew.clear()
 	var can := (go + forced).filter(func(o: Dictionary) -> bool: return o.role != "helm" and not o.get("weak", false))
 	can.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.role == "guard" and b.role != "guard")
@@ -192,7 +198,11 @@ func order(m: Mark, force := false) -> Array:
 	if crew.size() < Plunder.NEED:
 		crew.clear()
 		return [false, Lang.t("На абордаж некому: нужно хотя бы двое, не считая рулевого")]
+	if War.stance(G.folk.elder.village(), m.town) != "foe":
+		s.plunder.called(go, stay, forced)
+	G.folk.elder.voyage.ordered(s, "course")
 	mark = m
+	m.v.set_meta("prey", true)  # рулевой от него не отворачивает, см. Flotilla.clear
 	step = "chase"
 	got = {}
 	fight = false
@@ -208,6 +218,9 @@ func order(m: Mark, force := false) -> Array:
 	_mile_t = 0.0
 	_ours = false
 	_drive = false
+	_close = 0.0
+	_side = 0.0
+	_sails = {}
 	if G.folk.seas.long:
 		G.folk.seas.slow(Lang.t("Идём обычным ходом"))
 	if s.vessel.moored:
@@ -294,7 +307,8 @@ func tick(dt: float) -> void:
 			if step != "chase":
 				return
 		if _caught() and gap() < ALONG:
-			_bring(2.2, dt)
+			_furl(mark.v, dt)
+			_guide(2.2, dt)
 			if _ours:
 				_press()
 			else:
@@ -303,13 +317,14 @@ func tick(dt: float) -> void:
 			_press()
 		return
 	_pull(dt)
+	if _snapped(dt):
+		_drop(Lang.t("Канаты лопнули, не удержали"))
+		return
 	match step:
 		"hook":
-			_held = _held + dt if gap() < Raid.GAP else 0.0
+			_held = _held + dt if gap() < Raid.GAP and absf(_askew()) < 0.35 else 0.0
 			if _held > 1.2:
 				_cross()
-			elif _t > 90.0:
-				_drop(Lang.t("Канаты лопнули, не удержали"))
 		"loot":
 			if fight:
 				_brawl()
@@ -387,7 +402,9 @@ func _chase(dt: float) -> void:
 	if _caught():
 		s.go = _ours or space > ALONG  # легли в дрейф: сдавшийся сам подходит к борту
 	_way = d * 0.3 if space >= 26.0 else theirs + d.limit_length(1.2)
-	if space < HOOK:
+	_close = _close + dt if space < 16.0 else 0.0
+	# Сдавшееся ждут борт к борту. А кто удирает, тому бросают и подальше, если рядом идут уже давно.
+	if _abeam() and space < HOOK or not _caught() and space < HOOK + minf(6.0, _close * 0.3):
 		_grapple()
 		return
 	if mark.k:
@@ -397,6 +414,7 @@ func _chase(dt: float) -> void:
 
 
 var _way := Vector3.ZERO  # куда и как быстро нам сейчас, м/с
+var _close := 0.0  # сколько уже идём рядом
 
 
 ## Ветер не наш: судно ведут так же, как держат строй, см. Flotilla._keep.
@@ -468,39 +486,78 @@ func _warn() -> bool:
 	return false
 
 
-## Сдавшееся подходит к нашему борту.
-func _bring(sp: float, dt: float) -> void:
-	_side = 1.0 if (s.vessel.global_transform.affine_inverse() * mark.v.global_position).x >= 0.0 else -1.0
-	var w := _berth()
-	var far: Vector3 = w[0]
-	if far.length() > 14.0 + mark.v._len * 0.6:
-		# Издали идёт носом вперёд, а бортом встаёт уже рядом.
-		var me := (-mark.v.global_basis.z * Vector3(1, 0, 1)).normalized()
-		w[1] = clampf(me.signed_angle_to(far.normalized(), Vector3.UP), -1.0, 1.0) * 0.4
-		w[0] = me * maxf(0.3, me.dot(far.normalized())) * sp * 1.4
-	if mark.v.freeze:
-		# За краем подгруженного мира судно просто скользит по воде.
-		mark.v.global_position += (w[0] as Vector3).limit_length(sp) * dt
-		mark.v.global_rotation.y += float(w[1]) * dt
-		return
-	mark.v.lead((w[0] as Vector3).limit_length(sp * 1.4) + s.vessel.linear_velocity * Vector3(1, 0, 1), 1.0, w[1], 1.6)
-
-
-## Куда ему встать: [сколько до места, поворот].
-func _berth() -> Array:
-	var v := mark.v
-	var t := s.vessel.global_transform
-	var inv := t.affine_inverse()
-	var z := clampf((inv * v.global_position).z, -s.vessel._len * 0.12, s.vessel._len * 0.12)
+## Насколько их судно стоит наискось к нашему борту. Носом в корму - тоже вдоль борта.
+func _askew() -> float:
 	var fw := (-s.vessel.global_basis.z * Vector3(1, 0, 1)).normalized()
-	var me := (-v.global_basis.z * Vector3(1, 0, 1)).normalized()
-	if me.dot(fw) < 0.0:
-		fw = -fw
-	var turn := me.signed_angle_to(fw, Vector3.UP)
-	# Стоит поперёк - сперва разворачивают, не подпуская: иначе упрётся носом в наш борт, да так и останется.
-	var off := sin(minf(absf(turn), PI * 0.5)) * v._len * 0.5 + (1.5 if absf(turn) > 0.2 else 0.0)
-	var to := (t * Vector3(_side * ((s.vessel._wide + v._wide) * 0.5 + 0.7 + off), 0, z) - v.global_position) * Vector3(1, 0, 1)
-	return [to, clampf(turn * 1.5, -1.0, 1.0) * 0.5]
+	var me := (-mark.v.global_basis.z * Vector3(1, 0, 1)).normalized()
+	return me.signed_angle_to(fw if me.dot(fw) >= 0.0 else -fw, Vector3.UP)
+
+
+## Стоит ли оно уже борт к борту, а не перед нашим носом и не за кормой.
+func _abeam() -> bool:
+	var o := s.vessel.global_transform.affine_inverse() * mark.v.global_position
+	return absf(o.x) >= (s.vessel._wide + mark.v._wide) * 0.5 - 0.5 and absf(o.z) < (s.vessel._len + mark.v._len) * 0.25
+
+
+## Вести их судно к нашему борту: sp - не быстрее. Сперва обходит наш нос или корму, потом встаёт вдоль борта в стороне, и только
+## ровно стоящее подпускают вплотную. Иначе упрётся носом в нос и потащит нас за собой.
+func _guide(sp: float, dt: float) -> void:
+	var v := mark.v
+	var mine := s.vessel
+	var t := mine.global_transform
+	var o := t.affine_inverse() * v.global_position
+	if _side == 0.0 or absf(o.x) > (mine._wide + v._wide) * 0.5 + 2.0:
+		_side = 1.0 if o.x >= 0.0 else -1.0  # сторону выбирают раз: перед самым носом она скакала бы туда-сюда
+	var askew := _askew()
+	var near := (mine._wide + v._wide) * 0.5
+	var lane := near + 5.0 + sin(minf(absf(askew), PI * 0.5)) * v._len * 0.5
+	var z := clampf(o.z, -mine._len * 0.12, mine._len * 0.12) if _hold_z == INF else _hold_z
+	var right := (t.basis.x * Vector3(1, 0, 1)).normalized()
+	var back := (t.basis.z * Vector3(1, 0, 1)).normalized()
+	var base := (mine.linear_velocity * Vector3(1, 0, 1)).limit_length(SLOW) * 0.8  # идём вместе, но друг друга не разгоняем
+	var to := Vector3.ZERO
+	var yaw := clampf(askew * 1.5, -1.0, 1.0) * 0.5
+	if _abeam():
+		var x := absf(o.x)
+		var want := near + 0.7 if absf(askew) < 0.25 else maxf(lane, near + 0.7)
+		to = right * _side * clampf((want - x) * 0.5, -REEL, REEL) + back * clampf((z - o.z) * 0.4, -0.6, 0.6)
+	else:
+		# Своим ходом, носом вперёд: сначала вбок от нашего носа, потом вдоль борта.
+		var by := Vector3(_side * (lane + 2.0), 0, o.z if absf(o.z) < (mine._len + v._len) * 0.5 else signf(o.z) * mine._len * 0.5) if absf(o.x) < near + 3.0 else Vector3(_side * lane, 0, z)
+		var d := right * (by.x - o.x) + back * (by.z - o.z)
+		var far := d.length()
+		var me := (-v.global_basis.z * Vector3(1, 0, 1)).normalized()
+		to = d.normalized() * minf(sp, 0.3 + far * 0.3)
+		if far > 7.0:
+			var turn := me.signed_angle_to(d.normalized(), Vector3.UP)
+			yaw = clampf(turn, -1.0, 1.0) * 0.45
+			to = me * sp * maxf(0.15, cos(turn))
+	if v.freeze:
+		# За краем подгруженного мира судно просто скользит по воде.
+		v.global_position += to * dt
+		v.global_rotation.y += yaw * dt
+		return
+	v.lead(base + to, 1.6, yaw, 2.0)
+
+
+## Паруса долой: команда на абордаже, снасти тянут все, кто остался.
+func _furl(v: Vehicle, dt: float) -> void:
+	for p: Build.Piece in v.rig.spars + v.rig.lines:
+		if p.data.has("sail") and float(p.data.get("up", 0.0)) > 0.0:
+			if v == mark.v and not _sails.has(p):
+				_sails[p] = float(p.data.up)
+			p.data.up = move_toward(float(p.data.up), 0.0, dt * 0.3)
+
+
+## Отпустили - ставят паруса обратно, не враз.
+func _hoist() -> void:
+	var v := mark.v
+	var was := _sails.duplicate()
+	if was.is_empty() or not is_instance_valid(v) or not v.is_inside_tree():
+		return
+	v.create_tween().tween_method(func(k: float) -> void:
+		for p: Build.Piece in was:
+			p.data.up = maxf(float(p.data.get("up", 0.0)), float(was[p]) * k), 0.0, 1.0, 6.0)
 
 
 # --- борт к борту
@@ -510,9 +567,12 @@ func _grapple() -> void:
 	step = "hook"
 	_t = 0.0
 	_held = 0.0
+	_best = INF
+	_idle = 0.0
+	_jerk = 0.0
+	_hold_z = INF
 	s.go = false
 	s.vessel.led = false
-	_side = 1.0 if (s.vessel.global_transform.affine_inverse() * mark.v.global_position).x >= 0.0 else -1.0
 	mark.v.set_meta("grab", true)
 	G.folk.dockside.wake(mark.v)
 	mark.v.moored = false
@@ -523,12 +583,31 @@ func _grapple() -> void:
 	G.say(Lang.t("Бросаем кошки, тянем их к борту!"), "ok")
 
 
-func _pull(_dt: float) -> void:
-	var w := _berth()
-	if not s.vessel.moored:
-		s.vessel.lead(Vector3.ZERO, 0.6)  # лежим в дрейфе: без этого сцепленные суда разгоняли бы друг друга
-	mark.v.lead(s.vessel.linear_velocity * Vector3(1, 0, 1) + ((w[0] as Vector3) * 0.7).limit_length(2.0), 1.6, w[1], 2.0)
-	_rope = Raid.cords(_rope, mark.v, s.vessel, _side)
+## Сошлись: паруса у обоих долой, вёсла сушат, дальше борта сводит только канат.
+func _pull(dt: float) -> void:
+	var v := s.vessel
+	_furl(v, dt)
+	_furl(mark.v, dt)
+	v.driven = false
+	if not v.moored:
+		v.lead(Vector3.ZERO, 0.8, 0.0, 0.6)
+	if _hold_z == INF and gap() < Raid.GAP and absf(_askew()) < 0.35:
+		_hold_z = (v.global_transform.affine_inverse() * mark.v.global_position).z  # здесь и держат
+	_guide(1.4, dt)
+	_rope = Raid.cords(_rope, mark.v, v, _side)
+
+
+## Канаты рвёт рывок, а не время. И без рывка бросают, если тянут давно, а ближе не становится.
+func _snapped(dt: float) -> bool:
+	var space := gap()
+	var apart := ((mark.v.linear_velocity - s.vessel.linear_velocity) * Vector3(1, 0, 1)).length()
+	_jerk = _jerk + dt if apart > SNAP or space > maxf(20.0, _best + 12.0) else 0.0
+	if space < _best - 0.3 or _hold_z != INF and space < Raid.GAP + 1.2:
+		_best = minf(_best, space)
+		_idle = 0.0
+	else:
+		_idle += dt
+	return _jerk > 1.5 or step == "hook" and _idle > STUCK
 
 
 ## Полезли. Кто из чужих сдался, сидит; упрямые берутся за ножи.
@@ -880,6 +959,7 @@ func _seize(m: Mark, men: Array) -> void:
 func _free(m: Mark) -> void:
 	var v := m.v
 	v.remove_meta("grab")
+	_hoist()
 	if m.k:
 		m.k.robbed = true
 		m.k.held = false
@@ -908,6 +988,7 @@ func _drop(text: String) -> void:
 		if mark.k and is_instance_valid(mark.k):
 			mark.k.held = false
 			mark.k.chased = Vector3.ZERO
+		_hoist()
 		var grabbed := mark.v.has_meta("grab")
 		mark.v.remove_meta("grab")
 		if grabbed and mark.t.get("tramp", false) and not mark.t.get("wreck", false) and not mark.v.sunk:
@@ -933,6 +1014,10 @@ func _end() -> void:
 	if is_instance_valid(_rope):
 		_rope.queue_free()
 	_rope = null
+	_sails = {}
+	_side = 0.0
+	if mark and is_instance_valid(mark.v):
+		mark.v.remove_meta("prey")
 	step = ""
 	mark = null
 	got = {}

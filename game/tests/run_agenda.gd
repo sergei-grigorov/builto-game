@@ -313,6 +313,20 @@ func _asking() -> void:
 	var ok: bool = await T.till(func() -> bool: return Y.stands(), 200.0)
 	T.ok(ok and Y.asks(), "дошли до высоты и ждут решения, пришито %d" % Y.ship().skins.size())
 	T.ok(a.why(e) != "", "в «Делах» видно, чего ждут: %s" % a.why(e))
+	Engine.time_scale = 1.0
+	var W: RefCounted = load("res://tests/run_words.gd").new()
+	for page: String in ["deeds", "build"]:
+		SquadScreen._topic.land = page
+		G.hud.open("squad")
+		await T.sec(0.4)
+		var bad: Array[String] = []
+		W._walk(G.hud.screen, G.hud.screen.get_viewport_rect().grow(1.0), bad)
+		T.ok(bad.is_empty(), "вопрос о лесах на странице «%s» влезает: %s" % [page, bad.slice(0, 4)])
+		var n := G.hud.screen.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.is_visible_in_tree() and b.text == "Продолжить с лесами").size()
+		T.ok(n == 1, "и кнопка «Продолжить с лесами» одна: %d" % n)
+		await T.shot("ag_ждёт_" + page)
+		G.hud.close()
+	Engine.time_scale = 6.0
 	var sticks := _make("stick", 900)
 	a.first(e)  # важнее всего судно, но оно ждёт
 	ok = await T.till(func() -> bool: return _at(sticks) >= 4 and str(own.job) == "make", 60.0)

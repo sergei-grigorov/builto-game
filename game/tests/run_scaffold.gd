@@ -761,6 +761,8 @@ func _crew(t: Node, s: Squad, sh: Yard.Ship) -> void:
 		# Срок с запасом: машина бывает медленной. Бросили разбирать - видно по тому, что лесов долго не убывает.
 		still = still + 1 if all(sh.rid).size() == left else 0
 		left = all(sh.rid).size()
+		if i % 30 == 0:
+			print("      разбирают %d с, осталось %d: %s" % [i * 2, left, s.mates.map(func(m: Dictionary) -> String: return "%s %s" % [m.job, s.person(m)._steps[0].do if s.person(m) and not s.person(m)._steps.is_empty() else "-"])])
 		if still > 200:
 			break
 		var decks := {}
@@ -768,7 +770,7 @@ func _crew(t: Node, s: Squad, sh: Yard.Ship) -> void:
 			decks[int(p.data.lv)] = int(decks.get(int(p.data.lv), 0)) + 1
 		if decks.has(1) and int(decks.get(0, 0)) < plan.parts.filter(func(e: Dictionary) -> bool: return int(e.lv) == 0).size():
 			above = false
-		if not s.mates.any(func(m: Dictionary) -> bool: return m.job == "unscaf"):
+		if s.agenda.of("unscaf").is_empty() and not s.mates.any(func(m: Dictionary) -> bool: return m.job == "unscaf"):  # между охапками берутся и за другое
 			print("    разобрали за ", i * 2, " с")
 			break
 	Engine.time_scale = 1.0
@@ -871,7 +873,7 @@ func _down(t: Node, s: Squad, sh: Yard.Ship) -> void:
 		_day()
 		still = still + 1 if all(rid).size() == left else 0
 		left = all(rid).size()
-		if not s.mates.any(func(m: Dictionary) -> bool: return m.job == "unscaf") or still > 200:
+		if s.agenda.of("unscaf").is_empty() and not s.mates.any(func(m: Dictionary) -> bool: return m.job == "unscaf") or still > 200:
 			print("    разобрали за ", i * 2, " с, осталось ", left)
 			break
 	Engine.time_scale = 1.0

@@ -410,9 +410,17 @@ func _home_to(c: Vector3) -> void:
 	ship.angular_velocity = Vector3.ZERO
 	ship.global_transform = Transform3D(Basis.looking_at(Vehicle.wind_dir(), Vector3.UP), Vector3(c.x, ship.global_position.y, c.z))
 	ship.reset_physics_interpolation()
-	P.global_position = ship.global_transform * (Mate.on_deck(ship, Vector3(0.5, 0, 0.5)) + Vector3(0, 0.3, 0))
-	P.set_physics_process(true)
-	await T.sec(4.0)
+	# После перестановки корпуса игрок с первого раза оказывается на палубе не всегда: ставим, пока не встанет.
+	await T.get_tree().physics_frame
+	await T.get_tree().physics_frame
+	for i in 3:
+		P.velocity = Vector3.ZERO
+		P.global_position = ship.global_transform * (Mate.on_deck(ship, Vector3(0.5, 0, 0.5)) + Vector3(0, 0.3, 0))
+		P.set_physics_process(true)
+		await T.sec(3.0)
+		if P.deck == ship:
+			return
+		print("      игрок не на палубе: %s, в осях судна %s" % [P.deck, (ship.global_transform.affine_inverse() * P.global_position).snappedf(0.1)])
 
 
 ## Торговец рядом: far метров сбоку и впереди.
@@ -464,7 +472,7 @@ func _g() -> void:
 ## Проследить за делом до конца погони и абордажа. Печатает ход, возвращает, где остановилось.
 func _watch(limit: float, until: Array) -> Dictionary:
 	var p := C.plunder.prize
-	var seen := {"steps": [], "over": 0, "jump": 0.0, "fight": false}
+	var seen := {"steps": [], "over": 0, "jump": 0.0, "fight": false, "fast": 0.0}
 	var was := {}
 	var t0 := Time.get_ticks_msec()
 	var said := -1
@@ -496,6 +504,8 @@ func _watch(limit: float, until: Array) -> Dictionary:
 				seen.jump = maxf(seen.jump, q.global_position.distance_to(was[m.name]))
 			was[m.name] = q.global_position
 		seen.over = maxi(seen.over, over)
+		if not p.step in ["chase", "back"]:
+			_ropes(p, seen)
 		var sec := int((Time.get_ticks_msec() - t0) / 10000.0)
 		if sec != said:
 			said = sec
@@ -506,6 +516,27 @@ func _watch(limit: float, until: Array) -> Dictionary:
 			print("      %d с: %s, просвет %.0f м, наш ход %.1f, их %.1f, страх %.2f, у них %d, добыча %s, клад %s" % [sec * 10, p.step, p.gap(), ship.linear_velocity.length(), p.mark.v.linear_velocity.length(), p._fear, over, p.got, p.mark.wares()])
 	seen.end = p.step
 	return seen
+
+
+## Раз в секунду, пока тянут канаты: где чужое судно в наших осях, как стоит, ход обоих вдоль и поперёк нашего борта, паруса и газ.
+func _ropes(p: Prize, seen: Dictionary) -> void:
+	var o := p.mark.v
+	var b := ship.global_basis
+	var sec := int(p._t)
+	var along := func(v: Vector3) -> String: return "%.2f/%.2f" % [v.dot(-b.z), v.dot(b.x)]
+	var up := func(v: Vehicle) -> float: return v.rig.spars.reduce(func(k: float, q: Build.Piece) -> float: return maxf(k, float(q.data.get("up", 0.0)) if q.data.has("sail") else 0.0), 0.0)
+	var mine := ship.linear_velocity
+	var his := o.linear_velocity
+	if p.step != "hook" or p._t > 4.0:  # в первые секунды ещё гасят ход погони
+		seen.fast = maxf(seen.fast, maxf(G.flat(mine).length(), G.flat(his).length()))
+	if sec == int(seen.get("sec", -1)) or p.step != "hook":
+		return
+	seen.sec = sec
+	var at := ship.global_transform.affine_inverse() * o.global_position
+	var touch := PackedStringArray()
+	for q in o.get_colliding_bodies():
+		touch.append("наше" if q == ship else str(q.name))
+	print("        канат %2d с: просвет %.1f, у нас x %.1f z %.1f, наискось %.0f°, ход наш %s, их %s, тяга %s, паруса %.1f/%.1f, газ %.1f/%.1f, касается %s" % [sec, p.gap(), at.x, at.z, rad_to_deg(wrapf(o.global_rotation.y - ship.global_rotation.y, -PI, PI)), along.call(mine), along.call(his), along.call(o._to), up.call(ship), up.call(o), ship.throttle, o.throttle, touch])
 
 
 func _a() -> void:
@@ -530,6 +561,7 @@ func _a() -> void:
 	var rep := int(m.town.rep)
 	var see: Dictionary = await _watch(260.0, ["choose"])
 	T.ok(see.end == "choose", "догнали, сцепились, вынесли груз: %s" % [see.steps])
+	T.ok(see.fast < 2.0, "сцепленные друг друга не разгоняют: самый быстрый ход %.1f м/с" % see.fast)
 	T.ok(see.over >= 2, "через борт перелезли: %d" % see.over)
 	T.ok(see.jump < 2.5, "никто не прыгает: за десятую долю секунды %.2f м" % see.jump)
 	T.ok(C.count("coin") == coins + purse and purse > 0, "касса у нас: %d" % purse)
@@ -665,7 +697,8 @@ func _v() -> void:
 	var k: Skipper = await _trader(40.0)
 	var p := C.plunder.prize
 	var m: Prize.Mark = Prize.marks(ship.global_position, ship)[0]
-	T.ok(p.order(m, true)[0], "в погоню")
+	var r := p.order(m, true)
+	T.ok(r[0], "в погоню: %s" % r[1])
 	p._fear = -99.0
 	var men := k.men.duplicate()
 	var see: Dictionary = await _watch(240.0, ["choose", "back"])
@@ -744,8 +777,9 @@ func _h() -> void:
 	if list.is_empty():
 		return
 	var p := C.plunder.prize
+	await T.till(func() -> bool: return P.deck == ship, 10.0)
 	var r := p.order(list[0], true)
-	T.ok(false if r[0] else r[1].contains("причала"), "у причала не берут")
+	T.ok(false if r[0] else r[1].contains("причала"), "у причала не берут: %s, рейс %s" % [r[1], tr.leg])
 	tr.t = -1.0
 	await T.till(func() -> bool: return tr.leg == "out", 40.0)
 	# Посреди дороги, подальше от обеих деревень; мы - следом.

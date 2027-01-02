@@ -263,7 +263,7 @@ repair h 0.9
 repair w 0.7
 repair d 6.2
 scaffold ab 1.4
-scaffold c 2.3
+scaffold c 9 =1500
 scaffold d 0.4
 freight ep 0.5
 freight qr 3
@@ -610,12 +610,12 @@ agenda cef 4
 agenda gp 4
 agenda is 4
 agenda uw 3
-agenda dh 6
+agenda dh 7 =900
 plunder wcs 2
 plunder rnf 5 =1200
 plunder ug 2
 plunder ath 6 =1500
-scaffold e 2
+scaffold e 9 =1500
 scaffold f 9 =1700
 scaffold g 9 =1700
 scaffold h 7 =1700

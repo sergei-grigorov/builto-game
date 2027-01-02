@@ -158,6 +158,17 @@ func _call_woods() -> void:
 	_queue_woods()
 
 
+## Игрок велел разобрать леса этого судна: сами их больше не ставят. Иначе пока одни разбирали, другие ставили заново.
+func no_woods(rid: int) -> void:
+	if o.is_empty() or not rid in [int(o.get("rid", 0)), int(o.get("soon", 0))]:
+		return
+	line.erase("scaf")
+	o.on.erase("scaf")
+	(o.get("off", {}) as Dictionary).erase("scaf")
+	o.bare = true
+	ver += 1
+
+
 func _queue_woods() -> void:
 	o.on.scaf = true
 	var i := 0
@@ -1294,10 +1305,15 @@ var _held := {}  # этапы, где осталось только то, до �
 var _bare := {"k": -1, "v": false}
 
 
+const DECOR: Array[String] = ["carve", "paint", "nest", "lamps", "anchor", "davit"]  # отделка: ради неё лесов вокруг готового судна не ставят
+
+
 ## Нужны ли этой детали леса, которых нет: она выше, чем достают, или за обшитым бортом, а хода внутрь нет. Судну, которому леса ни к чему,
 ## низкому, хватает приставной лестницы.
 func _needs_woods(y: Yard.Ship, e: Dictionary) -> bool:
 	if y == null or y.len() <= Vehicle.BOAT or Joinery.heavy(e) or e.op in ["bring", "steer", "boat", "canvas", "rig", "unrig"]:
+		return false
+	if str(e.get("st", "")) in DECOR:
 		return false
 	if Inboard.behind(y, e):
 		if Inboard.entered(y):
