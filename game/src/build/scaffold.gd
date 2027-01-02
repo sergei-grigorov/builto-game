@@ -100,14 +100,15 @@ static func _around(s: Yard.Ship, like: Yard.Ship, later := false) -> Dictionary
 
 
 static func _weigh(a: Dictionary, s: Yard.Ship, like: Yard.Ship) -> void:
-	a.wall = _block(_bits(s) + a.alien, s.xf)
+	a.wall = _block(_bits(s), s.xf)
+	a.near = _block(a.alien, s.xf)
 	a.soon = {}
 	if like != s:  # и бушприт с галереями, которых ещё нет: потом им здесь стоять
 		a.soon = _block(_bits(like).filter(func(p: Build.Piece) -> bool: return p.data.get("step", "") == "bow" or p.data.get("form", "") in ["balcony", "turret", "figure"]), Transform3D())
 	a.swell = PackedVector2Array()
 	var back := like.xf.affine_inverse()
 	for p in like.other:
-		if p.data.form in ["balcony", "figure", "rudder"]:
+		if p.data.form in ["balcony", "figure", "rudder", "turret"]:  # и угловые башенки: леса галеона упирались в них, и отряд от лесов отказывался
 			for b: Shape3D in Shaped.shapes(p):
 				for v in _points(b):
 					var q := back * p.xf * v
@@ -128,8 +129,9 @@ static func _draw(s: Yard.Ship, o: Dictionary, like: Yard.Ship, around: Dictiona
 	for q: Dictionary in c.parts:
 		if had.has(q.key):
 			continue
-		if _clash(c, q):
-			if q.data.k in ["stair", "deck"]:
+		var at := _clash(c, q)
+		if at > 0:
+			if at > 1 and q.data.k in ["stair", "deck"]:
 				c.stuck = int(c.get("stuck", 0)) + 1
 			continue
 		d.parts.append(q)
@@ -909,17 +911,17 @@ static func _gang(c: Dictionary, g: int, y: float, top: float, floors: Array, si
 			list.append_array([snappedf(mid.x - p.x, 0.01), snappedf(p.y - mid.y, 0.01)])
 		var out := {"xf": Transform3D(Basis(xb, Vector3.UP, xb.cross(Vector3.UP)), Vector3(o.x, mid.y, side * mid.x)), "size": Vector3(hi.x - lo.x, maxf(hi.y - lo.y, 0.08), 0.74), "p": list}
 		var data := {"form": "scaf", "k": "gang", "p": list}
-		if not _knocked(c, out.size, data, (c.xf as Transform3D) * (out.xf as Transform3D), false):
+		if _knocked(c, out.size, data, (c.xf as Transform3D) * (out.xf as Transform3D), false) != 1:
 			return out
 	return {}
 
 
-## Упрётся ли деталь в чужое: надстройку, бушприт, пушку, дом рядом.
-static func _clash(c: Dictionary, q: Dictionary) -> bool:
+## Упрётся ли деталь: 1 - в само судно, надстройку, бушприт или пушку, 2 - в чужое, дом рядом. В своё упрётся - леса встанут без неё.
+static func _clash(c: Dictionary, q: Dictionary) -> int:
 	return _knocked(c, q.size, q.data, q.xf, true)
 
 
-static func _knocked(c: Dictionary, size: Vector3, data: Dictionary, xf: Transform3D, later: bool) -> bool:
+static func _knocked(c: Dictionary, size: Vector3, data: Dictionary, xf: Transform3D, later: bool) -> int:
 	var at := (c.s as Yard.Ship).xf.affine_inverse() * xf
 	var own: Array = []
 	var box := AABB()
@@ -927,7 +929,9 @@ static func _knocked(c: Dictionary, size: Vector3, data: Dictionary, xf: Transfo
 		var pts := at * a
 		box = _box(pts) if own.is_empty() else box.merge(_box(pts))
 		own.append(pts)
-	return _knocks(c.around.wall, own, box) or later and _knocks(c.around.soon, own, box)
+	if _knocks(c.around.wall, own, box) or later and _knocks(c.around.soon, own, box):
+		return 1
+	return 2 if _knocks(c.around.near, own, box) else 0
 
 
 static func _bits(s: Yard.Ship) -> Array[Build.Piece]:
@@ -2236,12 +2240,29 @@ static func skirt(from: Vector3, to: Vector3) -> PackedVector3Array:
 			wide = maxf(wide, float(ring[i]))
 		var x := (k.xf.basis.x * Vector3(1, 0, 1)).normalized()
 		var xf := Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), k.xf.origin)
+		if _beside_open(xf, from, to):
+			continue
 		var box := Rect2(float(ring[0]) - WIDE - PAD, -wide - SWEEP - PAD, 0.0, (wide + SWEEP + PAD) * 2.0)
 		box.end.x = float(ring[-2]) + WIDE + PAD
 		var out := _skirt(box, Vector2(float(ring[0]), float(ring[-2])), xf, from, to)
 		if not out.is_empty():
 			return out
 	return PackedVector3Array()
+
+
+## Оба места у одного борта, и между ними ни стойки, ни лестницы: идут напрямик. Раньше к каждой соседней жерди отходили наружу и возвращались.
+static func _beside_open(xf: Transform3D, from: Vector3, to: Vector3) -> bool:
+	var a := xf.affine_inverse() * from
+	var b := xf.affine_inverse() * to
+	if a.z * b.z <= 0.0 or G.flat(to - from).length() > 12.0:
+		return false
+	var v := ((to - from) * Vector3(1, 0, 1)).normalized()
+	var side := v.cross(Vector3.UP) * 0.34
+	for up: float in [0.45, 1.35]:
+		for k: float in [-1.0, 0.0, 1.0]:
+			if not G.ray(from + Vector3(0, up, 0) + side * k, to + Vector3(0, up, 0) + side * k, G.LAYER_BUILD).is_empty():
+				return false
+	return true
 
 
 static func _skirt(box: Rect2, ends: Vector2, xf: Transform3D, from: Vector3, to: Vector3) -> PackedVector3Array:
