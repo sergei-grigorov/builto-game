@@ -90,7 +90,7 @@ static func find(w: BuiltoWorld, seed_v: int, c: Vector2i, towns := Callable()) 
 					b = b.expand(at.call(j))
 				mid = b.get_center()
 				span = maxf(200.0, maxf(b.size.x, b.size.y) * 1.25 + 90.0)
-			return {"c": c, "p": p, "deep": r.randf_range(1.0, 1.4), "isle": q.isle, "kind": r.randi() % 3, "yaw": r.randf() * TAU, "lot": r.randi(), "mid": mid, "span": span}
+			return {"c": c, "p": p, "deep": r.randf_range(0.8, 1.1), "isle": q.isle, "kind": r.randi() % 3, "yaw": r.randf() * TAU, "lot": r.randi(), "mid": mid, "span": span}
 	return {}
 
 
@@ -364,8 +364,11 @@ func _wash(p: Vector3) -> void:
 	for i in 12:
 		var q := p + Vector3(0, 0, -G.rng.randf_range(9.0, 24.0)).rotated(Vector3.UP, G.player.yaw + G.rng.randf_range(-1.3, 1.3))
 		q.y = G.world.top(q.x, q.z)
-		# Пологий берег уходит в море далеко: до воды смотрят и за пять шагов, и за пятнадцать.
-		if q.y < 0.08 or q.y > 0.7 or not G.terrain.loaded(q) or not range(16).any(func(a: int) -> bool: return G.world.height(q.x + cos(a * TAU / 8.0) * (5.0 if a < 8 else 11.0), q.z + sin(a * TAU / 8.0) * (5.0 if a < 8 else 11.0)) < -0.05):
+		# Пологий берег уходит в море далеко: воду ищут и за пять шагов, и за двадцать.
+		var sea := func(a: int) -> bool:
+			var far: float = [5.0, 11.0, 18.0][a / 8]
+			return G.world.height(q.x + cos(a * TAU / 8.0) * far, q.z + sin(a * TAU / 8.0) * far) < -0.03
+		if q.y < 0.08 or q.y > 0.7 or not G.terrain.loaded(q) or not range(24).any(sea):
 			continue
 		if G.world.column(q.x, q.z).river > 0.1:
 			return  # это берег реки, а не моря
@@ -590,7 +593,7 @@ static func words(w: BuiltoWorld, k: Dictionary, home: Vector3) -> PackedStringA
 	out.append((Lang.t("Остров в море: от родных мест на %s, метров %d") if k.isle else Lang.t("Глухой берег: от родных мест на %s, метров %d")) % [TalkScreen.side(d), int(d.length() / 50.0) * 50])
 	out.append(_from(w, p))
 	out.append([Lang.t("На месте крест из камней"), Lang.t("На месте покосившийся столбик"), Lang.t("На месте просевшая земля")][int(k.kind)])
-	out.append(Lang.t("Зарыто на полтора аршина") if float(k.deep) < 1.2 else Lang.t("Зарыто почти на два аршина"))
+	out.append(Lang.t("Зарыто на аршин с лишним") if float(k.deep) < 0.95 else Lang.t("Зарыто на полтора аршина"))
 	return out
 
 

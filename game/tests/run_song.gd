@@ -122,13 +122,18 @@ func _fire(t: Node, s: Squad, at: Vector3) -> void:
 
 
 func _road(t: Node, s: Squad) -> void:
-	G.sky.time = floorf(G.sky.time) + 1.4
+	G.sky.time = floorf(G.sky.time) + 1.46
 	s.order({}, "follow", true)
-	C._next = 0.0
-	var P := G.player
+	for m: Dictionary in s.mates:
+		if s.person(m):
+			s.person(m)._steps.clear()
+	# Игрок ушёл вперёд: догоняют все вместе, и так несколько раз.
+	var far := [0.0]
 	var ok: bool = await t.till(func() -> bool:
-		P.stick = Vector2(0, -1)
 		C._next = 0.0
-		return C.chants.any(func(c: Dictionary) -> bool: return c.kind == "road" and float(c.t0) < INF), 60.0)
-	P.stick = Vector2.ZERO
-	t.ok(ok, "в дороге запели: %s" % [s.mates.map(func(m: Dictionary) -> String: return Choir.deed(s, s.person(m), m) if s.person(m) else "нет")])
+		if far[0] < C._clock:
+			far[0] = C._clock + 14.0
+			var to: Vector3 = s.person(s.mates[0]).global_position + Vector3(22.0 * (1.0 if fmod(far[0], 28.0) < 14.0 else -1.0), 0, 6)
+			G.player.global_position = Vector3(to.x, G.world.top(to.x, to.z) + 0.4, to.z)
+		return C.chants.any(func(c: Dictionary) -> bool: return c.kind == "road" and float(c.t0) < INF), 90.0)
+	t.ok(ok, "в дороге запели: %s" % [s.mates.map(func(m: Dictionary) -> Array: return [Choir.deed(s, s.person(m), m), s.person(m).state, s.person(m)._steps.size()] if s.person(m) else [])])

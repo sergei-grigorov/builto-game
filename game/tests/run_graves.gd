@@ -198,9 +198,10 @@ func _read() -> void:
 	await T.aim(_at())
 	await T.sec(7.0)
 	await T.aim(_at())
+	var was := _waiting()
 	Kin.die(v, int(Kin.of(v)[-1].i), "tree")
 	await T.sec(2.5)
-	T.ok(_waiting() == 1, "пока смотришь, могила не появляется: ждут %d" % _waiting())
+	T.ok(_waiting() == was + 1, "пока смотришь, могила не появляется: ждут %d, до того %d" % [_waiting(), was])
 	T.ok(await _near(), "отвернулся - могила на месте")
 	for old: bool in [false, true]:
 		var e: Dictionary = {}

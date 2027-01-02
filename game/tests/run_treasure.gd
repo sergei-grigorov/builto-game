@@ -103,7 +103,7 @@ func _chart(t: Node) -> void:
 		for k in 24:
 			var o := Vector3(cos(k * TAU / 24.0), 0, sin(k * TAU / 24.0)) * r
 			var c := G.world.column(o.x, o.z)
-			if q == Vector3.INF and c.biome == 1 and c.river < 0.1 and c.height > 0.1 and c.height < 0.8 and range(8).all(func(i: int) -> bool: return G.world.biome(o.x + cos(i) * 9.0, o.z + sin(i) * 9.0) in [0, 1]):
+			if q == Vector3.INF and c.biome == 1 and c.river < 0.1 and c.height > 0.1 and c.height < 0.35 and range(8).all(func(i: int) -> bool: return G.world.biome(o.x + cos(i) * 9.0, o.z + sin(i) * 9.0) in [0, 1]):
 				q = o
 	t.ok(q != Vector3.INF, "морской пляж нашёлся")
 	if q == Vector3.INF:
