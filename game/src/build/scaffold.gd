@@ -1457,6 +1457,20 @@ static func _level(v: Vector3) -> Vector3:
 	return v * Vector3(1, 0, 1)
 
 
+## К лестнице подходят спереди, через место перед нижней ступенью. Кто оказывался сбоку, упирался в её перила, за ним вставали остальные,
+## и обшивка стояла. late - сперва у него дело на земле: откуда он подойдёт, ещё не известно.
+static func front(q: Person, foot: Vector3, up: Vector3, late: bool, carry := "", tries := 0) -> Array:
+	var ahead := (q.global_position - foot) * Vector3(1, 0, 1)
+	if up.length() < 0.3 or not late and absf(ahead.dot(up.normalized().cross(Vector3.UP))) < 0.6 and ahead.dot(up) < 0.0:
+		return []
+	for d: float in [1.3, 2.0, 2.8]:
+		var mouth := foot - up.normalized() * d
+		mouth.y = G.world.top(mouth.x, mouth.z)
+		if Person.fits(mouth + Vector3(0, 0.05, 0)) and _open(mouth, foot):
+			return [{"go": mouth, "r": 0.8 + 0.5 * tries, "do": "", "t": 0.0, "carry": carry, "fn": Callable()}]
+	return []
+
+
 ## Шаги человека отряда к такому месту: дойти до лестницы и подняться, а с настила - прямо по нему. carry - что несёт.
 ## down - перед этим у него есть дело на земле, и с настила он сперва спустится.
 ## tries - сколько раз до подножия уже не дошли: тогда на лестницу заходят и поодаль от неё.
@@ -1473,6 +1487,7 @@ static func climb(q: Person, st: Dictionary, carry := "", down := false, tries :
 		if up.length() > 0.3 and Person.fits(by + Vector3(0, 0.05, 0)) and absf(by.y - foot.y) < 0.6:
 			st.path = PackedVector3Array([by]) + (st.path as PackedVector3Array)
 			foot = by
+		out.append_array(front(q, foot, up, down, carry, tries))
 		out.append({"go": foot, "r": minf(0.9 + 0.6 * tries, 2.4), "do": "", "t": 0.1, "carry": carry, "fn": Callable()})
 	var box := {}
 	out.append({"go": Vector3.INF, "r": 1.0, "do": "", "t": 99.0, "carry": carry, "high": true, "fn": Callable(), "ride": func(who: Person, dt: float) -> bool:
@@ -2254,8 +2269,11 @@ static func skirt(from: Vector3, to: Vector3) -> PackedVector3Array:
 static func _beside_open(xf: Transform3D, from: Vector3, to: Vector3) -> bool:
 	var a := xf.affine_inverse() * from
 	var b := xf.affine_inverse() * to
-	if a.z * b.z <= 0.0 or G.flat(to - from).length() > 12.0:
-		return false
+	return a.z * b.z > 0.0 and G.flat(to - from).length() < 12.0 and _open(from, to)
+
+
+## Пройдёт ли здесь человек прямо: ни стоек, ни перил лестницы, ни козел.
+static func _open(from: Vector3, to: Vector3) -> bool:
 	var v := ((to - from) * Vector3(1, 0, 1)).normalized()
 	var side := v.cross(Vector3.UP) * 0.34
 	for up: float in [0.45, 1.35]:
@@ -2274,7 +2292,7 @@ static func _skirt(box: Rect2, ends: Vector2, xf: Transform3D, from: Vector3, to
 	var rails := xf * Vector3(box.position.x, 0, 0)
 	rails.y = G.world.top(rails.x, rails.z)
 	var slip := Array(G.build.structure.near(rails, 1.6)).any(func(i: int) -> bool: return G.build.parts.has(i) and (G.build.parts[i] as Build.Piece).data.get("form", "") == "slipway")
-	if not _through(core, a, b) or a.distance_to(b) < 2.6 and (a.y * b.y > 0.0 or a.x > ends.y and b.x > ends.y or a.x < ends.x and b.x < ends.x and not slip):
+	if not _through(core, a, b) or a.distance_to(b) < 2.6 and (a.y * b.y > 0.0 or a.x > ends.y and b.x > ends.y or a.x < ends.x and b.x < ends.x and not slip) and _open(from, to):
 		return PackedVector3Array()
 	var a1 := _gate(box, ends, xf, a, from.y)
 	var b1 := _gate(box, ends, xf, b, to.y)
