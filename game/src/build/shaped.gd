@@ -317,6 +317,39 @@ static func _ring(n: int, box: float) -> Array:
 	return [at, nn]
 
 
+const BEND_MID := 0.012  # насколько упрощённый изгиб может отойти от настоящего, м: с девяти метров не разглядеть
+const BEND_FAR := 0.035
+
+
+## Номера точек, по которым изгиб и толщина ещё верны с точностью eps.
+static func _bends(path: PackedVector3Array, side: Array, up: Array, eps: float) -> PackedInt32Array:
+	var on := PackedByteArray()
+	on.resize(path.size())
+	on[0] = 1
+	on[-1] = 1
+	var todo := [Vector2i(0, path.size() - 1)]
+	while not todo.is_empty():
+		var q: Vector2i = todo.pop_back()
+		var worst := eps
+		var at := -1
+		for i in range(q.x + 1, q.y):
+			var near := Geometry3D.get_closest_point_to_segment(path[i], path[q.x], path[q.y])
+			var k := path[q.x].distance_to(near) / maxf(path[q.x].distance_to(path[q.y]), 1e-5)
+			var off := path[i].distance_to(near) + absf((side[i] as Vector3).length() - lerpf((side[q.x] as Vector3).length(), (side[q.y] as Vector3).length(), k)) + absf((up[i] as Vector3).length() - lerpf((up[q.x] as Vector3).length(), (up[q.y] as Vector3).length(), k))
+			if off > worst:
+				worst = off
+				at = i
+		if at >= 0:
+			on[at] = 1
+			todo.append(Vector2i(q.x, at))
+			todo.append(Vector2i(at, q.y))
+	var out := PackedInt32Array()
+	for i in on.size():
+		if on[i]:
+			out.append(i)
+	return out
+
+
 ## Пластилиновая колбаска по точкам: side и up - полуоси в каждой. Концы круглые (dome - насколько выпуклые), края темнее середины.
 static func tube(s: Soup, path: PackedVector3Array, side: Array, up: Array, col: Color, kind: float, sides := 8, box := 0.45, dome := 0.5) -> void:
 	var m := path.size()
@@ -326,40 +359,23 @@ static func tube(s: Soup, path: PackedVector3Array, side: Array, up: Array, col:
 	if s.mid:
 		sides = mini(sides, 6)
 		dome = minf(dome, 0.0)
-		if m > 5:
-			var pp := PackedVector3Array()
-			var ps := []
-			var pu := []
-			for i in m:
-				if i % 2 == 0 or i == m - 1:
-					pp.append(path[i])
-					ps.append(side[i])
-					pu.append(up[i])
-			path = pp
-			side = ps
-			up = pu
-			m = path.size()
 	if far:
 		sides = 4
 		dome = minf(dome, 0.0)
-		if m > 3:
-			# Вдали изгиб виден и по трём-пяти точкам.
-			var step := maxi(1, (m - 1) / 3)
-			var pp := PackedVector3Array()
-			var ps := []
-			var pu := []
-			for i in range(0, m - 1, step):
-				if m - 1 - i >= step or i == 0:
-					pp.append(path[i])
-					ps.append(side[i])
-					pu.append(up[i])
-			pp.append(path[-1])
-			ps.append(side[-1])
-			pu.append(up[-1])
-			path = pp
-			side = ps
-			up = pu
-			m = path.size()
+	if (far or s.mid) and m > 3:
+		# Вдали оставляют ровно те точки, без которых изгиб пошёл бы углами: прямому бревну хватает двух, шпангоуту большого судна мало и пяти.
+		var keep := _bends(path, side, up, BEND_FAR if far else BEND_MID)
+		var pp := PackedVector3Array()
+		var ps := []
+		var pu := []
+		for i in keep:
+			pp.append(path[i])
+			ps.append(side[i])
+			pu.append(up[i])
+		path = pp
+		side = ps
+		up = pu
+		m = path.size()
 	if kind == 12.0 or kind == 18.0 or kind == 19.0:
 		kind = along(path[-1] - path[0])
 	var ring := _ring(sides, box)
