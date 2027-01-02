@@ -942,8 +942,29 @@ func state(st: String) -> Dictionary:
 
 ## Чего не хватает этапу или что ему мешает. Пусто - можно работать.
 func _why(st: String) -> String:
+	if old_woods():
+		return Lang.t("на стапеле стоят леса прежнего судна: вели их разобрать")
 	var w := Draft.why(st, ship(), o)
 	return w if w != "" or not jams.has(st) else Lang.t("мешает: %s") % ", ".join(_jam(st))
+
+
+var _olds := {"t": 0, "v": false}
+
+
+## Стоят ли на месте этого судна чужие леса: прежнее спустили, а разобрать их не велели. Новые поверх старых не встанут.
+func old_woods() -> bool:
+	var now := Time.get_ticks_msec()
+	if at == Vector3.INF or now < int(_olds.t):
+		return at != Vector3.INF and bool(_olds.v)
+	var y := frame()
+	var mine := [int(o.get("rid", 0)), int(o.get("soon", 0)), y.rid if y else 0]
+	var x := axis()
+	var z := x.cross(Vector3.UP)
+	var l := float(o.get("l", 9.0))
+	_olds = {"t": now + 1500, "v": Scaffold.standing(0, at, l).any(func(p: Build.Piece) -> bool:
+		var d := p.xf.origin - at
+		return not int(p.data.scaf) in mine and absf(d.dot(x)) < l * 0.5 + 1.5 and absf(d.dot(z)) < float(o.get("w", 1.5)) + Scaffold.SWEEP)}
+	return _olds.v
 
 
 ## Помехи без повторов: «пушка у лишнего люка, 3».
@@ -1071,11 +1092,12 @@ func _work(q: Person) -> Array:
 	if not way.is_empty():
 		return way
 	# Леса ставят не всей артелью: пока борт растёт, половина шьёт то, до чего уже достают. Нечего шить - и они идут помогать с лесами.
-	var later := "scaf" in line and line.size() > 1 and _busy_at("scaf") >= ceili(men() * 0.5)
-	for st: String in line + (["scaf"] if later else []):
-		if st == "scaf" and later:
-			later = false
-			continue
+	# Мачты и реи ждут: пока лесов нет, стоит вся обшивка.
+	var turn := line.duplicate()
+	if "scaf" in line and line.size() > 1 and _busy_at("scaf") >= ceili(men() * 0.5):
+		turn.erase("scaf")
+		turn.insert(turn.find("skin") + 1, "scaf")
+	for st: String in turn:
 		if done(st):
 			replan.call_deferred()
 			continue
@@ -1083,6 +1105,9 @@ func _work(q: Person) -> Array:
 			var r := _slip(q)
 			if not r.is_empty():
 				return _on_part(q, st, r)
+			continue
+		if st != "launch" and old_woods():
+			stuck = _why(st) if stuck == "" else stuck
 			continue
 		if st == "keel":
 			if "slip" in line or s.site.has("slip"):

@@ -95,6 +95,14 @@ func _card(e: Dictionary, i: int) -> void:
 		_note(Lang.t("Сейчас никого"))
 	if why != "":
 		_note(Lang.up(why), Kit.BAD)
+	if e.job == "ship" and s.yard.asks():
+		# Отказались от лесов, а дальше без них никак: два ответа сразу, не раскрывая дела.
+		_note(s.yard.ask_text(), Kit.BAD)
+		_row([[Lang.t("Продолжить с лесами"), func() -> void:
+			G.say(s.yard.with_woods(), "ok")
+			_turn(), true], [Lang.t("Отменить стройку"), func() -> void:
+			G.say(s.yard.quit(), "ok")
+			_turn()]], 2)
 	if on:
 		_acts(e)
 		_parts(e)

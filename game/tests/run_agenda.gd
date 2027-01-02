@@ -50,6 +50,8 @@ func run(t: Node, seed_v: int) -> void:
 				await _saved()
 			"u":
 				await _screen()
+			"w":
+				await _asking()
 	Engine.time_scale = 1.0
 
 
@@ -286,6 +288,50 @@ func _both() -> void:
 	var stone := a.of("stone")
 	ok = await T.till(func() -> bool: return _at(stone) in [2, 3] and _at(sticks) >= 2, 60.0)
 	T.ok(ok, "«добывать камень» без срока: там %d, на палках %d" % [_at(stone), _at(sticks)])
+
+
+## Стройка без лесов ждёт решения: людей она не держит, и следующий приказ делают, хоть он и ниже. Решили - возвращаются.
+func _asking() -> void:
+	await _crew(5, {"log": 90, "plank": 300, "stick": 60, "rope": 20})
+	var a := s.agenda
+	var Y := s.yard
+	Y.now = true
+	Y.order(13.0)
+	Y.at = home
+	Y.nose = Vector3.RIGHT
+	var k := Y.keel_plan()
+	Y.exec({"op": "add", "st": "keel", "item": "keel", "xf": k.xf, "size": k.size, "data": k.data, "need": {}, "ph": 0, "x": 0.0, "y": 0.0, "z": 0.0})
+	T.ok(Y.ship() != null, "киль лежит")
+	load("res://tests/run_scaffold.gd").new().frame(s, "ribs")
+	Y.take(s.ship().keel)
+	Y.skip("scaf")
+	Y.want("skin")
+	var e := a.of("ship")
+	var own: Dictionary = s.mates[0]
+	a.pin(own, e)
+	Engine.time_scale = 6.0
+	var ok: bool = await T.till(func() -> bool: return Y.stands(), 200.0)
+	T.ok(ok and Y.asks(), "дошли до высоты и ждут решения, пришито %d" % Y.ship().skins.size())
+	T.ok(a.why(e) != "", "в «Делах» видно, чего ждут: %s" % a.why(e))
+	var sticks := _make("stick", 900)
+	a.first(e)  # важнее всего судно, но оно ждёт
+	ok = await T.till(func() -> bool: return _at(sticks) >= 4 and str(own.job) == "make", 60.0)
+	T.ok(ok, "следующий приказ делают, пока первый ждёт: %d, посланный на судно тоже %s" % [_at(sticks), own.job])
+	T.ok(int(own.get("pin", 0)) == int(e.id) and e in a.list, "он по-прежнему за судном")
+	var n: int = Y.ship().skins.size()
+	Y.with_woods()
+	ok = await T.till(func() -> bool: return _at(e) >= 4 and str(own.job) == "ship", 60.0)
+	T.ok(ok and Y.line[0] == "scaf" and Y.ship().skins.size() >= n, "решили с лесами - вернулись к судну: %s, очередь %s" % [_jobs(), Y.line])
+	Y.quit()
+	await T.sec(6.0)
+	T.ok(a.of("ship").is_empty() and sticks in a.list and _at(sticks) >= 4, "отменили стройку - все на следующем: %s" % [_jobs()])
+	# Недострой прочь: следующим проверкам здесь строить своё.
+	var v: Vehicle = load("res://tests/run_yard.gd").new().lift(Y.keel())
+	v.lost = true
+	v.queue_free()
+	Y.o = {}
+	Y.at = Vector3.INF
+	Y.now = false
 
 
 func _aide() -> void:

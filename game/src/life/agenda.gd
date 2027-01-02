@@ -251,7 +251,8 @@ func told(job: String, who: Array, named: bool) -> void:
 				m.erase("was")
 			_put(m, by_id(int(m.pin)))
 			continue
-		loose(m)
+		if named or int(m.get("pin", 0)) != int(e.id):
+			loose(m)  # кого послали на это же дело, тот за ним и остаётся
 		if job != "craft":
 			m.erase("off")  # от шагающего следом вещь просят между делом: сделает и догонит
 		m.affair = int(e.id)
@@ -374,9 +375,7 @@ func cancel(e: Dictionary) -> String:
 				if int(o.no) == int(e.deal):
 					Workshop.close(s, o)
 		"ship":
-			for st: String in s.yard.line.duplicate():
-				s.yard.cancel(st)
-			s.yard._rest()
+			s.yard.quit()
 		"timber":
 			s.yard.fund = {}
 			s.yard.ver += 1
@@ -476,10 +475,15 @@ func lends(m: Dictionary) -> bool:
 	return on() and _hired(m) and not m.has("pin") and not m.has("aid") and not str(m.job) in ["craft", "stow"]
 
 
+## Закреплён за стройкой, а она вся ждёт, что игрок решит о лесах: пока берётся за другое. Закрепление при нём, решат - вернётся.
+func _spare(m: Dictionary) -> bool:
+	return m.has("pin") and by_id(int(m.pin)).get("job", "") == "ship" and s.yard.stands()
+
+
 func _takes(e: Dictionary, m: Dictionary) -> bool:
 	if e.get("hold", false) or e.job in FIXED:
 		return false
-	if m.has("pin") and int(m.pin) != int(e.id):
+	if m.has("pin") and int(m.pin) != int(e.id) and not _spare(m):
 		return false
 	if e.get("only", false) and int(m.get("pin", 0)) != int(e.id):
 		return false
@@ -572,7 +576,7 @@ func attempt(e: Dictionary, q: Person, m: Dictionary) -> Array:
 		_mirror()
 	if not r.is_empty():
 		_took(m, e)
-	elif str(m.job) == job and was != job and not m.has("pin"):
+	elif str(m.job) == job and was != job and (not m.has("pin") or _spare(m)):
 		m.job = was
 	return r
 
@@ -879,6 +883,8 @@ func why(e: Dictionary) -> String:
 		return s.foray.note()
 	if s.mates.all(func(m: Dictionary) -> bool: return m.has("off")):
 		return Lang.t("люди не у дел, ждут слова «За работу»")
+	if e.job == "ship" and s.yard.stands():
+		return Lang.t("ждёт решения о лесах")
 	var d := how_far(e)
 	if d > FAR:
 		return Lang.t("далеко отсюда, %d м: отведи людей туда") % roundi(d)
@@ -919,8 +925,12 @@ func _yard_wait() -> String:
 
 func stage_wait(st: String) -> String:
 	var y := s.yard
+	if y.asks() and y._held.has(st):
+		return Lang.t("ждёт решения о лесах")
 	if y.lack.has(st):
 		return Lang.t("самим не добыть: %s") % Lang.low(Items.title(y.lack[st]))
+	if not st in ["slip", "launch"] and y.old_woods():
+		return y._why(st)
 	return y._why_launch() if st == "launch" else "" if st in ["slip", "keel"] else str(y.state(st).wait) if st == "scaf" else y._why(st)
 
 

@@ -2020,6 +2020,14 @@ static func _beside(p: Build.Piece) -> Vector3:
 # --- мимо лесов
 
 
+## Стоят ли леса вплотную к этому месту.
+static func close(p: Vector3) -> bool:
+	for id in G.build.structure.near(p + Vector3(0, 1.2, 0), 1.6):
+		if G.build.parts.has(id) and (G.build.parts[id] as Build.Piece).data.has("scaf"):
+			return true
+	return false
+
+
 const PAD := 0.85  # на столько в обход обходят дальше крайних стоек
 
 

@@ -853,6 +853,13 @@ func _down(t: Node, s: Squad, sh: Yard.Ship) -> void:
 	G.build.restore(mine)
 	Scaffold.touch(rid)
 	t.ok(all(rid).size() == n - bar.size(), "после загрузки стоят все: %d" % all(rid).size())
+	y.order(13.0)
+	y.at = c
+	y.nose = sh.xf.basis.x
+	y._olds.t = 0
+	t.ok(y.old_woods() and y._why("ribs") != "", "новое судно на этом стапеле ждёт, пока прежние леса не велят разобрать: %s" % y._why("ribs"))
+	y.o = {}
+	y.at = Vector3.INF
 	await t.put(t.ground(s.depot.x, s.depot.z) + Vector3(0, 0.3, 0))
 	t.ok(Scaffold.unlay(s) == "", "велели разобрать")
 	s.order({}, "unscaf", true)

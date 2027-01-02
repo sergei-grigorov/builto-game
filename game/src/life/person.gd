@@ -2561,7 +2561,7 @@ func _baffled() -> void:
 	_told = _asked  # дорога, которую ещё ищут, ведёт туда же, где упёрся
 	_path_t = 0.0
 	_path_v = _snag()
-	if _path_v >= 2 and (_near_enough() or _climb_out() or _squeeze_out()):
+	if _path_v >= 2 and (_stoop_by() or _near_enough() or _climb_out() or _squeeze_out()):
 		return
 	var f := Vector3(-sin(_yaw), 0, -cos(_yaw))
 	if _path_v >= 3 and not _steps.is_empty():
@@ -2576,6 +2576,29 @@ func _baffled() -> void:
 	var at := Transform3D(Basis(f.cross(Vector3.UP), Vector3.UP, -f), global_position + f * 0.95)
 	_block = [[at.affine_inverse(), 0.7, 0.35, at], Route._now() + 9.0]
 	_hand = -_hand
+
+
+## Под лесами: поперечина над головой, а внизу между стойками свободно. Пригибается и проходит, а не бьётся в неё лбом.
+func _stoop_by() -> bool:
+	if _afloat or _deck_of != null or G.build.keels.is_empty() or _steps.is_empty() or _steps[0].has("track") or _steps[0].get("go", Vector3.INF) == Vector3.INF:
+		return false
+	var s: Dictionary = _steps[0]
+	var p := global_position
+	var on := ((s.go as Vector3) - p) * Vector3(1, 0, 1)
+	var far := on.length() - (0.0 if s.get("lane", false) else float(s.r) * 0.7)
+	if far < 0.5 or far > 7.0 or not Scaffold.close(p):
+		return false
+	on = on.normalized()
+	for off: float in [0.0, 0.5, -0.5, 1.0, -1.0]:
+		var to := p + on * far + on.cross(Vector3.UP) * off
+		to.y = G.world.top(to.x, to.z) + 0.03
+		if absf(to.y - p.y) < 1.3 and Person.fits(to) and Route.clear(p, to):
+			_way = PackedVector3Array([to])
+			_gate = {}
+			_exit = true
+			_pause = 0.0
+			return true
+	return false
 
 
 ## Место, куда шёл, занято: пень, валун, чужой штабель. До дела отсюда рукой подать - берётся за него здесь, а поворот обхода пропускает.
@@ -3046,11 +3069,13 @@ func _feel(dir: Vector3, dt: float) -> Vector3:
 	var mask := G.LAYER_VEHICLE if _afloat else G.LAYER_BUILD | G.LAYER_TREE | G.LAYER_VEHICLE
 	# В воде по пояс низкий луч шёл под днищем стоящего на рейде судна, и брели сквозь корпус: щупают ещё и на уровне воды.
 	var chest := global_position + Vector3(0, 1.0, 0) if _afloat or G.water.level(global_position) > global_position.y + 0.45 else Vector3.INF
+	# Вброд обходит с той стороны, где мельче: вокруг чужой шлюпки его уводило на глубину с ношей на плече.
+	var wet := G.water.level(global_position) - global_position.y if not _afloat else 0.0
 	for near: float in [1.3, 0.55]:  # в закутке на шаг вперёд не видно прохода, а на полшага он есть
 		for a: float in [0.0, 0.5, 1.0, 1.5, 2.1, -0.5, -1.0, -1.5, -2.1]:
 			a *= signf(_hand)
 			var far := minf(left, 2.0 if a == 0.0 and _veer != 0.0 and near > 1.0 else near)
-			if G.ray(c, c + way.rotated(Vector3.UP, a) * far, mask, [get_rid()]).is_empty() and (chest == Vector3.INF or G.ray(chest, chest + way.rotated(Vector3.UP, a) * far, G.LAYER_VEHICLE, [get_rid()]).is_empty()) and (_afloat or not _ridge(way.rotated(Vector3.UP, a), far) and not _hole(way.rotated(Vector3.UP, a) * minf(far, 0.9))):
+			if G.ray(c, c + way.rotated(Vector3.UP, a) * far, mask, [get_rid()]).is_empty() and (chest == Vector3.INF or G.ray(chest, chest + way.rotated(Vector3.UP, a) * far, G.LAYER_VEHICLE, [get_rid()]).is_empty()) and (_afloat or not _ridge(way.rotated(Vector3.UP, a), far) and not _hole(way.rotated(Vector3.UP, a) * minf(far, 0.9))) and not (a != 0.0 and wet > 0.3 and _deeper(way.rotated(Vector3.UP, a) * 1.3, wet)):
 				_veer = a
 				if a != 0.0:
 					_hand = signf(a)
@@ -3058,6 +3083,12 @@ func _feel(dir: Vector3, dt: float) -> Vector3:
 				return dir.rotated(Vector3.UP, a)
 	_veer = 0.0
 	return dir
+
+
+## Там глубже, чем переходят вброд, и глубже, чем здесь.
+func _deeper(on: Vector3, here: float) -> bool:
+	var p := global_position + on
+	return G.water.level(p) - G.world.top(p.x, p.z) > maxf(0.95, here + 0.02)
 
 
 ## Впереди яма глубже, чем спрыгивают: котлован, погреб, чужой раскоп. Издали её не видят телом и съезжали бы на дно.
