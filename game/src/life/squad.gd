@@ -2458,6 +2458,8 @@ func _slip(q: Person) -> Array:
 	s.busy = true
 	var d: Vector3 = s.dir
 	var last: Build.Piece = G.build.parts.get(int(s.last))
+	if last == null:
+		last = Slip.tail(s.at, d, g)  # после загрузки номера прежней секции нет: её находят на месте
 	var hit: Vector3 = s.at if last == null else last.xf.origin + d * (sz.x * 0.9)
 	hit.y = G.world.top(hit.x, hit.z)
 	var side := Vector3(-d.z, 0, d.x)
@@ -2467,7 +2469,9 @@ func _slip(q: Person) -> Array:
 		s.busy = false
 		var r := Fittings.plan_slip({"position": hit, "normal": Vector3.UP, "dir": d}, last, atan2(d.x, d.z), g)
 		if r.get("bad", "") != "" or not r.has("data"):
+			add("log", logs)
 			s.done = int(s.n)
+			s.bad = str(r.get("bad", ""))
 			return
 		s.last = G.build.add("slipway", r.xf, r.size, r.data, true)
 		s.done = int(s.done) + 1

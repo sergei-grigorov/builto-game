@@ -178,6 +178,29 @@ static func close(p: Vector3, r: float) -> Dictionary:
 	return line(best) if best else {}
 
 
+## Крайняя секция стапеля, который тянут от места at по направлению d: от неё и кладут дальше. null - ничего ещё не лежит.
+static func tail(at: Vector3, d: Vector3, g: int) -> Build.Piece:
+	var step := (Fittings.SLIPS[g].size as Vector3).x
+	var out: Build.Piece = null
+	var c := at
+	var far := -step
+	while true:
+		var next: Build.Piece = null
+		for id in G.build.structure.near(c, step * 0.7):
+			var q: Build.Piece = G.build.parts.get(id)
+			if q == null or q.folk != 0 or q.data.get("form", "") != "slipway" or Fittings.slip_of(q.size.z) != g:
+				continue
+			var v := (q.xf.origin - at) * Vector3(1, 0, 1)
+			if absf(v.dot(d.cross(Vector3.UP))) < 1.2 and v.dot(d) > far + 0.2:
+				far = v.dot(d)
+				next = q
+		if next == null:
+			return out
+		out = next
+		c = next.xf.origin + d * step * 0.5
+	return out
+
+
 ## Где на стапеле середина судна такой длины: целиком на полозьях, у верхнего конца, чтобы корма не висела над водой.
 static func berth(d: Dictionary, l: float) -> Vector3:
 	return (d.top as Vector3) + (d.dir as Vector3) * (l * 0.5 + 0.4 if float(d.len) > l + 0.8 else float(d.len) * 0.5)

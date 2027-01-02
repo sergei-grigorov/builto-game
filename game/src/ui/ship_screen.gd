@@ -17,7 +17,11 @@ var _note: Label
 var _seen := -1
 var _t := 0.0
 var _roll: ScrollContainer
-var _view: ShipView = null
+var _view: ShipView = null  # картинка всего судна по заказу: стоит над настройками и не уезжает с ними
+## Страницы, где меняют то, что видно снаружи.
+const SEEN: Array[String] = ["order", "keel", "ribs", "masts", "yards", "deck", "fore", "aft", "sprit", "skin", "cabin", "gallery", "tower", "rail", "ports", "guns", "shrouds", "stays", "sails", "ropes", "nest", "oars", "anchor", "figure", "carve", "lamps", "davit", "paint"]
+## Что на этих страницах показать крупно, см. ShipView.
+const NEAR: Dictionary = {"aft": "aft", "cabin": "aft", "gallery": "aft", "lamps": "aft", "tower": "aft", "fore": "fore", "figure": "fore", "anchor": "fore", "ribs": "hull", "skin": "hull", "deck": "hull", "rail": "hull", "ports": "hull", "guns": "hull", "oars": "hull", "carve": "hull", "davit": "hull"}
 
 
 func _ready() -> void:
@@ -65,18 +69,21 @@ func _ready() -> void:
 	_list.custom_minimum_size = Vector2(436, 0)
 	_list.add_theme_constant_override("separation", 5)
 	ls.add_child(_list)
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 8)
+	h.add_child(right)
+	_view = ShipView.new()
+	_view.custom_minimum_size = Vector2(0, 190)
+	right.add_child(_view)
 	_roll = Kit.scroll()
-	h.add_child(_roll)
+	_roll.size_flags_vertical = SIZE_EXPAND_FILL
+	right.add_child(_roll)
 	_box = VBoxContainer.new()
 	_box.size_flags_horizontal = SIZE_EXPAND_FILL
 	_box.add_theme_constant_override("separation", 8)
 	_roll.add_child(_box)
 	_show()
-
-
-func _exit_tree() -> void:
-	if _view and _view.get_parent() == null:
-		_view.free()
 
 
 func _tab(h: Control, name: String, fn: Callable, main := false) -> void:
@@ -102,8 +109,9 @@ func _show() -> void:
 	var going := Lang.t("Очередь пуста, люди ждут приказа") if y.line.is_empty() else Lang.t("Делают: %s") % Lang.low(Draft.NAME[y.line[0]]) + (Lang.t(", дальше %s") % ", ".join(y.line.slice(1, 4).map(func(k: String) -> String: return Lang.low(Draft.NAME[k]))) if y.line.size() > 1 else "")
 	_note.text = "%s. %s. %s" % [going, Lang.t("Людей у судна: %d") % y.men(), Lang.t("Леса есть %d из %d брёвен") % [int(wood.have), int(wood.need)]]
 	Kit.clear(_list)
-	if _view and _view.get_parent():
-		_view.get_parent().remove_child(_view)  # картинку не пересобирают, она переезжает
+	_view.visible = _st in SEEN
+	if _view.visible:
+		_view.show_ship(o, NEAR.get(_st, ""))
 	Kit.clear(_box)
 	_item("order", Lang.t("Размеры, образец и лес"), Lang.t("заложено") if up else "")
 	_item("line", Lang.t("Очередь работ"), str(y.line.size()) if not y.line.is_empty() else "")
@@ -305,13 +313,8 @@ func _order() -> void:
 	_row("", [[Lang.t("Построить целиком"), _whole, false, s.mates.is_empty()]] + ([[Lang.t("Заказать другое судно"), _anew]] if laid else []), 2)
 
 
-## Какое судно строим: картинка его же заказа и дорога в каталог.
+## Какое судно строим и дорога в каталог.
 func _kind() -> void:
-	if _view == null:
-		_view = ShipView.new()
-		_view.custom_minimum_size = Vector2(0, 236)
-	_view.show_ship(y.o)
-	_box.add_child(_view)
 	var name: String = Kinds.NAME.get(y.o.get("kind", ""), Lang.t("по своим размерам"))
 	_row("", [[Lang.t("Сейчас: %s. Выбрать вид и цвета") % Lang.low(name), func() -> void: G.hud.open("kinds", s), true]], 1)
 
@@ -470,6 +473,8 @@ func _stage(st: String) -> void:
 		if y.rough.has(st) and int((y.rough[st] as Dictionary).get("drop", 0)) > 0 and not y.done(st):
 			text += Lang.t(". Сперва разберут мешающее: %s. Материал вернётся в запас") % _drops(y.rough[st].drops)
 		_say(text)
+		if y.doing(st) != "":
+			_say(y.doing(st))
 		_cost(q.need)
 		if left > 0 and not y.done(st):
 			var w := y.toil(st)

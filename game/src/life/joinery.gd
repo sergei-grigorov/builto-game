@@ -12,7 +12,6 @@ var yard: Shipyard
 var benches: Array = []  # [{xf, op - чем занят, legs}]
 var jobs: Array = []
 var saws: Array = []  # пильные козлы: {xf, busy, log, stack, k}
-var _store: Node3D = null  # заготовки впрок у стапеля
 
 
 ## Нужны ли этой детали козлы: тешут из брёвен и несут вдвоём.
@@ -39,6 +38,8 @@ func settle(n: int) -> void:
 			saws.append(b)
 		else:
 			benches.append(b)
+	if not yard.ready.is_empty():
+		stack(yard.ready)  # запись открыли: заготовки уже лежат
 
 
 func places(n: int) -> Array[Transform3D]:
@@ -382,18 +383,20 @@ static func _half(op: Dictionary, k: float) -> ArrayMesh:
 
 ## Готовая деталь: такая же, какой встанет на судно.
 func _final(j: Dictionary) -> void:
-	var op: Dictionary = j.op
-	var n: Node3D = j.node
-	if Shaped.of(op.data):
+	look(j.op.item, j.op.size, j.op.data, j.node)
+
+
+static func look(item: String, size: Vector3, data: Dictionary, n: Node3D) -> void:
+	if Shaped.of(data):
 		var m := MeshInstance3D.new()
 		m.material_override = G.mat("solid")
-		m.mesh = Shaped.mesh(op.item, op.size, op.data)
+		m.mesh = Shaped.mesh(item, size, data)
 		Shade.cast(m, true)
 		n.add_child(m)
 	else:
-		var m := G.item_model({"id": op.item, "n": 1, "l": (op.size as Vector3).x}, n)
-		if op.item != "mast":
-			m.scale = op.size if not op.item in ["yard", "boom"] else Vector3((op.size as Vector3).x, m.scale.y, m.scale.z)
+		var m := G.item_model({"id": item, "n": 1, "l": size.x}, n)
+		if item != "mast":
+			m.scale = size if not item in ["yard", "boom"] else Vector3(size.x, m.scale.y, m.scale.z)
 
 
 # --- несут вдвоём
@@ -593,35 +596,216 @@ func rasp(i: int, by: Person) -> void:
 # --- заготовки впрок
 
 
-## Готовые шпангоуты и мачты лежат рядком у стапеля и ждут своего часа.
+const RIBS := 8  # шпангоутов в одной стопке
+const SPARS := 4  # мачт в одном ряду
+var _blanks: Array[Blanks] = []
+
+
+## Готовые шпангоуты и мачты лежат стопками у стапеля и ждут своего часа. Сменились только те стопки, где прибыло или убыло.
 func stack(list: Array) -> void:
-	if _store == null:
-		_store = Node3D.new()
-		add_child(_store)
-		var x := yard.axis()
-		var e := 1.0 if (yard.s.depot - yard.at).dot(x.cross(Vector3.UP)) >= 0.0 else -1.0
-		var p := yard.at + x * (float(yard.o.l) * 0.5 + float(yard.o.w) + 2.4) + x.cross(Vector3.UP) * e * 1.0
-		p.y = G.world.top(p.x, p.z)
-		_store.global_transform = Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), p)
-	for c in _store.get_children():
-		c.queue_free()
-	var ribs := 0
-	var bars := 0
-	for r: Dictionary in list:
-		var op := {"item": r.item, "size": G.vec(r.size), "data": r.data}
-		var n := Node3D.new()
-		_store.add_child(n)
-		if r.item == "rib":
-			n.transform = Transform3D(Basis(Vector3.UP, Vector3.RIGHT, Vector3.BACK).orthonormalized(), Vector3(0, 0.12 + ribs * 0.19, 0))
-			ribs += 1
-		else:
-			n.transform = Transform3D(Basis.IDENTITY, Vector3(0, 0.16, float(yard.o.w) + 1.0 + bars * 0.5))
-			bars += 1
-		_final({"op": op, "node": n})
+	var piles := []
+	for item: String in ["rib", "mast"]:
+		var all := list.filter(func(r: Dictionary) -> bool: return (r.item == "rib") == (item == "rib"))
+		# Широкие вниз: стопка стоит, а не кренится.
+		all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.long) > float(b.long))
+		var most := RIBS if item == "rib" else SPARS
+		for k in ceili(all.size() / float(most)):
+			piles.append([item, all.slice(k * most, (k + 1) * most)])
+	for b: Blanks in _blanks.duplicate():
+		if piles.filter(func(q: Array) -> bool: return q[0] == b.item).size() <= _blanks.filter(func(o: Blanks) -> bool: return o.item == b.item).find(b):
+			_blanks.erase(b)
+			b.queue_free()
+	for item: String in ["rib", "mast"]:
+		var have := _blanks.filter(func(b: Blanks) -> bool: return b.item == item)
+		var want := piles.filter(func(q: Array) -> bool: return q[0] == item)
+		for k in want.size():
+			if k >= have.size():
+				var b := Blanks.new()
+				b.item = item
+				b.yard = yard
+				var half := _blank_half(item, want[k][1])
+				b.half = half
+				b.place = _blank_spot(half)
+				_blanks.append(b)
+				have.append(b)
+			(have[k] as Blanks).lay(want[k][1])
+			if (have[k] as Blanks).get_parent() == null:
+				add_child(have[k])
+
+
+## Сколько земли отвести под стопку: вдоль и поперёк. Шпангоуты к середине судна шире, место берут сразу под них.
+func _blank_half(item: String, list: Array) -> Vector2:
+	if item == "rib":
+		var wide := float(yard.o.get("w", 1.5)) + 0.2
+		var high := float(yard.o.get("h", 1.5)) * 0.5 + 0.4
+		for r: Dictionary in list:
+			wide = maxf(wide, float(r.size[2]) * 0.5)
+			high = maxf(high, float(r.size[1]) * 0.5)
+		return Vector2(high, wide)
+	return Vector2(list.reduce(func(m: float, r: Dictionary) -> float: return maxf(m, float(r.long)), 1.0) * 0.5, SPARS * 0.28)
+
+
+## Место под стопку: сухое, ровное и пустое, ближе к судну, но в стороне от лесов, козел, склада и дороги к нему.
+func _blank_spot(half: Vector2) -> Transform3D:
+	var x := yard.axis()
+	var z := x.cross(Vector3.UP)
+	var c := yard.at
+	var long := float(yard.o.get("l", 9.0)) * 0.5
+	var wide := float(yard.o.get("w", 1.5)) + (Scaffold.SWEEP + Scaffold.PAD if yard.wooded() else 1.2) + 1.4
+	var busy: Array[Vector3] = [yard.s.depot]
+	if yard.s.front.at != Vector3.INF:
+		busy.append(yard.s.front.at)
+	for b: Dictionary in benches + saws:
+		busy.append((b.xf as Transform3D).origin)
+	var all := []
+	for e: float in [1.0, -1.0]:
+		for turn in 2:
+			var h := half if turn == 0 else Vector2(half.y, half.x)  # h.x - вдоль судна, h.y - поперёк
+			for i in 9:
+				for k in 14:
+					# За носом и кормой - поперёк всего, у бортов - за лесами.
+					for p: Vector3 in [c + x * e * (long + 2.2 + h.x + k * 2.0) + z * (i - 4) * 2.5, c + x * (i - 4) * long * 0.28 + z * e * (wide + h.y + k * 2.5)]:
+						all.append([G.flat(p - c).length() + G.flat(p - yard.s.depot).length() * 0.3, p, h, turn])
+	all.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var stems := _stems(c, long + wide + half.length() * 2.0)
+	for q: Array in all:
+		var p: Vector3 = q[1]
+		var h: Vector2 = q[2]
+		var clash := func(o: Vector3, m: float) -> bool:
+			var v := (o - p) * Vector3(1, 0, 1)
+			return absf(v.dot(x)) < h.x + m and absf(v.dot(z)) < h.y + m
+		if busy.any(func(o: Vector3) -> bool: return clash.call(o, 2.2)) or stems.any(func(o: Vector3) -> bool: return clash.call(o, 0.9)) or _blanks.any(func(o: Blanks) -> bool: return o.near(p, x, h)):
+			continue
+		var xf := _bed(p, x, h)
+		if xf != Transform3D.IDENTITY:
+			# Вдоль стопки - её собственная ось x.
+			return xf if q[3] == 0 else xf * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
+	var p := c + x * (long + 2.4 + half.x) + z * _blanks.size() * half.y * 2.1
+	p.y = G.world.top(p.x, p.z)
+	return Transform3D(Basis(x, Vector3.UP, z), p)  # тесно: за носом, как придётся
+
+
+## Стволы, валуны и пни вокруг, дальше увиденного тоже.
+static func _stems(c: Vector3, r: float) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var a := Flora.cell(c - Vector3(r, 0, r))
+	var b := Flora.cell(c + Vector3(r, 0, r))
+	for i in range(a.x, b.x + 1):
+		for j in range(a.y, b.y + 1):
+			var k := Vector2i(i, j)
+			for it: Dictionary in G.flora._near[k].items if G.flora._near.has(k) else G.flora.items_of(k):
+				if FloraDefs.LIST[it.k].t in ["tree", "rock"] and not G.flora.gone.has(it.id):
+					out.append(it.p)
+			for id: String in G.flora._stump_cells.get(k, []):
+				out.append(G.flora.stumps[id].it.p)
+	return out
+
+
+## Ровно ли и пусто ли на прямоугольнике h вокруг p. Отдаёт место по склону; единица - не годится.
+func _bed(p: Vector3, x: Vector3, h: Vector2) -> Transform3D:
+	var z := x.cross(Vector3.UP)
+	var y := {}
+	var low := INF
+	var top := -INF
+	for a: int in [-1, 0, 1]:
+		for b: int in [-1, 0, 1]:
+			var q := p + x * h.x * a + z * h.y * b
+			if G.world.water_level(q.x, q.z) > -900.0:
+				return Transform3D.IDENTITY
+			y[Vector2i(a, b)] = G.world.top(q.x, q.z)
+			low = minf(low, y[Vector2i(a, b)])
+			top = maxf(top, y[Vector2i(a, b)])
+	var run := Vector3(h.x * 2.0, float(y[Vector2i(1, 0)]) - float(y[Vector2i(-1, 0)]), 0)
+	var side := Vector3(0, float(y[Vector2i(0, 1)]) - float(y[Vector2i(0, -1)]), h.y * 2.0)
+	if top - low > 0.16 * (h.x + h.y) or absf(run.y) > h.x * 0.34 or absf(side.y) > h.y * 0.34:
+		return Transform3D.IDENTITY
+	p.y = y[Vector2i(0, 0)]
+	for id in G.build.structure.near(p + Vector3(0, 0.6, 0), maxf(h.x, h.y) + 0.8):
+		var o: Build.Piece = G.build.parts.get(id)
+		if o == null:
+			continue
+		var v := (o.xf.origin - p) * Vector3(1, 0, 1)
+		var r := maxf(o.size.x, o.size.z) * 0.5
+		if absf(v.dot(x)) < h.x + minf(r, 3.0) + 0.5 and absf(v.dot(z)) < h.y + minf(r, 3.0) + 0.5:
+			return Transform3D.IDENTITY
+	for f: Fire in G.fires.list:
+		if f.host == null and G.flat(f.global_position - p).length() < h.length() + 2.0:
+			return Transform3D.IDENTITY
+	var ax := (x * run.x + Vector3(0, run.y, 0)).normalized()
+	var az := (z * side.z + Vector3(0, side.y, 0)).normalized()
+	var up := az.cross(ax).normalized()
+	return Transform3D(Basis(ax, up, ax.cross(up)), p)
 
 
 func unstack(_item: String) -> void:
 	stack(yard.ready)
+
+
+## Стопка заготовок: твёрдая, её обходят, а взгляд на неё говорит, что это и сколько.
+class Blanks extends StaticBody3D:
+	const THICK := 0.19
+	var item := "rib"
+	var yard: Shipyard
+	var place := Transform3D.IDENTITY
+	var half := Vector2.ONE
+	var _key := 0
+
+	func _init() -> void:
+		collision_layer = G.LAYER_BUILD
+		collision_mask = 0
+		add_to_group("hurdle")
+
+	func _enter_tree() -> void:
+		global_transform = place
+		Person.clear_out(place * Transform3D(Basis.IDENTITY, Vector3(0, 1.0, 0)), Vector3(half.x, 2.0, half.y))
+
+	func hurdle() -> Array:
+		if not is_inside_tree():
+			return []
+		var x := (place.basis.x * Vector3(1, 0, 1)).normalized()
+		return Detour._slab(Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), place.origin), half.x, half.y, "")
+
+	## Заденет ли её прямоугольник h вокруг p.
+	func near(p: Vector3, x: Vector3, h: Vector2) -> bool:
+		var v := (place.origin - p) * Vector3(1, 0, 1)
+		var along := absf(place.basis.x.dot(x)) > 0.7
+		return absf(v.dot(x)) < h.x + (half.x if along else half.y) + 0.7 and absf(v.dot(x.cross(Vector3.UP))) < h.y + (half.y if along else half.x) + 0.7
+
+	func lay(list: Array) -> void:
+		var key := hash(list.map(func(r: Dictionary) -> Array: return [r.item, r.size, r.data]))
+		if key == _key:
+			return
+		_key = key
+		for c in get_children():
+			c.queue_free()
+		for o: int in get_shape_owners():
+			remove_shape_owner(o)
+		for i in list.size():
+			var r: Dictionary = list[i]
+			var size := G.vec(r.size)
+			var n := Node3D.new()
+			if r.item == "rib":
+				# Плашмя, килевым концом к судну.
+				n.transform = Transform3D(Basis(Vector3.UP, Vector3.RIGHT, Vector3.BACK).orthonormalized(), Vector3(size.y * 0.5 - half.x, THICK * (i + 0.5), 0))
+			else:
+				n.transform = Transform3D(Basis.IDENTITY, Vector3(0, size.y * 0.5, (i - (list.size() - 1) * 0.5) * maxf(size.z * 1.1, 0.4)))
+			Joinery.look(r.item, size, r.data, n)
+			add_child(n)
+			var p := Build.Piece.new()
+			p.item = r.item
+			p.size = size
+			p.data = r.data
+			var own := create_shape_owner(self)
+			shape_owner_set_transform(own, n.transform)
+			for s in G.build.solids(p):
+				shape_owner_add_shape(own, s)
+
+	func hail(a: Acts) -> void:
+		var n := {"rib": 0, "mast": 0}
+		for r: Dictionary in yard.ready:
+			n[r.item] = int(n.get(r.item, 0)) + 1
+		a.label = Lang.t("Заготовки для судна. Шпангоутов: %d, мачт: %d") % [int(n.rib), int(n.mast)]
+		a.list.append(Acts.act(Lang.t("Как идёт постройка"), "@talk", "", 0.0, func() -> void: G.hud.open("ship", yard.s)))
 
 
 func _exit_tree() -> void:

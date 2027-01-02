@@ -485,6 +485,8 @@ func _scan() -> void:
 			(c as LogRaft).hail(self)
 		elif c is Wares:
 			(c as Wares).hail(self)
+		elif c is Joinery.Blanks:
+			(c as Joinery.Blanks).hail(self)
 		elif c is Parcel.Bundle:
 			(c as Parcel.Bundle).hail(self)
 		elif c is SitePile:

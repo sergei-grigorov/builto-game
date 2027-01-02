@@ -9,6 +9,8 @@ const INSIDE: Array[String] = ["bed", "table", "chair", "chest", "stone", "pump"
 
 static var _made: Dictionary = {}  # ключ заказа -> Model
 static var _cooking := ""
+static var _since := 0  # когда начали считать, мс
+const STALE := 45000  # дольше этого не считают и на слабом телефоне: расчёт оборвался, и ждать его нельзя
 static var spent := []  # сколько ушло на расчёт и на сетки, мс: смотрят проверки
 
 
@@ -65,11 +67,12 @@ static func cook(q: Dictionary) -> Model:
 	var key := key_of(q)
 	var tone := tone_of(q)
 	var had: Model = _made.get(key)
-	if had and had.tone == tone or _cooking != "":
+	if had and had.tone == tone or _cooking != "" and Time.get_ticks_msec() - _since < STALE:
 		return had
 	if had == null and not _prime():
 		return null
 	_cooking = key
+	_since = Time.get_ticks_msec()
 	var o_ := q.duplicate(true)
 	G.job(func() -> void:
 		var t0 := Time.get_ticks_msec()
@@ -411,8 +414,15 @@ static func person() -> ArrayMesh:
 	return _person
 
 
-func show_ship(q: Dictionary) -> void:
+var _near := ""
+
+
+## near - что показать крупно: hull - корпус без мачт, aft - корму, fore - нос. Пусто - судно целиком.
+func show_ship(q: Dictionary, near := "") -> void:
 	o = q.duplicate(true)
+	if near != _near:
+		_near = near
+		_again = 2
 	if _key != key_of(o):
 		_draw_ghost()
 
@@ -459,7 +469,7 @@ func _draw_ghost() -> void:
 
 
 func _process(_dt: float) -> void:
-	if o.is_empty():
+	if o.is_empty() or not is_visible_in_tree():
 		return
 	var key := key_of(o)
 	var tone := tone_of(o)
@@ -497,6 +507,21 @@ func _shoot() -> void:
 	for q in pts:
 		wide = maxf(wide, q.y)
 	var sea := (_m.deep if _m else float(o.h) * 0.45) + Shaped.KEEL.x * 0.5
+	var mid := c
+	var man := Vector2(float(o.l) * 0.30, float(o.w) + 1.4)  # где он от середины кадра: вдоль судна и от киля
+	if _near != "":
+		# Мачты уходят за край окна, зато надстройка или нос видны крупно.
+		var top := float(o.h)
+		for st: String in ["aft", "fore"]:
+			for e: Dictionary in Draft.storeys(o, st) if not st in o.get("none", []) else []:
+				top = maxf(top, float(o.h) + float(e.get("up", 0.0)))
+		var r := float(o.l) * (0.55 if _near == "hull" else 0.30)
+		c.x = {"hull": 0.0, "aft": float(o.l) * -0.30, "fore": float(o.l) * 0.32}[_near]
+		man.x = minf(man.x, r * 0.8)
+		r = Vector2(r, float(o.w)).length()
+		pts = PackedVector2Array([Vector2(box.position.y, r * 0.8), Vector2(float(o.h) * 0.5, r), Vector2(top + 1.6, r)])
+	# У лодки выше всех человек рядом: в окно должен влезть и он.
+	pts.append(Vector2(sea + 1.85, man.length()))
 	# Камера чуть сверху; ищем, насколько отойти и куда целить, чтобы весь обвод лёг в окно каким боком ни поверни.
 	var tilt := 0.20
 	var ty := tan(deg_to_rad(_cam.fov * 0.5)) * FREE
@@ -524,12 +549,12 @@ func _shoot() -> void:
 		aim += (top + low) * 0.5 * far / cos(tilt)
 	var to := _hull.position + Vector3(c.x, aim, c.z)
 	_cam.look_at_from_position(to + Basis(Vector3.UP, turn) * Vector3(0, sin(tilt), cos(tilt)) * far, to)
-	_sea.position = _hull.position + Vector3(c.x, sea, c.z)
+	_sea.position = _hull.position + Vector3(mid.x, sea, mid.z)
 	_sea.scale = Vector3(wide * 0.99, 1.0, wide * 0.99)
 	# Человек стоит на плотике у борта, лицом к нам: по нему и видно, насколько судно велико.
 	var side := Basis(Vector3.UP, turn) * Vector3(0, 0, 1)
-	var by := float(o.w) + 1.4
-	_man.position = _hull.position + Vector3(c.x + float(o.l) * 0.30 * signf(side.z if absf(side.z) > 0.01 else 1.0), sea + 0.05, by * signf(side.z if absf(side.z) > 0.01 else 1.0))
+	var e := signf(side.z if absf(side.z) > 0.01 else 1.0)
+	_man.position = _hull.position + Vector3(c.x + man.x * e, sea + 0.05, man.y * e)
 	_man.rotation.y = turn - PI * 0.5
 	_port.render_target_update_mode = SubViewport.UPDATE_ONCE
 

@@ -243,6 +243,8 @@ func want(st: String, first := false, call := true) -> String:
 	_unask()
 	if st == "scaf":
 		o.erase("bare")
+	if st == "slip":
+		o.erase("slip_end")  # велено ещё раз: пробуют снова
 	_said.clear()
 	lack.erase(st)
 	_empty.erase(st)
@@ -490,6 +492,7 @@ func place_keel() -> String:
 		var no := place_slip()
 		if no == "" and not "slip" in line:
 			line.push_front("slip")
+			o.on.slip = true
 		return no
 	var bad := s.lay_keel(float(o.l))
 	if bad != "":
@@ -503,6 +506,7 @@ func place_keel() -> String:
 	_settle((p.at as Vector3) + (p.dir as Vector3) * (int(p.n) * float((Fittings.SLIPS[int(p.get("g", 0))].size as Vector3).x) - float(o.l) * 0.5 - 0.4), p.dir)
 	if not "slip" in line:
 		line.push_front("slip")
+		o.on.slip = true
 	return ""
 
 
@@ -510,6 +514,7 @@ func _settle(c: Vector3, bow: Vector3) -> void:
 	at = c
 	at.y = G.world.top(c.x, c.z)
 	nose = bow
+	o.erase("slip_end")
 	o.rid = 0
 	_keel = null
 	clear_up()
@@ -544,6 +549,44 @@ func slipped() -> bool:
 		if p and p.data.get("form", "") == "slipway" and absf(((p.xf.origin - at) * Vector3(1, 0, 1)).dot(axis().cross(Vector3.UP))) < 2.0 and (ship() != null or Fittings.slip_of(p.size.z) >= Fittings.slip_for(float(o.l))):
 			return true
 	return false
+
+
+var _cut := {"t": 0, "k": 0, "v": {}}
+
+
+## Чего не хватает стапелю до глубины, где судно всплывёт: план секций от нижнего конца. Пусто - он готов или его здесь нет.
+func short_slip() -> Dictionary:
+	if at == Vector3.INF or float(o.get("l", 0.0)) <= Vehicle.BOAT or o.get("slip_end", false):
+		return {}
+	var k := hash([at, o.l])
+	if _cut.k == k and Time.get_ticks_msec() < int(_cut.t):
+		return _cut.v
+	_cut = {"t": Time.get_ticks_msec() + 3000, "k": k, "v": _slip_rest()}
+	return _cut.v
+
+
+func _slip_rest() -> Dictionary:
+	var l := float(o.l)
+	var g := Fittings.slip_for(l)
+	var sl := Slip.close(at, l * 0.5 + 4.0)
+	if sl.is_empty() or Fittings.slip_of(float(sl.wide)) != g or not slipped():
+		return {}
+	var p := _slip_plan()
+	var d: Vector3 = p.dir
+	var last := Slip.tail((sl.top as Vector3) if (sl.top as Vector3).distance_to(p.at) < (sl.low as Vector3).distance_to(p.at) else sl.low as Vector3, d, g)
+	if last == null:
+		return {}
+	var step := (Fittings.SLIPS[g].size as Vector3).x
+	var end := last.xf.origin + d * step * 0.5
+	var need := Fittings.deep_for(l)
+	if Slip._deep(end) > need - 0.4:
+		return {}
+	var n := 0
+	while Slip._deep(end + d * step * n) < need:
+		n += 1
+		if n * step > 110.0 + l:
+			return {}  # воды здесь нет вовсе
+	return {"at": end, "dir": d, "n": n, "done": 0, "last": last.id, "g": g}
 
 
 ## Место на земле у борта напротив этой точки. from - с какой стороны подходят.
@@ -835,7 +878,7 @@ func left(st: String) -> int:
 func done(st: String) -> bool:
 	match st:
 		"slip":
-			return slipped() and not s.site.has("slip")
+			return slipped() and not s.site.has("slip") and short_slip().is_empty()
 		"keel":
 			return ship() != null
 		"launch", "scaf":
@@ -934,8 +977,8 @@ func state(st: String) -> Dictionary:
 	match st:
 		"slip":
 			var plan: Dictionary = s.site.get("slip", {})
-			q.done = 1 if slipped() else 0
-			q.left = int(plan.n) - int(plan.done) if not plan.is_empty() else 0 if q.done or at == Vector3.INF else int(_slip_plan().n)
+			q.done = (Slip.close(at, float(o.l) * 0.5 + 4.0).get("ids", []) as Array).size() if slipped() else 0
+			q.left = int(plan.n) - int(plan.done) if not plan.is_empty() else int(short_slip().get("n", 0)) if q.done or at == Vector3.INF else int(_slip_plan().n)
 			if int(q.left) == 0 and not q.done:
 				# Место ещё не выбрано: прикидка по длине.
 				q.need = {"log": ceili((float(o.l) * 1.45 + 16.0) / float((Fittings.SLIPS[Fittings.slip_for(float(o.l))].size as Vector3).x)) * int(Fittings.SLIPS[Fittings.slip_for(float(o.l))].logs)}
@@ -1036,6 +1079,25 @@ func toil(st: String) -> Dictionary:
 	heavy = heavy or st in ["ribs", "masts", "sprit"] or st in ["aft", "fore"] and int((q.need as Dictionary).get("log", 0)) > 0
 	t += int(q.left) * (40.0 if heavy and st != "aft" and st != "fore" else 5.0)
 	return {"men": 2 if heavy else 1, "min": maxi(1, ceili(t / maxf(1.0, men() if men() > 0 else s.mates.size()) / 60.0))}
+
+
+## Чем заняты у стапеля и киля прямо сейчас: кладут или копят лес. Пусто - этап не в очереди.
+func doing(st: String) -> String:
+	if not st in line or o.is_empty():
+		return ""
+	var need := _keel_logs()
+	if st == "slip":
+		var p: Dictionary = s.site.get("slip", {})
+		need = int(Fittings.SLIPS[int(p.get("g", Fittings.slip_for(float(o.l))))].logs)
+		if p.get("busy", false):
+			return Lang.t("Сейчас кладут секцию")
+	elif "slip" in line or s.site.has("slip"):
+		return Lang.t("Киль ляжет, когда стапель дотянут до воды")
+	elif shop and shop.jobs.any(func(j: Dictionary) -> bool: return j.op.item == "keel"):
+		return Lang.t("Киль тешут на месте")
+	if s.count("log") >= need:
+		return ""
+	return (Lang.t("Копят лес на следующую секцию: брёвен %d из %d, лес рубят: %d чел.") if st == "slip" else Lang.t("Копят лес на киль: брёвен %d из %d, лес рубят: %d чел.")) % [s.count("log"), need, _on("log")]
 
 
 func _keel_logs() -> int:
@@ -1211,13 +1273,13 @@ func _hew_ahead(q: Person) -> Array:
 	var e := _ahead_op("rib")
 	if e.is_empty():
 		return []
-	return _hew_blank(q, e) if s.count("log") >= int(e.need.log) else _supply(q, "log")
+	return _hew_blank(q, e) if _short(e.need) == "" else _supply(q, "log")
 
 
 ## Треть людей держит запас: без этого вся артель разом встаёт без бревна или доски.
 func _keep_up(q: Person) -> Array:
 	var n := men()
-	if n < 3 or line.is_empty() or line[0] in ["slip", "keel", "launch"]:
+	if n < 3 or line.is_empty() or line[0] == "launch" or line[0] in ["slip", "keel"] and ship() == null:
 		return []
 	var share := maxi(1, roundi(n * 0.34))
 	var need := {"log": 0, "plank": 0, "stick": 0}
@@ -1526,6 +1588,8 @@ func _coming(id: String) -> int:
 
 
 func _supply(q: Person, id: String) -> Array:
+	if int(_kept.get("log", 0)) > 0 and s.count("log") <= int(_kept.log) and not s.recipe(id).is_empty() and (s.recipe(id)[0] as Dictionary).has("log"):
+		id = "log"  # брёвна отложены полозьям и килю: на доски рубят ещё
 	if not _kept.is_empty() and s.count(id) < 1:
 		var from := s.recipe(id)
 		for k: String in from[0] if not from.is_empty() else {}:
@@ -1924,18 +1988,54 @@ func _slip(q: Person) -> Array:
 	if not r.is_empty():
 		return r
 	if not s.site.has("slip"):
-		s.site.slip = _slip_plan()
+		s.site.slip = _slip_site()
 	var p: Dictionary = s.site.slip
 	if int(p.done) >= int(p.n):
-		s.site.erase("slip")
-		_finished("slip")
-		return []
-	if p.get("busy", false):
+		_slip_done()
 		return []
 	var logs := int(Fittings.SLIPS[int(p.get("g", 0))].logs)
+	# Брёвна на две ближние секции поздние этапы не берут: шпангоуты впрок забирали каждое, и на полозья не набиралось.
+	_kept.log = logs * mini(2, int(p.n) - int(p.done) - int(p.get("busy", false)))
+	if p.get("busy", false):
+		return []
 	if s.count("log") < logs:
+		if int(p.done) > 0 and not p.get("told", false):
+			p.told = true
+			G.say(Lang.t("%s: стапель, секций %d из %d. На остальные рубим лес") % [s.word(), int(p.done), int(p.n)])
 		return _supply(q, "log") if s.count("log") + _coming("log") < logs * 4 else []
 	return s._slip(q)
+
+
+## Где класть полозья: продолжить начатый стапель или начать новый.
+func _slip_site() -> Dictionary:
+	_cut.t = 0
+	var rest := short_slip()
+	return rest if not rest.is_empty() else _slip_plan()
+
+
+## Полозья уложены. Дальше класть нельзя, а до воды не дошли - говорят, почему, и больше не пробуют.
+func _slip_done() -> void:
+	var bad := str(s.site.slip.get("bad", ""))
+	s.site.erase("slip")
+	_cut.t = 0
+	if bad != "" and not short_slip().is_empty():
+		o.slip_end = true
+		G.say(Lang.t("%s: стапель дальше не положить. %s") % [s.word(), bad], "bad")
+	_finished("slip")
+
+
+## Стапель бросили, не дотянув до воды (прежние сборки после загрузки записи считали его готовым): его доделывают, если он в приказе.
+func _mend_slip() -> void:
+	if line.is_empty() or "slip" in line or s.site.has("slip") or (o.get("skip", {}) as Dictionary).has("slip") or not ((o.on as Dictionary).has("slip") or "launch" in line) or host_far():
+		return
+	var rest := short_slip()
+	if rest.is_empty():
+		return
+	o.on.slip = true
+	s.site.slip = rest
+	line.push_front("slip")
+	ver += 1
+	G.say(Lang.t("%s: стапель не достаёт до воды, доделываем. Секций: %d") % [s.word(), int(rest.n)])
 
 
 ## Место киля: вдоль полозьев и целиком на берегу, если стапель лежит, иначе прямо на земле.
@@ -1969,6 +2069,7 @@ func _lay(q: Person) -> Array:
 		return r
 	var need := {"log": _keel_logs()}
 	if s.count("log") < int(need.log):
+		_kept.log = int(need.log)
 		return _supply(q, "log") if s.count("log") + _coming("log") < int(need.log) + 3 else []
 	var p: Dictionary = s.site.get("keel", {})
 	if p.is_empty():
@@ -2005,7 +2106,7 @@ func _why_launch() -> String:
 		return Lang.t("сначала шпангоуты")
 	if y.skins.size() < y.stations.size() * 6:
 		return Lang.t("сначала обшивка борта, иначе зальёт")
-	if y.len() > Vehicle.BOAT and not slipped():
+	if y.len() > Vehicle.BOAT and not done("slip"):
 		return Lang.t("сначала стапель до воды")
 	return ""
 
@@ -2461,6 +2562,7 @@ func tick(dt: float) -> void:
 	_check -= dt
 	if _check <= 0.0:
 		_check = 3.0
+		_mend_slip()
 		var k := keel()
 		if k:
 			_ash = false
@@ -2645,10 +2747,11 @@ func _far_step() -> bool:
 		return false
 	for st: String in line:
 		if st == "slip":
-			var p: Dictionary = s.site.get_or_add("slip", _slip_plan())
+			if not s.site.has("slip"):
+				s.site.slip = _slip_site()
+			var p: Dictionary = s.site.slip
 			if int(p.done) >= int(p.n):
-				s.site.erase("slip")
-				_finished("slip")
+				_slip_done()
 				return true
 			if not _pay({"log": int(Fittings.SLIPS[int(p.get("g", 0))].logs)}, 8.0 + int(p.get("g", 0)) * 6.0):
 				return false
