@@ -119,7 +119,7 @@ func _build(t: Node, l: float) -> void:
 	y.whole()
 	y.line.erase("launch")
 	print("   очередь ", y.line, " лес ", y.timber())
-	await _until(t, y, 9000.0 if l < 15.0 else 13000.0)  # на бриг парусины из запаса не хватает: последний парус ткут из травы
+	await _until(t, y, 12000.0 if l < 15.0 else 17000.0)  # на бриг парусины из запаса не хватает: последний парус ткут из травы
 	var sh := y.ship()
 	if not y.line.is_empty():
 		_idle(y)

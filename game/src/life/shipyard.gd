@@ -957,9 +957,9 @@ func state(st: String) -> Dictionary:
 func _why(st: String) -> String:
 	if old_woods():
 		return Lang.t("на стапеле стоят леса прежнего судна: вели их разобрать")
-	if st == "skin" and line.any(func(k: String) -> bool: return k in INSIDE and not done(k) and not lack.has(k) and not _held.has(k)):
+	if st == "skin" and line.any(func(k: String) -> bool: return k in INSIDE and not done(k) and not lack.has(k) and not (asks() and _held.has(k))):
 		return Lang.t("сначала балки, палубы и переборки")
-	if st in AFTER_SKIN and "skin" in line and not done("skin") and not lack.has("skin") and not _held.has("skin"):
+	if st in AFTER_SKIN and "skin" in line and not done("skin") and not lack.has("skin") and not (asks() and _held.has("skin")):
 		return Lang.t("сначала обшивка борта")
 	var w := Draft.why(st, ship(), o)
 	return w if w != "" or not jams.has(st) else Lang.t("мешает: %s") % ", ".join(_jam(st))
@@ -1315,19 +1315,16 @@ var _held := {}  # этапы, где осталось только то, до �
 var _bare := {"k": -1, "v": false}
 
 
-const DECOR: Array[String] = ["carve", "paint", "nest", "lamps", "anchor", "davit"]  # отделка: ради неё лесов вокруг готового судна не ставят
-
-
 ## Нужны ли этой детали леса, которых нет: она выше, чем достают, или за обшитым бортом, а хода внутрь нет. Судну, которому леса ни к чему,
 ## низкому, хватает приставной лестницы.
 func _needs_woods(y: Yard.Ship, e: Dictionary) -> bool:
 	if y == null or y.len() <= Vehicle.BOAT or Joinery.heavy(e) or e.op in ["bring", "steer", "boat", "canvas", "rig", "unrig"]:
 		return false
-	if str(e.get("st", "")) in DECOR:
-		return false
 	if Inboard.behind(y, e):
 		if Inboard.entered(y) or not line.any(func(k: String) -> bool: return k == "skin" or k in INSIDE):
 			return false  # корпус готов, внутри осталась мелочь: туда ходят по приставной лестнице
+	elif str(e.get("st", "")) != "skin" and not str(e.get("st", "")) in INSIDE:
+		return false  # ради отделки лесов вокруг готового судна не ставят
 	else:
 		var st := Inboard._station(y, float(e.x))
 		if float(e.y) > Inboard.brim(st) + 1.5 or not _too_high(e):

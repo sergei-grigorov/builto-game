@@ -123,6 +123,7 @@ func _whole(t: Node, s: Squad) -> void:
 	var skins := {}
 	var high: Array[String] = []  # доски борта, пришитые выше, чем достают
 	var low := 0
+	var early: Array[String] = []  # борт начали, а внутри ещё не готово
 	var both := {"keel": 0, "ribs": 0, "skin": 0}  # сколько раз видели: одни у лесов, другие за этим этапом
 	var mid := false  # борт шили, когда готов был только первый ярус
 	var idle := 0
@@ -131,7 +132,7 @@ func _whole(t: Node, s: Squad) -> void:
 	var peak := 0.0
 	Engine.time_scale = 6.0
 	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 430000 and ("skin" in y.line or "scaf" in y.line):
+	while Time.get_ticks_msec() - t0 < 800000 and ("skin" in y.line or "scaf" in y.line):
 		await t.sec(1.0)
 		_day()
 		var sh := y.frame()
@@ -159,6 +160,9 @@ func _whole(t: Node, s: Squad) -> void:
 			var o := p.xf.origin
 			if o.y > Scaffold.reach(sh, o) + 0.2:
 				high.append("%.1f при потолке %.1f" % [o.y - G.world.top(o.x, o.z), Scaffold.reach(sh, o) - G.world.top(o.x, o.z)])
+			for st: String in ["beams", "masts", "yards", "deck", "hatch", "bulk"]:
+				if st in y.line and not y.done(st):
+					early.append(st)
 			if "scaf" in y.line:
 				low += 1
 				mid = mid or tops.size() == 1
@@ -209,7 +213,8 @@ func _whole(t: Node, s: Squad) -> void:
 	t.ok(gone.is_empty(), "поставленное не снимают: %s" % [gone.slice(0, 8)])
 	t.ok(int(both.keel) > 0, "одни тешут киль, другие ставят леса")
 	t.ok(int(both.ribs) > 0, "одни ставят шпангоуты, другие леса")
-	t.ok(int(both.skin) > 0 and low > 10, "пока леса растут, борт шьют, докуда достают: %d досок" % low)
+	t.ok(low == 0, "борт шьют только после балок, палуб и переборок, пока леса росли, досок пришито %d" % low)
+	t.ok(early.is_empty(), "и ни доски раньше: %s" % [early.slice(0, 5)])
 	t.ok(high.is_empty(), "выше, чем достают, не шьют: %s" % [high.slice(0, 6)])
 	t.ok(idle < (idle + busy) * 0.25, "без дела стоят мало: %d из %d взглядов" % [idle, idle + busy])
 

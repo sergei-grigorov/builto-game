@@ -280,7 +280,7 @@ shipyard h 4.8
 shipyard s 0.8
 shipyard t 2.1
 shipyard k9 4.8
-shipyard k13 11.8 =1700
+shipyard k13 16 =2100
 report wfs 0.8
 report lcpb 2.3
 
@@ -374,7 +374,7 @@ rim s 1.1
 rim q 0.7
 woodless - 10.9 =1700
 shipyard z 1.6
-shipyard k17 22.6 =1700
+shipyard k17 28 =2700
 tick - 3.9
 buttons gwr 1
 buttons b 0.8
