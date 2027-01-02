@@ -1463,12 +1463,17 @@ static func front(q: Person, foot: Vector3, up: Vector3, late: bool, carry := ""
 	var ahead := (q.global_position - foot) * Vector3(1, 0, 1)
 	if up.length() < 0.3 or not late and absf(ahead.dot(up.normalized().cross(Vector3.UP))) < 0.6 and ahead.dot(up) < 0.0:
 		return []
+	var at := Vector3.INF
 	for d: float in [1.3, 2.0, 2.8]:
 		var mouth := foot - up.normalized() * d
 		mouth.y = G.world.top(mouth.x, mouth.z)
-		if Person.fits(mouth + Vector3(0, 0.05, 0)) and _open(mouth, foot):
-			return [{"go": mouth, "r": 0.8 + 0.5 * tries, "do": "", "t": 0.0, "carry": carry, "fn": Callable()}]
-	return []
+		if _open(mouth, foot):
+			if Person.fits(mouth + Vector3(0, 0.05, 0)):
+				at = mouth
+				break
+			elif at == Vector3.INF:
+				at = mouth  # там сейчас кто-то стоит, но пока он дойдёт, отойдут
+	return [{"go": at, "r": 0.8 + 0.5 * tries, "do": "", "t": 0.0, "carry": carry, "fn": Callable()}] if at != Vector3.INF else []
 
 
 ## Шаги человека отряда к такому месту: дойти до лестницы и подняться, а с настила - прямо по нему. carry - что несёт.
@@ -1488,7 +1493,7 @@ static func climb(q: Person, st: Dictionary, carry := "", down := false, tries :
 			st.path = PackedVector3Array([by]) + (st.path as PackedVector3Array)
 			foot = by
 		out.append_array(front(q, foot, up, down, carry, tries))
-		out.append({"go": foot, "r": minf(0.9 + 0.6 * tries, 2.4), "do": "", "t": 0.1, "carry": carry, "fn": Callable()})
+		out.append({"go": foot, "r": minf(0.9 + 0.6 * tries, 2.4), "foot": true, "do": "", "t": 0.1, "carry": carry, "fn": Callable()})
 	var box := {}
 	out.append({"go": Vector3.INF, "r": 1.0, "do": "", "t": 99.0, "carry": carry, "high": true, "fn": Callable(), "ride": func(who: Person, dt: float) -> bool:
 		if box.is_empty():

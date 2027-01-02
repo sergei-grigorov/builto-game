@@ -498,7 +498,7 @@ static func climb(s: Yard.Ship, q: Person, st: Dictionary, carry := "", down := 
 		by.y = G.world.top(by.x, by.z)
 		if int(st.door.i) >= 0:
 			out.append_array(Scaffold.front(q, by, up, down, carry, tries))
-		out.append({"go": by, "r": minf(0.9 + 0.6 * tries, 2.4), "do": "", "t": 0.1, "carry": carry, "fn": Callable()})
+		out.append({"go": by, "r": minf(0.9 + 0.6 * tries, 2.4), "foot": true, "do": "", "t": 0.1, "carry": carry, "fn": Callable()})
 	var box := {}
 	out.append({"go": Vector3.INF, "r": 1.0, "do": "", "t": 99.0, "carry": carry, "high": true, "fn": Callable(), "ride": func(who: Person, dt: float) -> bool:
 		if box.is_empty():

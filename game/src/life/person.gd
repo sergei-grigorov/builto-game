@@ -3256,6 +3256,8 @@ func _follow(dt: float) -> Vector3:
 			# У штабеля тесно: до места шаг, а там уже стоят. Берут и кладут отсюда, а не толкутся туда-обратно.
 			# Упёрся между двумя кучами в шаге от своей: дотягивается через неё, а не бросает дело.
 			var crowded: bool = s.do in ["lift", "drop"] and (_crowd != Vector3.ZERO and to.length() < float(s.r) + 1.0 or _path_v > 0 and to.length() < float(s.r) + 1.5)
+			# Прижали сбоку к перилам лестницы: ступает на неё отсюда, через нижний конец перил, а не держит за собой всю артель.
+			crowded = crowded or s.has("foot") and _path_v > 0 and to.length() < float(s.r) + 0.9
 			var under: bool = s.has("ramp") and s.go.y - global_position.y > 0.6  # под стенкой у самого всхода - ещё не наверху
 			if (to.length() > float(s.r) or under) and not crowded and not (not under and _at_end(s, to)):
 				if _bank.is_empty() and not (is_same(s, _near_of) and _near_for < 4.0):
