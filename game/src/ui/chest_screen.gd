@@ -49,9 +49,8 @@ func _ready() -> void:
 		g.add_theme_constant_override("h_separation", 8)
 		g.add_theme_constant_override("v_separation", 8)
 		if side == 0 and _cells > 24:
-			var s := ScrollContainer.new()
+			var s := Roll.new()
 			s.custom_minimum_size = Vector2(6 * 92, 4 * 92 - 8)
-			s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 			s.add_child(g)
 			v.add_child(s)
 		else:

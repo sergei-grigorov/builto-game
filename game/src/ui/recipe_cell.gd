@@ -27,6 +27,6 @@ func _draw() -> void:
 
 
 func _gui_input(e: InputEvent) -> void:
-	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed and Rect2(Vector2.ZERO, size).has_point(e.position):
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed and not Roll.busy and Rect2(Vector2.ZERO, size).has_point(e.position):
 		G.snd.ui("ui", -12.0)
 		tapped.emit(recipe)

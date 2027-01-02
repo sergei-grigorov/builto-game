@@ -259,12 +259,10 @@ static func spacer(h := 0.0) -> Control:
 
 
 ## Прокрутка пальцем без лишних рамок.
-static func scroll() -> ScrollContainer:
-	var s := ScrollContainer.new()
-	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+static func scroll() -> Roll:
+	var s := Roll.new()
 	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	s.scroll_deadzone = 10
 	return s
 
 

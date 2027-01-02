@@ -234,6 +234,6 @@ class Cell extends Control:
 		draw_multiline_string(Kit.font(), Vector2(4, 68), Workshop.title({"id": id}), HORIZONTAL_ALIGNMENT_CENTER, size.x - 8, 14, 2, Kit.BROWN if can or picked else Color(Kit.IV, 0.8), TextServer.BREAK_WORD_BOUND | TextServer.BREAK_TRIM_EDGE_SPACES)
 
 	func _gui_input(e: InputEvent) -> void:
-		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed and Rect2(Vector2.ZERO, size).has_point(e.position):
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed and not Roll.busy and Rect2(Vector2.ZERO, size).has_point(e.position):
 			G.snd.ui("ui", -12.0)
 			tapped.emit(id)

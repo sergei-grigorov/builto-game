@@ -39,13 +39,13 @@ func _draw() -> void:
 
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed:
-		if Rect2(Vector2.ZERO, size).has_point(e.position):
+		if Rect2(Vector2.ZERO, size).has_point(e.position) and not Roll.busy:
 			tapped.emit(self)
 
 
 func _get_drag_data(_p: Vector2) -> Variant:
 	var q := st()
-	if q.is_empty():
+	if q.is_empty() or Roll.takes(self):
 		return null
 	var c := Control.new()
 	var t := TextureRect.new()

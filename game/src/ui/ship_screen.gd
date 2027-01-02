@@ -1001,7 +1001,7 @@ class DeckMap extends Control:
 			draw_circle(_at(Vector2(x, 0)), 5.0, Color("d9a062"))
 
 	func _gui_input(e: InputEvent) -> void:
-		if not (e is InputEventMouseButton and not e.pressed and e.button_index == MOUSE_BUTTON_LEFT):
+		if Roll.busy or not (e is InputEventMouseButton and not e.pressed and e.button_index == MOUSE_BUTTON_LEFT):
 			return
 		var gaps: Array = view.get("gaps", [])
 		for i in gaps.size():
