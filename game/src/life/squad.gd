@@ -2467,6 +2467,15 @@ func _slip(q: Person) -> Array:
 		s.busy = false
 		add("log", logs), "fn": func() -> void:
 		s.busy = false
+		if not is_same(site.get("slip"), s):
+			add("log", logs)
+			return  # пока нёс, стапель уже закончили
+		# Место - то, что свободно сейчас: вдали секции кладут по часам, и его могли уже занять.
+		var end := Slip.tail(s.at, d, g)
+		if end:
+			last = end
+			hit = last.xf.origin + d * (sz.x * 0.9)
+			hit.y = G.world.top(hit.x, hit.z)
 		var r := Fittings.plan_slip({"position": hit, "normal": Vector3.UP, "dir": d}, last, atan2(d.x, d.z), g)
 		if r.get("bad", "") != "" or not r.has("data"):
 			add("log", logs)

@@ -457,6 +457,21 @@ func ride(q: Person, dt: float, j: Dictionary) -> bool:
 	return false
 
 
+## Несли и бросили: ночь, зверь, другой приказ. Ноша ложится на землю и снова ждёт рук, иначе весь этап стоял бы из-за неё навсегда.
+func tend(j: Dictionary) -> void:
+	j.men = (j.men as Array).filter(func(q: Variant) -> bool: return is_instance_valid(q) and not (q as Person)._steps.is_empty())
+	if not j.state in ["haul", "set"] or not (j.men as Array).is_empty():
+		return
+	var n: Node3D = j.node
+	# Уже подавали через борт - кладут рядом с судном, а не в корпус.
+	var p: Vector3 = j.way[-1] if j.state == "set" and not (j.way as Array).is_empty() else n.global_position
+	p.y = G.world.top(p.x, p.z) + 0.15
+	n.global_transform = Transform3D(_carried(j), p)
+	j.state = "ready"
+	j.t = 0.0
+	j.erase("crest")
+
+
 func _move(j: Dictionary, dt: float) -> void:
 	var n: Node3D = j.node
 	j.t = float(j.get("t", 0.0)) + dt

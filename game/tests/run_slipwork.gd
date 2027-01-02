@@ -1,6 +1,7 @@
 extends RefCounted
 ## Стапель и заготовки крупного судна: r - запись посреди стапеля, брошенный на полпути дотягивают, g - шпангоуты впрок не забирают брёвна
-## у полозьев, p - сложенные впрок шпангоуты и мачты твёрдые и опознаются, v - картинка судна на страницах, где меняют его вид.
+## у полозьев, p - сложенные впрок шпангоуты и мачты твёрдые и опознаются, v - картинка судна на страницах, где меняют его вид,
+## b - шпангоут бросили на полдороге: его поднимают снова.
 
 var _land := Vector3.INF
 
@@ -30,6 +31,8 @@ func run(t: Node, seed_v: int) -> void:
 		await _blanks(t)
 	if only.contains("v"):
 		await _pictures(t)
+	if only.contains("b"):
+		await _thrown(t)
 
 
 ## Заказ самого крупного судна, какому здесь хватает места.
@@ -79,6 +82,12 @@ func _kept(t: Node) -> void:
 	y2.now = true
 	y2.replan()
 	t.ok("slip" in y2.line and s2.site.has("slip"), "стапель в записи: %s" % str(y2.line))
+	# Человек понёс брёвна, а секцию тем временем положили по часам: его шаг не закрывает стапель.
+	var late: Callable = s2._slip(null)[0].fn
+	s2.site.slip.erase("busy")
+	s2._slip(null)[0].fn.call()
+	late.call()
+	t.ok(_slips().size() == 6 and not s2.site.slip.has("bad"), "двое на одной секции: легли обе, %d" % _slips().size())
 	for i in n + 4:
 		var r := s2._slip(null)
 		if r.is_empty():
@@ -123,6 +132,17 @@ func _kept(t: Node) -> void:
 	for i in 8:
 		y3.tick(1.0)
 	t.ok(not "slip" in y3.line, "готовый больше не тянут")
+	# Как это выглядит сбоку и от воды.
+	var side := (sl.dir as Vector3).cross(Vector3.UP)
+	print("      от киля вдоль спуска, м: ", _slips().map(func(p: Build.Piece) -> float: return snappedf((p.xf.origin - y3.at).dot(sl.dir), 0.1)), " над землёй ", _slips().map(func(p: Build.Piece) -> float: return snappedf(p.xf.origin.y - G.world.top(p.xf.origin.x, p.xf.origin.z), 0.1)), " земля ", _slips().map(func(p: Build.Piece) -> float: return snappedf(G.world.top(p.xf.origin.x, p.xf.origin.z), 0.1)))
+	for q: Array in [["side", y3.at + side * 15.0 + (sl.dir as Vector3) * 30.0, (sl.dir as Vector3) * 14.0], ["sea", y3.at + (sl.dir as Vector3) * 50.0 + side * 5.0, (sl.dir as Vector3) * 10.0]]:
+		G.player.set_physics_process(false)
+		G.player.global_position = Vector3(q[1].x, maxf(G.world.top(q[1].x, q[1].z), 0.0) + 7.0, q[1].z)
+		await t.sec(8.0)
+		await t.aim(y3.at + (q[2] as Vector3))
+		await t.sec(0.6)
+		await t.shot("sw_slip_" + str(q[0]))
+	G.player.set_physics_process(true)
 	for p: Build.Piece in _slips() + [y3.keel()]:
 		G.build.remove(p.id)
 	G.folk.squad = s
@@ -268,6 +288,9 @@ func _pictures(t: Node) -> void:
 	page.call("slip")
 	t.ok(not (G.hud.screen as ShipScreen)._view.visible, "у стапеля картинки судна нет")
 	G.hud.close()
+	# Дальше киль ни к чему: по нему каждый заказ чертили бы заново.
+	G.build.remove(y.keel().id)
+	y.now = false
 	# Любой вид с любым числом этажей считается, а не обрывается на полдороге.
 	var bad := []
 	var n := 0
@@ -296,3 +319,35 @@ func _press(p: ShipScreen, text: String) -> bool:
 			(b as Button).pressed.emit()
 			return true
 	return false
+
+
+## Носильщиков отвлекли на полдороге и у самого борта: ношу поднимают снова и ставят.
+func _thrown(t: Node) -> void:
+	var S: RefCounted = load("res://tests/run_shipyard.gd").new()
+	S.Y = load("res://tests/run_yard.gd").new()
+	var y: Shipyard = await S._hull(t, 10.0, [])
+	var s := y.s
+	y.now = false
+	S._hire(s, 4, y.at + Vector3(0, 0, 8))
+	s.store = {"log": 60, "plank": 60, "bread": 100}
+	y.want("ribs")
+	Engine.time_scale = 4.0
+	for state: String in ["haul", "set"]:
+		var found := []
+		await t.till(func() -> bool:
+			for j: Dictionary in (y.shop.jobs if y.shop else []):
+				if j.state == state and float(j.t) > 0.3 and found.is_empty():
+					found.append(j)
+			return not found.is_empty(), 200.0)
+		t.ok(not found.is_empty(), "шпангоут несут: %s" % state)
+		if found.is_empty():
+			return
+		var j: Dictionary = found[0]
+		for q: Person in (j.men as Array).duplicate():
+			q._drop_steps()
+		t.ok((j.men as Array).is_empty(), "носильщиков отвлекли")
+		var had := y.ship().ribs.size()
+		await t.till(func() -> bool: return j.state == "done", 120.0)
+		t.ok(j.state == "done" and y.ship().ribs.size() > had, "брошенный подняли и поставили: %s, шпангоутов %d" % [j.state, y.ship().ribs.size()])
+	Engine.time_scale = 1.0
+	await S._done_with(t, y)

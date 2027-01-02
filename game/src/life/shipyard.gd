@@ -1911,6 +1911,7 @@ func _join(q: Person) -> Array:
 	if shop == null:
 		return []
 	for j: Dictionary in shop.jobs:
+		shop.tend(j)
 		match str(j.state):
 			"ready":
 				if (j.men as Array).size() >= 2:
@@ -2022,6 +2023,18 @@ func _slip_done() -> void:
 		o.slip_end = true
 		G.say(Lang.t("%s: стапель дальше не положить. %s") % [s.word(), bad], "bad")
 	_finished("slip")
+
+
+## Сорвавшийся шпангоут застревает внутри корпуса: его разбирают на брёвна, а на его место ставят новый.
+func _gather_ribs() -> void:
+	if ship() == null or line.is_empty() or host_far():
+		return
+	for n: Node in G.loose.get_children():
+		var it := n as LooseItem
+		if it and not it.is_queued_for_deletion() and it.st.id == "rib" and inside(it.global_position):
+			s.add("log", int(it.st.get("k", 1)))
+			it.queue_free()
+			G.say(Lang.t("%s: сорвавшийся шпангоут разобрали на брёвна") % s.word())
 
 
 ## Стапель бросили, не дотянув до воды (прежние сборки после загрузки записи считали его готовым): его доделывают, если он в приказе.
@@ -2563,6 +2576,7 @@ func tick(dt: float) -> void:
 	if _check <= 0.0:
 		_check = 3.0
 		_mend_slip()
+		_gather_ribs()
 		var k := keel()
 		if k:
 			_ash = false
@@ -2852,6 +2866,7 @@ func restore(d: Dictionary) -> void:
 	if d.is_empty() or not d.has("o"):
 		return
 	o = d.o
+	o.erase("slip_end")  # прежняя сборка бросала стапель, приняв свою же секцию за помеху: пробуют снова
 	if not o.has("floor"):
 		# Заказ прежней сборки: пола в трюме и люков по промежуткам в нём не было. Достраивают, каким начали.
 		o.floor = 0.0

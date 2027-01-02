@@ -500,7 +500,11 @@ func _stages() -> void:
 	print("      кто где был: ", on)
 	T.ok(ok, "и то и другое растёт разом: балласта %d, палубы %d" % [int(Y.have.get("ballast", 0)), int(Y.have.get("deck", 0))])
 	T.ok(range(2).all(func(i: int) -> bool: return int(on[i].get("deck", 0)) > int(on[i].get("ballast", 0))) and range(2, 4).all(func(i: int) -> bool: return int(on[i].get("ballast", 0)) > int(on[i].get("deck", 0))), "каждый на своём этапе")
-	a.send(M[0], e, "deck")
+	# Палубу могли уже достелить: тогда он свободен и без нас, и сперва его закрепляют за тем, что ещё делают.
+	var on_st: String = "deck" if a.stage_of(M[0]) == "deck" else Y.line[0]
+	if a.stage_of(M[0]) == "":
+		a.send(M[0], e, on_st)
+	a.send(M[0], e, on_st)
 	T.ok(a.stage_of(M[0]) == "" and not M[0].has("pin"), "открепили одним касанием")
 	Y.want("skin")
 	a.pin(M[1], e, "deck")

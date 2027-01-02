@@ -191,7 +191,7 @@ static func tail(at: Vector3, d: Vector3, g: int) -> Build.Piece:
 			if q == null or q.folk != 0 or q.data.get("form", "") != "slipway" or Fittings.slip_of(q.size.z) != g:
 				continue
 			var v := (q.xf.origin - at) * Vector3(1, 0, 1)
-			if absf(v.dot(d.cross(Vector3.UP))) < 1.2 and v.dot(d) > far + 0.2:
+			if absf(v.dot(d.cross(Vector3.UP))) < 2.4 and v.dot(d) > far + 0.2:
 				far = v.dot(d)
 				next = q
 		if next == null:
