@@ -97,6 +97,8 @@ func label(q: Person) -> String:
 		t = Lang.t("старший") + ", " + t
 	if m.has("held"):
 		return "%s, %s" % [m.name, Court.word(m)]
+	if G.folk.choir.singing(q):
+		t += ", " + G.folk.choir.word(q)
 	if Exodus.is_sore(m):
 		t += Lang.t(", обижен")
 	elif float(m.get("stale", 0.0)) >= 0.45:

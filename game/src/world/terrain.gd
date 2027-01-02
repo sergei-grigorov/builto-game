@@ -995,6 +995,8 @@ func dig(p: Vector3, r: float, hard: float, squash := 1.0) -> Dictionary:
 		G.loose.undercut(p, r + 0.6)
 		if G.folk:
 			G.folk.graves.ground_changed(p, r)
+		if G.treasure:
+			G.treasure.ground_changed(p, r)
 	return d
 
 
@@ -1049,7 +1051,9 @@ func _dug(no: int, p: Vector3, r: float, d: Dictionary, ores: Array[Dictionary],
 		soon(func() -> void: G.flora.ground_changed(p, r))
 		soon(func() -> void:
 			if G.folk:
-				G.folk.graves.ground_changed(p, r))
+				G.folk.graves.ground_changed(p, r)
+			if G.treasure:
+				G.treasure.ground_changed(p, r))
 	if done.is_valid():
 		done.call(d)
 

@@ -117,11 +117,14 @@ func open(what: String, arg: Variant = null) -> void:
 		"sign", "book":
 			screen = TextScreen.new()
 			(screen as TextScreen).setup(what, arg)
+		"chart":
+			screen = ChartScreen.new()
+			(screen as ChartScreen).st = arg
 		"pause":
 			screen = PauseScreen.new()
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(screen)
-	G.snd.ui("bag" if what in ["bag", "craft"] else "page" if what in ["map", "book", "guide"] else "ui", -8.0)
+	G.snd.ui("bag" if what in ["bag", "craft"] else "page" if what in ["map", "book", "guide", "chart"] else "ui", -8.0)
 
 
 func close(back := true) -> void:

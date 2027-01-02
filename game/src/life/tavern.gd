@@ -620,6 +620,8 @@ class Host extends Inmate:
 			var all := TalkScreen.rumors(q, v)
 			G.snd.say(q, "talk", -2.0)
 			G.say(all[randi() % all.size()])))
+		if Treasure.sells(v):
+			a.list.append(Acts.act(Lang.t("Купить карту клада: %d монет") % Treasure.PRICE, "chart", "", 0.0, func() -> void: pay.call(Treasure.PRICE, Treasure.sold.bind(v, q.pname))))
 		var n := Tavern.guests(t).size()
 		if n > 0 and int(v.get("treat", -1)) != G.sky.day():
 			a.list.append(Acts.act(Lang.t("Угостить всех: %d монет") % maxi(4, n * Tavern.ALE), "coin", "put", 0.5, func() -> void: pay.call(maxi(4, n * Tavern.ALE), house.treat.bind(v, t))))

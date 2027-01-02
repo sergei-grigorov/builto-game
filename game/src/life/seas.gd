@@ -215,6 +215,8 @@ static func loot() -> Dictionary:
 	for q: Array in pool.slice(0, 3):
 		if Items.has(q[0]):
 			(st.load as Array).append({"id": q[0], "n": maxi(1, int(q[1] * G.rng.randf_range(0.5, 1.2)))})
+	if st.id == "trunk" and G.rng.randf() < 0.3:
+		(st.load as Array).append({"id": "chart", "n": 1})
 	return st
 
 

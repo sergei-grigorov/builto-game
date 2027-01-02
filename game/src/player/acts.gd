@@ -340,6 +340,10 @@ func _o_kit(h: Dictionary) -> void:
 		list.append(act(Lang.t("Открыть карту"), "map", "", 0.0, func() -> void: G.hud.open("map")))
 	if id == "book":
 		list.append(act(Lang.t("Читать"), "book", "", 0.0, func() -> void: G.hud.open("book", h)))
+	if id == "chart":
+		list.append(act(Lang.t("Развернуть карту"), "chart", "", 0.0, func() -> void: G.hud.open("chart", h)))
+	if id == "bottle":
+		list.append(act(Lang.t("Достать записку"), "bottle", "take", 0.8, Treasure.uncork))
 
 
 ## Верёвка от груза и шест: их кнопки стоят поверх того, на что смотришь.
@@ -1578,6 +1582,7 @@ func _o_ground(at: Vector3, n: Vector3) -> void:
 	if bald:
 		label = Lang.t("Грядка") if Acres.tilled(G.folk.at(at, 200.0), at) else Lang.t("Утоптанная земля")
 	G.folk.graves.options(self, at)
+	G.treasure.options(self, at)
 	var crop := Sight.crop(at, 0.55)
 	if crop != "":
 		_o_crop(crop, at)
@@ -2810,6 +2815,8 @@ func _o_fixture(q: Build.Piece) -> void:
 				if not q.data.has("items"):
 					q.data.items = []
 				G.snd.at("chest", q.xf.origin, -4.0)
+				if q.data.has("klad"):
+					Treasure.opened(q)
 				G.hud.open("chest", q)))
 		"workbench", "loom", "rack", "quern", "anvil":
 			list.append(act(Lang.t("Работать"), q.item, "", 0.0, func() -> void: G.hud.open("craft", q.fix)))

@@ -25,6 +25,7 @@ static var fauna: Fauna
 static var snares: Snares
 static var folk: Folk
 static var trails: Trails
+static var treasure: Treasure
 static var player: Player
 static var hud: Hud
 static var snd: Snd
@@ -710,6 +711,7 @@ static func clear() -> void:
 	loose = null
 	fires = null
 	snares = null
+	treasure = null
 	fauna = null
 	folk = null
 	player = null
@@ -1160,7 +1162,7 @@ static func ink(on: bool) -> void:
 			(mat(name) as ShaderMaterial).next_pass = mat(INK[name]) if on else null
 
 
-const ICONS: Dictionary = {"shotbox": "crate", "powderkeg": "keg", "waterbutt": "barrel"}  # пока своя картинка не нарисована
+const ICONS: Dictionary = {"shotbox": "crate", "powderkeg": "keg", "waterbutt": "barrel", "chart": "map", "bottle": "flask"}  # пока своя картинка не нарисована
 
 
 static func icon(id: String) -> Texture2D:

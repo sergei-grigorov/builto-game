@@ -1,5 +1,6 @@
 #include "builto_pose.hpp"
 #include "builto_structure.hpp"
+#include "builto_voice.hpp"
 #include "builto_world.hpp"
 
 #include <gdextension_interface.h>
@@ -14,6 +15,7 @@ void initialize(godot::ModuleInitializationLevel level) {
         GDREGISTER_CLASS(builto::bridge::BuiltoWorld);
         GDREGISTER_CLASS(builto::bridge::BuiltoStructure);
         GDREGISTER_CLASS(builto::bridge::BuiltoPose);
+        GDREGISTER_CLASS(builto::bridge::BuiltoVoice);
     }
 }
 void terminate(godot::ModuleInitializationLevel /*level*/) {}

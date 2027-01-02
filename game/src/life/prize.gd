@@ -897,6 +897,7 @@ func _finish() -> void:
 	_end()
 	if loot.is_empty() and not kept:
 		return
+	Treasure.spoils(s, at)
 	G.say(Lang.t("Добыча: %s") % Court.list_of(loot) if not loot.is_empty() else Lang.t("Судно взяли без груза"), "ok")
 	var cost := 0.0
 	for id: String in loot:

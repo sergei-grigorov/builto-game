@@ -138,6 +138,9 @@ func _draw() -> void:
 		var p := _to(G.flat((k.band as Gang.Band).at))
 		draw_circle(p, 6, Color("8a3f2c"), true, -1.0, true)
 		_tag(f, p + Vector2(0, 26), Lang.t("твоя артель"))
+	for st: Dictionary in Treasure.charts():
+		if st.has("klad") and not G.treasure.spent(st):
+			_ring(f, Treasure.ring(st))
 	for q in G.game.sacks:
 		if is_instance_valid(q):
 			var p := _to(G.flat(q.global_position))
@@ -157,6 +160,17 @@ func _draw() -> void:
 	var q := Vector2(size.x - 24 - bar / _mpp, size.y - 24)
 	draw_line(q, q + Vector2(bar / _mpp, 0), Kit.INK, 4.0)
 	draw_string(f, q - Vector2(0, 8), Lang.t("%d м") % int(bar), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Kit.INK)
+
+
+## Примерное место клада: красный круг чёрточками. Издали он не мельче значка.
+func _ring(f: Font, q: Array) -> void:
+	var p := _to(q[0])
+	var r := maxf(float(q[1]) / _mpp, 16.0)
+	draw_circle(p, r, Color(0.69, 0.16, 0.11, 0.13), true, -1.0, true)
+	var n := clampi(int(r * TAU / 18.0), 8, 48)
+	for i in n:
+		draw_arc(p, r, i * TAU / n, (i + 0.6) * TAU / n, 6, Color("b02a1c"), 3.0, true)
+	_tag(f, p + Vector2(0, r + 20), Lang.t("клад"))
 
 
 ## Неизведанное закрыто пергаментом с мягким краем.

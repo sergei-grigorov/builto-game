@@ -1924,6 +1924,7 @@ func tide_in() -> void:
 	if not _tide.is_empty():
 		G.say(Lang.t("Шторм нанёс на берег ракушек, камней и палок"))
 	_tide.clear()
+	G.treasure.next = minf(G.treasure.next, G.sky.time)  # шторм мог вынести и бутылку
 
 
 func has_berries(it: Dictionary) -> bool:

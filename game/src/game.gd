@@ -103,6 +103,7 @@ func start(dir: String, name: String, seed_v: int, rules := Saver.NEW_WORLD) -> 
 	G.snares = Snares.new()
 	G.folk = Folk.new()
 	G.trails = Trails.new()
+	G.treasure = Treasure.new()
 	vehicles = Node3D.new()
 	await _breathe("земля, лес, люди: заведены")
 	G.player = Player.new()
@@ -120,7 +121,7 @@ func start(dir: String, name: String, seed_v: int, rules := Saver.NEW_WORLD) -> 
 		await _breathe("первый объёмный кадр", true)
 		await _breathe("первый объёмный кадр", true)
 		eye.queue_free()
-	for n: Node in [G.terrain, G.flora, G.water, G.build, G.loose, G.fires, vehicles, G.player, G.sky, G.fauna, G.snares, G.folk]:
+	for n: Node in [G.terrain, G.flora, G.water, G.build, G.loose, G.fires, vehicles, G.player, G.sky, G.fauna, G.snares, G.folk, G.treasure]:
 		if n != G.player and n != vehicles and n != G.loose and n != G.fauna and n != G.folk:
 			n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(n)
@@ -571,7 +572,7 @@ func save() -> Dictionary:
 	for q in sacks:
 		if is_instance_valid(q):
 			s.append([G.arr(q.global_position), q.items])
-	return {"known": known, "marks": marks, "seen": _pack_seen(), "vehicles": v, "sacks": s, "spawn": G.arr(spawn)}
+	return {"known": known, "marks": marks, "seen": _pack_seen(), "vehicles": v, "sacks": s, "spawn": G.arr(spawn), "treasure": G.treasure.save()}
 
 
 func _restore() -> void:
@@ -583,6 +584,7 @@ func _restore() -> void:
 	for i in range(0, sv.size() - 1, 2):
 		seen[Vector2i(int(sv[i]), int(sv[i + 1]))] = true
 	spawn = G.vec(d.game.spawn)
+	G.treasure.restore(d.game.get("treasure", {}))
 	await _breathe("карта")
 	G.flora.restore(d.flora)
 	G.trails.restore(d.get("trails", []))

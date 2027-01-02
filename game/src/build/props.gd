@@ -7,7 +7,7 @@ static var _all: Dictionary = {}
 
 
 static func has(id: String) -> bool:
-	return id in Fittings.FIGURES or id in ["brush", "brand", "slipway", "nest", "pallet", "bale", "oars", "hammock", "crate", "pulley", "hook", "hatchnet", "galley_stone", "galley_clay", "galley_iron"] or Machine.is_kind(id) and id != "anchor"
+	return id in Fittings.FIGURES or id in ["brush", "brand", "slipway", "nest", "pallet", "bale", "oars", "hammock", "crate", "pulley", "hook", "hatchnet", "galley_stone", "galley_clay", "galley_iron", "chart", "bottle"] or Machine.is_kind(id) and id != "anchor"
 
 
 static func size(id: String) -> Vector3:
@@ -15,7 +15,7 @@ static func size(id: String) -> Vector3:
 		return Vector3(0.8, 1.3, 0.5)
 	if Machine.is_kind(id):
 		return {"mech_lift": Vector3(2.9, 5.6, 2.9), "mech_gate": Vector3(3.9, 6.3, 0.6), "mech_bridge": Vector3(3.3, 3.8, 1.8), "mech_rope": Vector3(3.0, 5.2, 1.8), "mech_winch": Vector3(1.3, 1.3, 0.8), "davit": Vector3(3.0, 1.0, 0.5), "anchor_stone": Vector3(2.0, 1.8, 1.8), "anchor_wood": Vector3(2.0, 2.2, 2.0)}[id] * 0.25
-	return {"brand": Vector3(0.05, 0.62, 0.05), "brush": Vector3(0.09, 0.62, 0.09), "slipway": Fittings.SLIP, "nest": Vector3(2.1, 1.0, 2.1), "galley_stone": Galley.SIZE, "galley_clay": Galley.SIZE, "galley_iron": Galley.SIZE, "pallet": Vector3(1.5, 0.20, 1.1), "bale": Vector3(0.9, 0.62, 0.62), "crate": Vector3(0.82, 0.62, 0.62), "hammock": Vector3(0.7, 0.7, 2.6), "oars": Vector3(0.34, 0.08, 2.3), "pulley": Vector3(0.16, 0.30, 0.20), "hook": Vector3(0.16, 0.34, 0.06), "hatchnet": Vector3(1.4, 0.16, 1.2)}[id]
+	return {"brand": Vector3(0.05, 0.62, 0.05), "brush": Vector3(0.09, 0.62, 0.09), "slipway": Fittings.SLIP, "nest": Vector3(2.1, 1.0, 2.1), "galley_stone": Galley.SIZE, "galley_clay": Galley.SIZE, "galley_iron": Galley.SIZE, "pallet": Vector3(1.5, 0.20, 1.1), "bale": Vector3(0.9, 0.62, 0.62), "crate": Vector3(0.82, 0.62, 0.62), "hammock": Vector3(0.7, 0.7, 2.6), "oars": Vector3(0.34, 0.08, 2.3), "pulley": Vector3(0.16, 0.30, 0.20), "hook": Vector3(0.16, 0.34, 0.06), "hatchnet": Vector3(1.4, 0.16, 1.2), "chart": Vector3(0.52, 0.07, 0.36), "bottle": Vector3(0.17, 0.40, 0.17)}[id]
 
 
 ## Кисть с краской: щетина нужного цвета.
@@ -99,6 +99,10 @@ static func mesh(id: String) -> ArrayMesh:
 				_hook(s)
 			"hatchnet":
 				_hatchnet(s)
+			"chart":
+				_sheet(s)
+			"bottle":
+				_bottle(s)
 		had = G.keep(_all, id, Shaped.stepped(s))
 	return had
 
@@ -142,6 +146,31 @@ static func hoop(s: Shaped.Soup, c: Vector3, axis: Vector3, r: float, th: float,
 			a.append(o * th)
 			b.append(axis.normalized() * th)
 		Shaped.tube(s, path, a, b, col, kind, 7, 1.0, -1.0)
+
+
+## Карта клада: старый лист, края завернулись валиками, на нём берег, тропка и красный крест.
+static func _sheet(s: Shaped.Soup) -> void:
+	var paper := Color("e2c48c")
+	bar(s, Vector3(-0.21, -0.015, 0), Vector3(0.21, -0.015, 0), 0.165, 0.008, paper)
+	for e: float in [-1.0, 1.0]:
+		cord(s, PackedVector3Array([Vector3(0.225 * e, 0.005, -0.175), Vector3(0.230 * e, 0.005, 0.0), Vector3(0.225 * e, 0.005, 0.175)]), 0.028, paper.darkened(0.08))
+	Shaped.ball(s, Vector3(0.0, -0.006, 0.01), Vector3(0.145, 0, 0), Vector3(0, 0.006, 0), Vector3(0, 0, 0.100), Color("a8964e"), 0.0, 12)
+	for k in 3:
+		Shaped.ball(s, Vector3(-0.100 + k * 0.045, 0.002, 0.050 - k * 0.014), Vector3(0.014, 0, 0), Vector3(0, 0.005, 0), Vector3(0, 0, 0.007), Color("5a3a20"), 0.0, 6)
+	for e: float in [-1.0, 1.0]:
+		cord(s, PackedVector3Array([Vector3(0.035, 0.005, -0.040 * e), Vector3(0.070, 0.006, 0.0), Vector3(0.105, 0.005, 0.040 * e)]), 0.011, Color("c0301f"))
+
+
+## Бутылка с запиской: бледно-зелёное стекло, внутри свёрнутый лист, горлышко под пробкой и сургучом.
+static func _bottle(s: Shaped.Soup) -> void:
+	var glass := Color("6fa58a")
+	Shaped.lathe(s, Vector3(0, -0.20, 0), Vector3.UP, [[0.050, 0.0], [0.078, 0.012], [0.084, 0.05], [0.084, 0.075]], glass, 16.0, 14)
+	Shaped.lathe(s, Vector3(0, -0.20, 0), Vector3.UP, [[0.084, 0.070], [0.085, 0.09], [0.085, 0.19], [0.084, 0.21]], Color("d9d2a0"), 16.0, 14)  # сквозь стекло светится бумага
+	Shaped.lathe(s, Vector3(0, -0.20, 0), Vector3.UP, [[0.084, 0.205], [0.080, 0.235], [0.050, 0.270], [0.032, 0.295], [0.030, 0.335], [0.038, 0.342], [0.038, 0.358], [0.030, 0.364]], glass.lightened(0.06), 16.0, 14)
+	Shaped.lathe(s, Vector3(0, -0.20, 0), Vector3.UP, [[0.027, 0.355], [0.030, 0.375], [0.027, 0.398]], Color("b98a58"), 0.0, 10)
+	hoop(s, Vector3(0, 0.085, 0), Vector3.UP, 0.040, 0.010, Color("a8392c"), 0.0, 12)
+	for k in 2:
+		hoop(s, Vector3(0, -0.085 + k * 0.045, 0), Vector3.UP, 0.083, 0.006, Color("a8392c"), 0.0, 14)  # тесьма на свитке
 
 
 ## Ящик: рамы из брусков, между ними доски со щелями.

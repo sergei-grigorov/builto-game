@@ -308,6 +308,8 @@ static func _gear() -> void:
 	_add("medicine", Lang.t("Лекарство"), 0.3, "gear", {"st": 10, "heal": 55.0, "cure": true})
 	_add("bandage", Lang.t("Бинт"), 0.1, "gear", {"heal": 28.0})
 	_add("map", Lang.t("Карта"), 0.1, "gear", {"st": 1})
+	_add("chart", Lang.t("Карта клада"), 0.1, "gear", {"st": 1})
+	_add("bottle", Lang.t("Бутылка с запиской"), 0.6, "gear", {"st": 1})
 	_add("book", Lang.t("Книга"), 0.5, "gear", {"st": 1})
 	_add("compass", Lang.t("Компас"), 0.2, "gear", {"st": 1})
 	_add("spyglass", Lang.t("Подзорная труба"), 0.7, "gear", {"st": 1})

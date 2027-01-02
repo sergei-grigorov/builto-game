@@ -259,7 +259,7 @@ class Pool extends Keep:
 		if q.is_empty():
 			return ""
 		# В общем запасе только счёт: ношеное, заправленное и недоеденное в нём потеряло бы своё.
-		if q.has("d") and float(q.d) < 0.999 or q.has("l") or q.has("load") or q.has("x") or Cargo.is_cargo(q.id) or q.id in ["boulder", "carcass"]:
+		if q.has("d") and float(q.d) < 0.999 or q.has("l") or q.has("load") or q.has("x") or q.has("klad") or Cargo.is_cargo(q.id) or q.id in ["boulder", "carcass"]:
 			return Lang.t("%s в общий запас не кладут") % Items.title(q.id)
 		if kind != "":
 			var b := Cargo.box_for(q.id)
