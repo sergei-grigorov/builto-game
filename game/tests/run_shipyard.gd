@@ -136,7 +136,20 @@ func _build(t: Node, l: float) -> void:
 	var why := y.want("launch")
 	var made := func() -> Array: return G.game.vehicles.get_children().filter(func(q: Node) -> bool: return not q in had and (q as Vehicle).folk == "")
 	Engine.time_scale = 3.0
-	await t.till(func() -> bool: return not (made.call() as Array).is_empty(), 400.0)  # сперва убирают леса на пути
+	# Сперва убирают леса на пути: видно, кто чем занят и кого ждут.
+	var since := G.sky.time
+	for i in 90:
+		if not (made.call() as Array).is_empty():
+			break
+		if i % 3 == 0:
+			print("      спуск %d с: мешает %d, занято %d, час %.1f, %s" % [int((G.sky.time - since) * 1200.0), Scaffold.blocking(y.ship()).size(), (s.scaf.get("busy", {}) as Dictionary).size(), G.sky.hour(), s.mates.map(func(m: Dictionary) -> String:
+				var q := s.person(m)
+				if q == null:
+					return "нет"
+				var st: Dictionary = q._steps[0] if not q._steps.is_empty() else {}
+				return "%s %s%s%s %s" % [m.job, st.get("do", "-"), " с ношей" if str(st.get("carry", "")) != "" else "", " отдых" if (q.brain as Mate)._rest > 0.0 else "", (q.brain as Mate).high.get("lv", "") if not (q.brain as Mate).high.is_empty() else "внизу"])])
+		await t.till(func() -> bool: return not (made.call() as Array).is_empty(), 5.0)
+	print("   от приказа до спуска %d с игры" % int((G.sky.time - since) * 1200.0))
 	if (made.call() as Array).is_empty():
 		print("      не спускают: %s | %s, час %.1f, очередь %s, лесов осталось %d, в руках %s, люди %s, говорят %s" % [why, y._why_launch(), G.sky.hour(), y.line, Scaffold.standing(sh.rid, sh.xf.origin, sh.len()).size(), y._flight.keys(), s.mates.map(func(m: Dictionary) -> String: return "%s %s %s" % [m.job, s.person(m).state if s.person(m) else "нет", s.person(m)._steps[0].do if s.person(m) and not s.person(m)._steps.is_empty() else "-"]), G.told.slice(-4)])
 	t.ok(not (made.call() as Array).is_empty(), "спущено")
