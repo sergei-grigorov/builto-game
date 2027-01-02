@@ -535,7 +535,7 @@ func _d() -> void:
 		if Strip.raw(id) and absi(int(X.got.get(id, 0)) - int(want[id])) > 1:
 			bad.append("%s %d вместо %d" % [id, int(X.got.get(id, 0)), int(want[id])])
 	T.ok(bad.is_empty(), "материал сошёлся: %s" % (str(X.got) if bad.is_empty() else ", ".join(bad)))
-	T.ok(s.count("plank") >= int(X.got.get("plank", 0)) and s.mates.any(func(m: Dictionary) -> bool: return m.job == "unscaf") or Scaffold.standing(0, land, 60.0).is_empty(), "леса разбирают следом")
+	T.ok(not s.mates.any(func(m: Dictionary) -> bool: return m.job == "unscaf") and (Scaffold.standing(0, land, 60.0).is_empty() or Scaffold.unlay(s) == ""), "леса сами не разбирают, но велеть можно")
 	s.mates.clear()
 
 

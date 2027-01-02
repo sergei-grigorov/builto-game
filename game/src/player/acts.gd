@@ -2426,6 +2426,10 @@ func _o_piece(q: Build.Piece) -> void:
 		list.append(act(Lang.t("Залить"), id, "scoop", 0.6, func() -> void: _spill(at)))
 	if q.v == null and q.folk == 0 and G.build.structure.neighbors(q.id).is_empty() == false and (k == "paddle" or id == "rope"):
 		_o_launch(q)
+	elif q.v == null and q.data.has("scaf"):
+		_o_woods(q)
+	if q.v == null and G.folk.squad.yard.asks() and int(q.data.get("keel", q.data.get("rid", 0))) == int(G.folk.squad.yard.o.get("rid", -1)):
+		_o_yard()
 
 
 ## В руке открытый огонь.
@@ -2924,23 +2928,39 @@ func _o_fixture(q: Build.Piece) -> void:
 				_o_roll(q.v, g)
 
 
+## Стройка ждёт решения игрока: без лесов дальше никак.
+func _o_yard() -> void:
+	var y := G.folk.squad.yard
+	label += "\n" + y.ask_text()
+	list.append(act(Lang.t("Продолжить с лесами"), "hammer", "", 0.0, func() -> void: G.say(y.with_woods(), "ok")))
+	list.append(act(Lang.t("Отменить стройку"), "hammer", "", 0.0, func() -> void: G.say(y.quit(), "ok")))
+
+
+## Леса сами не разбирают: велеть это можно и у судна, и у самих лесов, хоть судно уже на воде.
+func _o_woods(q: Build.Piece) -> void:
+	if not q.data.has("scaf"):
+		if not Scaffold.around(q):
+			return
+		if not Scaffold.blocking(Yard.ship_of(q)).is_empty():
+			label += Lang.t("\nСпуску мешают леса: вели их разобрать")
+	var sq := G.folk.squad
+	if not sq.mates.is_empty() and not sq.mates.all(func(m: Dictionary) -> bool: return m.job == "unscaf"):
+		list.append(act(Lang.t("Отряду: разобрать леса"), "hammer", "", 0.0, func() -> void:
+			var bad := Scaffold.unlay(sq)
+			if bad == "":
+				sq.only = []
+				sq.order({}, "unscaf", true)
+			G.say(bad if bad != "" else "%s: %s" % [sq.word(), Squad.JOBS.unscaf], "bad" if bad != "" else "ok")))
+
+
 func _o_launch(q: Build.Piece) -> void:
 	var d := Slip.survey(q.id)
 	if not d.is_empty() and not (d.rails as Array).is_empty() and not (d.props as Array).is_empty():
 		label += Lang.t("\nСтоит на стапеле: выбей подпорки, их %d") % (d.props as Array).size()
 		return
+	_o_woods(q)
 	if q.data.has("scaf"):
 		return
-	if Scaffold.around(q):
-		label += Lang.t("\nВокруг леса: сперва убери леса")
-		var sq := G.folk.squad
-		if not sq.mates.is_empty() and not sq.mates.all(func(m: Dictionary) -> bool: return m.job == "unscaf"):
-			list.append(act(Lang.t("Отряду: разобрать леса"), "hammer", "", 0.0, func() -> void:
-				var bad := Scaffold.unlay(sq)
-				if bad == "":
-					sq.only = []
-					sq.order({}, "unscaf", true)
-				G.say(bad if bad != "" else "%s: %s" % [sq.word(), Squad.JOBS.unscaf], "bad" if bad != "" else "ok")))
 	var go := act(Lang.t("Спустить"), "helm" if q.item == "helm" else hand_id(), "put", 0.8, func() -> void: Vehicle.launch(q))
 	list.append(go if q.item == "helm" or _shore(q.xf.origin) else Rank.small(go))
 

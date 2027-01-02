@@ -3,10 +3,20 @@ class_name PlunderPage
 
 static var _less := 0  # просили срезать до стольких, ждём подтверждения
 static var _force := false  # просили погнать и несогласных
+static var _of := 0  # на каком экране просили: закрыл - забыто
+
+
+## Просьбы прошлого экрана здесь не действуют.
+static func _fresh(u: SquadScreen) -> void:
+	if _of != u.get_instance_id():
+		_of = u.get_instance_id()
+		_less = 0
+		_force = false
 
 
 ## Вкладка «Люди»: ставка ступенями, во что она обойдётся и надолго ли хватит казны.
 static func pay(u: SquadScreen) -> void:
+	_fresh(u)
 	var s := u._s
 	var w := s.wages
 	if s.host != null or s.loan != "" or w.due < 0.0:
@@ -77,6 +87,7 @@ static func others(u: SquadScreen, list: Array, v: Dictionary, kind: String) -> 
 
 ## Страница «Чужая деревня»: спросить людей и послать согласных, а то и всех.
 static func raid(u: SquadScreen, v: Dictionary) -> void:
+	_fresh(u)
 	var f := u._s.foray
 	var list: Array = u._s.only if not u._s.only.is_empty() else u._s.mates
 	var all := f.asked(list)
@@ -137,6 +148,7 @@ static func open(v: Vehicle) -> void:
 
 ## Кого взять, кто на это согласен и что с судном, когда груз уже у нас.
 static func sea(u: SquadScreen) -> void:
+	_fresh(u)
 	var p := u._s.plunder.prize
 	if p.on():
 		u._box.add_child(Kit.wrap(p.note(), 17))
@@ -161,7 +173,7 @@ static func sea(u: SquadScreen) -> void:
 		return
 	var i := 0
 	for k in list.size():
-		if list[k].v == aim:
+		if is_instance_valid(aim) and list[k].v == aim:
 			i = k
 	u._rows("", range(mini(4, list.size())).map(func(n: int) -> Array: return [Lang.t("%s, %d м") % [list[n].name(), roundi(G.flat(list[n].v.global_position - v.global_position).length())], func() -> void:
 		aim = list[n].v

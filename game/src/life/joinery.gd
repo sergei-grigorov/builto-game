@@ -49,6 +49,12 @@ func places(n: int) -> Array[Transform3D]:
 	var w := float(yard.o.get("w", 1.5))
 	var L := float(yard.o.get("l", 9.0))
 	var far := w + Scaffold.SWEEP + Scaffold.PAD + 1.9 if yard.wooded() else w * 1.25 + 2.9  # за лесами и за тропой вокруг них
+	# У склада лежат штабели, и к ним всё время ходят с ношей: козлы ставят за ними.
+	var heaps: Array[Vector3] = [yard.s.depot]
+	if yard.s.front.at != Vector3.INF:
+		heaps.append(yard.s.front.at)
+	elif G.flat(yard.s.depot - c).length() > Front.NEAR:
+		heaps.append(yard.stock())
 	var all := []
 	for e: float in [1.0, -1.0]:
 		for i in 7:
@@ -67,7 +73,7 @@ func places(n: int) -> Array[Transform3D]:
 	for q: Array in all:
 		if out.size() >= n:
 			break
-		if out.any(func(t: Transform3D) -> bool: return t.origin.distance_to(q[1]) < maxf(3.4, w * 1.3 + 1.2)) or benches.any(func(b: Dictionary) -> bool: return (b.xf as Transform3D).origin.distance_to(q[1]) < 3.4) or G.flat((q[1] as Vector3) - yard.s.depot).length() < 2.6:
+		if out.any(func(t: Transform3D) -> bool: return t.origin.distance_to(q[1]) < maxf(3.4, w * 1.3 + 1.2)) or benches.any(func(b: Dictionary) -> bool: return (b.xf as Transform3D).origin.distance_to(q[1]) < 3.4) or heaps.any(func(h: Vector3) -> bool: return G.flat((q[1] as Vector3) - h).length() < 4.6):
 			continue
 		out.append(Transform3D(Basis(x, Vector3.UP, side), q[1]))
 	if out.is_empty() and benches.is_empty():
@@ -495,8 +501,18 @@ func _move(j: Dictionary, dt: float) -> void:
 			# Через верх борта: поднимают, доводят над место и опускают.
 			var top := maxf(from.origin.y, to.origin.y) + (0.5 if j.op.item == "rib" else 1.0 + (j.op.size as Vector3).y)
 			var mid := Vector3(lerpf(from.origin.x, to.origin.x, 0.5), top, lerpf(from.origin.z, to.origin.z, 0.5))
-			var a := from.origin.lerp(mid, k)
-			n.global_transform = Transform3D(from.basis.orthonormalized().slerp(to.basis.orthonormalized(), smoothstep(0.05, 0.75, k)), a.lerp(mid.lerp(to.origin, k), k))
+			var a := from.origin.lerp(mid, k).lerp(mid.lerp(to.origin, k), k)
+			if not j.has("crest"):
+				j.crest = Scaffold.crest(yard.ship(), from.origin, to.origin)
+			if float(j.crest) > -INF:
+				# Вокруг уже леса: сперва вверх, над ними, и только потом к килю, а не сквозь настил.
+				var half: float = (j.op.size as Vector3).y * 0.5 if j.op.item in ["rib", "mast"] else 0.3
+				var over := maxf(top, float(j.crest) + half + 0.25)
+				span *= 1.5
+				k = clampf(float(j.t) / span, 0.0, 1.0)
+				a = from.origin.lerp(to.origin, smoothstep(0.35, 0.75, k))
+				a.y = lerpf(from.origin.y, over, smoothstep(0.0, 0.38, k)) if k < 0.6 else lerpf(over, to.origin.y, smoothstep(0.72, 1.0, k))
+			n.global_transform = Transform3D(from.basis.orthonormalized().slerp(to.basis.orthonormalized(), smoothstep(0.05, 0.75, k)), a)
 			if float(j.t) >= span:
 				Heap.cloud(to.origin - Vector3(0, minf((j.op.size as Vector3).y * 0.3, 1.0), 0), 0.8, "place_wood2")
 				finish(j)

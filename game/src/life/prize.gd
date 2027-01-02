@@ -308,7 +308,7 @@ func tick(dt: float) -> void:
 			_held = _held + dt if gap() < Raid.GAP else 0.0
 			if _held > 1.2:
 				_cross()
-			elif _t > 60.0:
+			elif _t > 90.0:
 				_drop(Lang.t("Канаты лопнули, не удержали"))
 		"loot":
 			if fight:
@@ -473,7 +473,7 @@ func _bring(sp: float, dt: float) -> void:
 	_side = 1.0 if (s.vessel.global_transform.affine_inverse() * mark.v.global_position).x >= 0.0 else -1.0
 	var w := _berth()
 	var far: Vector3 = w[0]
-	if far.length() > 22.0:
+	if far.length() > 14.0 + mark.v._len * 0.6:
 		# Издали идёт носом вперёд, а бортом встаёт уже рядом.
 		var me := (-mark.v.global_basis.z * Vector3(1, 0, 1)).normalized()
 		w[1] = clampf(me.signed_angle_to(far.normalized(), Vector3.UP), -1.0, 1.0) * 0.4
@@ -492,12 +492,15 @@ func _berth() -> Array:
 	var t := s.vessel.global_transform
 	var inv := t.affine_inverse()
 	var z := clampf((inv * v.global_position).z, -s.vessel._len * 0.12, s.vessel._len * 0.12)
-	var to := (t * Vector3(_side * ((s.vessel._wide + v._wide) * 0.5 + 0.7), 0, z) - v.global_position) * Vector3(1, 0, 1)
 	var fw := (-s.vessel.global_basis.z * Vector3(1, 0, 1)).normalized()
 	var me := (-v.global_basis.z * Vector3(1, 0, 1)).normalized()
 	if me.dot(fw) < 0.0:
 		fw = -fw
-	return [to, clampf(me.signed_angle_to(fw, Vector3.UP), -1.0, 1.0) * 0.5]
+	var turn := me.signed_angle_to(fw, Vector3.UP)
+	# Стоит поперёк - сперва разворачивают, не подпуская: иначе упрётся носом в наш борт, да так и останется.
+	var off := sin(minf(absf(turn), PI * 0.5)) * v._len * 0.5 + (1.5 if absf(turn) > 0.2 else 0.0)
+	var to := (t * Vector3(_side * ((s.vessel._wide + v._wide) * 0.5 + 0.7 + off), 0, z) - v.global_position) * Vector3(1, 0, 1)
+	return [to, clampf(turn * 1.5, -1.0, 1.0) * 0.5]
 
 
 # --- борт к борту

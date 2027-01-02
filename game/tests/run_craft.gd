@@ -19,6 +19,7 @@ func run(t: Node, seed_v: int) -> void:
 		b.slots[i] = {}
 	var s := G.folk.squad
 	O._hire(s, vil, 3)
+	s.mates[0].trade = "hunt"  # мастера здесь пробуют одного: повар при пустом запасе ушёл бы кормить своих
 	s.order({}, "stay", true)
 	s.depot = c + Vector3(3, 0, -4)
 	s.depot.y = G.world.top(s.depot.x, s.depot.z)

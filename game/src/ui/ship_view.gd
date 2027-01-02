@@ -51,7 +51,7 @@ signal made(m: Model)  # модель готова: пора показать о
 ## Всё, от чего зависит форма. Краски - отдельно.
 static func key_of(q: Dictionary) -> String:
 	var k := q.duplicate()
-	for e: String in ["paint", "rid", "model", "kind", "souls", "scaf", "heap", "hatches_", "on", "off", "redo", "sew", "holes", "some", "skip", "yes", "v"]:
+	for e: String in ["paint", "rid", "model", "kind", "souls", "scaf", "ask", "bare", "soon", "berth", "scaf_plan", "heap", "hatches_", "on", "off", "redo", "sew", "holes", "some", "skip", "yes", "v"]:
 		k.erase(e)
 	return var_to_str(k)
 

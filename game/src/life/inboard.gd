@@ -13,6 +13,7 @@ const MOST := 420  # клеток на один поиск: на линкоре 
 
 static var _walls := {"rid": 0, "n": -1, "seg": {}}  # где борт уже обшит выше пояса
 static var _maps := {"rid": 0, "t": 0}  # клетки, что уже прощупали
+static var _doors := {"rid": 0, "t": 0, "list": []}
 
 
 # --- что делают изнутри
@@ -92,6 +93,13 @@ static func ladders(s: Yard.Ship) -> Array[Build.Piece]:
 
 ## Двери корпуса для рабочих: {i - с какого настила лесов (-1 - с земли), pts - путь от него до места внутри, cost}. Перелазы и сходни.
 static func doors(s: Yard.Ship) -> Array:
+	var now := Time.get_ticks_msec()
+	if int(_doors.rid) != s.rid or now > int(_doors.t):
+		_doors = {"rid": s.rid, "t": now + 1500, "list": _find_doors(s)}
+	return _doors.list
+
+
+static func _find_doors(s: Yard.Ship) -> Array:
 	var out := []
 	var w := Scaffold.web(s.rid, s.xf.origin, s.len())
 	var seen := Scaffold._reachable(w, -1)
@@ -123,8 +131,9 @@ static func doors(s: Yard.Ship) -> Array:
 				if y + Shaped.KEEL.x * 0.5 > foot.y + 0.5 and y + Shaped.KEEL.x * 0.5 < float(p.data.brim) - 0.3:
 					stops.append(y + Shaped.KEEL.x * 0.5)
 			var from := -2
-			if not outer.is_empty():
-				var o := outer[0]
+			var near := outer.filter(func(l: Build.Piece) -> bool: return absf((back * l.xf.origin).x - head.x) < 0.6)
+			if not near.is_empty():
+				var o: Build.Piece = near[0]
 				from = -1
 				inn = PackedVector3Array([o.xf * Vector3(0, -o.size.y * 0.5 + 0.1, 0.28), o.xf * Vector3(0, o.size.y * 0.5 - 0.55, 0.28), over])
 			else:
@@ -274,6 +283,7 @@ static func _map(s: Yard.Ship) -> Dictionary:
 
 static func stale() -> void:
 	_maps.t = 0
+	_doors.t = 0
 
 
 ## Лестницы между палубами: [низ, верх], места, куда с них сходят.
@@ -669,6 +679,9 @@ static func rig(y: Shipyard, q: Person) -> Array:
 		var one := {"go": Vector3.INF, "high": true, "r": 1.0, "do": "build", "sure": true, "t": 2.0, "face": head, "carry": "", "undo": undo, "fn": func() -> void:
 			if k.data.k == "hop":
 				y.hop = {}
+			else:
+				for id: String in k.need:
+					need[id] = int(need.get(id, 0)) - int(k.need[id])  # эти жерди уже в деле
 			G.build.aloft = true
 			G.build.add("ladder", k.xf, k.size, (k.data as Dictionary).duplicate(true), true)
 			G.build.aloft = false
@@ -691,12 +704,20 @@ static func rig(y: Shipyard, q: Person) -> Array:
 		else:
 			# По той, что снаружи, до кромки, и оттуда опускает вторую внутрь.
 			var o: Dictionary = plan.out
-			var box := {"i": 0, "way": PackedVector3Array([(o.xf as Transform3D) * Vector3(0, -(o.size as Vector3).y * 0.5 + 0.1, 0.28), (o.xf as Transform3D) * Vector3(0, (o.size as Vector3).y * 0.5 - 1.0, 0.28)])}
-			steps.append({"go": Vector3.INF, "r": 1.0, "do": "", "t": 99.0, "carry": "beam", "high": true, "fn": Callable(), "ride": func(who: Person, dt: float) -> bool:
+			var box := {"i": 0, "t": 2.0, "way": PackedVector3Array([(o.xf as Transform3D) * Vector3(0, -(o.size as Vector3).y * 0.5 + 0.1, 0.28), (o.xf as Transform3D) * Vector3(0, (o.size as Vector3).y * 0.5 - 1.0, 0.28)])}
+			one.erase("face")
+			one.ride = func(who: Person, dt: float) -> bool:
+				# Стоит на перекладинах: пока ставит вторую, его держит лестница, а не пол.
 				var up := Scaffold._tread(who, box, dt, 1.2)
 				if who.global_position.y > G.world.top(who.global_position.x, who.global_position.z) + 0.3:
 					(who.brain as Mate).high = {"rid": s.rid, "lv": 0, "y": who.global_position.y, "t": 0.0}
-				return up})
+				if up:
+					box.t = float(box.t) - dt
+				if not up or float(box.t) > 0.0:
+					return false
+				(one.fn as Callable).call()
+				return true
+			one.carry = "beam"
 		steps.append(one)
 	return steps
 
@@ -715,12 +736,13 @@ static func unrig(y: Shipyard, q: Person, p: Build.Piece) -> Array:
 	var out := Scaffold._beside(p)
 	steps.append({"go": Vector3.INF if not st.is_empty() else out, "high": not st.is_empty(), "r": 1.6, "do": "cut", "sure": true, "t": 1.6, "face": head, "carry": "", "undo": undo, "fn": func() -> void:
 		y.hop = {}
-		if G.build.parts.get(p.id) != p:
-			return
-		var got := Scaffold.back(p)
-		G.build.remove(p.id)
-		for id: String in got:
-			y.s.add(id, int(got[id]))
+		for l in ladders(s) if st.is_empty() else [p]:  # без лесов снимают обе: наружная без внутренней ни к чему
+			if G.build.parts.get(l.id) != l:
+				continue
+			var got := Scaffold.back(l)
+			G.build.remove(l.id)
+			for id: String in got:
+				y.s.add(id, int(got[id]))
 		stale()
 		Scaffold.touch(s.rid)})
 	return steps

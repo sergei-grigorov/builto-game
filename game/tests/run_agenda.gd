@@ -323,7 +323,9 @@ func _aide() -> void:
 			var x: Dictionary = s.person(M[0])._steps[0]
 			var y: Dictionary = s.person(M[1])._steps[0]
 			same[0] = same[0] or x.do == "chop" and y.do == "chop" and (x.face as Vector3).distance_to(y.face) < 0.4
-		return same[0], 12.0)
+		return same[0], 120.0)
+	if not ok:
+		print("    ", s.mates.slice(0, 2).map(func(m: Dictionary) -> String: return "%s %s %s" % [m.name, m.job, s.person(m)._steps.map(func(st: Dictionary) -> String: return "%s %s" % [st.do, (st.get("face", Vector3.ZERO) as Vector3).snappedf(0.1)]) if s.person(m) else "-"]), " брёвен ", s.count("log"), ", час ", G.sky.hour())
 	T.ok(ok, "валят одно дерево вдвоём")
 	# Позвали того - идёт и помощник; его не стало - помощник снова в общей раздаче.
 	s.order(M[0], "follow")

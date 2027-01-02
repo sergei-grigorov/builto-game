@@ -785,6 +785,9 @@ static func _gangs(c: Dictionary) -> void:
 				var had: Build.Piece = c.had.get(key)
 				if had and int(had.data.g) != g:
 					continue
+				var hop: Build.Piece = c.had.get("hop" + SIDES[e])
+				if hop and absf((back * hop.xf.origin).x - (c.at[g].a.x + c.at[g].b.x) * 0.5) < 1.6:
+					continue  # здесь уже спускаются внутрь по лестнице
 				var q := _gang(c, g, float(c.lv[l]), top, floors, 1.0 if e == 0 else -1.0)
 				if q.is_empty():
 					continue
@@ -1462,10 +1465,13 @@ static func unlay(sq: Squad) -> String:
 		return Lang.t("Лесов рядом нет")
 	var rid := int(best.data.scaf)
 	var c := Vector3.ZERO
-	var all := standing(rid, best.xf.origin, 60.0)
+	var all := standing(rid, best.xf.origin, 130.0)
 	for p in all:
 		c += p.xf.origin / all.size()
-	sq.scaf = {"rid": rid, "at": c, "l": 40.0}
+	var far := 0.0
+	for p in all:
+		far = maxf(far, p.xf.origin.distance_to(c))
+	sq.scaf = {"rid": rid, "at": c, "l": maxf(40.0, far * 2.0 - 20.0)}
 	_settle(sq, c, null)
 	return ""
 
@@ -1479,7 +1485,7 @@ static func _settle(sq: Squad, c: Vector3, s: Yard.Ship) -> void:
 	z = (z * Vector3(1, 0, 1)).normalized()
 	if z.dot(me - c) < 0.0:
 		z = -z
-	var far := float(s.keel.data.get("w", 1.5)) + GAP + LANE + STAIR + 3.2 if s else maxf(7.0, G.flat(me - c).length())
+	var far := float(s.keel.data.get("w", 1.5)) + SWEEP + PAD + 3.2 if s else maxf(7.0, G.flat(me - c).length())
 	sq.lodge(c, Squad._ground(c + z * far), float(s.len()) if s else Vehicle.BOAT + 1.0)
 
 
@@ -1499,7 +1505,9 @@ static func _end(sq: Squad, job: String, what: String, kind := "ok") -> Array:
 		_glance.t = 0
 		if y.line.is_empty():
 			y._rest()
-	# Судно ещё строят - возвращаются к нему.
+	# Судно ещё строят - возвращаются к нему. Убрали леса - и то, что ждало, снова можно делать.
+	if job == "unscaf":
+		y.halt = false
 	sq._advance(job, "ship" if not y.line.is_empty() and not y.halt else sq._after())
 	return []
 
@@ -1589,6 +1597,17 @@ static func _whose(sq: Squad) -> Yard.Ship:
 	return sq.yard.frame() if "scaf" in sq.yard.line else sq.ship()
 
 
+## Верх лесов на пути от a до b: над ним и проносят шпангоут. -INF - там пусто.
+static func crest(s: Yard.Ship, a: Vector3, b: Vector3) -> float:
+	var top := -INF
+	if s == null:
+		return top
+	for p in standing(s.rid, s.xf.origin, s.len()):
+		if p.data.k in ["deck", "rail", "pole", "land"] and p.data.has("g") and G.flat(Geometry3D.get_closest_point_to_segment(Vector3(p.xf.origin.x, a.y, p.xf.origin.z), a, Vector3(b.x, a.y, b.z)) - p.xf.origin).length() < 2.6:
+			top = maxf(top, p.xf.origin.y + (p.size.x if p.data.k == "pole" else p.size.y) * 0.5)
+	return top
+
+
 ## Что ещё ставить. Чертёж считают раз; когда всё поставлено - сверяют заново, вдруг пока строили, судно подросло.
 static func _raise(sq: Squad, q: Person) -> Array:
 	var j := sq.scaf
@@ -1629,7 +1648,7 @@ static func _raise(sq: Squad, q: Person) -> Array:
 				rest[id] = int(rest.get(id, 0)) + int(e.need[id])
 	var z := s.xf.basis.z
 	# Штабели - за лестницами: раньше доски и жерди сваливали туда, где потом вставали стойки.
-	var far := float(s.keel.data.get("w", sq.yard.o.get("w", 1.5))) + SWEEP + PAD + 2.6
+	var far := float(s.keel.data.get("w", sq.yard.o.get("w", 1.5))) + SWEEP + PAD + 3.2
 	var way := sq.front.supply(q, "scaf", s.xf.origin + z * (far if (sq.depot - s.xf.origin).dot(z) >= 0.0 else -far), rest)
 	if not way.is_empty():
 		return way
@@ -1869,8 +1888,7 @@ static func done_by(j: Dictionary, at: Vector3) -> bool:
 
 
 ## Разбирают сверху вниз и в обратном порядке: перила, лестницы, доски, жерди. Пока на ярусе люди, его не трогают.
-## keep - места, где с лесов ещё работают: тогда снимают одни перила и подальше оттуда.
-static func _strike(sq: Squad, q: Person, keep: Array = []) -> Array:
+static func _strike(sq: Squad, q: Person) -> Array:
 	var j := sq.scaf
 	if not j.has("rid"):
 		var bad := unlay(sq)
@@ -1879,11 +1897,16 @@ static func _strike(sq: Squad, q: Person, keep: Array = []) -> Array:
 		j = sq.scaf
 	j.get_or_add("busy", {})
 	var all := standing(int(j.rid), j.at, float(j.l))
+	if j.has("only"):
+		all.assign(all.filter(func(p: Build.Piece) -> bool: return p.data.key in j.only))  # только то, что мешает спуску
 	if all.is_empty():
 		# Последние охапки ещё несут к складу: приказ исполнен, когда они там.
 		if int(j.get("out", 0)) > 0:
 			if Time.get_ticks_msec() < int(j.get_or_add("till", Time.get_ticks_msec() + 45000)):
 				return []
+		if j.has("only"):
+			sq.scaf = {}
+			return []
 		for id in G.build.structure.near(j.at, 40.0):
 			var p: Build.Piece = G.build.parts.get(id)
 			if p and p.data.get("form", "") == "keel" and int(p.data.get("rid", 0)) == int(j.rid):
@@ -1897,14 +1920,8 @@ static func _strike(sq: Squad, q: Person, keep: Array = []) -> Array:
 			return []
 	var top: int = rank.call(all[0])
 	var some: Array[Build.Piece] = []
-	if not keep.is_empty():
-		if top % 100 != int(PEEL.rail):
-			return []
-		all.assign(all.filter(func(p: Build.Piece) -> bool: return keep.all(func(o: Vector3) -> bool: return G.flat(p.xf.origin - o).length() > APART)))
 	for p in all:
 		var r: int = rank.call(p)
-		if not keep.is_empty() and r != top:
-			break
 		if some.size() >= BATCH or not some.is_empty() and r != rank.call(some[0]):
 			break
 		if not j.busy.has(p.data.key) and (some.is_empty() or p.xf.origin.distance_to(some[0].xf.origin) < 7.5) and (r == top or _loose(p, r, top, all, rank)):
@@ -2129,6 +2146,96 @@ static func _through(r: Rect2, a: Vector2, b: Vector2) -> bool:
 # --- спуск на воду
 
 
+static var _bar := {"rid": 0, "t": 0, "list": []}
+
+
+## Что из лесов мешает спуску: сходни и лестницы через борт и те пролёты, сквозь которые пройдёт корпус, пока сойдёт к воде, - за кормой или
+## перед носом, смотря чем он спускается. Остальное стоит в стороне от хода судна, его не трогают. Пусто - можно спускать.
+static func blocking(s: Yard.Ship) -> Array:
+	if s == null or s.host != null or s.stations.is_empty():
+		return []
+	var now := Time.get_ticks_msec()
+	if int(_bar.rid) != s.rid or now > int(_bar.t):
+		_bar = {"rid": s.rid, "t": now + 1200, "list": _in_way(s)}
+	return (_bar.list as Array).filter(func(p: Build.Piece) -> bool: return G.build.parts.get(p.id) == p)
+
+
+static func _in_way(s: Yard.Ship) -> Array:
+	var all := standing(s.rid, s.xf.origin, s.len())
+	if all.is_empty():
+		return []
+	# Куда оно пойдёт: вниз по полозьям, а нет их - к низкому концу.
+	var sl := Slip.close(s.xf.origin, 14.0)
+	var d := signf((sl.dir as Vector3).dot(s.xf.basis.x)) if not sl.is_empty() else 0.0
+	if d == 0.0:
+		var ends := [s.xf * Vector3(s.len() * 0.5 + 5.0, 0, 0), s.xf * Vector3(-s.len() * 0.5 - 5.0, 0, 0)]
+		d = 1.0 if G.world.top(ends[0].x, ends[0].z) < G.world.top(ends[1].x, ends[1].z) else -1.0
+	# Полуширина корпуса со всем, что торчит: по месту вдоль киля и по высоте через четверть метра.
+	var tall := 0.0
+	for st in s.stations:
+		tall = maxf(tall, Inboard.brim(st))
+	var n := ceili((tall + 3.0) / 0.25)
+	var cuts := []
+	for st in s.stations:
+		var w := PackedFloat32Array()
+		w.resize(n)
+		for i in n:
+			w[i] = Shaped.breadth(st, minf(i * 0.25, Inboard.brim(st))) + 0.10 if i * 0.25 < Inboard.brim(st) + 0.3 else 0.0
+		cuts.append([float(st.x), w])
+	var back := s.xf.affine_inverse()
+	for p in s.other:
+		if p.data.get("form", "") in ["balcony", "turret", "mech", "figure", "boat"]:
+			var o := back * p.xf.origin
+			var w := PackedFloat32Array()
+			w.resize(n)
+			for i in range(maxi(0, int((o.y - p.size.y * 0.5) / 0.25)), mini(n, int((o.y + p.size.y * 0.5) / 0.25) + 1)):
+				w[i] = absf(o.z) + maxf(p.size.x, p.size.z) * 0.5
+			cuts.append([o.x, w])
+	var bays := {}  # пролёт -> мешает ли
+	var bad := {}
+	for p in all:
+		if p.data.k == "run":
+			bays.get_or_add(int(p.data.g), false)
+	for p in all:
+		if p.data.k in ["gang", "hop", "lean"]:
+			bad[p.id] = p
+			continue
+		var t := back * p.xf
+		var lo := Vector3(INF, INF, INF)
+		var hi := -lo
+		for i in 8:
+			var v := t * (p.size * 0.5 * Vector3(1 if i & 1 else -1, 1 if i & 2 else -1, 1 if i & 4 else -1))
+			lo = lo.min(v)
+			hi = hi.max(v)
+		var near := 0.0 if lo.z * hi.z < 0.0 else minf(absf(lo.z), absf(hi.z))
+		var hit := false
+		for c: Array in cuts:
+			if (t.origin.x - float(c[0])) * d < -0.5:
+				continue  # эта часть корпуса мимо не пройдёт
+			for i in range(maxi(0, int(lo.y / 0.25)), mini(n, int(hi.y / 0.25) + 1)):
+				hit = hit or float(c[1][i]) > near
+		if not hit:
+			continue
+		for g: int in _bays_of(p):
+			bays[g] = true
+	# Пролёт снимают целиком, со всеми ярусами: половина настила без стоек висела бы в воздухе.
+	for p in all:
+		if bad.has(p.id):
+			continue
+		var own := _bays_of(p).filter(func(g: int) -> bool: return bays.has(g))
+		if p.data.k == "stair" and bays.get(int(p.data.f), false) or not own.is_empty() and own.all(func(g: int) -> bool: return bays[g]):
+			bad[p.id] = p
+	return bad.values()
+
+
+## Какие пролёты держит эта деталь: стойка и поперечина - оба соседних, остальное - свой.
+static func _bays_of(p: Build.Piece) -> Array:
+	var g := int(p.data.g)
+	if p.data.k == "pole" and not p.data.has("lane") or p.data.k == "cross":
+		return [g - 1, g] if g != 100 and g != 0 else [g]
+	return [g]
+
+
 ## Стоят ли вокруг судна леса.
 static func around(p: Build.Piece) -> bool:
 	var rid := int(p.data.get("keel", p.data.get("rid", 0)))
@@ -2137,11 +2244,12 @@ static func around(p: Build.Piece) -> bool:
 
 ## Спускают судно, а леса ещё стоят: первый раз остановить и сказать, второй раз подряд - так и быть.
 static func holds(p: Build.Piece) -> bool:
-	if not around(p):
-		return false
+	var s := Yard.ship_of(p)
+	if s == null or blocking(s).is_empty():
+		return false  # леса стоят в стороне от хода судна: пусть стоят
 	var rid := int(p.data.get("keel", p.data.get("rid", 0)))
 	if int(_asked.rid) == rid and Time.get_ticks_msec() < int(_asked.t):
 		return false
 	_asked = {"rid": rid, "t": Time.get_ticks_msec() + 9000}
-	G.say(Lang.t("Вокруг судна леса: сперва убери леса. Прикажи отряду «Разобрать леса» или нажми ещё раз, чтобы спустить так"), "bad")
+	G.say(Lang.t("Спуску мешают леса: прикажи отряду «Разобрать леса» или нажми ещё раз, чтобы спустить так"), "bad")
 	return true

@@ -29,8 +29,11 @@ static func put(a: Agenda, m: Dictionary, to: Dictionary) -> String:
 	if to.has("off"):
 		_after(a, m, to)
 	else:
-		if m.has("off"):
-			m.erase("off")
+		m.erase("off")
+		var e := _deed(a, to)
+		if not e.is_empty() and not e.job in Agenda.FIXED:
+			a._put(m, e)  # к нему сразу, пока он при том же деле
+		elif str(m.job) in Agenda.REST:
 			a._base(m)
 		a._call(m)
 	a.ver += 1

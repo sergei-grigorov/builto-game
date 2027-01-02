@@ -24,7 +24,7 @@ var s: Squad
 var on := false  # приказ «Починить пробоины» в силе
 var leaks: Array = []
 var chores: Array = []  # кто чем занят: {m, k, ...}
-var woods := false  # леса ставили ради ремонта, после него их и разберут
+var woods := false  # леса ставили ради ремонта
 var _key := []
 var _said: Dictionary = {}
 var _stairs := {"dir": 0, "in": [], "t": 0}
@@ -1670,20 +1670,11 @@ func work(q: Person) -> Array:
 			continue
 		return _shore(q, y, l)
 	if not _busy.is_empty():
-		# Последнюю доску пришивает другой: пока снимают перила там, где людей уже нет, а лестницы и настил не трогают.
-		if not woods or Scaffold.standing(y.rid, y.xf.origin, y.len()).is_empty():
-			return []
-		if not s.scaf.has("rid"):
-			s.scaf = {"rid": y.rid, "at": y.xf.origin, "l": 40.0}
-		return Scaffold._strike(s, q, list.map(func(l: Dictionary) -> Vector3: return y.xf * (l.at as Vector3)))
+		return []  # последнюю доску пришивает другой
 	unbag(y)
-	if woods and not Scaffold.standing(y.rid, y.xf.origin, y.len()).is_empty():
-		if not s.scaf.has("rid"):
-			s.scaf = {"rid": y.rid, "at": y.xf.origin, "l": 40.0}
-		return Scaffold._strike(s, q)
-	woods = false
 	s.scaf = {}
-	G.say(Lang.t("%s: борт зашит новыми досками, мешки убраны. Можно спускать") % s.word(), "ok")
+	G.say(Lang.t("%s: борт зашит новыми досками, мешки убраны. Можно спускать") % s.word() + (Lang.t(". Леса стоят, пока не велишь разобрать") if woods and not Scaffold.standing(y.rid, y.xf.origin, y.len()).is_empty() else ""), "ok")
+	woods = false
 	s._advance("mend", s._after())
 	return []
 

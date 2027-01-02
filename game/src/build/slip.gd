@@ -276,7 +276,7 @@ static func hint(p: Build.Piece) -> String:
 		return ""
 	if p.id in d.props:
 		var n: int = (d.props as Array).size()
-		var woods := Lang.t(". Вокруг леса: сперва убери леса") if (d.hull as Dictionary).keys().any(func(i: int) -> bool: return G.build.parts.has(i) and (G.build.parts[i] as Build.Piece).item == "keel" and Scaffold.around(G.build.parts[i])) else ""
+		var woods := Lang.t(". Спуску мешают леса: вели их разобрать") if (d.hull as Dictionary).keys().any(func(i: int) -> bool: return G.build.parts.has(i) and (G.build.parts[i] as Build.Piece).item == "keel" and not Scaffold.blocking(Yard.ship_of(G.build.parts[i])).is_empty()) else ""
 		return (Lang.t("Подпорка: выбьешь - судно пойдёт в воду") if n <= 2 else Lang.t("Подпорка: держит судно, всего их %d") % n) + woods
 	if p.id in d.rails:
 		return Lang.t("Полоз стапеля. Подпорок осталось: %d") % (d.props as Array).size()

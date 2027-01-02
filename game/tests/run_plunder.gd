@@ -476,6 +476,15 @@ func _watch(limit: float, until: Array) -> Dictionary:
 		seen.fight = seen.fight or p.fight
 		if seen.steps.is_empty() or seen.steps[-1] != p.step:
 			seen.steps.append(p.step)
+			if DisplayServer.get_name() != "headless":
+				await T.sec(3.0)
+				if not p.on():
+					break
+				var d := p.mark.v.global_position + Vector3(0, 1.0, 0) - G.player.eye()
+				G.player.yaw = atan2(-d.x, -d.z)
+				G.player.pitch = -0.18
+				await T.sec(0.4)
+				await T.shot("plunder_" + p.step if p.on() else "plunder_end")
 		var over := 0
 		for m: Dictionary in C.mates:
 			var q := C.person(m)

@@ -392,8 +392,8 @@ func _done() -> void:
 			s.breaker.job.hurt = 0.0  # остов уже не дом
 	elif woods:
 		s.scaf = {}
-		if Scaffold.unlay(s) == "":
-			s.order({}, "unscaf", true)
+		if not Scaffold.standing(0, s.depot, 60.0).is_empty():
+			G.say(Lang.t("%s: леса стоят, пока не велишь разобрать") % s.word())
 
 
 # --- деталь

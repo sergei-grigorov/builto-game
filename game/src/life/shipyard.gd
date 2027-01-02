@@ -135,7 +135,7 @@ func soon(y: Yard.Ship) -> Yard.Ship:
 
 ## Ставят ли леса без отдельного приказа: судну крупнее шлюпки, и если игрок не велел обойтись без них.
 func wooded() -> bool:
-	return float(o.get("l", 0.0)) > Vehicle.BOAT and not (o.get("skip", {}) as Dictionary).has("scaf")
+	return float(o.get("l", 0.0)) > Vehicle.BOAT and not (o.get("skip", {}) as Dictionary).has("scaf") and not o.has("bare")
 
 
 ## Какие леса ставить: как велел игрок, а не велел никак - с обоих бортов, вокруг носа и кормы, до самого верха.
@@ -155,6 +155,10 @@ func _call_woods() -> void:
 		var d := Scaffold.plan(y, woods_opt(), soon(y))
 		if d.bad != "" or (d.parts as Array).is_empty():
 			return
+	_queue_woods()
+
+
+func _queue_woods() -> void:
 	o.on.scaf = true
 	var i := 0
 	while i < line.size() and line[i] in ["slip", "keel", "ribs"]:
@@ -222,6 +226,9 @@ func set_opt(k: String, v: Variant) -> void:
 func want(st: String, first := false, call := true) -> String:
 	o.on[st] = true
 	(o.get("skip", {}) as Dictionary).erase(st)
+	_unask()
+	if st == "scaf":
+		o.erase("bare")
 	_said.clear()
 	lack.erase(st)
 	_empty.erase(st)
@@ -244,6 +251,8 @@ func want(st: String, first := false, call := true) -> String:
 
 ## Всё судно по порядку, кроме пропущенного и того, чего у образца нет.
 func whole() -> void:
+	_unask()
+	o.erase("bare")
 	line.clear()
 	lack.clear()
 	_empty.clear()
@@ -304,8 +313,12 @@ func shift(st: String, d: int) -> void:
 func cancel(st: String) -> void:
 	line.erase(st)
 	if st == "scaf":
+		if not (o.get("off", {}) as Dictionary).has("scaf"):
+			o.bare = true  # от лесов отказались: сами они больше в очередь не встают
 		s.scaf = {}
 		(o.get("off", {}) as Dictionary).erase("scaf")
+	if line.is_empty():
+		_unask()
 	_unheap(st)
 	if shop:
 		for j: Dictionary in shop.jobs.duplicate():
@@ -320,6 +333,10 @@ func skip(st: String) -> void:
 	var k: Dictionary = o.get_or_add("skip", {})
 	if k.has(st):
 		k.erase(st)
+		if st == "scaf":
+			_unask()
+			o.erase("bare")
+			_call_woods()
 	else:
 		k[st] = true
 		if int(have.get(st, 0)) == 0:
@@ -654,6 +671,7 @@ func _done(d: Draft, r: Draft, real: bool, rid: int) -> void:
 			todo.helm = (todo.helm as Array).filter(func(e: Dictionary) -> bool: return e.op != "steer")
 		_count = _pieces()
 	_roofs_t = 0
+	_held.clear()
 	if _old and not rough.is_empty():
 		_old = false
 		_call_woods()
@@ -848,6 +866,12 @@ func _finished(st: String) -> void:
 		replan()  # остальные места свободны и ждут своего приказа
 	var next := follow(st)
 	G.say(Lang.t("%s: %s - готово") % [s.word(), Lang.low(Draft.NAME[st])] + (Lang.t(". Дальше по приказу: %s") % Lang.low(Draft.NAME[line[0]]) if not line.is_empty() else Lang.t(". Можно начинать: %s. Ждём приказа") % Lang.low(Draft.NAME[next]) if next != "" else Lang.t(". Ждём приказа")), "ok")
+	if st in ["deck", "fore", "aft"] and wooded() and (o.on as Dictionary).has("scaf") and not "scaf" in line and not line.is_empty() and _woods():
+		# Палуба легла, борт подрос: леса доводят до неё сходнями и доверху.
+		var y := ship()
+		if y and not (Scaffold.plan(y, woods_opt(), soon(y)).parts as Array).is_empty():
+			line.push_front("scaf")
+			ver += 1
 	if line.is_empty():
 		_rest()
 
@@ -1036,6 +1060,8 @@ func _work(q: Person) -> Array:
 	var joined := _join(q)
 	if not joined.is_empty():
 		return joined
+	if stands():
+		return []  # и впрок не запасают: чем кончится стройка, ещё не решено
 	var y := ship()
 	var stuck := ""
 	var stores := _keep_up(q)
@@ -1077,7 +1103,7 @@ func _work(q: Person) -> Array:
 		if st == "launch":
 			if line[0] != "launch" and line.any(func(k: String) -> bool: return k != "launch" and not lack.has(k)):
 				continue  # спускают, когда всё остальное сделано
-			return _clear_woods(q) if _woods() else _push_off(q)
+			return _clear_way(q) if not Scaffold.blocking(y).is_empty() or s.scaf.has("only") else _push_off(q)
 		var r := _stage(q, st)
 		if not r.is_empty():
 			return _on_part(q, st, r)
@@ -1120,7 +1146,7 @@ func _keep_up(q: Person) -> Array:
 		return []
 	var share := maxi(1, roundi(n * 0.34))
 	var need := {"log": 0, "plank": 0, "stick": 0}
-	for st: String in line:
+	for st: String in _live():
 		var w: Dictionary = state(st).need
 		for id: String in need:
 			need[id] = int(need[id]) + int(w.get(id, 0))
@@ -1145,6 +1171,8 @@ func host_far() -> bool:
 
 ## Очередная деталь этапа или материал к ней.
 func _stage(q: Person, st: String) -> Array:
+	if asks() and _held.has(st):
+		return []  # ждёт, что игрок решит о лесах
 	var list: Array = todo.get(st, [])
 	var ph := 99
 	for e: Dictionary in list:
@@ -1158,6 +1186,7 @@ func _stage(q: Person, st: String) -> Array:
 	var y := ship()
 	var open := -1  # можно ли уже попасть внутрь корпуса
 	var jam := false
+	var bare := false  # есть то, до чего без лесов не достать
 	var looked := 0
 	for e: Dictionary in list:
 		if e.op == "guess" or int(e.ph) != ph or e.get("wait", false) or int(e.get("id", 0)) < 0:
@@ -1165,6 +1194,9 @@ func _stage(q: Person, st: String) -> Array:
 		var miss := _short(_price(e))
 		if Inboard.behind(y, e):
 			# Борт обшит: к этой детали идут внутрь, через борт, а не сквозь него.
+			if not woods and _needs_woods(y, e):
+				bare = true
+				continue
 			if Inboard.blocks(y, e):
 				jam = true
 				continue
@@ -1174,12 +1206,12 @@ func _stage(q: Person, st: String) -> Array:
 				var r := _ladder(q)
 				if not r.is_empty():
 					return r
-				if woods or _rigs():
+				if woods or _rigs() or _hop_no < 4:
 					continue  # леса ещё не доросли до кромки или лестницу уже ставят
 			elif miss == "":
 				# Встать рядом пока не на что - сперва кладут соседнее.
 				var now_ := Time.get_ticks_msec()
-				if int(e.get("rest", 0)) > now_ or looked > 2:
+				if int(e.get("rest", 0)) > now_ or looked > 1:
 					continue
 				looked += 1
 				e.st_ = Inboard.stand(y, (e.xf as Transform3D).origin, Vector3.INF, int(e.get("nope", 0)) > 1)
@@ -1188,6 +1220,9 @@ func _stage(q: Person, st: String) -> Array:
 					e.rest = now_ + 4000
 					continue
 		elif woods and _too_high(e):
+			continue
+		if not woods and _needs_woods(y, e):
+			bare = true
 			continue
 		if miss == "":
 			if Joinery.heavy(e):
@@ -1208,6 +1243,9 @@ func _stage(q: Person, st: String) -> Array:
 			continue
 		if first.is_empty():
 			first = {"id": miss, "need": _price(e)}
+	if first.is_empty() and bare:
+		_ask(st)  # всё, до чего доставали, сделано или в работе
+		return []
 	if first.is_empty():
 		# Остались доски, на которых стоит лестница: её убирают и ставят на готовый настил.
 		return _ladder(q, true) if jam and not _flight.values().any(func(f: Dictionary) -> bool: return f.st == st) else []
@@ -1227,8 +1265,107 @@ func _stage(q: Person, st: String) -> Array:
 	return []
 
 
+var _held := {}  # этапы, где осталось только то, до чего без лесов не достать
+var _bare := {"k": -1, "v": false}
+
+
+## Нужны ли этой детали леса, которых нет: она выше, чем достают, или за обшитым бортом, а хода внутрь нет. Судну, которому леса ни к чему,
+## низкому, хватает приставной лестницы.
+func _needs_woods(y: Yard.Ship, e: Dictionary) -> bool:
+	if y == null or y.len() <= Vehicle.BOAT or Joinery.heavy(e) or e.op in ["bring", "steer", "boat", "canvas", "rig", "unrig"]:
+		return false
+	if Inboard.behind(y, e):
+		if Inboard.entered(y):
+			return false
+	else:
+		var st := Inboard._station(y, float(e.x))
+		if float(e.y) > Inboard.brim(st) + 1.5 or not _too_high(e):
+			return false  # на мачтах работают с вант, а до прочего дотягиваются
+	# Поставлены ли уже все леса, какие тут бывают: помнят, пока не прибавилось ни жерди, ни шпангоута.
+	if Time.get_ticks_msec() > int(_bare.get("t", 0)):
+		_bare.t = Time.get_ticks_msec() + 2000
+		var k := hash([y.rid, y.ribs.size(), Scaffold.standing(y.rid, y.xf.origin, y.len()).size()])
+		if int(_bare.k) != k:
+			var d := Scaffold.plan(y, {"own": true}, soon(y))
+			_bare.merge({"k": k, "v": d.bad == "" and (d.parts as Array).size() > 12}, true)
+	return _bare.v
+
+
+## Дальше без лесов не построить. Не отказывался от них игрок - ставят сами, отказался - говорят один раз и ждут, что он решит.
+func _ask(st: String) -> void:
+	_held[st] = true
+	var opt := woods_opt()
+	if wooded() and int(opt.get("sides", 0)) == 0 and int(opt.get("tiers", 0)) == 0:
+		if int(_bare.get("tried", -1)) == int(_bare.k):
+			_bare.v = false  # всё, что можно, уже стоит: дальше дотягиваются как есть
+		elif not "scaf" in line:
+			_bare.tried = _bare.k
+			_queue_woods()
+			ver += 1
+		return
+	if o.has("ask"):
+		return
+	o.ask = st
+	ver += 1
+	G.say("%s: %s" % [s.word(), Lang.low(ask_text())], "bad")
+
+
+## Этапы, где сейчас есть что делать: остановленный в ожидании лесов материала не копит.
+func _live() -> Array:
+	return line if not asks() else line.filter(func(st: String) -> bool: return not _held.has(st))
+
+
+func _unask() -> void:
+	o.erase("ask")
+	_held.clear()
+
+
+## Ждёт ли стройка ответа игрока: «Продолжить с лесами» или «Отменить стройку».
+func asks() -> bool:
+	return o.has("ask")
+
+
+## Стоит ли из-за этого вся стройка: этапов, где есть что делать, не осталось. Людей она тогда не держит, они берутся за другие приказы.
+func stands() -> bool:
+	return asks() and _live().all(func(st: String) -> bool: return st == "launch" or lack.has(st) or st != "slip" and st != "keel" and _why(st) != "")
+
+
+func ask_text() -> String:
+	return Lang.t("Без лесов дальше строить нельзя: с земли не достать и внутрь не войти")
+
+
+## Ответ: ставить леса и строить дальше.
+func with_woods() -> String:
+	_unask()
+	(o.get("skip", {}) as Dictionary).erase("scaf")
+	o.erase("bare")
+	o.erase("scaf")  # с обоих бортов и доверху: меньшего как раз и не хватило
+	s.scaf = {}
+	if not "scaf" in line:
+		_queue_woods()
+	hands("ship")
+	replan()
+	ver += 1
+	return Lang.t("%s: ставим леса и строим дальше") % s.word()
+
+
+## Ответ: стройку бросить. Недострой и леса остаются стоять, люди свободны. Достроить можно потом, обычным приказом.
+func quit() -> String:
+	_unask()
+	for st: String in line.duplicate():
+		cancel(st)
+	o.erase("bare")
+	_rest()
+	for m: Dictionary in s.mates:
+		m.erase("lull")
+	halt = false
+	ver += 1
+	return Lang.t("%s: стройку бросаем. Что построено, стоит, пока не велишь разобрать") % s.word()
+
+
 var hop := {}  # кто сейчас ставит или убирает лестницу через борт: {q, need}
 var _hop_at := 0
+var _hop_no := 0  # сколько раз подряд её некуда было поставить
 
 
 func _rigs() -> bool:
@@ -1243,7 +1380,9 @@ func _ladder(q: Person, off := false) -> Array:
 		return []
 	_hop_at = Time.get_ticks_msec() + 2000
 	if not off:
-		return Inboard.rig(self, q)
+		var r := Inboard.rig(self, q)
+		_hop_no = _hop_no + 1 if r.is_empty() else 0
+		return r
 	if s.mates.any(func(m: Dictionary) -> bool: return s.person(m) != null and (s.person(m).brain as Mate).high.has("in")):
 		return []  # внутри ещё люди
 	for p in Inboard.ladders(ship()):
@@ -1377,7 +1516,7 @@ func _ahead(q: Person) -> Array:
 	if s.agenda.lean:
 		return []  # впрок - когда и на других делах рук хватает
 	var need := {}
-	for st: String in line:
+	for st: String in _live():
 		if lack.has(st):
 			continue
 		var w := state(st)
@@ -1411,6 +1550,7 @@ func _back(e: Dictionary) -> void:
 	if f.is_empty():
 		return
 	_flight.erase(key(e))
+	_held.erase(e.st)
 	for id: String in f.need:
 		s.add(id, int(f.need[id]))
 	if todo.has(e.st) and not e.get("stock", false):
@@ -1442,7 +1582,12 @@ func _stack(q: Person) -> Array:
 					for id: String in e.need:
 						_wants[id] = int(_wants.get(id, 0)) + int(e.need[id])
 			break
-	return s.front.supply(q, "yard", aside(at, s.depot, Scaffold.SWEEP + Scaffold.PAD + 2.6 if wooded() or _woods() else 2.6), _wants) if not _wants.is_empty() else []
+	return s.front.supply(q, "yard", stock(), _wants) if not _wants.is_empty() else []
+
+
+## Где у борта лежат подвезённые штабели: за лесами и тропой вокруг них.
+func stock() -> Vector3:
+	return aside(at, s.depot, Scaffold.SWEEP + Scaffold.PAD + 3.2 if wooded() or _woods() else 2.6)
 
 
 ## Мелкое: взять со склада, поднести к борту и прибить. Досок - охапкой, рядом лежащие места разом.
@@ -1481,7 +1626,7 @@ func _fix(q: Person, e: Dictionary, list: Array) -> Array:
 			continue
 		if Inboard.behind(y, k) != inner or inner and Inboard.blocks(y, k):
 			continue
-		if not inner and woods and Scaffold.stand(y, (k.xf as Transform3D).origin).is_empty() != up.is_empty() or not inner and "scaf" in line and _too_high(k):
+		if not inner and woods and Scaffold.stand(y, (k.xf as Transform3D).origin).is_empty() != up.is_empty() or not inner and "scaf" in line and _too_high(k) or not "scaf" in line and _needs_woods(y, k):
 			continue  # одно с земли, другое с лесов: это две разные охапки. И выше, чем пока достают, в охапку не берут
 		if e.op in ["add", "reclad"]:
 			var sum := cost.duplicate()
@@ -1523,7 +1668,8 @@ func _fix(q: Person, e: Dictionary, list: Array) -> Array:
 		_hold(k, own)
 		_flight[key(k)].who = -1  # чьё дело, запишет work
 		var c := (k.xf as Transform3D).origin
-		if i > 0 and not up.is_empty():
+		var near := inner and i > 0 and G.flat(c - (up.at as Vector3)).length() < 2.0 and c.y - float(up.at.y) < 2.0 and c.y - float(up.at.y) > -1.0 and G.flat(c - (up.at as Vector3)).length() > 0.3
+		if i > 0 and not up.is_empty() and not near:
 			var to := Inboard.stand(y, c, up.at) if inner else Scaffold.stand(y, c)  # соседнее место: перейти по настилу
 			if not to.is_empty() and (to.at as Vector3).distance_to(up.at) > 0.35:
 				up = to
@@ -1767,22 +1913,19 @@ func _why_launch() -> String:
 	return ""
 
 
-## Леса у корпуса, кто бы их ни ставил: перед спуском их разбирают.
+## Стоят ли у корпуса леса, кто бы их ни ставил.
 func _woods() -> bool:
 	var y := ship()
 	return y != null and not Scaffold.standing(y.rid, y.xf.origin, y.len()).is_empty()
 
 
-## Спускать мешают леса. Приказ о спуске есть - разбирают их сами: тем же этапом, что и по приказу, сверху вниз, материал в запас.
-func _clear_woods(q: Person) -> Array:
+## Велено спускать: снимают сходни, лестницы через борт и леса на пути судна, а прочие стоят, пока не велят их разобрать.
+func _clear_way(q: Person) -> Array:
 	var y := ship()
-	(o.get_or_add("off", {}) as Dictionary).scaf = false
-	s.scaf = {"rid": y.rid, "at": y.xf.origin, "l": y.len()}
-	if not "scaf" in line:
-		line.insert(line.find("launch"), "scaf")
-	ver += 1
-	G.say(Lang.t("%s: перед спуском разбираем леса") % s.word())
-	return Scaffold.stage(s, q)
+	if not s.scaf.has("only"):
+		s.scaf = {"rid": y.rid, "at": y.xf.origin, "l": y.len(), "only": Scaffold.blocking(y).map(func(p: Build.Piece) -> String: return p.data.key)}
+		G.say(Lang.t("%s: убираем сходни и леса на пути судна, остальные постоят") % s.word())
+	return Scaffold._strike(s, q)
 
 
 func _push_off(q: Person) -> Array:
@@ -1799,8 +1942,8 @@ func _push_off(q: Person) -> Array:
 ## Подпорки прочь: все отходят, судно идёт на воду ровно таким, каким его собрали.
 func launch() -> String:
 	var why := _why_launch()
-	if why == "" and _woods():
-		why = Lang.t("сперва убери леса")
+	if why == "" and not Scaffold.blocking(ship()).is_empty():
+		why = Lang.t("спуску мешают леса")
 	if why != "":
 		return why
 	var k := keel()
@@ -2293,7 +2436,7 @@ func _stall() -> void:
 	if not _refused or s.seeking() or not s.trips.list.is_empty():
 		return
 	_refused = false
-	if "scaf" in line and (o.get("off", {}) as Dictionary).has("scaf"):
+	if "scaf" in line and (o.get("off", {}) as Dictionary).has("scaf") or s.scaf.has("only"):
 		return  # ждут, пока с яруса слезут: это не простой
 	_quiet += 1
 	if _quiet < 5:
@@ -2307,7 +2450,7 @@ func _stall() -> void:
 			return
 	halt = true
 	_again_at = G.sky.time + 0.08
-	for st: String in line:
+	for st: String in line if not asks() else []:  # о лесах уже сказали
 		var w := _why_launch() if st == "launch" else _why(st)
 		if w != "":
 			G.say(Lang.t("%s: %s ждёт, %s") % [s.word(), Lang.low(Draft.NAME[st]), w], "bad")
@@ -2325,7 +2468,7 @@ func _recall() -> void:
 	for m: Dictionary in free:
 		if m.job != then:
 			m.erase("lull")
-	if G.sky.time < _again_at or line.all(func(st: String) -> bool: return (_why_launch() if st == "launch" else _why(st)) != "" or lack.has(st)):
+	if G.sky.time < _again_at or line.all(func(st: String) -> bool: return (_why_launch() if st == "launch" else _why(st)) != "" or lack.has(st) or _held.has(st) and asks()):
 		return
 	halt = false
 	for m: Dictionary in free:
@@ -2419,8 +2562,12 @@ func _far_step() -> bool:
 		for e: Dictionary in list:
 			if e.op != "guess" and int(e.get("id", 0)) >= 0 and not e.get("wait", false):
 				ph = mini(ph, int(e.ph))
+		var bare := false
 		for e: Dictionary in list:
 			if e.op == "guess" or int(e.ph) != ph or e.get("wait", false) or int(e.get("id", 0)) < 0:
+				continue
+			if _needs_woods(ship(), e):
+				bare = true
 				continue
 			var need := _price(e)
 			if not need.keys().all(func(id: String) -> bool: return s.count(id) >= int(need[id]) or can_make(id)):
@@ -2436,6 +2583,8 @@ func _far_step() -> bool:
 			exec(e)
 			_after(st)
 			return true
+		if bare:
+			_ask(st)
 		if left(st) == 0:
 			replan()
 			return false

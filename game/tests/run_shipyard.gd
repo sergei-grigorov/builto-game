@@ -938,8 +938,20 @@ func _saved(t: Node) -> void:
 	var s2 := Squad.new()
 	s2.restore(d)
 	var y2 := s2.yard
-	t.ok(y2.line == ["skin", "deck"] and int(y2.o.rid) == int(y.o.rid) and y2.o.clad.low == "plank", "очередь и заказ в записи: %s" % str(y2.line))
+	t.ok(y2.line == ["scaf", "skin", "deck"] and int(y2.o.rid) == int(y.o.rid) and y2.o.clad.low == "plank", "очередь и заказ в записи: %s" % str(y2.line))
 	t.ok(s2.count("plank") >= planks, "доски из рук вернулись в запас: %d и %d" % [s2.count("plank"), planks])
+	# Запись прежней сборки: о лесах в ней ни слова, а борт не дошит - они встают в очередь сами. Пропустил их игрок - не встают.
+	for skip: bool in [false, true]:
+		var old: Dictionary = d.duplicate(true)
+		(old.yard as Dictionary).erase("woods")
+		old.yard.line = ["skin", "deck"]
+		if skip:
+			old.yard.o.skip = {"scaf": true}
+		var s3 := Squad.new()
+		s3.restore(old)
+		s3.yard.now = true
+		s3.yard.replan()
+		t.ok(s3.yard.line == (["skin", "deck"] if skip else ["scaf", "skin", "deck"]), "прежняя запись, леса %s: %s" % ["пропущены" if skip else "не упомянуты", s3.yard.line])
 	# Дальше - без игрока: он ушёл, работа идёт по часам.
 	G.folk.squad = s2
 	s2.depot = y.at + Vector3(0, 0, 8)
@@ -959,6 +971,7 @@ func _saved(t: Node) -> void:
 		if i % 20 == 0:
 			print("      вдали: людей на виду ", s2.mates.filter(func(m: Dictionary) -> bool: return s2.person(m) != null).size(), " из ", s2.mates.size(), " дела ", s2.mates.map(func(m: Dictionary) -> String: return m.job), " труда ", snappedf(y2._toil, 1.0), " осталось ", y2.left("skin"), " в запас ", s2.count("plank"), " мешает '", y2._why("skin"), "' час ", snappedf(G.sky.hour(), 0.1), " считает ", y2._job, " в руках ", y2._flight.size())
 	y2.replan()
+	t.ok(not Scaffold.standing(int(y2.o.rid), y2.at, 10.0).is_empty(), "и леса вдали поставили: деталей %d" % Scaffold.standing(int(y2.o.rid), y2.at, 10.0).size())
 	t.ok(y2.line.is_empty() and y2.done("skin") and y2.done("deck"), "вдали достроено по часам: очередь %s, досок %d, палуб %d" % [str(y2.line), y2.ship().skins.size() if y2.ship() else 0, y2.ship().decks.size() if y2.ship() else 0])
 	P.set_physics_process(true)
 	y2.now = false

@@ -208,6 +208,8 @@ func _show() -> void:
 		_note.text = _s.vigil.note() + ". " + _note.text
 	if not _s.yard.line.is_empty():
 		_note.text += Lang.t(". Судно: %s") % Lang.low(Draft.NAME[_s.yard.line[0]])
+	if _s.yard.asks() and _page == "":
+		_rows(_s.yard.ask_text(), [[Lang.t("Продолжить с лесами"), func() -> void: _say(_s.yard.with_woods()), true], [Lang.t("Отменить стройку"), func() -> void: _say(_s.yard.quit())]])
 	if not _s.goal.is_empty():
 		_note.text += Lang.t(". Готовят: %s") % _s.goal_note()
 	if _s.trips.note() != "":

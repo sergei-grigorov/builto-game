@@ -452,5 +452,7 @@ func _d(t: Node) -> void:
 	t.ok(high, "высокую доску пришивали с настила")
 	t.ok(Repair.survey(sh).is_empty() and not Repair.hurt(sh), "дыр нет, мешков нет: %s" % s.mend.note(Repair.survey(sh)))
 	t.ok(sh.skins.size() <= whole + 2 and sh.skins.all(func(p: Build.Piece) -> bool: return str(p.data.get("paint", "")) == "7a8045"), "доски целые и того же цвета: %d из %d" % [sh.skins.size(), whole])
-	t.ok(T.all(sh.rid).is_empty() and s.count("sandbag") == 1, "леса разобрали, мешок в запасе: лесов осталось %d, мешков %d" % [T.all(sh.rid).size(), s.count("sandbag")])
+	t.ok(T.all(sh.rid).size() == woods and s.count("sandbag") == 1, "леса стоят, пока не велят разобрать, мешок в запасе: лесов %d из %d, мешков %d" % [T.all(sh.rid).size(), woods, s.count("sandbag")])
+	t.ok(Scaffold.unlay(s) == "", "а велеть можно")
+	s.scaf = {}
 	await Y._look(t, sh.xf.origin + Vector3(0, 1.2, 0), sh.xf.basis * Vector3(2.0, 1.4, 6.5), "rp_slip_done")
