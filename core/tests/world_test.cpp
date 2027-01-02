@@ -100,6 +100,79 @@ TEST_CASE("Яма, насыпь и сохранение") {
         CHECK(static_cast<std::size_t>(i) < m.pos.size() / 3);
 }
 
+TEST_CASE("Под прыжками нетронутая земля не проседает, а насыпь утаптывается") {
+    World w(7);
+    float x = 0, z = 0;
+    for (int i = 0; i < 4000 && !(w.height(x, z) > 3 && w.height(x, z) < 30); ++i)
+        x += 7;
+    const float h = w.top(x, z);
+    for (int i = 0; i < 20; ++i)
+        w.pack({x, h, z}, 0.9F);
+    CHECK(w.top(x, z) == doctest::Approx(h));
+    w.pour({x, h + 0.2F, z}, 0.6F, M_DIRT);
+    const float heap = w.top(x, z);
+    CHECK(heap > h + 0.1F);
+    for (int i = 0; i < 4; ++i)
+        w.pack({x, heap, z}, 0.9F);
+    CHECK(w.top(x, z) < heap - 0.05F);
+}
+
+TEST_CASE("От ямки у моря дёрн вокруг не превращается в песок") {
+    // Доля травы на поверхности у этого места: среднее по вершинам в двух шагах.
+    const auto grass = [](const World& w, float x, float y, float z) {
+        const ChunkKey k{static_cast<std::int32_t>(std::floor(x / CHUNK)),
+                         static_cast<std::int32_t>(std::floor(y / CHUNK)),
+                         static_cast<std::int32_t>(std::floor(z / CHUNK))};
+        const auto sum = [&](const MeshData& m, float ox, float oz) {
+            std::pair<float, int> out{0.0F, 0};
+            for (std::size_t v = 0; v < m.pos.size() / 3; ++v)
+                if (std::hypot(ox + m.pos[v * 3] - x, oz + m.pos[v * 3 + 2] - z) < 2) {
+                    out.first += m.uv[v * 2];
+                    ++out.second;
+                }
+            return out;
+        };
+        std::pair<float, int> all{0.0F, 0};
+        const auto add = [&](const std::pair<float, int>& q) {
+            all.first += q.first;
+            all.second += q.second;
+        };
+        if (!w.split(k))
+            add(sum(w.build_chunk(k), static_cast<float>(k.x) * CHUNK,
+                    static_cast<float>(k.z) * CHUNK));
+        else
+            for (int i = 0; i < 8; ++i) {
+                const ChunkKey p{k.x * 2 + (i & 1), k.y * 2 + (i >> 2), k.z * 2 + ((i >> 1) & 1)};
+                add(sum(w.build_part(p), static_cast<float>(p.x) * CHUNK * 0.5F,
+                        static_cast<float>(p.z) * CHUNK * 0.5F));
+            }
+        return all.second > 0 ? all.first / static_cast<float>(all.second) : -1.0F;
+    };
+    World w(7);
+    w.set_soft(true);
+    int seen = 0;
+    for (int i = 0; i < 90000 && seen < 6; ++i) {
+        const float x = static_cast<float>(i % 300) * 9 - 1350,
+                    z = static_cast<float>(i / 300) * 9 - 1350;
+        const Column c = w.gen().column(x, z);
+        const float b = w.gen().beach(x, z, c), y = w.top(x, z);
+        if (c.height < 0.5F || c.rock > 0.1F || b < 0.10F || b > 0.30F ||
+            w.material(x, y - 0.15F, z) != M_SAND)
+            continue;
+        const float was = grass(w, x, y, z);
+        if (was < 0.6F)
+            continue;
+        ++seen;
+        // Копнули в четырёх шагах, в том же куске.
+        const float mid = (std::floor(x / CHUNK) + 0.5F) * CHUNK, dx = x < mid ? 5.0F : -5.0F;
+        w.dig({x + dx, w.top(x + dx, z), z}, 0.6F, 0.9F, 1);
+        CAPTURE(x);
+        CAPTURE(z);
+        CHECK(grass(w, x, y, z) > was - 0.15F);
+    }
+    CHECK(seen > 2);
+}
+
 TEST_CASE("Берег у новых миров пологий и песчаный, а старые миры не меняются") {
     const Generator old_g(5, 1), new_g(5, 2);
     int shore = 0, sand = 0, steep_old = 0, steep_new = 0;

@@ -209,6 +209,7 @@ private:
     struct Mix {
         float turf = 0, mud = 0, sand = 0, snow = 0, heap = 0, hard = 0, crystal = 0, vein = 0;
         float all = 0, soil_w = 0;
+        float shore = 0; // сколько из песка лежит тут от века: у моря на нём растёт дёрн
         Rgb soil{}, rock{};
         bool natural = true;
         void add(Mat m, float w);

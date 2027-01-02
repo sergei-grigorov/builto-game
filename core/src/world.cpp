@@ -749,7 +749,8 @@ void World::look(MeshData& out, const Mix& q, const Column& c, float x, float y,
     const float sunk = soft_ && q.natural && c.rock < 0.2F && c.height >= 4
                            ? smooth(0.14F, 0.36F, level - y)
                            : 0.0F;
-    const float top = (q.turf + q.mud) * inv, heap = q.heap * inv;
+    const float shore = c.height < -0.3F ? 0.0F : q.shore;
+    const float top = (q.turf + q.mud + shore) * inv, heap = q.heap * inv;
     float sand = (q.sand + 2 * q.snow) * inv, hard = q.hard * inv, grass = 0;
     // Трава красится отдельно от почвы, иначе на границе выходят грязные пятна.
     const Rgb green = skin ? gen_.grass_color(x, z, c) : AVG_GRASS;
@@ -983,11 +984,17 @@ void World::mesh_fine(MeshData& out, ChunkKey part) const {
                                 spline(fl(i) - sx) * spline(fl(j) - sy) * spline(fl(k) - sz);
                             if (den[p] <= 0 || w < 0.002F)
                                 continue;
-                            if (mat[p] == NATURAL && native[p] == NATURAL)
+                            if ((mat[p] == NATURAL || mat[p] == M_SAND) && native[p] == NATURAL)
                                 native[p] = gen_.material(
                                     fl(bx + i) * VOX, fl(by + j) * VOX, fl(bz + k) * VOX,
                                     cols[static_cast<std::size_t>(k * P + i)]);
-                            q.add(static_cast<Mat>(mat[p] != NATURAL ? mat[p] : native[p]), w);
+                            const Mat here =
+                                static_cast<Mat>(mat[p] != NATURAL ? mat[p] : native[p]);
+                            q.add(here, w);
+                            // Песок, который лежит тут от века: на нём у моря растёт дёрн, и от
+                            // копки рядом он никуда не девается.
+                            if (here == M_SAND && native[p] == M_SAND)
+                                q.shore += w;
                         }
                 vert[static_cast<std::size_t>((y * C + z) * C + x)] =
                     static_cast<std::int32_t>(m.pos.size() / 3);
@@ -1496,6 +1503,11 @@ EditResult World::pack(Vec3 p, float r) {
                 m = point_m(x, iy - 1, z);
             if (m != M_DIRT && m != M_LOOSE && m != M_TILLED && m != M_SAND && m != M_CLAY &&
                 m != M_GRAVEL && m != M_SNOW)
+                continue;
+            // Нетронутая земля слежалась за века: под прыжками она не проседает, утаптывают насыпь и
+            // рыхлое.
+            const Column c = gen_.column(fl(x) * VOX, fl(z) * VOX);
+            if (m != M_LOOSE && m != M_TILLED && s < c.height + rough(x, z, c) + 0.02F)
                 continue;
             const float down = 0.07F * (1 - d / r);
             for (std::int32_t y = iy - 2; y <= iy + 2; ++y)

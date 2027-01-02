@@ -212,6 +212,8 @@ func _whole(t: Node, s: Squad) -> void:
 					var q := s.person(m)
 					if q:
 						print("        ГДЕ %s %s в осях %s на %s зв %s шаги %s осталось %.1f дорога %d %s упирался %d" % [q.pname, m.get("get", ""), (sh.xf.affine_inverse() * q.global_position).snappedf(0.1), (q.brain as Mate).high.get("lv", "-"), q._on, q._steps.slice(0, 3).map(func(e: Dictionary) -> String: return "%s%s%s%s r%.1f" % [e.do, "/ride" if e.has("ride") else "", "/high" if e.get("high", false) else "", (" " + str((sh.xf.affine_inverse() * (e.go as Vector3)).snappedf(0.1))) if (e.get("go", Vector3.INF) as Vector3).is_finite() else "", float(e.get("r", 0))]), q._left, q._path.size(), q.state, q._path_v])
+						if not q._steps.is_empty() and (q._steps[0].get("go", Vector3.INF) as Vector3).is_finite() and G.flat((q._steps[0].go as Vector3) - q.global_position).length() < 3.0:
+							print("            перед ним ", _before(q, q._steps[0].go))
 			still[0] = skins.size()
 	Engine.time_scale = 1.0
 	print("    прошло %d с, видели вместе с лесами: %s, пока леса росли, пришито %d" % [(Time.get_ticks_msec() - t0) / 1000, both, low])
@@ -224,6 +226,22 @@ func _whole(t: Node, s: Squad) -> void:
 	t.ok(early.is_empty(), "борт шьют только после балок, палуб и переборок: %s, пока леса росли, досок пришито %d" % [early.slice(0, 5), low])
 	t.ok(high.is_empty(), "выше, чем достают, не шьют: %s" % [high.slice(0, 6)])
 	t.ok(idle < (idle + busy) * 0.25, "без дела стоят мало: %d из %d взглядов" % [idle, idle + busy])
+
+
+## Обо что он упирается по дороге к этому месту: лучи на высоте голени, пояса и груди.
+func _before(q: Person, to: Vector3) -> Array:
+	var out := []
+	var v := ((to - q.global_position) * Vector3(1, 0, 1))
+	var side := v.normalized().cross(Vector3.UP) * 0.28
+	for up: float in [0.25, 0.9, 1.5]:
+		for k: float in [-1.0, 0.0, 1.0]:
+			var a := q.global_position + Vector3(0, up, 0) + side * k
+			var h := G.ray(a, a + v.normalized() * minf(v.length(), 1.6), 0xffffffff, [q.get_rid()])
+			if h.is_empty():
+				continue
+			var p: Build.Piece = G.build.piece_at(h.collider, int(h.shape))
+			out.append("%.1f: %s %s за %.2f" % [up, str(p.data.get("key", p.item)) if p else (h.collider as Node).name, (h.collider as LooseItem).st.id if h.collider is LooseItem else (h.collider as Person).pname if h.collider is Person else "", (h.position as Vector3).distance_to(a)])
+	return out
 
 
 ## Пересекает ли прямая от груди человека до детали обшитый борт ниже его кромки. Всё в осях киля.
