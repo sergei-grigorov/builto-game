@@ -130,6 +130,7 @@ func _whole(t: Node, s: Squad) -> void:
 	var busy := 0
 	var full := false
 	var peak := 0.0
+	var still := [-1]
 	Engine.time_scale = 6.0
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 800000 and ("skin" in y.line or "scaf" in y.line):
@@ -205,6 +206,13 @@ func _whole(t: Node, s: Squad) -> void:
 		if (Time.get_ticks_msec() - t0) / 20000 > int(t.get_meta("tick", -1)):
 			t.set_meta("tick", (Time.get_ticks_msec() - t0) / 20000)
 			print("      %3d с: %s, шпангоутов %d, лесов %d, досок %d, люди %s" % [(Time.get_ticks_msec() - t0) / 1000, y.line.slice(0, 4), sh.ribs.size(), now.size(), skins.size(), s.mates.map(func(m: Dictionary) -> String: return "%s:%s" % [m.get("part", "-"), s.person(m)._steps[0].do if s.person(m) and not s.person(m)._steps.is_empty() else "-"])])
+			if skins.size() == still[0] and y.line.slice(0, 1) == ["skin"]:
+				# Борт не растёт: кто где застрял.
+				for m: Dictionary in s.mates:
+					var q := s.person(m)
+					if q:
+						print("        ГДЕ %s %s в осях %s на %s зв %s шаги %s осталось %.1f дорога %d %s упирался %d" % [q.pname, m.get("get", ""), (sh.xf.affine_inverse() * q.global_position).snappedf(0.1), (q.brain as Mate).high.get("lv", "-"), q._on, q._steps.slice(0, 3).map(func(e: Dictionary) -> String: return "%s%s%s%s r%.1f" % [e.do, "/ride" if e.has("ride") else "", "/high" if e.get("high", false) else "", (" " + str((sh.xf.affine_inverse() * (e.go as Vector3)).snappedf(0.1))) if (e.get("go", Vector3.INF) as Vector3).is_finite() else "", float(e.get("r", 0))]), q._left, q._path.size(), q.state, q._path_v])
+			still[0] = skins.size()
 	Engine.time_scale = 1.0
 	print("    прошло %d с, видели вместе с лесами: %s, пока леса росли, пришито %d" % [(Time.get_ticks_msec() - t0) / 1000, both, low])
 	t.ok(full, "леса доделаны, в очереди %s" % [y.line.slice(0, 5)])
