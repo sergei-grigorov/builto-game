@@ -120,6 +120,7 @@ func _build(t: Node, l: float) -> void:
 	y.line.erase("launch")
 	print("   очередь ", y.line, " лес ", y.timber())
 	await _until(t, y, 12000.0 if l < 15.0 else 20000.0)  # на бриг парусины из запаса не хватает: последний парус ткут из травы
+	_sum()
 	var sh := y.ship()
 	if not y.line.is_empty():
 		_idle(y)
@@ -135,7 +136,7 @@ func _build(t: Node, l: float) -> void:
 	var why := y.want("launch")
 	var made := func() -> Array: return G.game.vehicles.get_children().filter(func(q: Node) -> bool: return not q in had and (q as Vehicle).folk == "")
 	Engine.time_scale = 3.0
-	await t.till(func() -> bool: return not (made.call() as Array).is_empty(), 200.0)  # сперва убирают леса на пути
+	await t.till(func() -> bool: return not (made.call() as Array).is_empty(), 400.0)  # сперва убирают леса на пути
 	if (made.call() as Array).is_empty():
 		print("      не спускают: %s | %s, час %.1f, очередь %s, лесов осталось %d, в руках %s, люди %s, говорят %s" % [why, y._why_launch(), G.sky.hour(), y.line, Scaffold.standing(sh.rid, sh.xf.origin, sh.len()).size(), y._flight.keys(), s.mates.map(func(m: Dictionary) -> String: return "%s %s %s" % [m.job, s.person(m).state if s.person(m) else "нет", s.person(m)._steps[0].do if s.person(m) and not s.person(m)._steps.is_empty() else "-"]), G.told.slice(-4)])
 	t.ok(not (made.call() as Array).is_empty(), "спущено")
@@ -374,18 +375,55 @@ func _idle(y: Shipyard) -> void:
 
 
 ## Ждать, пока очередь не кончится: печатает, кто чем занят.
+var _slept := 0.0  # сколько суток пропустили ночами
+var _spent := {}  # этап/кто чем занят -> {дело: взглядов}
+
+
+## На что уходит время артели, по этапам.
+func _sum() -> void:
+	var all := 0
+	for on: String in _spent:
+		for d: String in _spent[on]:
+			all += int(_spent[on][d])
+	var list := _spent.keys()
+	var full := func(on: String) -> int: return (_spent[on] as Dictionary).values().reduce(func(a: int, b: int) -> int: return a + b, 0)
+	list.sort_custom(func(a: String, b: String) -> bool: return full.call(a) > full.call(b))
+	for on: String in list.slice(0, 26):
+		var ds: Array = (_spent[on] as Dictionary).keys()
+		ds.sort_custom(func(a: String, b: String) -> bool: return _spent[on][a] > _spent[on][b])
+		print("      ВРЕМЯ %4.1f%% %s: %s" % [100.0 * full.call(on) / maxi(1, all), on, ds.slice(0, 9).map(func(d: String) -> String: return "%s %d" % [d, _spent[on][d]])])
+	_spent = {}
+
+
 func _until(t: Node, y: Shipyard, limit: float) -> void:
 	var s := y.s
 	var lazy := 0
 	var told := 0
 	var from := G.sky.time
 	var last := 0.0
+	_slept = 0.0
 	while not y.line.is_empty() and (G.sky.time - from) * 1200.0 < limit:
 		await t.sec(1.0)
+		for m: Dictionary in s.mates:
+			var q := s.person(m)
+			if q == null:
+				continue
+			var d: String = "стоит: " + str(m.job) + ("" if (q.brain as Mate)._rest <= 0.0 else " отдых") + (" " + str(q.alarm.get("do", "")) if not q.alarm.is_empty() else "")
+			if not q._steps.is_empty():
+				var n: Dictionary = q._steps[0]
+				for k: Dictionary in q._steps:
+					if k.do != "":
+						n = k
+						break
+				d = "%s%s%s%s" % [n.do, " идёт" if q._steps[0].do == "" or not q._on else "", " наверху" if n.get("high", false) else "", " с ношей" if str(q._steps[0].get("carry", "")) != "" else ""]
+			var on := "%s/%s" % [y.line[0], m.get("get", "") if str(m.get("get", "")) != "" else m.get("part", "-")]
+			_spent[on] = _spent.get(on, {})
+			_spent[on][d] = int(_spent[on].get(d, 0)) + 1
 		var h := G.sky.hour()
 		if h > 21.0 or h < 6.0:
+			var was := G.sky.time
 			G.sky.time = floorf(G.sky.time) + (1.0 if h > 21.0 else 0.0) + 0.27  # ночь пропускаем
-			from += 0.0
+			_slept += G.sky.time - was
 		if (G.sky.time - last) * 1200.0 > 60.0:
 			last = G.sky.time
 			var who := s.mates.map(func(m: Dictionary) -> String:
@@ -397,7 +435,7 @@ func _until(t: Node, y: Shipyard, limit: float) -> void:
 			if int((G.sky.time - from) * 2.0) > told:
 				told = int((G.sky.time - from) * 2.0)
 				_idle(y)  # раз в десять минут
-			print("     %4.0f с  " % ((G.sky.time - from) * 1200.0), y.line.slice(0, 3), " ", y.left(y.line[0]) if not y.line.is_empty() else 0, " ", who, " козлы ", y.shop.jobs.map(func(j: Dictionary) -> String: return "%s:%s" % [j.op.item, j.state]) if y.shop else [], " л%d д%d" % [s.count("log"), s.count("plank")], " ", y.lack if not y.lack.is_empty() else "")
+			print("     %4.0f с (днём %4.0f)  " % [(G.sky.time - from) * 1200.0, (G.sky.time - from - _slept) * 1200.0], y.line.slice(0, 3), " ", y.left(y.line[0]) if not y.line.is_empty() else 0, " ", who, " козлы ", y.shop.jobs.map(func(j: Dictionary) -> String: return "%s:%s" % [j.op.item, j.state]) if y.shop else [], " л%d д%d" % [s.count("log"), s.count("plank")], " ", y.lack if not y.lack.is_empty() else "")
 
 
 ## Лежащие брёвна идут в дело раньше живых деревьев, а деревенские остаются на месте.

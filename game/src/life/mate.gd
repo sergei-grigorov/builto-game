@@ -521,19 +521,25 @@ func _drive(q: Person, dt: float) -> Array:
 			# Лагерь переехал, а он ещё на старом месте: сперва к своим, а не за каждой веткой по дороге.
 			var away := job == "own" and not s.sea and not s.camp.is_empty() and not s.over.holds(q) and G.flat(q.global_position - (s.camp.at as Vector3)).length() > 60.0
 			var gone := m.has("haul_away")  # за лесом: котёл и лагерь без него
+			var at := Time.get_ticks_usec()
 			if not gone and m.job != "own":
 				q._steps = s.victual.duty(q)
+				at = _mull(q, at, "еда")
 				if feeds and q._steps.is_empty():
 					feeds = false
 					return [Vector3.ZERO, 0.0]
 			if q._steps.is_empty():
 				q._steps = [] if gone or s.post.has(m) else _to_camp() if away else Fare.camp(s, q)
+				at = _mull(q, at, "припасы")
 			if q._steps.is_empty() and not gone:
 				q._steps = s._camp_step(q)
+				at = _mull(q, at, "лагерь")
 			if q._steps.is_empty() and not gone and not s.post.has(m):
 				q._steps = s.feast.build(q)
+				at = _mull(q, at, "стол")
 			if q._steps.is_empty():
 				q._steps = s.agenda.work(q, job)
+				at = _mull(q, at, "дело")
 			if q._steps.is_empty() and not gone and job == "own" and not s.sea and not s.camp.is_empty() and G.flat(q.global_position - (s.camp.at as Vector3)).length() > 24.0:
 				q._steps = _to_camp()  # дел нет, а лагерь уже в другом месте: идёт к своим, а не стоит на старом кострище
 			# Устают от дела, а не от безделья: иначе свободный полдня «отдыхает».
@@ -543,7 +549,32 @@ func _drive(q: Person, dt: float) -> Array:
 		return [Vector3.ZERO, 0.0]
 	# Обиженный за своих работает вполсилы.
 	var d := q._follow(dt * Squad.zeal(m))
-	return [d, (1.4 if q._load.visible else 2.1) if d != Vector3.ZERO else 0.0]
+	return [d, _tempo(q, d.length()) if d != Vector3.ZERO else 0.0]
+
+
+## Долго выбирал, за что взяться: в замер и в журнал проверок идёт, на чём задумался.
+func _mull(q: Person, since: int, what: String) -> int:
+	var now := Time.get_ticks_usec()
+	if now - since > 30000:
+		var said := "долгий выбор: %s, %s, %s -> %s, %d мс" % [what, str(m.job), m.get("trade", ""), str(q._steps[0].do) if not q._steps.is_empty() else "ничего", (now - since) / 1000]
+		Laps.made(StringName(said))
+		if G.game.auto:
+			print("    ", said)
+	return now
+
+
+const LADEN := 1.8  # м/с, быстрый шаг с ношей
+const LIGHT := 2.1  # и налегке
+const TROT := 3.1  # а за новой ношей - трусцой
+const BULKY: Array[String] = ["log", "stone", "block", "cannon", "beast", "carcass"]  # с этим не разбежишься
+
+
+## Каким шагом идут по делу. На большой стройке на ходьбу уходило больше половины дня, вот её и не растягивают.
+func _tempo(q: Person, far: float) -> float:
+	if q._load.visible:
+		var what := str(q._steps[0].get("carry", "")) if not q._steps.is_empty() else ""
+		return 1.4 if what in BULKY or what.begins_with("log") or s.sea else LADEN
+	return TROT if far > 6.0 and not s.sea and not q._steps.is_empty() else LIGHT
 
 
 ## Гроза, а крыши нет: ставят шалаши и под дождём, а не мокнут стоя, пока она не кончится. Прочие дела ждут.
@@ -562,7 +593,7 @@ func _pitch_on(q: Person, dt: float) -> Array:
 		q._left = 0.0
 		return [Vector3.ZERO, 0.0]
 	var d := q._follow(dt * Squad.zeal(m))
-	return [d, (1.4 if q._load.visible else 2.1) if d != Vector3.ZERO else 0.0]
+	return [d, _tempo(q, d.length()) if d != Vector3.ZERO else 0.0]
 
 
 func _to_camp() -> Array[Dictionary]:

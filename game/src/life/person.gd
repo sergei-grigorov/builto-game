@@ -830,6 +830,8 @@ func _physics_process(dt: float) -> void:
 	if not Laps.on:
 		_each_step(dt)
 		_us += Time.get_ticks_usec() - at
+		if G.game.auto and Time.get_ticks_usec() - at > 120000:
+			print("    долгий шаг человека: %d мс, %s, %s, %s" % [(Time.get_ticks_usec() - at) / 1000, (brain as Mate).m.job if brain is Mate else "", state, _steps.map(func(e: Dictionary) -> String: return e.do)])
 		return
 	var since := Laps.open()
 	_each_step(dt)

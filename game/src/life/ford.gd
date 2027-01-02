@@ -32,6 +32,53 @@ static func crosses(a: Vector3, b: Vector3) -> bool:
 	return false
 
 
+const ROUND := 84.0  # вокруг дома дальше этого травы и валунов не ищут
+static var _shores := {}  # клетка дома -> {c, seen, open, t}
+
+
+## Свой берег вокруг дома: клетка -> за сколько шагов до неё доходят посуху или по мосту. Растёт понемногу при каждом вопросе. Раньше воду
+## искали на прямой до каждой травинки за восемьдесят метров, и у реки игра вставала на секунды.
+static func shore(home: Vector3) -> Dictionary:
+	var k := Vector2i(roundi(home.x / 4.0), roundi(home.z / 4.0))
+	var m: Dictionary = _shores.get(k, {})
+	if m.is_empty() or float(m.t) < Route._now():
+		if _shores.size() > 6:
+			_shores.clear()
+		var at := Vector2i(roundi(home.x / CELL), roundi(home.z / CELL))
+		m = {"c": at, "seen": {at: 0}, "open": [at], "i": 0, "t": Route._now() + KEEP * 4.0}
+		_shores[k] = m
+	return m
+
+
+## Дорастить берег, но не дольше us микросекунд. Отдаёт, весь ли он уже известен.
+static func spread(m: Dictionary, us: int) -> bool:
+	var open: Array = m.open
+	var seen: Dictionary = m.seen
+	var i: int = m.i
+	var till := Time.get_ticks_usec() + us
+	var wide := ceili(ROUND / CELL)
+	while i < open.size() and Time.get_ticks_usec() < till:
+		var c: Vector2i = open[i]
+		i += 1
+		for d in NEAR:
+			var n := c + d
+			if seen.has(n) or maxi(absi(n.x - (m.c as Vector2i).x), absi(n.y - (m.c as Vector2i).y)) > wide:
+				continue
+			var wet := deep(n.x * CELL, n.y * CELL)
+			seen[n] = -1 if wet else int(seen[c]) + 1
+			if not wet:
+				open.append(n)
+	m.i = i
+	return i >= open.size()
+
+
+## Дойдут ли туда своим берегом, и не втрое дальше, чем по прямой.
+static func ashore(m: Dictionary, p: Vector3) -> bool:
+	var at := Vector2i(roundi(p.x / CELL), roundi(p.z / CELL))
+	var n := int((m.seen as Dictionary).get(at, -1))
+	return n >= 0 and n * CELL <= Vector2(at - (m.c as Vector2i)).length() * CELL * 1.8 + 12.0
+
+
 ## Высота, на которой здесь идут: земля, дно брода или настил, и настил ли это. -1000 - глубокая вода.
 static func _height(x: float, z: float) -> Vector2:
 	var l := G.world.water_level(x, z)

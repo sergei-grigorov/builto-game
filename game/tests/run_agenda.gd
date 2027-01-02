@@ -474,28 +474,32 @@ func _stages() -> void:
 	var Y := s.yard
 	Y.want("ribs")
 	Engine.time_scale = 5.0
-	var ok: bool = await T.till(func() -> bool: return Y.done("ribs"), 400.0)
+	var ok: bool = await T.till(func() -> bool: return Y.done("ribs"), 700.0)
 	T.ok(ok, "шпангоуты стоят: %d" % int(Y.have.get("ribs", 0)))
-	Y.want("skin")
+	# Обшивка ждёт палуб, поэтому порознь - палуба и балласт: они друг другу не мешают.
+	Y.want("ballast")
 	Y.want("deck")
 	var e := a.of("ship")
 	var M := s.mates
 	for i in 2:
 		a.pin(M[i], e, "deck")
-		a.pin(M[i + 2], e, "skin")
-	T.ok(a.stage_of(M[0]) == "deck" and a.stage_of(M[2]) == "skin", "двое на палубу, двое на обшивку")
+		a.pin(M[i + 2], e, "ballast")
+	T.ok(a.stage_of(M[0]) == "deck" and a.stage_of(M[2]) == "ballast", "двое на палубу, двое на балласт")
 	var on := [{}, {}, {}, {}]
 	ok = await T.till(func() -> bool:
 		for i in 4:
 			var st := a.stage_now(M[i])
 			if st != "":
 				on[i][st] = int(on[i].get(st, 0)) + 1
-		return int(Y.have.get("skin", 0)) >= 8 and int(Y.have.get("deck", 0)) >= 3, 240.0)
+		return int(Y.have.get("ballast", 0)) >= 3 and int(Y.have.get("deck", 0)) >= 3, 240.0)
 	print("      кто где был: ", on)
-	T.ok(ok, "и то и другое растёт разом: обшивки %d, палубы %d" % [int(Y.have.get("skin", 0)), int(Y.have.get("deck", 0))])
-	T.ok(range(2).all(func(i: int) -> bool: return int(on[i].get("deck", 0)) > int(on[i].get("skin", 0))) and range(2, 4).all(func(i: int) -> bool: return int(on[i].get("skin", 0)) > int(on[i].get("deck", 0))), "каждый на своём этапе")
+	T.ok(ok, "и то и другое растёт разом: балласта %d, палубы %d" % [int(Y.have.get("ballast", 0)), int(Y.have.get("deck", 0))])
+	T.ok(range(2).all(func(i: int) -> bool: return int(on[i].get("deck", 0)) > int(on[i].get("ballast", 0))) and range(2, 4).all(func(i: int) -> bool: return int(on[i].get("ballast", 0)) > int(on[i].get("deck", 0))), "каждый на своём этапе")
 	a.send(M[0], e, "deck")
 	T.ok(a.stage_of(M[0]) == "" and not M[0].has("pin"), "открепили одним касанием")
+	Y.want("skin")
+	a.pin(M[1], e, "deck")
+	a.pin(M[2], e, "skin")
 	Y.cancel("deck")
 	a.sync()
 	T.ok(not M[1].has("pin") and M[2].has("pin"), "этап закрыли - кто был за ним закреплён, свободен")

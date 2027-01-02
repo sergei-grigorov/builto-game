@@ -1323,7 +1323,7 @@ static func climb(q: Person, st: Dictionary, carry := "", down := false, tries :
 		if box.is_empty():
 			box.i = 0
 			box.way = _between(who, st)
-		if not _tread(who, box, dt, 1.25 if carry != "" else 1.6):
+		if not _tread(who, box, dt, Mate.LADEN if carry != "" else Mate.LIGHT):
 			if who.global_position.y > G.world.top(who.global_position.x, who.global_position.z) + 0.35:
 				# Уже на ступенях: отвлекут на полпути - спустится по ним же, а не упрётся в перила.
 				(who.brain as Mate).high = {"rid": st.rid, "lv": st.lv, "y": who.global_position.y, "t": 0.0}
@@ -1409,7 +1409,7 @@ static func tend(mind: Mate, q: Person, dt: float) -> Array:
 				var foot := l.xf * Vector3(0, -l.size.y * 0.5 + 0.1, 0.28)
 				if l.data.k == "lean" and G.flat(foot - p).length() < 3.0:
 					h.way = PackedVector3Array([foot])
-	if _tread(q, h, dt, 1.7):
+	if _tread(q, h, dt, Mate.LIGHT):
 		q.global_position.y = G.world.top(q.global_position.x, q.global_position.z) + 0.05
 		mind.high = {}
 		if not q._steps.is_empty() and q._steps[0].get("high", false):
@@ -1660,7 +1660,7 @@ static func _raise(sq: Squad, q: Person) -> Array:
 			break
 		if j.busy.has(e.key):
 			continue
-		if some.is_empty() or e.item == some[0].item and int(e.ord) - int(some[0].ord) < 3 and (e.xf as Transform3D).origin.distance_to((some[0].xf as Transform3D).origin) < 7.5:
+		if some.is_empty() or e.item == some[0].item and int(e.ord) - int(some[0].ord) < 3 and absf(_apart(s, some[0], e)) < 9.0:
 			some.append(e)
 	if some.is_empty():
 		some = _above(s, j, lv)
@@ -1668,8 +1668,11 @@ static func _raise(sq: Squad, q: Person) -> Array:
 		return []  # ярус доделывают другие
 	# Что в прошлый раз не далось, оставляют напоследок: остальное из охапки встанет и без него.
 	var rank := {}
+	# Порядок сборки прежний: жердь раньше доски. А одинаковое - подряд вдоль борта, туда и обратно, а не то с одного конца, то с другого.
+	var line := some.map(func(e: Dictionary) -> float: return _apart(s, some[0], e))
 	for i in some.size():
-		rank[some[i].key] = int(some[i].ord) * 10000 + mini(int(some[i].get("fails", 0)), 9) * 100 + i  # порядок сборки прежний: жердь раньше доски
+		var back_ := int(some[i].ord) % 2 == 1
+		rank[some[i].key] = int(some[i].ord) * 100000 + mini(int(some[i].get("fails", 0)), 9) * 1000 + roundi((line[i] * (-1.0 if back_ else 1.0) + 20.0) * 20.0)
 	some.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return rank[a.key] < rank[b.key])
 	var need := {}
 	for e: Dictionary in some:
@@ -1734,6 +1737,26 @@ static func _raise(sq: Squad, q: Person) -> Array:
 	return steps
 
 
+## Сколько шагать от детали к детали вокруг корпуса, со знаком: за спиной у неё борт, и до той, что напротив, идут в обход. Раньше
+## мерили напрямик, и одну охапку жердей разносили по обоим бортам, раз за разом обходя нос.
+static func _apart(s: Yard.Ship, a: Dictionary, b: Dictionary) -> float:
+	var wide := float(s.keel.data.get("w", 1.5)) + WIDE
+	var h := s.len() * 0.5 + WIDE
+	var back_ := s.xf.affine_inverse()
+	var u := []
+	for e: Dictionary in [a, b]:
+		var p: Vector3 = back_ * (e.xf as Transform3D).origin
+		var x := clampf(p.x, -h, h)
+		var z := clampf(p.z, -wide, wide)
+		# Обход: левый борт от кормы к носу, вокруг носа, правый обратно, вокруг кормы.
+		if minf(h - absf(x), wide - absf(z)) == wide - absf(z):
+			u.append(x + h if z < 0.0 else 2.0 * h + 2.0 * wide + (h - x))
+		else:
+			u.append(2.0 * h + (z + wide) if x > 0.0 else 4.0 * h + 2.0 * wide + (wide - z))
+	var round_ := 4.0 * (h + wide)
+	return wrapf(float(u[1]) - float(u[0]), -round_ * 0.5, round_ * 0.5)
+
+
 const APART := 3.2  # дальше этого друг другу не мешают: ни деталь на детали не лежит, ни люди не толкутся
 
 
@@ -1752,7 +1775,7 @@ static func _above(s: Yard.Ship, j: Dictionary, lv: int) -> Array:
 			break
 		var at: Vector3 = (e.xf as Transform3D).origin
 		if j.busy.has(e.key) or wait.any(func(o: Dictionary) -> bool: return int(o.lv) == lv and G.flat((o.xf as Transform3D).origin - at).length() < APART or int(o.lv) > lv and int(o.ord) < int(e.ord) and G.flat((o.xf as Transform3D).origin - at).length() < APART) \
-				or not some.is_empty() and (e.item != some[0].item or int(e.ord) != int(some[0].ord) or at.distance_to((some[0].xf as Transform3D).origin) > 7.5) \
+				or not some.is_empty() and (e.item != some[0].item or int(e.ord) != int(some[0].ord) or absf(_apart(s, some[0], e)) > 9.0) \
 				or at.y - G.world.top(at.x, at.z) >= LOW and spot(s.rid, s.xf.origin, s.len(), at).is_empty():
 			wait.append(e)
 			continue

@@ -505,7 +505,7 @@ static func climb(s: Yard.Ship, q: Person, st: Dictionary, carry := "", down := 
 			if (box.way as PackedVector3Array).is_empty():
 				who._drop_steps()  # лестницу убрали, пока шёл: дело возьмут заново
 				return false
-		if not Scaffold._tread(who, box, dt, 1.25 if carry != "" else 1.6):
+		if not Scaffold._tread(who, box, dt, Mate.LADEN if carry != "" else Mate.LIGHT):
 			_mark(who, st)
 			return false
 		_mark(who, st, true)

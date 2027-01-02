@@ -141,13 +141,18 @@ func _across(q: Person, what: String, it: Dictionary, test: Callable, far := 55.
 	if it.is_empty() or host or depot == Vector3.INF:
 		return [it, []]
 	var away: Variant = Crossing.beyond(depot, it.p)
+	var wait := [{"go": Vector3.INF, "r": 1.0, "do": "wait", "t": 1.2, "carry": "", "fn": Callable()}]
 	if away == null:
-		return [it, [{"go": Vector3.INF, "r": 1.0, "do": "wait", "t": 1.2, "carry": "", "fn": Callable()}]]
+		return [it, wait]
 	if not away:
 		return [it, []]
-	var own := _near(q, func(d: Dictionary, i: Dictionary) -> bool: return test.call(d, i) and not Ford.crosses(depot, i.p), far)
+	_bank = Ford.shore(depot)
+	var known := Ford.spread(_bank, G.us(2500))
+	var own := _near(q, func(d: Dictionary, i: Dictionary) -> bool: return Ford.ashore(_bank, i.p) and test.call(d, i), far)
 	if not own.is_empty():
 		return [own, []]
+	if not known:
+		return [it, wait]  # свой берег ещё не обошли: может, найдётся и на нём
 	return [it, over.open(what, it.p, q)]
 
 
@@ -1133,12 +1138,11 @@ func _near(q: Person, test: Callable, far := 55.0) -> Dictionary:
 	var bd := far
 	for k: Vector2i in G.flora._near:
 		for it: Dictionary in G.flora._near[k].items:
-			if _taken.has(it.id) or G.flora.gone.has(it.id) or it.get("young", false) or absf((it.p as Vector3).y - q.global_position.y) > 9.0 or not test.call(FloraDefs.LIST[it.k], it):
-				continue
 			var d := (it.p as Vector3).distance_to(depot) * 0.5 + (it.p as Vector3).distance_to(q.global_position) * 0.6
-			if d < bd:
-				bd = d
-				best = it
+			if d >= bd or _taken.has(it.id) or G.flora.gone.has(it.id) or it.get("young", false) or absf((it.p as Vector3).y - q.global_position.y) > 9.0 or not test.call(FloraDefs.LIST[it.k], it):
+				continue
+			bd = d
+			best = it
 	return best
 
 
@@ -1190,6 +1194,7 @@ func _afar(q: Person, what: String, test := Callable()) -> Dictionary:
 
 
 var _look_t := 0.0
+var _bank := {}  # свой берег, который ещё обходят взглядом, см. Ford.shore
 
 
 ## Поиск идёт сам, а не только когда кто-то снова спросит: спрашивают раз в две-три секунды, и отряд стоял, пока круг не пройден.
@@ -1198,6 +1203,8 @@ func _look_round(dt: float) -> void:
 	if _look_t > 0.0:
 		return
 	_look_t = 0.12
+	if not _bank.is_empty() and Ford.spread(_bank, G.us(1500)):
+		_bank = {}
 	for what: String in _seek:
 		var k: Dictionary = _seek[what]
 		if not k.has("done"):
@@ -1207,17 +1214,20 @@ func _look_round(dt: float) -> void:
 
 ## Ближайшее к p, что ещё не сорвано и никем не занято, на том же берегу: своя клетка и соседние.
 func _patch(p: Vector3, test: Callable) -> Dictionary:
-	var best := {}
-	var bd := 40.0 * 40.0
+	var some: Array = []
 	for x in range(-2, 3):
 		for z in range(-2, 3):
 			var c := Flora.cell(p) + Vector2i(x, z)
 			for it: Dictionary in G.flora._near[c].items if G.flora._near.has(c) else G.flora.items_of(c):
 				var d := G.flat((it.p as Vector3) - p).length_squared()
-				if d < bd and not _taken.has(it.id) and not G.flora.gone.has(it.id) and not it.get("young", false) and test.call(FloraDefs.LIST[it.k], it) and not Ford.crosses(p, it.p):
-					bd = d
-					best = it
-	return best
+				if d < 40.0 * 40.0 and not _taken.has(it.id) and not G.flora.gone.has(it.id) and not it.get("young", false) and test.call(FloraDefs.LIST[it.k], it):
+					some.append([d, it])
+	some.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	# Воду на прямой ищут только до ближних: за рекой оказывалась вся поляна, и каждую травинку мерили зря.
+	for e: Array in some.slice(0, 16):
+		if not Ford.crosses(p, e[1].p):
+			return e[1]
+	return {}
 
 
 ## Лежащее рядом подбирают раньше, чем валят лес или бьют камень.
@@ -1462,11 +1472,15 @@ func _pick(q: Person, what: String) -> Array:
 			for z in range(-1, 2):
 				var c := Flora.cell(it.p) + Vector2i(x, z)
 				for o: Dictionary in G.flora._near[c].items if G.flora._near.has(c) else G.flora.items_of(c):
-					if not _taken.has(o.id) and not G.flora.gone.has(o.id) and not o.get("young", false) and G.flat((o.p as Vector3) - (it.p as Vector3)).length() < (7.0 if far_ < 20.0 else 14.0 if far_ < 60.0 else 20.0) and absf((o.p as Vector3).y - (it.p as Vector3).y) < 3.0 and grows.call(FloraDefs.LIST[o.k], o) and not Ford.crosses(it.p, o.p):
+					if not _taken.has(o.id) and not G.flora.gone.has(o.id) and not o.get("young", false) and G.flat((o.p as Vector3) - (it.p as Vector3)).length() < (7.0 if far_ < 20.0 else 14.0 if far_ < 60.0 else 20.0) and absf((o.p as Vector3).y - (it.p as Vector3).y) < 3.0 and grows.call(FloraDefs.LIST[o.k], o):
 						more.append(o)
 		more.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return (a.p as Vector3).distance_squared_to(it.p) < (b.p as Vector3).distance_squared_to(it.p))
-		for o: Dictionary in more.slice(0, 4 if far_ < 20.0 else 8 if far_ < 60.0 else 14):  # шли далеко - и охапка больше
-			out.append(_pluck(o, q))
+		var most := 4 if far_ < 20.0 else 8 if far_ < 60.0 else 14  # шли далеко - и охапка больше
+		for o: Dictionary in more.slice(0, most * 3):
+			if out.size() > most:
+				break
+			if not Ford.crosses(it.p, o.p):
+				out.append(_pluck(o, q))
 	return out
 
 
@@ -2201,13 +2215,18 @@ func _craft(q: Person, id: String, goods := false) -> Array:
 	var by := _craft_spot(q)
 	if saws:
 		by = [_by_depot(q), depot]
-	return [{"go": by[0], "r": 1.6 if saws else 0.5, "do": "saw" if saws else "build", "t": 5.0, "face": by[1], "bench": not saws, "carry": "", "fn": func() -> void:
-		if spend(c[0]):
-			gain(q, id, int(c[1]))
+	var most := 1 if goods else int(BULK.get(id, 1))
+	for r: String in c[0]:
+		most = mini(most, count(r) / int(c[0][r]))
+	return [{"go": by[0], "r": 1.6 if saws else 0.5, "do": "saw" if saws else "build", "t": 5.0 + 2.5 * (most - 1), "face": by[1], "bench": not saws, "carry": "", "fn": func() -> void:
+		for i in most:
+			if spend(c[0]):
+				gain(q, id, int(c[1]))
 		if (c[0] as Dictionary).has("log"):
 			Fx.burst(depot + Vector3(0, 0.8, 0), Color("e3b878"), 10, 1.0)}]
 
 
+const BULK: Dictionary = {"rope": 5, "cloth": 3}  # вьют и ткут, пока есть из чего: сел за работу - за одной верёвкой не садятся
 const DIRT: Dictionary = {"dirt": 2, "sand": 3, "clay": 4, "gravel": 5}
 ## Как делают то, чего нет в списке выше. Остальное берут из общих рецептов.
 const MORE: Dictionary = {"charcoal": [{"log": 1}, 3], "ash": [{"log": 1}, 3], "lime": [{"stone": 3, "log": 1}, 2], "flint": [{"stone": 4}, 1], "resin": [{"log": 2}, 1], "glass": [{"sand": 2, "charcoal": 1}, 1]}
