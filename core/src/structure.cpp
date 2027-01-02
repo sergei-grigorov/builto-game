@@ -517,6 +517,8 @@ Verdict Structure::solve(const std::vector<std::int32_t>& seeds, std::size_t mos
                 continue;
             if (l.along && (n.p.loose & STUB) != 0)
                 continue;
+            if (l.under && (n.p.loose & HEEL) != 0)
+                return true;
             if (l.under) {
                 lo = std::min(lo, l.lo);
                 hi = std::max(hi, l.hi);

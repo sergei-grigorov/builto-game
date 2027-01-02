@@ -32,7 +32,6 @@ jobs:
       sans: ${{ steps.plan.outputs.sans }}
       engines: ${{ steps.plan.outputs.engines }}
       mine: ${{ steps.plan.outputs.mine }}
-      package: ${{ steps.plan.outputs.package }}
       tree: ${{ steps.plan.outputs.tree }}
       godot: ${{ steps.plan.outputs.godot }}
     env:
@@ -417,53 +416,6 @@ jobs:
         with:
           name: godot-san-${{ matrix.kind }}-ed1daf0bf-1
           path: /tmp/godot-san.tar.zst
-          retention-days: 7
-
-  package:
-    # Пакет для телефона, строка «пакет: <запуск> <имя> <sha512>» или «пакет: -» с официальным шаблоном. Проверки - в package.sh.
-    name: Пакет
-    needs: prep
-    if: needs.prep.outputs.package != ''
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    permissions:
-      contents: read
-      actions: read
-    steps:
-      - uses: actions/checkout@v7
-      - name: Godot
-        uses: actions/cache/restore@v6
-        with:
-          path: |
-            ~/godot
-            ~/.local/share/godot/export_templates
-          key: ${{ needs.prep.outputs.godot }}
-          fail-on-cache-miss: true
-      - name: Игра
-        uses: actions/cache/restore@v6
-        with:
-          path: |
-            game
-            tools/ci
-          key: play-${{ needs.prep.outputs.tree }}
-          fail-on-cache-miss: true
-      - name: Связка
-        uses: actions/cache/restore@v6
-        with:
-          path: |
-            build/bridge-linux
-            build/bridge-android-release
-          key: bridge-${{ hashFiles('cmake/**', 'CMakeLists.txt', 'CMakePresets.json') }}
-      - name: Сборка и проверки
-        env:
-          GH_TOKEN: ${{ github.token }}
-          WHAT: ${{ needs.prep.outputs.package }}
-        run: bash tools/ci/package.sh $WHAT
-      - uses: actions/upload-artifact@v7
-        with:
-          name: builto-apk
-          path: /tmp/package
-          if-no-files-found: error
           retention-days: 7
 
   san:

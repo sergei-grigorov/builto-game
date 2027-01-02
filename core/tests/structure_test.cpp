@@ -316,3 +316,20 @@ TEST_CASE("Прибитый настил держится над рекой, т�
     CHECK(stood.crack.empty());
     CHECK(stood.fall.empty());
 }
+
+TEST_CASE("Шпангоут выше своей ширины стоит на киле, а без киля падает") {
+    // Носовой шпангоут торгового судна: 395 кг, высотой 7,45 м. Плечо до киля считали по высоте, и
+    // он срывался, хотя соседние, что шире себя, стояли.
+    Structure s;
+    Part keel = box(0, 0, 0, 17, 0.15F, 0.15F, 900, true);
+    keel.joint = 10800;
+    s.add(1, keel);
+    Part rib = box(15.35F, 3.87F, 0, 0.085F, 3.725F, 3.72F, 395);
+    rib.joint = 4740;
+    s.add(2, rib);
+    CHECK(s.solve({2}).fall.size() == 1);
+    s.set_loose(2, HEEL);
+    CHECK(s.solve({2}).fall.empty());
+    s.remove(1);
+    CHECK(s.solve({2}).fall.size() == 1);
+}

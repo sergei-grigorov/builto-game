@@ -319,6 +319,9 @@ func _give_up(k: Bulk, key: Array, r: Dictionary) -> void:
 	k.lumps.erase(key)
 
 
+const HEEL := 16  # шпангоут стоит на киле врубленной пяткой, см. structure.hpp
+
+
 ## Какой её видит расчёт: [место, размер, держится ли сама, кровля ли, пришита ли, чем не держится]. Мира не трогает.
 static func _heft(p: Piece) -> Array:
 	if p.fix == "lamp" and (p.data.has("how") or p.data.has("hold")):
@@ -345,7 +348,7 @@ static func _heft(p: Piece) -> Array:
 		if size.x - a - b > 0.1:
 			size.x -= a + b
 			xf = xf * Transform3D(Basis.IDENTITY, Vector3((a - b) * 0.5, 0, 0))
-	return [xf, size, false, Items.get_def(p.item).get("part", {}).get("roof", false), pinned, _loose(p, sev)]
+	return [xf, size, false, Items.get_def(p.item).get("part", {}).get("roof", false), pinned, _loose(p, sev) | (HEEL if p.data.get("form", "") == "rib" else 0)]
 
 
 enum { LAID = 1, SEVERED = 2, STUB = 4, BOARD = 8 }  # то же, что в core/structure

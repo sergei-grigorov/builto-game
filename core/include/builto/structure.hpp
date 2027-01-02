@@ -34,6 +34,9 @@ inline constexpr std::uint8_t STUB = 4;
 /// Доска настила, балка, кронштейн: стена, что касается их края, стоит на нижней стене, а не на
 /// них.
 inline constexpr std::uint8_t BOARD = 8;
+/// Шпангоут: стоит на киле врубленной пяткой. Он выше и шире самого себя в разы, и плечо от его
+/// середины до киля - высота, а не свес.
+inline constexpr std::uint8_t HEEL = 16;
 
 struct Verdict {
     std::vector<std::int32_t> fall;                     // не держатся ни за что

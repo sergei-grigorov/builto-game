@@ -1,7 +1,7 @@
 extends RefCounted
 ## Стапель и заготовки крупного судна: r - запись посреди стапеля, брошенный на полпути дотягивают, g - шпангоуты впрок не забирают брёвна
 ## у полозьев, p - сложенные впрок шпангоуты и мачты твёрдые и опознаются, v - картинка судна на страницах, где меняют его вид,
-## b - шпангоут бросили на полдороге: его поднимают снова.
+## b - шпангоут бросили на полдороге: его поднимают снова, n - шпангоуты больших судов стоят на голом киле сами.
 
 var _land := Vector3.INF
 
@@ -33,6 +33,8 @@ func run(t: Node, seed_v: int) -> void:
 		await _pictures(t)
 	if only.contains("b"):
 		await _thrown(t)
+	if only.contains("n"):
+		await _firm(t)
 
 
 ## Заказ самого крупного судна, какому здесь хватает места.
@@ -351,3 +353,47 @@ func _thrown(t: Node) -> void:
 		t.ok(j.state == "done" and y.ship().ribs.size() > had, "брошенный подняли и поставили: %s, шпангоутов %d" % [j.state, y.ship().ribs.size()])
 	Engine.time_scale = 1.0
 	await S._done_with(t, y)
+
+
+## Каждый шпангоут связан с килём, и ни один с него не срывается: у торгового судна падал носовой, у галеона - пять.
+func _firm(t: Node) -> void:
+	var S: RefCounted = load("res://tests/run_shipyard.gd").new()
+	var Y: RefCounted = load("res://tests/run_yard.gd").new()
+	var at: Vector3 = await Y._flat(t)
+	await t.put(at + Vector3(0, 0.4, 12))
+	var y := G.folk.squad.yard
+	var loose := []
+	var fell := []
+	var n := 0
+	for k: String in ["merchant", "galleon", "indiaman", "frigate28", "cat", "fluyt", "carrack", "ketch"]:
+		var l := float(Kinds.order(k).l)
+		n += 1
+		y.line.clear()
+		y.now = true
+		y.o = {}
+		y.choose(k)
+		y.at = at
+		y.nose = Vector3.RIGHT
+		y.s.depot = at + Vector3(0, 0, 14)
+		var q := y.keel_plan()
+		y.exec({"op": "add", "st": "keel", "item": "keel", "xf": q.xf, "size": q.size, "data": q.data, "need": {}, "ph": 0, "x": 0.0, "y": 0.0, "z": 0.0})
+		y.o.on = {"ribs": true}
+		S._instant(y, ["ribs"])
+		var keel := y.keel()
+		var ribs := y.ship().ribs.size()
+		for p: Build.Piece in y.ship().ribs:
+			if not keel.id in G.build.structure.neighbors(p.id):
+				loose.append("%s x %.1f (киль до %.1f)" % [k, float(p.data.x), keel.size.x * 0.5])
+		await t.sec(2.5)
+		var left := [ribs, y.ship().ribs.size() if y.ship() else 0]
+		print("    %s %.0f м: шпангоутов %s" % [k, l, left])
+		if left.any(func(i: int) -> bool: return i != ribs):
+			fell.append("%s %s" % [k, left])
+		for p: Build.Piece in G.build.parts.values():
+			if p.folk == 0 and p.xf.origin.distance_to(at) < 60.0:
+				G.build.remove(p.id)
+		for b in G.loose.get_children():
+			b.queue_free()
+		await t.sec(0.3)
+	t.ok(n == 8 and loose.is_empty(), "судов %d, за киль не держатся: %s" % [n, loose])
+	t.ok(fell.is_empty(), "сорвались: %s" % [fell])
